@@ -235,19 +235,26 @@ public sealed class LoadingScopeCoordinatorTests
         using var releaseShow = new ManualResetEventSlim();
         var coordinator = new LoadingScopeCoordinator(static () => Task.CompletedTask, TimeSpan.Zero);
 
-        Task begin = Task.Run(
+        // Begin blocks inside its callback, so it needs a thread independent of the pool.
+        Task begin = Task.Factory.StartNew(
             () => coordinator.Begin(visible =>
             {
                 showEntered.Set();
                 Assert.True(releaseShow.Wait(WaitLimit, token));
                 states.Enqueue(visible);
             }),
-            token);
-        Assert.True(showEntered.Wait(WaitLimit, token));
+            token, TaskCreationOptions.LongRunning, TaskScheduler.Default);
 
-        await coordinator.EndAsync(states.Enqueue);
-        releaseShow.Set();
-        await begin.WaitAsync(WaitLimit, token);
+        try
+        {
+            Assert.True(showEntered.Wait(WaitLimit, token));
+            await coordinator.EndAsync(states.Enqueue);
+        }
+        finally
+        {
+            releaseShow.Set();
+            await begin.WaitAsync(WaitLimit, token);
+        }
 
         Assert.Equal(HiddenThenShown, states);
         var laterEnd = new List<bool>();
@@ -291,6 +298,27 @@ public sealed class LoadingScopeCoordinatorTests
             states.Add));
 
         Assert.Equal(ShownThenHidden, states);
+    }
+
+    /// <summary>A failed initial frame ends the scope, skips the action, and permits a fresh visible run.</summary>
+    [Fact]
+    public async Task InitialFrameFailureEndsTheScopeAndAllowsAnotherRun()
+    {
+        var failure = new InvalidOperationException("Synthetic frame failure.");
+        var frames = new Queue<Task>([Task.FromException(failure), Task.CompletedTask, Task.CompletedTask,
+            Task.CompletedTask, Task.CompletedTask, Task.CompletedTask]);
+        var states = new List<bool>();
+        var actions = new List<string>();
+        var coordinator = new LoadingScopeCoordinator(frames.Dequeue, TimeSpan.Zero,
+            new Nvt.Core.TestSupport.ManualTimeProvider(DateTimeOffset.UnixEpoch));
+
+        Assert.Same(failure, await Assert.ThrowsAsync<InvalidOperationException>(() => coordinator.RunAsync(
+            () => { actions.Add("skipped"); return Task.CompletedTask; }, states.Add)));
+        await coordinator.RunAsync(() => { actions.Add("retry"); return Task.CompletedTask; }, states.Add);
+
+        Assert.Equal<bool>([true, false, true, false], states);
+        Assert.Equal<string>(["retry"], actions);
+        Assert.Empty(frames);
     }
 
     /// <summary>Null delegates are rejected with their parameter names. A null clock means the system clock.</summary>

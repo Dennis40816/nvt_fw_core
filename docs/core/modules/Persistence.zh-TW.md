@@ -25,7 +25,8 @@ byte[] bytes = JsonSerializer.SerializeToUtf8Bytes(snapshot, options);
 [`LocalJsonDocument`](../../../src/Nvt.Core/Persistence/LocalJsonDocument.cs) 提供既有本機狀態 JSON 選項、由 host 傳入的目錄／檔名組合，以及 UTF-8 與帶 BOM 的 UTF-16／UTF-32 串流反序列化。輸入 stream 必須可 seek，且讀取後保持開啟。檔案寫入、原子替換、大小上限、schema 與 fallback 政策仍由 host 負責。原始抽取變更 namespace、公開可見性、版權標頭與 API 文件。
 副本工廠現在隔離可變的序列化組態。
 
-[`LatestSnapshotPersistenceCoordinator<TSnapshot>`](../../../src/Nvt.Core/Persistence/LatestSnapshotPersistenceCoordinator.cs) 同步擷取 host 提供的 snapshot、序列化儲存、取消被新 snapshot 取代的工作，並以 request generation 回報終止結果。Retry 重用最新已擷取的值。`CompleteAsync` 封閉新工作准入，等待目前 save 與 observer 完成，不取消它們；`Reopen` 在關閉失敗後保留原有序列 tail。Save 失敗會被記錄，不會使 tail fault；後續成功也不會清除 `LastFailure`。Coordinator 沒有 dispose API；host 須等待完成再釋放 persistence 資源。除 namespace、公開可見性、版權標頭與 API 文件外，唯一實作變更是將 `private readonly Lock _gate` 改為 `private readonly object _gate`；所有既有 `lock` 與互斥邊界均維持原樣，以支援 net8.0。
+[`LatestSnapshotPersistenceCoordinator<TSnapshot>`](../../../src/Nvt.Core/Persistence/LatestSnapshotPersistenceCoordinator.cs) 同步擷取 host 提供的 snapshot、序列化儲存、取消被新 snapshot 取代的工作，並以 request generation 回報終止結果。Retry 重用最新已擷取的值。`CompleteAsync` 封閉新工作准入，等待目前 save 與 observer 完成，不取消它們；`Reopen` 在關閉失敗後保留原有序列 tail。Save 失敗會被記錄，不會使 tail fault；後續成功也不會清除 `LastFailure`。Coordinator 沒有 dispose API；host 須等待完成再釋放 persistence 資源。除 namespace、公開可見性、版權標頭與 API 文件外，原始抽取時唯一的實作變更是將 `private readonly Lock _gate` 改為 `private readonly object _gate`；所有既有 `lock` 與互斥邊界均維持原樣，以支援 net8.0。
+之後有一項刻意與凍結來源不同的修改。被取代的儲存工作，其取消回呼可能拋出例外。Coordinator 此時把 `AggregateException` 記入 `LastFailure`，新的 snapshot 照常排入。
 
 模組凍結基準：NFC（`nvt_fw_combiner`）、`origin/1.2.x`、commit `60e3f28e9c9f9926097e642e22e59d2a92ebc00e`。來源均以該 commit 的 `git show` 讀取：
 
@@ -39,6 +40,8 @@ byte[] bytes = JsonSerializer.SerializeToUtf8Bytes(snapshot, options);
 [`LocalJsonDocumentTests`](../../../tests/Nvt.Core.Tests/Persistence/LocalJsonDocumentTests.cs) 另固定序列化 bytes、Unicode、短／null JSON、無效 JSON、屬性比對、取消、呼叫端 stream 所有權、絕對位置重設、不完整 prefix 讀取、不可 seek 的輸入與路徑參數行為。
 
 [`LatestSnapshotPersistenceCoordinatorTests`](../../../tests/Nvt.Core.Tests/Persistence/LatestSnapshotPersistenceCoordinatorTests.cs) 另固定可變輸入擷取、被取代 save 的靜默取消、未要求的取消失敗、retry generation 與保留失敗、空 completion／reopen，以及 null 參數驗證。兩個確定性 close race 分別涵蓋新 request 仍在擷取時關閉，以及 save 的 cancellation source 已 dispose、terminal observer 仍在執行時關閉；固定拒絕晚到寫入、dispose 後安全 retry、序列順序與 completion 等待 observer 的行為。
+
+[`LatestSnapshotPersistenceCoordinatorCancellationCallbackTests`](../../../tests/Nvt.Core.Tests/Persistence/LatestSnapshotPersistenceCoordinatorCancellationCallbackTests.cs) 驗證被取代 save 的取消回呼拋出例外時，`Queue` 與 `TryRetry` 仍維持儲存的序列順序、generation、結果回報、取消回呼失敗的保留與 completion 行為。
 
 使用既有已還原套件驗證 Core：
 

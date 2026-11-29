@@ -506,3 +506,11 @@ static readonly Nvt.Core.Avalonia.Primitives.InfoLabel.TipProperty -> Avalonia.S
 static readonly Nvt.Core.Avalonia.Primitives.InfoLabel.TipTargetClassProperty -> Avalonia.StyledProperty<string?>!
 static readonly Nvt.Core.Avalonia.Primitives.SectionFrame.TitleProperty -> Avalonia.StyledProperty<string!>!
 static readonly Nvt.Core.Avalonia.Progress.ProgressIndicator.ProgressProperty -> Avalonia.StyledProperty<Nvt.Core.Progress.ProgressUpdate?>!
+Nvt.Core.Avalonia.Panels.CollapsiblePanel.UseGhostHeader.get -> bool
+Nvt.Core.Avalonia.Panels.CollapsiblePanel.UseGhostHeader.set -> void
+const Nvt.Core.Avalonia.Icons.NvtIcons.DarkMode = "" -> string!
+const Nvt.Core.Avalonia.Icons.NvtIcons.LightMode = "" -> string!
+const Nvt.Core.Avalonia.Icons.NvtIcons.Link = "" -> string!
+const Nvt.Core.Avalonia.Icons.NvtIcons.LinkOff = "" -> string!
+static Nvt.Core.Avalonia.Threading.UiThread.RegisterCurrentDispatcher() -> Avalonia.Threading.Dispatcher!
+static readonly Nvt.Core.Avalonia.Panels.CollapsiblePanel.UseGhostHeaderProperty -> Avalonia.StyledProperty<bool>!

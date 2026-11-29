@@ -27,7 +27,7 @@ Theme 為 NFC、NFH、NFU 定義同一套中性色、語意色、圓角、尺寸
 | `NfcAppBackgroundBrush` | `#F1F5F9` | `#0B1220` |
 | `NfcSurfaceBrush` | `#FFFFFF` | `#111827` |
 | `NfcSurfaceSubtleBrush` | `#F8FAFC` | `#182337` |
-| `NfcSelectionSurfaceBrush` | `#E8EEF5` | `#1E293B` |
+| `NfcSelectionSurfaceBrush` | `#DCE5EF` | `#26364D` |
 | `NfcSecondaryActionPressedBrush` | `#E2E8F0` | `#243247` |
 | `NfcBorderBrush` | `#718096` | `#708198` |
 | `NfcBorderSoftBrush` | `#94A3B8` | `#475569` |
@@ -113,7 +113,40 @@ Core 預設採 NFC 值。一個主色以七個 `NfcAccent*` 鍵表達；工具�
 | NFU | `NfcAccentBorderStrongBrush` | `#3D5B00` | `#97CD1E` |
 | NFU | `NfcAccentBorderLightBrush` | `#4A6F00` | `#82B11A` |
 
-填色按鈕透過 `DynamicResource` 使用 `ThemeTokens.axaml` 的 `Nvt.Button.PrimaryLabelBrush`：Light 為 `#FFFFFF`，Dark 為 `#0B1220`。工具可在採用步驟於應用程式範圍覆寫此鍵。
+填色按鈕與啟用的實心選取使用 `Nvt.Button.PrimaryLabelBrush`：Light 為 `#FFFFFF`，Dark 為 `#0B1220`。工具保留 Core 標籤角色，只覆寫七個主色鍵。
+
+### core-v0.9.7 的選取主色
+
+選取配色以原有強度跟隨應用程式主色，預設 NFC 外觀幾乎不變。
+工具只需設定上述七個應用程式主色鍵，清單、分頁、柔和切換、選項列、實心切換、
+開關軌道、勾選指示、進度與 splitter 預覽即會跟隨工具主色。
+既有公開 token（例如 `Nvt.List.SelectedLabelBrush`）仍是 SolidColorBrush，會跟隨覆寫；
+Core 樣式載入 `Application.Styles` 全域範圍及應用程式切換主題時亦相同。
+
+| 角色 | 色票來源 | NFC Light | NFC Dark |
+| --- | --- | --- | --- |
+| 選取淡色底 | `NfcSurfaceBrush` → `NfcAccentBrush`, 18% / 22% | `#D5E1FB` | `#223755` |
+| 選取滑入底 | `NfcSurfaceBrush` → `NfcAccentBrush`, 12% / 19% | `#E3EBFC` | `#20334F` |
+| 選取按下底 | `NfcSurfaceBrush` → `NfcAccentBrush`, 15% / 25% | `#DCE6FC` | `#243B5C` |
+| 選取文字與標記 | `NfcAccentStrongBrush` → `NfcTextStrongBrush`, 22% / 45% | `#113D9D` | `#BEDAFB` |
+| 實心選取底 | `NfcAccentBrush` | `#1557E9` | `#5FA5FA` |
+| 實心滑入底 | `NfcAccentStrongBrush` | `#1148BE` | `#8FBFFB` |
+| 實心按下底 | `NfcAccentStrongBrush` → `NfcTextStrongBrush`, 20% | `#113EA0` | `#A4CBFB` |
+| 實心標籤／符號／已勾選旋鈕 | `Nvt.Button.PrimaryLabelBrush` | `#FFFFFF` | `#0B1220` |
+| 選取透明靜止底 | 滑入色，alpha 為零 | `#00E3EBFC` | `#0020334F` |
+
+內部 `AccentBrush` adapter 混合筆刷型別的 `From` 與 `To`，兩者均透過 `DynamicResource` 綁定。
+各 ARGB 色彩通道依 `From + Amount * (To - From)` 計算，四捨五入至最接近整數，恰為半數時取偶數。
+只設定 `From` 時轉送該筆刷的顏色與 opacity；`Transparent` 將結果的 alpha 設為零。
+List、Tab、Form 與 Soft token 保留指向已調整 `Nvt.Controls.*` 筆刷物件的 `StaticResource` 別名。
+Dark 實心選取由深藍底白色標籤改為應用程式主色底與深色標籤（`#0B1220`）。
+Danger、停用、焦點、中性疊色與未勾選旋鈕維持原色。
+Choice 標籤保留原有文字色。文字 class 保留中性角色，僅啟用、已勾選且不帶 `danger` 的
+`toggleSegment`、`toggleTab`、`toggleIcon` 內文字跟隨實心控制項前景。
+沒有文字 class 的文字保留繼承或宿主設定的顏色。
+
+要換主色時，請替換主色 resource。直接修改已在 resources 內筆刷的 `Color`，衍生的選取筆刷不會更新。
+衍生筆刷支援併入應用程式 resources 的 token。用 XAML 把 token 併入單一視窗，再切換子樹的主題變體，不在支援範圍。
 
 ## 尺寸與圓角
 
@@ -143,14 +176,14 @@ Core 預設採 NFC 值。一個主色以七個 `NfcAccent*` 鍵表達；工具�
 | `actionPrimary` | disabled | `NfcSurfaceSubtleBrush` | `NfcBorderMutedBrush` | `NfcTextDisabledBrush` |
 | `actionPrimary` | checked | `NfcAccentSurfaceBrush` | `NfcAccentBorderBrush` | `NfcAccentStrongBrush` |
 | `actionPrimary` | checked_hover | `NfcAccentSurfaceSubtleBrush` | `NfcAccentBorderStrongBrush` | `NfcAccentStrongBrush` |
-| `actionPrimary` | checked_pressed | `NfcSecondaryActionPressedBrush` | `NfcAccentBorderStrongBrush` | `NfcAccentStrongBrush` |
+| `actionPrimary` | checked_pressed | `Nvt.Interaction.PressedFillBrush` | `NfcAccentBorderStrongBrush` | `NfcAccentStrongBrush` |
 | `actionNeutral` | rest | `NfcSurfaceBrush` | `NfcBorderBrush` | `NfcTextBrush` |
-| `actionNeutral` | hover | `NfcSelectionSurfaceBrush` | `NfcBorderBrush` | `NfcTextBrush` |
-| `actionNeutral` | pressed | `NfcSecondaryActionPressedBrush` | `NfcBorderBrush` | `NfcTextBrush` |
+| `actionNeutral` | hover | `Nvt.Interaction.HoverFillBrush` | `NfcBorderBrush` | `NfcTextBrush` |
+| `actionNeutral` | pressed | `Nvt.Interaction.PressedFillBrush` | `NfcBorderBrush` | `NfcTextBrush` |
 | `actionNeutral` | disabled | `NfcSurfaceSubtleBrush` | `NfcBorderMutedBrush` | `NfcTextDisabledBrush` |
 | `actionNeutral` | checked | `NfcAccentSurfaceBrush` | `NfcAccentBorderBrush` | `NfcAccentStrongBrush` |
 | `actionNeutral` | checked_hover | `NfcAccentSurfaceSubtleBrush` | `NfcAccentBorderStrongBrush` | `NfcAccentStrongBrush` |
-| `actionNeutral` | checked_pressed | `NfcSecondaryActionPressedBrush` | `NfcAccentBorderStrongBrush` | `NfcAccentStrongBrush` |
+| `actionNeutral` | checked_pressed | `Nvt.Interaction.PressedFillBrush` | `NfcAccentBorderStrongBrush` | `NfcAccentStrongBrush` |
 | `actionDanger` | rest | `NfcDangerSurfaceBrush` | `NfcDangerBorderBrush` | `NfcDangerTextBrush` |
 | `actionDanger` | hover | `NfcDangerSurfaceMutedBrush` | `NfcDangerBorderStrongBrush` | `NfcDangerTextBrush` |
 | `actionDanger` | pressed | `NfcCriticalSurfaceBrush` | `NfcCriticalBorderBrush` | `NfcDangerTextStrongBrush` |
@@ -158,18 +191,18 @@ Core 預設採 NFC 值。一個主色以七個 `NfcAccent*` 鍵表達；工具�
 | `actionDanger` | checked | `NfcDangerSurfaceMutedBrush` | `NfcDangerBorderStrongBrush` | `NfcDangerTextStrongBrush` |
 | `actionDanger` | checked_hover | `NfcDangerSurfaceMutedBrush` | `NfcDangerBorderStrongBrush` | `NfcDangerTextStrongBrush` |
 | `actionDanger` | checked_pressed | `NfcCriticalSurfaceBrush` | `NfcCriticalBorderBrush` | `NfcDangerTextStrongBrush` |
-| `actionGhost` | rest | `Transparent` | `Transparent` | `NfcTextSecondaryBrush` |
-| `actionGhost` | hover | `NfcSelectionSurfaceBrush` | `Transparent` | `NfcTextBrush` |
-| `actionGhost` | pressed | `NfcSecondaryActionPressedBrush` | `Transparent` | `NfcTextBrush` |
+| `actionGhost` | rest | `Nvt.Interaction.RestBrush` | `Transparent` | `NfcTextSecondaryBrush` |
+| `actionGhost` | hover | `Nvt.Interaction.HoverBrush` | `Transparent` | `NfcTextBrush` |
+| `actionGhost` | pressed | `Nvt.Interaction.PressedBrush` | `Transparent` | `NfcTextBrush` |
 | `actionGhost` | disabled | `NfcSurfaceSubtleBrush` | `NfcBorderMutedBrush` | `NfcTextDisabledBrush` |
 | `actionGhost` | checked | `NfcAccentSurfaceBrush` | `NfcAccentBorderBrush` | `NfcAccentStrongBrush` |
 | `actionGhost` | checked_hover | `NfcAccentSurfaceSubtleBrush` | `NfcAccentBorderStrongBrush` | `NfcAccentStrongBrush` |
-| `actionGhost` | checked_pressed | `NfcSecondaryActionPressedBrush` | `NfcAccentBorderStrongBrush` | `NfcAccentStrongBrush` |
+| `actionGhost` | checked_pressed | `Nvt.Interaction.PressedFillBrush` | `NfcAccentBorderStrongBrush` | `NfcAccentStrongBrush` |
 | `actionGhost.flat` | rest / hover / pressed | 同 `actionGhost` | `Transparent` | 同 `actionGhost` |
 | `actionGhost.flat` | disabled | `Transparent` | `Transparent` | `NfcTextDisabledBrush` |
 | `actionGhost.flat` | active / checked | `NfcAccentSurfaceBrush` | `Transparent` | `NfcAccentStrongBrush` |
 | `actionGhost.flat` | active_hover / checked_hover | `NfcSelectionSurfaceBrush` | `Transparent` | `NfcAccentStrongBrush` |
-| `actionGhost.flat` | active_pressed / checked_pressed | `NfcSecondaryActionPressedBrush` | `Transparent` | `NfcAccentStrongBrush` |
+| `actionGhost.flat` | active_pressed / checked_pressed | `Nvt.Interaction.PressedFillBrush` | `Transparent` | `NfcAccentStrongBrush` |
 | `chipStatus` | rest / disabled | `NfcSurfaceSubtleBrush` | `NfcBorderMutedBrush` | `NfcTextSecondaryBrush` |
 | `chipStatus.warning` | rest / disabled | `NfcWarningSurfaceBrush` | `NfcWarningBorderBrush` | `NfcWarningTextBrush` |
 | `chipStatus.danger` | rest / disabled | `NfcDangerSurfaceBrush` | `NfcDangerBorderBrush` | `NfcDangerTextBrush` |
@@ -177,11 +210,48 @@ Core 預設採 NFC 值。一個主色以七個 `NfcAccent*` 鍵表達；工具�
 
 `actionIconButton` 預設採 `actionNeutral`；可與四種色彩角色組合，採其所有狀態。`chipAction` 採中性色角色；`chipAction.active` 與 ToggleButton 的 checked 使用相同選取規則。active／checked 滑入採淡主色底色，按下採中性按下底色，保留強主色文字與強邊界。一般 Button 沒有 checked。`chipStatus` 的 warning／danger／success 使用上表語意底色、文字與邊界；無互動、選取或焦點狀態，停用仍保留資訊顏色與 opacity 1。
 
-`actionGhost.flat` 是 `actionGhost` 的修飾 class。它是矩形（圓角 0），任何狀態都沒有邊框（`BorderThickness` 0，所以自動寬度的 flat 比膠囊窄 2 DIP），選取時只顯示主色底色與文字。使用 `Button.actionGhost.flat.active` 或 `ToggleButton.actionGhost.flat:checked`。鍵盤焦點框保留，圓角為控制項圓角加 4（圓角 0 時為 4 DIP）。並排的 flat 項目請留至少 4 DIP 間距，焦點框才不會重疊。停用時不畫底色，與其他角色不同。有邊框的 `actionGhost:checked` 膠囊不變。
+未加 `marked` 時，`actionGhost.flat` 是矩形（圓角 0），任何狀態都沒有邊框（`BorderThickness` 0，所以自動寬度的 flat 比膠囊窄 2 DIP），選取時只顯示主色底色與文字。使用 `Button.actionGhost.flat.active` 或 `ToggleButton.actionGhost.flat:checked`。鍵盤焦點框保留，圓角為控制項圓角加 4（圓角 0 時為 4 DIP）。並排的 flat 項目請留至少 4 DIP 間距，焦點框才不會重疊。停用時不畫底色，與其他角色不同。有邊框的 `actionGhost:checked` 膠囊不變。
 
 停用最優先：所有互動角色採 `NfcSurfaceSubtleBrush`、`NfcBorderMutedBrush`、`NfcTextDisabledBrush`、opacity 1，覆蓋滑入、按下、checked 與 active。ghost 停用也採相同次表面，唯一例外是 `actionGhost.flat`，停用時維持 `Transparent` 且無邊框。沒有雙重淡化。
 
 背景、邊界、文字轉場為 120 ms。按下時關閉轉場；primary 按下的內側 2 px 邊線由不占版面的覆蓋層繪製。焦點立即顯示。控制項或任何祖先加 `.reducedMotion` 會關閉轉場。
+
+### Rail 項目
+
+在 `Button` 或 `ToggleButton` 使用 `Classes="actionGhost flat rail"`；需要選取框時再加 `marked`。
+項目寬 56 DIP、至少高 52 DIP，內距 4 DIP，內容置中。
+傳入垂直 `StackPanel`，內含會繼承前景色的圖示（例如 `PathIcon`）與 `TextBlock` 短標籤。角色提供 4 DIP 間距、11 字級與單行省略號。圖示與標籤不要固定前景色。
+flat、marked 的狀態、應用程式主色、鍵盤焦點與 `reducedMotion` 均沿用既有行為；兩種形狀下 flat 都保持矩形。
+已選取的 marked rail 項目在按下時使用 `Nvt.Interaction.PressedFillBrush`，取代半透明按下色層。使用 NFC、NFH、NFU 色票時，強調色標籤在應用程式、一般與 subtle 底色上都保有 4.5:1 對比，Dark 也適用。框線與文字仍跟隨應用程式主色。
+rail 容器、收合與導覽由應用程式負責，四周須留出外側焦點框的空間。
+
+### 標記式選取
+
+`marked` 是選擇性啟用的修飾 class，供導覽與快速切換使用，目標版本為 `core-v0.9.7`。預設行為不變。
+按鈕使用 `Button.actionGhost.flat.marked.active` 或 `ToggleButton.actionGhost.flat.marked:checked`。
+清單使用 `ListBox.marked > ListBoxItem`（只含自己的列，不含巢狀清單的列）、`ListBoxItem.marked` 或 `ComboBoxItem.marked`。
+頁籤使用 `TabControl.marked > TabItem`（只含自己的分頁，不含巢狀控制項的分頁） 或 `TabItem.marked`。
+
+按鈕顯示 2 px 的 `NfcAccentBrush` 邊框。未選取時以透明邊框預留相同的 2 px，選取不會移動內容。
+清單沿用既有指示條，顏色為 `NfcAccentStrongBrush`。頁籤沿用既有指示條，顏色為 `NfcAccentBrush`。
+選取文字使用 `NfcAccentStrongBrush`。主色均直接以 `DynamicResource` 參照，應用程式覆寫七個主色鍵時，既有控制項會隨之更新。
+可見標記讓灰階下的選取與滑入仍可區分。鍵盤焦點保留既有焦點框。
+
+| 狀態 | 背景 | 文字與標記 |
+| --- | --- | --- |
+| 靜止 | 透明。 | 使用既有靜止文字色。隱藏標記。 |
+| 滑入 | 顯示中性的 `Nvt.Interaction.HoverBrush` 疊色。 | 使用既有滑入文字色。隱藏標記。 |
+| 按下 | 顯示較強的中性 `Nvt.Interaction.PressedBrush` 疊色。 | 使用既有按下文字色。隱藏標記。 |
+| 選取 | 透明。 | 使用強主色文字。顯示標記。 |
+| 選取且滑入 | 只顯示中性滑入疊色。 | 保留選取文字與標記。 |
+| 選取且按下 | 只顯示中性按下疊色。 | 保留選取文字與標記。 |
+| 停用 | 透明。 | 使用 `NfcTextDisabledBrush`。隱藏標記。 |
+| 選取且停用 | 透明。 | 文字與標記均使用 `NfcTextDisabledBrush`。 |
+
+按下優先於滑入。停用優先於兩者，選取時亦同。
+按鈕的 flyout 開啟時保留 hover 淡疊色；已選取的按鈕同時保留記號。
+`MarkedSelectionTests` 涵蓋兩個主題的七種 selector 入口與狀態表、按鈕版面穩定性、外側鍵盤焦點框、應用程式執行期主色覆寫，以及 NFC、NFH、NFU 在合成靜止、滑入與按下表面後的標記對比。
+按鈕 XML 契約 baseline 只新增 `marked` 規則。既有規則、範本、token 鍵與 C# API 均不變。
 
 ### 焦點框
 
@@ -213,7 +283,7 @@ Core 0.2.0 引入共用色票與按鈕角色；本節為其版本發布說明。
 | `Button.summaryChip` | `chipAction` |
 | `Button.closeButton` | Core 無替代項；須由工具定義 |
 | `Button.fileRevealAction` | Core 無替代項；須由工具定義 |
-| `Button.railAction`（含 `.reducedMotion`） | Core 無 rail 角色；須由工具定義。`.reducedMotion` 仍適用於所有共用角色 |
+| `Button.railAction`（含 `.reducedMotion`） | 共用項目版面可改用 `actionGhost flat rail`，rail 行為留在工具內。`.reducedMotion` 仍適用於所有共用角色 |
 | `Button.primaryRailAction` | Core 無替代項；須由工具定義 |
 | `railActionIcon`, `railActionLabel`, `railActionIconSlot` | Core 無替代項；須由工具定義 |
 | 資源 `NfcSemanticButtonTheme` (ControlTheme) | 無替代資源；改用共用角色 class |
@@ -222,7 +292,7 @@ Core 0.2.0 引入共用色票與按鈕角色；本節為其版本發布說明。
 | `Button.danger Path.confirmDialogDangerIcon` selector | `Button.actionDanger Path.confirmDialogDangerIcon` |
 | 面板標頭專用範本、`PART_ContentPresenter`、12,10 內距、10,10,0,0 圓角及面板根部裁切 | `actionGhost` 角色；先載入 `ButtonStyles.axaml`，再載入 `PanelsStyles.axaml`。共用範本採 14,0 內距與膠囊圓角；面板根部不再裁切外側焦點框 |
 
-`railAction`、`primaryRailAction`、`closeButton`、`fileRevealAction` 等產品角色及 rail 圖示／標籤／插槽版面必須由各工具自行定義。全域 `Button` 規則已移除：未指定角色 class 的按鈕回到 Fluent，包含 Fluent 自己的焦點視覺。
+`railAction`、`primaryRailAction`、`closeButton`、`fileRevealAction` 等產品角色仍留在各工具內，共用 rail 項目版面現在可組合 `actionGhost flat rail`。全域 `Button` 規則已移除：未指定角色 class 的按鈕回到 Fluent，包含 Fluent 自己的焦點視覺。
 
 既有 `ThemeTokens.axaml` 鍵及型別均未移除或改名。下表摘要 token 與行為變更；目前數值詳見前面的色票、主色與尺寸表。
 
@@ -430,7 +500,7 @@ Core 0.2.0 引入共用色票與按鈕角色；本節為其版本發布說明。
 
 舊 Core 的 `railActionIcon`、`railActionLabel`、`railActionIconSlot` 與 `NfcSemanticButtonTheme` 及僅供舊角色的 theme 資源也離開 Core，屬於產品角色，留在工具內。`codeBlockCopy` 對應 `actionIconButton`；`primaryRailAction` 與 `fileRevealAction` 是產品角色。工具須移除舊檔載入與舊版面 class；本次不提供相容別名。
 
-Core 使用處：ConfirmDialog 的確認採 primary、取消採 neutral、強調取消改為 danger；WarningDialog 的 OK 採 primary；CollapsiblePanel 的 header 採 ghost，保留展開繫結、stretch 內容與 chevron 方向。panel root 不裁切外側焦點框。
+Core 使用處：ConfirmDialog 的確認採 primary、取消採 neutral、強調取消改為 danger；WarningDialog 的 OK 採 primary；CollapsiblePanel 的 header 預設採 ghost（`UseGhostHeader`），保留展開繫結、stretch 內容與 chevron 方向。panel root 不裁切外側焦點框。
 
 ## NFC 舊有字型資源抽取
 
@@ -483,6 +553,7 @@ NFC 也須保留：
 
 - `ButtonThemeTests`：僅載入 ThemeTokens／ButtonStyles；Light／Dark、兩種控制項、每個角色與狀態、幾何、單行／省略／裁切、未指定角色、真實 Tab 與指標焦點、焦點 brush／幾何／命中測試、四種狀態焦點不改色、停用優先、減少動態、應用程式範圍採用覆寫，以及全部七鍵的主色覆寫。
 - `PaletteContrastTests`：編譯後 token，三工具主色同一資料驅動測試；內文、提示、語意文字、主色文字與填色標籤 4.5:1；停用文字、輸入邊界、焦點、捲軸拇指 3:1。檢查全部不透明中性／語意／主色底色，無例外測試。裝飾邊界與半透明 scrim 不承載文字。
+- 畫面實際顏色（`ShownColor`）：兩個對比守門量的是畫面上看到的顏色。半透明色依圖層順序疊到下層，直到不透明的底色。顏色的 alpha、brush 的 opacity、元素與所有上層元素的 opacity 相乘。Avalonia 把元素的 opacity 套在每一個圖形上，不是整個元素當成一層，所以淡化底色上的圖示會和已淡化的底色混色。`ShownColorTests` 用渲染像素固定這個算法。工具若淡化控制項，用同樣方式量測。守門不量 50% 透明的 `Nvt.GridSplitter.PreviewBrush` 拖曳預覽。
 - `ThemeContractTests`：所有 Theme 檔的 StaticResource／DynamicResource 在兩個主題均解析；只允許有角色的按鈕 selector；保留三份 XML baseline 比對。
 - `NfcLegacyFontTests` 與資源解析器測試不變；Dialogs／Panels 的測試改為共用角色，其他行為合約不變。
 
@@ -505,6 +576,16 @@ dotnet test Nvt.Core.sln --no-build
 
 ## Expander
 
+### Flat 展開列
+
+加上 `Classes="flat"` 後，容器沒有底色、框線與內距。標頭高 32 DIP，箭頭靠右。
+標頭與內容沿用標準標頭內距（`Nvt.Expander.HeaderPadding`，12 DIP），兩者文字對齊，也不會貼著滑入底色或焦點框。
+兩種 rest-fill 模式下，靜止與停用標頭都透明；滑入與按下使用共用半透明互動色層，停用文字使用 `NfcTextDisabledBrush`。
+標頭與內容之間不畫分隔線，保留既有 6 DIP 間距，Down 與 Up 方向都適用。外距及列分隔線由容器提供；標頭四周須留 4 DIP，讓既有外側鍵盤焦點框完整顯示，且不要裁切。
+形狀與焦點 token、鍵盤展開及 `reducedMotion` 均保留。未加 `flat` 的 Expander 仍使用下述容器。
+
+### 標準容器
+
 內容分隔線與標頭相隔 6 DIP，在焦點環向外延伸的 4 DIP 之外保留 2 DIP；向上展開時採鏡像間距。
 
 
@@ -520,7 +601,7 @@ Pill 標頭在展開後仍為膠囊。section 不再用穿過焦點框的頂線�
 樣式支援 `ExpandDirection` 的 Down 與 Up，不處理 Left 與 Right。
 `CollapsiblePanel` 保留原有模板與行為。
 
-靜止與展開標頭使用 `NfcSurfaceSubtleBrush`（Soft 靜止填色模式；見[靜止填色設定](#靜止填色設定)）。滑過使用 `NfcSelectionSurfaceBrush`；按下使用 `Nvt.Controls.ExpanderPressedBrush`。
+靜止與展開標頭使用 `NfcSurfaceSubtleBrush`（Soft 靜止填色模式；見[靜止填色設定](#靜止填色設定)）。滑過使用 `NfcSelectionSurfaceBrush`；按下使用 `Nvt.Controls.ExpanderPressedBrush`（即 `Nvt.Interaction.PressedFillBrush`）。靜止填色模式 None 下，標頭靜止時使用 `Nvt.Interaction.RestBrush`，滑過與按下使用 `Nvt.Interaction.HoverBrush` 與 `Nvt.Interaction.PressedBrush`。
 停用標頭使用 `Nvt.Controls.ExpanderDisabledForegroundBrush`，並忽略滑過、按下與焦點視覺。
 鍵盤焦點顯示一個兩 DIP 焦點框，與控制項外緣相隔兩 DIP。滑鼠焦點不顯示焦點框。
 向下或向上展開時，內容分別位於標頭下方或上方。箭頭隨方向及展開狀態旋轉。
@@ -531,8 +612,8 @@ Avalonia 保留 Space 切換、存取鍵、展開事件與無障礙名稱。
 | --- | --- | --- |
 | `NfcControlHeight` | 32 | 32 |
 | `Nvt.Expander.SectionHeaderHeight` | 44 | 44 |
-| `NfcSelectionSurfaceBrush` | `#E8EEF5` | `#1E293B` |
-| `Nvt.Controls.ExpanderPressedBrush` | `#CBD5E1` | `#29384D` |
+| `NfcSelectionSurfaceBrush` | `#DCE5EF` | `#26364D` |
+| `Nvt.Controls.ExpanderPressedBrush` | `#C9CCD0` | `#434A57` |
 | `NfcTextBrush` | `#1E293B` | `#E2E8F0` |
 | `Nvt.Controls.ExpanderPressedForegroundBrush` | `#0B1220` | `#FFFFFF` |
 | `Nvt.Controls.ExpanderDisabledForegroundBrush` | `#637085` | `#91A1B9` |
@@ -663,10 +744,10 @@ Divider 測試固定幾何、所有標頭狀態、對比、執行期形狀、tok
 
 | Contrast | Light | Dark |
 | --- | --- | --- |
-| 啟用標頭各狀態的文字 | 12.525:1 | 11.866:1 |
+| 啟用標頭各狀態的文字 | 11.492:1 | 9.920:1 |
 | 停用標頭文字 | 4.794:1 | 5.997:1 |
 | 進度指示器對軌道 | 3.960:1 | 4.067:1 |
-| 焦點框對相鄰表面 | 4.228:1 | 5.572:1 |
+| 焦點框對相鄰表面 | 3.879:1 | 4.658:1 |
 
 ## 捲軸樣式
 
@@ -739,25 +820,29 @@ ListBox 容器沒有背景、框線與 padding，由應用程式提供周圍表�
 在 ListBox 或個別項目加上 `compact`，即可使用高度 24 DIP、padding 10,0 的密集項目。
 ComboBox 本體保留原有主題與範本。
 
+在 ListBox 或個別 ListBoxItem、ComboBoxItem 加上 `marked`，即可啟用[標記式選取](#標記式選取)。
+選取項目不填色。滑入與按下只加上中性疊色。既有指示條與選取文字使用 `NfcAccentStrongBrush`。
+停用時背景透明。停用且選取時，指示條保留並使用 `NfcTextDisabledBrush`。
+
 ### 清單狀態與 token
 
-靜止時透明，滑鼠移入使用 `NfcSelectionSurfaceBrush`，按下使用 `NfcSecondaryActionPressedBrush`。
-選取項目使用柔和主色表面、主色文字與 2 × 12 DIP 主色標記。標記距左緣 4 DIP，與文字之間留 4 DIP。
+靜止時使用 `Nvt.Interaction.RestBrush`（alpha 為 0 的滑入色），滑鼠移入使用 `Nvt.Interaction.HoverBrush`，按下使用 `Nvt.Interaction.PressedBrush`。
+選取項目使用隨主色變動的選取底色 `Nvt.Controls.SelectedBrush`、主色文字與 2 × 12 DIP 主色標記。標記距左緣 4 DIP，與文字之間留 4 DIP。
 多重選取使用相同外觀。
 停用項目維持 opacity 1，並使用 `NfcTextDisabledBrush`。
 停用且選取時使用 `NfcSelectionSurfaceBrush`。
 鍵盤焦點顯示一個 2 DIP 框，向內縮 2 DIP，避免捲動時裁切。
 滑鼠焦點不顯示框，焦點也不改變清單項目顏色。
 
-List 別名與 Choice 列、勾選 MenuItem、`toggleSoft` 共用 `Nvt.Controls.Selected*` 資源。
+List 別名與 Choice 列、`toggleSoft` 共用已調整的 `Nvt.Controls.Selected*` 筆刷。勾選的 MenuItem 不再讀取它們。
 同時覆寫 `Nvt.List.Selected*` 資源，即可在執行時替換選取色票。
 
 | Token | Light | Dark |
 | --- | --- | --- |
-| `Nvt.List.SelectedBrush` | `#EFF3FD`, `Nvt.Controls.SelectedBrush` | `#1A2940`, `Nvt.Controls.SelectedBrush` |
-| `Nvt.List.SelectedPointerOverBrush` | `#E3ECFC`, `Nvt.Controls.SelectedPointerOverBrush` | `#20334F`, `Nvt.Controls.SelectedPointerOverBrush` |
-| `Nvt.List.SelectedPressedBrush` | `#DCE7FA`, `Nvt.Controls.SelectedPressedBrush` | `#243C5B`, `Nvt.Controls.SelectedPressedBrush` |
-| `Nvt.List.SelectedLabelBrush` | `#0E3C9E`, `Nvt.Controls.SelectedForegroundBrush` | `#BEDAFF`, `Nvt.Controls.SelectedForegroundBrush` |
+| `Nvt.List.SelectedBrush` | `#D5E1FB`, `Nvt.Controls.SelectedBrush` | `#223755`, `Nvt.Controls.SelectedBrush` |
+| `Nvt.List.SelectedPointerOverBrush` | `#E3EBFC`, `Nvt.Controls.SelectedPointerOverBrush` | `#20334F`, `Nvt.Controls.SelectedPointerOverBrush` |
+| `Nvt.List.SelectedPressedBrush` | `#DCE6FC`, `Nvt.Controls.SelectedPressedBrush` | `#243B5C`, `Nvt.Controls.SelectedPressedBrush` |
+| `Nvt.List.SelectedLabelBrush` | `#113D9D`, `Nvt.Controls.SelectedForegroundBrush` | `#BEDAFB`, `Nvt.Controls.SelectedForegroundBrush` |
 | `Nvt.List.TransparentBrush` | `#00FFFFFF`，`Nvt.Toggle.TransparentBrush` | 相同 |
 | `Nvt.List.CompactHeight` | 24 | 24 |
 
@@ -779,15 +864,26 @@ List 別名與 Choice 列、勾選 MenuItem、`toggleSoft` 共用 `Nvt.Controls.
 Pill 表面圓角為 8 DIP，Square 為 6 DIP。
 表面四周預留透明陰影空間，彈出位置的 offset 會補償這段空間。
 
+### 一般 Flyout 面板
+
+載入 `MenuStyles.axaml` 後，所有一般 `FlyoutPresenter` 都會套用樣式，既有應用程式的 `Flyout` 面板也會改變，不需另加 class。
+面板使用選單的表面與框線、和選單彈出面板相同的圓角（Pill 8 / Square 6 DIP），文字使用 `NfcTextBrush` 與 Core UI 字型、13 字級。四邊內距為 12 DIP。
+只設定上述屬性。宿主主題保留自己的範本，所以 [Fluent 12.1.1 的尺寸限制](https://github.com/AvaloniaUI/Avalonia/blob/12.1.1/src/Avalonia.Themes.Fluent/Accents/BaseResources.xaml)仍然有效：寬 96–456 DIP、高 40–758 DIP，水平與垂直自動捲動。上述表面、框線、圓角、字型與內距的值，優先於設定同樣屬性的 `FlyoutPresenterTheme`；要保留別的外觀，請在這個 include 之後宣告應用程式樣式。
+`LogConsoleStyles.axaml` 會載入 `MenuStyles.axaml`，只載入 LogConsole 樣式的應用程式也會套用這個面板外觀。選單 flyout、Dialogs 與 MessageCenter 保留自己的表面。角色按鈕的 flyout 內，文字沿用自己容器的顏色。
+
+`SharedUiRolesTests` 檢查實際幾何、狀態色、100–200% 縮放下的焦點空間、應用程式主色替換、捲動，以及兩種主題下在應用程式、一般與 subtle 底色上至少 4.5:1 的啟用文字對比。Dark 停用文字在這些表面上也達 4.5:1。
+設定 `NVT_ROLES_098_IMAGES_DIR` 後執行 `SharedRoleGalleryTests`，可輸出兩種形狀、兩種 rest-fill 模式、100% 與 150% 縮放的英文合成內容 PNG。
+
 ### 選單狀態與 token
 
-滑鼠移入、原生選單選取與鍵盤焦點使用 `NfcSelectionSurfaceBrush`。
-按下使用 `NfcSecondaryActionPressedBrush`。
+靜止使用 `Nvt.Interaction.RestBrush`。滑鼠移入、鍵盤焦點與子選單展開使用 `Nvt.Interaction.HoverBrush`。
+原生選單選取（`:selected`）不填色。按下使用 `Nvt.Interaction.PressedBrush`。
+狀態底色出現時，快速鍵文字改用 `NfcTextBrush`。文字與列底色一起淡入淡出（150 ms），淡入過程中不會出現淡色文字落在滑入底色上的畫格。項目或任一祖先加上 `.reducedMotion` 時，文字淡入與列底色淡入一起停止。
 停用內容使用 `NfcTextDisabledBrush`，opacity 維持 1。
-勾選項目使用共用選取底色、前景、滑過與按下 token。
+勾選項目沒有底色，沿用一般前景，只用勾號表示狀態。
 12 DIP 勾號置於固定 20 DIP 欄位，與標籤留 8 DIP 間距；圖示保留自己的 20 DIP 欄。
 普通 menu-bar 命令省略勾號欄。原生導覽選取與勾選狀態維持獨立。
-快捷鍵文字使用 `NfcTextMutedBrush`；勾選項目改用選取前景。子選單保留箭頭。
+快捷鍵文字使用 `NfcTextMutedBrush`。子選單保留箭頭。
 選單列採用相同項目狀態與高度。
 
 焦點框跟隨 Avalonia 的 `:focus-visible` 狀態。
@@ -841,9 +937,9 @@ Headless 測試涵蓋兩種主題與形狀、狀態優先順序、精確尺寸�
 
 | 對比 | Light | Dark |
 | --- | --- | --- |
-| 選取清單文字與標記 | 7.807:1 | 7.830:1 |
-| 停用文字 | 3.903:1 | 4.275:1 |
-| 焦點框對項目填色 | 5.340:1 | 6.194:1 |
+| 選取清單文字與標記 | 7.342:1 | 7.876:1 |
+| 停用文字 | 3.582:1 | 3.574:1 |
+| 焦點框對項目填色 | 4.838:1 | 5.988:1 |
 
 `ListMenuStylesRenderer` 僅在設定 `NVT_LIST_IMAGES_DIR` 時匯出。
 輸出 `list-light.png`、`list-dark.png`、`list-square-light.png` 與 `list-before-light.png`。
@@ -914,12 +1010,15 @@ NFH 零差異採用：
 | `toggleIcon` | 由宿主提供圖示與無障礙名稱的 `ToggleButton`。 | 40 × 40。 |
 | `toggleSwitch` | 套用開關模板的 `ToggleButton`。 | 點擊區 58 × 40。 |
 | `ToggleSwitch` | 原生控制項不需 class，即使用相同開關外觀。 | 軌道 52 × 28、旋鈕 22 × 22、位移 24。 |
+| `compact` | 窄面板用的選用 class，加在 `ToggleSwitch` 或 `ToggleButton.toggleSwitch`。 | 點擊區 46 × 32、軌道 40 × 20、旋鈕 14 × 14、位移 20。 |
 
 所有尺寸皆為裝置獨立像素。
-兩種主題與形狀下，開關旋鈕皆維持圓形與白色。
+兩種主題與形狀下，開關旋鈕皆維持圓形。啟用且勾選時使用主按鈕標籤筆刷；未勾選、停用及 danger 的旋鈕維持白色。
 開關模板只顯示軌道。可見標籤請放在旁邊，並提供無障礙名稱。
 宿主負責選取規則、命令與內容。
-每個控制項只使用一個切換角色。
+每個控制項只使用一個切換角色。`compact` 是尺寸修飾，不算角色。
+
+只在 58 DIP 的開關擠到標籤時使用 `compact`。它只改尺寸：顏色、狀態、`danger`、2 px 焦點框與停用外觀都相同。點擊區高度維持共用控制項高度 `NfcControlHeight`。
 
 ### 切換狀態與 danger
 
@@ -932,9 +1031,9 @@ Space 切換勾選狀態。
 
 | 狀態 | Segment、tab 與 icon 填色 | 內容 | 開關軌道 |
 | --- | --- | --- | --- |
-| Rest | Segment 與 tab 透明；icon 使用 `NfcSurfaceSubtleBrush`。 | `NfcTextSecondaryBrush` | `NfcBorderBrush` |
-| Pointer over | Segment 使用 `NfcSurfaceSubtleBrush`；tab 與 icon 使用 `NfcSelectionSurfaceBrush`。 | `NfcTextBrush` | `NfcTextDisabledBrush` |
-| Pressed | `NfcSecondaryActionPressedBrush` | `NfcTextStrongBrush` | `NfcBorderBrush` |
+| Rest | Segment 使用 `Nvt.Toggle.SegmentRestBrush`（alpha 為 0 的群組表面色）；tab 使用 `Nvt.Toggle.RestBrush`（alpha 為 0 的滑入色）；icon 使用 `NfcSurfaceSubtleBrush`。 | `NfcTextSecondaryBrush` | `NfcBorderBrush` |
+| Pointer over | Segment 使用 `NfcSurfaceSubtleBrush`；tab 使用 `Nvt.Interaction.HoverBrush`；icon 使用 `Nvt.Interaction.HoverFillBrush`。 | `NfcTextBrush` | `NfcTextDisabledBrush` |
+| Pressed | Tab 使用 `Nvt.Interaction.PressedBrush`；segment 與 icon 使用 `Nvt.Interaction.PressedFillBrush`。 | `NfcTextStrongBrush` | `NfcBorderBrush` |
 | Checked | `Nvt.Toggle.SelectedBrush` | `Nvt.Toggle.SelectedLabelBrush` | `Nvt.Toggle.SwitchOnBrush` |
 | Checked pointer over | `Nvt.Toggle.SelectedPointerOverBrush` | `Nvt.Toggle.SelectedLabelBrush` | `Nvt.Toggle.SwitchPointerOverBrush` |
 | Checked pressed | `Nvt.Toggle.SelectedPressedBrush` | `Nvt.Toggle.SelectedLabelBrush` | `Nvt.Toggle.SwitchPressedBrush` |
@@ -952,22 +1051,20 @@ Danger 控制項使用 `Nvt.Focus.RingBrush`，勾選後的鍵盤焦點也相同
 
 樣式中的每個顏色與圓角都透過資源取得。
 以下色票適用兩種形狀。
-Light 別名重用既有 Core 筆刷。Dark 填色使用較深顏色，以維持白色內容對比。
-請在同一個資源字典一起覆寫 `Nvt.Toggle.*`，即可替換切換控制項色票。
-替換應用程式或視窗中的該字典，即會更新已掛載的控制項。
+兩種主題的啟用選取填色與標籤皆動態衍生自應用程式主色與主按鈕標籤角色。工具只設定七個應用程式主色鍵，不需覆寫 Toggle token。
 
 | Token | Light | Dark |
 | --- | --- | --- |
-| `Nvt.Toggle.SelectedBrush` | `#1557E9` (`NfcAccentBrush`) | `#1148BE` |
-| `Nvt.Toggle.SelectedPointerOverBrush` | `#1148BE` (`NfcAccentStrongBrush`) | `#0E3C9E` |
-| `Nvt.Toggle.SelectedPressedBrush` | `#0E3C9E` | `#0B307E` |
-| `Nvt.Toggle.SelectedLabelBrush` | `#FFFFFF` | `#FFFFFF` |
-| `Nvt.Toggle.DangerFillBrush` | `#A82035` (`NfcDangerTextBrush`) | `#A82035` |
-| `Nvt.Toggle.DangerFillPointerOverBrush` | `#861B2C` (`NfcDangerTextStrongBrush`) | `#861B2C` |
-| `Nvt.Toggle.DangerFillPressedBrush` | `#861B2C` (`NfcDangerTextStrongBrush`) | `#861B2C` |
-| `Nvt.Toggle.SwitchOnBrush` | `#2563EB` | `#2563EB` |
-| `Nvt.Toggle.SwitchPointerOverBrush` | `#1D4ED8` | `#1D4ED8` |
-| `Nvt.Toggle.SwitchPressedBrush` | `#1E40AF` | `#1E40AF` |
+| `Nvt.Toggle.SelectedBrush` | `#1557E9` (`NfcAccentBrush`) | `#5FA5FA` (`NfcAccentBrush`) |
+| `Nvt.Toggle.SelectedPointerOverBrush` | `#1148BE` (`NfcAccentStrongBrush`) | `#8FBFFB` (`NfcAccentStrongBrush`) |
+| `Nvt.Toggle.SelectedPressedBrush` | `#113EA0` (`NfcAccentStrongBrush` → `NfcTextStrongBrush`, 20%) | `#A4CBFB` (`NfcAccentStrongBrush` → `NfcTextStrongBrush`, 20%) |
+| `Nvt.Toggle.SelectedLabelBrush` | `#FFFFFF` (`Nvt.Button.PrimaryLabelBrush`) | `#0B1220` (`Nvt.Button.PrimaryLabelBrush`) |
+| `Nvt.Toggle.DangerFillBrush` | `#A82035` (`NfcDangerTextBrush`) | `#CC3F54` |
+| `Nvt.Toggle.DangerFillPointerOverBrush` | `#861B2C` (`NfcDangerTextStrongBrush`) | `#C8384D` |
+| `Nvt.Toggle.DangerFillPressedBrush` | `#861B2C` (`NfcDangerTextStrongBrush`) | `#C8384D` |
+| `Nvt.Toggle.SwitchOnBrush` | `#1557E9` (`NfcAccentBrush`) | `#5FA5FA` (`NfcAccentBrush`) |
+| `Nvt.Toggle.SwitchPointerOverBrush` | `#1148BE` (`NfcAccentStrongBrush`) | `#8FBFFB` (`NfcAccentStrongBrush`) |
+| `Nvt.Toggle.SwitchPressedBrush` | `#113EA0` (`NfcAccentStrongBrush` → `NfcTextStrongBrush`, 20%) | `#A4CBFB` (`NfcAccentStrongBrush` → `NfcTextStrongBrush`, 20%) |
 | `Nvt.Toggle.KnobBrush` | `#FFFFFF` | `#FFFFFF` |
 | `Nvt.Toggle.TransparentBrush` | `#00FFFFFF` | `#00FFFFFF` |
 
@@ -980,11 +1077,13 @@ Light 別名重用既有 Core 筆刷。Dark 填色使用較深顏色，以維持
 
 | 對比 | Light | Dark |
 | --- | --- | --- |
-| 白色對勾選的 segment、tab 與 icon | 5.879:1 | 7.794:1 |
-| 白色對勾選的開關 | 5.169:1 | 5.169:1 |
-| 白色對勾選的 danger | 7.184:1 | 7.184:1 |
-| 標準焦點框對相鄰表面 | 4.228:1 | 5.572:1 |
-| 停用文字 | 3.903:1 | 4.275:1 |
+| 主按鈕標籤對勾選的 segment、tab 與 icon | 5.879:1 | 7.355:1 |
+| 主按鈕標籤對勾選的開關 | 5.879:1 | 7.355:1 |
+| 白色對勾選的 danger | 7.184:1 | 4.766:1 |
+| 勾選的開關軌道對頁面表面 | 5.367:1 | 6.182:1 |
+| 勾選的 danger 填色對頁面表面 | 6.558:1 | 3.094:1 |
+| 標準焦點框對相鄰表面 | 3.879:1 | 4.658:1 |
+| 停用文字 | 3.582:1 | 3.574:1 |
 | 所有狀態的旋鈕對軌道 | 4.015:1 | 3.422:1 |
 
 ### 共用形狀設定
@@ -1017,7 +1116,7 @@ Light 與 Dark 使用相同數值。
 | `Nvt.Shape.RoundCornerRadius` | 999 | 999 |
 
 開關軌道使用 `Nvt.Shape.ControlCornerRadius`，焦點框使用 `Nvt.Shape.FocusCornerRadius`。
-旋鈕保持圓形；軌道 52 × 28、旋鈕 22 × 22、移動 24 DIP 均不變。
+旋鈕保持圓形；軌道 52 × 28、旋鈕 22 × 22、移動 24 DIP 均不變（`compact` 為 40 × 20、14 × 14、20 DIP）。
 既有 Button 角色維持目前的圓角資源。
 
 ### 切換控制項採用步驟
@@ -1038,6 +1137,7 @@ Light 與 Dark 使用相同數值。
 <ToggleButton Classes="toggleTab" Content="Overview" />
 <ToggleButton Classes="toggleSwitch danger" AutomationProperties.Name="Enable option" />
 <ToggleSwitch AutomationProperties.Name="Enable option" />
+<ToggleSwitch Classes="compact" AutomationProperties.Name="Enable option" />
 ```
 
 `ToggleStylesRenderer` 以 headless 方式檢查配置，僅在設定 `NVT_TOGGLE_IMAGES_DIR` 時寫入圖片。
@@ -1052,7 +1152,7 @@ Light 與 Dark 使用相同數值。
 
 | 狀態 | 填色 | 文字與圖示 |
 | --- | --- | --- |
-| Off | `Nvt.Toggle.TransparentBrush` | `Nvt.Toggle.SoftForegroundBrush` |
+| Off | `Nvt.Toggle.RestBrush` | `Nvt.Toggle.SoftForegroundBrush` |
 | Off pointer over | `Nvt.Toggle.SoftPointerOverBrush` | `Nvt.Toggle.SoftPointerOverForegroundBrush` |
 | Off pressed | `Nvt.Toggle.SoftPressedBrush` | `Nvt.Toggle.SoftPressedForegroundBrush` |
 | On | `Nvt.Toggle.SoftCheckedBrush` | `Nvt.Toggle.SoftCheckedForegroundBrush` |
@@ -1062,20 +1162,20 @@ Light 與 Dark 使用相同數值。
 | Disabled，on | `Nvt.Toggle.SoftDisabledCheckedBrush` | `Nvt.Toggle.SoftDisabledForegroundBrush` |
 | Keyboard focus | 保留目前填色。 | 保留目前前景色。 |
 
-以下別名在兩種主題共用 Core 資源。選取狀態使用改版驗證章節記載的淡色色盤。
+以下別名在兩種主題共用 Core 筆刷物件。選取狀態透過已調整的共用筆刷跟隨應用程式主色。
 替換包含這些 `Nvt.Toggle.Soft*` 鍵的單一字典，即可一起更新已掛載的控制項。
 
 | Token | Core 資源 | Light | Dark |
 | --- | --- | --- | --- |
-| `Nvt.Toggle.SoftCheckedBrush` | `Nvt.Controls.SelectedBrush` | `#EFF3FD` | `#1A2940` |
-| `Nvt.Toggle.SoftCheckedForegroundBrush` | `Nvt.Controls.SelectedForegroundBrush` | `#0E3C9E` | `#BEDAFF` |
-| `Nvt.Toggle.SoftPointerOverBrush` | `NfcSelectionSurfaceBrush` | `#E8EEF5` | `#1E293B` |
-| `Nvt.Toggle.SoftPressedBrush` | `NfcSecondaryActionPressedBrush` | `#E2E8F0` | `#243247` |
+| `Nvt.Toggle.SoftCheckedBrush` | `Nvt.Controls.SelectedBrush` | `#D5E1FB` | `#223755` |
+| `Nvt.Toggle.SoftCheckedForegroundBrush` | `Nvt.Controls.SelectedForegroundBrush` | `#113D9D` | `#BEDAFB` |
+| `Nvt.Toggle.SoftPointerOverBrush` | `Nvt.Interaction.HoverBrush` | `#331E293B` | `#33E2E8F0` |
+| `Nvt.Toggle.SoftPressedBrush` | `Nvt.Interaction.PressedBrush` | `#3D1E293B` | `#3DE2E8F0` |
 | `Nvt.Toggle.SoftForegroundBrush` | `NfcTextSecondaryBrush` | `#475569` | `#CBD5E1` |
 | `Nvt.Toggle.SoftPointerOverForegroundBrush` | `NfcTextBrush` | `#1E293B` | `#E2E8F0` |
 | `Nvt.Toggle.SoftPressedForegroundBrush` | `NfcTextStrongBrush` | `#0F172A` | `#F8FAFC` |
 | `Nvt.Toggle.SoftDisabledForegroundBrush` | `NfcTextDisabledBrush` | `#68778C` | `#7B8CA5` |
-| `Nvt.Toggle.SoftDisabledCheckedBrush` | `NfcSelectionSurfaceBrush` | `#E8EEF5` | `#1E293B` |
+| `Nvt.Toggle.SoftDisabledCheckedBrush` | `NfcSelectionSurfaceBrush` | `#DCE5EF` | `#26364D` |
 
 本體圓角使用 `Nvt.Shape.ControlCornerRadius`：Pill 為 999，Square 為 6。
 焦點圓角使用 `Nvt.Shape.FocusCornerRadius`：Pill 為 999，Square 為 10。
@@ -1088,10 +1188,10 @@ Light 與 Dark 使用相同數值。
 Space 切換數值，Tab 聚焦控制項，停用控制項忽略輸入。
 
 文字與圖示繼承相同前景色，在兩種主題皆達到 4.5:1 對比。
-Light 選取靜止、滑過、按下文字對比為 8.759、8.185、7.807:1。
-Dark 分別為 10.216、8.898、7.830:1。
-此角色使用 `Nvt.Controls.FocusBrush`。對三種選取底色的最低值，Light 為 5.340:1、Dark 為 6.194:1。
-Disabled on 的文字對其選取底色，亮色為 3.903:1，暗色為 4.275:1。
+Light 選取靜止、滑過、按下文字對比為 7.342、8.059、7.698:1。
+Dark 分別為 8.370、8.867、7.876:1。
+此角色使用 `Nvt.Controls.FocusBrush`。對三種選取底色的最低值，Light 為 5.067:1、Dark 為 6.252:1。
+Disabled on 的文字對其選取底色，亮色為 3.582:1，暗色為 3.574:1。
 
 採用分成三步：
 
@@ -1117,7 +1217,7 @@ Disabled on 的文字對其選取底色，亮色為 3.903:1，暗色為 4.275:1�
 ## CheckBox
 
 可見列使用 `Nvt.Shape.ControlCornerRadius`，核取指示框保留圓角 6 的方形。
-靜止使用 subtle 表面（Soft 靜止填色模式；見[靜止填色設定](#靜止填色設定)）；滑過與按下改變整列底色。勾選與不確定列共用三段淡色選取狀態。
+靜止使用 subtle 表面（Soft 靜止填色模式；見[靜止填色設定](#靜止填色設定)）；滑過與按下改變整列底色。按下使用 `Nvt.Interaction.PressedFillBrush`。靜止填色模式 None 下，整列靜止時使用 `Nvt.Interaction.RestBrush`，滑過與按下使用 `Nvt.Interaction.HoverBrush` 與 `Nvt.Interaction.PressedBrush`。勾選與不確定列共用三段淡色選取狀態；模式 None 下，勾選列靜止時使用 `Nvt.Controls.SelectedRestBrush`。
 列 padding 為 10,6；compact 為 10,2。啟用標籤使用 `Nvt.Controls.ChoiceForegroundBrush`。
 
 `ChoiceStyles.axaml` 為原生核取方塊提供共用 Core 外觀，不需指定外觀 class。
@@ -1133,7 +1233,7 @@ Disabled on 的文字對其選取底色，亮色為 3.903:1，暗色為 4.275:1�
 目前使用清單需要此變體來呈現篩選核取方塊。
 
 Space 保留 Avalonia 的二態循環。`IsThreeState="True"` 依序循環未勾選、勾選、不確定，再回到未勾選。
-不確定狀態顯示白色短橫線，勾選狀態顯示白色勾號。
+不確定狀態顯示短橫線，勾選狀態顯示勾號。啟用時使用主按鈕標籤筆刷，停用時維持白色。
 停用選項保留選取圖示與 opacity 1。
 
 ### 選項狀態
@@ -1157,7 +1257,7 @@ Space 保留 Avalonia 的二態循環。`IsThreeState="True"` 依序循環未勾
 | 鍵盤焦點 | 保留目前底色 | 保留目前外框 | 保留目前標籤 |
 
 停用控制項忽略指標、按下與鍵盤焦點樣式。
-兩種主題的白色選取內容均使用 `Nvt.Toggle.SelectedLabelBrush`。
+兩種主題的啟用選取內容使用 `Nvt.Toggle.SelectedLabelBrush`，動態跟隨 `Nvt.Button.PrimaryLabelBrush`；停用內容維持白色。
 深色主題的選取外框使用較亮的 Core 強調色，確保指示框與鄰近底色可辨識。
 
 ### 選項 token
@@ -1177,7 +1277,7 @@ Space 保留 Avalonia 的二態循環。`IsThreeState="True"` 依序循環未勾
 | `NfcFontSize13` | 13 | 13 |
 | `NfcSurfaceBrush` | `#FFFFFF` | `#111827` |
 | `NfcSurfaceSubtleBrush` | `#F8FAFC` | `#182337` |
-| `NfcSelectionSurfaceBrush` | `#E8EEF5` | `#1E293B` |
+| `NfcSelectionSurfaceBrush` | `#DCE5EF` | `#26364D` |
 | `NfcBorderBrush` | `#718096` | `#708198` |
 | `NfcTextBrush` | `#1E293B` | `#E2E8F0` |
 | `NfcTextSecondaryBrush` | `#475569` | `#CBD5E1` |
@@ -1185,10 +1285,10 @@ Space 保留 Avalonia 的二態循環。`IsThreeState="True"` 依序循環未勾
 | `NfcTextDisabledBrush` | `#68778C` | `#7B8CA5` |
 | `NfcAccentBorderBrush` | `#1557E9` | `#5FA5FA` |
 | `NfcAccentBorderStrongBrush` | `#1148BE` | `#8FBFFB` |
-| `Nvt.Toggle.SelectedBrush` | `#1557E9` | `#1148BE` |
-| `Nvt.Toggle.SelectedPointerOverBrush` | `#1148BE` | `#0E3C9E` |
-| `Nvt.Toggle.SelectedPressedBrush` | `#0E3C9E` | `#0B307E` |
-| `Nvt.Toggle.SelectedLabelBrush` | `#FFFFFF` | `#FFFFFF` |
+| `Nvt.Toggle.SelectedBrush` | `#1557E9` (`NfcAccentBrush`) | `#5FA5FA` (`NfcAccentBrush`) |
+| `Nvt.Toggle.SelectedPointerOverBrush` | `#1148BE` (`NfcAccentStrongBrush`) | `#8FBFFB` (`NfcAccentStrongBrush`) |
+| `Nvt.Toggle.SelectedPressedBrush` | `#113EA0` (`NfcAccentStrongBrush` → `NfcTextStrongBrush`, 20%) | `#A4CBFB` (`NfcAccentStrongBrush` → `NfcTextStrongBrush`, 20%) |
+| `Nvt.Toggle.SelectedLabelBrush` | `#FFFFFF` (`Nvt.Button.PrimaryLabelBrush`) | `#0B1220` (`Nvt.Button.PrimaryLabelBrush`) |
 | `Nvt.Toggle.TransparentBrush` | `#00FFFFFF` | `#00FFFFFF` |
 | `Nvt.Controls.FocusBrush` | `#1557C0` | `#8FC5FF` |
 | `Nvt.Focus.RingThickness` | 2 | 2 |
@@ -1203,12 +1303,12 @@ Space 保留 Avalonia 的二態循環。`IsThreeState="True"` 依序循環未勾
 
 | 對比 | Light | Dark |
 | --- | --- | --- |
-| 啟用標籤 | 14.328:1 | 11.215:1 |
-| 停用標籤 | 3.698:1 | 3.783:1 |
-| 所有狀態的指示框外框 | 3.257:1 | 3.256:1 |
-| 所有選取狀態的白色圖示，含停用 | 4.559:1 | 3.422:1 |
-| 啟用勾選底色上的白色圖示 | 5.879:1 | 7.794:1 |
-| 鍵盤焦點框 | 5.340:1 | 6.194:1 |
+| 啟用且選取的標籤 | 13.595:1 | 11.320:1 |
+| 停用標籤 | 3.582:1 | 3.574:1 |
+| 所有狀態的指示框外框 | 3.154:1 | 3.076:1 |
+| 所有選取狀態的圖示，含停用 | 4.559:1 | 3.422:1 |
+| 啟用勾選底色上的主按鈕標籤圖示 | 5.879:1 | 7.355:1 |
+| 鍵盤焦點框 | 4.129:1 | 4.923:1 |
 
 ### CheckBox 採用步驟
 
@@ -1233,7 +1333,7 @@ Space 保留 Avalonia 的二態循環。`IsThreeState="True"` 依序循環未勾
 
 `ChoiceStyles.axaml` 同時為原生單選按鈕提供外觀，不需指定外觀 class。
 載入 CheckBox 章節所述的相同主題 token 與樣式。
-單選外框尺寸為 20 × 20 DIP，勾選時顯示 10 DIP 白色圓點。
+單選外框尺寸為 20 × 20 DIP，勾選時顯示 10 DIP 圓點。啟用時跟隨主按鈕標籤筆刷，停用時維持白色。
 `Nvt.Shape.RoundCornerRadius` 讓外框在 Pill 與 Square 均保持圓形。
 標籤間距、列高、換行、焦點框、轉場、停用選取與 `compact` class 均遵循核取方塊規則。
 單選按鈕使用選項狀態表中的勾選與未勾選狀態。
@@ -1274,22 +1374,23 @@ Avalonia 12.1.1 需由宿主設定 `XYFocus.NavigationModes="Keyboard"`，方向
 在 Fluent 後載入既有家族樣式；`ThemeTokens.axaml` 自動引入 `ControlTokens.axaml`。
 移除衝突的本機幾何、色盤、列填色、握柄與焦點樣式，保留應用邏輯與原生鍵盤行為。
 
-ListBoxItem、ComboBoxItem、勾選 MenuItem、Choice 列與 `toggleSoft` 共用選取底色。
-List 與 Toggle 別名保留供字典替換；同一家族色盤應一起替換。
+ListBoxItem、ComboBoxItem、Choice 列與 `toggleSoft` 共用選取底色。勾選的 MenuItem 沒有底色。
+List、Tab、Form 與 Toggle 公開筆刷鍵保留；選取值動態跟隨應用程式主色，不需覆寫家族 token。
 
 | Token | Light | Dark |
 | --- | --- | --- |
-| `Nvt.Controls.SelectedBrush` | `#EFF3FD` | `#1A2940` |
-| `Nvt.Controls.SelectedPointerOverBrush` | `#E3ECFC` | `#20334F` |
-| `Nvt.Controls.SelectedPressedBrush` | `#DCE7FA` | `#243C5B` |
-| `Nvt.Controls.SelectedForegroundBrush` | `#0E3C9E` | `#BEDAFF` |
+| `Nvt.Controls.SelectedBrush` | `#D5E1FB` | `#223755` |
+| `Nvt.Controls.SelectedPointerOverBrush` | `#E3EBFC` | `#20334F` |
+| `Nvt.Controls.SelectedRestBrush` | `#00E3EBFC` | `#0020334F` |
+| `Nvt.Controls.SelectedPressedBrush` | `#DCE6FC` | `#243B5C` |
+| `Nvt.Controls.SelectedForegroundBrush` | `#113D9D` | `#BEDAFB` |
 | `Nvt.Controls.FocusBrush` | `#1557C0` | `#8FC5FF` |
 | `Nvt.Controls.ChoiceForegroundBrush` | `#0F172A` | `#FFFFFF` |
-| `Nvt.Controls.ExpanderPressedBrush` | `#CBD5E1` | `#29384D` |
+| `Nvt.Controls.ExpanderPressedBrush` | `#C9CCD0` | `#434A57` |
 | `Nvt.Controls.ExpanderPressedForegroundBrush` | `#0B1220` | `#FFFFFF` |
 | `Nvt.Controls.ExpanderDisabledForegroundBrush` | `#637085` | `#91A1B9` |
-| `Nvt.Toggle.SoftCheckedPointerOverBrush` | `#E3ECFC` | `#20334F` |
-| `Nvt.Toggle.SoftCheckedPressedBrush` | `#DCE7FA` | `#243C5B` |
+| `Nvt.Toggle.SoftCheckedPointerOverBrush` | `#E3EBFC` | `#20334F` |
+| `Nvt.Toggle.SoftCheckedPressedBrush` | `#DCE6FC` | `#243B5C` |
 
 | Token | Pill | Square |
 | --- | --- | --- |
@@ -1318,36 +1419,36 @@ List 與 Toggle 別名保留供字典替換；同一家族色盤應一起替換�
 | `Nvt.GridSplitter.PressedLineThickness` | 3 | 3 |
 
 下列新配色使用 WCAG 相對亮度、不透明 sRGB 色彩，適用兩種形狀；數值取三位小數。
-文字、圖示、啟用外框與焦點均保留原文件最低對比。
+文字保留 4.5:1、啟用外框與焦點保留 3:1；既有測試對比下限不變。
 裝飾分隔線與停用 splitter 提示依設計刻意變淡，不承載文字或啟用控制項辨識。
 
 | Contrast | Light | Dark |
 | --- | --- | --- |
-| 選取：文字、圖示與標記 | 8.759:1 | 10.216:1 |
-| 選取：Choice 標籤 | 16.075:1 | 14.633:1 |
-| 選取：Choice 外框 | 5.294:1 | 5.748:1 |
-| 選取：淡色列焦點 | 5.991:1 | 8.082:1 |
-| 選取滑過：文字、圖示與標記 | 8.185:1 | 8.898:1 |
-| 選取滑過：Choice 標籤 | 15.022:1 | 12.744:1 |
-| 選取滑過：Choice 外框 | 6.558:1 | 6.683:1 |
-| 選取滑過：淡色列焦點 | 5.598:1 | 7.039:1 |
-| 選取按下：文字、圖示與標記 | 7.807:1 | 7.830:1 |
-| 選取按下：Choice 標籤 | 14.328:1 | 11.215:1 |
-| 選取按下：Choice 外框 | 6.255:1 | 5.882:1 |
-| 選取按下：淡色列焦點 | 5.340:1 | 6.194:1 |
+| 選取：文字、圖示與標記 | 7.342:1 | 8.370:1 |
+| 選取：Choice 標籤 | 13.595:1 | 12.030:1 |
+| 選取：Choice 外框 | 4.477:1 | 4.725:1 |
+| 選取：淡色列焦點 | 5.067:1 | 6.644:1 |
+| 選取滑過：文字、圖示與標記 | 8.059:1 | 8.867:1 |
+| 選取滑過：Choice 標籤 | 14.924:1 | 12.744:1 |
+| 選取滑過：Choice 外框 | 6.516:1 | 6.683:1 |
+| 選取滑過：淡色列焦點 | 5.562:1 | 7.039:1 |
+| 選取按下：文字、圖示與標記 | 7.698:1 | 7.876:1 |
+| 選取按下：Choice 標籤 | 14.254:1 | 11.320:1 |
+| 選取按下：Choice 外框 | 6.223:1 | 5.937:1 |
+| 選取按下：淡色列焦點 | 5.312:1 | 6.252:1 |
 | Choice 標籤／靜止 | 17.063:1 | 15.737:1 |
 | Choice 外框／靜止 | 3.838:1 | 3.959:1 |
 | Choice 焦點／靜止 | 6.359:1 | 8.692:1 |
-| Choice 標籤／滑過 | 15.285:1 | 14.629:1 |
-| Choice 外框／滑過 | 6.488:1 | 9.853:1 |
-| Choice 焦點／滑過 | 5.696:1 | 8.080:1 |
-| Choice 標籤／按下 | 14.482:1 | 12.945:1 |
-| Choice 外框／按下 | 14.482:1 | 12.373:1 |
-| Choice 焦點／按下 | 5.397:1 | 7.150:1 |
+| Choice 標籤／滑過 | 14.025:1 | 12.229:1 |
+| Choice 外框／滑過 | 5.953:1 | 8.237:1 |
+| Choice 焦點／滑過 | 5.227:1 | 6.754:1 |
+| Choice 標籤／按下 | 11.078:1 | 8.914:1 |
+| Choice 外框／按下 | 11.078:1 | 8.520:1 |
+| Choice 焦點／按下 | 4.129:1 | 4.923:1 |
 | Choice 停用文字與外框／列 | 4.358:1 | 4.599:1 |
 | Expander 靜止文字與箭頭 | 13.982:1 | 12.766:1 |
-| Expander 滑過文字與箭頭 | 12.525:1 | 11.866:1 |
-| Expander 按下文字與箭頭 | 12.611:1 | 11.884:1 |
+| Expander 滑過文字與箭頭 | 11.492:1 | 9.920:1 |
+| Expander 按下文字與箭頭 | 11.619:1 | 8.914:1 |
 | Expander 停用文字與箭頭 | 4.794:1 | 5.997:1 |
 | Expander 容器／表面（裝飾） | 1.485:1 | 1.713:1 |
 | 分隔線與內容交界／表面（裝飾） | 1.233:1 | 1.414:1 |
@@ -1358,15 +1459,15 @@ List 與 Toggle 別名保留供字典替換；同一家族色盤應一起替換�
 | Splitter 滑過握柄／表面 | 5.879:1 | 6.968:1 |
 | Splitter 按下線條與握柄／表面 | 7.794:1 | 9.303:1 |
 | Splitter 停用線條與握柄／表面（非互動） | 1.485:1 | 1.713:1 |
-| 實心選取按下白色符號 | 9.728:1 | 12.081:1 |
-| Switch 按下白色旋鈕 | 8.722:1 | 8.722:1 |
+| 實心選取按下主按鈕標籤符號 | 9.457:1 | 11.157:1 |
+| Switch 按下主按鈕標籤旋鈕 | 9.457:1 | 11.157:1 |
 
-審查提議深色 Expander 按下底色 `#334155`，即使白字也只有 10.355:1，低於原本 11.866:1。
-改用 `#29384D` 配白字後為 11.884:1。亮色按下文字改為 `#0B1220`，保留 12.525:1 下限。
-選取文字改為 `#0E3C9E`／`#BEDAFF`；淡色列焦點改為 `#1557C0`／`#8FC5FF`。
-這些配色補償較強的選取底色，不修改全域 `Nfc*` 或 `Nvt.Focus.*` 色彩。
+Expander 標頭與選項列的按下底色是 `Nvt.Interaction.PressedFillBrush`（`#C9CCD0` / `#434A57`）。標頭文字在其上為 11.619:1 / 8.914:1。
+Expander 按下文字維持 Light `#0B1220`、Dark 白色；Choice 標籤在各選取狀態保留原有文字色。
+選取文字混合為 `#113D9D`／`#BEDAFB`；淡色列焦點維持 `#1557C0`／`#8FC5FF`。
+選取前景由強主色混向強文字色，以原有強度跟隨主色，不改變全域色票。
 本次要求 section 保留 44 DIP，因此未採用審查的 40 DIP 建議。
-本次不新增平面圖示角色；既有 Toggle 角色保留幾何，並增加明確的選取按下回饋。
+本次不新增平面圖示角色；既有 Toggle 角色保留幾何。實心按下底色混入 20% 強文字色，與滑入保持差異。
 
 新增的 `RenderRedesign*` 測試沿用家族環境變數，輸出 `<control>-<pill|square>-<light|dark>.png`。
 `separator.png` 同時展示兩個主題，標示 "Not affected by shape"。
@@ -1397,6 +1498,8 @@ List 與 Toggle 別名保留供字典替換；同一家族色盤應一起替換�
 
 原生 `ToggleSwitch` 只有在勾選狀態改變後，才會將旋鈕移至新的 `Nvt.Toggle.SwitchKnobTravel` 位置。
 變更此 token 會立即更新旋鈕畫布寬度，但旋鈕會保留原位置，直到下一次切換。
+compact 開關的 `Nvt.Toggle.CompactSwitchKnobTravel` 也是如此。
+`compact` 與預設開關共用 `Nvt.Toggle.SwitchKnobMargin` 與 `Nvt.Toggle.SwitchKnobTopOffset`。宿主改其中任何一個時，兩種尺寸都要檢查。
 
 | Token | Pill 預設值 | Square 預設值 |
 | --- | --- | --- |
@@ -1449,6 +1552,13 @@ List 與 Toggle 別名保留供字典替換；同一家族色盤應一起替換�
 | `Nvt.Toggle.SwitchKnobTopOffset` | `3` | `3` |
 | `Nvt.Toggle.SwitchFocusWidth` | `60` | `60` |
 | `Nvt.Toggle.SwitchFocusHeight` | `36` | `36` |
+| `Nvt.Toggle.CompactSwitchWidth` | `46` | `46` |
+| `Nvt.Toggle.CompactSwitchTrackWidth` | `40` | `40` |
+| `Nvt.Toggle.CompactSwitchTrackHeight` | `20` | `20` |
+| `Nvt.Toggle.CompactSwitchKnobTravel` | `20` | `20` |
+| `Nvt.Toggle.CompactSwitchKnobSize` | `14` | `14` |
+| `Nvt.Toggle.CompactSwitchFocusWidth` | `48` | `48` |
+| `Nvt.Toggle.CompactSwitchFocusHeight` | `28` | `28` |
 | `Nvt.Toggle.PressedTransform` | `scale(0.98)` | `scale(0.98)` |
 | `Nvt.Toggle.SoftPadding` | `12,0` | `12,0` |
 
@@ -1480,9 +1590,13 @@ TextBox、NumericUpDown、ComboBox 與 TabItem 使用 `UseLayoutRounding=False`�
 - TabControl 新增柔和頁籤列。TabItem 採用柔和選取填色，並在內容方向顯示選取指示線。
 - 控制項支援一般、滑入、按下或展開、鍵盤焦點、停用，以及執行期 Pill／Square 切換。
 
+在 TabControl 或個別 TabItem 加上 `marked`，即可啟用[標記式選取](#標記式選取)。
+選取頁籤不填色。滑入與按下只加上中性疊色。既有指示條使用 `NfcAccentBrush`，選取文字使用 `NfcAccentStrongBrush`。
+停用時背景透明。停用且選取時，指示條保留並使用 `NfcTextDisabledBrush`。
+
 TextBox 與 NumericUpDown 保留原生 `IsReadOnly` 行為。
 唯讀會抑制滑入填色與邊框。錯誤狀態保留唯讀填色，並使用錯誤邊框。
-TextBox 沒有原生 `:pressed` 狀態。狀態圖表強制設定此偽類別，以預覽保留的樣式規則。
+TextBox 與 NumericUpDown 的可編輯區域不會取得 `:pressed`，因此沒有按下填色。只有 ComboBox 與微調按鈕使用按下填色。
 ComboBox 沒有原生唯讀屬性。`readOnly` 類別只提供唯讀視覺狀態。
 採用端負責限制選取。樣式保留原生鍵盤行為。
 
@@ -1507,8 +1621,8 @@ Pill 與 Square 使用相同色盤預設值。別名重用既有筆刷，沒有�
 | --- | --- | --- | --- |
 | `Nvt.Form.TransparentBrush` | `#00FFFFFF` | `#00FFFFFF` | `Nvt.Toggle.TransparentBrush` |
 | `Nvt.Form.FillBrush` | `#F8FAFC` | `#182337` | `NfcSurfaceSubtleBrush` |
-| `Nvt.Form.HoverFillBrush` | `#E8EEF5` | `#1E293B` | `NfcSelectionSurfaceBrush` |
-| `Nvt.Form.PressedFillBrush` | `#E2E8F0` | `#243247` | `NfcSecondaryActionPressedBrush` |
+| `Nvt.Form.HoverFillBrush` | `#DCE5EF` | `#26364D` | `NfcSelectionSurfaceBrush` |
+| `Nvt.Form.PressedFillBrush` | `#D3DDE8` | `#2A3B53` | Fixed value |
 | `Nvt.Form.ReadOnlyFillBrush` | `#F8FAFC` | `#182337` | `NfcSurfaceSubtleBrush` |
 | `Nvt.Form.DisabledFillBrush` | `#F8FAFC` | `#182337` | `NfcSurfaceSubtleBrush` |
 | `Nvt.Form.TextBrush` | `#1E293B` | `#E2E8F0` | `NfcTextBrush` |
@@ -1519,24 +1633,24 @@ Pill 與 Square 使用相同色盤預設值。別名重用既有筆刷，沒有�
 | `Nvt.Form.PressedBorderBrush` | `#0F172A` | `#F8FAFC` | `NfcTextStrongBrush` |
 | `Nvt.Form.ErrorBorderBrush` | `#C04A5C` | `#C96579` | `NfcDangerBorderBrush` |
 | `Nvt.Form.FocusBrush` | `#1557C0` | `#8FC5FF` | `Nvt.Controls.FocusBrush` |
-| `Nvt.Form.SelectionBrush` | `#EFF3FD` | `#1A2940` | `Nvt.Controls.SelectedBrush` |
-| `Nvt.Form.SelectionTextBrush` | `#0E3C9E` | `#BEDAFF` | `Nvt.Controls.SelectedForegroundBrush` |
+| `Nvt.Form.SelectionBrush` | `#D5E1FB` | `#223755` | `Nvt.Controls.SelectedBrush` |
+| `Nvt.Form.SelectionTextBrush` | `#113D9D` | `#BEDAFB` | `Nvt.Controls.SelectedForegroundBrush` |
 | `Nvt.Tab.TransparentBrush` | `#00FFFFFF` | `#00FFFFFF` | `Nvt.Toggle.TransparentBrush` |
 | `Nvt.Tab.StripBrush` | `#F8FAFC` | `#182337` | `NfcSurfaceSubtleBrush` |
-| `Nvt.Tab.FillBrush` | `#00FFFFFF` | `#00FFFFFF` | `Nvt.Toggle.TransparentBrush` |
-| `Nvt.Tab.HoverFillBrush` | `#E8EEF5` | `#1E293B` | `NfcSelectionSurfaceBrush` |
-| `Nvt.Tab.PressedFillBrush` | `#E2E8F0` | `#243247` | `NfcSecondaryActionPressedBrush` |
-| `Nvt.Tab.SelectedFillBrush` | `#EFF3FD` | `#1A2940` | `Nvt.Controls.SelectedBrush` |
-| `Nvt.Tab.SelectedHoverFillBrush` | `#E3ECFC` | `#20334F` | `Nvt.Controls.SelectedPointerOverBrush` |
-| `Nvt.Tab.SelectedPressedFillBrush` | `#DCE7FA` | `#243C5B` | `Nvt.Controls.SelectedPressedBrush` |
+| `Nvt.Tab.FillBrush` | `#001E293B` | `#00E2E8F0` | `Nvt.Interaction.RestBrush` |
+| `Nvt.Tab.HoverFillBrush` | `#331E293B` | `#33E2E8F0` | `Nvt.Interaction.HoverBrush` |
+| `Nvt.Tab.PressedFillBrush` | `#3D1E293B` | `#3DE2E8F0` | `Nvt.Interaction.PressedBrush` |
+| `Nvt.Tab.SelectedFillBrush` | `#D5E1FB` | `#223755` | `Nvt.Controls.SelectedBrush` |
+| `Nvt.Tab.SelectedHoverFillBrush` | `#E3EBFC` | `#20334F` | `Nvt.Controls.SelectedPointerOverBrush` |
+| `Nvt.Tab.SelectedPressedFillBrush` | `#DCE6FC` | `#243B5C` | `Nvt.Controls.SelectedPressedBrush` |
 | `Nvt.Tab.TextBrush` | `#475569` | `#CBD5E1` | `NfcTextSecondaryBrush` |
 | `Nvt.Tab.HoverTextBrush` | `#1E293B` | `#E2E8F0` | `NfcTextBrush` |
 | `Nvt.Tab.PressedTextBrush` | `#0F172A` | `#F8FAFC` | `NfcTextStrongBrush` |
-| `Nvt.Tab.SelectedTextBrush` | `#0E3C9E` | `#BEDAFF` | `Nvt.Controls.SelectedForegroundBrush` |
+| `Nvt.Tab.SelectedTextBrush` | `#113D9D` | `#BEDAFB` | `Nvt.Controls.SelectedForegroundBrush` |
 | `Nvt.Tab.DisabledTextBrush` | `#68778C` | `#7B8CA5` | `NfcTextDisabledBrush` |
 | `Nvt.Tab.DisabledFillBrush` | `#F8FAFC` | `#182337` | `NfcSurfaceSubtleBrush` |
-| `Nvt.Tab.DisabledSelectedFillBrush` | `#E8EEF5` | `#1E293B` | `NfcSelectionSurfaceBrush` |
-| `Nvt.Tab.IndicatorBrush` | `#0E3C9E` | `#BEDAFF` | `Nvt.Controls.SelectedForegroundBrush` |
+| `Nvt.Tab.DisabledSelectedFillBrush` | `#DCE5EF` | `#26364D` | `NfcSelectionSurfaceBrush` |
+| `Nvt.Tab.IndicatorBrush` | `#113D9D` | `#BEDAFB` | `Nvt.Controls.SelectedForegroundBrush` |
 | `Nvt.Tab.FocusBrush` | `#1557C0` | `#8FC5FF` | `Nvt.Controls.FocusBrush` |
 
 ### 表單與頁籤幾何 token
@@ -1598,19 +1712,19 @@ Pill 與 Square 使用相同色盤預設值。別名重用既有筆刷，沒有�
 | 表單邊框／一般／唯讀 | 3.838:1 | 3.959:1 |
 | 表單錯誤邊框／一般／唯讀 | 4.587:1 | 4.212:1 |
 | 表單焦點環／一般／唯讀 | 6.359:1 | 8.692:1 |
-| 表單文字、插入點與微調圖示／滑入 | 12.525:1 | 11.866:1 |
-| 表單提示文字／滑入 | 5.399:1 | 6.512:1 |
-| 表單邊框／滑入 | 6.488:1 | 9.853:1 |
-| 表單錯誤邊框／滑入 | 4.109:1 | 3.916:1 |
-| 表單焦點環／滑入 | 5.696:1 | 8.080:1 |
-| 表單文字、插入點與微調圖示／按下／展開 | 11.866:1 | 10.501:1 |
-| 表單提示文字／按下／展開 | 5.115:1 | 5.763:1 |
-| 表單邊框／按下／展開 | 14.482:1 | 12.373:1 |
-| 表單錯誤邊框／按下／展開 | 3.893:1 | 3.465:1 |
-| 表單焦點環／按下／展開 | 5.397:1 | 7.150:1 |
+| 表單文字、插入點與微調圖示／滑入 | 11.492:1 | 9.920:1 |
+| 表單提示文字／滑入 | 4.954:1 | 5.444:1 |
+| 表單邊框／滑入 | 5.953:1 | 8.237:1 |
+| 表單錯誤邊框／滑入 | 3.770:1 | 3.274:1 |
+| 表單焦點環／滑入 | 5.227:1 | 6.754:1 |
+| 表單文字、插入點與微調圖示／按下／展開 | 10.642:1 | 9.213:1 |
+| 表單提示文字／按下／展開 | 4.588:1 | 5.056:1 |
+| 表單邊框／按下／展開 | 12.988:1 | 10.856:1 |
+| 表單錯誤邊框／按下／展開 | 3.492:1 | 3.040:1 |
+| 表單焦點環／按下／展開 | 4.840:1 | 6.273:1 |
 | 表單停用文字、提示、邊框與微調圖示 | 4.358:1 | 4.599:1 |
 | 表單錯誤邊框／停用填色 | 4.587:1 | 4.212:1 |
-| 表單反白文字 | 8.759:1 | 10.216:1 |
+| 表單反白文字 | 7.342:1 | 8.370:1 |
 | 表單與頁籤焦點環／應用程式 | 6.073:1 | 10.341:1 |
 | 表單一般邊框／應用程式 | 3.665:1 | 4.710:1 |
 | 表單滑入邊框／應用程式 | 6.917:1 | 12.611:1 |
@@ -1625,26 +1739,26 @@ Pill 與 Square 使用相同色盤預設值。別名重用既有筆刷，沒有�
 | 表單停用邊框／表面 | 4.559:1 | 5.184:1 |
 | 頁籤文字／一般 | 7.243:1 | 10.600:1 |
 | 頁籤焦點環／一般 | 6.359:1 | 8.692:1 |
-| 頁籤文字／滑入 | 12.525:1 | 11.866:1 |
-| 頁籤焦點環／滑入 | 5.696:1 | 8.080:1 |
-| 頁籤文字／按下 | 14.482:1 | 12.373:1 |
-| 頁籤焦點環／按下 | 5.397:1 | 7.150:1 |
-| 頁籤文字與指示線／選取 | 8.759:1 | 10.216:1 |
-| 頁籤焦點環／選取 | 5.991:1 | 8.082:1 |
-| 頁籤文字與指示線／選取滑入 | 8.185:1 | 8.898:1 |
-| 頁籤焦點環／選取滑入 | 5.598:1 | 7.039:1 |
-| 頁籤文字與指示線／選取按下 | 7.807:1 | 7.830:1 |
-| 頁籤焦點環／選取按下 | 5.340:1 | 6.194:1 |
+| 頁籤文字／滑入 | 9.439:1 | 7.242:1 |
+| 頁籤焦點環／滑入 | 4.293:1 | 4.931:1 |
+| 頁籤文字／按下 | 10.627:1 | 7.538:1 |
+| 頁籤焦點環／按下 | 3.960:1 | 4.356:1 |
+| 頁籤文字與指示線／選取 | 7.342:1 | 8.370:1 |
+| 頁籤焦點環／選取 | 5.067:1 | 6.644:1 |
+| 頁籤文字與指示線／選取滑入 | 8.059:1 | 8.867:1 |
+| 頁籤焦點環／選取滑入 | 5.562:1 | 7.039:1 |
+| 頁籤文字與指示線／選取按下 | 7.698:1 | 7.876:1 |
+| 頁籤焦點環／選取按下 | 5.312:1 | 6.252:1 |
 | 頁籤文字／停用 | 4.358:1 | 4.599:1 |
-| 頁籤文字與指示線／選取停用 | 3.903:1 | 4.275:1 |
+| 頁籤文字與指示線／選取停用 | 3.582:1 | 3.574:1 |
 
 ## 文字樣式類別
 
 `TextStyles.axaml` 提供可選用的 TextBlock 文字角色，也適用其 SelectableTextBlock 子類別。
 每個類別都從既有 `Nvt.Font.<Role>.*` token 設定字型家族、大小與字重。
-所有角色都將前景設為 `NfcTextBrush`，覆寫繼承的前景，包括選取列與實心按鈕的前景。
+一般角色前景為 `NfcTextBrush`；僅啟用、已勾選且不帶 `danger` 的 `toggleSegment`、`toggleTab`、`toggleIcon` 內文字（含 `muted`）沿用控制項前景，維持實心標籤可讀性。
 另外加上 `muted`，只將前景改為 `NfcTextMutedBrush`。
-這些類別套用至任何符合的 TextBlock，也包含其他控制項範本內的文字。
+這些類別套用至任何符合的 TextBlock，也包含其他控制項範本內的文字。List、ComboBox 項目、Tab、Choice 與 `toggleSoft` 保留既有文字 class 行為。
 既有 `title`、`body`、`caption` 或 `muted` 等同名類別可能因此與這些樣式衝突。
 
 這些角色需要 `Nvt.Core.Fonts` 套件及其資源。
@@ -1687,16 +1801,16 @@ H1 至 H3 階層規則不在本次變更範圍。
 | muted 類別／表面 | 6.306:1 | 7.897:1 |
 | 所有文字類別／柔和表面 | 13.982:1 | 12.766:1 |
 | muted 類別／柔和表面 | 6.027:1 | 7.006:1 |
-| 所有文字類別／滑入填色 | 12.525:1 | 11.866:1 |
-| muted 類別／滑入填色 | 5.399:1 | 6.512:1 |
-| 所有文字類別／按下填色 | 11.866:1 | 10.501:1 |
-| muted 類別／按下填色 | 5.115:1 | 5.763:1 |
-| 所有文字類別／選取填色 | 13.172:1 | 11.870:1 |
-| muted 類別／選取填色 | 5.678:1 | 6.514:1 |
-| 所有文字類別／選取滑入填色 | 12.309:1 | 10.338:1 |
-| muted 類別／選取滑入填色 | 5.306:1 | 5.673:1 |
-| 所有文字類別／選取按下填色 | 11.741:1 | 9.098:1 |
-| muted 類別／選取按下填色 | 5.061:1 | 4.993:1 |
+| 所有文字類別／滑入填色 | 11.492:1 | 9.920:1 |
+| muted 類別／滑入填色 | 4.954:1 | 5.444:1 |
+| 所有文字類別／按下填色 | 10.642:1 | 9.213:1 |
+| muted 類別／按下填色 | 4.588:1 | 5.056:1 |
+| 所有文字類別／選取填色 | 11.140:1 | 9.758:1 |
+| muted 類別／選取填色 | 4.802:1 | 5.355:1 |
+| 所有文字類別／選取滑入填色 | 12.229:1 | 10.338:1 |
+| muted 類別／選取滑入填色 | 5.271:1 | 5.673:1 |
+| 所有文字類別／選取按下填色 | 11.680:1 | 9.182:1 |
+| muted 類別／選取按下填色 | 5.035:1 | 5.039:1 |
 
 ### 渲染與檢閱
 
@@ -1712,13 +1826,87 @@ Fluent 比較圖使用 `forms-before-light.png` 與 `tabs-before-light.png`。
 ComboBox 測試涵蓋關閉欄位、可編輯輸入框與原生驗證幾何。唯讀視覺類別不會限制選取。
 token 歸屬與驗證流程請參閱 [導入後微調指南](../post-adoption-tuning.zh-TW.md)。
 
+## 互動狀態
+
+滑入、按下與勾選的底色讀取下列 token。底色分兩種。
+
+- 半透明層是帶 alpha 的色調，會隨底下的表面改變。靜止時沒有底色的控制項使用它：ghost 按鈕、toggle tab 與 soft toggle、清單與選單項目，以及 Console 按鈕。
+- 不透明合成色是同一色調疊在 `NfcSurfaceBrush` 上的結果。靜止時有不透明底色的控制項使用它：neutral、chip、icon 按鈕，toggle 的 icon 與 segment，以及按下中的勾選按鈕。
+- 淡入淡出的兩端必須 RGB 相同，或兩端都是不透明色。透明的靜止色帶著它要淡入的底色的 RGB，所以不會經過白色。`Nvt.Toggle.SegmentRestBrush` 就是 alpha 為 0 的 segment 群組表面色。測試會在每段淡入的 25%、50%、75% 取樣 14 種控制項，任何一格超出兩端範圍就失敗。
+
+會淡入底色的控制項，靜止時使用 `Nvt.Interaction.RestBrush`（alpha 為 0 的同一色調），所以淡入只改變 alpha，不會經過白色。
+
+| Token | Light | Dark | 用途 |
+| --- | --- | --- | --- |
+| `Nvt.Interaction.RestBrush` | `#001E293B` | `#00E2E8F0` | ghost、toggle、tab、清單與選單項目的靜止底色。RGB 與滑入層相同，alpha 為 0。 |
+| `Nvt.Interaction.HoverBrush` | `#331E293B` | `#33E2E8F0` | ghost、toggle、tab、清單與選單項目的滑入層（20%）。模式 None 下，選項列與 Expander 標頭也使用它。 |
+| `Nvt.Interaction.PressedBrush` | `#3D1E293B` | `#3DE2E8F0` | 同一批控制項的按下層（24%）。 |
+| `Nvt.Interaction.HoverFillBrush` | `#D2D4D8` | `#3B424F` | neutral、chip、icon 按鈕的滑入底色。為滑入層疊在 `NfcSurfaceBrush` 上的結果。 |
+| `Nvt.Interaction.PressedFillBrush` | `#C9CCD0` | `#434A57` | neutral、chip、icon 按鈕、勾選按鈕、選項列與 Expander 標頭的按下底色。為按下層疊在 `NfcSurfaceBrush` 上的結果。 |
+| `Nvt.Form.PressedFillBrush` | `#D3DDE8` | `#2A3B53` | ComboBox（按下與展開）與 NumericUpDown 微調按鈕的按下底色。placeholder 文字維持 4.5:1，錯誤框線維持 3:1。 |
+| `NfcSelectionSurfaceBrush` | `#DCE5EF` | `#26364D` | Soft 模式下選項列、Expander 標頭與表單欄位的滑入底色，以及作用中 flat ghost 按鈕的滑入底色。原為 `#E8EEF5` / `#1E293B`。 |
+| `Nvt.Controls.SelectedBrush` | `#D5E1FB` | `#223755` | 勾選與選取淡色底：由表面混向工具主色，Light 為 18%、Dark 為 22%。 |
+| `Nvt.Controls.SelectedRestBrush` | `#00E3EBFC` | `#0020334F` | 模式 None 下，已勾選選項列的靜止底色。RGB 與選取滑入底色相同，alpha 為 0。 |
+| `Nvt.Toggle.RestBrush` | `Nvt.Interaction.RestBrush` | `Nvt.Interaction.RestBrush` | toggle 與 toggle tab 的靜止底色。 |
+| `Nvt.Toggle.SegmentRestBrush` | `#00DCE5EF` | `#0026364D` | segment 的靜止底色。為 alpha 0 的 segment 群組表面色，淡入 `NfcSurfaceSubtleBrush` 時不會超出範圍。 |
+| `Nvt.Tab.FillBrush` | `Nvt.Interaction.RestBrush` | `Nvt.Interaction.RestBrush` | tab 的靜止底色。原為 `#00FFFFFF`，淡入時會經過白色。 |
+| `Nvt.Console.LinkUnderlineBrush` | `NfcBorderBrush` | `NfcBorderBrush` | Console 連結的閒置底線。 |
+| `Nvt.Menu.PopupMaxHeight` | 368 | 368 | 右鍵選單與選單 flyout 的高度上限。更高的選單改為捲動。 |
+
+Core 的樣式不再讀取 `NfcSecondaryActionPressedBrush`。這個 key 保留，所以覆寫它的宿主程式仍可運作。
+
+- 已勾選的選單列沒有底色，只用勾號表示狀態。選單列在滑入、鍵盤焦點與子選單展開時填色，不再因 `:selected` 填色。
+- flyout 開啟中的按鈕保持單一的作用中底色（`:flyout-open`）。
+- 已勾選的 soft toggle 畫 1 DIP 的強調色外框。滑入時外框變成 2 DIP 的 `NfcAccentStrongBrush`。
+- `ContextMenu` 與 `MenuFlyoutPresenter` 共用一個彈出樣板。presenter 沒有可取得焦點的捲動箭頭。
+
+在兩種主題下，狀態底色上最低的文字對比，Light 為 4.511:1、Dark 為 5.312:1，閒置連結底線維持 3.076:1。選取淡色底對承載表面的最低分離度為 1.255:1／1.308:1，保留既有 1.2:1／1.25:1 下限。文字維持 4.5:1，圖形維持 3:1。
+
+標準焦點環（`Nvt.Focus.RingBrush`）的對比如下（Light / Dark）：
+
+| 底色 | 焦點環對比 |
+| --- | --- |
+| `NfcSelectionSurfaceBrush` | 3.879:1 / 4.658:1 |
+| `Nvt.Controls.SelectedBrush` | 3.760:1 / 4.582:1 |
+| `Nvt.Interaction.HoverFillBrush` | 3.327:1 / 3.849:1 |
+| `Nvt.Interaction.PressedFillBrush` | 3.064:1 / 3.395:1 |
+| `NfcSurfaceSubtleBrush` 上的滑入層 | 3.186:1 / 3.401:1 |
+| `NfcSurfaceSubtleBrush` 上的按下層 | 2.939:1 / 3.004:1 |
+
+有一個值低於 3:1：Light 主題下 `NfcSurfaceSubtleBrush` 上的按下層。只有控制項在底色內顯示鍵盤焦點環、同時又被滑鼠按住時才會遇到。
+
+下列表格記錄 `core-v0.9.7` 之前的中性疊色調整。當時較深的滑入底色降低了部分先前的保證值。較舊表格中讀取滑入底色或選取底色的列，已依當時數值重新計算。變化最大的配對如下：
+
+| 配對 | 之前 | 之後（Light / Dark） |
+| --- | --- | --- |
+| Expander 標頭文字，啟用狀態 | 12.525 / 11.866 | 11.492 / 9.920 |
+| 選項啟用標籤 | 14.328 / 11.215 | 13.513 / 11.215 |
+| 選項停用標籤 | 3.698 / 3.783 | 3.582 / 3.574 |
+| 選項指示框外框，所有狀態 | 3.257 / 3.256 | 3.154 / 3.076 |
+| 選項與選取列的焦點框 | 5.340 / 6.194 | 5.036 / 6.194 |
+| 選取清單文字，靜止 | 8.759 / 10.216 | 7.363 / 8.582 |
+
+較強的按下底色與半透明滑入層讓下列配對再次降低（Light / Dark）：
+
+| 配對 | 之前 | 之後 |
+| --- | --- | --- |
+| 選項標籤，按下 | 14.482 / 12.945 | 11.078 / 8.914 |
+| 選項標籤，模式 None 的滑入 | 14.025 / 12.229 | 12.029 / 10.105 |
+| 選項焦點環，按下 | 5.397 / 7.150 | 4.129 / 4.923 |
+| Expander 標頭文字，按下 | 12.611 / 11.884 | 11.619 / 8.914 |
+| Expander 標頭文字，模式 None 的滑入 | 11.492 / 9.920 | 9.856 / 8.197 |
+| 表單 placeholder，按下 | 5.115 / 5.763 | 4.588 / 5.056 |
+| 表單文字，按下 | 11.866 / 10.501 | 10.642 / 9.213 |
+| 頁籤文字，滑入 | 11.492 / 9.920 | 9.439 / 7.242 |
+| 頁籤焦點環，按下 | 5.397 / 7.150 | 3.960 / 4.356 |
+
 ## 靜止填色設定
 
 `ThemeRestFill.Soft` 為預設值，保留目前外觀。
 `ThemeRestFill.None` 隱藏 CheckBox 與 RadioButton 的列填色，包含已勾選、不確定與停用狀態。
 它也隱藏 Expander 標題的靜止與停用填色。
 滑入與按下填色、鍵盤焦點環、指示器顏色及整列點擊區域皆保持不變。
-選取的 List 列、已勾選的 Menu 項目、輸入欄位、切換按鈕、開關、進度軌道及 Expander 容器表面皆保持不變。
+選取的 List 列、輸入欄位、切換按鈕、開關、進度軌道及 Expander 容器表面皆保持不變。
 
 新增的 API 位於 `Nvt.Core.Avalonia.Theme`：
 
@@ -1757,7 +1945,7 @@ Soft 路徑就是基準路徑：列與標題仍動態讀取 `NfcSurfaceSubtleBru
 | `Nvt.Controls.RestFillMode` | `Soft` | `None` |
 
 Soft 特徵測試與 65 張像素比對所用的凍結基準：儲存庫 `Dennis40816/nvt_fw_core`，分支 `feature/core/controls-forms-tabs`，完整 commit `98f4e3a53c6d0075da693438bca6deb20f54af33`。受影響檔案為 `src/Nvt.Core.Avalonia/Theme/ChoiceStyles.axaml`、`src/Nvt.Core.Avalonia/Theme/ControlTokens.axaml` 與 `src/Nvt.Core.Avalonia/Theme/ExpanderStyles.axaml`。
-`SoftFillsFollowPaletteOverridesAtTheWindow` 釘住動態色票查找。65 張圖以明確 Soft 模式重繪，並與該基準逐像素比對：差異像素為 0。
+`SoftFillsFollowPaletteOverridesAtTheWindow` 釘住動態色票查找。靜止填色功能導入時，65 張圖以明確 Soft 模式重繪，並與該基準逐像素比對：差異像素為 0。這項歷史結果早於 `core-v0.9.7` 的主色混合調整。
 
 ### 靜止填色對比
 
@@ -1766,7 +1954,7 @@ Soft 特徵測試與 65 張像素比對所用的凍結基準：儲存庫 `Dennis
 Pill 與 Square 分別測量且結果相同；下表每一列均適用於兩種形狀。
 下表使用 Choice 下方及 Expander 容器內的 `NfcSurfaceBrush`。
 測試另驗證 Choice 下方的應用程式、柔和、選取及按下表面。
-既有文件記載的數值下限皆維持不變，並容許小數點後三位的捨入誤差。
+既有測試保留歷史數值下限，並容許小數點後三位的捨入誤差。啟用 Dark 符號／指示器固定最低值由 7.794:1（深藍底白色）改為計算所得的 7.355:1（主色底深色主按鈕標籤），其 4.5:1 下限不變。其他固定最低值全部保留。
 啟用文字及符號維持 4.5:1；停用文字及符號、指示器輪廓與焦點環維持 3:1。
 None 模式不需修正任何對比 token。
 
@@ -1781,43 +1969,43 @@ None 模式不需修正任何對比 token。
 | 未勾選 靜止 文字／列 | 17.063:1 | 15.737:1 | 17.853:1 | 17.740:1 |
 | 未勾選 靜止 指示器邊界／列 | 3.838:1 | 3.959:1 | 4.015:1 | 4.462:1 |
 | 未勾選 靜止 焦點／列 | 6.359:1 | 8.692:1 | 6.653:1 | 9.798:1 |
-| 未勾選 滑入 文字／列 | 15.285:1 | 14.629:1 | 15.285:1 | 14.629:1 |
-| 未勾選 滑入 指示器邊界／列 | 6.488:1 | 9.853:1 | 6.488:1 | 9.853:1 |
-| 未勾選 滑入 焦點／列 | 5.696:1 | 8.080:1 | 5.696:1 | 8.080:1 |
-| 未勾選 按下 文字／列 | 14.482:1 | 12.945:1 | 14.482:1 | 12.945:1 |
-| 未勾選 按下 指示器邊界／列 | 14.482:1 | 12.373:1 | 14.482:1 | 12.373:1 |
-| 未勾選 按下 焦點／列 | 5.397:1 | 7.150:1 | 5.397:1 | 7.150:1 |
-| 已勾選／不確定 靜止 文字／列 | 16.075:1 | 14.633:1 | 17.853:1 | 17.740:1 |
-| 已勾選／不確定 靜止 指示器邊界／列 | 5.294:1 | 5.748:1 | 5.879:1 | 6.968:1 |
-| 已勾選／不確定 靜止 焦點／列 | 5.991:1 | 8.082:1 | 6.653:1 | 9.798:1 |
-| 已勾選／不確定 滑入 文字／列 | 15.022:1 | 12.744:1 | 15.022:1 | 12.744:1 |
-| 已勾選／不確定 滑入 指示器邊界／列 | 6.558:1 | 6.683:1 | 6.558:1 | 6.683:1 |
-| 已勾選／不確定 滑入 焦點／列 | 5.598:1 | 7.039:1 | 5.598:1 | 7.039:1 |
-| 已勾選／不確定 按下 文字／列 | 14.328:1 | 11.215:1 | 14.328:1 | 11.215:1 |
-| 已勾選／不確定 按下 指示器邊界／列 | 6.255:1 | 5.882:1 | 6.255:1 | 5.882:1 |
-| 已勾選／不確定 按下 焦點／列 | 5.340:1 | 6.194:1 | 5.340:1 | 6.194:1 |
+| 未勾選 滑入 文字／列 | 14.025:1 | 12.229:1 | 12.029:1 | 10.105:1 |
+| 未勾選 滑入 指示器邊界／列 | 5.953:1 | 8.237:1 | 5.106:1 | 6.806:1 |
+| 未勾選 滑入 焦點／列 | 5.227:1 | 6.754:1 | 4.483:1 | 5.581:1 |
+| 未勾選 按下 文字／列 | 11.078:1 | 8.914:1 | 11.078:1 | 8.914:1 |
+| 未勾選 按下 指示器邊界／列 | 11.078:1 | 8.520:1 | 11.078:1 | 8.520:1 |
+| 未勾選 按下 焦點／列 | 4.129:1 | 4.923:1 | 4.129:1 | 4.923:1 |
+| 已勾選／不確定 靜止 文字／列 | 13.595:1 | 12.030:1 | 17.853:1 | 17.740:1 |
+| 已勾選／不確定 靜止 指示器邊界／列 | 4.477:1 | 4.725:1 | 5.879:1 | 6.968:1 |
+| 已勾選／不確定 靜止 焦點／列 | 5.067:1 | 6.644:1 | 6.653:1 | 9.798:1 |
+| 已勾選／不確定 滑入 文字／列 | 14.924:1 | 12.744:1 | 14.924:1 | 12.744:1 |
+| 已勾選／不確定 滑入 指示器邊界／列 | 6.516:1 | 6.683:1 | 6.516:1 | 6.683:1 |
+| 已勾選／不確定 滑入 焦點／列 | 5.562:1 | 7.039:1 | 5.562:1 | 7.039:1 |
+| 已勾選／不確定 按下 文字／列 | 14.254:1 | 11.320:1 | 14.254:1 | 11.320:1 |
+| 已勾選／不確定 按下 指示器邊界／列 | 6.223:1 | 5.937:1 | 6.223:1 | 5.937:1 |
+| 已勾選／不確定 按下 焦點／列 | 5.312:1 | 6.252:1 | 5.312:1 | 6.252:1 |
 | 停用 Choice 文字／列 | 4.358:1 | 4.599:1 | 4.559:1 | 5.184:1 |
 | 停用 Choice 指示器邊界／列 | 4.358:1 | 4.599:1 | 4.559:1 | 5.184:1 |
 | 未勾選 靜止 邊界／指示器填色 | 4.015:1 | 4.462:1 | 4.015:1 | 4.462:1 |
 | 未勾選 滑入 邊界／指示器填色 | 7.243:1 | 10.600:1 | 7.243:1 | 10.600:1 |
-| 未勾選 按下 邊界／指示器填色 | 15.285:1 | 13.982:1 | 15.285:1 | 13.982:1 |
+| 未勾選 按下 邊界／指示器填色 | 14.025:1 | 11.688:1 | 14.025:1 | 11.688:1 |
 | 未勾選 停用 邊界／指示器填色 | 4.358:1 | 4.599:1 | 4.358:1 | 4.599:1 |
-| 已勾選／不確定 靜止 邊界／指示器填色 | 1.000:1 | 3.062:1 | 1.000:1 | 3.062:1 |
-| 已勾選／不確定 滑入 邊界／指示器填色 | 1.000:1 | 5.102:1 | 1.000:1 | 5.102:1 |
-| 已勾選／不確定 按下 邊界／指示器填色 | 1.248:1 | 6.336:1 | 1.248:1 | 6.336:1 |
+| 已勾選／不確定 靜止 邊界／指示器填色 | 1.000:1 | 1.000:1 | 1.000:1 | 1.000:1 |
+| 已勾選／不確定 滑入 邊界／指示器填色 | 1.000:1 | 1.000:1 | 1.000:1 | 1.000:1 |
+| 已勾選／不確定 按下 邊界／指示器填色 | 1.213:1 | 1.136:1 | 1.213:1 | 1.136:1 |
 | 已勾選／不確定 停用 邊界／指示器填色 | 1.000:1 | 1.000:1 | 1.000:1 | 1.000:1 |
-| 已選取 靜止 符號／指示器填色 | 5.879:1 | 7.794:1 | 5.879:1 | 7.794:1 |
-| 已選取 滑入 符號／指示器填色 | 7.794:1 | 9.728:1 | 7.794:1 | 9.728:1 |
-| 已選取 按下 符號／指示器填色 | 9.728:1 | 12.081:1 | 9.728:1 | 12.081:1 |
+| 已選取 靜止 符號／指示器填色 | 5.879:1 | 7.355:1 | 5.879:1 | 7.355:1 |
+| 已選取 滑入 符號／指示器填色 | 7.794:1 | 9.819:1 | 7.794:1 | 9.819:1 |
+| 已選取 按下 符號／指示器填色 | 9.457:1 | 11.157:1 | 9.457:1 | 11.157:1 |
 | 已選取 停用 符號／指示器填色 | 4.559:1 | 3.422:1 | 4.559:1 | 3.422:1 |
-| Choice 焦點／五種周圍表面（最低值） | 5.397:1 | 7.150:1 | 5.397:1 | 7.150:1 |
+| Choice 焦點／五種周圍表面（最低值） | 5.227:1 | 6.754:1 | 5.227:1 | 6.754:1 |
 | Expander 靜止 文字與箭頭／標題 | 13.982:1 | 12.766:1 | 14.629:1 | 14.390:1 |
-| Expander 滑入 文字與箭頭／標題 | 12.525:1 | 11.866:1 | 12.525:1 | 11.866:1 |
-| Expander 按下 文字與箭頭／標題 | 12.611:1 | 11.884:1 | 12.611:1 | 11.884:1 |
+| Expander 滑入 文字與箭頭／標題 | 11.492:1 | 9.920:1 | 9.856:1 | 8.197:1 |
+| Expander 按下 文字與箭頭／標題 | 11.619:1 | 8.914:1 | 11.619:1 | 8.914:1 |
 | Expander 停用 文字與箭頭／標題 | 4.794:1 | 5.997:1 | 5.016:1 | 6.760:1 |
 | Expander 靜止 焦點／標題 | 4.720:1 | 5.994:1 | 4.938:1 | 6.757:1 |
-| Expander 滑入 焦點／標題 | 4.228:1 | 5.572:1 | 4.228:1 | 5.572:1 |
-| Expander 按下 焦點／標題 | 3.326:1 | 4.526:1 | 3.326:1 | 4.526:1 |
+| Expander 滑入 焦點／標題 | 3.879:1 | 4.658:1 | 3.327:1 | 3.849:1 |
+| Expander 按下 焦點／標題 | 3.064:1 | 3.395:1 | 3.064:1 | 3.395:1 |
 | Expander 焦點／容器 | 4.938:1 | 6.757:1 | 4.938:1 | 6.757:1 |
 | Expander 分隔線／容器（裝飾） | 1.233:1 | 1.414:1 | 1.233:1 | 1.414:1 |
 | Expander 容器邊界／容器（裝飾） | 1.485:1 | 1.713:1 | 1.485:1 | 1.713:1 |
@@ -1827,3 +2015,131 @@ None 模式不需修正任何對比 token。
 由於四個 ComboBox 檔名重複，兩組參考圖分別放在不同目錄。
 `RenderRestFillNoneChoices` 與 `RenderRestFillNoneExpanders` 沿用既有狀態圖，並輸出到 `NVT_RESTFILL_NONE_IMAGES_DIR`，因此不會覆蓋 Soft 圖。
 它們輸出 12 張英文圖，比例為 100%、寬度為 1200 像素，每張均小於一 MB。
+
+## 屬性面板的 inline 輸入欄位（opt-in）
+
+在 `FormStyles.axaml` 與 `InputsStyles.axaml` 之後載入 `InlineInputStyles.axaml`。
+`ThemeTokens.axaml` 會合併 `InlineInputTokens.axaml`。
+在 TextBox、ComboBox（包含 `IsEditable="True"`）、NumericUpDown 或 NumberScrubber 加上 `Classes="inlineInput"`。
+沒有這個 class 的控制項保留原有樣式。
+
+```xml
+<StyleInclude Source="avares://Nvt.Core.Avalonia/Theme/FormStyles.axaml" />
+<StyleInclude Source="avares://Nvt.Core.Avalonia/Inputs/InputsStyles.axaml" />
+<StyleInclude Source="avares://Nvt.Core.Avalonia/Theme/InlineInputStyles.axaml" />
+<TextBox Classes="inlineInput" Text="Current gain" />
+<NumericUpDown Classes="inlineInput" Value="4.125">
+  <NumericUpDown.InnerRightContent>
+    <TextBlock Classes="inlineInputUnit" Text="mm" />
+  </NumericUpDown.InnerRightContent>
+</NumericUpDown>
+```
+
+靜止狀態使用淡填色與透明框。滑入、按下與下拉開啟使用同一個較深的填色；彈出清單的列保留原有樣式。
+以滑鼠或鍵盤編輯時，填色消失並顯示 `NfcBorderBrush` 框。
+只有鍵盤焦點會加上既有的 2 DIP 外環，與控制項間隔 2 DIP。
+框永遠保留 1 DIP，文字不會位移。
+Pill 與 Square 兩種形狀都使用緊湊的 6 DIP 圓角（外環為 10 DIP）、左右 8 DIP 內距，以及 Core 既有的控制項高度。
+既有的 `reducedMotion` class 仍會移除轉場。
+inline NumericUpDown 的按鈕填滿既有的 28 DIP spinner 欄。
+左右兩種位置的箭頭筆畫邊緣都內縮 9.25 DIP。右側箭頭對齊 ComboBox 的 chevron，點擊範圍沒有縮小。
+NumberScrubber 保留 4 x 12 DIP 的邊緣握把：右緣在控制項內 2 DIP，位於 chevron 欄外側 7.25 DIP。
+
+唯讀（TextBox 與 NumericUpDown 的 `IsReadOnly`；ComboBox 的 `readOnly`）使用透明填色、透明框與較淡文字，滑入或取得焦點時也一樣，不顯示外環。
+ComboBox 的 `readOnly` class 只約定外觀，是否允許選取或編輯由應用程式控制。
+停用使用靜止填色與停用文字，不顯示外環。
+`error` class 或原生 `:error` 一律決定框的顏色，包含停用與唯讀的組合。
+可編輯文字使用主要文字角色；單位是另一個帶 `inlineInputUnit` 的 TextBlock，使用次要文字角色。
+
+NumberScrubber 使用同一張狀態表、32 DIP 高度、6 DIP 圓角、保留的 1 DIP 框與 8 DIP 編輯器內距。
+拖曳區保留既有的 6 DIP 點擊範圍、游標與 tooltip，但不再畫獨立填色或分隔線。
+4 x 12 DIP 的膠囊形握把垂直置中，位於拖曳區右緣內 1 DIP。
+短而寬的形狀讓它不會被看成文字游標。
+握把使用次要文字角色 `NfcTextSecondaryBrush`，因為框的顏色在滑入填色上低於 3:1。
+停用時使用 `NfcTextDisabledBrush`，唯讀時隱藏。
+沒有 `inlineInput` 時，這個子元素不畫任何東西。
+
+滑入使用和其他控制項相同的 inline 滑入填色。按下沒有自己的填色。
+編輯與拖曳時清除填色並顯示框。
+以滑鼠取得焦點時沒有外環；以 Tab 取得焦點時，整列外圍顯示一個未被裁切的外環。
+inline TextBox 先以 Tab 取得焦點再用滑鼠點擊時，外環保留（以原生 Tab、滑鼠按下與放開事件量測，三個狀態都看得到）。
+NumberScrubber 依照相同的框架行為：拖曳時暫時隱藏外環；放開或失去 capture 後，若鍵盤取得焦點的編輯器仍有焦點，外環恢復。
+`IsReadOnly` 套用唯讀角色。
+scrubber 或其編輯器上的 `error` class、原生 `:error` 與 `DataValidationErrors` 都會覆蓋外框，停用或唯讀時也一樣。
+內嵌的驗證呈現器不為錯誤圖示保留空間，所以驗證不會移動文字；驗證錯誤仍可從擁有者取得。
+
+NumberScrubber 必須依這個順序載入：**Fluent -> FormStyles -> InputsStyles -> InlineInputStyles**。
+`InlineScrubberStylesTests` 兩種順序都測。
+若在 inline 樣式之後才載入 InputsStyles，舊的本體填色、圓角與編輯器內距會回來，因為兩份樣式的 class selector 同時生效。
+外部高度仍是 32 DIP，所以該順序會得到混合的外觀。
+
+不需要新的公開 C# API 或 token。
+C# 在 `SetFocused` 為既有本體加一個私有的 `scrubbing` class：selector 讀不到 pointer capture 或 scrub session，而 `.focused` 也涵蓋文字編輯。
+輸入處理不設定框架的 `:focus-visible` pseudo-class；有沒有 class 的控制項都保留原本的焦點行為。
+XAML 透過私有編輯器的 `Tag`，把它的 `:focus-visible` 傳給旁邊的外環，並透過私有的本體 class 傳遞編輯器的驗證錯誤。
+這樣不用在公開控制項上增加焦點或驗證屬性。
+拖曳、滾輪、即時編輯、提交與取消、唯讀限制和自動化行為都不變。
+
+下表的 key 都以 `Nvt.Input.Inline.` 開頭；既有的 `Nvt.Form.*` token 不變。
+
+| Suffix | Light | Dark |
+|---|---|---|
+| `FillBrush`、`DisabledFillBrush` | `#E6ECF4` | `#1E2A40` |
+| `HoverFillBrush` | `#D3DDE8` | `#2A3B53` |
+| `EditingFillBrush`、`ReadOnlyFillBrush` | Transparent | Transparent |
+| `BorderBrush`、`HoverBorderBrush` | Transparent | Transparent |
+| `EditingBorderBrush` | `NfcBorderBrush` | 同一別名 |
+| `ErrorBorderBrush` | `NfcDangerBorderBrush` | 同一別名 |
+| `FocusBrush` | `Nvt.Controls.FocusBrush` | 同一別名 |
+| `TextBrush` | `NfcTextBrush` | 同一別名 |
+| `SecondaryTextBrush` | `NfcTextSecondaryBrush` | 同一別名 |
+| `ReadOnlyTextBrush` | `NfcTextMutedBrush` | 同一別名 |
+| `DisabledTextBrush` | `NfcTextDisabledBrush` | 同一別名 |
+| `Padding` / `BorderThickness` | `8,0` / `1` | 相同 |
+| `CornerRadius` / `FocusCornerRadius` | `NfcCompactCornerRadius` / `10` | 相同 |
+
+以下由 `InlineInputContrastTests` 把透明筆刷合成到父層表面後量測。
+靜止填色刻意低於 3:1，沒有 3:1 的斷言。
+
+| 量測項目 | Light | Dark |
+|---|---:|---:|
+| 靜止填色 / `NfcSurfaceBrush` | 1.189:1 | 1.234:1 |
+| 靜止填色 / `NfcSurfaceSubtleBrush` | 1.136:1 | 1.094:1 |
+| 滑入填色 / `NfcSurfaceBrush` | 1.375:1 | 1.562:1 |
+| 主要文字，靜止 / 滑入 | 12.308 / 10.642:1 | 11.664 / 9.213:1 |
+| 停用文字，靜止填色上 | 3.836:1 | 4.202:1 |
+| 編輯框，兩種表面取最小 | 3.838:1 | 3.959:1 |
+| 錯誤框，所有填色與兩種表面取最小 | 3.492:1 | 3.040:1 |
+| 鍵盤外環，兩種表面取最小 | 6.359:1 | 8.692:1 |
+
+NumberScrubber 的握把對比由 `InlineScrubberContrastTests` 從實際畫出的筆刷量測。
+兩種形狀得到相同數值；握把在所有啟用狀態都是完全不透明。
+表面欄涵蓋兩種支援的面板背景，包含編輯填色為透明的情況。
+
+| 握把量測項目 | Light | Dark |
+|---|---:|---:|
+| `NfcTextSecondaryBrush` / 靜止填色 | 6.376:1 | 9.685:1 |
+| `NfcTextSecondaryBrush` / 滑入填色 | 5.513:1 | 7.650:1 |
+| `NfcTextSecondaryBrush` / `NfcSurfaceBrush` | 7.578:1 | 11.948:1 |
+| `NfcTextSecondaryBrush` / `NfcSurfaceSubtleBrush` | 7.243:1 | 10.600:1 |
+| 停用握把 / 靜止填色 | 3.836:1 | 4.202:1 |
+
+從 repository 根目錄重新產生英文的前後對照屬性面板與狀態列：
+
+```powershell
+$env:DOTNET_CLI_UI_LANGUAGE='en'
+$env:VSLANG='1033'
+$env:PreferredUILang='en-US'
+$env:AVALONIA_TELEMETRY_OPTOUT='1'
+$env:NVT_INLINE_IMAGES_DIR="$PWD/artifacts/inline-input"
+dotnet test tests/Nvt.Core.Avalonia.Tests --no-restore -p:UseSharedCompilation=false --filter FullyQualifiedName~InlineInputRenderer --logger 'console;verbosity=normal'
+```
+
+renderer 沿用 `FormSheets` 的做法：真實的 Fluent 與 Core 控制項、headless Skia、100% 縮放、凍結轉場、固定的狀態預覽。
+輸出檔案為 `artifacts/inline-input/inline-input-before-after-{pill|square}-{light|dark}.png`。
+原生的滑鼠與 Tab 焦點、編輯、錯誤版面與未裁切的外環幾何，另由 `InlineInputStylesTests` 與 `InlineScrubberBehaviorTests` 驗證。
+前後對照面板包含一個靜止的 NumberScrubber 與看得到的 inline 握把。
+拖曳列只有 NumberScrubber；沒有拖曳行為的控制項欄位留空。
+`InlineScrubberStylesTests` 在每個色盤與形狀下，涵蓋滑入、按下、編輯、拖曳、鍵盤焦點、停用、唯讀、錯誤與四種錯誤來源的全部 1,024 種組合，包含握把是否顯示、停用顏色與固定幾何。
+`InlineScrubberContrastTests` 在兩種表面上量測實際的本體、編輯器、握把與外環筆刷。
+共用的對比門檻適用於 NumberScrubber，包含它透明的編輯器與拖曳區。

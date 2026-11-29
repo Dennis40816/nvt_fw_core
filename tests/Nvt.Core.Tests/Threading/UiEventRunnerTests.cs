@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
 using System.Collections.Concurrent;
+using Nvt.Core.TestSupport;
 using Nvt.Core.Threading;
 using Xunit;
 
@@ -10,6 +11,52 @@ namespace Nvt.Core.Tests.Threading;
 public sealed class UiEventRunnerTests
 {
     private static readonly TimeSpan WaitLimit = TimeSpan.FromSeconds(10);
+
+    /// <summary>The observation task includes reporting a failure delivered after the action yields.</summary>
+    [Fact]
+    public async Task RunAsyncWaitsForPendingFailureReporting()
+    {
+        var actionStarted = new SignalWait("action started");
+        var reporting = new SignalWait("reporter entered");
+        var release = new SignalWait("release reporter");
+        var reported = new SignalWait("reporter exited");
+        var failAction = new SignalWait("fail pending action");
+        var failure = new IOException("Pending save failed.");
+        var reports = new List<(string, Exception)>();
+        var fallbacks = new List<Exception>();
+        var runner = new UiEventRunner((name, error) =>
+        {
+            reports.Add((name, error));
+            reporting.Set();
+            TaskBlock.UntilComplete(release.WaitAsync(TestContext.Current.CancellationToken));
+            reported.Set();
+        }, (_, error) => fallbacks.Add(error));
+        Task observation = Task.Run(() => runner.RunAsync("Save", async _ =>
+        {
+            actionStarted.Set();
+            await failAction.WaitAsync(TestContext.Current.CancellationToken);
+            throw failure;
+        }), TestContext.Current.CancellationToken);
+        try
+        {
+            await actionStarted.WaitAsync(TestContext.Current.CancellationToken);
+            failAction.Set();
+            await reporting.WaitAsync(TestContext.Current.CancellationToken);
+
+            Assert.False(observation.IsCompleted);
+            Assert.Equal(("Save", failure), Assert.Single(reports));
+        }
+        finally
+        {
+            failAction.Set();
+            release.Set();
+            await reported.WaitAsync(TestContext.Current.CancellationToken);
+            await SignalWait.WaitAsync(observation, "observation", cancellationToken: TestContext.Current.CancellationToken);
+        }
+
+        Assert.Empty(fallbacks);
+        Assert.True(observation.IsCompletedSuccessfully);
+    }
 
     /// <summary>Successful operations report nothing and allow an empty identifier.</summary>
     /// <param name="operation">The identifier passed to the runner.</param>

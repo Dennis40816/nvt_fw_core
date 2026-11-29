@@ -1615,3 +1615,8 @@ static readonly Nvt.Core.Launcher.Coordination.LauncherBootstrapCoordinator.Defa
 static readonly Nvt.Core.Launcher.Coordination.LauncherBootstrapCoordinator.StartupWriterLeaseTimeout -> System.TimeSpan
 static readonly Nvt.Core.Launcher.Coordination.ManagedActivationCoordinator.DefaultReadyDeadline -> System.TimeSpan
 static readonly Nvt.Core.Launcher.Coordination.ManagedActivationCoordinator.DefaultWriterLeaseTimeout -> System.TimeSpan
+Nvt.Core.Hosting.HostEnvironment
+Nvt.Core.Hosting.KnownFolders
+static Nvt.Core.Hosting.HostEnvironment.GetVariable(string! name) -> string?
+static Nvt.Core.Hosting.KnownFolders.GetLocalApplicationData() -> string!
+static Nvt.Core.IO.AtomicOutput.MoveAsync(string! source, string! target, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!

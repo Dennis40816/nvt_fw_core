@@ -27,7 +27,7 @@ Every existing key and type is retained. `Nfc*` names provide compatibility and 
 | `NfcAppBackgroundBrush` | `#F1F5F9` | `#0B1220` |
 | `NfcSurfaceBrush` | `#FFFFFF` | `#111827` |
 | `NfcSurfaceSubtleBrush` | `#F8FAFC` | `#182337` |
-| `NfcSelectionSurfaceBrush` | `#E8EEF5` | `#1E293B` |
+| `NfcSelectionSurfaceBrush` | `#DCE5EF` | `#26364D` |
 | `NfcSecondaryActionPressedBrush` | `#E2E8F0` | `#243247` |
 | `NfcBorderBrush` | `#718096` | `#708198` |
 | `NfcBorderSoftBrush` | `#94A3B8` | `#475569` |
@@ -113,7 +113,40 @@ Tools do not override basic control styles locally. Core adds a role when a tool
 | NFU | `NfcAccentBorderStrongBrush` | `#3D5B00` | `#97CD1E` |
 | NFU | `NfcAccentBorderLightBrush` | `#4A6F00` | `#82B11A` |
 
-Filled buttons use `Nvt.Button.PrimaryLabelBrush` from `ThemeTokens.axaml`, referenced through `DynamicResource`: `#FFFFFF` in Light and `#0B1220` in Dark. A tool may override it at application scope during the adoption step.
+Filled buttons and enabled filled selections use `Nvt.Button.PrimaryLabelBrush`: `#FFFFFF` in Light and `#0B1220` in Dark. Tools keep this Core label role and override only the seven accent keys.
+
+### Selection accents in core-v0.9.7
+
+Selection follows the application accent at the existing strength, keeping the default NFC look nearly unchanged.
+Tools see their application accent in lists, tabs, soft toggles, choice rows,
+filled toggles, switch tracks, checked indicators, progress and splitter previews after setting only the seven keys above.
+Existing public tokens such as `Nvt.List.SelectedLabelBrush` remain SolidColorBrush values and follow those overrides,
+including when Core styles load globally in `Application.Styles` and the application changes theme variant.
+
+| Role | Palette source | NFC Light | NFC Dark |
+| --- | --- | --- | --- |
+| Selected tint | `NfcSurfaceBrush` → `NfcAccentBrush`, 18% / 22% | `#D5E1FB` | `#223755` |
+| Selected hover tint | `NfcSurfaceBrush` → `NfcAccentBrush`, 12% / 19% | `#E3EBFC` | `#20334F` |
+| Selected pressed tint | `NfcSurfaceBrush` → `NfcAccentBrush`, 15% / 25% | `#DCE6FC` | `#243B5C` |
+| Selected text and markers | `NfcAccentStrongBrush` → `NfcTextStrongBrush`, 22% / 45% | `#113D9D` | `#BEDAFB` |
+| Filled selection | `NfcAccentBrush` | `#1557E9` | `#5FA5FA` |
+| Filled hover | `NfcAccentStrongBrush` | `#1148BE` | `#8FBFFB` |
+| Filled pressed | `NfcAccentStrongBrush` → `NfcTextStrongBrush`, 20% | `#113EA0` | `#A4CBFB` |
+| Filled label / glyph / checked knob | `Nvt.Button.PrimaryLabelBrush` | `#FFFFFF` | `#0B1220` |
+| Selected transparent rest | Hover tint at alpha zero | `#00E3EBFC` | `#0020334F` |
+
+The internal `AccentBrush` adapter blends brush-valued `From` and `To` sources, both bound with `DynamicResource`.
+Each ARGB channel is `From + Amount * (To - From)`, rounded to the nearest integer (ties to even).
+With only `From`, it forwards that brush's color and opacity; `Transparent` sets the resulting alpha to zero.
+List, Tab, Form and Soft tokens retain their `StaticResource` aliases to the adapted `Nvt.Controls.*` brush objects.
+In Dark, filled selections change from deep blue with white labels to the application accent with dark labels (`#0B1220`).
+Danger, disabled, focus, neutral overlays and unchecked knobs keep their existing colors.
+Choice labels retain their existing text color. Text classes keep their neutral roles except inside enabled, checked
+`toggleSegment`, `toggleTab` and `toggleIcon` controls without `danger`, where they follow the filled control's foreground.
+Text without a text class keeps the color it inherits or that the host sets.
+
+To change the accent, replace the accent resource. Changing the `Color` of a brush that is already in resources does not update the derived selection brushes.
+The derived brushes support tokens merged into application resources. Merging the tokens into one window in XAML and then switching the theme variant of a subtree is not supported.
 
 ## Sizes and radii
 
@@ -143,14 +176,14 @@ Public classes are `actionPrimary`, `actionNeutral`, `actionDanger`, `actionGhos
 | `actionPrimary` | disabled | `NfcSurfaceSubtleBrush` | `NfcBorderMutedBrush` | `NfcTextDisabledBrush` |
 | `actionPrimary` | checked | `NfcAccentSurfaceBrush` | `NfcAccentBorderBrush` | `NfcAccentStrongBrush` |
 | `actionPrimary` | checked_hover | `NfcAccentSurfaceSubtleBrush` | `NfcAccentBorderStrongBrush` | `NfcAccentStrongBrush` |
-| `actionPrimary` | checked_pressed | `NfcSecondaryActionPressedBrush` | `NfcAccentBorderStrongBrush` | `NfcAccentStrongBrush` |
+| `actionPrimary` | checked_pressed | `Nvt.Interaction.PressedFillBrush` | `NfcAccentBorderStrongBrush` | `NfcAccentStrongBrush` |
 | `actionNeutral` | rest | `NfcSurfaceBrush` | `NfcBorderBrush` | `NfcTextBrush` |
-| `actionNeutral` | hover | `NfcSelectionSurfaceBrush` | `NfcBorderBrush` | `NfcTextBrush` |
-| `actionNeutral` | pressed | `NfcSecondaryActionPressedBrush` | `NfcBorderBrush` | `NfcTextBrush` |
+| `actionNeutral` | hover | `Nvt.Interaction.HoverFillBrush` | `NfcBorderBrush` | `NfcTextBrush` |
+| `actionNeutral` | pressed | `Nvt.Interaction.PressedFillBrush` | `NfcBorderBrush` | `NfcTextBrush` |
 | `actionNeutral` | disabled | `NfcSurfaceSubtleBrush` | `NfcBorderMutedBrush` | `NfcTextDisabledBrush` |
 | `actionNeutral` | checked | `NfcAccentSurfaceBrush` | `NfcAccentBorderBrush` | `NfcAccentStrongBrush` |
 | `actionNeutral` | checked_hover | `NfcAccentSurfaceSubtleBrush` | `NfcAccentBorderStrongBrush` | `NfcAccentStrongBrush` |
-| `actionNeutral` | checked_pressed | `NfcSecondaryActionPressedBrush` | `NfcAccentBorderStrongBrush` | `NfcAccentStrongBrush` |
+| `actionNeutral` | checked_pressed | `Nvt.Interaction.PressedFillBrush` | `NfcAccentBorderStrongBrush` | `NfcAccentStrongBrush` |
 | `actionDanger` | rest | `NfcDangerSurfaceBrush` | `NfcDangerBorderBrush` | `NfcDangerTextBrush` |
 | `actionDanger` | hover | `NfcDangerSurfaceMutedBrush` | `NfcDangerBorderStrongBrush` | `NfcDangerTextBrush` |
 | `actionDanger` | pressed | `NfcCriticalSurfaceBrush` | `NfcCriticalBorderBrush` | `NfcDangerTextStrongBrush` |
@@ -158,18 +191,18 @@ Public classes are `actionPrimary`, `actionNeutral`, `actionDanger`, `actionGhos
 | `actionDanger` | checked | `NfcDangerSurfaceMutedBrush` | `NfcDangerBorderStrongBrush` | `NfcDangerTextStrongBrush` |
 | `actionDanger` | checked_hover | `NfcDangerSurfaceMutedBrush` | `NfcDangerBorderStrongBrush` | `NfcDangerTextStrongBrush` |
 | `actionDanger` | checked_pressed | `NfcCriticalSurfaceBrush` | `NfcCriticalBorderBrush` | `NfcDangerTextStrongBrush` |
-| `actionGhost` | rest | `Transparent` | `Transparent` | `NfcTextSecondaryBrush` |
-| `actionGhost` | hover | `NfcSelectionSurfaceBrush` | `Transparent` | `NfcTextBrush` |
-| `actionGhost` | pressed | `NfcSecondaryActionPressedBrush` | `Transparent` | `NfcTextBrush` |
+| `actionGhost` | rest | `Nvt.Interaction.RestBrush` | `Transparent` | `NfcTextSecondaryBrush` |
+| `actionGhost` | hover | `Nvt.Interaction.HoverBrush` | `Transparent` | `NfcTextBrush` |
+| `actionGhost` | pressed | `Nvt.Interaction.PressedBrush` | `Transparent` | `NfcTextBrush` |
 | `actionGhost` | disabled | `NfcSurfaceSubtleBrush` | `NfcBorderMutedBrush` | `NfcTextDisabledBrush` |
 | `actionGhost` | checked | `NfcAccentSurfaceBrush` | `NfcAccentBorderBrush` | `NfcAccentStrongBrush` |
 | `actionGhost` | checked_hover | `NfcAccentSurfaceSubtleBrush` | `NfcAccentBorderStrongBrush` | `NfcAccentStrongBrush` |
-| `actionGhost` | checked_pressed | `NfcSecondaryActionPressedBrush` | `NfcAccentBorderStrongBrush` | `NfcAccentStrongBrush` |
+| `actionGhost` | checked_pressed | `Nvt.Interaction.PressedFillBrush` | `NfcAccentBorderStrongBrush` | `NfcAccentStrongBrush` |
 | `actionGhost.flat` | rest / hover / pressed | same as `actionGhost` | `Transparent` | same as `actionGhost` |
 | `actionGhost.flat` | disabled | `Transparent` | `Transparent` | `NfcTextDisabledBrush` |
 | `actionGhost.flat` | active / checked | `NfcAccentSurfaceBrush` | `Transparent` | `NfcAccentStrongBrush` |
 | `actionGhost.flat` | active_hover / checked_hover | `NfcSelectionSurfaceBrush` | `Transparent` | `NfcAccentStrongBrush` |
-| `actionGhost.flat` | active_pressed / checked_pressed | `NfcSecondaryActionPressedBrush` | `Transparent` | `NfcAccentStrongBrush` |
+| `actionGhost.flat` | active_pressed / checked_pressed | `Nvt.Interaction.PressedFillBrush` | `Transparent` | `NfcAccentStrongBrush` |
 | `chipStatus` | rest / disabled | `NfcSurfaceSubtleBrush` | `NfcBorderMutedBrush` | `NfcTextSecondaryBrush` |
 | `chipStatus.warning` | rest / disabled | `NfcWarningSurfaceBrush` | `NfcWarningBorderBrush` | `NfcWarningTextBrush` |
 | `chipStatus.danger` | rest / disabled | `NfcDangerSurfaceBrush` | `NfcDangerBorderBrush` | `NfcDangerTextBrush` |
@@ -177,11 +210,48 @@ Public classes are `actionPrimary`, `actionNeutral`, `actionDanger`, `actionGhos
 
 `actionIconButton` defaults to `actionNeutral` and composes with any of the four color roles, inheriting every state. `chipAction` follows neutral colors; `chipAction.active` and a ToggleButton's checked state follow the same selected rules. Selected hover uses the subtle accent surface; selected press uses the neutral pressed surface, retaining strong accent text and border. Ordinary Button has no checked state. Status warning/danger/success modifiers use the semantic surfaces, text and borders above. Statuses have no interactive, selected or focus state and retain informative colors and opacity 1 when disabled.
 
-`actionGhost.flat` is a modifier class for `actionGhost`. It is rectangular (corner radius 0) and has no border in any state (`BorderThickness` 0, so an auto-sized flat ghost is 2 DIP narrower than the pill), so a selected control shows only the accent surface and text. Use `Button.actionGhost.flat.active` or `ToggleButton.actionGhost.flat:checked`. The keyboard ring stays. Its corners follow the control radius plus 4, so it is 4 DIP at radius 0. Stack flat items with a gap of at least 4 DIP so the rings do not overlap. Disabled keeps no surface, unlike the other roles. The bordered `actionGhost:checked` pill is unchanged.
+Without `marked`, `actionGhost.flat` is rectangular (corner radius 0) and has no border in any state (`BorderThickness` 0, so an auto-sized flat ghost is 2 DIP narrower than the pill), so a selected control shows only the accent surface and text. Use `Button.actionGhost.flat.active` or `ToggleButton.actionGhost.flat:checked`. The keyboard ring stays. Its corners follow the control radius plus 4, so it is 4 DIP at radius 0. Stack flat items with a gap of at least 4 DIP so the rings do not overlap. Disabled keeps no surface, unlike the other roles. The bordered `actionGhost:checked` pill is unchanged.
 
 Disabled has highest priority: every interactive role uses `NfcSurfaceSubtleBrush`, `NfcBorderMutedBrush`, `NfcTextDisabledBrush` and opacity 1 over hover, press, checked and active. Disabled ghost buttons use the same subtle surface. The one exception is `actionGhost.flat`, which stays `Transparent` with no border. No double dimming remains.
 
 Background, border and foreground transitions last 120 ms. Pressing disables transitions; the primary pressed inner 2 px edge is an overlay that does not move content. Focus appears immediately. `.reducedMotion` on the control or any ancestor disables transitions.
+
+### Rail items
+
+Add `rail` to `Button` or `ToggleButton` with `Classes="actionGhost flat rail"`; add `marked` for a selection frame.
+The item is 56 DIP wide and at least 52 DIP high, with 4 DIP padding and centered content.
+Pass a vertical `StackPanel` containing an icon that inherits foreground (for example `PathIcon`) and a `TextBlock` caption. The role supplies a 4 DIP gap, caption size 11, and one-line ellipsis. Do not give the icon or caption a fixed foreground.
+All flat and marked states, application accents, keyboard focus and `reducedMotion` keep their existing behavior. Flat corners remain rectangular in both shapes.
+For a selected marked rail item, pressed uses `Nvt.Interaction.PressedFillBrush` instead of the translucent pressed layer. With the NFC, NFH and NFU palettes, strong accent captions then keep 4.5:1 on application, surface and subtle backgrounds, including Dark. The frame and text still follow the application accent.
+The application owns the rail container, collapse behavior and navigation. Leave room for the exterior focus ring.
+
+### Marked selection
+
+Targeted for `core-v0.9.7`, the opt-in `marked` modifier supports navigation and quick toggles. Defaults do not change.
+Use `Button.actionGhost.flat.marked.active` or `ToggleButton.actionGhost.flat.marked:checked`.
+Use `ListBox.marked > ListBoxItem` (its own rows, not rows of a nested list), `ListBoxItem.marked`, or `ComboBoxItem.marked` for list rows.
+Use `TabControl.marked > TabItem` (its own tabs, not tabs of a nested control) or `TabItem.marked` for tabs.
+
+Buttons show a 2 px frame in `NfcAccentBrush`. They reserve the same 2 px with a transparent border when unselected, so selection does not move content.
+Lists keep their existing indicator in `NfcAccentStrongBrush`. Tabs keep their existing indicator in `NfcAccentBrush`.
+Selected text uses `NfcAccentStrongBrush`. Every accent reference uses `DynamicResource` directly, so application overrides of the seven accent keys update attached controls.
+The visible mark distinguishes selection from hover in grey scale. Keyboard focus retains the existing ring.
+
+| State | Background | Text and mark |
+| --- | --- | --- |
+| Rest | Transparent. | Use existing rest text. Hide the mark. |
+| Hover | Show the neutral `Nvt.Interaction.HoverBrush` overlay. | Use existing hover text. Hide the mark. |
+| Pressed | Show the stronger neutral `Nvt.Interaction.PressedBrush` overlay. | Use existing pressed text. Hide the mark. |
+| Selected | Transparent. | Use strong accent text. Show the mark. |
+| Selected + hover | Show only the neutral hover overlay. | Keep selected text and mark. |
+| Selected + pressed | Show only the neutral pressed overlay. | Keep selected text and mark. |
+| Disabled | Transparent. | Use `NfcTextDisabledBrush`. Hide the mark. |
+| Selected + disabled | Transparent. | Use `NfcTextDisabledBrush` for text and mark. |
+
+Pressed wins over hover. Disabled wins over both, including when selected.
+A button whose flyout is open keeps the hover overlay; a selected one also keeps its mark.
+`MarkedSelectionTests` covers the state table through all seven selector entry points in both themes, stable button layout, the exterior button ring, live application accent overrides, and mark contrast on composed rest, hover, and pressed surfaces for NFC, NFH, and NFU.
+The button XML contract baseline includes only the new `marked` rules. Existing rules, templates, token keys, and C# APIs stay unchanged.
 
 ### Focus ring
 
@@ -213,7 +283,7 @@ Core 0.2.0 introduces the shared palette and button roles. This section is its r
 | `Button.summaryChip` | `chipAction` |
 | `Button.closeButton` | No Core replacement; define in the tool |
 | `Button.fileRevealAction` | No Core replacement; define in the tool |
-| `Button.railAction` (and `.reducedMotion`) | No Core rail role; define in the tool. `.reducedMotion` remains for every shared role |
+| `Button.railAction` (and `.reducedMotion`) | Use `actionGhost flat rail` for the shared item layout. The tool keeps rail behavior. `.reducedMotion` remains for every shared role |
 | `Button.primaryRailAction` | No Core replacement; define in the tool |
 | `railActionIcon`, `railActionLabel`, `railActionIconSlot` | No Core replacement; define in the tool |
 | Resource `NfcSemanticButtonTheme` (ControlTheme) | No replacement resource; use a shared role class |
@@ -222,7 +292,7 @@ Core 0.2.0 introduces the shared palette and button roles. This section is its r
 | `Button.danger Path.confirmDialogDangerIcon` selector | `Button.actionDanger Path.confirmDialogDangerIcon` |
 | Panel header's own template, `PART_ContentPresenter`, 12,10 padding, 10,10,0,0 radius and panel root clip | `actionGhost` role; load `ButtonStyles.axaml` before `PanelsStyles.axaml`. The shared template uses 14,0 padding and pill corners; the panel root no longer clips the exterior ring |
 
-Product roles such as `railAction`, `primaryRailAction`, `closeButton` and `fileRevealAction`, including rail icon/label/slot layout, must be defined by each tool. The global `Button` rule is gone: a button without a role class falls back to Fluent, including Fluent's focus visual.
+Product roles such as `railAction`, `primaryRailAction`, `closeButton` and `fileRevealAction` remain in each tool. A tool can now compose `actionGhost flat rail` for the shared rail item layout. The global `Button` rule is gone: a button without a role class falls back to Fluent, including Fluent's focus visual.
 
 No existing `ThemeTokens.axaml` key or type is removed or renamed. Token and behavior changes are summarized below; the palette, accent and size tables above give the current values.
 
@@ -430,7 +500,7 @@ The three approved `role_mapping` sections supply every NFC (59), NFH (105) and 
 
 Former Core `railActionIcon`, `railActionLabel`, `railActionIconSlot`, `NfcSemanticButtonTheme` and theme resources used only by old roles also leave Core: product role, kept in the tool. `codeBlockCopy` maps to `actionIconButton`; `primaryRailAction` and `fileRevealAction` are product roles. Tools remove the old file inclusion and layout classes; no compatibility aliases are supplied.
 
-Core consumers: ConfirmDialog uses primary for confirmation, neutral for cancel and danger for emphasized cancel; WarningDialog uses primary for OK. CollapsiblePanel uses ghost for its header, retaining expansion binding, stretched content and chevron direction. The panel root does not clip the exterior focus ring.
+Core consumers: ConfirmDialog uses primary for confirmation, neutral for cancel and danger for emphasized cancel; WarningDialog uses primary for OK. CollapsiblePanel uses ghost for its header by default (`UseGhostHeader`), retaining expansion binding, stretched content and chevron direction. The panel root does not clip the exterior focus ring.
 
 ## NFC legacy font extraction
 
@@ -483,6 +553,7 @@ The earlier NFC extraction and unchanged fonts came from `origin/1.2.x`, commit 
 
 - `ButtonThemeTests`: ThemeTokens/ButtonStyles only; both themes and control types, every role/state, geometry, single-line/ellipsis/clipping, unclassed controls, real Tab/pointer focus, ring brushes/geometry/hit testing, no color change on focus in four states, disabled priority, reduced motion, application-scope adoption overrides and all-seven-key accent overrides.
 - `PaletteContrastTests`: compiled tokens, all three accents in one data-driven test; body, placeholder, semantic and accent text and filled labels at 4.5:1; disabled text, input borders, rings and scroll thumbs at 3:1. All opaque neutral/semantic/accent-tint surfaces are checked, with no documented exceptions. Decorative boundaries and translucent scrims do not carry text.
+- Shown colours (`ShownColor`): both contrast guards measure what the screen shows. A translucent colour is painted over the layer under it, down to an opaque backdrop. The alpha of the colour, the brush opacity and the opacity of the element and its ancestors multiply. Avalonia applies an element opacity to every shape, not to the element as one layer, so a glyph on a faded fill blends with the faded fill. `ShownColorTests` pins this against rendered pixels. A tool that fades a control measures it the same way. The guards do not measure the 50% `Nvt.GridSplitter.PreviewBrush` drag preview.
 - `ThemeContractTests`: every Theme static/dynamic resource resolves in both variants; button selectors require roles; all three XML baseline comparisons remain.
 - `NfcLegacyFontTests` and resource resolver tests are unchanged; Dialogs/Panels tests now use shared roles and preserve the other behavior contracts.
 
@@ -505,6 +576,16 @@ Images cover Light/Dark, English/Traditional Chinese, states, DPI and long label
 
 ## Expander
 
+### Flat disclosure rows
+
+Add `Classes="flat"` for a disclosure row without a container fill, border or padding. The header is 32 DIP high with the chevron on the right.
+Header and content keep the standard header inset (`Nvt.Expander.HeaderPadding`, 12 DIP), so their text stays aligned and does not touch the hover fill or the focus ring.
+Rest and disabled headers are transparent in both rest-fill modes. Hover and pressed use the shared translucent interaction overlays; disabled text uses `NfcTextDisabledBrush`.
+There is no header/content divider. The existing 6 DIP gap follows the header when expanding Down or Up. The host owns margins and row dividers, and must leave 4 DIP around the header for the existing exterior keyboard ring. Avoid clipping that space.
+Shape and focus tokens, keyboard expansion and `reducedMotion` still apply. An Expander without `flat` keeps the container described below.
+
+### Standard container
+
 The content divider sits 6 DIP from the header, leaving 2 DIP beyond the focus ring's 4 DIP outer extent; upward expansion mirrors this gap.
 
 
@@ -520,7 +601,7 @@ The 12 × 6 chevron, 20-DIP chevron host, and 10-DIP spacing match `CollapsibleP
 The styles support `ExpandDirection` Down and Up. Left and Right are not styled.
 `CollapsiblePanel` retains its existing template and behavior.
 
-Rest and expanded headers use `NfcSurfaceSubtleBrush` (Soft rest-fill mode; see [Rest-fill setting](#rest-fill-setting)). Hover uses `NfcSelectionSurfaceBrush`; pressed uses `Nvt.Controls.ExpanderPressedBrush`.
+Rest and expanded headers use `NfcSurfaceSubtleBrush` (Soft rest-fill mode; see [Rest-fill setting](#rest-fill-setting)). Hover uses `NfcSelectionSurfaceBrush`; pressed uses `Nvt.Controls.ExpanderPressedBrush` (`Nvt.Interaction.PressedFillBrush`). In rest-fill mode None the header rests on `Nvt.Interaction.RestBrush` and uses `Nvt.Interaction.HoverBrush` and `Nvt.Interaction.PressedBrush`.
 Disabled headers use `Nvt.Controls.ExpanderDisabledForegroundBrush` and ignore pointer, pressed, and focus visuals.
 Keyboard focus shows one two-DIP ring with a two-DIP outside gap. Pointer focus shows no ring.
 Down and up expansion position the content below or above the header. The chevron rotates with the direction and expansion state.
@@ -531,8 +612,8 @@ Avalonia retains Space toggling, access keys, expansion events, and automation n
 | --- | --- | --- |
 | `NfcControlHeight` | 32 | 32 |
 | `Nvt.Expander.SectionHeaderHeight` | 44 | 44 |
-| `NfcSelectionSurfaceBrush` | `#E8EEF5` | `#1E293B` |
-| `Nvt.Controls.ExpanderPressedBrush` | `#CBD5E1` | `#29384D` |
+| `NfcSelectionSurfaceBrush` | `#DCE5EF` | `#26364D` |
+| `Nvt.Controls.ExpanderPressedBrush` | `#C9CCD0` | `#434A57` |
 | `NfcTextBrush` | `#1E293B` | `#E2E8F0` |
 | `Nvt.Controls.ExpanderPressedForegroundBrush` | `#0B1220` | `#FFFFFF` |
 | `Nvt.Controls.ExpanderDisabledForegroundBrush` | `#637085` | `#91A1B9` |
@@ -663,10 +744,10 @@ Indicator checks cover enabled progress bars. Focus checks cover the adjacent su
 
 | Contrast | Light | Dark |
 | --- | --- | --- |
-| Header text across enabled states | 12.525:1 | 11.866:1 |
+| Header text across enabled states | 11.492:1 | 9.920:1 |
 | Disabled header text | 4.794:1 | 5.997:1 |
 | Progress indicator against track | 3.960:1 | 4.067:1 |
-| Focus ring against adjacent surfaces | 4.228:1 | 5.572:1 |
+| Focus ring against adjacent surfaces | 3.879:1 | 4.658:1 |
 
 ## Scroll styles
 
@@ -739,25 +820,29 @@ Rows have a 32 DIP minimum height and padding 10,5.
 Add `compact` to a ListBox or individual item for a 24 DIP row with padding 10,0.
 The ComboBox box keeps its existing theme and template.
 
+Add `marked` to the ListBox or an individual ListBoxItem or ComboBoxItem for [marked selection](#marked-selection).
+Selected rows have no fill. Hover and pressed add only the neutral overlay. The existing bar and selected text use `NfcAccentStrongBrush`.
+Disabled rows stay transparent. Disabled selected rows keep the bar in `NfcTextDisabledBrush`.
+
 ### List states and tokens
 
-Rest is transparent. Pointer over uses `NfcSelectionSurfaceBrush`, and pressed uses `NfcSecondaryActionPressedBrush`.
-Selected rows use a soft accent surface, accent text, and a 2 × 12 DIP accent marker. The marker sits 4 DIP from the left edge and leaves a 4 DIP gap before the text.
+Rest uses `Nvt.Interaction.RestBrush`, the hover colour at zero alpha. Pointer over uses `Nvt.Interaction.HoverBrush`, and pressed uses `Nvt.Interaction.PressedBrush`.
+Selected rows use the accent-derived selected fill `Nvt.Controls.SelectedBrush`, accent text, and a 2 × 12 DIP accent marker. The marker sits 4 DIP from the left edge and leaves a 4 DIP gap before the text.
 Multi-selection uses the same appearance.
 Disabled rows keep opacity 1 and use `NfcTextDisabledBrush`.
 Disabled selected rows use `NfcSelectionSurfaceBrush`.
 Keyboard focus shows one 2 DIP ring inset by 2 DIP, so scrolling does not clip it.
 Pointer focus shows no ring. Focus does not recolor a list row.
 
-List aliases share `Nvt.Controls.Selected*` resources with Choice rows, checked MenuItems, and `toggleSoft`.
+List aliases share the adapted `Nvt.Controls.Selected*` brushes with Choice rows and `toggleSoft`. Checked MenuItems no longer read them.
 Override the `Nvt.List.Selected*` resources together to replace the selected palette at runtime.
 
 | Token | Light | Dark |
 | --- | --- | --- |
-| `Nvt.List.SelectedBrush` | `#EFF3FD`, `Nvt.Controls.SelectedBrush` | `#1A2940`, `Nvt.Controls.SelectedBrush` |
-| `Nvt.List.SelectedPointerOverBrush` | `#E3ECFC`, `Nvt.Controls.SelectedPointerOverBrush` | `#20334F`, `Nvt.Controls.SelectedPointerOverBrush` |
-| `Nvt.List.SelectedPressedBrush` | `#DCE7FA`, `Nvt.Controls.SelectedPressedBrush` | `#243C5B`, `Nvt.Controls.SelectedPressedBrush` |
-| `Nvt.List.SelectedLabelBrush` | `#0E3C9E`, `Nvt.Controls.SelectedForegroundBrush` | `#BEDAFF`, `Nvt.Controls.SelectedForegroundBrush` |
+| `Nvt.List.SelectedBrush` | `#D5E1FB`, `Nvt.Controls.SelectedBrush` | `#223755`, `Nvt.Controls.SelectedBrush` |
+| `Nvt.List.SelectedPointerOverBrush` | `#E3EBFC`, `Nvt.Controls.SelectedPointerOverBrush` | `#20334F`, `Nvt.Controls.SelectedPointerOverBrush` |
+| `Nvt.List.SelectedPressedBrush` | `#DCE6FC`, `Nvt.Controls.SelectedPressedBrush` | `#243B5C`, `Nvt.Controls.SelectedPressedBrush` |
+| `Nvt.List.SelectedLabelBrush` | `#113D9D`, `Nvt.Controls.SelectedForegroundBrush` | `#BEDAFB`, `Nvt.Controls.SelectedForegroundBrush` |
 | `Nvt.List.TransparentBrush` | `#00FFFFFF`, `Nvt.Toggle.TransparentBrush` | Same |
 | `Nvt.List.CompactHeight` | 24 | 24 |
 
@@ -779,15 +864,26 @@ Their corner follows the shared shape and caps at the existing surface corner to
 Pill surfaces use 8 DIP corners, and Square surfaces use 6 DIP corners.
 Transparent shadow space surrounds the surface. Popup offsets compensate for that space.
 
+### Plain flyout panels
+
+Loading `MenuStyles.axaml` also styles every plain `FlyoutPresenter`, including existing applications' `Flyout` panels; no opt-in class is required.
+The panel uses the menu surface and border, the same corner radius as a menu popup (Pill 8 / Square 6 DIP), `NfcTextBrush`, and the Core UI font at size 13. Padding is 12 DIP on each side.
+Only these properties are set. The host theme keeps its template, so [Fluent 12.1.1's limits](https://github.com/AvaloniaUI/Avalonia/blob/12.1.1/src/Avalonia.Themes.Fluent/Accents/BaseResources.xaml) stay: width 96–456 DIP, height 40–758 DIP, and automatic horizontal and vertical scrolling. The surface, border, radius, font and padding values above win over a `FlyoutPresenterTheme` that sets the same properties. To keep another look, declare an application style after this include.
+`LogConsoleStyles.axaml` includes `MenuStyles.axaml`, so an application that loads only the LogConsole styles also gets this panel look. Menu flyouts, Dialogs and MessageCenter keep their own surfaces. Text inside the flyout of a role button keeps the color of its own container.
+
+`SharedUiRolesTests` checks resolved geometry, state colors, focus clearance through 100–200% scaling, application accent replacement, scrolling and enabled text contrast of at least 4.5:1 on application, surface and subtle backgrounds in both variants. Dark disabled text also meets 4.5:1 on these surfaces.
+Set `NVT_ROLES_098_IMAGES_DIR` and run `SharedRoleGalleryTests` to export synthetic English PNGs for both shapes and rest-fill modes at 100% and 150% scale.
+
 ### Menu states and tokens
 
-Pointer over, native menu selection, and keyboard focus use `NfcSelectionSurfaceBrush`.
-Pressed uses `NfcSecondaryActionPressedBrush`.
+Rest uses `Nvt.Interaction.RestBrush`. Pointer over, keyboard focus and an open submenu use `Nvt.Interaction.HoverBrush`.
+Native menu selection (`:selected`) paints no fill. Pressed uses `Nvt.Interaction.PressedBrush`.
+While a state fill shows, the input gesture text takes `NfcTextBrush`. It fades with the row background (150 ms), so no frame of the fade puts muted text on the hover fill. `.reducedMotion` on the item or an ancestor stops this fade together with the row background fade.
 Disabled content uses `NfcTextDisabledBrush` with opacity 1.
-Checked items use the shared selected fill, foreground, hover, and pressed tokens.
+Checked items carry no fill and keep the normal foreground. Only the check mark shows the state.
 The 12 DIP check sits in a fixed 20 DIP slot with an 8 DIP label gap. Icons retain their own 20 DIP slot.
 Ordinary menu-bar commands omit the check slot. Native navigation selection remains independent of checked state.
-Input gestures use `NfcTextMutedBrush`; checked items inherit the selected foreground. Submenus retain their chevron.
+Input gestures use `NfcTextMutedBrush`. Submenus retain their chevron.
 Menu bars use the same item states and height.
 
 Focus rings follow Avalonia's `:focus-visible` state.
@@ -841,9 +937,9 @@ The minimum contrast values are identical across shapes.
 
 | Contrast | Light | Dark |
 | --- | --- | --- |
-| Selected list text and marker | 7.807:1 | 7.830:1 |
-| Disabled text | 3.903:1 | 4.275:1 |
-| Focus ring against item fills | 5.340:1 | 6.194:1 |
+| Selected list text and marker | 7.342:1 | 7.876:1 |
+| Disabled text | 3.582:1 | 3.574:1 |
+| Focus ring against item fills | 4.838:1 | 5.988:1 |
 
 `ListMenuStylesRenderer` exports only when `NVT_LIST_IMAGES_DIR` is set.
 It writes `list-light.png`, `list-dark.png`, `list-square-light.png`, and `list-before-light.png`.
@@ -914,12 +1010,15 @@ Load the style after Fluent alongside the other Core theme styles.
 | `toggleIcon` | `ToggleButton` with a host-supplied glyph and accessible name. | 40 × 40. |
 | `toggleSwitch` | `ToggleButton` with a switch template. | 58 × 40 click area. |
 | `ToggleSwitch` | The native control receives the same switch look without a class. | Track 52 × 28, knob 22 × 22, travel 24. |
+| `compact` | Opt-in class on `ToggleSwitch` or `ToggleButton.toggleSwitch` for a narrow panel. | 46 × 32 click area, track 40 × 20, knob 14 × 14, travel 20. |
 
 All measurements use device-independent pixels.
-Switch knobs stay round and white in both themes and shapes.
+Switch knobs stay round in both themes and shapes. Enabled checked knobs use the primary label brush; unchecked, disabled and danger knobs retain white.
 The switch template shows the track only. Place any visible label beside it and provide an accessible name.
 The host owns selection rules, commands, and content.
-Use one toggle role per control.
+Use one toggle role per control. `compact` is a size modifier, not a role.
+
+Use `compact` only where the 58 DIP switch crowds its label. It changes size only: colors, states, `danger`, the 2 px focus ring and disabled appearance are the same. Its click area keeps the shared control height `NfcControlHeight`.
 
 ### Toggle states and danger
 
@@ -932,9 +1031,9 @@ Layout dimensions and hit targets stay unchanged.
 
 | State | Segment, tab, and icon fill | Content | Switch track |
 | --- | --- | --- | --- |
-| Rest | Segment and tab transparent; icon `NfcSurfaceSubtleBrush`. | `NfcTextSecondaryBrush` | `NfcBorderBrush` |
-| Pointer over | Segment `NfcSurfaceSubtleBrush`; tab and icon `NfcSelectionSurfaceBrush`. | `NfcTextBrush` | `NfcTextDisabledBrush` |
-| Pressed | `NfcSecondaryActionPressedBrush` | `NfcTextStrongBrush` | `NfcBorderBrush` |
+| Rest | Segment `Nvt.Toggle.SegmentRestBrush` (the group surface at zero alpha); tab `Nvt.Toggle.RestBrush` (the hover colour at zero alpha); icon `NfcSurfaceSubtleBrush`. | `NfcTextSecondaryBrush` | `NfcBorderBrush` |
+| Pointer over | Segment `NfcSurfaceSubtleBrush`; tab `Nvt.Interaction.HoverBrush`; icon `Nvt.Interaction.HoverFillBrush`. | `NfcTextBrush` | `NfcTextDisabledBrush` |
+| Pressed | Tab `Nvt.Interaction.PressedBrush`; segment and icon `Nvt.Interaction.PressedFillBrush`. | `NfcTextStrongBrush` | `NfcBorderBrush` |
 | Checked | `Nvt.Toggle.SelectedBrush` | `Nvt.Toggle.SelectedLabelBrush` | `Nvt.Toggle.SwitchOnBrush` |
 | Checked pointer over | `Nvt.Toggle.SelectedPointerOverBrush` | `Nvt.Toggle.SelectedLabelBrush` | `Nvt.Toggle.SwitchPointerOverBrush` |
 | Checked pressed | `Nvt.Toggle.SelectedPressedBrush` | `Nvt.Toggle.SelectedLabelBrush` | `Nvt.Toggle.SwitchPressedBrush` |
@@ -952,22 +1051,20 @@ Disabled controls ignore hover, pressed, and focus overrides and keep opacity 1.
 
 Styles resolve every color and corner through resources.
 The following palette applies to both shapes.
-Light aliases reuse existing Core brushes. Dark fills use deeper colors to preserve white content contrast.
-Override the `Nvt.Toggle.*` keys together in one resource dictionary to replace the toggle palette.
-Replace that dictionary in the application or window resources to update attached controls.
+Both themes derive enabled selected fills and labels from the application accent and primary label role. Set only the seven application accent keys; no toggle token override is needed.
 
 | Token | Light | Dark |
 | --- | --- | --- |
-| `Nvt.Toggle.SelectedBrush` | `#1557E9` (`NfcAccentBrush`) | `#1148BE` |
-| `Nvt.Toggle.SelectedPointerOverBrush` | `#1148BE` (`NfcAccentStrongBrush`) | `#0E3C9E` |
-| `Nvt.Toggle.SelectedPressedBrush` | `#0E3C9E` | `#0B307E` |
-| `Nvt.Toggle.SelectedLabelBrush` | `#FFFFFF` | `#FFFFFF` |
-| `Nvt.Toggle.DangerFillBrush` | `#A82035` (`NfcDangerTextBrush`) | `#A82035` |
-| `Nvt.Toggle.DangerFillPointerOverBrush` | `#861B2C` (`NfcDangerTextStrongBrush`) | `#861B2C` |
-| `Nvt.Toggle.DangerFillPressedBrush` | `#861B2C` (`NfcDangerTextStrongBrush`) | `#861B2C` |
-| `Nvt.Toggle.SwitchOnBrush` | `#2563EB` | `#2563EB` |
-| `Nvt.Toggle.SwitchPointerOverBrush` | `#1D4ED8` | `#1D4ED8` |
-| `Nvt.Toggle.SwitchPressedBrush` | `#1E40AF` | `#1E40AF` |
+| `Nvt.Toggle.SelectedBrush` | `#1557E9` (`NfcAccentBrush`) | `#5FA5FA` (`NfcAccentBrush`) |
+| `Nvt.Toggle.SelectedPointerOverBrush` | `#1148BE` (`NfcAccentStrongBrush`) | `#8FBFFB` (`NfcAccentStrongBrush`) |
+| `Nvt.Toggle.SelectedPressedBrush` | `#113EA0` (`NfcAccentStrongBrush` → `NfcTextStrongBrush`, 20%) | `#A4CBFB` (`NfcAccentStrongBrush` → `NfcTextStrongBrush`, 20%) |
+| `Nvt.Toggle.SelectedLabelBrush` | `#FFFFFF` (`Nvt.Button.PrimaryLabelBrush`) | `#0B1220` (`Nvt.Button.PrimaryLabelBrush`) |
+| `Nvt.Toggle.DangerFillBrush` | `#A82035` (`NfcDangerTextBrush`) | `#CC3F54` |
+| `Nvt.Toggle.DangerFillPointerOverBrush` | `#861B2C` (`NfcDangerTextStrongBrush`) | `#C8384D` |
+| `Nvt.Toggle.DangerFillPressedBrush` | `#861B2C` (`NfcDangerTextStrongBrush`) | `#C8384D` |
+| `Nvt.Toggle.SwitchOnBrush` | `#1557E9` (`NfcAccentBrush`) | `#5FA5FA` (`NfcAccentBrush`) |
+| `Nvt.Toggle.SwitchPointerOverBrush` | `#1148BE` (`NfcAccentStrongBrush`) | `#8FBFFB` (`NfcAccentStrongBrush`) |
+| `Nvt.Toggle.SwitchPressedBrush` | `#113EA0` (`NfcAccentStrongBrush` → `NfcTextStrongBrush`, 20%) | `#A4CBFB` (`NfcAccentStrongBrush` → `NfcTextStrongBrush`, 20%) |
 | `Nvt.Toggle.KnobBrush` | `#FFFFFF` | `#FFFFFF` |
 | `Nvt.Toggle.TransparentBrush` | `#00FFFFFF` | `#00FFFFFF` |
 
@@ -980,11 +1077,13 @@ Checked fill checks cover enabled states. Disabled checked states use the neutra
 
 | Contrast | Light | Dark |
 | --- | --- | --- |
-| White on checked segment, tab, and icon | 5.879:1 | 7.794:1 |
-| White on checked switch | 5.169:1 | 5.169:1 |
-| White on checked danger | 7.184:1 | 7.184:1 |
-| Standard focus ring against adjacent surfaces | 4.228:1 | 5.572:1 |
-| Disabled text | 3.903:1 | 4.275:1 |
+| Primary label on checked segment, tab, and icon | 5.879:1 | 7.355:1 |
+| Primary label on checked switch | 5.879:1 | 7.355:1 |
+| White on checked danger | 7.184:1 | 4.766:1 |
+| Checked switch track against the page surfaces | 5.367:1 | 6.182:1 |
+| Checked danger fill against the page surfaces | 6.558:1 | 3.094:1 |
+| Standard focus ring against adjacent surfaces | 3.879:1 | 4.658:1 |
+| Disabled text | 3.582:1 | 3.574:1 |
 | Knob against track across all states | 4.015:1 | 3.422:1 |
 
 ### Shared shape setting
@@ -1017,7 +1116,7 @@ The values stay the same in Light and Dark.
 | `Nvt.Shape.RoundCornerRadius` | 999 | 999 |
 
 Switch tracks use `Nvt.Shape.ControlCornerRadius`; their focus rings use `Nvt.Shape.FocusCornerRadius`.
-Knobs remain round. Track, knob, and travel dimensions remain 52 × 28, 22 × 22, and 24 DIP.
+Knobs remain round. Track, knob, and travel dimensions remain 52 × 28, 22 × 22, and 24 DIP (`compact`: 40 × 20, 14 × 14, and 20 DIP).
 The existing Button roles continue using their current radius resources.
 
 ### Toggle adoption
@@ -1038,6 +1137,7 @@ The existing Button roles continue using their current radius resources.
 <ToggleButton Classes="toggleTab" Content="Overview" />
 <ToggleButton Classes="toggleSwitch danger" AutomationProperties.Name="Enable option" />
 <ToggleSwitch AutomationProperties.Name="Enable option" />
+<ToggleSwitch Classes="compact" AutomationProperties.Name="Enable option" />
 ```
 
 `ToggleStylesRenderer` checks the layout headlessly and writes images only when `NVT_TOGGLE_IMAGES_DIR` is set.
@@ -1052,7 +1152,7 @@ The role uses `NfcControlHeight` at 32 DIP and horizontal padding of 12 DIP.
 
 | State | Fill | Text and icon |
 | --- | --- | --- |
-| Off | `Nvt.Toggle.TransparentBrush` | `Nvt.Toggle.SoftForegroundBrush` |
+| Off | `Nvt.Toggle.RestBrush` | `Nvt.Toggle.SoftForegroundBrush` |
 | Off pointer over | `Nvt.Toggle.SoftPointerOverBrush` | `Nvt.Toggle.SoftPointerOverForegroundBrush` |
 | Off pressed | `Nvt.Toggle.SoftPressedBrush` | `Nvt.Toggle.SoftPressedForegroundBrush` |
 | On | `Nvt.Toggle.SoftCheckedBrush` | `Nvt.Toggle.SoftCheckedForegroundBrush` |
@@ -1062,21 +1162,21 @@ The role uses `NfcControlHeight` at 32 DIP and horizontal padding of 12 DIP.
 | Disabled on | `Nvt.Toggle.SoftDisabledCheckedBrush` | `Nvt.Toggle.SoftDisabledForegroundBrush` |
 | Keyboard focus | Retains the current fill. | Retains the current foreground. |
 
-The following aliases share Core resources in both themes.
+The following aliases share Core brush objects in both themes.
 Selected states use the tonal palette documented under Control redesign verification.
-Replace one dictionary containing these `Nvt.Toggle.Soft*` keys to update attached controls together.
+The selected soft aliases follow the adapted control brushes and the application accent; tools do not override the family palette.
 
 | Token | Core resource | Light | Dark |
 | --- | --- | --- | --- |
-| `Nvt.Toggle.SoftCheckedBrush` | `Nvt.Controls.SelectedBrush` | `#EFF3FD` | `#1A2940` |
-| `Nvt.Toggle.SoftCheckedForegroundBrush` | `Nvt.Controls.SelectedForegroundBrush` | `#0E3C9E` | `#BEDAFF` |
-| `Nvt.Toggle.SoftPointerOverBrush` | `NfcSelectionSurfaceBrush` | `#E8EEF5` | `#1E293B` |
-| `Nvt.Toggle.SoftPressedBrush` | `NfcSecondaryActionPressedBrush` | `#E2E8F0` | `#243247` |
+| `Nvt.Toggle.SoftCheckedBrush` | `Nvt.Controls.SelectedBrush` | `#D5E1FB` | `#223755` |
+| `Nvt.Toggle.SoftCheckedForegroundBrush` | `Nvt.Controls.SelectedForegroundBrush` | `#113D9D` | `#BEDAFB` |
+| `Nvt.Toggle.SoftPointerOverBrush` | `Nvt.Interaction.HoverBrush` | `#331E293B` | `#33E2E8F0` |
+| `Nvt.Toggle.SoftPressedBrush` | `Nvt.Interaction.PressedBrush` | `#3D1E293B` | `#3DE2E8F0` |
 | `Nvt.Toggle.SoftForegroundBrush` | `NfcTextSecondaryBrush` | `#475569` | `#CBD5E1` |
 | `Nvt.Toggle.SoftPointerOverForegroundBrush` | `NfcTextBrush` | `#1E293B` | `#E2E8F0` |
 | `Nvt.Toggle.SoftPressedForegroundBrush` | `NfcTextStrongBrush` | `#0F172A` | `#F8FAFC` |
 | `Nvt.Toggle.SoftDisabledForegroundBrush` | `NfcTextDisabledBrush` | `#68778C` | `#7B8CA5` |
-| `Nvt.Toggle.SoftDisabledCheckedBrush` | `NfcSelectionSurfaceBrush` | `#E8EEF5` | `#1E293B` |
+| `Nvt.Toggle.SoftDisabledCheckedBrush` | `NfcSelectionSurfaceBrush` | `#DCE5EF` | `#26364D` |
 
 `Nvt.Shape.ControlCornerRadius` supplies the body corners: Pill 999 and Square 6.
 `Nvt.Shape.FocusCornerRadius` supplies the ring corners: Pill 999 and Square 10.
@@ -1089,10 +1189,10 @@ Pressed controls use a 0.98 render scale without changing layout or hit targets.
 Space toggles the value, Tab focuses the control, and disabled controls ignore input.
 
 Text and icons share the inherited foreground and meet 4.5:1 contrast in both themes.
-Selected rest, hover, and pressed text measure 8.759, 8.185, and 7.807:1 in Light.
-Dark values are 10.216, 8.898, and 7.830:1.
-The role uses `Nvt.Controls.FocusBrush`. Against all three selected fills, its minimum is 5.340:1 in Light and 6.194:1 in Dark.
-Disabled on text measures 3.903:1 in light and 4.275:1 in dark against its selection fill.
+Selected rest, hover, and pressed text calculate to 7.342, 8.059, and 7.698:1 in Light.
+Dark values are 8.370, 8.867, and 7.876:1.
+The role uses `Nvt.Controls.FocusBrush`. Against all three selected fills, its minimum is 5.067:1 in Light and 6.252:1 in Dark.
+Disabled on text measures 3.582:1 in light and 3.574:1 in dark against its selection fill.
 
 Adopt the role in three steps:
 
@@ -1118,13 +1218,13 @@ Tests disable transitions locally for stable snapshots, as they do for the exist
 ## CheckBox
 
 The visible row follows `Nvt.Shape.ControlCornerRadius`, while the checkbox indicator remains square with radius 6.
-Rest uses the subtle surface (Soft rest-fill mode; see [Rest-fill setting](#rest-fill-setting)); hover and pressed tint the whole row. Checked and mixed rows share the selected tonal states.
+Rest uses the subtle surface (Soft rest-fill mode; see [Rest-fill setting](#rest-fill-setting)); hover and pressed tint the whole row. Pressed uses `Nvt.Interaction.PressedFillBrush`. In rest-fill mode None the row rests on `Nvt.Interaction.RestBrush` and uses `Nvt.Interaction.HoverBrush` and `Nvt.Interaction.PressedBrush`. Checked and mixed rows share the selected tonal states; in mode None a checked row rests on `Nvt.Controls.SelectedRestBrush`.
 Row padding is 10,6; compact padding is 10,2. Enabled labels use `Nvt.Controls.ChoiceForegroundBrush`.
 
 `ChoiceStyles.axaml` gives native checkboxes a shared Core appearance without an appearance class.
 Merge `ThemeTokens.axaml` into application resources and load `ChoiceStyles.axaml` after Fluent.
 
-The indicator measures 20 × 20 DIP. The label uses `Nvt.Controls.ChoiceForegroundBrush`, `NfcUiFontFamily`, and the 13 DIP `NfcFontSize13` body size.
+The indicator measures 20 × 20 DIP. Enabled labels retain `Nvt.Controls.ChoiceForegroundBrush`, `NfcUiFontFamily`, and the 13 DIP `NfcFontSize13` body size in every selection state.
 An 8 DIP gap separates the indicator and label. The whole row accepts input and measures at least 32 DIP high.
 Long string labels wrap and grow the row. The indicator stays aligned with the first line.
 Custom content retains its content template and controls its own text wrapping.
@@ -1134,7 +1234,7 @@ Use `compact` only for single-line labels. The row height is fixed, so a wrapped
 The current inventory requires this variant for filter checkboxes.
 
 Space preserves Avalonia's normal two-state cycle. `IsThreeState="True"` cycles unchecked, checked, indeterminate, then unchecked.
-An indeterminate value shows a white dash. A checked value shows a white check mark.
+An indeterminate value shows a dash. A checked value shows a check mark. Enabled marks use the primary label brush; disabled marks retain white.
 Disabled choices retain their selection glyph and opacity 1.
 
 ### Choice states
@@ -1158,7 +1258,7 @@ Brush transitions last 150 ms. Add `reducedMotion` to the control or an ancestor
 | Keyboard focus | Retains current fill | Retains current outline | Retains current label |
 
 Disabled controls ignore pointer, pressed, and keyboard focus styles.
-White selection content uses `Nvt.Toggle.SelectedLabelBrush` in both themes.
+Enabled selection content uses `Nvt.Toggle.SelectedLabelBrush`, which follows `Nvt.Button.PrimaryLabelBrush` in both themes. Disabled selection content retains white.
 Dark selected outlines use the brighter Core accent to separate the indicator from adjacent surfaces.
 
 ### Choice tokens
@@ -1178,7 +1278,7 @@ Geometry comes from Choice and Shape tokens. Row colors come from the shared pal
 | `NfcFontSize13` | 13 | 13 |
 | `NfcSurfaceBrush` | `#FFFFFF` | `#111827` |
 | `NfcSurfaceSubtleBrush` | `#F8FAFC` | `#182337` |
-| `NfcSelectionSurfaceBrush` | `#E8EEF5` | `#1E293B` |
+| `NfcSelectionSurfaceBrush` | `#DCE5EF` | `#26364D` |
 | `NfcBorderBrush` | `#718096` | `#708198` |
 | `NfcTextBrush` | `#1E293B` | `#E2E8F0` |
 | `NfcTextSecondaryBrush` | `#475569` | `#CBD5E1` |
@@ -1186,10 +1286,10 @@ Geometry comes from Choice and Shape tokens. Row colors come from the shared pal
 | `NfcTextDisabledBrush` | `#68778C` | `#7B8CA5` |
 | `NfcAccentBorderBrush` | `#1557E9` | `#5FA5FA` |
 | `NfcAccentBorderStrongBrush` | `#1148BE` | `#8FBFFB` |
-| `Nvt.Toggle.SelectedBrush` | `#1557E9` | `#1148BE` |
-| `Nvt.Toggle.SelectedPointerOverBrush` | `#1148BE` | `#0E3C9E` |
-| `Nvt.Toggle.SelectedPressedBrush` | `#0E3C9E` | `#0B307E` |
-| `Nvt.Toggle.SelectedLabelBrush` | `#FFFFFF` | `#FFFFFF` |
+| `Nvt.Toggle.SelectedBrush` | `#1557E9` (`NfcAccentBrush`) | `#5FA5FA` (`NfcAccentBrush`) |
+| `Nvt.Toggle.SelectedPointerOverBrush` | `#1148BE` (`NfcAccentStrongBrush`) | `#8FBFFB` (`NfcAccentStrongBrush`) |
+| `Nvt.Toggle.SelectedPressedBrush` | `#113EA0` (`NfcAccentStrongBrush` → `NfcTextStrongBrush`, 20%) | `#A4CBFB` (`NfcAccentStrongBrush` → `NfcTextStrongBrush`, 20%) |
+| `Nvt.Toggle.SelectedLabelBrush` | `#FFFFFF` (`Nvt.Button.PrimaryLabelBrush`) | `#0B1220` (`Nvt.Button.PrimaryLabelBrush`) |
 | `Nvt.Toggle.TransparentBrush` | `#00FFFFFF` | `#00FFFFFF` |
 | `Nvt.Controls.FocusBrush` | `#1557C0` | `#8FC5FF` |
 | `Nvt.Focus.RingThickness` | 2 | 2 |
@@ -1204,12 +1304,12 @@ The following minimum ratios cover both shapes and five adjacent surfaces, inclu
 
 | Contrast | Light | Dark |
 | --- | --- | --- |
-| Enabled label | 14.328:1 | 11.215:1 |
-| Disabled label | 3.698:1 | 3.783:1 |
-| Indicator outline across all states | 3.257:1 | 3.256:1 |
-| White glyph across all selected states, including disabled | 4.559:1 | 3.422:1 |
-| White glyph on enabled checked fill | 5.879:1 | 7.794:1 |
-| Keyboard focus ring | 5.340:1 | 6.194:1 |
+| Enabled selected label | 13.595:1 | 11.320:1 |
+| Disabled label | 3.582:1 | 3.574:1 |
+| Indicator outline across all states | 3.154:1 | 3.076:1 |
+| Glyph across all selected states, including disabled | 4.559:1 | 3.422:1 |
+| Primary-label glyph on enabled checked fill | 5.879:1 | 7.355:1 |
+| Keyboard focus ring | 4.129:1 | 4.923:1 |
 
 ### CheckBox adoption
 
@@ -1234,7 +1334,7 @@ The row shares CheckBox geometry, colors, contrast, and runtime shape changes. T
 
 `ChoiceStyles.axaml` also styles native radio buttons without an appearance class.
 Load the same theme tokens and styles described under CheckBox.
-The radio ring measures 20 × 20 DIP and contains a 10 DIP white dot when checked.
+The radio ring measures 20 × 20 DIP and contains a 10 DIP dot when checked. Its enabled color follows the primary label brush; its disabled color stays white.
 `Nvt.Shape.RoundCornerRadius` keeps the ring round in Pill and Square.
 The label gap, row height, wrapping, focus ring, motion, disabled selection, and `compact` class follow the checkbox rules.
 Radio buttons use the checked and unchecked states in the choice table.
@@ -1275,22 +1375,23 @@ The redesign changes styles and resources only. No public C# API changes.
 Load the existing family styles after Fluent; `ThemeTokens.axaml` includes `ControlTokens.axaml` automatically.
 Remove competing local geometry, palette, row-fill, grip, and focus styles. Keep application logic and native keyboard behavior.
 
-Shared selected fills apply to ListBoxItem, ComboBoxItem, checked MenuItem, Choice rows, and `toggleSoft`.
-List aliases and Toggle aliases remain available for dictionary replacement. Replace each family palette together.
+Shared selected fills apply to ListBoxItem, ComboBoxItem, Choice rows, and `toggleSoft`. A checked MenuItem carries no fill.
+Existing List, Tab, Form and Toggle public brush keys remain available. Their selected values dynamically follow the application accent without family overrides.
 
 | Token | Light | Dark |
 | --- | --- | --- |
-| `Nvt.Controls.SelectedBrush` | `#EFF3FD` | `#1A2940` |
-| `Nvt.Controls.SelectedPointerOverBrush` | `#E3ECFC` | `#20334F` |
-| `Nvt.Controls.SelectedPressedBrush` | `#DCE7FA` | `#243C5B` |
-| `Nvt.Controls.SelectedForegroundBrush` | `#0E3C9E` | `#BEDAFF` |
+| `Nvt.Controls.SelectedBrush` | `#D5E1FB` | `#223755` |
+| `Nvt.Controls.SelectedPointerOverBrush` | `#E3EBFC` | `#20334F` |
+| `Nvt.Controls.SelectedRestBrush` | `#00E3EBFC` | `#0020334F` |
+| `Nvt.Controls.SelectedPressedBrush` | `#DCE6FC` | `#243B5C` |
+| `Nvt.Controls.SelectedForegroundBrush` | `#113D9D` | `#BEDAFB` |
 | `Nvt.Controls.FocusBrush` | `#1557C0` | `#8FC5FF` |
 | `Nvt.Controls.ChoiceForegroundBrush` | `#0F172A` | `#FFFFFF` |
-| `Nvt.Controls.ExpanderPressedBrush` | `#CBD5E1` | `#29384D` |
+| `Nvt.Controls.ExpanderPressedBrush` | `#C9CCD0` | `#434A57` |
 | `Nvt.Controls.ExpanderPressedForegroundBrush` | `#0B1220` | `#FFFFFF` |
 | `Nvt.Controls.ExpanderDisabledForegroundBrush` | `#637085` | `#91A1B9` |
-| `Nvt.Toggle.SoftCheckedPointerOverBrush` | `#E3ECFC` | `#20334F` |
-| `Nvt.Toggle.SoftCheckedPressedBrush` | `#DCE7FA` | `#243C5B` |
+| `Nvt.Toggle.SoftCheckedPointerOverBrush` | `#E3EBFC` | `#20334F` |
+| `Nvt.Toggle.SoftCheckedPressedBrush` | `#DCE6FC` | `#243B5C` |
 
 | Token | Pill | Square |
 | --- | --- | --- |
@@ -1319,36 +1420,36 @@ List aliases and Toggle aliases remain available for dictionary replacement. Rep
 | `Nvt.GridSplitter.PressedLineThickness` | 3 | 3 |
 
 All new pairs below use WCAG relative luminance, opaque sRGB colors, and both shapes. Ratios are rounded to three decimals.
-Text, icons, active outlines, and focus preserve the previously documented minima.
+Text retains 4.5:1; active outlines and focus retain 3:1. Existing test floors remain unchanged.
 Decorative separators and inactive splitter hints deliberately become lighter; they carry no text or active-control identity.
 
 | Contrast | Light | Dark |
 | --- | --- | --- |
-| Tonal text, icons and markers / Selected | 8.759:1 | 10.216:1 |
-| Choice label / Selected | 16.075:1 | 14.633:1 |
-| Choice outline / Selected | 5.294:1 | 5.748:1 |
-| Tonal focus / Selected | 5.991:1 | 8.082:1 |
-| Tonal text, icons and markers / SelectedPointerOver | 8.185:1 | 8.898:1 |
-| Choice label / SelectedPointerOver | 15.022:1 | 12.744:1 |
-| Choice outline / SelectedPointerOver | 6.558:1 | 6.683:1 |
-| Tonal focus / SelectedPointerOver | 5.598:1 | 7.039:1 |
-| Tonal text, icons and markers / SelectedPressed | 7.807:1 | 7.830:1 |
-| Choice label / SelectedPressed | 14.328:1 | 11.215:1 |
-| Choice outline / SelectedPressed | 6.255:1 | 5.882:1 |
-| Tonal focus / SelectedPressed | 5.340:1 | 6.194:1 |
+| Tonal text, icons and markers / Selected | 7.342:1 | 8.370:1 |
+| Choice label / Selected | 13.595:1 | 12.030:1 |
+| Choice outline / Selected | 4.477:1 | 4.725:1 |
+| Tonal focus / Selected | 5.067:1 | 6.644:1 |
+| Tonal text, icons and markers / SelectedPointerOver | 8.059:1 | 8.867:1 |
+| Choice label / SelectedPointerOver | 14.924:1 | 12.744:1 |
+| Choice outline / SelectedPointerOver | 6.516:1 | 6.683:1 |
+| Tonal focus / SelectedPointerOver | 5.562:1 | 7.039:1 |
+| Tonal text, icons and markers / SelectedPressed | 7.698:1 | 7.876:1 |
+| Choice label / SelectedPressed | 14.254:1 | 11.320:1 |
+| Choice outline / SelectedPressed | 6.223:1 | 5.937:1 |
+| Tonal focus / SelectedPressed | 5.312:1 | 6.252:1 |
 | Choice label / rest | 17.063:1 | 15.737:1 |
 | Choice outline / rest | 3.838:1 | 3.959:1 |
 | Choice focus / rest | 6.359:1 | 8.692:1 |
-| Choice label / hover | 15.285:1 | 14.629:1 |
-| Choice outline / hover | 6.488:1 | 9.853:1 |
-| Choice focus / hover | 5.696:1 | 8.080:1 |
-| Choice label / pressed | 14.482:1 | 12.945:1 |
-| Choice outline / pressed | 14.482:1 | 12.373:1 |
-| Choice focus / pressed | 5.397:1 | 7.150:1 |
+| Choice label / hover | 14.025:1 | 12.229:1 |
+| Choice outline / hover | 5.953:1 | 8.237:1 |
+| Choice focus / hover | 5.227:1 | 6.754:1 |
+| Choice label / pressed | 11.078:1 | 8.914:1 |
+| Choice outline / pressed | 11.078:1 | 8.520:1 |
+| Choice focus / pressed | 4.129:1 | 4.923:1 |
 | Choice disabled label and outline / row | 4.358:1 | 4.599:1 |
 | Expander rest text and chevron | 13.982:1 | 12.766:1 |
-| Expander hover text and chevron | 12.525:1 | 11.866:1 |
-| Expander pressed text and chevron | 12.611:1 | 11.884:1 |
+| Expander hover text and chevron | 11.492:1 | 9.920:1 |
+| Expander pressed text and chevron | 11.619:1 | 8.914:1 |
 | Expander disabled text and chevron | 4.794:1 | 5.997:1 |
 | Expander container / surface (decorative) | 1.485:1 | 1.713:1 |
 | Separator and content divider / surface (decorative) | 1.233:1 | 1.414:1 |
@@ -1359,15 +1460,15 @@ Decorative separators and inactive splitter hints deliberately become lighter; t
 | Splitter hover grip / surface | 5.879:1 | 6.968:1 |
 | Splitter pressed line and grip / surface | 7.794:1 | 9.303:1 |
 | Splitter disabled line and grip / surface (inactive) | 1.485:1 | 1.713:1 |
-| Solid selected pressed white glyph | 9.728:1 | 12.081:1 |
-| Switch pressed white knob | 8.722:1 | 8.722:1 |
+| Solid selected pressed primary-label glyph | 9.457:1 | 11.157:1 |
+| Switch pressed primary-label knob | 9.457:1 | 11.157:1 |
 
-The review proposed dark pressed Expander fill `#334155`. Even white text yields only 10.355:1, below the previous 11.866:1.
-The replacement `#29384D` yields 11.884:1 with white. Light pressed text changes to `#0B1220` to retain 12.525:1.
-Selected text changes to `#0E3C9E` / `#BEDAFF`, and tonal focus changes to `#1557C0` / `#8FC5FF`.
-These compensate for the stronger selected fills without changing global `Nfc*` or `Nvt.Focus.*` colors.
+The pressed Expander header and Choice row fill is `Nvt.Interaction.PressedFillBrush` (`#C9CCD0` / `#434A57`). Header text yields 11.619:1 / 8.914:1 on it.
+Expander pressed text stays `#0B1220` in Light and white in Dark. Choice labels retain their existing text color in every selection state.
+Selected text blends to `#113D9D` / `#BEDAFB`; tonal focus stays `#1557C0` / `#8FC5FF`.
+The selected foreground blends strong accent toward strong text, keeping the existing strength without changing the global palette.
 Section headers remain 44 DIP, as required by this revision, rather than the review's proposed 40 DIP.
-No flat icon role is introduced. Existing Toggle roles retain their geometry and receive distinct selected pressed feedback.
+No flat icon role is introduced. Existing Toggle roles retain their geometry. Filled pressed states blend 20% toward strong text and remain distinct from hover.
 
 The additive `RenderRedesign*` tests export `<control>-<pill|square>-<light|dark>.png` using the existing family environment variables.
 `separator.png` contains both themes and labels the control "Not affected by shape".
@@ -1398,6 +1499,8 @@ The remaining sheet is `separator.png`, which shows both themes and does not dep
 
 Native `ToggleSwitch` moves its knob to a new `Nvt.Toggle.SwitchKnobTravel` only after its checked state changes.
 Changing that token updates the knob canvas width immediately, but keeps the old knob position until the next toggle.
+The same applies to `Nvt.Toggle.CompactSwitchKnobTravel` on a compact switch.
+`compact` shares `Nvt.Toggle.SwitchKnobMargin` and `Nvt.Toggle.SwitchKnobTopOffset` with the default switch. A host that changes either one checks both sizes.
 
 | Token | Pill | Square |
 | --- | --- | --- |
@@ -1450,6 +1553,13 @@ Changing that token updates the knob canvas width immediately, but keeps the old
 | `Nvt.Toggle.SwitchKnobTopOffset` | `3` | `3` |
 | `Nvt.Toggle.SwitchFocusWidth` | `60` | `60` |
 | `Nvt.Toggle.SwitchFocusHeight` | `36` | `36` |
+| `Nvt.Toggle.CompactSwitchWidth` | `46` | `46` |
+| `Nvt.Toggle.CompactSwitchTrackWidth` | `40` | `40` |
+| `Nvt.Toggle.CompactSwitchTrackHeight` | `20` | `20` |
+| `Nvt.Toggle.CompactSwitchKnobTravel` | `20` | `20` |
+| `Nvt.Toggle.CompactSwitchKnobSize` | `14` | `14` |
+| `Nvt.Toggle.CompactSwitchFocusWidth` | `48` | `48` |
+| `Nvt.Toggle.CompactSwitchFocusHeight` | `28` | `28` |
 | `Nvt.Toggle.PressedTransform` | `scale(0.98)` | `scale(0.98)` |
 | `Nvt.Toggle.SoftPadding` | `12,0` | `12,0` |
 
@@ -1481,9 +1591,13 @@ Fractional DPI can soften borders and text because their bounds are not rounded 
 - TabControl adds a soft strip. TabItem adds soft selected fills and a selected indicator toward the content edge.
 - Controls support rest, hover, pressed or open, keyboard focus, disabled, and runtime Pill or Square shapes.
 
+Add `marked` to the TabControl or an individual TabItem for [marked selection](#marked-selection).
+Selected tabs have no fill. Hover and pressed add only the neutral overlay. The existing indicator uses `NfcAccentBrush`, and selected text uses `NfcAccentStrongBrush`.
+Disabled tabs stay transparent. Disabled selected tabs keep the indicator in `NfcTextDisabledBrush`.
+
 TextBox and NumericUpDown retain native `IsReadOnly` behavior.
 Read-only suppresses hover fills and borders. Errors retain the read-only fill and use the error border.
-TextBox has no native `:pressed` state. Its state sheet forces that pseudo-class to preview the retained style rule.
+TextBox and NumericUpDown never receive `:pressed` on the editable area, so they have no pressed fill. Only ComboBox and the spinner buttons use the pressed fill.
 ComboBox has no native read-only property. Its `readOnly` class provides the read-only visual state only.
 The adopting application owns selection restrictions. The style preserves native keyboard behavior.
 
@@ -1508,8 +1622,8 @@ Replace a complete family palette together when tuning its theme.
 | --- | --- | --- | --- |
 | `Nvt.Form.TransparentBrush` | `#00FFFFFF` | `#00FFFFFF` | `Nvt.Toggle.TransparentBrush` |
 | `Nvt.Form.FillBrush` | `#F8FAFC` | `#182337` | `NfcSurfaceSubtleBrush` |
-| `Nvt.Form.HoverFillBrush` | `#E8EEF5` | `#1E293B` | `NfcSelectionSurfaceBrush` |
-| `Nvt.Form.PressedFillBrush` | `#E2E8F0` | `#243247` | `NfcSecondaryActionPressedBrush` |
+| `Nvt.Form.HoverFillBrush` | `#DCE5EF` | `#26364D` | `NfcSelectionSurfaceBrush` |
+| `Nvt.Form.PressedFillBrush` | `#D3DDE8` | `#2A3B53` | Fixed value |
 | `Nvt.Form.ReadOnlyFillBrush` | `#F8FAFC` | `#182337` | `NfcSurfaceSubtleBrush` |
 | `Nvt.Form.DisabledFillBrush` | `#F8FAFC` | `#182337` | `NfcSurfaceSubtleBrush` |
 | `Nvt.Form.TextBrush` | `#1E293B` | `#E2E8F0` | `NfcTextBrush` |
@@ -1520,24 +1634,24 @@ Replace a complete family palette together when tuning its theme.
 | `Nvt.Form.PressedBorderBrush` | `#0F172A` | `#F8FAFC` | `NfcTextStrongBrush` |
 | `Nvt.Form.ErrorBorderBrush` | `#C04A5C` | `#C96579` | `NfcDangerBorderBrush` |
 | `Nvt.Form.FocusBrush` | `#1557C0` | `#8FC5FF` | `Nvt.Controls.FocusBrush` |
-| `Nvt.Form.SelectionBrush` | `#EFF3FD` | `#1A2940` | `Nvt.Controls.SelectedBrush` |
-| `Nvt.Form.SelectionTextBrush` | `#0E3C9E` | `#BEDAFF` | `Nvt.Controls.SelectedForegroundBrush` |
+| `Nvt.Form.SelectionBrush` | `#D5E1FB` | `#223755` | `Nvt.Controls.SelectedBrush` |
+| `Nvt.Form.SelectionTextBrush` | `#113D9D` | `#BEDAFB` | `Nvt.Controls.SelectedForegroundBrush` |
 | `Nvt.Tab.TransparentBrush` | `#00FFFFFF` | `#00FFFFFF` | `Nvt.Toggle.TransparentBrush` |
 | `Nvt.Tab.StripBrush` | `#F8FAFC` | `#182337` | `NfcSurfaceSubtleBrush` |
-| `Nvt.Tab.FillBrush` | `#00FFFFFF` | `#00FFFFFF` | `Nvt.Toggle.TransparentBrush` |
-| `Nvt.Tab.HoverFillBrush` | `#E8EEF5` | `#1E293B` | `NfcSelectionSurfaceBrush` |
-| `Nvt.Tab.PressedFillBrush` | `#E2E8F0` | `#243247` | `NfcSecondaryActionPressedBrush` |
-| `Nvt.Tab.SelectedFillBrush` | `#EFF3FD` | `#1A2940` | `Nvt.Controls.SelectedBrush` |
-| `Nvt.Tab.SelectedHoverFillBrush` | `#E3ECFC` | `#20334F` | `Nvt.Controls.SelectedPointerOverBrush` |
-| `Nvt.Tab.SelectedPressedFillBrush` | `#DCE7FA` | `#243C5B` | `Nvt.Controls.SelectedPressedBrush` |
+| `Nvt.Tab.FillBrush` | `#001E293B` | `#00E2E8F0` | `Nvt.Interaction.RestBrush` |
+| `Nvt.Tab.HoverFillBrush` | `#331E293B` | `#33E2E8F0` | `Nvt.Interaction.HoverBrush` |
+| `Nvt.Tab.PressedFillBrush` | `#3D1E293B` | `#3DE2E8F0` | `Nvt.Interaction.PressedBrush` |
+| `Nvt.Tab.SelectedFillBrush` | `#D5E1FB` | `#223755` | `Nvt.Controls.SelectedBrush` |
+| `Nvt.Tab.SelectedHoverFillBrush` | `#E3EBFC` | `#20334F` | `Nvt.Controls.SelectedPointerOverBrush` |
+| `Nvt.Tab.SelectedPressedFillBrush` | `#DCE6FC` | `#243B5C` | `Nvt.Controls.SelectedPressedBrush` |
 | `Nvt.Tab.TextBrush` | `#475569` | `#CBD5E1` | `NfcTextSecondaryBrush` |
 | `Nvt.Tab.HoverTextBrush` | `#1E293B` | `#E2E8F0` | `NfcTextBrush` |
 | `Nvt.Tab.PressedTextBrush` | `#0F172A` | `#F8FAFC` | `NfcTextStrongBrush` |
-| `Nvt.Tab.SelectedTextBrush` | `#0E3C9E` | `#BEDAFF` | `Nvt.Controls.SelectedForegroundBrush` |
+| `Nvt.Tab.SelectedTextBrush` | `#113D9D` | `#BEDAFB` | `Nvt.Controls.SelectedForegroundBrush` |
 | `Nvt.Tab.DisabledTextBrush` | `#68778C` | `#7B8CA5` | `NfcTextDisabledBrush` |
 | `Nvt.Tab.DisabledFillBrush` | `#F8FAFC` | `#182337` | `NfcSurfaceSubtleBrush` |
-| `Nvt.Tab.DisabledSelectedFillBrush` | `#E8EEF5` | `#1E293B` | `NfcSelectionSurfaceBrush` |
-| `Nvt.Tab.IndicatorBrush` | `#0E3C9E` | `#BEDAFF` | `Nvt.Controls.SelectedForegroundBrush` |
+| `Nvt.Tab.DisabledSelectedFillBrush` | `#DCE5EF` | `#26364D` | `NfcSelectionSurfaceBrush` |
+| `Nvt.Tab.IndicatorBrush` | `#113D9D` | `#BEDAFB` | `Nvt.Controls.SelectedForegroundBrush` |
 | `Nvt.Tab.FocusBrush` | `#1557C0` | `#8FC5FF` | `Nvt.Controls.FocusBrush` |
 
 ### Form and tab geometry tokens
@@ -1589,7 +1703,7 @@ The left offset negates the spinner width plus the border inset. Both 15 DIP spi
 These pairs use the existing 37-pair table's WCAG relative-luminance method with opaque sRGB colors.
 The ratios apply to both shapes and are rounded to three decimals.
 Enabled text preserves 4.5:1. Disabled text, borders, active indicators, and focus preserve 3:1.
-The shared selected text and focus pairs retain their existing measured ratios.
+The selected text and focus pairs use the accent-derived mapping above; their updated default ratios follow.
 `FormsContrastTests` measures every pair from compiled resources in both shapes and themes.
 
 | Contrast | Light | Dark |
@@ -1599,19 +1713,19 @@ The shared selected text and focus pairs retain their existing measured ratios.
 | Form border / rest / read-only | 3.838:1 | 3.959:1 |
 | Form error border / rest / read-only | 4.587:1 | 4.212:1 |
 | Form focus / rest / read-only | 6.359:1 | 8.692:1 |
-| Form text, caret and spinner glyph / hover | 12.525:1 | 11.866:1 |
-| Form placeholder / hover | 5.399:1 | 6.512:1 |
-| Form border / hover | 6.488:1 | 9.853:1 |
-| Form error border / hover | 4.109:1 | 3.916:1 |
-| Form focus / hover | 5.696:1 | 8.080:1 |
-| Form text, caret and spinner glyph / pressed / open | 11.866:1 | 10.501:1 |
-| Form placeholder / pressed / open | 5.115:1 | 5.763:1 |
-| Form border / pressed / open | 14.482:1 | 12.373:1 |
-| Form error border / pressed / open | 3.893:1 | 3.465:1 |
-| Form focus / pressed / open | 5.397:1 | 7.150:1 |
+| Form text, caret and spinner glyph / hover | 11.492:1 | 9.920:1 |
+| Form placeholder / hover | 4.954:1 | 5.444:1 |
+| Form border / hover | 5.953:1 | 8.237:1 |
+| Form error border / hover | 3.770:1 | 3.274:1 |
+| Form focus / hover | 5.227:1 | 6.754:1 |
+| Form text, caret and spinner glyph / pressed / open | 10.642:1 | 9.213:1 |
+| Form placeholder / pressed / open | 4.588:1 | 5.056:1 |
+| Form border / pressed / open | 12.988:1 | 10.856:1 |
+| Form error border / pressed / open | 3.492:1 | 3.040:1 |
+| Form focus / pressed / open | 4.840:1 | 6.273:1 |
 | Form disabled text, placeholder, border and spinner glyph | 4.358:1 | 4.599:1 |
 | Form error border / disabled fill | 4.587:1 | 4.212:1 |
-| Form text selection | 8.759:1 | 10.216:1 |
+| Form text selection | 7.342:1 | 8.370:1 |
 | Form and tab focus / application | 6.073:1 | 10.341:1 |
 | Form rest border / application | 3.665:1 | 4.710:1 |
 | Form hover border / application | 6.917:1 | 12.611:1 |
@@ -1626,26 +1740,26 @@ The shared selected text and focus pairs retain their existing measured ratios.
 | Form disabled border / surface | 4.559:1 | 5.184:1 |
 | Tab text / rest | 7.243:1 | 10.600:1 |
 | Tab focus / rest | 6.359:1 | 8.692:1 |
-| Tab text / hover | 12.525:1 | 11.866:1 |
-| Tab focus / hover | 5.696:1 | 8.080:1 |
-| Tab text / pressed | 14.482:1 | 12.373:1 |
-| Tab focus / pressed | 5.397:1 | 7.150:1 |
-| Tab text and indicator / selected | 8.759:1 | 10.216:1 |
-| Tab focus / selected | 5.991:1 | 8.082:1 |
-| Tab text and indicator / selected hover | 8.185:1 | 8.898:1 |
-| Tab focus / selected hover | 5.598:1 | 7.039:1 |
-| Tab text and indicator / selected pressed | 7.807:1 | 7.830:1 |
-| Tab focus / selected pressed | 5.340:1 | 6.194:1 |
+| Tab text / hover | 9.439:1 | 7.242:1 |
+| Tab focus / hover | 4.293:1 | 4.931:1 |
+| Tab text / pressed | 10.627:1 | 7.538:1 |
+| Tab focus / pressed | 3.960:1 | 4.356:1 |
+| Tab text and indicator / selected | 7.342:1 | 8.370:1 |
+| Tab focus / selected | 5.067:1 | 6.644:1 |
+| Tab text and indicator / selected hover | 8.059:1 | 8.867:1 |
+| Tab focus / selected hover | 5.562:1 | 7.039:1 |
+| Tab text and indicator / selected pressed | 7.698:1 | 7.876:1 |
+| Tab focus / selected pressed | 5.312:1 | 6.252:1 |
 | Tab text / disabled | 4.358:1 | 4.599:1 |
-| Tab text and indicator / selected disabled | 3.903:1 | 4.275:1 |
+| Tab text and indicator / selected disabled | 3.582:1 | 3.574:1 |
 
 ## Text style classes
 
 `TextStyles.axaml` adds opt-in font roles to TextBlock and its SelectableTextBlock subclass.
 Each class sets family, size, and weight from the existing `Nvt.Font.<Role>.*` tokens.
-All roles set foreground to `NfcTextBrush`, overriding inherited foregrounds, including those from selected rows and filled buttons.
+Roles set foreground to `NfcTextBrush`. Inside enabled, checked `toggleSegment`, `toggleTab` and `toggleIcon` controls without `danger`, text (including `muted`) follows the owning control's foreground to keep the filled label readable.
 Add `muted` separately to change only foreground to `NfcTextMutedBrush`.
-These classes apply to any matching TextBlock, including text inside other control templates.
+These classes apply to matching TextBlock controls inside templates. Lists, ComboBox items, tabs, choices and `toggleSoft` keep their existing text-class behavior.
 Existing classes with names such as `title`, `body`, `caption`, or `muted` can therefore collide with these styles.
 
 The roles require the `Nvt.Core.Fonts` package and its resources.
@@ -1688,16 +1802,16 @@ These text pairs use the same sRGB method and retain the 4.5:1 text floor in bot
 | Muted class / surface | 6.306:1 | 7.897:1 |
 | All text classes / subtle | 13.982:1 | 12.766:1 |
 | Muted class / subtle | 6.027:1 | 7.006:1 |
-| All text classes / hover | 12.525:1 | 11.866:1 |
-| Muted class / hover | 5.399:1 | 6.512:1 |
-| All text classes / pressed | 11.866:1 | 10.501:1 |
-| Muted class / pressed | 5.115:1 | 5.763:1 |
-| All text classes / selected | 13.172:1 | 11.870:1 |
-| Muted class / selected | 5.678:1 | 6.514:1 |
-| All text classes / selected hover | 12.309:1 | 10.338:1 |
-| Muted class / selected hover | 5.306:1 | 5.673:1 |
-| All text classes / selected pressed | 11.741:1 | 9.098:1 |
-| Muted class / selected pressed | 5.061:1 | 4.993:1 |
+| All text classes / hover | 11.492:1 | 9.920:1 |
+| Muted class / hover | 4.954:1 | 5.444:1 |
+| All text classes / pressed | 10.642:1 | 9.213:1 |
+| Muted class / pressed | 4.588:1 | 5.056:1 |
+| All text classes / selected | 11.140:1 | 9.758:1 |
+| Muted class / selected | 4.802:1 | 5.355:1 |
+| All text classes / selected hover | 12.229:1 | 10.338:1 |
+| Muted class / selected hover | 5.271:1 | 5.673:1 |
+| All text classes / selected pressed | 11.680:1 | 9.182:1 |
+| Muted class / selected pressed | 5.035:1 | 5.039:1 |
 
 ### Rendering and review
 
@@ -1713,13 +1827,87 @@ Owner review still covers popup placement in an actual application, live 150 ms 
 ComboBox tests cover the closed shell, editable input, and native validation geometry. The read-only visual class does not enforce selection restrictions.
 See [Post-adoption tuning](../post-adoption-tuning.md) for the token ownership and validation workflow.
 
+## Interaction states
+
+Hover, pressed and checked fills read these tokens. Two kinds of fill exist.
+
+- A translucent layer is a tint with an alpha. It follows the surface under it. Controls with no fill at rest use it: ghost buttons, toggle tabs and soft toggles, list and menu items, and Console buttons.
+- An opaque composite is the same tint flattened over `NfcSurfaceBrush`. Controls with an opaque rest fill use it: neutral, chip and icon buttons, toggle icons and segments, and checked buttons when pressed.
+- A fade needs the same RGB at both ends, or two opaque colours. A transparent rest colour carries the RGB of the fill it fades to, so no frame passes through white. `Nvt.Toggle.SegmentRestBrush` is the segment group surface at alpha 0. A test samples 14 controls at 25%, 50% and 75% of every fade and fails when a frame leaves the range between its two ends.
+
+A control that fades in a fill rests on `Nvt.Interaction.RestBrush`, the tint at alpha 0, so the fade changes only alpha and never passes through white.
+
+| Token | Light | Dark | Use |
+| --- | --- | --- | --- |
+| `Nvt.Interaction.RestBrush` | `#001E293B` | `#00E2E8F0` | Rest fill of ghost, toggle, tab, list and menu items. Same RGB as the hover layer at alpha 0. |
+| `Nvt.Interaction.HoverBrush` | `#331E293B` | `#33E2E8F0` | Hover layer (20%) of ghost, toggle, tab, list and menu items. Choice rows and Expander headers use it in rest-fill mode None. |
+| `Nvt.Interaction.PressedBrush` | `#3D1E293B` | `#3DE2E8F0` | Pressed layer (24%) of the same controls. |
+| `Nvt.Interaction.HoverFillBrush` | `#D2D4D8` | `#3B424F` | Hover fill of neutral, chip and icon buttons. The hover layer over `NfcSurfaceBrush`. |
+| `Nvt.Interaction.PressedFillBrush` | `#C9CCD0` | `#434A57` | Pressed fill of neutral, chip and icon buttons, checked buttons, Choice rows and Expander headers. The pressed layer over `NfcSurfaceBrush`. |
+| `Nvt.Form.PressedFillBrush` | `#D3DDE8` | `#2A3B53` | Pressed fill of ComboBox (pressed and open) and the NumericUpDown spinner buttons. It keeps placeholder text at 4.5:1 and the error border at 3:1. |
+| `NfcSelectionSurfaceBrush` | `#DCE5EF` | `#26364D` | Hover fill of Choice rows, Expander headers and form fields in the Soft mode, and of active flat ghost buttons. It was `#E8EEF5` / `#1E293B`. |
+| `Nvt.Controls.SelectedBrush` | `#D5E1FB` | `#223755` | Checked and selected tint: surface blended toward the tool's accent, 18% in Light and 22% in Dark. |
+| `Nvt.Controls.SelectedRestBrush` | `#00E3EBFC` | `#0020334F` | Rest fill of a checked Choice row in rest-fill mode None. Same RGB as the selected hover fill at alpha 0. |
+| `Nvt.Toggle.RestBrush` | `Nvt.Interaction.RestBrush` | `Nvt.Interaction.RestBrush` | Rest fill of toggles and toggle tabs. |
+| `Nvt.Toggle.SegmentRestBrush` | `#00DCE5EF` | `#0026364D` | Rest fill of a segment. The segment group surface at alpha 0, so the fade to `NfcSurfaceSubtleBrush` stays in range. |
+| `Nvt.Tab.FillBrush` | `Nvt.Interaction.RestBrush` | `Nvt.Interaction.RestBrush` | Rest fill of a tab. It was `#00FFFFFF`, so its fade passed through white. |
+| `Nvt.Console.LinkUnderlineBrush` | `NfcBorderBrush` | `NfcBorderBrush` | Idle underline of a console link. |
+| `Nvt.Menu.PopupMaxHeight` | 368 | 368 | Height limit of a context menu and a menu flyout. A taller menu scrolls. |
+
+No Core style reads `NfcSecondaryActionPressedBrush` any more. The key stays, so a host that overrides it keeps working.
+
+- A checked menu row has no fill. The check mark carries the state. Menu rows fill on hover, keyboard focus and an open submenu, not on `:selected`.
+- A button whose flyout is open keeps one active fill (`:flyout-open`).
+- A checked soft toggle draws a 1 DIP accent outline. On hover the outline is 2 DIP in `NfcAccentStrongBrush`.
+- `ContextMenu` and `MenuFlyoutPresenter` share one popup template. The presenter has no focusable scroll arrows.
+
+Across both themes, the lowest text ratio on a state fill is 4.511:1 (Light) and 5.312:1 (Dark), and the idle link underline keeps 3.076:1. The selected tint separates from its hosting surfaces by at least 1.255:1 / 1.308:1, preserving the 1.2:1 / 1.25:1 fill-separation floors. Text keeps 4.5:1 and graphics 3:1.
+
+The standard focus ring (`Nvt.Focus.RingBrush`) measures these ratios (Light / Dark):
+
+| Fill | Ring ratio |
+| --- | --- |
+| `NfcSelectionSurfaceBrush` | 3.879:1 / 4.658:1 |
+| `Nvt.Controls.SelectedBrush` | 3.760:1 / 4.582:1 |
+| `Nvt.Interaction.HoverFillBrush` | 3.327:1 / 3.849:1 |
+| `Nvt.Interaction.PressedFillBrush` | 3.064:1 / 3.395:1 |
+| Hover layer over `NfcSurfaceSubtleBrush` | 3.186:1 / 3.401:1 |
+| Pressed layer over `NfcSurfaceSubtleBrush` | 2.939:1 / 3.004:1 |
+
+One value is below 3:1: the Light pressed layer over `NfcSurfaceSubtleBrush`. It applies only when a control shows a keyboard focus ring inside its fill while the pointer presses it.
+
+The following before/after tables describe the earlier neutral-overlay revision, before core-v0.9.7. The darker hover fill lowered some earlier guarantees. The rows of the older tables that read the hover fill or the selected fill were recomputed with the values in this section. These pairs changed the most:
+
+| Pair | Before | After (Light / Dark) |
+| --- | --- | --- |
+| Expander header text, enabled states | 12.525 / 11.866 | 11.492 / 9.920 |
+| Choice enabled label | 14.328 / 11.215 | 13.513 / 11.215 |
+| Choice disabled label | 3.698 / 3.783 | 3.582 / 3.574 |
+| Choice indicator outline, all states | 3.257 / 3.256 | 3.154 / 3.076 |
+| Choice and selected-row focus ring | 5.340 / 6.194 | 5.036 / 6.194 |
+| Selected list text, rest | 8.759 / 10.216 | 7.363 / 8.582 |
+
+The stronger pressed fills and the translucent hover layer lower these pairs again (Light / Dark):
+
+| Pair | Before | After |
+| --- | --- | --- |
+| Choice label, pressed | 14.482 / 12.945 | 11.078 / 8.914 |
+| Choice label, hover in mode None | 14.025 / 12.229 | 12.029 / 10.105 |
+| Choice focus ring, pressed | 5.397 / 7.150 | 4.129 / 4.923 |
+| Expander header text, pressed | 12.611 / 11.884 | 11.619 / 8.914 |
+| Expander header text, hover in mode None | 11.492 / 9.920 | 9.856 / 8.197 |
+| Form placeholder, pressed | 5.115 / 5.763 | 4.588 / 5.056 |
+| Form text, pressed | 11.866 / 10.501 | 10.642 / 9.213 |
+| Tab text, hover | 11.492 / 9.920 | 9.439 / 7.242 |
+| Tab focus ring, pressed | 5.397 / 7.150 | 3.960 / 4.356 |
+
 ## Rest-fill setting
 
 `ThemeRestFill.Soft` is the default and preserves the current look.
 `ThemeRestFill.None` hides CheckBox and RadioButton row fills, including checked, indeterminate, and disabled rows.
 It also hides the Expander header rest and disabled fills.
 Hover and pressed fills, keyboard focus rings, indicator colors, and whole-row hit targets remain unchanged.
-Selected List rows, checked Menu items, input fields, toggles, switches, progress tracks, and Expander container surfaces remain unchanged.
+Selected List rows, input fields, toggles, switches, progress tracks, and Expander container surfaces remain unchanged.
 
 The additive API lives in `Nvt.Core.Avalonia.Theme`:
 
@@ -1751,14 +1939,14 @@ ThemeRestFills.SetRestFill(Avalonia.Application.Current!.Resources, ThemeRestFil
 Change it only through `SetRestFill`.
 The later merged dictionary overrides the default in both themes.
 The Choice row and the Expander header carry that mode in their `Tag`. A selector on `Tag=None` makes the rest and disabled fills transparent, before the hover and pressed styles, so those still win.
-The Soft path is the baseline path: rows and headers still read `NfcSurfaceSubtleBrush` and `Nvt.Controls.SelectedBrush` dynamically. A palette override at the application or the window, including one set after first use, still reaches them.
+The Soft path is the baseline path: rows and headers still read `NfcSurfaceSubtleBrush` and `Nvt.Controls.SelectedBrush` dynamically. Direct control-token overrides still reach those rows. Tool accents use only the seven application keys, including replacements after first use.
 
 | Token | Soft | None |
 | --- | --- | --- |
 | `Nvt.Controls.RestFillMode` | `Soft` | `None` |
 
 Frozen baseline for the Soft characterization tests and the 65 pixel comparisons: repository `Dennis40816/nvt_fw_core`, branch `feature/core/controls-forms-tabs`, full commit `98f4e3a53c6d0075da693438bca6deb20f54af33`. The affected files are `src/Nvt.Core.Avalonia/Theme/ChoiceStyles.axaml`, `src/Nvt.Core.Avalonia/Theme/ControlTokens.axaml`, and `src/Nvt.Core.Avalonia/Theme/ExpanderStyles.axaml`.
-`SoftFillsFollowPaletteOverridesAtTheWindow` pins the dynamic palette lookup. The 65 sheets were rendered in explicit Soft mode and compared pixel by pixel with that baseline: zero differing pixels.
+`SoftFillsFollowPaletteOverridesAtTheWindow` pins the dynamic palette lookup. At the introduction of rest-fill mode, the 65 sheets were rendered in explicit Soft mode and compared pixel by pixel with that baseline: zero differing pixels. This historical result predates the intentional core-v0.9.7 selection color change.
 
 ### Rest-fill contrast
 
@@ -1767,7 +1955,7 @@ Transparent brushes reveal the actual underlying surface before the relative-lum
 Pill and Square produce identical numbers, measured separately; every row below applies to both shapes.
 The table uses `NfcSurfaceBrush` underneath choices and inside Expander containers.
 The test also checks application, subtle, selection, and pressed surfaces behind choices.
-It preserves the existing documented numeric minima, allowing their three-decimal rounding.
+The existing test retains historical numeric minima, allowing three-decimal rounding. The enabled Dark glyph / indicator minimum changes from 7.794:1 (white on deep blue) to the computed 7.355:1 (dark primary label on accent); its 4.5:1 floor remains unchanged. Every other pinned minimum is preserved.
 Enabled text and glyphs retain 4.5:1; disabled text and glyphs, indicator silhouettes, and focus rings retain 3:1.
 No contrast token needed correction for None mode.
 
@@ -1782,43 +1970,43 @@ Container borders and dividers keep their existing decorative ratios; they carry
 | Unchecked rest label / row | 17.063:1 | 15.737:1 | 17.853:1 | 17.740:1 |
 | Unchecked rest indicator border / row | 3.838:1 | 3.959:1 | 4.015:1 | 4.462:1 |
 | Unchecked rest focus / row | 6.359:1 | 8.692:1 | 6.653:1 | 9.798:1 |
-| Unchecked pointer over label / row | 15.285:1 | 14.629:1 | 15.285:1 | 14.629:1 |
-| Unchecked pointer over indicator border / row | 6.488:1 | 9.853:1 | 6.488:1 | 9.853:1 |
-| Unchecked pointer over focus / row | 5.696:1 | 8.080:1 | 5.696:1 | 8.080:1 |
-| Unchecked pressed label / row | 14.482:1 | 12.945:1 | 14.482:1 | 12.945:1 |
-| Unchecked pressed indicator border / row | 14.482:1 | 12.373:1 | 14.482:1 | 12.373:1 |
-| Unchecked pressed focus / row | 5.397:1 | 7.150:1 | 5.397:1 | 7.150:1 |
-| Checked / indeterminate rest label / row | 16.075:1 | 14.633:1 | 17.853:1 | 17.740:1 |
-| Checked / indeterminate rest indicator border / row | 5.294:1 | 5.748:1 | 5.879:1 | 6.968:1 |
-| Checked / indeterminate rest focus / row | 5.991:1 | 8.082:1 | 6.653:1 | 9.798:1 |
-| Checked / indeterminate pointer over label / row | 15.022:1 | 12.744:1 | 15.022:1 | 12.744:1 |
-| Checked / indeterminate pointer over indicator border / row | 6.558:1 | 6.683:1 | 6.558:1 | 6.683:1 |
-| Checked / indeterminate pointer over focus / row | 5.598:1 | 7.039:1 | 5.598:1 | 7.039:1 |
-| Checked / indeterminate pressed label / row | 14.328:1 | 11.215:1 | 14.328:1 | 11.215:1 |
-| Checked / indeterminate pressed indicator border / row | 6.255:1 | 5.882:1 | 6.255:1 | 5.882:1 |
-| Checked / indeterminate pressed focus / row | 5.340:1 | 6.194:1 | 5.340:1 | 6.194:1 |
+| Unchecked pointer over label / row | 14.025:1 | 12.229:1 | 12.029:1 | 10.105:1 |
+| Unchecked pointer over indicator border / row | 5.953:1 | 8.237:1 | 5.106:1 | 6.806:1 |
+| Unchecked pointer over focus / row | 5.227:1 | 6.754:1 | 4.483:1 | 5.581:1 |
+| Unchecked pressed label / row | 11.078:1 | 8.914:1 | 11.078:1 | 8.914:1 |
+| Unchecked pressed indicator border / row | 11.078:1 | 8.520:1 | 11.078:1 | 8.520:1 |
+| Unchecked pressed focus / row | 4.129:1 | 4.923:1 | 4.129:1 | 4.923:1 |
+| Checked / indeterminate rest label / row | 13.595:1 | 12.030:1 | 17.853:1 | 17.740:1 |
+| Checked / indeterminate rest indicator border / row | 4.477:1 | 4.725:1 | 5.879:1 | 6.968:1 |
+| Checked / indeterminate rest focus / row | 5.067:1 | 6.644:1 | 6.653:1 | 9.798:1 |
+| Checked / indeterminate pointer over label / row | 14.924:1 | 12.744:1 | 14.924:1 | 12.744:1 |
+| Checked / indeterminate pointer over indicator border / row | 6.516:1 | 6.683:1 | 6.516:1 | 6.683:1 |
+| Checked / indeterminate pointer over focus / row | 5.562:1 | 7.039:1 | 5.562:1 | 7.039:1 |
+| Checked / indeterminate pressed label / row | 14.254:1 | 11.320:1 | 14.254:1 | 11.320:1 |
+| Checked / indeterminate pressed indicator border / row | 6.223:1 | 5.937:1 | 6.223:1 | 5.937:1 |
+| Checked / indeterminate pressed focus / row | 5.312:1 | 6.252:1 | 5.312:1 | 6.252:1 |
 | Disabled choice label / row | 4.358:1 | 4.599:1 | 4.559:1 | 5.184:1 |
 | Disabled choice indicator border / row | 4.358:1 | 4.599:1 | 4.559:1 | 5.184:1 |
 | Unchecked rest border / indicator fill | 4.015:1 | 4.462:1 | 4.015:1 | 4.462:1 |
 | Unchecked pointer over border / indicator fill | 7.243:1 | 10.600:1 | 7.243:1 | 10.600:1 |
-| Unchecked pressed border / indicator fill | 15.285:1 | 13.982:1 | 15.285:1 | 13.982:1 |
+| Unchecked pressed border / indicator fill | 14.025:1 | 11.688:1 | 14.025:1 | 11.688:1 |
 | Unchecked disabled border / indicator fill | 4.358:1 | 4.599:1 | 4.358:1 | 4.599:1 |
-| Checked / indeterminate rest border / indicator fill | 1.000:1 | 3.062:1 | 1.000:1 | 3.062:1 |
-| Checked / indeterminate pointer over border / indicator fill | 1.000:1 | 5.102:1 | 1.000:1 | 5.102:1 |
-| Checked / indeterminate pressed border / indicator fill | 1.248:1 | 6.336:1 | 1.248:1 | 6.336:1 |
+| Checked / indeterminate rest border / indicator fill | 1.000:1 | 1.000:1 | 1.000:1 | 1.000:1 |
+| Checked / indeterminate pointer over border / indicator fill | 1.000:1 | 1.000:1 | 1.000:1 | 1.000:1 |
+| Checked / indeterminate pressed border / indicator fill | 1.213:1 | 1.136:1 | 1.213:1 | 1.136:1 |
 | Checked / indeterminate disabled border / indicator fill | 1.000:1 | 1.000:1 | 1.000:1 | 1.000:1 |
-| Selected rest glyph / indicator fill | 5.879:1 | 7.794:1 | 5.879:1 | 7.794:1 |
-| Selected pointer over glyph / indicator fill | 7.794:1 | 9.728:1 | 7.794:1 | 9.728:1 |
-| Selected pressed glyph / indicator fill | 9.728:1 | 12.081:1 | 9.728:1 | 12.081:1 |
+| Selected rest glyph / indicator fill | 5.879:1 | 7.355:1 | 5.879:1 | 7.355:1 |
+| Selected pointer over glyph / indicator fill | 7.794:1 | 9.819:1 | 7.794:1 | 9.819:1 |
+| Selected pressed glyph / indicator fill | 9.457:1 | 11.157:1 | 9.457:1 | 11.157:1 |
 | Selected disabled glyph / indicator fill | 4.559:1 | 3.422:1 | 4.559:1 | 3.422:1 |
-| Choice focus / five surrounding surfaces (minimum) | 5.397:1 | 7.150:1 | 5.397:1 | 7.150:1 |
+| Choice focus / five surrounding surfaces (minimum) | 5.227:1 | 6.754:1 | 5.227:1 | 6.754:1 |
 | Expander rest text and chevron / header | 13.982:1 | 12.766:1 | 14.629:1 | 14.390:1 |
-| Expander pointer over text and chevron / header | 12.525:1 | 11.866:1 | 12.525:1 | 11.866:1 |
-| Expander pressed text and chevron / header | 12.611:1 | 11.884:1 | 12.611:1 | 11.884:1 |
+| Expander pointer over text and chevron / header | 11.492:1 | 9.920:1 | 9.856:1 | 8.197:1 |
+| Expander pressed text and chevron / header | 11.619:1 | 8.914:1 | 11.619:1 | 8.914:1 |
 | Expander disabled text and chevron / header | 4.794:1 | 5.997:1 | 5.016:1 | 6.760:1 |
 | Expander rest focus / header | 4.720:1 | 5.994:1 | 4.938:1 | 6.757:1 |
-| Expander pointer over focus / header | 4.228:1 | 5.572:1 | 4.228:1 | 5.572:1 |
-| Expander pressed focus / header | 3.326:1 | 4.526:1 | 3.326:1 | 4.526:1 |
+| Expander pointer over focus / header | 3.879:1 | 4.658:1 | 3.327:1 | 3.849:1 |
+| Expander pressed focus / header | 3.064:1 | 3.395:1 | 3.064:1 | 3.395:1 |
 | Expander focus / container | 4.938:1 | 6.757:1 | 4.938:1 | 6.757:1 |
 | Expander divider / container (decorative) | 1.233:1 | 1.414:1 | 1.233:1 | 1.414:1 |
 | Expander container border / container (decorative) | 1.485:1 | 1.713:1 | 1.485:1 | 1.713:1 |
@@ -1828,3 +2016,148 @@ Container borders and dividers keep their existing decorative ratios; they carry
 It keeps the two reference sets in separate directories because four ComboBox filenames overlap.
 `RenderRestFillNoneChoices` and `RenderRestFillNoneExpanders` reuse the existing state sheets and write to `NVT_RESTFILL_NONE_IMAGES_DIR`, so they never overwrite the Soft sheets.
 They export 12 English sheets at 100% scale, each 1200 pixels wide and below one megabyte.
+
+## Inline property-panel inputs (opt-in)
+
+Load `InlineInputStyles.axaml` after both `FormStyles.axaml` and `InputsStyles.axaml`.
+`ThemeTokens.axaml` merges `InlineInputTokens.axaml`. Add `Classes="inlineInput"` to a TextBox, ComboBox
+(including `IsEditable="True"`), NumericUpDown, or NumberScrubber. Controls without
+the class keep all existing styles.
+
+```xml
+<StyleInclude Source="avares://Nvt.Core.Avalonia/Theme/FormStyles.axaml" />
+<StyleInclude Source="avares://Nvt.Core.Avalonia/Inputs/InputsStyles.axaml" />
+<StyleInclude Source="avares://Nvt.Core.Avalonia/Theme/InlineInputStyles.axaml" />
+<TextBox Classes="inlineInput" Text="Current gain" />
+<NumericUpDown Classes="inlineInput" Value="4.125">
+  <NumericUpDown.InnerRightContent>
+    <TextBlock Classes="inlineInputUnit" Text="mm" />
+  </NumericUpDown.InnerRightContent>
+</NumericUpDown>
+```
+
+Rest uses a soft fill and transparent frame. Hover, pressed and drop-down open
+use the same deeper fill; popup rows keep their existing styles. Pointer or
+keyboard editing clears the fill and reveals `NfcBorderBrush`. Only keyboard
+focus adds the existing exterior 2 DIP ring with a 2 DIP gap. The frame always
+reserves 1 DIP so text does not move. Both Pill and Square use compact 6 DIP
+corners (10 DIP on the exterior ring), 8 DIP horizontal padding and the existing
+Core control height. Existing `reducedMotion` classes still remove transitions.
+Inline NumericUpDown buttons fill the existing 28 DIP spinner column, giving both placements a 9.25 DIP stroked-glyph edge inset and aligning the right glyph with the ComboBox chevron without reducing hit targets.
+NumberScrubber retains its 4 x 12 DIP edge grip: its right edge is 2 DIP inside the control, 7.25 DIP outside the chevron column.
+
+Read-only (`IsReadOnly` on TextBox/NumericUpDown; `readOnly` on ComboBox) uses
+transparent fill/frame and muted text even on hover or focus, with no ring.
+ComboBox's `readOnly` class is an appearance contract; the application controls
+whether selection/editing is allowed. Disabled uses the rest fill, disabled text
+and no ring. The `error` class or native `:error` always wins for the frame,
+including disabled/read-only combinations. Editable text uses the primary role;
+units are separate TextBlocks with `inlineInputUnit`, using the secondary role.
+
+NumberScrubber uses the same state table, 32 DIP height, 6 DIP corners, reserved
+1 DIP frame and 8 DIP editor padding. Its drag area keeps the existing 6 DIP hit
+target, cursor and tooltip but paints no separate fill or separator. A pill
+4 x 12 DIP grip is centered vertically, 1 DIP inside the drag area's right edge.
+The short wide shape keeps it from reading as a text caret.
+It uses the secondary text role `NfcTextSecondaryBrush`, because the frame color
+is below 3:1 on the hover fill; disabled uses `NfcTextDisabledBrush`, and
+read-only hides it. The unstyled child paints nothing without `inlineInput`.
+Hover uses the same inline hover fill as the other controls. Pressing has no fill of its own. Editing and dragging clear the fill and show the
+frame. Initial pointer focus has no ring; Tab focus shows one unclipped ring
+around the entire row. A pointer click on an already Tab-focused inline TextBox
+retains its ring (measured with native Tab, pointer down and pointer up events:
+visible in all three states). NumberScrubber follows the same framework behavior:
+dragging temporarily hides the ring; release or capture loss restores it if the
+keyboard-focused editor still has focus. `IsReadOnly` applies the read-only role.
+The `error` class, native `:error`, and `DataValidationErrors` on either the
+scrubber or its editor override the outer frame even when disabled or read-only.
+The embedded validation presenter does not reserve space for an error icon, so
+validation cannot move the text; validation errors remain available on the owner.
+
+For NumberScrubber, include order is required: **Fluent -> FormStyles -> InputsStyles
+-> InlineInputStyles**. `InlineScrubberStylesTests` exercises both orders. Loading
+InputsStyles after the inline sheet restores the legacy body fill, corners and
+editor padding because both sheets have active class selectors. The outer height
+still resolves to 32 DIP, so that order produces a mixed appearance.
+
+No new public C# API or tokens are needed. C# adds a private
+`scrubbing` class to the existing body in `SetFocused`: selectors cannot observe
+pointer capture or the scrub session, and `.focused` also covers text editing.
+The input handler does not set the framework `:focus-visible` pseudo-class;
+its original focus behavior is retained for classified and unclassified controls.
+XAML bridges the private editor's `:focus-visible` through its `Tag` to the sibling
+ring and the editor's validation errors through a private body class. These
+bridges avoid adding focus/validation properties to the public control. Drag,
+wheel, live edits, commit/cancel, read-only enforcement and automation retain
+their existing behavior.
+
+All keys below have prefix `Nvt.Input.Inline.`; existing `Nvt.Form.*` tokens are unchanged.
+
+| Suffix | Light | Dark |
+|---|---|---|
+| `FillBrush`, `DisabledFillBrush` | `#E6ECF4` | `#1E2A40` |
+| `HoverFillBrush` | `#D3DDE8` | `#2A3B53` |
+| `EditingFillBrush`, `ReadOnlyFillBrush` | Transparent | Transparent |
+| `BorderBrush`, `HoverBorderBrush` | Transparent | Transparent |
+| `EditingBorderBrush` | `NfcBorderBrush` | Same alias |
+| `ErrorBorderBrush` | `NfcDangerBorderBrush` | Same alias |
+| `FocusBrush` | `Nvt.Controls.FocusBrush` | Same alias |
+| `TextBrush` | `NfcTextBrush` | Same alias |
+| `SecondaryTextBrush` | `NfcTextSecondaryBrush` | Same alias |
+| `ReadOnlyTextBrush` | `NfcTextMutedBrush` | Same alias |
+| `DisabledTextBrush` | `NfcTextDisabledBrush` | Same alias |
+| `Padding` / `BorderThickness` | `8,0` / `1` | Same |
+| `CornerRadius` / `FocusCornerRadius` | `NfcCompactCornerRadius` / `10` | Same |
+
+Measured by `InlineInputContrastTests` after compositing transparent brushes over
+the parent surface. Rest fill is deliberately below 3:1 and has no 3:1 assertion.
+
+| Measurement | Light | Dark |
+|---|---:|---:|
+| Rest fill / `NfcSurfaceBrush` | 1.189:1 | 1.234:1 |
+| Rest fill / `NfcSurfaceSubtleBrush` | 1.136:1 | 1.094:1 |
+| Hover fill / `NfcSurfaceBrush` | 1.375:1 | 1.562:1 |
+| Primary text on rest / hover | 12.308 / 10.642:1 | 11.664 / 9.213:1 |
+| Disabled text on rest | 3.836:1 | 4.202:1 |
+| Editing frame, minimum over both surfaces | 3.838:1 | 3.959:1 |
+| Error frame, minimum over all fills and both surfaces | 3.492:1 | 3.040:1 |
+| Keyboard ring, minimum over both surfaces | 6.359:1 | 8.692:1 |
+
+NumberScrubber grip contrast is measured from its actual painted brush by
+`InlineScrubberContrastTests`. Both shapes yield the same values; the grip uses
+full opacity in all enabled states. Surface columns cover both supported panel
+backgrounds, including when the editing fill is transparent.
+
+| Grip measurement | Light | Dark |
+|---|---:|---:|
+| `NfcTextSecondaryBrush` / rest fill | 6.376:1 | 9.685:1 |
+| `NfcTextSecondaryBrush` / hover fill | 5.513:1 | 7.650:1 |
+| `NfcTextSecondaryBrush` / `NfcSurfaceBrush` | 7.578:1 | 11.948:1 |
+| `NfcTextSecondaryBrush` / `NfcSurfaceSubtleBrush` | 7.243:1 | 10.600:1 |
+| Disabled grip / rest fill | 3.836:1 | 4.202:1 |
+
+Reproduce the English before/after property panels and state strips from the repository root:
+
+```powershell
+$env:DOTNET_CLI_UI_LANGUAGE='en'
+$env:VSLANG='1033'
+$env:PreferredUILang='en-US'
+$env:AVALONIA_TELEMETRY_OPTOUT='1'
+$env:NVT_INLINE_IMAGES_DIR="$PWD/artifacts/inline-input"
+dotnet test tests/Nvt.Core.Avalonia.Tests --no-restore -p:UseSharedCompilation=false --filter FullyQualifiedName~InlineInputRenderer --logger 'console;verbosity=normal'
+```
+
+The renderer follows `FormSheets`: real Fluent + Core controls, headless Skia,
+100% scale, transitions frozen, deterministic state previews. Output files:
+`artifacts/inline-input/inline-input-before-after-{pill|square}-{light|dark}.png`.
+Native pointer/Tab focus, editing, error layout, and unclipped ring geometry are
+verified separately by `InlineInputStylesTests` and `InlineScrubberBehaviorTests`.
+The before/after panels include a resting NumberScrubber with its visible inline
+grip. The dragging row contains only NumberScrubber; cells for controls without
+drag behavior are empty.
+`InlineScrubberStylesTests` covers all 1,024 combinations of hover, press, editing,
+dragging, keyboard focus, disabled, read-only, error and four error sources in each
+palette/shape, including grip visibility, disabled color and fixed geometry.
+`InlineScrubberContrastTests` measures actual body, editor, grip and ring brushes
+over both surfaces. The shared contrast thresholds apply to NumberScrubber,
+including its transparent editor and drag area.

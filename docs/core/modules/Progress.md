@@ -356,6 +356,8 @@ public LoadingScopeCoordinator(
 `Begin(setVisible)` opens a scope.
 The first open scope records the start time and calls `setVisible(true)`.
 Nested scopes do not call it again.
+When `setVisible(true)` throws, `Begin` opens no scope and the exception reaches the caller.
+The next scope shows the surface again.
 
 `EndAsync(setVisible)` closes a scope:
 
@@ -409,6 +411,8 @@ Characterization tests cover these cases:
 - Unserialized calls that leave the surface visible with no open scope.
 - The frame-yield order, a failing action, and null arguments.
 
+`tests/Nvt.Core.Tests/Progress/LoadingScopeShowFailureTests.cs` covers a show callback that throws, from `Begin` and from `RunAsync`.
+
 ### Zero-difference verification for the NFH loading scope
 
 NFH adoption is a separate change.
@@ -433,6 +437,8 @@ The source read `DateTimeOffset.UtcNow` and waited with `Task.Delay(remaining)`.
 Core reads `TimeProvider.GetUtcNow()` and waits with `Task.Delay(remaining, timeProvider)`.
 With the default `TimeProvider.System`, both calls behave as before.
 `GetUtcNow()` is still the wall clock, so a system clock change during a scope affects the wait as it did in NFH.
+The source kept the scope counted when the show callback threw, so later scopes neither showed nor hid the surface.
+Core removes that scope from the count.
 A source comparison that excludes comments and whitespace shows no other change in the method bodies.
 
 NFH keeps these parts:

@@ -5485,16 +5485,6 @@
     },
     {
       "rule": "FORMAT:IDE0005",
-      "syntaxHash": "52fc8421a3d7eecc6c88f6c12b06a91909209c62dba1976c77144ccb61e6a230",
-      "member": "<global>",
-      "count": 3,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE0005",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Tabs/TabStylesTests.cs"
-    },
-    {
-      "rule": "FORMAT:IDE0005",
       "syntaxHash": "6ab430e97434e3f0749432a9203e630d89193c5ff9e794a47b8a8123420a373c",
       "member": "<global>",
       "count": 3,
@@ -5502,16 +5492,6 @@
       "owner": "NVT CORE",
       "symbol": "IDE0005",
       "path": "tests/Nvt.Core.Avalonia.Tests/Focus/FocusToolTipBehaviorTests.cs"
-    },
-    {
-      "rule": "FORMAT:IDE0005",
-      "syntaxHash": "6f7e558ae90aea07295c05ffeb888085f11aa1574d1b38ff6679578700303100",
-      "member": "<global>",
-      "count": 3,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE0005",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Choice/ChoiceStylesTests.cs"
     },
     {
       "rule": "FORMAT:IDE0005",
@@ -5545,16 +5525,6 @@
     },
     {
       "rule": "FORMAT:IDE0005",
-      "syntaxHash": "87003afb15ff5329a09cc3cc8c10297f2efda8685f782b47465348121813bf7b",
-      "member": "<global>",
-      "count": 6,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE0005",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Theme/ControlRedesignTests.cs"
-    },
-    {
-      "rule": "FORMAT:IDE0005",
       "syntaxHash": "8df23ebb4ba34659041de2964e1d0fe93d28133f10f992b96b714c7cece40027",
       "member": "<global>",
       "count": 6,
@@ -5565,16 +5535,6 @@
     },
     {
       "rule": "FORMAT:IDE0005",
-      "syntaxHash": "a726e0f4188c37af6a85388c55c4c783666a54f88a84c34698c74645460626c0",
-      "member": "<global>",
-      "count": 3,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE0005",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Toggle/ToggleSoftTests.cs"
-    },
-    {
-      "rule": "FORMAT:IDE0005",
       "syntaxHash": "a73f101f0564c8a643aa6832fbedc47b846ce4c7df70d8e60c226cc6fccd1414",
       "member": "<global>",
       "count": 6,
@@ -5582,16 +5542,6 @@
       "owner": "NVT CORE",
       "symbol": "IDE0005",
       "path": "tests/Nvt.Core.Avalonia.Tests/Dividers/DividerRedesignRenderer.cs"
-    },
-    {
-      "rule": "FORMAT:IDE0005",
-      "syntaxHash": "b5ea43e3dd47beaaa0e6155b4e5eb2d332d31c840e06aeaf25f44c7afa3ac402",
-      "member": "<global>",
-      "count": 3,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE0005",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Choice/ChoiceContractTests.cs"
     },
     {
       "rule": "FORMAT:IDE0005",
@@ -5612,16 +5562,6 @@
       "owner": "NVT CORE",
       "symbol": "IDE0005",
       "path": "tests/Nvt.Core.Avalonia.Tests/Toggle/ToggleRedesignRenderer.cs"
-    },
-    {
-      "rule": "FORMAT:IDE0005",
-      "syntaxHash": "e5698eb82b63415458ffe11222de8299a8eb35b2e1948a66db9d5cc65ad7178a",
-      "member": "<global>",
-      "count": 3,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE0005",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Forms/FormStylesTests.cs"
     },
     {
       "rule": "FORMAT:IDE0005",
@@ -7622,16 +7562,6 @@
       "owner": "NVT CORE",
       "symbol": "IDE1006",
       "path": "tests/Nvt.Core.Avalonia.Tests/Focus/ToolTipStylesTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "c943c5e7244b433f52a5a1b1c696d72593a8cc8795501a854ec9dbcb2c73109d",
-      "member": "Nvt.Core.Avalonia.Tests.Forms.FormsContrastTests.fields:Pairs",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Forms/FormsContrastTests.cs"
     },
     {
       "rule": "IDE1006",

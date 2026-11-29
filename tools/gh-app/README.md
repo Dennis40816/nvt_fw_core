@@ -32,6 +32,22 @@ The helper must be an installed `.ps1` file.
 Missing fields stop the import.
 A failed import clears the active configuration.
 
+## A new repository needs no config file
+
+The owner can create one owner default, `~/.nvt/gh-app/<owner>.owner-default.json`, outside every repository.
+It has the same fields as the repository config, without `repo`.
+`Import-GhAppConfig` reads `<owner>-<repo>.json` first.
+Only when that file does not exist does it read the owner default and use the requested repository name.
+A repository that has its own file never uses the owner default.
+If neither file exists, the error names both expected paths.
+
+The owner default follows the same checks as a repository config.
+Its `owner` must equal the requested owner.
+It must not contain a `repo` field.
+The file, the helper and the DPAPI file must be outside every repository.
+The token helper still limits each token to the one repository named in the call.
+The review ledger and the issues write log cannot name the owner default.
+
 Importing a config binds every function to that repository until another import succeeds.
 Each function also accepts `-Repository OWNER/REPO`, with `-Repo` as an alias.
 A different repository argument or `GH_REPO` value stops execution before `gh` runs.
@@ -70,8 +86,18 @@ An existing ref advances with `force=false`.
 Only an HTTP 404 permits creating a missing ref.
 
 An open PR blocks a push unless `-AllowOpenPr` is present.
-Any owner review blocks a push even with that switch.
-Use a follow-up PR after the owner has reviewed the original PR.
+Any owner review blocks a push even with that switch, with two exceptions.
+Both keep the content that the owner reviewed, and both still need `-AllowOpenPr`:
+
+- `base-merge`: the pushed commit is the old head plus one clean merge of the base branch. The old head is the review request head, or a clean chain from it. The second parent (`-ExtraParent`) is contained in the base branch. The pushed tree is the recomputed merge tree. This is the rule of the merge proof, and it needs no patch-id.
+- `rebase`: the pushed commit has the patch-id that the review request recorded and the tree of the request head once both are merged into the current base. A request recorded without a patch-id cannot prove this, so a legacy registration is refused.
+
+The pushed commit does not exist yet, so the function builds a local probe commit with the same tree and parents. The probe changes no ref.
+`rebase` needs the patch-id and also the same integrated tree: the request head and the probe, each merged into the current base, must give one tree. The patch-id alone is not enough, because it ignores white space and line numbers.
+The function reads `HEAD` once. The guard, the diff and the published commit all use that one commit, even if `HEAD` moves meanwhile.
+The function reads the review request from the ledger (`-LedgerPath`, default as for the other functions).
+When an exception applies, the function appends one line to the push log before it pushes: `<time> push after owner review kind=base-merge|rebase pr=#N branch=B parents=...`. The log is `-PushLogPath`, default `push-after-review.log` beside the ledger. The result has the kind in `OwnerReviewPush`.
+Every other push after an owner review is refused with `#N has an owner review; push refused. Open a follow-up PR instead.` That includes a push whose content changed, a PR with no ledger entry, and any failure to prove the content.
 `-ExtraParent` adds a second parent for a merge commit.
 
 ### Pushing a workflow file
@@ -107,6 +133,10 @@ The function leaves that PR open for inspection by default.
 `-CloseOnWrongAuthor` closes it through the App before throwing when the author does not match.
 `-Base` defaults to `main`, and `-Draft` creates a draft.
 Head and base names must identify branches in the configured repository.
+A PR that opens ready (without `-Draft`) is registered for owner review at once, as `Request-GhAppOwnerReview` does.
+The returned object has a `ReviewRequest` property with the recorded entry, or `$null` for a draft.
+A draft is never registered.
+`-LedgerPath` selects the ledger, and `-Worktree` adds the patch-id described under `Request-GhAppOwnerReview`.
 
 ```powershell
 New-GhAppPullRequest -Head 'feature/example' -Title 'Add shared behavior' `
@@ -116,9 +146,34 @@ New-GhAppPullRequest -Head 'feature/example' -Title 'Add shared behavior' `
 ## Set-GhAppPullRequestBody
 
 This function replaces a PR description with the contents of a body file.
+`-ExpectedHeadSha` reads the PR first and stops before the write when the head is another one.
+This is a check before the write, not a lock. The PATCH cannot carry the expected head, so a head that moves between the check and the PATCH still receives the new text.
+Use it to catch a body that was written for an older head, for example one that quotes the head, its CI run or its review. It does not protect against a push at the same moment.
 
 ```powershell
-Set-GhAppPullRequestBody -Number 7 -BodyFile .\pr-body.txt
+Set-GhAppPullRequestBody -Number 7 -BodyFile .\pr-body.txt -ExpectedHeadSha '<EXPECTED_HEAD_SHA>'
+```
+
+## Update-GhAppPullRequestBranch
+
+This function merges the base branch into the PR branch through `PUT pulls/{n}/update-branch`.
+It sends `-ExpectedHeadSha` as `expected_head_sha`, so GitHub also refuses a head that moved.
+
+A new head voids a review request and its review record, so the function stops before any write when:
+
+- the PR is not open, or its author is not `botLogin`;
+- the head is not `-ExpectedHeadSha`;
+- the review ledger has an entry for the PR, which means it was sent to the owner;
+- the owner has reviewed the PR.
+
+A draft PR may be updated.
+After the call the function polls the PR every `-PollSeconds` (default 5) until the head changes, for at most `-TimeoutSeconds` (default 120), and returns `Number`, `OldHead` and `NewHead`.
+A timeout means GitHub accepted the update but the head has not changed yet; check the PR before calling again.
+`-LedgerPath` must be the same ledger that `Request-GhAppOwnerReview` writes.
+`Merge-GhAppApprovedPullRequest` updates a behind branch after approval by itself and proves the result, so do not call this function for a PR that the owner has seen.
+
+```powershell
+Update-GhAppPullRequestBranch -Number 7 -ExpectedHeadSha '<EXPECTED_HEAD_SHA>'
 ```
 
 ## Add-GhAppComment
@@ -141,9 +196,42 @@ The event always equals `COMMENT`.
 `APPROVE`, `REQUEST_CHANGES`, and other events stop before any network call.
 Only the owner approves.
 
+`-Verdict accept` or `-Verdict reject` lets the function write the first line of the record.
+It puts `Review record: <ExpectedHeadSha> <verdict>` and one empty line before the body file text.
+The SHA is always the `-ExpectedHeadSha` of the caller, which names the head that was reviewed.
+The function never takes it from a local clone or from the PR at posting time, and a changed head still stops execution.
+A body whose first non-empty line already starts with `Review record:` stops before any network call.
+The written line has the default format. A repository whose `-ReviewRecordPattern` does not match that line writes its first line itself.
+Without `-Verdict`, the function posts the same text as before.
+
+After the review is posted, the function writes the PR description once.
+A description check, such as NFC's `authority` workflow, also runs on `pull_request: edited`.
+A run that started before the record was posted fails, and a new review does not start that workflow again.
+An edited description does start it, and the new run replaces the old failure.
+Wait for that new run before merging.
+
+GitHub may send no event when the text does not change, so the function changes one hidden line:
+`<!-- review-record: <first 12 characters of the head> <UTC time> -->`.
+When the last line of the description has this form, the function replaces it.
+Otherwise it adds the line at the end.
+An earlier line of this form stays, because it can be quoted text.
+It keeps every other character, including the line endings.
+
+It reads the description twice just before the write.
+It writes nothing and warns when the two reads differ, or when the description is not read as text.
+This is a check before the write, not a lock.
+It also warns when GitHub returns text that differs from what it sent.
+A failed refresh is a warning, not an error: the record is already posted, so do not post it again.
+
+The refresh is on by default.
+A repository with no check on `edited` can pass `-SkipBodyRefresh` to leave the description alone.
+
 ```powershell
 Add-GhAppReviewRecord -Number 7 -ExpectedHeadSha '<EXPECTED_HEAD_SHA>' `
     -BodyFile .\review-record.txt
+
+Add-GhAppReviewRecord -Number 7 -ExpectedHeadSha '<REVIEWED_HEAD_SHA>' `
+    -Verdict accept -BodyFile .\review-notes.txt
 ```
 
 ## Sync-GhAppLabels
@@ -164,6 +252,44 @@ Sync-GhAppLabels -DefinitionPath .\tools\gh-app\labels.json -Apply -IssuesLogPat
 
 `tools/gh-app/sync-labels.ps1 -Owner OWNER -Repo REPO [-Apply -IssuesLogPath PATH]` imports the repository config and runs the function.
 
+## Get-GhAppPullRequestReadiness
+
+This function checks whether a PR can go to the owner. It reads only and never writes to GitHub.
+It returns `Number`, `Head`, `Ready`, `Checks` and `Files`.
+`Ready` is true when no check failed. Each row of `Checks` has `Name`, `Result` (`PASS` or `FAIL`) and `Detail` with the reason.
+A failed check does not stop the others, so one call lists every problem.
+The `Runs` row fails when the head has no workflow run, unless the repository has no CI at all (no workflow, and no commit status or check run on the head). Then the row passes with `no CI in repository`.
+`Files` lists the changed files with their added and deleted line counts.
+
+| Check | Passes when |
+| --- | --- |
+| `State` | the PR is open |
+| `Draft` | the PR is not a draft |
+| `Author` | the author is `botLogin` |
+| `Head` | the head equals `-ExpectedHeadSha`; without that parameter the row only shows the head |
+| `MergeState` | the merge state is `CLEAN`, `BLOCKED`, `UNSTABLE` or `HAS_HOOKS`. `BLOCKED` is normal before the owner approves. `BEHIND` fails, because the head would change at merge time. `DIRTY` and `UNKNOWN` fail. |
+| `ReviewRecord` | the latest verdict on the head commit is an acceptance: a review in state `COMMENTED` or `APPROVED` whose first non-empty line matches the pattern |
+| `Run: <workflow>` | the latest run of that workflow on the head is completed with the conclusion `success` |
+
+The review record format differs between repositories, so the module does not fix it.
+`-ReviewRecordPattern` is a regular expression, matched case-sensitively against the first non-empty line of the review body only. Blank lines before it are skipped, and a rejection that quotes an acceptance on a later line does not pass.
+The default format also tells the module what a rejection looks like (`Review record: <head> <other verdict>`). A custom pattern names the acceptance only, so with a custom pattern every later review on the head that has a body, is dismissed or is `CHANGES_REQUESTED` counts as a verdict and cancels an earlier acceptance. A review without a body, such as the container of inline comments, does not.
+A review in state `PENDING` or `DISMISSED` is never an acceptance. A later verdict on the same head replaces an earlier one: a review `Review record: <head> <other verdict>`, a `CHANGES_REQUESTED` review, or a dismissed record cancels the acceptance before it, and a new acceptance after them counts again.
+`{HEAD}` in the pattern becomes the head SHA.
+The default is `^Review record: {HEAD} accept\b`.
+A repository whose record reads `Verdict: accept` passes `-ReviewRecordPattern '^Verdict: accept$'`.
+
+The latest run of each workflow decides, not the PR status rollup.
+When a review record is posted after CI, the rollup of the PR can keep an older failed run for good, and the App cannot re-run it (see [What the App cannot do](#what-the-app-cannot-do)).
+The function reads every page of the runs of the head, up to 1,000 runs. It groups them by workflow, takes the newest run of each group, and names the number of older runs it ignored.
+The group key is the workflow ID, not the name, because two workflows can share a name. Each row shows the name, so two rows can read alike.
+If fewer runs were read than GitHub reports, the `Runs` row fails: a workflow whose latest run was not read could hide a failure.
+
+```powershell
+$readiness = Get-GhAppPullRequestReadiness -Number 7 -ExpectedHeadSha '<EXPECTED_HEAD_SHA>'
+$readiness.Checks | Format-Table Name, Result, Detail -AutoSize
+```
+
 ## Request-GhAppOwnerReview
 
 Call this function when a session sends a PR to the owner for review.
@@ -172,15 +298,68 @@ The PR must be open, not a draft, in the configured repository, and authored by 
 It makes no GitHub write and returns the recorded entry.
 A new head sent for review needs a new call.
 
+Two optional guards run before the ledger line is written:
+
+- `-ExpectedHeadSha` stops the call when the head is another one.
+- `-CheckReadiness` runs the checks of `Get-GhAppPullRequestReadiness` on the head that the ledger will record and stops when one fails. The message lists each failed check. `-ReviewRecordPattern` is passed through, and it is refused without `-CheckReadiness`.
+
+`-Worktree` names a local clone with complete history. With it, the entry also holds `patchId`.
+The patch-id is `git patch-id --stable` of the diff from the merge base of the head and the base to the head.
+It identifies the content that the owner sees. A rebase or a base change that leaves the content alone keeps it.
+Without `-Worktree`, the entry has no `patchId`, and a later base change cannot be proven harmless.
+
 The default ledger is `~/.nvt/gh-app/review-ledger.jsonl`, beside the repository config.
 Both this ledger and any optional `-LedgerPath` must be outside every repository.
 Writes append one JSON object per line in UTF-8 without a BOM.
 Each object contains `owner`, `repo`, `number`, `head` (a 40-character SHA), `requestedAt` (UTC ISO 8601), and `base` (the branch name).
+It may also contain `patchId`, and an entry that `Set-GhAppPullRequestBase` writes adds `registeredAt`, `reason` and `fromBase`.
 Keep this file private and retain earlier entries.
 Use the same optional `-LedgerPath` when recording requests and merging.
 
 ```powershell
-Request-GhAppOwnerReview -Number 7
+Request-GhAppOwnerReview -Number 7 -Worktree .
+```
+
+## Set-GhAppPullRequestReady
+
+This function marks a draft ready and registers the owner review request for its head in one call.
+Use it instead of marking a draft ready by hand, so that no ready PR is left without a record.
+The PR must be open, authored by `botLogin`, still a draft, and at `-ExpectedHeadSha`.
+`-Worktree` is mandatory, so the entry always has a `patchId`.
+The App marks the PR ready through GraphQL, and the function then records the entry.
+A PR that is already ready is refused, because a second registration would void an approval that the owner already gave.
+Use `Request-GhAppOwnerReview` for such a PR. If the ready change fails, nothing is recorded.
+
+```powershell
+Set-GhAppPullRequestReady -Number 7 -ExpectedHeadSha '<HEAD_SHA>' -Worktree .
+```
+
+## Set-GhAppPullRequestBase
+
+This function changes the base of a PR and keeps its review request. Sessions use it for every base change.
+Changing the base by other means leaves a request that names the old base.
+The PR must be open, authored by `botLogin`, and at `-ExpectedHeadSha`, and it must not already use `-NewBase`.
+`-Worktree` and `-LogPath` are mandatory.
+
+A PR without a review request (a draft) gets the new base and a log line. No entry is written.
+For a PR with a review request, the function proves first that the content stays the same:
+
+1. The latest request must be for the current head and must hold a `patchId`.
+2. The function reads the tip of `-NewBase` and computes the patch-id of the head against it.
+3. If the patch-id differs, the function stops **before** it changes anything. It logs the refusal and says which values differ. The owner must approve again, and the session registers a new request.
+4. If the patch-id is the same, the App changes the base. The function appends a new entry with the new base.
+
+The new entry keeps the original `requestedAt`, so an approval that the owner gave after the original request stays valid.
+Nothing about the content changed, so the owner saw the same diff.
+The entry also records `registeredAt` (the real time), `reason` (`base-change`) and `fromBase`.
+The log line names the old and new base, the patch-id, the carried time and the new registration time.
+If the base moved between the check and the change and the patch-id then differs, the function throws after the change and keeps no request.
+
+GitHub can dismiss an approval when the base changes. The module does not turn that setting off.
+The owner then approves once more, and that approval is later than the original request, so the merge accepts it.
+
+```powershell
+Set-GhAppPullRequestBase -Number 7 -NewBase main -ExpectedHeadSha '<HEAD_SHA>' -Worktree . -LogPath .\base.log
 ```
 
 ## Merge-GhAppApprovedPullRequest
@@ -197,14 +376,48 @@ The module trusts the head recorded when the session sent the PR to the owner.
 All three approval conditions must hold:
 
 1. The latest appended ledger entry for this owner, repository, and PR supplies requested head S and request time T.
-2. The owner's latest state-changing review is `APPROVED` and was submitted strictly after T. Submission time orders reviews; review IDs break ties. `COMMENTED` reviews do not change approval. `CHANGES_REQUESTED`, `DISMISSED`, and `PENDING` block merging. The approval's `commit_id` must also be S or a proven merge after S. T comes from this machine's clock, so this binding stops an approval of an older head from counting when the clock runs behind GitHub.
-3. Walking the current head H along first parents reaches S within 20 commits. Every later commit has exactly two parents, and its second parent is contained in the current PR base. The base branch name must still match the request.
+2. The owner's latest state-changing review is `APPROVED` and was submitted strictly after T. Submission time orders reviews; review IDs break ties. `COMMENTED` reviews do not change approval. `CHANGES_REQUESTED` and `PENDING` block merging. So does `DISMISSED`. The approval's `commit_id` must also be S or a proven merge after S. T comes from this machine's clock, so this binding stops an approval of an older head from counting when the clock runs behind GitHub.
+3. Walking the current head H along first parents reaches S within 20 commits. Every later commit has exactly two parents, and its second parent is contained in the current PR base. The base branch name must still match the request. One exception: when the request holds a `patchId`, H is S, and the patch-id of H against the current base is the same, a changed base name is accepted. A rebase has its own proof, under “Reusing an owner approval once”.
 
 Every merge after the review request is recomputed with `git merge-tree --write-tree P1 P2`.
 It must report no conflicts and produce exactly the merge commit's tree.
 This proof requires Git 2.38 or later; older Git stops with a clear message.
 A blob comparison is not enough: a conflict resolved wholly to the base's file can match its blob and mode, while a conflict resolved wholly to the first parent can leave an empty diff.
 Both resolutions still require owner approval.
+
+### Reusing an owner approval once
+
+An owner approval counts once more when the history changed and the content did not.
+The case is a **rebase**: H is not S and is not a clean merge chain from S. The approved commit A is the `commit_id` of the owner's approval.
+All of these must hold:
+
+1. The request holds a `patchId`, and the patch-id of H against the current base is the same. This is only a screen: `git patch-id` ignores white space and line numbers.
+2. A is S, or A passes the clean merge proof from S (the history the owner saw).
+3. The tree of A merged into the current base is exactly the tree of H merged into the current base (`git merge-tree --write-tree`). The tree id covers every byte, path and mode. A conflict on either side stops the merge.
+
+A request without `patchId` keeps the old rule: a rebase needs a new approval.
+A dismissed approval never counts. `DISMISSED` blocks the merge, whatever the dismissal text says.
+
+The merge spends the approval. The module writes the record only after the merge is confirmed, so a stopped merge spends nothing.
+The record goes below the request it belongs to:
+`{"kind":"reuse","owner":...,"repo":...,"number":...,"mode":"tree-equal","requestedAt":T,"oldHead":S,"newHead":H,"approvalId":...,"approvalCommit":A,"patchId":...,"reusedAt":...}`.
+
+- A record only restricts. It never lets a head pass. Every head is proven again from the request, the approval and the content.
+- A record binds to the request by `oldHead` and `requestedAt`. A record that does not match the latest request is ignored.
+- A rebase to another head with an approval that a record already spent stops: `owner approval <id> was already reused for <head>; a new owner approval is required`.
+- A different patch-id stops with a message that asks for a new review request. So does a head whose merged tree differs from the approved commit's, for example a change of white space only.
+- One merge call per PR runs at a time. A lock file next to the ledger (`<ledger>.<owner>_<repo>_<number>.lock`) makes a second call stop with `another merge of this pull request is running`.
+
+The merge log adds `#N owner approval <id> reused from <S> (tree-equal); merged head <H>`.
+
+The proof holds for one base, and the GitHub merge API binds only the head. So a reuse merge narrows the window, and does not close it:
+
+- Right before it sends the merge, the function reads the pull request again. If the base is not the one that the proof used, it stops with `the base branch moved after the reuse proof`. The merge is not sent and nothing is spent. Make a new proof or ask for a new approval.
+- After the merge, it compares the tree of the merge commit with the tree of "proven base + merged head". A difference is logged as `TREE MISMATCH after reuse`, a warning is written, and the result has `TreeMismatch = $true`. The merge cannot be undone and the approval is spent, so tell PC-Commander.
+- The function returns one object per merged PR: `Number`, `Head`, `MergeCommit`, `Reused`, `TreeMismatch`.
+- Known limitation: the base can still move between the last read and the merge. No server-side precondition on the base exists.
+
+A ledger entry with an unknown `kind` for the PR stops the merge, because an older reader would not know what it means.
 
 `-Worktree` is mandatory and names a local clone with complete history.
 The module fetches the needed commit objects from the configured repository using the owner's normal Git credentials.
@@ -218,13 +431,26 @@ Update failure or `DIRTY` stops with “manual resolution requires owner approva
 After an update, the module proves the new head and waits for its required checks.
 
 The function waits for required checks and a clean merge state.
+A repository can have no required checks. Then `gh pr checks --required` prints nothing, says `no checks reported on the '<branch>' branch` (gh 2.92.0; older wording: `no required checks reported on the '<branch>' branch`) and exits 1. The function treats exactly that answer as a state, not a failure: it reads all checks of the head instead.
+The match is the whole message, case-sensitive, with exit code 1. Text before or after it, a second line, another exit code or another case is a failure.
+Any other failure with no list (a failed login, a lost network, an unknown message) stops the merge with `HTTP unknown`, in both calls. It never counts as “no checks”.
+Failed or cancelled checks among them stop the merge (`checks failed`), and pending ones are waited for.
+When the head has no check at all (the same message in the second call), the function does not release it on `CLEAN` alone.
+A head with no check yet can belong to a repository whose workflow has not started.
+So the function releases it only for a repository with no CI: `GET actions/workflows` reports `total_count` 0, and the head has no commit status and no check run (both `total_count` 0).
+If any of these is not 0, or a call does not report a count, the function waits and reads again, until the timeout.
+A call that fails stops the merge with `HTTP unknown`. It never counts as “no CI”.
+The release does not weaken any other check: the owner approval, the registered head, the ledger time, the head, conflicts and review threads all still apply.
+A release for no CI writes `no CI in repository` to the merge log, and the result object has `NoCi` set to `True`.
+The review ledger is not changed. It holds the approval proof, and its reader rejects an unknown entry kind.
 It rechecks the ledger, approval, and history after checks before merging with `sha` equal to H.
 Failed or cancelled checks stop the batch.
 The default timeout is 1,200 seconds, and the default poll interval is 15 seconds.
 Use `-TimeoutSeconds` and `-PollSeconds` to change those limits.
 
 Branch deletion after a merge is opt-in through `-DeleteBranchPrefix`.
-Without it, every head branch is kept, including release branches.
+Without it, every head branch is kept, including release branches, and the function prints a warning for each kept branch.
+Delete such a branch later with `Remove-GhAppMergedBranch`.
 Pass only a branch category that the owner has authorized for deletion.
 Before deleting any other branch, send its name and head to the owner for confirmation.
 With it, the function deletes the head branch only when all of these hold:
@@ -242,6 +468,63 @@ That observation never allows a merge: commit times can predate pushes. An unava
 
 ```powershell
 Merge-GhAppApprovedPullRequest -Numbers 7,8 -Worktree . -LogPath .\merge.log -DeleteBranchPrefix 'feature/'
+```
+
+## Merge-GhAppTierBPullRequest
+
+This function merges one tier B pull request. The owner does not approve a tier B pull request, so the tool proves every condition itself and refuses when one fails.
+It needs no review request and no owner approval. It reads the PR, its reviews, its workflow runs, its files and its review threads.
+
+The tool refuses unless all of these hold:
+
+1. The repository is in the tier B list inside the module, and the base branch matches the list entry. The list holds the freeform helper, the replay tool, the development branches `X.Y.x` of the combiner and its current development base `1.3.0`, and `main` of Core. Any repository outside the list is refused before a call is made. For Core the tier check (`pr-tier.ps1` in the commander tools) decides what counts as B. Since the owner's decision of 2026-11-06 08:24 ("anything that is not UI or a new feature does not need my approval"), B is bug fixes and refactors in `src`, tests, documents, other tools and debt files that only decrease. A is UI, new features, the approval mechanism itself, a looser guard, ratchet or baseline, and version or release files. For Core the module also keeps a path floor of its own, because the tier check is outside this repository. A PR that changes, or renames away from, a path of these groups is refused with `Paths: <file> is a protected path of <repo>; only the owner approves a change there`, whatever the tier check said (`$script:CoreProtectedPathGroups` names them):
+   - UI files: `.axaml`, `.xaml` and `.axaml.cs`; under `src` and `examples`, any `Views`, `Theme` or `Icons` folder, image files (`.png`, `.jpg`, `.gif`, `.svg`, `.ico`, `.icns`, `.webp`, `.bmp`) and font files (`.ttf`, `.otf`, `.woff`); and `src/Nvt.Core.Fonts/`;
+   - the public API lists `PublicAPI*.txt` (a new feature adds to them);
+   - the approval mechanism and the guard code: `tools/gh-app/`, `tools/repo-checks/`, `actions/` (the shared CI actions), `.github`, `.agents`, `.claude`, `.codex`, `scripts/` (the pack script);
+   - `eng`, except the two named debt ledgers `eng/code-health/baseline.json` and `eng/code-health/test-debt.json`. `seam-owners.json`, policy files, schemas and any other file are A;
+   - project and build files: `.sln`, `.slnx`, `.csproj`, `.props`, `.targets`, `.ruleset`, `.globalconfig`, `.rsp`, `.slnf`;
+   - repository files: `Directory.*`, `global.json`, `nuget.config`, `packages.lock.json`, `.editorconfig`, `.gitattributes`, `.gitignore`, `.gitmodules`, `CODEOWNERS`, `VERSION`, `AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md`, `SECURITY.md`, `LICENSE*`;
+   - test infrastructure: `tests/approval-check/` (the required self-test) and `tests/Nvt.Core.TestSupport/` (a packed library);
+   - every path under `tests/` whose name has `guard`, `baseline`, `ratchet`, `contract`, `publicapi` or `publicsurface` (this holds the Theme contract tests and their baseline XML, and the tests that pin the exported API);
+   - any `Architecture/` folder outside `docs/`;
+   - `docs/governance/` and `adr` folders at any depth.
+   The two debt ledgers may only lose lines: a ledger that gains a line, or is added, removed or renamed, is refused with `is a debt ledger and gains lines or is added, removed or renamed`.
+   The module also proves that the file list is complete. It reads the file count of the PR and refuses (`Files: ...`) when the count is more than 3,000 or differs from the number of files listed, because GitHub lists at most 3,000 files.
+   Ordinary `src` code, the other tools, tests, documents and `CHANGELOG.md` are not in the floor. The tier check judges a release by its title (`release:` or `type(release):`). The other repositories have no floor.
+2. The PR is open, ready (not a draft) and written by the App.
+3. The head is the head that `-ExpectedHeadSha` names.
+4. The latest verdict on that head is a review with the first non-empty line `Review record: <head> accept` in state `COMMENTED` or `APPROVED` (the default pattern; `-ReviewRecordPattern` replaces it). A later rejection or dismissal cancels it.
+5. The latest run of every workflow for the head completed with success. An older failed run does not count.
+6. No review thread is unresolved. A thread count that cannot be read refuses the merge.
+7. The merge state is `CLEAN`. This is stricter than `Get-GhAppPullRequestReadiness`, which also accepts `BLOCKED`.
+
+A refusal lists every failed condition in one message. Just before the merge the tool reads the PR once more. If the head, the base or the state moved, it refuses.
+The merge names the head as `sha`, so GitHub rejects the merge if the head changed. The tool does not delete the branch unless `-DeleteBranchPrefix` matches.
+
+Each merge appends one line to `tier-b-merges.jsonl`. The file sits in the same folder as the review ledger and holds the repository, PR number, head, base, merge commit, UTC time, the App login, the operator's account name, the basis, and the names of the workflows that passed.
+If the line cannot be written after the merge, the error names the merge commit. `-LogPath` receives the same kind of log lines as `Merge-GhAppApprovedPullRequest`.
+
+```powershell
+Merge-GhAppTierBPullRequest -Number 7 -ExpectedHeadSha $head -LogPath .\merge.log
+```
+
+## Remove-GhAppMergedBranch
+
+This function deletes the head branch of a merged PR. Use it when the merge ran without `-DeleteBranchPrefix`, or when the branch was kept on purpose until the owner agreed to delete it.
+It has the same conditions as the deletion after a merge, plus two checks of its own:
+
+- the PR is merged;
+- the PR head equals `-ExpectedHeadSha`, so write down the branch head before you delete.
+
+`-BranchPrefix` is required and must be nonempty. The branch name must start with it, so pass the full branch name when you mean one branch.
+The branch must not be `main` or the PR base, its ref must still match the merged head, and the PR base must contain that head.
+The function logs the outcome to `-LogPath` like the merge, and returns `Number`, `Branch`, `Deleted` and `Reason`.
+
+GitHub has no ref delete that names the expected SHA. The function gets the App token first, because the token helper can take seconds and retry. It then reads the ref again and keeps the branch when it moved (`Reason` is `ref changed before delete`).
+After the token is ready, only that last read and the comparison come before the delete. The delete is never retried. A push between that read and the delete is still lost with the branch, and the code cannot close that gap. The same holds for the deletion after a merge.
+
+```powershell
+Remove-GhAppMergedBranch -Number 7 -ExpectedHeadSha '<MERGED_HEAD_SHA>' -LogPath .\merge.log -BranchPrefix 'docs/release/record-0.9.5'
 ```
 
 ## Close-GhAppPullRequest
@@ -273,6 +556,13 @@ PR and issue identifiers must be numbers.
 ```powershell
 Invoke-GhAppRead -Arguments @('pr', 'view', '7', '--json', 'state,headRefOid')
 ```
+
+## What the App cannot do
+
+The installation has no `actions: write` permission.
+A request to re-run a workflow or a job returns `HTTP 403`. Do not try it.
+A failed run on a head cannot be repaired from here. The owner re-runs it, or the PR gets a new head.
+`Get-GhAppPullRequestReadiness` judges the latest run of each workflow, so an old failed run that a newer run replaced does not block a PR.
 
 ## Token rules
 
@@ -307,7 +597,7 @@ These differences are intentional:
 
 - `Invoke-GhAppRead` returns UTF-8 text without trailing line breaks. The NFC runner returned raw bytes. The supported reads return JSON or text only.
 - A merge uses the latest external review request and an owner approval submitted after it. Review `commit_id` and the GraphQL timeline cannot authorize a merge. A later COMMENTED review does not cancel approval.
-- The Core merge script accepted any approval on the head. The module stops when the latest state-changing owner review is CHANGES_REQUESTED, DISMISSED, or PENDING.
+- The Core merge script accepted any approval on the head. The module stops when the latest state-changing owner review is CHANGES_REQUESTED, DISMISSED, or PENDING. 
 - The 10-05 rule allows only proven clean base merges after the recorded head. The module proves first-parent history and recomputes every merge with Git 2.38 or later using `merge-tree`.
 - The module updates a behind branch at most three times, rechecks required checks and approval, and deletes a merged branch only with a prefix. The Core script always deleted the merged branch.
 - Sessions record review requests with `Request-GhAppOwnerReview` before relying on an owner approval.
@@ -326,7 +616,7 @@ This addition leaves the existing scripts intact.
 3. Replace branch pushes with `Push-GhAppBranch`.
 4. Replace PR creation and description edits with the matching PR functions.
 5. Replace comments and review records with their matching functions.
-6. Record heads sent to the owner with `Request-GhAppOwnerReview`; replace approved merges with `Merge-GhAppApprovedPullRequest` and supply `-Worktree`.
+6. Record heads sent to the owner with `Set-GhAppPullRequestReady` or `Request-GhAppOwnerReview -Worktree`; change a base only with `Set-GhAppPullRequestBase`; replace approved merges with `Merge-GhAppApprovedPullRequest` and supply `-Worktree`.
 7. Use `Invoke-GhAppRead` for supported owner-authenticated reads.
 8. Run offline tests and review the adoption before retiring old copies.
 

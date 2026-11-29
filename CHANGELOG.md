@@ -1,15 +1,123 @@
 # Changelog
 
-This file lists the changes in each Core release. The GitHub Release of each `core-v*` tag carries the same notes. Core follows SemVer; 1.x makes no breaking changes.
+This file lists the changes in each Core release. The GitHub Release of each `core-v*` tag carries the same notes. Core follows SemVer; 1.x makes no breaking changes to the API listed in `PublicAPI.Shipped.txt`.
 
-Each `core-v*` release ships `Nvt.Core` and `Nvt.Core.Avalonia` with the same version. `Nvt.Core.Fonts` starts at `0.1.0` with independent `core-fonts-v*` tags.
+Each `core-v*` release ships `Nvt.Core` and `Nvt.Core.Avalonia` with the same version. Starting with 0.9.9, releases also ship `Nvt.Core.TestSupport` at that version. `Nvt.Core.Fonts` starts at `0.1.0` with independent `core-fonts-v*` tags.
 
 ## Unreleased
 
+### Changed
+
+- `Nvt.Core.Fonts` 0.1.2 carries the new component `LICENSE` (Part 1 grant, MIT text and third-party notices) in its package. The font files, the font license texts and the C# API are the same as in 0.1.1. The release tag will be `core-fonts-v0.1.2`.
+
 ## 1.0.0 (draft, not released)
 
-Core 1.0.0 declares the public API stable. It contains 0.9.4 and the changes listed below.
-From this version, 1.x makes no breaking changes. A change that would break a host waits for 2.0.0.
+The first stable release. It contains [0.9.10](https://github.com/Dennis40816/nvt_fw_core/releases/tag/core-v0.9.10) and adds no C# of its own.
+
+### Changed
+
+- The public API listed in `PublicAPI.Shipped.txt` of `Nvt.Core`, `Nvt.Core.Avalonia` and `Nvt.Core.TestSupport` is stable. 1.x releases make no breaking change to it.
+- The members that earlier 0.9.x versions listed as unshipped, outside `Nvt.Core.Launcher`, are now shipped: `HostEnvironment`, `KnownFolders`, `AtomicOutput.MoveAsync`, `UiThread.RegisterCurrentDispatcher`, `CollapsiblePanel.UseGhostHeader` and four `NvtIcons` names.
+- The promise also covers the names of the resource keys, style classes and icon resources that the module docs tell applications to use. 1.x does not remove or rename them. Their values and the look can change. Names that the docs mark as internal or private are not covered.
+- The `Nvt.Core.Launcher` declarations that are still in `PublicAPI.Unshipped.txt` are not covered. They can change in a 1.x release until an application has composed them. The Launcher declarations in `PublicAPI.Shipped.txt` are covered.
+- `Nvt.Core.Fonts` keeps its own version line and is not part of this promise.
+
+## 0.9.10 - 2026-11-29
+
+Tag `core-v0.9.10` on commit `3e4ddf0dc9dcfc438b28d69db467b28b93300d67` (#316).
+
+This release adds an opt-in input style for property panels and fixes one loading surface state in `Nvt.Core`. The C# API of the three packages has no change since 0.9.9. Controls without the new `inlineInput` class look as before.
+
+### Added
+
+- `Nvt.Core.Avalonia`: opt-in `inlineInput` class for `TextBox`, `ComboBox` (also editable), `NumericUpDown` and `NumberScrubber` in property panels. At rest it has a soft fill and no frame. While editing it shows a frame, and only keyboard focus adds the focus ring. A unit is a separate `TextBlock` with class `inlineInputUnit`. Load `InlineInputStyles.axaml` after `FormStyles.axaml` and `InputsStyles.axaml`; the `Nvt.Input.Inline.*` tokens come with `ThemeTokens.axaml`.
+- With that class, `NumberScrubber` shows a 4 × 12 DIP grip in its 6 DIP drag area and shows a validation error as a red frame only. The spinner arrows of `NumericUpDown` align with the `ComboBox` chevron.
+
+### Changed
+
+- `Nvt.Core.Avalonia`: the content of `NumberScrubber` now sits in a wrapper `Grid` with a focus ring element and a grip element. Without the `inlineInput` class they paint nothing.
+
+### Fixed
+
+- `Nvt.Core`: `LoadingScopeCoordinator.Begin` no longer keeps a scope open when the show callback throws. Before, later scopes neither showed nor hid the surface.
+
+## 0.9.9 - 2026-11-29
+
+Tag `core-v0.9.9` on commit `f4df55d745061c41bb4cf3d1a30a3f684c8b4bc1` (#306).
+
+This release adds shared test helpers for NFU and fixes one data loss in `Nvt.Core` persistence. The C# API of `Nvt.Core` and `Nvt.Core.Avalonia` has no change since 0.9.8. `Nvt.Core.Avalonia` has no change in behavior.
+
+### Added
+
+- The Core release now publishes `Nvt.Core.TestSupport` for test projects only. It has the same version as `Nvt.Core` and depends on it. It provides deterministic manual time, temporary workspaces, signals with watchdogs and child process fixtures. Earlier Core releases do not contain this package.
+
+### Fixed
+
+- `Nvt.Core`: `LatestSnapshotPersistenceCoordinator` keeps the newer snapshot when a cancellation callback of a superseded save throws. Before, `Queue` and `TryRetry` threw and the newer snapshot was not queued. If the superseded save honored the cancellation, neither snapshot was saved. Now they do not throw for this reason, and the `AggregateException` is recorded in `LastFailure`.
+
+## 0.9.8 - 2026-11-28
+
+Tag `core-v0.9.8` on commit `871616baf2b447f6993a68c68194a405ba55ff59` (#294).
+
+Theme additions for the NFH 1.0.0 layout work: flat disclosure rows, side-rail items, an opt-in compact switch and a Core surface for plain flyout panels. Plain flyouts, text inside role button flyouts and, under `FluentTheme`, check box and radio button labels look different as described below. No API change.
+
+### Added
+
+- `Nvt.Core.Avalonia`: opt-in `Expander.flat` disclosure rows with transparent headers, the standard 12 DIP header inset and no divider; `Button` and `ToggleButton` with `actionGhost flat rail` provide a 56 DIP icon-and-caption item, including existing `marked` selection, interaction states and keyboard focus. No control types or C# API are added.
+- `Nvt.Core.Avalonia`: opt-in `compact` class for `ToggleSwitch` and `ToggleButton.toggleSwitch`: a 40 × 20 track in a 46 × 32 click area for narrow panels, with seven `Nvt.Toggle.CompactSwitch*` tokens. Colors, states, focus and disabled appearance are unchanged, and the default 58 × 40 switch does not change.
+
+### Fixed
+
+- `Nvt.Core.Avalonia`: under FluentTheme, `CheckBox` and `RadioButton` labels now use the Core label color in every state. Before, checked labels turned black or white and disabled labels used the Fluent gray.
+- `Nvt.Core.Avalonia`: inside the flyout of a role button (`action*`, `chipAction`), list items, combo box values and other `TextBlock` text now take the color of their own control or container. Before, they turned black, also in Dark.
+
+### Changed
+
+- `MenuStyles.axaml` now styles plain `FlyoutPresenter` panels: the Core menu surface, border, corner radius and UI font with 12 DIP padding. This changes existing plain flyouts in every application that loads this file, including through `LogConsoleStyles.axaml`. The host template, size limits and scrolling stay. Menu flyouts, Dialogs and MessageCenter keep their surfaces.
+
+## 0.9.7 - 2026-11-27
+
+Tag `core-v0.9.7` on commit `7ff5882b47336aa57b56f12a1079e0ba49d0a50b` (#289).
+
+Theme, panel and icon additions for NFH 1.0.0: selection colors follow the application accent, an opt-in `marked` selection for flat controls, `CollapsiblePanel.UseGhostHeader` and four icon names. The default look of selected controls changes as described under Changed. It comes before the 1.0.0 API freeze.
+As in 0.9.5 and 0.9.6, the new public API stays in `PublicAPI.Unshipped.txt` of `Nvt.Core` and `Nvt.Core.Avalonia`, so a later 0.9.x version can still change its shape. `PublicAPI.Shipped.txt` of every published project is unchanged. The new members are source and binary compatible with 0.9.6.
+
+### Added
+
+- `CollapsiblePanel.UseGhostHeader` lets hosts style `ToggleButton.panelBlockHeader` without Core's `actionGhost` role. The default is `true`, so the existing look and behavior are unchanged.
+- `Nvt.Core.Avalonia`: opt-in `marked` selection for flat ghost buttons, list and dropdown items, and tabs. Selection keeps an accent frame or indicator without a block fill; hover and pressed use neutral overlays. Application accent overrides update the mark and selected text. Defaults do not change.
+- `NvtIcons.DarkMode`, `LightMode`, `Link` and `LinkOff`, with matching `Nvt.Icon.<Name>` resources, for theme and aspect-ratio lock toggles (76 icon names in total).
+
+### Changed
+
+- Theme: selection follows the application accent at the existing strength. Lists, tabs, soft toggles and choice rows blend surface and accent colors, keeping the default NFC look nearly unchanged; selected text blends strong accent and strong text. Choice labels retain their existing text color. Filled toggles, checked indicators and switch tracks use the accent/primary-label pair, with a distinct blended pressed fill (`#113EA0` Light / `#A4CBFB` Dark). In Dark, filled selections change from deep blue with white content to the accent fill with dark content. Tools override only the seven `NfcAccent*` application keys in Light and Dark; existing public brush keys, progress and splitter previews follow them. Danger, disabled, focus and neutral interaction colors stay unchanged, and existing contrast floors are preserved.
+
+## 0.9.6 - 2026-11-09
+
+Tag `core-v0.9.6` on commit `7e049ff4fca2be44516ef9a702a16923e3117322` (#276).
+
+Four small host APIs for the NFH rewrite (#275): `UiThread.RegisterCurrentDispatcher()`, `KnownFolders.GetLocalApplicationData()`, `HostEnvironment.GetVariable(string)` and `AtomicOutput.MoveAsync(...)`. The release also carries the interaction state layers and the three contrast fixes of the theme (#271). NFH moves from 0.9.5 to this version to use the new API. It comes before the 1.0.0 API freeze, which still waits for the owner to confirm the screens of all three tools.
+As in 0.9.5, the new public API stays in `PublicAPI.Unshipped.txt` of `Nvt.Core` and `Nvt.Core.Avalonia`, so a later 0.9.x version can still change its shape. `PublicAPI.Shipped.txt` of every published project is unchanged. The four additions are source and binary compatible with 0.9.5.
+
+### Added
+
+- `Nvt.Core.Hosting`: new `KnownFolders.GetLocalApplicationData()` and `HostEnvironment.GetVariable(string)`. A host reads the per-user local application data folder and a process environment variable through them, so that its own code never calls `Environment.GetFolderPath` or `Environment.GetEnvironmentVariable`. `GetVariable` returns null for an unset variable and throws for a null or empty name. Both readers are permanent seams in `eng/code-health/seam-owners.json`.
+- `Nvt.Core.Avalonia`: new `UiThread.RegisterCurrentDispatcher()` reads `Dispatcher.UIThread`, registers it as the running dispatcher and returns it. It is a permanent seam.
+- `Nvt.Core`: new `AtomicOutput.MoveAsync(source, target, cancellationToken)` moves a file over an existing target. On one volume it is a replacing move. Across volumes it copies to a sibling temporary file, publishes it and deletes the source. `AtomicOutput.WriteAsync` already replaced an existing file; a test now pins this.
+
+### Changed
+
+- `Nvt.Core.Avalonia`: three non-text contrast gaps are closed. The `NumberScrubber` outer border uses `NfcBorderBrush` (was `NfcBorderMutedBrush`, 1.36:1 in Light), so the field boundary is 3:1 or more on every page surface. In the dark theme the switch track `Nvt.Toggle.SwitchOnBrush` / `SwitchPointerOverBrush` / `SwitchPressedBrush` is `#2F6BEE` / `#2C68E8` / `#2965E2` (was `#2563EB` / `#1D4ED8` / `#1E40AF`, down to 1.80:1 when pressed), and the danger fill `Nvt.Toggle.DangerFillBrush` / `DangerFillPointerOverBrush` / `DangerFillPressedBrush` is `#CC3F54` / `#C8384D` / `#C8384D` (was `#A82035` / `#861B2C`, down to 1.65:1). Every one of these fills keeps 3:1 against the page and 4.5:1 against its white knob or label. The light theme values do not change. The switch tokens now live in the Light and Dark theme dictionaries, so a host override of either theme still works.
+- `Nvt.Core.Avalonia`: hover, checked and pressed states are easier to see, and the hover fade no longer flashes white. The hover fill is `#DCE5EF` / `#26364D`, ghost, toggle, list and menu items rest on a zero-alpha hover colour (`Nvt.Interaction.RestBrush`), and the checked fill `Nvt.Controls.SelectedBrush` is a fixed blue in every tool. Checked menu rows show only the check mark. Context menus and menu flyouts stop at `Nvt.Menu.PopupMaxHeight` (368) and scroll. The idle console link underline reads `Nvt.Console.LinkUnderlineBrush` (`NfcBorderBrush`). The contrast tables in `Theme.md` carry the new minima.
+- `Nvt.Core.Avalonia`: hover and pressed fills are state layers. Tab, Expander header, CheckBox, RadioButton row, toggle segment and icon, ComboBox and the NumericUpDown spinner buttons now press to a stronger fill, and the tab and the rest-fill mode `None` rows no longer flash white when the hover fade starts. Ghost, toggle, tab, list and menu items read the translucent layers `Nvt.Interaction.HoverBrush` (`#331E293B` / `#33E2E8F0`) and `Nvt.Interaction.PressedBrush` (`#3D1E293B` / `#3DE2E8F0`), and rest on `Nvt.Interaction.RestBrush` (`#001E293B` / `#00E2E8F0`). Neutral, chip and icon buttons, checked buttons, Choice rows and Expander headers read the opaque composites `Nvt.Interaction.HoverFillBrush` (`#D2D4D8` / `#3B424F`) and `Nvt.Interaction.PressedFillBrush` (`#C9CCD0` / `#434A57`). `Nvt.Form.PressedFillBrush` is `#D3DDE8` / `#2A3B53` and fills ComboBox and the spinner buttons. TextBox and the NumericUpDown text area never receive `:pressed`, so Core has no pressed rule for them. New `Nvt.Toggle.SegmentRestBrush` is the segment group surface at alpha 0, so segment, icon and flyout fades stay between their end colours. New `Nvt.Controls.SelectedRestBrush` is the rest fill of a checked Choice row in rest-fill mode `None`. `Nvt.Tab.FillBrush`, `Nvt.Tab.HoverFillBrush` and `Nvt.Tab.PressedFillBrush` alias the layers. `Nvt.Controls.ExpanderPressedBrush` aliases `Nvt.Interaction.PressedFillBrush`. Menu rows show the input gesture text in `NfcTextBrush` while a state fill shows, and the text fades with the row background. `.reducedMotion` stops that fade too. `NfcSelectionSurfaceBrush` keeps its value and stays the Soft-mode hover fill of Choice rows, Expander headers and form fields. No Core style reads `NfcSecondaryActionPressedBrush` any more. NFH and NFU receive all of this when they upgrade Nvt.Core.Avalonia. The contrast tables in `Theme.md` carry the new minima. In Light, the standard focus ring on the pressed layer over `NfcSurfaceSubtleBrush` measures 2.939:1.
+- `tools/gh-app`: new `Get-GhAppPullRequestReadiness` lists a PR's checks as PASS or FAIL before it goes to the owner. It judges the latest run of each workflow, so an old failed run that the App cannot re-run no longer blocks a PR. `Request-GhAppOwnerReview` can run it first (`-CheckReadiness`) and can pin the head (`-ExpectedHeadSha`). New `Update-GhAppPullRequestBranch` updates a branch with an expected-head guard and refuses a PR that was sent to the owner. `Set-GhAppPullRequestBody` takes an optional `-ExpectedHeadSha`. `Remove-GhAppMergedBranch` is now public, and a merge without `-DeleteBranchPrefix` prints a warning for each kept branch. The README states that the App cannot re-run workflows.
+
+## 0.9.5 - 2026-10-28
+
+Tag `core-v0.9.5` on commit `0eca3f8713ff64a1d3fe5438f911e329d3c97390` (#261).
+
+Launcher steps L09 to L12, moved from NFC, so that NFC and NFH can pin them before 1.0.0, and the flatter LogConsole header (#251). This version comes before the 1.0.0 API freeze.
+Unlike earlier versions, it does not move the new public API to `PublicAPI.Shipped.txt`. The 673 entries stay in `src/Nvt.Core/PublicAPI.Unshipped.txt`, so a later 0.9.x version can still change their shape.
 `PublicAPI.Shipped.txt` of every published project keeps all of its 0.9.4 entries.
 
 ### Added
@@ -23,7 +131,9 @@ From this version, 1.x makes no breaking changes. A change that would break a ho
 
 - Licensing: the repository root `LICENSE` now states the copyright only and grants no license. 36 files (`src/Nvt.Core.Avalonia/Theme`, `src/Nvt.Core.Avalonia/Icons` and `src/Nvt.Core.Fonts/FontRoles.axaml`) carry an `SPDX-License-Identifier: MIT` header and a folder `LICENSE`. The other files stay under the grant in Part 1 of the new `LICENSE-COMPONENTS.txt`, which the packages carry as `LICENSE`. `THIRD-PARTY-NOTICES.md` is new. No C# API, resource URI or namespace changes.
 - Licensing: 34 more files carry an `SPDX-License-Identifier: MIT` header in place of "All rights reserved". They are `AtomicOutput` and its tests, six `Nvt.Core.TestSupport` helpers and their tests (not `ChildProcessFixture`), the six external-process contract types and the six background-job and progress types, with their tests. Each of the eight folders has a `LICENSE` file for the scope. No C# API, namespace or behavior changes.
-- `Nvt.Core.Fonts` 0.1.2 carries the new component `LICENSE` (Part 1 grant, MIT text and third-party notices) in its package. The font files, the font license texts and the C# API are the same as in 0.1.1. The release tag will be `core-fonts-v0.1.2`.
+- Launcher API clean-up before the 1.0.0 freeze (#259): the `VersionManagementExperience` constructor no longer takes `packagePolicy` and `admissionCodec`. Their entry in `src/Nvt.Core/PublicAPI.Unshipped.txt` changes with it. The type is new in this version, so no 0.9.4 code is affected.
+- Launcher API clean-up before the 1.0.0 freeze (#259): the zero value of `ManagedSetupRecoveryAction` is now `ConvergeReady` (`ConvergeReady = 0`, `RemoveIncompleteInstallation = 1`; it was the other way round). So `default(ManagedSetupRecoveryAction)` never selects the removal of an incomplete installation. The type is new in this version, so no 0.9.4 code is affected.
+- LogConsole look (#251): the header is one `NfcControlHeight` row (32 DIP, was 40 DIP) with no vertical padding, and the toolbar's zoom group (zoom out, zoom value, zoom in) has no border. The toolbar stays 40 DIP. The owner asked for both on 2026-10-18. No C# API, resource key or token changes.
 
 ## 0.9.4 - 2026-10-14
 

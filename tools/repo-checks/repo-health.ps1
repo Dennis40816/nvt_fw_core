@@ -49,7 +49,7 @@ $ErrorActionPreference = 'Stop'
 # Stable output on every host: UTF-8 without BOM, and compiler messages in the invariant culture.
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
 [Globalization.CultureInfo]::CurrentUICulture = [Globalization.CultureInfo]::InvariantCulture
-# Fixed tool language on every host: localized compiler and format messages change the fingerprints.
+# Request stable tool messages; dotnet format can ignore these language settings.
 $env:DOTNET_CLI_UI_LANGUAGE = 'en'
 $env:VSLANG = '1033'
 $env:PreferredUILang = 'en-US'
@@ -548,9 +548,23 @@ function Get-SdkDefaultIds {
     return $sdkDefaults
 }
 function Health-Ids([string]$Value) { return (@($Value -split '[;,\s]+' | Where-Object { $_ } | Sort-Object -Unique) -join ';') }
-function Get-LedgerWarningIds($Baseline, [string]$Project) {
+# RS0030 stays a warning in a project that holds an authorized seam file, even when the ledger has no RS0030 debt.
+# Without it the seam files fail the build as errors after LowerBaseline removes the last debt entry.
+function Test-ProjectHoldsSeam($Evaluation) {
+    if ($null -eq $script:Seams -or $null -eq $Evaluation) { return $false }
+    $seamPaths = @($script:Seams.entries | ForEach-Object { $_.path })
+    if (-not $seamPaths.Count -or $null -eq $Evaluation.Items -or $null -eq $Evaluation.Items.Compile) { return $false }
+    foreach ($item in @($Evaluation.Items.Compile)) {
+        $relative = [IO.Path]::GetRelativePath($Root, [string]$item.FullPath).Replace('\', '/')
+        if ($relative -cin $seamPaths) { return $true }
+    }
+    return $false
+}
+function Get-LedgerWarningIds($Baseline, [string]$Project, $Evaluation = $null) {
     if ($null -eq $Baseline) { return '' }
-    return (@($Baseline.findings | Where-Object { $_.project -ceq $Project -and $_.rule -notin $script:SyntaxRules -and -not $_.rule.StartsWith('FORMAT:') } | ForEach-Object { $_.rule } | Sort-Object -Unique) -join ';')
+    $ids = @($Baseline.findings | Where-Object { $_.project -ceq $Project -and $_.rule -notin $script:SyntaxRules -and -not $_.rule.StartsWith('FORMAT:') } | ForEach-Object { $_.rule })
+    if (Test-ProjectHoldsSeam $Evaluation) { $ids += 'RS0030' }
+    return (@($ids | Sort-Object -Unique) -join ';')
 }
 function Test-ProjectProperties($Evaluation, [string]$Path, $Baseline) {
     $p = $Evaluation.Properties
@@ -564,7 +578,7 @@ function Test-ProjectProperties($Evaluation, [string]$Path, $Baseline) {
     $ids = Health-Ids $p.HealthBaselineWarningIds
     if ($ids -match '(^|;)(VSTHRD100|CS4014|RS0016|RS0017|RS0024|RS0025|RS0036|RS0037)(;|$)') { throw "HC_CONFIGURATION ${Path}:1 error rule cannot use a warning debt exemption" }
     if ((Health-Ids $p.WarningsNotAsErrors) -cne $ids) { throw "HC_CONFIGURATION ${Path}:1 WarningsNotAsErrors exceeds ledger warning IDs" }
-    if ($Baseline -and $ids -cne (Get-LedgerWarningIds $Baseline $p.MSBuildProjectName)) { throw "HC_CONFIGURATION ${Path}:1 HealthBaselineWarningIds differs from ledger" }
+    if ($Baseline -and $ids -cne (Get-LedgerWarningIds $Baseline $p.MSBuildProjectName $Evaluation)) { throw "HC_CONFIGURATION ${Path}:1 HealthBaselineWarningIds differs from ledger" }
     if ($Baseline) {
         $allowedNoWarn = @($Baseline.findings | Where-Object { $_.project -ceq $p.MSBuildProjectName -and $_.rule -eq 'suppressions' -and $_.symbol.StartsWith('NoWarn:') } | ForEach-Object { $_.symbol.Substring(7) }) -join ';'
         $sdkNoWarn = (Get-SdkDefaultIds).NoWarn
@@ -651,11 +665,13 @@ function Read-ProjectSarif([string]$Path, [string]$Project, [string]$ProjectPath
         }
     }
 }
-function Read-FormatReport([string]$Path, [int]$ExitCode, [string]$Stage, [string]$Project = '') {
+function Read-FormatReport([string]$Path, [int]$ExitCode, [string]$Stage, [string]$Project = '', [string[]]$Output = @()) {
+    if (($Output -join "`n") -match '(?i)(failed to load|error loading|unhandled exception|exception was thrown|could not load|warnings were encountered while loading the workspace|workspace warnings|unable to load)') { throw "HC_FORMAT $Stage`:1 failed project load/tool execution; see log" }
     if ($ExitCode -notin @(0, 2)) { throw "HC_FORMAT $Path`:1 tool crashed/failed with exit $ExitCode" }
     if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { throw "HC_FORMAT $Path`:1 missing format report" }
     try { $report = ConvertFrom-Json -NoEnumerate -AsHashtable -Depth 100 ([IO.File]::ReadAllText($Path)) } catch { throw "HC_FORMAT $Path`:1 unreadable format report" }
     if ($report -isnot [array]) { throw "HC_FORMAT $Path`:1 expected structured array" }
+    $reported = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
     $before = $script:DiagnosticRequests.Count
     foreach ($file in $report) {
         if (-not $file.Contains('FilePath') -or $file.FileChanges -isnot [array]) { throw "HC_FORMAT $Path`:1 invalid file report" }
@@ -666,6 +682,7 @@ function Read-FormatReport([string]$Path, [int]$ExitCode, [string]$Stage, [strin
         $used = [Collections.Generic.HashSet[string]]::new()
         foreach ($change in $file.FileChanges) {
             if (-not $change.DiagnosticId -or $change.LineNumber -lt 1 -or $change.CharNumber -lt 1 -or -not $change.FormatDescription) { throw "HC_FORMAT ${source}:1 malformed change" }
+            $null = $reported.Add("$($file.FilePath)($($change.LineNumber),$($change.CharNumber))|$($change.DiagnosticId)")
             foreach ($owner in $owners) {
                 # dotnet format reports unfixable analyzer warnings after its prospective
                 # edits, so these coordinates can have moved. Reuse fresh compiler
@@ -680,6 +697,15 @@ function Read-FormatReport([string]$Path, [int]$ExitCode, [string]$Stage, [strin
                 else { Add-DiagnosticRequest ("FORMAT:" + $change.DiagnosticId) $owner.name $source $change.LineNumber $change.CharNumber $change.DiagnosticId $Stage }
             }
         }
+    }
+    # At minimal verbosity, only report-backed diagnostics are expected. Reject
+    # every other message, including workspace warnings in any UI language.
+    # One fixed pattern and a set lookup per line, so the cost stays linear with thousands of findings.
+    $diagnosticLine = [regex]::new('^(?<at>.+?\(\d+,\d+\)): (?:warning|error) (?<id>[^:\s]+): ')
+    foreach ($line in (($Output -join "`n") -split '\r\n|\r|\n')) {
+        if ([string]::IsNullOrWhiteSpace($line)) { continue }
+        $match = $diagnosticLine.Match($line)
+        if (-not $match.Success -or -not $reported.Contains("$($match.Groups['at'].Value)|$($match.Groups['id'].Value)")) { throw "HC_FORMAT $Stage`:1 unexpected format output (project-load/tool failure); see log" }
     }
     if ($ExitCode -ne 0 -and $script:DiagnosticRequests.Count -eq $before) { throw "HC_FORMAT $Path`:1 nonzero exit without findings (project-load/tool failure)" }
 }
@@ -720,13 +746,12 @@ function Initialize-Enforcement($Baseline) {
         if (Test-Path -LiteralPath $report) { Remove-Item -LiteralPath $report }
         $args = @('format')
         if ($run.style) { $args += 'style' }
-        $args += @($run.target, '--verify-no-changes', '--no-restore', '--severity', 'warn', '--report', $dir)
+        $args += @($run.target, '--verify-no-changes', '--no-restore', '--severity', 'warn', '--report', $dir, '--verbosity', 'minimal')
         if ($run.style) { $args += @('--diagnostics', 'IDE0005') }
         $output = @(& dotnet @args 2>&1)
         $code = $LASTEXITCODE
         [IO.File]::WriteAllLines((Join-Path $Root "artifacts/code-health/$($run.directory).log"), [string[]]$output)
-        if (($output -join "`n") -match '(?i)(failed to load|error loading|unhandled exception|exception was thrown|could not load|warnings were encountered while loading the workspace|workspace warnings|unable to load)') { throw "HC_FORMAT $dir`:1 failed project load/tool execution; see log" }
-        Read-FormatReport $report $code $run.directory $run.project
+        Read-FormatReport $report $code $run.directory $run.project -Output $output
         $script:FormatRuns += @{ stage = $run.directory; exitCode = $code }
     }
 }
@@ -749,7 +774,7 @@ function Write-LedgerWarningIds($Baseline) {
     $end = '  <!-- END GENERATED HEALTH WARNING IDS -->'
     $lines = @($marker)
     foreach ($project in @($script:HealthProjects | Sort-Object name)) {
-        $ids = Get-LedgerWarningIds $Baseline $project.name
+        $ids = Get-LedgerWarningIds $Baseline $project.name $project.evaluation
         if ($ids) { $lines += "  <PropertyGroup Condition=`"'`$(MSBuildProjectName)' == '$($project.name)'`">", "    <HealthBaselineWarningIds>$ids</HealthBaselineWarningIds>", '  </PropertyGroup>' }
     }
     $lines += $end

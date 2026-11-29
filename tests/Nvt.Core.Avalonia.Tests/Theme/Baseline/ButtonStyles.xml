@@ -104,6 +104,11 @@
     <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}"/>
   </Style>
 
+  <!-- Flyout content is logically below the trigger, so the rules above also match it. Inside a flyout, text keeps the color of its visual parent. -->
+  <Style Selector="Button.actionPrimary FlyoutPresenter TextBlock, Button.actionPrimary FlyoutPresenter SelectableTextBlock, ToggleButton.actionPrimary FlyoutPresenter TextBlock, ToggleButton.actionPrimary FlyoutPresenter SelectableTextBlock, Button.actionNeutral FlyoutPresenter TextBlock, Button.actionNeutral FlyoutPresenter SelectableTextBlock, ToggleButton.actionNeutral FlyoutPresenter TextBlock, ToggleButton.actionNeutral FlyoutPresenter SelectableTextBlock, Button.actionDanger FlyoutPresenter TextBlock, Button.actionDanger FlyoutPresenter SelectableTextBlock, ToggleButton.actionDanger FlyoutPresenter TextBlock, ToggleButton.actionDanger FlyoutPresenter SelectableTextBlock, Button.actionGhost FlyoutPresenter TextBlock, Button.actionGhost FlyoutPresenter SelectableTextBlock, ToggleButton.actionGhost FlyoutPresenter TextBlock, ToggleButton.actionGhost FlyoutPresenter SelectableTextBlock, Button.actionIconButton FlyoutPresenter TextBlock, Button.actionIconButton FlyoutPresenter SelectableTextBlock, ToggleButton.actionIconButton FlyoutPresenter TextBlock, ToggleButton.actionIconButton FlyoutPresenter SelectableTextBlock, Button.chipAction FlyoutPresenter TextBlock, Button.chipAction FlyoutPresenter SelectableTextBlock, ToggleButton.chipAction FlyoutPresenter TextBlock, ToggleButton.chipAction FlyoutPresenter SelectableTextBlock">
+    <Setter Property="Foreground" Value="{Binding $parent[Visual].(TextElement.Foreground)}"/>
+  </Style>
+
   <Style Selector="Button.actionNeutral, ToggleButton.actionNeutral, Button.chipAction, ToggleButton.chipAction, Button.actionIconButton:not(.actionPrimary):not(.actionDanger):not(.actionGhost), ToggleButton.actionIconButton:not(.actionPrimary):not(.actionDanger):not(.actionGhost)">
     <Setter Property="Background" Value="{DynamicResource NfcSurfaceBrush}"/>
     <Setter Property="BorderBrush" Value="{DynamicResource NfcBorderBrush}"/>
@@ -111,13 +116,13 @@
   </Style>
 
   <Style Selector="Button.actionNeutral:pointerover:not(:disabled), ToggleButton.actionNeutral:pointerover:not(:disabled), Button.chipAction:pointerover:not(:disabled), ToggleButton.chipAction:pointerover:not(:disabled), Button.actionIconButton:not(.actionPrimary):not(.actionDanger):not(.actionGhost):pointerover:not(:disabled), ToggleButton.actionIconButton:not(.actionPrimary):not(.actionDanger):not(.actionGhost):pointerover:not(:disabled)">
-    <Setter Property="Background" Value="{DynamicResource NfcSelectionSurfaceBrush}"/>
+    <Setter Property="Background" Value="{DynamicResource Nvt.Interaction.HoverFillBrush}"/>
     <Setter Property="BorderBrush" Value="{DynamicResource NfcBorderBrush}"/>
     <Setter Property="Foreground" Value="{DynamicResource NfcTextBrush}"/>
   </Style>
 
   <Style Selector="Button.actionNeutral:pressed:not(:disabled), ToggleButton.actionNeutral:pressed:not(:disabled), Button.chipAction:pressed:not(:disabled), ToggleButton.chipAction:pressed:not(:disabled), Button.actionIconButton:not(.actionPrimary):not(.actionDanger):not(.actionGhost):pressed:not(:disabled), ToggleButton.actionIconButton:not(.actionPrimary):not(.actionDanger):not(.actionGhost):pressed:not(:disabled)">
-    <Setter Property="Background" Value="{DynamicResource NfcSecondaryActionPressedBrush}"/>
+    <Setter Property="Background" Value="{DynamicResource Nvt.Interaction.PressedFillBrush}"/>
     <Setter Property="BorderBrush" Value="{DynamicResource NfcBorderBrush}"/>
     <Setter Property="Foreground" Value="{DynamicResource NfcTextBrush}"/>
   </Style>
@@ -159,20 +164,31 @@
   </Style>
 
   <Style Selector="Button.actionGhost, ToggleButton.actionGhost">
-    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="Background" Value="{DynamicResource Nvt.Interaction.RestBrush}"/>
     <Setter Property="BorderBrush" Value="Transparent"/>
     <Setter Property="Foreground" Value="{DynamicResource NfcTextSecondaryBrush}"/>
   </Style>
 
   <Style Selector="Button.actionGhost:pointerover:not(:disabled), ToggleButton.actionGhost:pointerover:not(:disabled)">
-    <Setter Property="Background" Value="{DynamicResource NfcSelectionSurfaceBrush}"/>
+    <Setter Property="Background" Value="{DynamicResource Nvt.Interaction.HoverBrush}"/>
     <Setter Property="BorderBrush" Value="Transparent"/>
     <Setter Property="Foreground" Value="{DynamicResource NfcTextBrush}"/>
   </Style>
 
   <Style Selector="Button.actionGhost:pressed:not(:disabled), ToggleButton.actionGhost:pressed:not(:disabled)">
-    <Setter Property="Background" Value="{DynamicResource NfcSecondaryActionPressedBrush}"/>
+    <Setter Property="Background" Value="{DynamicResource Nvt.Interaction.PressedBrush}"/>
     <Setter Property="BorderBrush" Value="Transparent"/>
+    <Setter Property="Foreground" Value="{DynamicResource NfcTextBrush}"/>
+  </Style>
+
+  <!-- A button whose flyout is open shows one active state. The pointer is over the flyout, not the button, so hover does not paint. -->
+  <Style Selector="Button.actionGhost:flyout-open:not(:disabled)">
+    <Setter Property="Background" Value="{DynamicResource Nvt.Interaction.HoverBrush}"/>
+    <Setter Property="Foreground" Value="{DynamicResource NfcTextBrush}"/>
+  </Style>
+
+  <Style Selector="Button.actionNeutral:flyout-open:not(:disabled), Button.chipAction:flyout-open:not(:disabled), Button.actionIconButton:not(.actionPrimary):not(.actionDanger):not(.actionGhost):flyout-open:not(:disabled)">
+    <Setter Property="Background" Value="{DynamicResource Nvt.Interaction.HoverFillBrush}"/>
     <Setter Property="Foreground" Value="{DynamicResource NfcTextBrush}"/>
   </Style>
 
@@ -189,7 +205,7 @@
   </Style>
 
   <Style Selector="ToggleButton.actionNeutral:checked:not(:disabled):pressed:not(:disabled), ToggleButton.chipAction:checked:not(:disabled):pressed:not(:disabled), ToggleButton.actionIconButton:not(.actionPrimary):not(.actionDanger):not(.actionGhost):checked:not(:disabled):pressed:not(:disabled), Button.chipAction.active:not(:disabled):pressed:not(:disabled), ToggleButton.chipAction.active:not(:disabled):pressed:not(:disabled)">
-    <Setter Property="Background" Value="{DynamicResource NfcSecondaryActionPressedBrush}"/>
+    <Setter Property="Background" Value="{DynamicResource Nvt.Interaction.PressedFillBrush}"/>
     <Setter Property="BorderBrush" Value="{DynamicResource NfcAccentBorderStrongBrush}"/>
     <Setter Property="Foreground" Value="{DynamicResource NfcAccentStrongBrush}"/>
   </Style>
@@ -207,7 +223,7 @@
   </Style>
 
   <Style Selector="ToggleButton.actionPrimary:checked:not(:disabled):pressed:not(:disabled)">
-    <Setter Property="Background" Value="{DynamicResource NfcSecondaryActionPressedBrush}"/>
+    <Setter Property="Background" Value="{DynamicResource Nvt.Interaction.PressedFillBrush}"/>
     <Setter Property="BorderBrush" Value="{DynamicResource NfcAccentBorderStrongBrush}"/>
     <Setter Property="Foreground" Value="{DynamicResource NfcAccentStrongBrush}"/>
   </Style>
@@ -243,7 +259,7 @@
   </Style>
 
   <Style Selector="ToggleButton.actionGhost:checked:not(:disabled):pressed:not(:disabled)">
-    <Setter Property="Background" Value="{DynamicResource NfcSecondaryActionPressedBrush}"/>
+    <Setter Property="Background" Value="{DynamicResource Nvt.Interaction.PressedFillBrush}"/>
     <Setter Property="BorderBrush" Value="{DynamicResource NfcAccentBorderStrongBrush}"/>
     <Setter Property="Foreground" Value="{DynamicResource NfcAccentStrongBrush}"/>
   </Style>
@@ -281,9 +297,91 @@
   </Style>
 
   <Style Selector="Button.actionGhost.flat.active:not(:disabled):pressed:not(:disabled), ToggleButton.actionGhost.flat.active:not(:disabled):pressed:not(:disabled), ToggleButton.actionGhost.flat:checked:not(:disabled):pressed:not(:disabled)">
-    <Setter Property="Background" Value="{DynamicResource NfcSecondaryActionPressedBrush}"/>
+    <Setter Property="Background" Value="{DynamicResource Nvt.Interaction.PressedFillBrush}"/>
     <Setter Property="BorderBrush" Value="Transparent"/>
     <Setter Property="Foreground" Value="{DynamicResource NfcAccentStrongBrush}"/>
+  </Style>
+
+  <!-- rail uses the existing flat and marked states; selected marked presses use the composite below for text contrast. -->
+  <Style Selector="Button.actionGhost.flat.rail, ToggleButton.actionGhost.flat.rail">
+    <Setter Property="Width" Value="56"/>
+    <Setter Property="Height" Value="NaN"/>
+    <Setter Property="MinHeight" Value="52"/>
+    <Setter Property="Padding" Value="4"/>
+    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+    <Setter Property="VerticalContentAlignment" Value="Center"/>
+    <Setter Property="FontSize" Value="{DynamicResource NfcFontSize11}"/>
+  </Style>
+  <Style Selector="Button.actionGhost.flat.rail > StackPanel, ToggleButton.actionGhost.flat.rail > StackPanel">
+    <Setter Property="HorizontalAlignment" Value="Stretch"/>
+    <Setter Property="VerticalAlignment" Value="Center"/>
+    <Setter Property="Spacing" Value="{DynamicResource NfcSpace4}"/>
+  </Style>
+  <Style Selector="Button.actionGhost.flat.rail > StackPanel > :is(Control), ToggleButton.actionGhost.flat.rail > StackPanel > :is(Control)">
+    <Setter Property="HorizontalAlignment" Value="Center"/>
+  </Style>
+  <Style Selector="Button.actionGhost.flat.rail > StackPanel > TextBlock, ToggleButton.actionGhost.flat.rail > StackPanel > TextBlock">
+    <Setter Property="HorizontalAlignment" Value="Stretch"/>
+    <Setter Property="TextAlignment" Value="Center"/>
+  </Style>
+
+  <!-- marked reserves its frame in every state. These triggers follow the ghost and flat triggers at the same priority. -->
+  <Style Selector="Button.actionGhost.flat.marked, ToggleButton.actionGhost.flat.marked">
+    <Setter Property="BorderThickness" Value="2"/>
+  </Style>
+
+  <Style Selector="Button.actionGhost.flat.marked:not(:disabled), ToggleButton.actionGhost.flat.marked:not(:disabled)">
+    <Setter Property="Background" Value="{DynamicResource Nvt.Interaction.RestBrush}"/>
+    <Setter Property="BorderBrush" Value="Transparent"/>
+    <Setter Property="Foreground" Value="{DynamicResource NfcTextSecondaryBrush}"/>
+  </Style>
+
+  <Style Selector="Button.actionGhost.flat.marked:pointerover:not(:disabled), ToggleButton.actionGhost.flat.marked:pointerover:not(:disabled)">
+    <Setter Property="Background" Value="{DynamicResource Nvt.Interaction.HoverBrush}"/>
+    <Setter Property="Foreground" Value="{DynamicResource NfcTextBrush}"/>
+  </Style>
+
+  <Style Selector="Button.actionGhost.flat.marked:flyout-open:not(:disabled)">
+    <Setter Property="Background" Value="{DynamicResource Nvt.Interaction.HoverBrush}"/>
+    <Setter Property="Foreground" Value="{DynamicResource NfcTextBrush}"/>
+  </Style>
+
+  <Style Selector="Button.actionGhost.flat.marked:pressed:not(:disabled), ToggleButton.actionGhost.flat.marked:pressed:not(:disabled)">
+    <Setter Property="Background" Value="{DynamicResource Nvt.Interaction.PressedBrush}"/>
+    <Setter Property="Foreground" Value="{DynamicResource NfcTextBrush}"/>
+  </Style>
+
+  <Style Selector="Button.actionGhost.flat.marked.active:not(:disabled), ToggleButton.actionGhost.flat.marked.active:not(:disabled), ToggleButton.actionGhost.flat.marked:checked:not(:disabled)">
+    <Setter Property="Background" Value="{DynamicResource Nvt.Interaction.RestBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource NfcAccentBrush}"/>
+    <Setter Property="Foreground" Value="{DynamicResource NfcAccentStrongBrush}"/>
+  </Style>
+
+  <Style Selector="Button.actionGhost.flat.marked.active:pointerover:not(:disabled), ToggleButton.actionGhost.flat.marked.active:pointerover:not(:disabled), ToggleButton.actionGhost.flat.marked:checked:pointerover:not(:disabled)">
+    <Setter Property="Background" Value="{DynamicResource Nvt.Interaction.HoverBrush}"/>
+  </Style>
+
+  <Style Selector="Button.actionGhost.flat.marked.active:flyout-open:not(:disabled)">
+    <Setter Property="Background" Value="{DynamicResource Nvt.Interaction.HoverBrush}"/>
+  </Style>
+
+  <Style Selector="Button.actionGhost.flat.marked.active:pressed:not(:disabled), ToggleButton.actionGhost.flat.marked.active:pressed:not(:disabled), ToggleButton.actionGhost.flat.marked:checked:pressed:not(:disabled)">
+    <Setter Property="Background" Value="{DynamicResource Nvt.Interaction.PressedBrush}"/>
+  </Style>
+
+  <Style Selector="Button.actionGhost.flat.marked:disabled, ToggleButton.actionGhost.flat.marked:disabled">
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="BorderBrush" Value="Transparent"/>
+    <Setter Property="Foreground" Value="{DynamicResource NfcTextDisabledBrush}"/>
+  </Style>
+
+  <Style Selector="Button.actionGhost.flat.marked.active:disabled, ToggleButton.actionGhost.flat.marked.active:disabled, ToggleButton.actionGhost.flat.marked:checked:disabled">
+    <Setter Property="BorderBrush" Value="{DynamicResource NfcTextDisabledBrush}"/>
+  </Style>
+
+  <!-- Keep strong accent captions at 4.5:1 even over the subtle surface. -->
+  <Style Selector="Button.actionGhost.flat.rail.marked.active:pressed:not(:disabled), ToggleButton.actionGhost.flat.rail.marked.active:pressed:not(:disabled), ToggleButton.actionGhost.flat.rail.marked:checked:pressed:not(:disabled)">
+    <Setter Property="Background" Value="{DynamicResource Nvt.Interaction.PressedFillBrush}"/>
   </Style>
 
   <Style Selector="Button.actionPrimary:pressed:not(:disabled) /template/ Border#PrimaryPressedBorder, ToggleButton.actionPrimary:pressed:not(:disabled) /template/ Border#PrimaryPressedBorder">
