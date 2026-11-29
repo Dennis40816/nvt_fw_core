@@ -58,6 +58,7 @@ public sealed class LoadingScopeCoordinator
     }
 
     /// <summary>Enters a scope. The first open scope shows the surface.</summary>
+    /// <remarks>When the show callback throws, no scope is opened and the exception reaches the caller.</remarks>
     /// <param name="setVisible">Shows or hides the surface.</param>
     public void Begin(Action<bool> setVisible)
     {
@@ -76,7 +77,20 @@ public sealed class LoadingScopeCoordinator
 
         if (shouldShow)
         {
-            setVisible(true);
+            try
+            {
+                setVisible(true);
+            }
+            catch
+            {
+                // The caller gets no scope to end, so this one must not stay counted.
+                lock (_sync)
+                {
+                    _scopeCount--;
+                }
+
+                throw;
+            }
         }
     }
 

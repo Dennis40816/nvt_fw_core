@@ -43,6 +43,8 @@ public sealed class ThrottledProgress<T> : IProgress<T>
     /// <remarks>
     /// Concurrent calls share the interval gate. The target runs outside the lock, so target calls can overlap.
     /// Dropped values are not saved or replayed.
+    /// A target that throws still uses up the interval: the exception reaches the caller, and the interval
+    /// counts from that attempt.
     /// </remarks>
     public void Report(T value)
     {

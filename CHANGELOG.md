@@ -10,6 +10,10 @@ Each `core-v*` release ships `Nvt.Core` and `Nvt.Core.Avalonia` with the same ve
 
 - `Nvt.Core.Fonts` 0.1.2 carries the new component `LICENSE` (Part 1 grant, MIT text and third-party notices) in its package. The font files, the font license texts and the C# API are the same as in 0.1.1. The release tag will be `core-fonts-v0.1.2`.
 
+### Fixed
+
+- `Nvt.Core`: `LoadingScopeCoordinator.Begin` no longer keeps a scope open when the show callback throws. Before, later scopes neither showed nor hid the surface.
+
 ## 0.9.9 - 2026-11-29
 
 Tag `core-v0.9.9` on commit `f4df55d745061c41bb4cf3d1a30a3f684c8b4bc1` (#306).

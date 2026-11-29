@@ -355,6 +355,8 @@ public LoadingScopeCoordinator(
 `Begin(setVisible)` 開啟一個範圍。
 第一個開啟的範圍記錄開始時間並呼叫 `setVisible(true)`。
 巢狀範圍不會再次呼叫。
+`setVisible(true)` 擲出例外時，`Begin` 不開啟範圍，例外會傳回呼叫端。
+下一個範圍會再顯示畫面。
 
 `EndAsync(setVisible)` 關閉一個範圍：
 
@@ -408,6 +410,8 @@ dotnet test tests/Nvt.Core.Tests/Nvt.Core.Tests.csproj --no-build --filter "Full
 - 未依序的呼叫讓畫面在沒有開啟中範圍時保持顯示。
 - 讓出畫面的順序、失敗的 action，以及 null 參數。
 
+`tests/Nvt.Core.Tests/Progress/LoadingScopeShowFailureTests.cs` 涵蓋顯示回呼擲出例外的情況，分別從 `Begin` 與 `RunAsync` 進入。
+
 ### NFH 讀取範圍的零差異驗證
 
 在 NFH 導入 Core 是另一項變更。
@@ -432,6 +436,8 @@ view-model 篩選包含 `FreeformHelperViewModelTests.Basics.LoadOverlay.cs` 中
 Core 讀取 `TimeProvider.GetUtcNow()`，並以 `Task.Delay(remaining, timeProvider)` 等待。
 使用預設的 `TimeProvider.System` 時，兩個呼叫的行為與原本相同。
 `GetUtcNow()` 仍是牆上時鐘，因此範圍期間若系統時鐘被調整，等待時間受到的影響與 NFH 相同。
+顯示回呼擲出例外時，來源仍把該範圍計入，之後的範圍既不顯示也不隱藏畫面。
+Core 會把該範圍從計數中移除。
 排除註解與空白的來源比對顯示，方法本體沒有其他變更。
 
 下列部分保留在 NFH：
