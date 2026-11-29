@@ -112,6 +112,52 @@ public sealed class AtomicOutputMoveTests : IDisposable
         Assert.Equal(2, Directory.GetFiles(_directory).Length);
     }
 
+    [Fact]
+    public async Task ThrowingCancellationCallbackPreservesOutputAndAllowsAnotherWrite()
+    {
+        var target = Path.Combine(_directory, "stable.bin");
+        TestFiles.WriteAllBytes(target, _priorBytes);
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var failure = new InvalidOperationException("Synthetic cancellation callback failure.");
+        using var registration = cancellation.Token.Register(() => throw failure);
+
+        var error = await Assert.ThrowsAsync<AggregateException>(() => AtomicOutput.WriteAsync(target,
+            async (stream, token) =>
+            {
+                await stream.WriteAsync(_sourceBytes, token);
+                await cancellation.CancelAsync();
+            }, cancellation.Token));
+
+        Assert.Same(failure, Assert.Single(error.InnerExceptions));
+        Assert.Equal(_priorBytes, await ReadBytesAsync(target));
+        Assert.Single(Directory.GetFiles(_directory));
+        await AtomicOutput.WriteBytesAsync(target, _sourceBytes, TestContext.Current.CancellationToken);
+        Assert.Equal(_sourceBytes, await ReadBytesAsync(target));
+        Assert.Single(Directory.GetFiles(_directory));
+    }
+
+    [Fact]
+    public async Task FailedMovePreservesTheSourceAndAllowsRetry()
+    {
+        var source = Path.Combine(_directory, "draft.bin");
+        var target = Path.Combine(_directory, "occupied");
+        Directory.CreateDirectory(target);
+        var sentinel = Path.Combine(target, "keep.bin");
+        TestFiles.WriteAllBytes(source, _sourceBytes);
+        TestFiles.WriteAllBytes(sentinel, _priorBytes);
+
+        var error = await Record.ExceptionAsync(() =>
+            AtomicOutput.MoveAsync(source, target, TestContext.Current.CancellationToken));
+
+        Assert.True(error is IOException or UnauthorizedAccessException);
+        Assert.Equal(_sourceBytes, await ReadBytesAsync(source));
+        Assert.Equal(_priorBytes, await ReadBytesAsync(sentinel));
+        var retryTarget = Path.Combine(_directory, "published.bin");
+        await AtomicOutput.MoveAsync(source, retryTarget, TestContext.Current.CancellationToken);
+        Assert.Equal(_sourceBytes, await ReadBytesAsync(retryTarget));
+        Assert.False(File.Exists(source));
+    }
+
     [Theory]
     [InlineData(null, "b")]
     [InlineData("a", null)]
