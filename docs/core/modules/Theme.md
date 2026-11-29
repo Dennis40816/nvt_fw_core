@@ -2064,7 +2064,7 @@ is below 3:1 on the hover fill; disabled uses `NfcTextDisabledBrush`, and
 read-only hides it. The unstyled child paints nothing without `inlineInput`.
 Hover uses the same inline hover fill as the other controls. Pressing has no fill of its own. Editing and dragging clear the fill and show the
 frame. Initial pointer focus has no ring; Tab focus shows one unclipped ring
-around the entire row. A pointer click on an already Tab-focused step 1 TextBox
+around the entire row. A pointer click on an already Tab-focused inline TextBox
 retains its ring (measured with native Tab, pointer down and pointer up events:
 visible in all three states). NumberScrubber follows the same framework behavior:
 dragging temporarily hides the ring; release or capture loss restores it if the
@@ -2160,5 +2160,4 @@ dragging, keyboard focus, disabled, read-only, error and four error sources in e
 palette/shape, including grip visibility, disabled color and fixed geometry.
 `InlineScrubberContrastTests` measures actual body, editor, grip and ring brushes
 over both surfaces. The shared contrast thresholds apply to NumberScrubber,
-including its transparent editor and drag area; its hover fill uses the separate
-palette alias documented above.
+including its transparent editor and drag area.
