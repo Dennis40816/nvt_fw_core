@@ -2015,3 +2015,131 @@ None 模式不需修正任何對比 token。
 由於四個 ComboBox 檔名重複，兩組參考圖分別放在不同目錄。
 `RenderRestFillNoneChoices` 與 `RenderRestFillNoneExpanders` 沿用既有狀態圖，並輸出到 `NVT_RESTFILL_NONE_IMAGES_DIR`，因此不會覆蓋 Soft 圖。
 它們輸出 12 張英文圖，比例為 100%、寬度為 1200 像素，每張均小於一 MB。
+
+## 屬性面板的 inline 輸入欄位（opt-in）
+
+在 `FormStyles.axaml` 與 `InputsStyles.axaml` 之後載入 `InlineInputStyles.axaml`。
+`ThemeTokens.axaml` 會合併 `InlineInputTokens.axaml`。
+在 TextBox、ComboBox（包含 `IsEditable="True"`）、NumericUpDown 或 NumberScrubber 加上 `Classes="inlineInput"`。
+沒有這個 class 的控制項保留原有樣式。
+
+```xml
+<StyleInclude Source="avares://Nvt.Core.Avalonia/Theme/FormStyles.axaml" />
+<StyleInclude Source="avares://Nvt.Core.Avalonia/Inputs/InputsStyles.axaml" />
+<StyleInclude Source="avares://Nvt.Core.Avalonia/Theme/InlineInputStyles.axaml" />
+<TextBox Classes="inlineInput" Text="Current gain" />
+<NumericUpDown Classes="inlineInput" Value="4.125">
+  <NumericUpDown.InnerRightContent>
+    <TextBlock Classes="inlineInputUnit" Text="mm" />
+  </NumericUpDown.InnerRightContent>
+</NumericUpDown>
+```
+
+靜止狀態使用淡填色與透明框。滑入、按下與下拉開啟使用同一個較深的填色；彈出清單的列保留原有樣式。
+以滑鼠或鍵盤編輯時，填色消失並顯示 `NfcBorderBrush` 框。
+只有鍵盤焦點會加上既有的 2 DIP 外環，與控制項間隔 2 DIP。
+框永遠保留 1 DIP，文字不會位移。
+Pill 與 Square 兩種形狀都使用緊湊的 6 DIP 圓角（外環為 10 DIP）、左右 8 DIP 內距，以及 Core 既有的控制項高度。
+既有的 `reducedMotion` class 仍會移除轉場。
+inline NumericUpDown 的按鈕填滿既有的 28 DIP spinner 欄。
+左右兩種位置的箭頭筆畫邊緣都內縮 9.25 DIP。右側箭頭對齊 ComboBox 的 chevron，點擊範圍沒有縮小。
+NumberScrubber 保留 4 x 12 DIP 的邊緣握把：右緣在控制項內 2 DIP，位於 chevron 欄外側 7.25 DIP。
+
+唯讀（TextBox 與 NumericUpDown 的 `IsReadOnly`；ComboBox 的 `readOnly`）使用透明填色、透明框與較淡文字，滑入或取得焦點時也一樣，不顯示外環。
+ComboBox 的 `readOnly` class 只約定外觀，是否允許選取或編輯由應用程式控制。
+停用使用靜止填色與停用文字，不顯示外環。
+`error` class 或原生 `:error` 一律決定框的顏色，包含停用與唯讀的組合。
+可編輯文字使用主要文字角色；單位是另一個帶 `inlineInputUnit` 的 TextBlock，使用次要文字角色。
+
+NumberScrubber 使用同一張狀態表、32 DIP 高度、6 DIP 圓角、保留的 1 DIP 框與 8 DIP 編輯器內距。
+拖曳區保留既有的 6 DIP 點擊範圍、游標與 tooltip，但不再畫獨立填色或分隔線。
+4 x 12 DIP 的膠囊形握把垂直置中，位於拖曳區右緣內 1 DIP。
+短而寬的形狀讓它不會被看成文字游標。
+握把使用次要文字角色 `NfcTextSecondaryBrush`，因為框的顏色在滑入填色上低於 3:1。
+停用時使用 `NfcTextDisabledBrush`，唯讀時隱藏。
+沒有 `inlineInput` 時，這個子元素不畫任何東西。
+
+滑入使用和其他控制項相同的 inline 滑入填色。按下沒有自己的填色。
+編輯與拖曳時清除填色並顯示框。
+以滑鼠取得焦點時沒有外環；以 Tab 取得焦點時，整列外圍顯示一個未被裁切的外環。
+inline TextBox 先以 Tab 取得焦點再用滑鼠點擊時，外環保留（以原生 Tab、滑鼠按下與放開事件量測，三個狀態都看得到）。
+NumberScrubber 依照相同的框架行為：拖曳時暫時隱藏外環；放開或失去 capture 後，若鍵盤取得焦點的編輯器仍有焦點，外環恢復。
+`IsReadOnly` 套用唯讀角色。
+scrubber 或其編輯器上的 `error` class、原生 `:error` 與 `DataValidationErrors` 都會覆蓋外框，停用或唯讀時也一樣。
+內嵌的驗證呈現器不為錯誤圖示保留空間，所以驗證不會移動文字；驗證錯誤仍可從擁有者取得。
+
+NumberScrubber 必須依這個順序載入：**Fluent -> FormStyles -> InputsStyles -> InlineInputStyles**。
+`InlineScrubberStylesTests` 兩種順序都測。
+若在 inline 樣式之後才載入 InputsStyles，舊的本體填色、圓角與編輯器內距會回來，因為兩份樣式的 class selector 同時生效。
+外部高度仍是 32 DIP，所以該順序會得到混合的外觀。
+
+不需要新的公開 C# API 或 token。
+C# 在 `SetFocused` 為既有本體加一個私有的 `scrubbing` class：selector 讀不到 pointer capture 或 scrub session，而 `.focused` 也涵蓋文字編輯。
+輸入處理不設定框架的 `:focus-visible` pseudo-class；有沒有 class 的控制項都保留原本的焦點行為。
+XAML 透過私有編輯器的 `Tag`，把它的 `:focus-visible` 傳給旁邊的外環，並透過私有的本體 class 傳遞編輯器的驗證錯誤。
+這樣不用在公開控制項上增加焦點或驗證屬性。
+拖曳、滾輪、即時編輯、提交與取消、唯讀限制和自動化行為都不變。
+
+下表的 key 都以 `Nvt.Input.Inline.` 開頭；既有的 `Nvt.Form.*` token 不變。
+
+| Suffix | Light | Dark |
+|---|---|---|
+| `FillBrush`、`DisabledFillBrush` | `#E6ECF4` | `#1E2A40` |
+| `HoverFillBrush` | `#D3DDE8` | `#2A3B53` |
+| `EditingFillBrush`、`ReadOnlyFillBrush` | Transparent | Transparent |
+| `BorderBrush`、`HoverBorderBrush` | Transparent | Transparent |
+| `EditingBorderBrush` | `NfcBorderBrush` | 同一別名 |
+| `ErrorBorderBrush` | `NfcDangerBorderBrush` | 同一別名 |
+| `FocusBrush` | `Nvt.Controls.FocusBrush` | 同一別名 |
+| `TextBrush` | `NfcTextBrush` | 同一別名 |
+| `SecondaryTextBrush` | `NfcTextSecondaryBrush` | 同一別名 |
+| `ReadOnlyTextBrush` | `NfcTextMutedBrush` | 同一別名 |
+| `DisabledTextBrush` | `NfcTextDisabledBrush` | 同一別名 |
+| `Padding` / `BorderThickness` | `8,0` / `1` | 相同 |
+| `CornerRadius` / `FocusCornerRadius` | `NfcCompactCornerRadius` / `10` | 相同 |
+
+以下由 `InlineInputContrastTests` 把透明筆刷合成到父層表面後量測。
+靜止填色刻意低於 3:1，沒有 3:1 的斷言。
+
+| 量測項目 | Light | Dark |
+|---|---:|---:|
+| 靜止填色 / `NfcSurfaceBrush` | 1.189:1 | 1.234:1 |
+| 靜止填色 / `NfcSurfaceSubtleBrush` | 1.136:1 | 1.094:1 |
+| 滑入填色 / `NfcSurfaceBrush` | 1.375:1 | 1.562:1 |
+| 主要文字，靜止 / 滑入 | 12.308 / 10.642:1 | 11.664 / 9.213:1 |
+| 停用文字，靜止填色上 | 3.836:1 | 4.202:1 |
+| 編輯框，兩種表面取最小 | 3.838:1 | 3.959:1 |
+| 錯誤框，所有填色與兩種表面取最小 | 3.492:1 | 3.040:1 |
+| 鍵盤外環，兩種表面取最小 | 6.359:1 | 8.692:1 |
+
+NumberScrubber 的握把對比由 `InlineScrubberContrastTests` 從實際畫出的筆刷量測。
+兩種形狀得到相同數值；握把在所有啟用狀態都是完全不透明。
+表面欄涵蓋兩種支援的面板背景，包含編輯填色為透明的情況。
+
+| 握把量測項目 | Light | Dark |
+|---|---:|---:|
+| `NfcTextSecondaryBrush` / 靜止填色 | 6.376:1 | 9.685:1 |
+| `NfcTextSecondaryBrush` / 滑入填色 | 5.513:1 | 7.650:1 |
+| `NfcTextSecondaryBrush` / `NfcSurfaceBrush` | 7.578:1 | 11.948:1 |
+| `NfcTextSecondaryBrush` / `NfcSurfaceSubtleBrush` | 7.243:1 | 10.600:1 |
+| 停用握把 / 靜止填色 | 3.836:1 | 4.202:1 |
+
+從 repository 根目錄重新產生英文的前後對照屬性面板與狀態列：
+
+```powershell
+$env:DOTNET_CLI_UI_LANGUAGE='en'
+$env:VSLANG='1033'
+$env:PreferredUILang='en-US'
+$env:AVALONIA_TELEMETRY_OPTOUT='1'
+$env:NVT_INLINE_IMAGES_DIR="$PWD/artifacts/inline-input"
+dotnet test tests/Nvt.Core.Avalonia.Tests --no-restore -p:UseSharedCompilation=false --filter FullyQualifiedName~InlineInputRenderer --logger 'console;verbosity=normal'
+```
+
+renderer 沿用 `FormSheets` 的做法：真實的 Fluent 與 Core 控制項、headless Skia、100% 縮放、凍結轉場、固定的狀態預覽。
+輸出檔案為 `artifacts/inline-input/inline-input-before-after-{pill|square}-{light|dark}.png`。
+原生的滑鼠與 Tab 焦點、編輯、錯誤版面與未裁切的外環幾何，另由 `InlineInputStylesTests` 與 `InlineScrubberBehaviorTests` 驗證。
+前後對照面板包含一個靜止的 NumberScrubber 與看得到的 inline 握把。
+拖曳列只有 NumberScrubber；沒有拖曳行為的控制項欄位留空。
+`InlineScrubberStylesTests` 在每個色盤與形狀下，涵蓋滑入、按下、編輯、拖曳、鍵盤焦點、停用、唯讀、錯誤與四種錯誤來源的全部 1,024 種組合，包含握把是否顯示、停用顏色與固定幾何。
+`InlineScrubberContrastTests` 在兩種表面上量測實際的本體、編輯器、握把與外環筆刷。
+共用的對比門檻適用於 NumberScrubber，包含它透明的編輯器與拖曳區。
