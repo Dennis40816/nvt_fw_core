@@ -12,7 +12,7 @@ Each `core-v*` release ships `Nvt.Core` and `Nvt.Core.Avalonia` with the same ve
 
 ## 0.9.9 - 2026-11-29
 
-Tag `core-v0.9.9` on the merge commit of the version pull request.
+Tag `core-v0.9.9` on commit `f4df55d745061c41bb4cf3d1a30a3f684c8b4bc1` (#306).
 
 This release adds shared test helpers for NFU and fixes one data loss in `Nvt.Core` persistence. The C# API of `Nvt.Core` and `Nvt.Core.Avalonia` has no change since 0.9.8. `Nvt.Core.Avalonia` has no change in behavior.
 
