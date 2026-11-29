@@ -22,7 +22,7 @@ This release adds shared test helpers for NFU and fixes one data loss in `Nvt.Co
 
 ### Fixed
 
-- `Nvt.Core`: `LatestSnapshotPersistenceCoordinator` keeps the newer snapshot when a cancellation callback of a superseded save throws. Before, `Queue` and `TryRetry` threw and neither snapshot was saved. Now they do not throw for this reason, and the `AggregateException` is recorded in `LastFailure`.
+- `Nvt.Core`: `LatestSnapshotPersistenceCoordinator` keeps the newer snapshot when a cancellation callback of a superseded save throws. Before, `Queue` and `TryRetry` threw and the newer snapshot was not queued. If the superseded save honored the cancellation, neither snapshot was saved. Now they do not throw for this reason, and the `AggregateException` is recorded in `LastFailure`.
 
 ## 0.9.8 - 2026-11-28
 
