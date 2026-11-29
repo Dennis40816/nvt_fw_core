@@ -269,7 +269,7 @@ public sealed class LocalJsonDocumentTests
         Assert.Equal("fileName", fileException.ParamName);
     }
 
-    private static Encoding GetBomEncoding(string name) => name switch
+    internal static Encoding GetBomEncoding(string name) => name switch
     {
         "utf8" => new UTF8Encoding(true),
         "utf16le" => Encoding.Unicode,

@@ -3,8 +3,8 @@
 # Launcher recovery hard-stop verification
 
 The pre-delete follow-up adds an internal nullable execution hook and threads it through
-the existing Files deletion primitive. PublicAPI files, project references, health ledgers,
-CHANGELOG and ROADMAP are unchanged.
+the existing Files deletion primitive. PublicAPI files, project references, health ledgers
+and CHANGELOG are unchanged.
 
 ## Implementation
 
