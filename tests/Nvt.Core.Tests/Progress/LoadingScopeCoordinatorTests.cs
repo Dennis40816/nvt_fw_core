@@ -300,6 +300,27 @@ public sealed class LoadingScopeCoordinatorTests
         Assert.Equal(ShownThenHidden, states);
     }
 
+    /// <summary>A failed initial frame ends the scope, skips the action, and permits a fresh visible run.</summary>
+    [Fact]
+    public async Task InitialFrameFailureEndsTheScopeAndAllowsAnotherRun()
+    {
+        var failure = new InvalidOperationException("Synthetic frame failure.");
+        var frames = new Queue<Task>([Task.FromException(failure), Task.CompletedTask, Task.CompletedTask,
+            Task.CompletedTask, Task.CompletedTask, Task.CompletedTask]);
+        var states = new List<bool>();
+        var actions = new List<string>();
+        var coordinator = new LoadingScopeCoordinator(frames.Dequeue, TimeSpan.Zero,
+            new Nvt.Core.TestSupport.ManualTimeProvider(DateTimeOffset.UnixEpoch));
+
+        Assert.Same(failure, await Assert.ThrowsAsync<InvalidOperationException>(() => coordinator.RunAsync(
+            () => { actions.Add("skipped"); return Task.CompletedTask; }, states.Add)));
+        await coordinator.RunAsync(() => { actions.Add("retry"); return Task.CompletedTask; }, states.Add);
+
+        Assert.Equal<bool>([true, false, true, false], states);
+        Assert.Equal<string>(["retry"], actions);
+        Assert.Empty(frames);
+    }
+
     /// <summary>Null delegates are rejected with their parameter names. A null clock means the system clock.</summary>
     [Fact]
     public async Task NullArgumentsThrowWithTheirNames()
