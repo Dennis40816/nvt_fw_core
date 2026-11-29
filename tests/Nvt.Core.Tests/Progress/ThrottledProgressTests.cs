@@ -241,6 +241,24 @@ public sealed class ThrottledProgressTests
         }
     }
 
+    /// <summary>A failed admission predicate cannot consume the interval for a later valid report.</summary>
+    [Fact]
+    public void ThrowingBypassDoesNotConsumeTheElapsedInterval()
+    {
+        var clock = new Nvt.Core.TestSupport.ManualTimeProvider(DateTimeOffset.UnixEpoch);
+        var values = new List<string>();
+        var failure = new InvalidOperationException("Synthetic bypass failure.");
+        var progress = new ThrottledProgress<string>(new CallbackProgress<string>(values.Add),
+            MinimumInterval, value => value == "invalid" ? throw failure : false, clock);
+        progress.Report("first");
+        clock.Advance(MinimumInterval);
+
+        Assert.Same(failure, Assert.Throws<InvalidOperationException>(() => progress.Report("invalid")));
+        progress.Report("recovered");
+
+        Assert.Equal<string>(["first", "recovered"], values);
+    }
+
     /// <summary>A null clock selects the system provider.</summary>
     [Fact]
     public void NullTimeProviderUsesTheDefaultClock()
