@@ -63,8 +63,10 @@ allocated bytes. Completion marks its final stage, becomes final, then reads UTC
 time before writing. `ElapsedSinceManagedEntry` reads a fresh timestamp whenever
 timing is active, including after completion; it is not a frozen final duration.
 
-Recording begins with `managed-entry` and zero measurements. Stage names must be
-nonblank, even for a disabled or completed recorder. Elapsed milliseconds use the
+Recording begins with `managed-entry` and zero measurements. `Mark` requires a
+nonblank stage name, even for a disabled or completed recorder. `Complete` on a
+disabled or completed recorder returns false without checking the final stage
+name. Elapsed milliseconds use the
 provider's timestamp frequency. Allocation totals are relative to the creation
 value and clamped to zero; allocation deltas are relative to the previous recorded
 total and also clamped to zero. Use the instance serially; it does not synchronize
