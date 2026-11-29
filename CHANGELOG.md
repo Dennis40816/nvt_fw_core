@@ -12,6 +12,8 @@ Each `core-v*` release ships `Nvt.Core` and `Nvt.Core.Avalonia` with the same ve
 
 ## 0.9.10 - 2026-11-29
 
+Tag `core-v0.9.10` on commit `3e4ddf0dc9dcfc438b28d69db467b28b93300d67` (#316).
+
 This release adds an opt-in input style for property panels and fixes one loading surface state in `Nvt.Core`. The C# API of the three packages has no change since 0.9.9. Controls without the new `inlineInput` class look as before.
 
 ### Added
