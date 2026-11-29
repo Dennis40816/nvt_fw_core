@@ -14,11 +14,15 @@ Each `core-v*` release ships `Nvt.Core` and `Nvt.Core.Avalonia` with the same ve
 
 Tag `core-v0.9.9` on the merge commit of the version pull request.
 
-This release adds shared test helpers for NFU. `Nvt.Core` and `Nvt.Core.Avalonia` have no change in behavior or C# API since 0.9.8.
+This release adds shared test helpers for NFU and fixes one data loss in `Nvt.Core` persistence. The C# API of `Nvt.Core` and `Nvt.Core.Avalonia` has no change since 0.9.8. `Nvt.Core.Avalonia` has no change in behavior.
 
 ### Added
 
 - The Core release now publishes `Nvt.Core.TestSupport` for test projects only. It has the same version as `Nvt.Core` and depends on it. It provides deterministic manual time, temporary workspaces, signals with watchdogs and child process fixtures. Earlier Core releases do not contain this package.
+
+### Fixed
+
+- `Nvt.Core`: `LatestSnapshotPersistenceCoordinator` keeps the newer snapshot when a cancellation callback of a superseded save throws. Before, `Queue` and `TryRetry` threw and neither snapshot was saved. Now they do not throw for this reason, and the `AggregateException` is recorded in `LastFailure`.
 
 ## 0.9.8 - 2026-11-28
 
