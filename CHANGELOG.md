@@ -10,6 +10,19 @@ Each `core-v*` release ships `Nvt.Core` and `Nvt.Core.Avalonia` with the same ve
 
 - `Nvt.Core.Fonts` 0.1.2 carries the new component `LICENSE` (Part 1 grant, MIT text and third-party notices) in its package. The font files, the font license texts and the C# API are the same as in 0.1.1. The release tag will be `core-fonts-v0.1.2`.
 
+## 0.9.10 - 2026-11-29
+
+This release adds an opt-in input style for property panels and fixes one loading surface state in `Nvt.Core`. The C# API of the three packages has no change since 0.9.9. Controls without the new `inlineInput` class look as before.
+
+### Added
+
+- `Nvt.Core.Avalonia`: opt-in `inlineInput` class for `TextBox`, `ComboBox` (also editable), `NumericUpDown` and `NumberScrubber` in property panels. At rest it has a soft fill and no frame. While editing it shows a frame, and only keyboard focus adds the focus ring. A unit is a separate `TextBlock` with class `inlineInputUnit`. Load `InlineInputStyles.axaml` after `FormStyles.axaml` and `InputsStyles.axaml`; the `Nvt.Input.Inline.*` tokens come with `ThemeTokens.axaml`.
+- With that class, `NumberScrubber` shows a 4 × 12 DIP grip in its 6 DIP drag area and shows a validation error as a red frame only. The spinner arrows of `NumericUpDown` align with the `ComboBox` chevron.
+
+### Changed
+
+- `Nvt.Core.Avalonia`: the content of `NumberScrubber` now sits in a wrapper `Grid` with a focus ring element and a grip element. Without the `inlineInput` class they paint nothing.
+
 ### Fixed
 
 - `Nvt.Core`: `LoadingScopeCoordinator.Begin` no longer keeps a scope open when the show callback throws. Before, later scopes neither showed nor hid the surface.
