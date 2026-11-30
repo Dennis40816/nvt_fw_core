@@ -151,7 +151,7 @@ public sealed class ConsoleController : INotifyPropertyChanged, IDisposable
     public ICommand ClearCommand { get; }
     /// <summary>Resets filtering and dedupe, retaining time presentation and reading state.</summary>
     public ICommand ResetFiltersCommand { get; }
-    /// <summary>Toggles inclusion of UTC timestamps in export.</summary>
+    /// <summary>Toggles inclusion of the time in export. Export writes it in the time zone of the system.</summary>
     public ICommand ToggleExportTimeCommand { get; }
     /// <summary>Toggles inclusion of levels in export.</summary>
     public ICommand ToggleExportLevelCommand { get; }
