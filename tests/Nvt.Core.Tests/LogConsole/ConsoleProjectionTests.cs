@@ -198,10 +198,10 @@ public sealed class ConsoleProjectionTests
     /// <summary>Both options independently control exact selected and visible output.</summary>
     /// <param name="time">Include time.</param>
     /// <param name="level">Include level.</param>
-    /// <param name="expected">The frozen selected text.</param>
+    /// <param name="expected">The frozen selected text after the time.</param>
     [Theory]
-    [InlineData(true, true, "00:00:03.000 [Info] [app] full\r\n第二行 ×2")]
-    [InlineData(true, false, "00:00:03.000 [app] full\r\n第二行 ×2")]
+    [InlineData(true, true, "[Info] [app] full\r\n第二行 ×2")]
+    [InlineData(true, false, "[app] full\r\n第二行 ×2")]
     [InlineData(false, true, "[Info] [app] full\r\n第二行 ×2")]
     [InlineData(false, false, "[app] full\r\n第二行 ×2")]
     public async Task ExportKeepsSourceFullMessageLineBreaksAndCount(bool time, bool level, string expected)
@@ -214,8 +214,10 @@ public sealed class ConsoleProjectionTests
         using var projection = Project(store, true);
         var options = new ConsoleExportOptions(time, level);
         var selected = ImmutableHashSet.Create(projection.Rows[1].MemberSequences[0]);
+        string Clock(int seconds) => time ? TimePresentationTests.LocalClock(DateTimeOffset.UnixEpoch.AddSeconds(seconds)) + " " : "";
+        expected = Clock(3) + expected;
         Assert.Equal(expected, ConsoleExportFormatter.FormatSelection(projection, selected, options));
-        var first = (time ? "00:00:02.000 " : "") + (level ? "[Warn] " : "") + "[other] second";
+        var first = Clock(2) + (level ? "[Warn] " : "") + "[other] second";
         Assert.Equal(first + "\n" + expected, ConsoleExportFormatter.FormatVisible(projection, options));
         store.Add(LogLevel.Info, "app", "newer");
         using var destination = new MemoryStream();

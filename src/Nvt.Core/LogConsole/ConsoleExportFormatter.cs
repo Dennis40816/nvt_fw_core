@@ -7,7 +7,7 @@ using System.Text;
 namespace Nvt.Core.LogConsole;
 
 /// <summary>Independent export choices. Time and level are included by default.</summary>
-/// <param name="IncludeTime">Include UTC clock time.</param>
+/// <param name="IncludeTime">Include the clock time in the local time zone of the system.</param>
 /// <param name="IncludeLevel">Include the level.</param>
 public sealed record ConsoleExportOptions(bool IncludeTime = true, bool IncludeLevel = true);
 
@@ -79,7 +79,8 @@ public static class ConsoleExportFormatter
     }
 
     private static string Prefix(ConsoleRow row, ConsoleExportOptions options)
-        => (options.IncludeTime ? row.Timestamp.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture) + " " : "")
+        => (options.IncludeTime ? ConsoleTimeFormatter.Format(row.Timestamp, row.Timestamp, ConsoleTimeMode.Absolute,
+                string.Empty, CultureInfo.InvariantCulture, TimeZoneInfo.Local) + " " : "")
             + (options.IncludeLevel ? "[" + row.Level + "] " : "") + "[" + row.SourceId + "] ";
 
     private static string Suffix(ConsoleRow row)
