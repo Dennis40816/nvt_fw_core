@@ -234,6 +234,21 @@ Add-GhAppReviewRecord -Number 7 -ExpectedHeadSha '<REVIEWED_HEAD_SHA>' `
     -Verdict accept -BodyFile .\review-notes.txt
 ```
 
+## New-GhAppInternalTag
+
+This function creates an annotated tag for an internal milestone, such as `v1.0.0-g.4`. It makes no GitHub Release.
+
+It accepts only `v<x>.<y>.<z>-g.<n>`, without leading zeros, and a 40-character commit SHA of the repository.
+It refuses a tag that exists and never moves one. It writes one UTC line to `-LogPath` before it creates the tag.
+A workflow that runs on tag pushes also runs for this tag, so check the repository's workflows first.
+If the ref write fails, the error names the tag object that was created and says what the ref is now:
+absent, pointing to the new object, pointing to another object, or unknown. The function does not retry.
+
+```powershell
+New-GhAppInternalTag -Tag v1.0.0-g.4 -CommitSha '<COMMIT_SHA>' `
+    -Message '<milestone name>' -LogPath ..\tags.log
+```
+
 ## Sync-GhAppLabels
 
 This function makes the labels of a definition file exist in one repository.

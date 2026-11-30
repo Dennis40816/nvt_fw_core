@@ -1207,6 +1207,42 @@ function Add-GhAppComment {
     Invoke-GhAppApi $context POST "issues/$Number/comments" @{ body = (Read-GhAppBody $BodyFile) } -AsApp
 }
 
+# An internal milestone tag. It is not a customer release, so no other tag form is accepted and no Release is made.
+function New-GhAppInternalTag {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$Tag, [Parameter(Mandatory)][string]$CommitSha,
+        [Parameter(Mandatory)][string]$Message, [Parameter(Mandatory)][Alias('Log')][string]$LogPath,
+        [Alias('Repo')][string]$Repository)
+    $context = Get-GhAppContext $Repository
+    # The anchor is \z, because $ also matches before a final newline.
+    if ($Tag -cnotmatch '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)-g\.[1-9][0-9]*\z') {
+        throw 'Tag must have the form v<x>.<y>.<z>-g.<n>.'
+    }
+    $commit = Assert-GhAppSha 'CommitSha' $CommitSha
+    if ([string]::IsNullOrWhiteSpace($Message)) { throw 'Message must not be empty.' }
+    $LogPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($LogPath)
+    if ($null -ne (Invoke-GhAppApi $context GET "git/ref/tags/$Tag" -AllowNotFound)) { throw "Tag $Tag already exists." }
+    if ($null -eq (Invoke-GhAppApi $context GET "git/commits/$commit" -AllowNotFound)) { throw "Commit $commit is not in the repository." }
+    $line = "$([DateTimeOffset]::UtcNow.ToString('o')) tag-create repository=$($context.owner)/$($context.repo) tag=$Tag commit=$commit"
+    try { [IO.File]::AppendAllText($LogPath, $line + [Environment]::NewLine, [Text.UTF8Encoding]::new($false)) }
+    catch { throw 'The tag log could not be written.' }
+    $object = Invoke-GhAppApi $context POST 'git/tags' @{ tag = $Tag; message = $Message; object = $commit; type = 'commit' } -AsApp
+    $objectSha = Assert-GhAppSha 'tag object' $object.sha
+    # GitHub refuses a ref that exists, so a tag created since the check above is never moved.
+    try { $null = Invoke-GhAppApi $context POST 'git/refs' @{ ref = "refs/tags/$Tag"; sha = $objectSha } -AsApp }
+    catch {
+        # The tag object is already there, and a lost answer can hide a ref that was created. Say what is known.
+        $failure = $_.Exception.Message
+        $state = 'unknown'
+        try {
+            $ref = Invoke-GhAppApi $context GET "git/ref/tags/$Tag" -AllowNotFound
+            $state = $(if ($null -eq $ref) { 'absent' } elseif ($ref.object.sha -ceq $objectSha) { 'pointing to the new tag object' } else { 'pointing to another object' })
+        } catch { $state = 'unknown' }
+        throw "$failure. Tag object $objectSha was created. refs/tags/$Tag is $state."
+    }
+    [pscustomobject]@{ Tag = $Tag; Commit = $commit; TagObject = $objectSha }
+}
+
 function Read-GhAppLabelDefinition {
     param([string]$Path)
     if (-not [string]::IsNullOrWhiteSpace($Path)) { $Path = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Path) }
@@ -1978,4 +2014,5 @@ function Invoke-GhAppRead {
 Export-ModuleMember -Function Import-GhAppConfig, Push-GhAppBranch, New-GhAppPullRequest,
     Set-GhAppPullRequestBody, Update-GhAppPullRequestBranch, Add-GhAppComment, Sync-GhAppLabels, Add-GhAppReviewRecord,
     Get-GhAppPullRequestReadiness, Request-GhAppOwnerReview, Merge-GhAppApprovedPullRequest, Merge-GhAppTierBPullRequest, Remove-GhAppMergedBranch,
-    Close-GhAppPullRequest, Invoke-GhAppRead, Set-GhAppPullRequestReady, Set-GhAppPullRequestBase, Enable-GhAppOwnerAutoMerge
+    Close-GhAppPullRequest, Invoke-GhAppRead, Set-GhAppPullRequestReady, Set-GhAppPullRequestBase, Enable-GhAppOwnerAutoMerge,
+    New-GhAppInternalTag

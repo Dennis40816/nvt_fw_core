@@ -490,6 +490,84 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
         }
     }
 
+    Describe 'Internal tags' {
+        BeforeEach {
+            Reset-Fixture; Import-Fixture; Mock Start-Sleep {}
+            $script:TagLog = Join-Path $script:FixtureRoot 'tags.log'
+            if ([IO.File]::Exists($script:TagLog)) { [IO.File]::Delete($script:TagLog) }
+            $script:NoTag = New-ApiStep git/ref/tags/v1.0.0-g.4 -ExitCode 1 -ErrorText 'HTTP 404' -RawOutput ''
+        }
+        It 'creates an annotated tag at the commit with one log line before the writes' {
+            Set-Responses @($script:NoTag, (New-ApiStep "git/commits/$script:HeadSha" -Value @{ sha = $script:HeadSha }),
+                (New-ApiStep git/tags POST @{ sha = $script:NextSha } -App),
+                (New-ApiStep git/refs POST @{ ref = 'refs/tags/v1.0.0-g.4' } -App))
+            $result = New-GhAppInternalTag -Tag v1.0.0-g.4 -CommitSha $script:HeadSha -Message 'milestone' -LogPath $script:TagLog
+            $result.TagObject | Should Be $script:NextSha
+            $calls = @(Get-Calls)
+            $calls.Count | Should Be 4
+            $tag = ConvertFrom-Json $calls[2].Input
+            $tag.tag | Should Be 'v1.0.0-g.4'
+            $tag.message | Should Be 'milestone'
+            $tag.object | Should Be $script:HeadSha
+            $tag.type | Should Be 'commit'
+            $ref = ConvertFrom-Json $calls[3].Input
+            $ref.ref | Should Be 'refs/tags/v1.0.0-g.4'
+            $ref.sha | Should Be $script:NextSha
+            $lines = @(Get-Content -LiteralPath $script:TagLog)
+            $lines.Count | Should Be 1
+            $lines[0] -match " tag-create repository=$script:RepositoryName tag=v1\.0\.0-g\.4 commit=$script:HeadSha`$" | Should Be $true
+            Assert-NoToken ($lines | Out-String)
+        }
+        It 'refuses an existing tag without a token or a write' {
+            Set-Responses @((New-ApiStep git/ref/tags/v1.0.0-g.4 -Value @{ ref = 'refs/tags/v1.0.0-g.4' }))
+            Get-Message { New-GhAppInternalTag -Tag v1.0.0-g.4 -CommitSha $script:HeadSha -Message 'milestone' -LogPath $script:TagLog } |
+                Should Be 'Tag v1.0.0-g.4 already exists.'
+            @(Get-Calls).Count | Should Be 1
+            @(Get-HelperRecords).Count | Should Be 0
+            [IO.File]::Exists($script:TagLog) | Should Be $false
+        }
+        It 'refuses a commit that is not in the repository' {
+            Set-Responses @($script:NoTag, (New-ApiStep "git/commits/$script:HeadSha" -ExitCode 1 -ErrorText 'HTTP 404' -RawOutput ''))
+            Get-Message { New-GhAppInternalTag -Tag v1.0.0-g.4 -CommitSha $script:HeadSha -Message 'milestone' -LogPath $script:TagLog } |
+                Should Be "Commit $script:HeadSha is not in the repository."
+            @(Get-HelperRecords).Count | Should Be 0
+            [IO.File]::Exists($script:TagLog) | Should Be $false
+        }
+        It 'reports the tag object and the ref state when the ref write fails' {
+            $cases = @(
+                @{ Read = $script:NoTag; State = 'absent' }
+                @{ Read = (New-ApiStep git/ref/tags/v1.0.0-g.4 -Value @{ object = @{ sha = $script:NextSha } }); State = 'pointing to the new tag object' }
+                @{ Read = (New-ApiStep git/ref/tags/v1.0.0-g.4 -Value @{ object = @{ sha = $script:HeadSha } }); State = 'pointing to another object' }
+                @{ Read = (New-ApiStep git/ref/tags/v1.0.0-g.4 -ExitCode 1 -ErrorText 'HTTP 403' -RawOutput ''); State = 'unknown' }
+            )
+            foreach ($case in $cases) {
+                # The fake gh answers by call order, so each case starts at the first step again.
+                if ([IO.File]::Exists($env:NVT_GHAPP_INDEX)) { [IO.File]::Delete($env:NVT_GHAPP_INDEX) }
+                Set-Responses @($script:NoTag, (New-ApiStep "git/commits/$script:HeadSha" -Value @{ sha = $script:HeadSha }),
+                    (New-ApiStep git/tags POST @{ sha = $script:NextSha } -App),
+                    (New-ApiStep git/refs POST -ExitCode 1 -ErrorText 'HTTP 403' -RawOutput '' -App), $case.Read)
+                $message = Get-Message { New-GhAppInternalTag -Tag v1.0.0-g.4 -CommitSha $script:HeadSha -Message 'milestone' -LogPath $script:TagLog }
+                $message | Should Be "HTTP 403 /repos/$script:RepositoryName/git/refs. Tag object $script:NextSha was created. refs/tags/v1.0.0-g.4 is $($case.State)."
+                Assert-NoToken $message
+            }
+        }
+        It 'accepts no other tag form and makes no call' {
+            foreach ($tag in @('v1.0.0', '1.0.0-g.4', 'core-v1.0.0-g.4', 'V1.0.0-g.4', 'v1.0.0-g.0', 'v01.0.0-g.4',
+                    'v1.0-g.4', 'v1.0.0-g.4 ', "v1.0.0-g.4`n", 'v1.0.0-rc.1')) {
+                Get-Message { New-GhAppInternalTag -Tag $tag -CommitSha $script:HeadSha -Message 'milestone' -LogPath $script:TagLog } |
+                    Should Be 'Tag must have the form v<x>.<y>.<z>-g.<n>.'
+            }
+            @(Get-Calls).Count | Should Be 0
+        }
+        It 'writes nothing to GitHub when the log cannot be written' {
+            Set-Responses @($script:NoTag, (New-ApiStep "git/commits/$script:HeadSha" -Value @{ sha = $script:HeadSha }))
+            Get-Message { New-GhAppInternalTag -Tag v1.0.0-g.4 -CommitSha $script:HeadSha -Message 'milestone' -LogPath $script:FixtureRoot } |
+                Should Be 'The tag log could not be written.'
+            @(Get-Calls).Count | Should Be 2
+            @(Get-HelperRecords).Count | Should Be 0
+        }
+    }
+
     Describe 'Label sync' {
         BeforeEach {
             Reset-Fixture; Import-Fixture; Mock Start-Sleep {}
