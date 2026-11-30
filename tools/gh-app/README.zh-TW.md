@@ -57,15 +57,45 @@ Owner 負責審查 helper、安裝於儲存庫之外，並限制 token 只能操
 
 ## 函式與範例
 
-`Push-GhAppBranch` 把本機 `LocalBase..HEAD` 的樹差異重建為一個遠端 commit。
+`Push-GhAppBranch` 以 App 身分，把 worktree 已提交的 `LocalBase..HEAD` 變更發布到遠端分支。
 它處理二進位檔案、Unicode 檔名、檔案模式、symlink、gitlink 和刪除。
-未提交的工作目錄變更不會進入 commit。
+未提交的工作目錄變更不會發布。
+
+`-Method` 選傳輸方式：
+
+- `Git`（預設）：用 App token 做一次 HTTPS `git push`。
+- `Api`：Git data API，每個改動檔案一個請求。保留作備用，大分支很慢。
+
+預設結果是一個 commit，tree 是 HEAD 的 tree，訊息取自 `-MessageFile`。
+`-KeepCommits`（只限 Git 方式，不給 `-MessageFile`）逐一複製 `LocalBase..HEAD` 的 commit，保留訊息與作者時間。
+用 `-KeepCommits` 時，每個檔案的每個中間狀態都會公開，所以要檢查整串 commit，不只看最後的 tree。
+串中有 merge commit 時要給 `-ExtraParent`，指明併入的 base commit。那個 commit 必須已在 GitHub 上，不會被複製。
+不複製的 parent，命令一律向 GitHub 查詢；GitHub 沒有就拒絕。
+
+`Git` 方式推出的 commit，作者與 committer 是 App，與 API commit 相同。本機 commit 不會原樣推出，本機的姓名與 email 不外流。
+這些 commit 沒有簽章，GitHub 不顯示「Verified」。需要簽章 commit 的地方用 `-Method Api`。
+
+`Git` 方式如何不讓 token 外流：
+
+- `git` 在暫存資料夾裡的空 bare repository 執行，借用 worktree 的物件，結束後刪除。
+- 不讀 system 與 global 的 Git 設定。worktree 的設定同樣不生效。
+- 呼叫端的環境變數只傳少數幾個：`PATH`、`PATHEXT`、Windows 系統與暫存資料夾變數、proxy 變數。所以呼叫端的 `GIT_*` 變數、shell 選項、TLS 金鑰記錄設定都不生效。
+- 行程的 home 資料夾是那個空的暫存資料夾，netrc 檔裡的登入不會取代 App。
+- 一次性的 credential helper 從該行程的環境變數讀 token。token 不在指令列、URL、檔案或設定裡。
+- helper 只回答 `https://github.com` 的詢問。git 向它要 proxy 密碼時拿不到答案。需要密碼的 proxy，密碼要寫在 `HTTPS_PROXY` 裡。
+- 不執行任何 hook，不跟隨 redirect。
+- 不用任何 force 選項，GitHub 只接受新分支或 fast-forward。分支規則照舊生效。
+- 推送後經 API 讀分支並比對 SHA。
+- 錯誤訊息只顯示 ref 狀態行或 HTTP 狀態。
+
+由於不讀 system 的 Git 設定，只寫在那裡的 proxy 不會使用。`HTTPS_PROXY` 的 proxy 仍有效。
+
 HEAD 必須包含 `LocalBase`。否則從較舊 base 切出的分支，會把 base 之後新增的檔案全部刪掉。函式在任何 `gh` 呼叫前檢查這點，所以請先 rebase 到遠端 base。
 本機 base tree 必須等於遠端 parent tree。所有 SHA 必須是 40 個小寫十六進位字元。
-更新 ref 前，產生的 tree 必須等於本機 HEAD tree。既有 ref 只允許非強制前進。
-只有 HTTP 404 允許建立缺少的 ref。`-ExtraParent` 加入第二個 parent。
+更新 ref 前，新 commit 的 tree 必須等於本機 HEAD tree。
+`Api` 方式下，既有 ref 只允許非強制前進，只有 HTTP 404 允許建立缺少的 ref。`-ExtraParent` 加入第二個 parent。
 
-推送 workflow 檔案：GitHub 要求 `workflows` 權限，才能建立改動 `.github/workflows/` 底下檔案的 tree。
+推送 workflow 檔案：兩種方式下，GitHub 都要求 `workflows` 權限，才能發布 `.github/workflows/` 底下檔案的改動。
 模組預設不要求這個權限，其他推送完全不變。
 加上 `-IncludeWorkflowsWrite` 與 `-WorkflowsLogPath <檔案>`，才為單次推送要求它。
 
@@ -91,7 +121,7 @@ Push-GhAppBranch -Worktree . -LocalBase '<LOCAL_BASE_SHA>' `
 函式只讀一次 `HEAD`。檢查、diff 與發布的 commit 都用這一個 commit，即使 `HEAD` 在中途移動也一樣。
 函式從 ledger（`-LedgerPath`，預設值與其他函式相同）讀審核請求。
 符合例外時，函式在推送前往 push log 附加一行：`<時間> push after owner review kind=base-merge|rebase pr=#N branch=B parents=...`。檔案是 `-PushLogPath`，預設為 ledger 旁的 `push-after-review.log`。回傳物件的 `OwnerReviewPush` 帶有種類。
-其他在 owner review 之後的推送一律以 `#N has an owner review; push refused. Open a follow-up PR instead.` 拒絕，包括內容有改、ledger 沒有該 PR 的登記，以及任何無法證明內容的情況。
+其他在 owner review 之後的推送一律以 `#N has an owner review; push refused. Open a follow-up PR instead.` 拒絕，包括內容有改、用 `-KeepCommits` 推超過一個 commit、ledger 沒有該 PR 的登記，以及任何無法證明內容的情況。
 
 ```powershell
 Push-GhAppBranch -Worktree . -LocalBase '<LOCAL_BASE_SHA>' `
