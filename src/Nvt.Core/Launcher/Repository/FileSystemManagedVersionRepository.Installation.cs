@@ -21,6 +21,7 @@ public sealed partial class FileSystemManagedVersionRepository
             WindowsStableCustodyIssue acquired = WindowsStableRelativeWriteRoot.TryAcquire(managedRoot, out ownedRoot);
             if (acquired != WindowsStableCustodyIssue.None || ownedRoot is null)
             {
+                Observe("AcquireManagedRoot", acquired);
                 return Failure(ManagedVersionInstallIssue.PromotionFailed);
             }
             return await MaterializeVerifiedPayloadWithinHeldRootAsync(ownedRoot, sourceRoot, package,
@@ -74,6 +75,7 @@ public sealed partial class FileSystemManagedVersionRepository
                     policy.IsSafeRelativePayloadPath, operations.AfterPackageDirectoryCreated, out ownedTree);
                 if (created != WindowsStableCustodyIssue.None || ownedTree is null)
                 {
+                    Observe("CreateVersionTree", created);
                     ManagedVersionInstallIssue issue = created == WindowsStableCustodyIssue.InvalidPath
                         ? ManagedVersionInstallIssue.UnsafeArchive : ManagedVersionInstallIssue.PromotionFailed;
                     return ownedTree is null ? Failure(issue) : FailureAfterCleanup(ownedTree, issue);
@@ -108,8 +110,14 @@ public sealed partial class FileSystemManagedVersionRepository
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
         {
-            return Failure(MapInstallException(exception));
+            return FailureAfterException(exception);
         }
+    }
+
+    private ManagedVersionInstallResult FailureAfterException(Exception exception)
+    {
+        Observe(exception.GetType().Name, exception);
+        return Failure(MapInstallException(exception));
     }
 
     private static bool TryResolvePackagePath(string sourceRoot, UpdateCatalogVersionSnapshot package,
@@ -150,11 +158,13 @@ public sealed partial class FileSystemManagedVersionRepository
         WindowsStableCustodyIssue prepared = ownedTree.PrepareForPromotion(operations.BeforePackagePromotion);
         if (prepared != WindowsStableCustodyIssue.None)
         {
+            Observe("PrepareForPromotion", prepared);
             return FailureAfterCleanup(ownedTree, ManagedVersionInstallIssue.InvalidPayload);
         }
         WindowsStableCustodyIssue promoted = ownedTree.Promote();
         if (promoted != WindowsStableCustodyIssue.None)
         {
+            Observe("Promote", promoted);
             return FailureAfterCleanup(ownedTree, promoted == WindowsStableCustodyIssue.Changed
                 ? ManagedVersionInstallIssue.IdentityConflict : ManagedVersionInstallIssue.PromotionFailed);
         }
@@ -162,6 +172,7 @@ public sealed partial class FileSystemManagedVersionRepository
         WindowsStableCustodyResult captured = ownedTree.CapturePromotedImmutableTree(target, cancellationToken);
         if (!captured.IsAcquired)
         {
+            Observe("CapturePromotedTree", captured.Issue);
             return FailureAfterRollback(ownedTree, ManagedVersionInstallIssue.IdentityConflict);
         }
         ManagedVersionInstallResult verified;
@@ -192,6 +203,7 @@ public sealed partial class FileSystemManagedVersionRepository
                 TreeLimits, cancellationToken);
             if (!acquired.IsAcquired)
             {
+                Observe("AcquireInstalledTree", acquired.Issue);
                 return Failure(ManagedVersionInstallIssue.IdentityConflict);
             }
             acquiredCustody = acquired.Custody!;
@@ -201,13 +213,17 @@ public sealed partial class FileSystemManagedVersionRepository
         {
             if (await ReadAdmissionAsync(target, cancellationToken).ConfigureAwait(false) != admission)
             {
+                Observe("ReadAdmission", "differs");
                 return Failure(ManagedVersionInstallIssue.IdentityConflict);
             }
             var damage = await proof.VerifyAsync(target, admission, cancellationToken,
                 StageProgress(ManagedFirstInstallationProgressStage.VerifyingInstallation)).ConfigureAwait(false);
-            return damage is null && heldCustody.RevalidateClosedTree()
-                ? new(admission, ManagedVersionInstallIssue.None, wasAlreadyInstalled)
-                : Failure(ManagedVersionInstallIssue.IdentityConflict);
+            if (damage is null && heldCustody.RevalidateClosedTree())
+            {
+                return new(admission, ManagedVersionInstallIssue.None, wasAlreadyInstalled);
+            }
+            Observe("VerifyInstalledPayload", (object?)damage ?? "tree changed");
+            return Failure(ManagedVersionInstallIssue.IdentityConflict);
         }
         finally
         {
@@ -224,6 +240,8 @@ public sealed partial class FileSystemManagedVersionRepository
             ? issue : ManagedVersionInstallIssue.CleanupIncomplete);
 
     private static ManagedVersionInstallResult Failure(ManagedVersionInstallIssue issue) => new(null, issue, false);
+
+    private void Observe(string step, object detail) => operations.InstallFailed?.Invoke(step, detail);
 
     // Each held-root operation creates its own stage counters, so a percentage never carries over between calls.
     private ManagedPackageVerifier ProgressVerifier() => verifier.WithProgress(

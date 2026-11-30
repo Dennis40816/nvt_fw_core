@@ -22,7 +22,11 @@ public sealed class RepositoryCrashTests
     public async Task HardStopAfterVerifiedStagingOrPromotionPreservesObservedPrefix(bool afterPromotion)
     {
         RepositoryFixture.RequireWindows();
-        using var fixture = new RepositoryFixture();
+        var failedSteps = new List<string>();
+        using var fixture = new RepositoryFixture(operations: new RepositoryOperations
+        {
+            InstallFailed = (step, detail) => failedSteps.Add(DescribeFailedStep(step, detail)),
+        });
         string marker = fixture.PathFor("installation-gate.txt");
         var start = new ProcessStartInfo("pwsh")
         {
@@ -67,7 +71,8 @@ public sealed class RepositoryCrashTests
             await Task.WhenAll(stdout, stderr);
             await AssertInventoryAfterHardStopAsync(fixture, observed, afterPromotion);
             var restarted = await fixture.InstallAsync();
-            Assert.True(restarted.IsSuccess, restarted.IsSuccess ? string.Empty : DescribeRestartFailure(fixture, process, restarted.Issue.ToString()));
+            Assert.True(restarted.IsSuccess, restarted.IsSuccess ? string.Empty
+                : DescribeRestartFailure(fixture, process, restarted.Issue + " at " + string.Join(", ", failedSteps)));
             Assert.Equal(afterPromotion, restarted.WasAlreadyInstalled);
         }
         finally
@@ -80,8 +85,15 @@ public sealed class RepositoryCrashTests
         }
     }
 
+    // An exception is reduced to its HResult and its source file names and lines. Its message can hold a machine path.
+    internal static string DescribeFailedStep(string step, object detail) => detail is Exception exception
+        ? $"{step}: 0x{exception.HResult:X8} at " + string.Join(" < ", new StackTrace(exception, fNeedFileInfo: true)
+            .GetFrames().Where(frame => frame.GetFileName() is not null)
+            .Select(frame => $"{Path.GetFileName(frame.GetFileName())}:{frame.GetFileLineNumber()}"))
+        : $"{step}: {detail}";
+
     /// <summary>
-    /// Names the evidence that a failed restart needs: the issue, whether the probe root has exited, and the names and
+    /// Names the evidence that a failed restart needs: the issue, the failing step, whether the probe root has exited, and the names and
     /// sizes of everything under the fixture root. Paths are relative, so the message holds no machine path.
     /// </summary>
     private static string DescribeRestartFailure(RepositoryFixture fixture, Process probe, string issue)
