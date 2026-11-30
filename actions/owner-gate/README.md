@@ -56,8 +56,8 @@ Add every check that must pass before a merge to the ruleset too: auto-merge wai
 name: owner-gate
 
 on:
-  pull_request_target:
-    types: [opened, synchronize, reopened, edited, labeled, unlabeled, closed]
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, edited, labeled, unlabeled, closed]
   pull_request_review:
     types: [submitted, edited, dismissed]
 
@@ -66,8 +66,8 @@ permissions: {}
 jobs:
   evaluate:
     name: owner-gate / evaluate
-    # A review event of a fork has a read-only token. The pull_request_target events cover forks.
-    if: github.event_name == 'pull_request_target' || github.event.pull_request.head.repo.full_name == github.repository
+    # A fork has a read-only token and cannot write the status.
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     # One writer at a time in the repository, so that an older run cannot write after a newer one.
     concurrency:
@@ -106,7 +106,8 @@ jobs:
 - Keep the one `concurrency` group for the whole repository. A run reads the current head and writes statuses of other pull requests, so a group per pull request or per commit is not enough.
 - Keep `queue: max`. Without it GitHub drops all but the newest waiting run, and that run is for one pull request only. GitHub holds up to 100 waiting runs and cancels the ones beyond that.
 - Keep the group on the job, not on the workflow. A skipped job takes no place in the queue.
-- Do not add a checkout step. The event runs with a write token.
+- Do not add a checkout step. The job has a write token.
+- Do not use `pull_request_target`. From 2026-12-02 GitHub blocks it by default in public repositories.
 
 ## Refresh mode
 
@@ -129,6 +130,11 @@ The output `refresh` is `true` when a registered pull request passes.
 ## Limits
 
 - The ruleset takes the status from GitHub Actions. Any workflow of the repository with `statuses: write` can therefore write it. Give that permission only to jobs that run no pull request code, check this before the ruleset requires the status, and treat every workflow change as an approval change.
+- A pull request runs its own version of the workflows. One that changes a workflow can therefore write the status for itself, before any approval. Only people and apps that may push workflow files can do this.
+- The gate runs for no pull request of a fork. Unless the same commit already has the status from another pull request, a ruleset that requires it blocks the fork's merge.
+- Merging a pull request of a fork re-evaluates nothing. A pull request that names it after `Merge after` stays `pending` until it is edited or its gate is rerun.
+- A pull request with conflicts starts no `pull_request` run of its own. Until another run writes a status, its head keeps the status it had and a new head has none. So a head that passed before the registration can still show `success`. While it does, `Enable-GhAppOwnerAutoMerge` does not turn auto-merge on, because it waits for the gate to hold the head.
+- A head commit whose message holds a skip instruction such as `[skip ci]` starts no `pull_request` run of its own. A new head with it has no status until another run writes one, for example after a review.
 - The gate holds auto-merge. It does not restrict someone who can already merge or change the ruleset.
 - Auto-merge stays on when the head moves, and a commit keeps its status. Push only new commits to a registered branch. Never move it to a commit that was already the head of a pull request.
 - Only pull requests of the same repository can be registered.
@@ -138,7 +144,7 @@ The output `refresh` is `true` when a registered pull request passes.
 - Public repositories only: the history check fetches the repository without credentials. A private repository stays `pending` once the head moves.
 - Only clean merges of the base keep an approval. After a rebase, register the pull request again.
 - At most 20 base merges on top of the registered head.
-- GitHub reads the workflow of a `pull_request_review` event from the pull request's merge commit. Review every change to the caller as an approval rule.
+- GitHub reads the caller from the pull request's merge commit for both events. Review every change to the caller as an approval rule.
 - Auto-merge does not update a branch that is behind its base, does not delete the branch and writes no local merge log.
 
 ## Tests
