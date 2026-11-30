@@ -184,7 +184,7 @@ public sealed class ConsoleCommandReentrancyTests
 
     [AvaloniaTheory]
     [InlineData(0, "message")]
-    [InlineData(1, "12:00:00.000 [Info] [app] message")]
+    [InlineData(1, "{time} [Info] [app] message")]
     [InlineData(2, "app")]
     public void CopyWithSearchDeliversExactlyOnceWithoutStateChange(int action, string expected)
     {
@@ -192,7 +192,7 @@ public sealed class ConsoleCommandReentrancyTests
         using var scene = new ConsoleInteractionScene(content: content);
         scene.Controller.SetSearchText("message");
         scene.Controller.RowCommands.Create((ConsoleRowAction)action, new(1)).Execute(null);
-        Assert.Equal(expected, Assert.Single(scene.Adapters.Copied));
+        Assert.Equal(ConsoleInteractionScene.WithLocalTime(expected), Assert.Single(scene.Adapters.Copied));
     }
 
     [AvaloniaFact]
@@ -202,7 +202,7 @@ public sealed class ConsoleCommandReentrancyTests
         using var scene = new ConsoleInteractionScene(content: content);
         scene.Controller.RequestViewState(scene.Controller.ViewState with { Selection = [1] });
         scene.Controller.CopySelectionCommand.Execute(null);
-        Assert.Equal("12:00:00.000 [Info] [app] message", Assert.Single(scene.Adapters.Copied));
+        Assert.Equal(ConsoleInteractionScene.WithLocalTime("{time} [Info] [app] message"), Assert.Single(scene.Adapters.Copied));
     }
 
     [AvaloniaFact]

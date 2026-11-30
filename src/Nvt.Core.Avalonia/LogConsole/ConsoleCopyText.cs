@@ -24,7 +24,8 @@ internal static class ConsoleCopyText
         {
             if (text.Length == MaximumCharacters) break;
             if (text.Length != 0) Append(text, "\n");
-            if (options.IncludeTime) Append(text, row.Timestamp.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture) + " ");
+            if (options.IncludeTime) Append(text, ConsoleTimeFormatter.Format(row.Timestamp, row.Timestamp,
+                ConsoleTimeMode.Absolute, string.Empty, CultureInfo.InvariantCulture, TimeZoneInfo.Local) + " ");
             if (options.IncludeLevel) Append(text, "[" + row.Level + "] ");
             Append(text, "[");
             Append(text, row.SourceId);

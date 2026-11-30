@@ -182,7 +182,7 @@ RowCount 是投影列數，多行訊息不增加事件數。
 
 遵循已核准 Console redesign 的「v3 更新」、「由 app 注入／SourceRegistry」、
 「增量連結解析」與「去重與篩選的投影」。沒有 UI、產品型別、resource lookup、
-thread culture 讀取、本地時區查詢或檔案系統存取。Store admission、ownership、rejection、
+thread culture 讀取或檔案系統存取。只有 copy 與 export 讀取系統的本地時區。Store admission、ownership、rejection、
 dedupe 與 scanner grammar 維持不變。
 
 ### 來源 registry
@@ -217,8 +217,9 @@ App 傳入已解析的 template 與明確 `CultureInfo`，projection 期間不�
 是唯一時間格式計算路徑。Placeholder 0 接收依 culture 以 `"0.0"` 格式化的秒數，例如 `2.3` 或 `2,3`。範本只在 Relative 模式格式化：格式錯誤的範本在該模式下由投影拋出 `FormatException`，Absolute 與 Hidden 模式則忽略。
 暫停仍以 `PausedAt` 為基準，後續 capture 或 presentation 變更不會推進相對時間。
 Hidden 維持空字串；absolute 維持 invariant `HH:mm:ss.fff`，以明確 `TimeZoneInfo` 轉換。
-App 可傳自己選擇的本地時區或 UTC；Core 不自行取得本地時區。
-Copy 與 stream export 維持 store 的 UTC occurrence timestamp，不受畫面選項影響。
+App 可傳自己選擇的本地時區或 UTC；projection 不自行取得本地時區。
+Copy 與 stream export 把每筆 occurrence timestamp 轉成系統本地時區（`TimeZoneInfo.Local`），不受畫面選項影響。
+要讓畫面一致的 App，把 `TimeZoneInfo.Local` 傳給 `AbsoluteTimeZone`。
 
 ### 首行 metadata
 
@@ -297,7 +298,7 @@ Entry 數、span 數與 target 字元都有獨立 retention limit。
 Stream 匯出以有界 chunks 讀寫，不建立完整匯出字串或 byte array。
 回傳字串的複製方法只為呼叫端要求的最後輸出配置記憶體。
 IncludeTime 與 IncludeLevel 預設開啟，彼此獨立。
-匯出時間使用 UTC clock time，不受畫面時間模式影響。
+匯出時間是系統本地時區的 clock time，不受畫面時間模式影響。
 來源與完整訊息一定保留，原始換行不變，列間以 LF 分隔。
 重複列保留 `×N`，不讀取截斷畫面或舊格式化字串。
 宿主提供的 copy-visible 與檔案匯出須 await `CaptureLatestAsync(cancellationToken)`，再投影該固定版本。

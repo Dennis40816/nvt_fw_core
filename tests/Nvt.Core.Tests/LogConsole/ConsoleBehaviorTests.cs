@@ -554,7 +554,9 @@ public sealed class ConsoleBehaviorTests
         using var snapshot = LogStoreTests.Capture(store);
         using var projection = ConsoleProjector.Project(snapshot, new ConsoleFilter { TimeMode = mode }, new ConsoleViewState());
         Assert.Equal(expected, Assert.Single(projection.Rows).TimeText);
-        Assert.Equal("04:05:06.789 [Info] [app] message", ConsoleExportFormatter.FormatVisible(projection));
+        var occurred = new DateTimeOffset(2026, 1, 2, 4, 5, 6, 789, TimeSpan.Zero);
+        Assert.Equal(TimePresentationTests.LocalClock(occurred) + " [Info] [app] message",
+            ConsoleExportFormatter.FormatVisible(projection));
     }
 
     private static object Gate(object owner, string name)
