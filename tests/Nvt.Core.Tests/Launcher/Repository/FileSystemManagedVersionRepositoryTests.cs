@@ -222,6 +222,46 @@ public sealed class FileSystemManagedVersionRepositoryTests
             installed.Admission, null, TestContext.Current.CancellationToken));
     }
 
+    /// <summary>A failed installation names its failing step, which the returned issue does not carry.</summary>
+    [Fact]
+    public async Task InstallNamesTheFailingStep()
+    {
+        RepositoryFixture.RequireWindows();
+        var steps = new List<string>();
+        using var fixture = new RepositoryFixture(operations: new RepositoryOperations
+        {
+            InstallFailed = (step, detail) => steps.Add(RepositoryCrashTests.DescribeFailedStep(step, detail)),
+        });
+
+        var result = await fixture.Repository.InstallAsync(fixture.PathFor("missing"), fixture.SourceRoot,
+            fixture.Package.Candidate, TestContext.Current.CancellationToken);
+
+        Assert.Equal(ManagedVersionInstallIssue.PromotionFailed, result.Issue);
+        Assert.StartsWith("AcquireManagedRoot: ", Assert.Single(steps), StringComparison.Ordinal);
+    }
+
+    /// <summary>An installation stopped by an exception names the source lines that raised it, without a machine path.</summary>
+    [Fact]
+    public async Task InstallNamesTheLinesOfAnException()
+    {
+        RepositoryFixture.RequireWindows();
+        var steps = new List<string>();
+        using var fixture = new RepositoryFixture(operations: new RepositoryOperations
+        {
+            InstallFailed = (step, detail) => steps.Add(RepositoryCrashTests.DescribeFailedStep(step, detail)),
+        });
+        string packagePath = Path.Combine(fixture.SourceRoot, fixture.Package.Candidate.PackagePath.Value!);
+        using var held = new FileStream(packagePath, FileMode.Open, FileAccess.Read, FileShare.None);
+
+        var result = await fixture.InstallAsync();
+
+        Assert.Equal(ManagedVersionInstallIssue.PromotionFailed, result.Issue);
+        string step = Assert.Single(steps);
+        Assert.StartsWith("IOException: 0x80070020 at ", step, StringComparison.Ordinal);
+        Assert.Contains("FileSystemManagedVersionRepository.cs:", step, StringComparison.Ordinal);
+        Assert.DoesNotContain(Path.DirectorySeparatorChar, step);
+    }
+
     /// <summary>A missing managed root remains absent rather than being bootstrapped by an update.</summary>
     [Fact]
     public async Task InstallRejectsMissingManagedRootWithoutCreatingResidue()
