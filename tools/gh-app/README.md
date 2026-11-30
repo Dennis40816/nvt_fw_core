@@ -73,17 +73,43 @@ This module does not install helpers or change credentials.
 
 ## Push-GhAppBranch
 
-This function recreates the local `LocalBase..HEAD` tree difference as one remote commit.
-It uses the Git data API for blobs, trees, commits, and refs.
-It reads committed Git objects, including binary files, executable modes, symlinks, gitlinks, and deletions.
-It leaves uncommitted changes out of the commit.
+This function publishes the committed `LocalBase..HEAD` change of a worktree on a remote branch, as the App.
+It leaves uncommitted changes out. It reads committed Git objects, including binary files, executable modes, symlinks, gitlinks, and deletions.
+
+`-Method` chooses the transport:
+
+- `Git` (default): one `git push` over HTTPS with the App token.
+- `Api`: the Git data API, one request per changed file. Keep it as the fallback. It is slow for a large branch.
+
+By default the result is one commit with the HEAD tree and the message of `-MessageFile`.
+`-KeepCommits` (Git method only, without `-MessageFile`) copies each commit of `LocalBase..HEAD` with its message and author date.
+With `-KeepCommits`, every intermediate state of every file is published, so check the whole series first, not only the final tree.
+A merge commit in the series needs `-ExtraParent`, which names the merged base commit. That commit must already be on GitHub and is not copied.
+The command asks GitHub for each parent that it does not copy, and refuses a parent that GitHub does not have.
+
+Commits pushed by the `Git` method have the App as author and committer, as API commits have. Local commits are never pushed as they are, so a local name and address stay local.
+They are not signed: GitHub shows no "Verified" mark on them. Use `-Method Api` where a signed commit is required.
+
+How the `Git` method keeps the token inside:
+
+- `git` runs in an empty bare repository in the temporary folder. It borrows the objects of the worktree and is deleted afterwards.
+- It reads no system or global Git setting. No setting of the worktree applies either.
+- It gets few environment variables of the caller: `PATH`, `PATHEXT`, the Windows system and temporary folder variables, and the proxy variables. So no `GIT_*` variable, shell option or TLS key log setting of the caller applies.
+- Its home folder is the empty temporary one, so no login from a netrc file replaces the App.
+- The helper answers only a question for `https://github.com`. git also asks it for a proxy password, and gets no answer. A proxy that needs a password must carry it in `HTTPS_PROXY`.
+- A one-use credential helper reads the token from the environment of that process. The token is on no command line, in no URL, file or setting.
+- No hook runs, and no redirect is followed.
+- No force option is used, so GitHub accepts only a new branch or a fast-forward. Branch rules apply as before.
+- After the push the function reads the branch through the API and compares the SHA.
+- An error shows only the ref status line or the HTTP status.
+
+Without the system Git settings, a proxy set only there is not used. A proxy in `HTTPS_PROXY` still applies.
 
 HEAD must contain `LocalBase`. A branch cut from an older base would otherwise delete every file the base gained since. The function checks this before any `gh` call, so rebase onto the remote base first.
 The local base tree must equal the remote parent's tree.
 Every commit, blob, and tree SHA must contain exactly 40 lowercase hexadecimal characters.
-The created tree must match the local HEAD tree before any ref changes.
-An existing ref advances with `force=false`.
-Only an HTTP 404 permits creating a missing ref.
+The new commit must have the local HEAD tree before any ref changes.
+With the `Api` method an existing ref advances with `force=false`, and only an HTTP 404 permits creating a missing ref.
 
 An open PR blocks a push unless `-AllowOpenPr` is present.
 Any owner review blocks a push even with that switch, with two exceptions.
@@ -97,12 +123,12 @@ The pushed commit does not exist yet, so the function builds a local probe commi
 The function reads `HEAD` once. The guard, the diff and the published commit all use that one commit, even if `HEAD` moves meanwhile.
 The function reads the review request from the ledger (`-LedgerPath`, default as for the other functions).
 When an exception applies, the function appends one line to the push log before it pushes: `<time> push after owner review kind=base-merge|rebase pr=#N branch=B parents=...`. The log is `-PushLogPath`, default `push-after-review.log` beside the ledger. The result has the kind in `OwnerReviewPush`.
-Every other push after an owner review is refused with `#N has an owner review; push refused. Open a follow-up PR instead.` That includes a push whose content changed, a PR with no ledger entry, and any failure to prove the content.
+Every other push after an owner review is refused with `#N has an owner review; push refused. Open a follow-up PR instead.` That includes a push whose content changed, a `-KeepCommits` push of more than one commit, a PR with no ledger entry, and any failure to prove the content.
 `-ExtraParent` adds a second parent for a merge commit.
 
 ### Pushing a workflow file
 
-GitHub needs the `workflows` permission to create a tree that changes a file under `.github/workflows/`.
+GitHub needs the `workflows` permission to publish a change to a file under `.github/workflows/`, with either method.
 The module does not request it by default. Every other push is unchanged.
 Add `-IncludeWorkflowsWrite` and `-WorkflowsLogPath <FILE>` to ask for it for one push.
 

@@ -3,6 +3,11 @@
 Set-StrictMode -Version Latest
 $script:Configuration = $null
 $script:WriteTokenAttempts = 3
+# The tests point this at a local folder.
+$script:GitPushBase = 'https://github.com'
+# Answers git's credential question from the environment, so the token is on no command line and in no file. git asks
+# the same helper for the password of a proxy, so it answers only a question for https://github.com.
+$script:GitCredentialHelper = '!f() { test "$1" = get || return 0; p=; h=; while IFS== read -r k v && test -n "$k"; do case "$k" in protocol) p=$v;; host) h=$v;; esac; done; test "$p" = https && test "$h" = github.com || return 0; printf ''username=x-access-token\npassword=%s\n'' "$NVT_GHAPP_PUSH_TOKEN"; }; f'
 
 function Get-GhAppConfigPath {
     param([string]$Owner, [string]$Repo)
@@ -809,7 +814,7 @@ function Get-GhAppOwnerApproval {
 
 function Invoke-GhAppGit {
     param([string]$Worktree, [string[]]$Arguments, [switch]$Bytes, [switch]$OwnerCredentials,
-        [int[]]$AllowedExitCodes = @(0), [switch]$Result, [byte[]]$InputBytes)
+        [int[]]$AllowedExitCodes = @(0), [switch]$Result, [byte[]]$InputBytes, [hashtable]$Environment)
     $process = $null
     $buffer = [IO.MemoryStream]::new()
     try {
@@ -826,6 +831,12 @@ function Invoke-GhAppGit {
         }
         foreach ($name in @('GIT_DIR', 'GIT_WORK_TREE', 'GIT_COMMON_DIR', 'GIT_INDEX_FILE', 'GIT_OBJECT_DIRECTORY', 'GIT_ALTERNATE_OBJECT_DIRECTORIES')) {
             [void]$info.Environment.Remove($name)
+        }
+        # A $null value removes an inherited variable.
+        if ($Environment) {
+            foreach ($name in $Environment.Keys) {
+                if ($null -eq $Environment[$name]) { [void]$info.Environment.Remove($name) } else { $info.Environment[$name] = $Environment[$name] }
+            }
         }
         $process = [Diagnostics.Process]::Start($info)
         # Output is read before the input is written, so a large input cannot block on a full output pipe.
@@ -895,6 +906,176 @@ function Write-GhAppCommit {
     [pscustomobject]@{ Files = $changes.Count; Tree = $treeSha; Commit = $commitSha }
 }
 
+# A local commit carries a person's name and address. A pushed commit has the App as author and committer, as a commit
+# made through the API has.
+function Get-GhAppBotIdentity {
+    param([hashtable]$Context)
+    $path = "/users/$([Uri]::EscapeDataString($Context.botLogin))"
+    $result = Invoke-GhAppGh -Context $Context -Arguments @('api', $path, '--hostname', 'github.com', '--method', 'GET') -ApiPath $path -Read
+    try { $id = [long](ConvertFrom-Json -InputObject $result.Output -ErrorAction Stop).id }
+    catch { throw "HTTP unknown $path" }
+    if ($id -lt 1) { throw "HTTP unknown $path" }
+    @{ Name = $Context.botLogin; Email = "$id+$($Context.botLogin)@users.noreply.github.com" }
+}
+
+function New-GhAppPushCommit {
+    param([string]$Worktree, [hashtable]$Identity, [string]$Tree, [string[]]$Parents, [byte[]]$Message, [string]$AuthorDate)
+    $environment = @{
+        GIT_AUTHOR_NAME = $Identity.Name; GIT_AUTHOR_EMAIL = $Identity.Email
+        GIT_COMMITTER_NAME = $Identity.Name; GIT_COMMITTER_EMAIL = $Identity.Email
+        GIT_AUTHOR_DATE = $(if ($AuthorDate) { $AuthorDate } else { $null }); GIT_COMMITTER_DATE = $null
+    }
+    $arguments = @('-c', 'i18n.commitEncoding=utf-8', 'commit-tree', $Tree)
+    foreach ($parent in $Parents) { $arguments += @('-p', $parent) }
+    $arguments += @('-F', '-')
+    Assert-GhAppSha 'new commit' (Invoke-GhAppGit -Worktree $Worktree -Arguments $arguments -InputBytes $Message -Environment $environment).Trim()
+}
+
+# Copies LocalBase..HEAD commit by commit onto the remote parent. Trees, messages and author dates stay.
+function Copy-GhAppPushSeries {
+    param([hashtable]$Context, [hashtable]$Identity, [string]$Worktree, [string]$LocalBase, [string[]]$Parents, [string[]]$Commits)
+    $map = @{ $LocalBase = $Parents[0] }
+    # A parent that is not rewritten is published as it is, unless GitHub has it. The caller checked these.
+    $published = [Collections.Generic.HashSet[string]]::new([string[]]$Parents, [StringComparer]::Ordinal)
+    $extra = $(if ($Parents.Count -gt 1) { $Parents[1] } else { $null })
+    $extraUsed = $false
+    $last = $null
+    foreach ($commit in $Commits) {
+        $raw = Invoke-GhAppGit -Worktree $Worktree -Arguments @('cat-file', 'commit', $commit) -Bytes
+        # Latin-1 keeps one character for each byte, so the message starts at the same offset in both.
+        $text = [Text.Encoding]::Latin1.GetString($raw)
+        $split = $text.IndexOf("`n`n", [StringComparison]::Ordinal)
+        $header = $(if ($split -ge 0) { $text.Substring(0, $split) } else { $text })
+        if ($header -cmatch '(?m)^encoding ') { throw "Commit $commit is not encoded in UTF-8." }
+        $tree = Assert-GhAppSha 'commit tree' ([regex]::Match($header, '(?m)^tree ([0-9a-f]{40})$').Groups[1].Value)
+        $date = [regex]::Match($header, '(?m)^author .*> ([0-9]+ [+-][0-9]{4})$').Groups[1].Value
+        $parentMatches = [regex]::Matches($header, '(?m)^parent ([0-9a-f]{40})$')
+        # Without ExtraParent, the commits of a merged branch would be copied and published a second time.
+        if ($parentMatches.Count -gt 1 -and -not $extra) { throw "Commit $commit is a merge. Pass the merged base commit as ExtraParent." }
+        $newParents = @(foreach ($match in $parentMatches) {
+            $parent = $match.Groups[1].Value
+            if ($map.ContainsKey($parent)) { $map[$parent]; continue }
+            # Any other parent must already be on GitHub as part of the merged base commit. It is never rewritten.
+            $merged = $false
+            if ($extra) {
+                $merged = (Invoke-GhAppGit -Worktree $Worktree -Arguments @('merge-base', '--is-ancestor', $parent, $extra) -AllowedExitCodes @(0, 1) -Result).ExitCode -eq 0
+            }
+            if (-not $merged) { throw "Commit $commit has a parent outside LocalBase..HEAD. Pass the merged base commit as ExtraParent." }
+            # The local history can be changed, for example by a graft file, so only GitHub says that a commit is there.
+            if (-not $published.Contains($parent)) {
+                $found = Invoke-GhAppApi $Context GET "git/commits/$(Assert-GhAppSha 'commit parent' $parent)" -AllowNotFound
+                if ($null -eq $found) { throw "Commit $commit has the parent $parent, which GitHub does not have." }
+                [void]$published.Add($parent)
+            }
+            $extraUsed = $true
+            $parent
+        })
+        $message = [byte[]]::new($(if ($split -ge 0) { $raw.Length - $split - 2 } else { 0 }))
+        if ($message.Length -gt 0) { [Array]::Copy($raw, $split + 2, $message, 0, $message.Length) }
+        $last = New-GhAppPushCommit $Worktree $Identity $tree $newParents $message $(if ($date) { "@$date" })
+        $map[$commit] = $last
+    }
+    if ($extra -and -not $extraUsed) { throw 'ExtraParent is not merged by any pushed commit.' }
+    $last
+}
+
+# git push with the App token. git runs in an empty bare repository of its own that borrows the objects of the worktree,
+# and reads no system or global setting. So no setting can send the token to another host, store it, or start a program
+# that sees it. The token is only in the environment of that git process, where a one-use credential helper reads it.
+# That process gets only the variables below from the caller. Others can change what sh, git or curl do with the token,
+# for example SHELLOPTS=xtrace with PS4, an exported shell function, or SSLKEYLOGFILE.
+$script:GitPushVariables = @('PATH', 'PATHEXT', 'SystemRoot', 'SystemDrive', 'windir', 'ComSpec', 'TEMP', 'TMP', 'TMPDIR',
+    'HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'NO_PROXY')
+
+function Send-GhAppGitPush {
+    param([hashtable]$Context, [string]$Worktree, [string]$Commit, [string]$Branch)
+    $executable = (Get-Command git -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+    if (Test-GhAppRepositoryPath $executable) { throw 'git inside a repository.' }
+    $objects = Join-Path (Invoke-GhAppGit $Worktree @('rev-parse', '--path-format=absolute', '--git-common-dir')).Trim() 'objects'
+    $temporary = Join-Path ([IO.Path]::GetTempPath()) "nvt-gh-app-push-$([Guid]::NewGuid().ToString('N'))"
+    if (Test-GhAppRepositoryPath $temporary) { throw 'The temporary folder must be outside every repository.' }
+    $token = $null
+    $isolated = {
+        param([string[]]$Arguments)
+        $info = New-GhAppProcessInfo $executable $Arguments
+        foreach ($name in @($info.Environment.Keys)) { if ($name -notin $script:GitPushVariables) { [void]$info.Environment.Remove($name) } }
+        # The home folder is the temporary one: curl would otherwise take a login for the host from a netrc file.
+        $info.Environment['HOME'] = $temporary
+        $info.WorkingDirectory = [IO.Path]::GetTempPath()
+        $info.Environment['GIT_CONFIG_NOSYSTEM'] = '1'
+        $info.Environment['GIT_CONFIG_GLOBAL'] = $(if ($IsWindows) { 'NUL' } else { '/dev/null' })
+        $info.Environment['GIT_TERMINAL_PROMPT'] = '0'
+        $info
+    }
+    $run = {
+        param([Diagnostics.ProcessStartInfo]$Info)
+        $process = [Diagnostics.Process]::Start($Info)
+        try {
+            [void]$Info.Environment.Remove('NVT_GHAPP_PUSH_TOKEN')
+            $process.StandardInput.Close()
+            $outputTask = $process.StandardOutput.ReadToEndAsync()
+            $errorTask = $process.StandardError.ReadToEndAsync()
+            $process.WaitForExit()
+            [pscustomobject]@{ ExitCode = $process.ExitCode; Output = $outputTask.GetAwaiter().GetResult(); ErrorText = $errorTask.GetAwaiter().GetResult() }
+        } finally { $process.Dispose() }
+    }
+    try {
+        $init = & $run (& $isolated @('init', '--bare', '--quiet', '--template=', $temporary))
+        if ($init.ExitCode -ne 0) { throw 'Local git command failed.' }
+        $null = [IO.Directory]::CreateDirectory((Join-Path $temporary 'objects/info'))
+        [IO.File]::WriteAllText((Join-Path $temporary 'objects/info/alternates'), $objects.Replace('\', '/') + "`n", [Text.UTF8Encoding]::new($false))
+        $arguments = @('--git-dir', $temporary, '-c', 'credential.helper=', '-c', "credential.helper=$script:GitCredentialHelper",
+            '-c', 'core.askPass=', '-c', "core.hooksPath=$(Join-Path $temporary 'no-hooks')", '-c', 'http.followRedirects=false')
+        if ($IsWindows) { $arguments += @('-c', 'http.sslBackend=schannel') }
+        # No force option and no + in the refspec: GitHub refuses anything but a fast-forward or a new branch.
+        $arguments += @('push', '--porcelain', '--no-verify', "$script:GitPushBase/$($Context.owner)/$($Context.repo).git", "${Commit}:refs/heads/$Branch")
+        $token = Get-GhAppWriteToken $Context 'git/refs'
+        $info = & $isolated $arguments
+        $info.Environment['NVT_GHAPP_PUSH_TOKEN'] = $token
+        $push = & $run $info
+        if ($push.ExitCode -ne 0) {
+            # Only the ref status line and the HTTP status are shown. Other output of git or the server is not.
+            $reason = [regex]::Match($push.Output, '(?m)^!\t[^\t]*\t([^\r\n]*)').Groups[1].Value
+            if (-not $reason) {
+                $status = [regex]::Match($push.ErrorText, 'returned error: ([0-9]{3})').Groups[1].Value
+                if ($status) { $reason = "HTTP $status" }
+            }
+            if ($token) { $reason = $reason.Replace($token, '[redacted]') }
+            throw "git push failed (exit $($push.ExitCode))$(if ($reason) { ": $reason" })"
+        }
+    }
+    finally {
+        $token = $null
+        if ([IO.Directory]::Exists($temporary)) { Remove-Item -LiteralPath $temporary -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+}
+
+# Publishes by git push. Without Commits it makes one commit with the HEAD tree and Message, as the API path does.
+function Publish-GhAppByGit {
+    param([hashtable]$Context, [string]$Worktree, [string]$LocalBase, [string[]]$Parents, [string]$Message,
+        [string[]]$Commits, [string]$Candidate, [string]$Branch)
+    $tree = Assert-GhAppSha 'local tree' (Invoke-GhAppGit $Worktree @('rev-parse', '--verify', "$Candidate^{tree}")).Trim()
+    $localBaseTree = Assert-GhAppSha 'local base tree' (Invoke-GhAppGit $Worktree @('rev-parse', '--verify', "$LocalBase^{tree}")).Trim()
+    # Every parent must be on GitHub already. Otherwise the push would publish it with its local author.
+    $remote = @(foreach ($parent in $Parents) { Invoke-GhAppApi $Context GET "git/commits/$parent" })
+    $baseTree = Assert-GhAppSha 'remote base tree' $remote[0].tree.sha
+    if ($baseTree -cne $localBaseTree) { throw "base tree mismatch: remote $baseTree local $localBaseTree" }
+    $missing = @($Parents | Where-Object {
+        (Invoke-GhAppGit -Worktree $Worktree -Arguments @('cat-file', '-e', "$_^{commit}") -AllowedExitCodes @(0, 1, 128) -Result).ExitCode -ne 0
+    })
+    if ($missing.Count -gt 0) { Sync-GhAppReviewCommits $Context $Worktree $missing }
+    $identity = Get-GhAppBotIdentity $Context
+    $commit = $(if ($Commits) { Copy-GhAppPushSeries $Context $identity $Worktree $LocalBase $Parents $Commits }
+        else { New-GhAppPushCommit $Worktree $identity $tree $Parents ([Text.Encoding]::UTF8.GetBytes($Message)) })
+    $pushedTree = (Invoke-GhAppGit $Worktree @('rev-parse', '--verify', "$commit^{tree}")).Trim()
+    if ($pushedTree -cne $tree) { throw "tree mismatch: pushed $pushedTree local $tree" }
+    Send-GhAppGitPush $Context $Worktree $commit $Branch
+    $ref = Invoke-GhAppApi $Context GET "git/ref/heads/$([Uri]::EscapeDataString($Branch))"
+    if ([string]$ref.object.sha -cne $commit) { throw "The push reported success, but refs/heads/$Branch is not $commit." }
+    $files = @((Invoke-GhAppGit $Worktree @('diff', '--name-only', '-z', '--no-renames', $LocalBase, $Candidate, '--')).Split([char]0) | Where-Object { $_ })
+    [pscustomobject]@{ Files = $files.Count; Tree = $tree; Commit = $commit }
+}
+
 # An owner review closes the branch to pushes. Two pushes keep the content that the owner saw, so they stay allowed:
 #   base-merge  the pushed commit is the old head plus one clean merge of the base branch. This is the rule of
 #               Assert-GhAppReviewHistory: the old head is the review request head (or a clean chain from it), the second
@@ -942,15 +1123,22 @@ function Push-GhAppBranch {
     [CmdletBinding()]
     param([Parameter(Mandatory)][string]$Worktree, [Parameter(Mandatory)][string]$LocalBase,
         [Parameter(Mandatory)][string]$RemoteParent, [Parameter(Mandatory)][string]$Branch,
-        [Parameter(Mandatory)][string]$MessageFile, [string]$ExtraParent, [switch]$AllowOpenPr,
+        [string]$MessageFile, [string]$ExtraParent, [switch]$AllowOpenPr,
         [switch]$IncludeWorkflowsWrite, [string]$WorkflowsLogPath, [string]$LedgerPath, [string]$PushLogPath,
-        [Alias('Repo')][string]$Repository)
+        [Alias('Repo')][string]$Repository, [ValidateSet('Git', 'Api')][string]$Method = 'Git', [switch]$KeepCommits)
     $context = Get-GhAppContext $Repository
     $parents = @(Assert-GhAppSha 'RemoteParent' $RemoteParent)
     $LocalBase = Assert-GhAppSha 'LocalBase' $LocalBase
     if ($ExtraParent) { $parents += Assert-GhAppSha 'ExtraParent' $ExtraParent }
     Assert-GhAppBranch $Branch
-    $message = Read-GhAppBody $MessageFile
+    if ($KeepCommits) {
+        if ($Method -eq 'Api') { throw 'KeepCommits needs the Git method.' }
+        if ($MessageFile) { throw 'KeepCommits uses the local commit messages. Do not pass MessageFile.' }
+        $message = $null
+    } else {
+        if (-not $MessageFile) { throw 'MessageFile is required without KeepCommits.' }
+        $message = Read-GhAppBody $MessageFile
+    }
     # HEAD is read once. The guard, the diff and the published commit all use this commit, even if HEAD moves meanwhile.
     $candidate = Assert-GhAppSha 'HEAD' (Invoke-GhAppGit $Worktree @('rev-parse', '--verify', 'HEAD^{commit}')).Trim()
     # The diff from LocalBase to the candidate becomes the remote commit. A LocalBase that the candidate does not contain would turn
@@ -971,6 +1159,13 @@ function Push-GhAppBranch {
         $context = $context.Clone()
         $context.includeWorkflowsWrite = $true
     }
+    $series = @()
+    if ($KeepCommits) {
+        $range = @('rev-list', '--reverse', '--topo-order', $candidate, "^$LocalBase")
+        if ($ExtraParent) { $range += "^$ExtraParent" }
+        $series = @((Invoke-GhAppGit $Worktree $range).Split("`n") | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+        if ($series.Count -eq 0) { throw 'KeepCommits found no commit to push.' }
+    }
     $headFilter = [Uri]::EscapeDataString("$($context.owner):$Branch")
     $open = @(Get-GhAppItems $context "pulls?state=open&head=$headFilter")
     $reviewedKind = $null
@@ -986,6 +1181,8 @@ function Push-GhAppBranch {
                 if ($PushLogPath) { $reviewedLog = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($PushLogPath) }
                 else { $reviewedLog = Join-Path (Split-Path $ledger) 'push-after-review.log' }
             } catch { $kind = $null }
+            # The proof compares one new commit, so a longer series is not covered by it.
+            if ($KeepCommits -and $series.Count -ne 1) { $kind = $null }
             if ($null -eq $kind) { throw "#$($pr.number) has an owner review; push refused. Open a follow-up PR instead." }
             $reviewedKind = $kind
         }
@@ -996,14 +1193,18 @@ function Push-GhAppBranch {
             catch { throw 'The push log could not be written.' }
         }
     }
-    $result = Write-GhAppCommit $context $Worktree $LocalBase $parents $message $candidate
-    $encodedBranch = [Uri]::EscapeDataString($Branch)
-    $ref = Invoke-GhAppApi $context GET "git/ref/heads/$encodedBranch" -AllowNotFound
-    if ($null -ne $ref) {
-        $null = Assert-GhAppSha 'remote branch head' $ref.object.sha
-        $null = Invoke-GhAppApi $context PATCH "git/refs/heads/$encodedBranch" @{ sha = $result.Commit; force = $false } -AsApp
+    if ($Method -eq 'Git') {
+        $result = Publish-GhAppByGit $context $Worktree $LocalBase $parents $message $series $candidate $Branch
     } else {
-        $null = Invoke-GhAppApi $context POST 'git/refs' @{ ref = "refs/heads/$Branch"; sha = $result.Commit } -AsApp
+        $result = Write-GhAppCommit $context $Worktree $LocalBase $parents $message $candidate
+        $encodedBranch = [Uri]::EscapeDataString($Branch)
+        $ref = Invoke-GhAppApi $context GET "git/ref/heads/$encodedBranch" -AllowNotFound
+        if ($null -ne $ref) {
+            $null = Assert-GhAppSha 'remote branch head' $ref.object.sha
+            $null = Invoke-GhAppApi $context PATCH "git/refs/heads/$encodedBranch" @{ sha = $result.Commit; force = $false } -AsApp
+        } else {
+            $null = Invoke-GhAppApi $context POST 'git/refs' @{ ref = "refs/heads/$Branch"; sha = $result.Commit } -AsApp
+        }
     }
     [pscustomobject]@{ Files = $result.Files; Tree = $result.Tree; Commit = $result.Commit; Branch = $Branch; OwnerReviewPush = $reviewedKind }
 }
