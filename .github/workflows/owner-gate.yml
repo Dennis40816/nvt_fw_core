@@ -1,0 +1,33 @@
+name: owner-gate
+
+# GitHub reads this file from the merge commit of the pull request. Review every change to it as an approval rule.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, edited, labeled, unlabeled, closed]
+  pull_request_review:
+    types: [submitted, edited, dismissed]
+
+permissions: {}
+
+jobs:
+  evaluate:
+    name: owner-gate / evaluate
+    # A fork has a read-only token and cannot write the status.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # One writer at a time in the repository, so that an older run cannot write after a newer one.
+    concurrency:
+      group: owner-gate
+      cancel-in-progress: false
+      queue: max
+    permissions:
+      contents: read
+      pull-requests: write
+      statuses: write
+    steps:
+      - name: Report the owner-gate status
+        uses: Dennis40816/nvt_fw_core/actions/owner-gate@8a545525c25c87892d21fdec5c54b16f3495f88f
+        with:
+          app-login: nfc-agent-dennis40816[bot]
+          owner-login: Dennis40816
