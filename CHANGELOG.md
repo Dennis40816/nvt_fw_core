@@ -12,6 +12,8 @@ Each `core-v*` release ships `Nvt.Core` and `Nvt.Core.Avalonia` with the same ve
 
 ## 0.9.11 - 2026-11-30
 
+Tag `core-v0.9.11` on commit `f5cb893215e20a770a468bac9c9968e3d48dd5ad` (#323).
+
 This release changes the time that the Log Console writes on copy and export. The C# API of the three packages has no change since 0.9.10.
 
 ### Changed
