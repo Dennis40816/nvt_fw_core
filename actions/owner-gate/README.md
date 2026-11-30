@@ -1,0 +1,148 @@
+# Owner gate
+
+This composite action writes the commit status `governance / owner-gate`.
+A branch ruleset requires that status. GitHub auto-merge then merges a pull request only after the owner approves it.
+
+The action never merges, pushes or checks out a pull request.
+
+## How a pull request merges
+
+1. `Request-GhAppOwnerReview` records the head in the local review ledger.
+2. `Enable-GhAppOwnerAutoMerge` ([gh-app](../../tools/gh-app/README.md)) turns off auto-merge left from an earlier registration, comments the registration, adds the label `owner-review`, waits for the gate to hold the head, and turns on auto-merge as the App.
+3. The owner approves the pull request on GitHub.
+4. The gate reports `success`. GitHub merges once every other required check passes.
+
+GitHub merges as the App that turned on auto-merge, so the push to the base branch starts its workflows.
+A merge made with `GITHUB_TOKEN` would not.
+
+## What the status says
+
+A pull request that the App never registered passes: it has no registration comment of the App, and the App never added the label `owner-review`.
+A label that someone else adds registers nothing.
+
+A registered pull request passes only when all of these hold. Otherwise the status stays `pending` and its description says why.
+
+- The pull request is open, not a draft, and still targets the registered base.
+- The latest approving, rejecting or dismissed review of the owner is an approval.
+- The approval is newer than the registration comment. Both times come from GitHub.
+- The head is the registered head, or only clean merges of the base were added on top of it.
+- The approved commit is one of those commits.
+- No review thread is unresolved. Where the base ruleset requires thread resolution, GitHub checks this and the gate does not.
+- Every pull request named after `Merge after` on a line of the description has merged.
+
+While it waits for the approval, the status reads `Waiting for owner approval (registration <comment ID>)`.
+
+The registration is the latest comment of the App that ends with:
+
+```text
+<!-- owner-gate head=<40-character SHA> base=<branch> -->
+```
+
+A registration stays registered. Removing the label or deleting the comment leaves the status `pending`,
+because GitHub keeps the event that records the App adding the label. Register again to continue.
+
+A status belongs to a commit, not to a pull request. When several open pull requests have the same head, the status passes only when each of them passes.
+After the waiting one closes, edit the other one or rerun its gate.
+
+When the owner approves and the pull request still cannot merge, the gate comments one line with the reason.
+
+## Add it to a repository
+
+The ruleset must take the status from GitHub Actions (integration ID `15368`).
+Add the caller to every protected base branch before the ruleset requires the status.
+Add every check that must pass before a merge to the ruleset too: auto-merge waits only for required checks.
+
+```yaml
+name: owner-gate
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, edited, labeled, unlabeled, closed]
+  pull_request_review:
+    types: [submitted, edited, dismissed]
+
+permissions: {}
+
+jobs:
+  evaluate:
+    name: owner-gate / evaluate
+    # A review event of a fork has a read-only token. The pull_request_target events cover forks.
+    if: github.event_name == 'pull_request_target' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    # One writer at a time in the repository, so that an older run cannot write after a newer one.
+    concurrency:
+      group: owner-gate
+      cancel-in-progress: false
+      queue: max
+    permissions:
+      contents: read
+      pull-requests: write
+      statuses: write
+    outputs:
+      refresh: ${{ steps.gate.outputs.refresh }}
+    steps:
+      - id: gate
+        uses: Dennis40816/nvt_fw_core/actions/owner-gate@<full commit SHA>
+        with:
+          app-login: <app name>[bot]
+
+  refresh:
+    name: owner-gate / refresh checks
+    needs: evaluate
+    if: needs.evaluate.outputs.refresh == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      pull-requests: read
+    steps:
+      - uses: Dennis40816/nvt_fw_core/actions/owner-gate@<full commit SHA>
+        with:
+          mode: refresh
+          app-login: <app name>[bot]
+          refresh-workflows: authority.yml,approval.yml
+```
+
+- Keep the job names different from `governance / owner-gate`. A job name is a check name.
+- Keep the one `concurrency` group for the whole repository. A run reads the current head and writes statuses of other pull requests, so a group per pull request or per commit is not enough.
+- Keep `queue: max`. Without it GitHub drops all but the newest waiting run, and that run is for one pull request only. GitHub holds up to 100 waiting runs and cancels the ones beyond that.
+- Keep the group on the job, not on the workflow. A skipped job takes no place in the queue.
+- Do not add a checkout step. The event runs with a write token.
+
+## Refresh mode
+
+Some approval checks fail on purpose before the approval, and GitHub keeps that failed run on the commit.
+Refresh mode reruns the failed jobs of a listed workflow only when a later run of the same workflow passed on the same commit.
+It never reruns a failure that nothing replaced. List approval workflows only, not tests.
+
+## Inputs and outputs
+
+| Input | Default | Meaning |
+| --- | --- | --- |
+| `mode` | `evaluate` | `evaluate` writes the status. `refresh` reruns replaced failures. |
+| `app-login` | required | Login of the App whose registration comments count. |
+| `owner-login` | repository owner | Login of the owner whose approval counts. Set it for an organization repository. |
+| `refresh-workflows` | empty | Workflow file names that `refresh` may rerun. |
+| `token` | `github.token` | Token of the job. |
+
+The output `refresh` is `true` when a registered pull request passes.
+
+## Limits
+
+- The ruleset takes the status from GitHub Actions. Any workflow of the repository with `statuses: write` can therefore write it. Give that permission only to jobs that run no pull request code, check this before the ruleset requires the status, and treat every workflow change as an approval change.
+- The gate holds auto-merge. It does not restrict someone who can already merge or change the ruleset.
+- Auto-merge stays on when the head moves, and a commit keeps its status. Push only new commits to a registered branch. Never move it to a commit that was already the head of a pull request.
+- Only pull requests of the same repository can be registered.
+- Register from one machine. The lock that keeps two registrations apart is a file next to the local ledger.
+- Where the base ruleset does not require thread resolution, resolving a thread starts no workflow. Approve again after resolving it.
+
+- Public repositories only: the history check fetches the repository without credentials. A private repository stays `pending` once the head moves.
+- Only clean merges of the base keep an approval. After a rebase, register the pull request again.
+- At most 20 base merges on top of the registered head.
+- GitHub reads the workflow of a `pull_request_review` event from the pull request's merge commit. Review every change to the caller as an approval rule.
+- Auto-merge does not update a branch that is behind its base, does not delete the branch and writes no local merge log.
+
+## Tests
+
+```shell
+python -B -m unittest discover -s tests/owner-gate
+```

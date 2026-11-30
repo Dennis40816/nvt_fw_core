@@ -273,6 +273,31 @@ Patch-id 是「head 與 base 的 merge base 到 head 的 diff」的 `git patch-i
 Request-GhAppOwnerReview -Number 7 -Worktree .
 ```
 
+## Enable-GhAppOwnerAutoMerge
+
+此函式替剛登記送審的 PR 開啟 auto-merge。owner 核准後，GitHub 會自動合併。
+核准之前由 [owner gate](../../actions/owner-gate/README.md) 擋住合併。
+同一個 head 要先呼叫 `Request-GhAppOwnerReview`。
+
+PR 必須保持開啟、不是草稿、來自同一個 repository、作者是 `botLogin`、head 與 base 和登記的相同。
+Base 的 ruleset 沒有要求來自 GitHub Actions（integration ID `15368`）的 `governance / owner-gate` 時，函式不做任何寫入，傳回 `Enabled = $false`。沒有這條規則，GitHub 不等 owner 核准就會合併。
+
+其他情況由 App 依序執行：
+
+1. 先關掉上次登記留下的 auto-merge，再留下登記留言。只有比這則留言新的 owner 核准才算數。
+2. 加上標籤 `owner-review`。上次登記留下的標籤會先移除，讓 gate 重新執行。
+3. 等 gate 連續兩次回報 `pending`，說明是 `Waiting for owner approval (registration <留言 ID>)`，留言 ID 要是第 1 步那一則。超過 `-TimeoutSeconds`（預設 300）就停止並報錯，auto-merge 保持關閉。
+4. 以 merge commit 開啟 auto-merge，綁定預期的 head。
+
+Repository 必須允許 auto-merge，App 也要有合併權限。
+傳回值有 `Number`、`Head`、`Enabled` 與 `Reason`。
+Auto-merge 不會更新落後的分支，不會刪除分支，也不寫 merge log。
+
+```powershell
+Request-GhAppOwnerReview -Number 7 -ExpectedHeadSha $head -Worktree .
+Enable-GhAppOwnerAutoMerge -Number 7 -ExpectedHeadSha $head
+```
+
 ## Set-GhAppPullRequestReady
 
 此函式一次完成「草稿轉 ready」與「登記 owner 審查請求」。
@@ -354,7 +379,7 @@ GitHub 可能把 review 的 `commit_id` 移到新 head，因此不能用該欄�
 - 紀錄用 `oldHead` 與 `requestedAt` 綁定到請求。與最新請求不符的紀錄會被忽略。
 - 同一份核准已被紀錄用在別的 head，又要 rebase 到另一個 head 時停止：`owner approval <id> was already reused for <head>; a new owner approval is required`。
 - Patch-id 不同時停止，訊息要求新的送審紀錄。合併後的 tree 與核准 commit 不同（例如只改空白）也一樣停止。
-- 同一個 PR 同一時間只能有一個合併呼叫。ledger 旁的鎖檔（`<ledger>.<owner>_<repo>_<number>.lock`）讓第二個呼叫以 `another merge of this pull request is running` 停止。
+- 同一個 PR 同一時間只能有一個合併呼叫或 `Enable-GhAppOwnerAutoMerge` 呼叫。ledger 旁的鎖檔（`<ledger>.<owner>_<repo>_<number>.lock`）讓第二個呼叫以 `another merge or registration of this pull request is running` 停止。
 
 合併日誌多一行 `#N owner approval <id> reused from <S> (tree-equal); merged head <H>`。
 

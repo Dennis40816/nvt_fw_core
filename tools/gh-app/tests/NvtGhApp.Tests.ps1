@@ -3213,7 +3213,7 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
             $lock = [IO.FileStream]::new("$script:LedgerFile.$($script:Owner)_$($script:RepoName)_7.lock", [IO.FileMode]::OpenOrCreate, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None)
             try {
                 Set-Responses @()
-                Get-Message { Invoke-ReviewMergeFixture } | Should Be '#7 stop: another merge of this pull request is running.'
+                Get-Message { Invoke-ReviewMergeFixture } | Should Be '#7 stop: another merge or registration of this pull request is running.'
                 @(Get-Calls).Count | Should Be 0
             } finally { $lock.Dispose() }
         }
@@ -3818,6 +3818,127 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
         It 'rejects a head that is not a full SHA before any call' {
             Get-Message { Merge-GhAppTierBPullRequest -Number 7 -ExpectedHeadSha 'abc123' -LogPath $script:LogFile } | Should Match 'ExpectedHeadSha'
             @(Get-Calls).Count | Should Be 0
+        }
+    }
+
+    Describe 'Owner gate auto-merge' {
+        function New-GateRulesStep {
+            param($Check = @{ context = 'governance / owner-gate'; integration_id = 15368 })
+            New-ApiStep 'rules/branches/main?per_page=100&page=1' -Value @(
+                @{ type = 'required_status_checks'; parameters = @{ required_status_checks = @($Check) } })
+        }
+        function New-GateStatusStep {
+            param([string]$State = 'pending', [string]$Description = 'Waiting for owner approval (registration 11)')
+            New-ApiStep "commits/$script:HeadSha/statuses?per_page=100" -Value @(
+                @{ context = 'governance / owner-gate'; state = $State; description = $Description })
+        }
+        function New-RegisterSteps {
+            param([object[]]$Labels = @(), [switch]$AutoMergeOn, [string]$DisableOutput = '{"data":{"disablePullRequestAutoMerge":{"pullRequest":{"number":7}}}}')
+            New-PrStep
+            New-GateRulesStep
+            New-ApiStep 'pulls/7' -Value @{ node_id = 'PR_node'; auto_merge = $(if ($AutoMergeOn) { @{ merge_method = 'merge' } }) }
+            if ($AutoMergeOn) { New-AutoMergeStep -Output $DisableOutput }
+            New-ApiStep 'issues/7/comments' POST -App -Value @{ id = 11 }
+            New-ApiStep 'issues/7/labels?per_page=100&page=1' -Value @($Labels)
+            if ($Labels.Count -gt 0) { New-ApiStep 'issues/7/labels/owner-review' DELETE -App -RawOutput '[]' }
+            New-ApiStep 'issues/7/labels' POST -App
+        }
+        function New-AutoMergeStep {
+            param([string]$Output = '{"data":{"enablePullRequestAutoMerge":{"pullRequest":{"autoMergeRequest":{"enabledAt":"2026-01-01T00:00:00Z"}}}}}')
+            @{ Arguments = @('api', 'graphql', '--hostname', 'github.com', '--method', 'POST', '--input', '-'); App = $true;
+                Output = $Output; Error = ''; ExitCode = 0 }
+        }
+        function Invoke-Enable { Enable-GhAppOwnerAutoMerge -Number 7 -ExpectedHeadSha $script:HeadSha -PollSeconds 0 }
+        BeforeEach { Reset-Fixture; Import-Fixture; Add-LedgerFixture }
+
+        It 'marks the registration, waits for the gate twice, then enables auto-merge as the App' {
+            Set-Responses (@(New-RegisterSteps) + @((New-GateStatusStep), (New-GateStatusStep),
+                (New-AutoMergeStep)))
+            $result = Invoke-Enable
+            $result.Enabled | Should Be $true
+            $calls = @(Get-Calls)
+            $calls.Count | Should Be 9
+            (ConvertFrom-Json $calls[3].Input).body.EndsWith("<!-- owner-gate head=$script:HeadSha base=main -->") | Should Be $true
+            (ConvertFrom-Json $calls[5].Input).labels -join ',' | Should Be 'owner-review'
+            $request = ConvertFrom-Json $calls[8].Input
+            $request.query | Should Match 'enablePullRequestAutoMerge'
+            $request.query | Should Match 'mergeMethod:MERGE'
+            $request.variables.head | Should Be $script:HeadSha
+            $request.variables.id | Should Be 'PR_node'
+        }
+        It 'removes an earlier label first so that adding it starts the gate' {
+            Set-Responses (@(New-RegisterSteps -Labels @(@{ name = 'owner-review' })) + @((New-GateStatusStep), (New-GateStatusStep),
+                (New-AutoMergeStep)))
+            (Invoke-Enable).Enabled | Should Be $true
+            @(Get-Calls).Count | Should Be 10
+        }
+        It 'writes nothing when the base does not require the gate from GitHub Actions' {
+            foreach ($check in @(@{ context = 'required-ci'; integration_id = 15368 }, @{ context = 'governance / owner-gate' },
+                    @{ context = 'governance / owner-gate'; integration_id = 1 })) {
+                Reset-Fixture; Import-Fixture; Add-LedgerFixture
+                Set-Responses @((New-PrStep), (New-GateRulesStep -Check $check))
+                $result = Invoke-Enable
+                $result.Enabled | Should Be $false
+                $result.Reason | Should Be 'main does not require governance / owner-gate'
+                @(Get-Calls | Where-Object AppToken).Count | Should Be 0
+            }
+        }
+        It 'refuses a second registration while one holds the pull request' {
+            Set-Responses @(New-RegisterSteps)
+            $lockPath = "$($script:LedgerFile).$($script:Owner)_$($script:RepoName)_7.lock"
+            $held = [IO.FileStream]::new($lockPath, [IO.FileMode]::OpenOrCreate, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None)
+            try { Get-Message { Invoke-Enable } | Should Be '#7 stop: another merge or registration of this pull request is running.' }
+            finally { $held.Dispose() }
+            @(Get-Calls).Count | Should Be 0
+        }
+        It 'needs the review request for this head first' {
+            Reset-Fixture; Import-Fixture; Add-LedgerFixture -Head $script:NextSha
+            Set-Responses @((New-PrStep))
+            Get-Message { Invoke-Enable } | Should Be '#7 stop: record the owner review request for this head and base first.'
+            @(Get-Calls).Count | Should Be 1
+        }
+        It 'refuses a draft, a foreign author or a moved head before any write' {
+            foreach ($pr in @((New-Pr -Draft), (New-Pr -Author 'someone'), (New-Pr -Head $script:NextSha))) {
+                Reset-Fixture; Import-Fixture; Add-LedgerFixture
+                Set-Responses @((New-PrStep -Pr $pr))
+                Get-Message { Invoke-Enable } | Should Match '^#7 '
+                @(Get-Calls).Count | Should Be 1
+            }
+        }
+        # A mock lasts for its whole block in Pester 3, so the fake clock has a block of its own.
+        Context 'with a clock that runs out' {
+            It 'leaves auto-merge off when the gate does not hold the head' {
+                $script:GateClock = [DateTimeOffset]::UtcNow
+                Mock Get-GhAppUtcNow { $script:GateClock = $script:GateClock.AddSeconds(100); $script:GateClock }
+                Set-Responses (@(New-RegisterSteps) + @((New-GateStatusStep -State success -Description 'Not registered for owner approval')))
+                Get-Message { Enable-GhAppOwnerAutoMerge -Number 7 -ExpectedHeadSha $script:HeadSha -PollSeconds 0 -TimeoutSeconds 150 } |
+                    Should Be "#7 stop: the gate did not report 'Waiting for owner approval (registration 11)'; auto-merge is not enabled."
+                @(Get-Calls).Count | Should Be 7
+            }
+        }
+        It 'ignores a waiting status of an earlier registration of the same head' {
+            Set-Responses (@(New-RegisterSteps) + @((New-GateStatusStep -Description 'Waiting for owner approval (registration 10)'), (New-GateStatusStep),
+                (New-GateStatusStep), (New-AutoMergeStep)))
+            (Invoke-Enable).Enabled | Should Be $true
+            @(Get-Calls).Count | Should Be 10
+        }
+        It 'turns auto-merge of an earlier registration off before it posts the new one' {
+            Set-Responses (@(New-RegisterSteps -AutoMergeOn) + @((New-GateStatusStep), (New-GateStatusStep), (New-AutoMergeStep)))
+            (Invoke-Enable).Enabled | Should Be $true
+            $calls = @(Get-Calls)
+            $calls.Count | Should Be 10
+            (ConvertFrom-Json $calls[3].Input).query | Should Match 'disablePullRequestAutoMerge'
+            (ConvertFrom-Json $calls[4].Input).body | Should Match 'owner-gate head='
+        }
+        It 'registers nothing when GitHub does not confirm that auto-merge went off' {
+            Set-Responses @(New-RegisterSteps -AutoMergeOn -DisableOutput '{"errors":[{"message":"refused"}]}')
+            Get-Message { Invoke-Enable } | Should Be '#7 stop: disablePullRequestAutoMerge was not confirmed.'
+            @(Get-Calls).Count | Should Be 4
+        }
+        It 'stops when GitHub does not confirm auto-merge' {
+            Set-Responses (@(New-RegisterSteps) + @((New-GateStatusStep), (New-GateStatusStep),
+                (New-AutoMergeStep -Output '{"errors":[{"message":"refused"}]}')))
+            Get-Message { Invoke-Enable } | Should Be '#7 stop: enablePullRequestAutoMerge was not confirmed.'
         }
     }
 }

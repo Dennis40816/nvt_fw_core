@@ -4,6 +4,11 @@
       "name": "needs-owner",
       "color": "B60205",
       "description": "Owner approval required. Overrides Approval tier: B."
+    },
+    {
+      "name": "owner-review",
+      "color": "0E8A16",
+      "description": "Registered for owner review. The owner-gate holds auto-merge until the owner approves."
     }
   ]
 }

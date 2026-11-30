@@ -320,6 +320,31 @@ Use the same optional `-LedgerPath` when recording requests and merging.
 Request-GhAppOwnerReview -Number 7 -Worktree .
 ```
 
+## Enable-GhAppOwnerAutoMerge
+
+This function turns on auto-merge for a pull request that was just registered for owner review. GitHub then merges it when the owner approves.
+The [owner gate](../../actions/owner-gate/README.md) holds the merge until then.
+Call `Request-GhAppOwnerReview` for the same head first.
+
+The PR must be open, not a draft, from this repository, authored by `botLogin`, on the expected head and on the registered base.
+The function writes nothing and returns `Enabled = $false` when the base ruleset does not require `governance / owner-gate` from GitHub Actions (integration ID `15368`). Without that rule GitHub would merge with no owner approval.
+
+Otherwise it does these steps as the App:
+
+1. It turns off auto-merge that an earlier registration left on, then posts the registration comment. Only an owner approval newer than this comment counts.
+2. It adds the label `owner-review`. A label from an earlier registration is removed first, so that the gate runs again.
+3. It waits until the gate reports `pending` twice with `Waiting for owner approval (registration <comment ID>)`, naming the comment of step 1. It stops with an error after `-TimeoutSeconds` (default 300), and auto-merge stays off.
+4. It turns on auto-merge with a merge commit, bound to the expected head.
+
+The repository must allow auto-merge, and the App must be able to merge.
+It returns `Number`, `Head`, `Enabled` and `Reason`.
+Auto-merge does not update a branch that is behind, delete the branch or write a merge log.
+
+```powershell
+Request-GhAppOwnerReview -Number 7 -ExpectedHeadSha $head -Worktree .
+Enable-GhAppOwnerAutoMerge -Number 7 -ExpectedHeadSha $head
+```
+
 ## Set-GhAppPullRequestReady
 
 This function marks a draft ready and registers the owner review request for its head in one call.
@@ -406,7 +431,7 @@ The record goes below the request it belongs to:
 - A record binds to the request by `oldHead` and `requestedAt`. A record that does not match the latest request is ignored.
 - A rebase to another head with an approval that a record already spent stops: `owner approval <id> was already reused for <head>; a new owner approval is required`.
 - A different patch-id stops with a message that asks for a new review request. So does a head whose merged tree differs from the approved commit's, for example a change of white space only.
-- One merge call per PR runs at a time. A lock file next to the ledger (`<ledger>.<owner>_<repo>_<number>.lock`) makes a second call stop with `another merge of this pull request is running`.
+- One merge or `Enable-GhAppOwnerAutoMerge` call per PR runs at a time. A lock file next to the ledger (`<ledger>.<owner>_<repo>_<number>.lock`) makes a second call stop with `another merge or registration of this pull request is running`.
 
 The merge log adds `#N owner approval <id> reused from <S> (tree-equal); merged head <H>`.
 

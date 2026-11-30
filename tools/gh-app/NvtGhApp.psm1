@@ -616,6 +616,111 @@ function Request-GhAppOwnerReview {
     $entry
 }
 
+# The owner gate (actions/owner-gate): the status that holds auto-merge back until the owner approves. The ruleset must
+# take it from GitHub Actions, so that no other token can report it.
+$script:OwnerGateContext = 'governance / owner-gate'
+$script:OwnerGateLabel = 'owner-review'
+$script:OwnerGateWaiting = 'Waiting for owner approval'
+$script:ActionsAppId = 15368
+
+function Test-GhAppOwnerGateRequired {
+    param([hashtable]$Context, [string]$Base)
+    foreach ($rule in @(Get-GhAppItems $Context "rules/branches/$([Uri]::EscapeDataString($Base))")) {
+        if ((Get-GhAppProperty $rule 'type') -cne 'required_status_checks') { continue }
+        foreach ($check in @($rule.parameters.required_status_checks)) {
+            if ($check.context -ceq $script:OwnerGateContext -and (Get-GhAppProperty $check 'integration_id') -eq $script:ActionsAppId) { return $true }
+        }
+    }
+    $false
+}
+
+function Get-GhAppOwnerGateStatus {
+    param([hashtable]$Context, [string]$Head)
+    # GitHub lists the statuses of a commit newest first.
+    @(Invoke-GhAppApi $Context GET "commits/$Head/statuses?per_page=100") |
+        Where-Object { $null -ne $_ -and $_.context -ceq $script:OwnerGateContext } | Select-Object -First 1
+}
+
+# One auto-merge mutation as the App. Anything but a confirmed answer is an error.
+function Invoke-GhAppAutoMergeMutation {
+    param([hashtable]$Context, [int]$Number, [string]$Name, [string]$Query, [hashtable]$Variables)
+    $payload = ConvertTo-Json @{ query = $Query; variables = $Variables } -Depth 10 -Compress
+    $result = Invoke-GhAppGh -Context $Context -AsApp -Arguments @('api', 'graphql', '--hostname', 'github.com', '--method', 'POST', '--input', '-') `
+        -ApiPath '/graphql' -InputText $payload
+    try { $data = ConvertFrom-Json -InputObject $result.Output -ErrorAction Stop } catch { throw "#$Number stop: $Name was not confirmed." }
+    if ($data.PSObject.Properties['errors'] -or $null -eq $data.data.$Name.pullRequest) { throw "#$Number stop: $Name was not confirmed." }
+    $data.data.$Name.pullRequest
+}
+
+# Turns on auto-merge for a pull request that the owner was just asked to review. GitHub then merges as the App, so the
+# push to the base branch starts its workflows. The required owner-gate status holds the merge until the owner approves.
+# Call Request-GhAppOwnerReview for the same head first.
+function Enable-GhAppOwnerAutoMerge {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][ValidateRange(1, 2147483647)][int]$Number,
+        [Parameter(Mandatory)][string]$ExpectedHeadSha, [string]$LedgerPath,
+        [ValidateRange(1, 3600)][int]$TimeoutSeconds = 300, [ValidateRange(0, 60)][int]$PollSeconds = 10,
+        [Alias('Repo')][string]$Repository)
+    $context = Get-GhAppContext $Repository
+    $head = Assert-GhAppSha 'ExpectedHeadSha' $ExpectedHeadSha
+    $LedgerPath = Get-GhAppLedgerPath $context $LedgerPath
+    # Two overlapping registrations could turn auto-merge on after the newer one was posted, so one runs at a time.
+    $lock = Enter-GhAppPullRequestLock $context $LedgerPath $Number
+    try { Register-GhAppOwnerAutoMerge $context $Number $head $LedgerPath $TimeoutSeconds $PollSeconds }
+    finally { $lock.Dispose() }
+}
+
+function Register-GhAppOwnerAutoMerge {
+    param([hashtable]$context, [int]$Number, [string]$head, [string]$LedgerPath, [int]$TimeoutSeconds, [int]$PollSeconds)
+    $pr = Get-GhAppPullRequest $context $Number
+    if ($pr.state -cne 'OPEN' -or $pr.isDraft -or -not (Test-GhAppBotAuthor $context $pr.author)) {
+        throw "#$Number must be an open, non-draft pull request authored by botLogin."
+    }
+    if ($pr.headRefOid -cne $head) { throw "#$Number head changed. Expected $head; found $($pr.headRefOid)." }
+    Assert-GhAppBranch $pr.baseRefName
+    $request = Get-GhAppReviewRequest $context $Number $LedgerPath
+    if ($request.Head -cne $head -or $request.Base -cne $pr.baseRefName) {
+        throw "#$Number stop: record the owner review request for this head and base first."
+    }
+    # Without the required status, GitHub would merge as soon as the other checks pass, with no owner approval.
+    if (-not (Test-GhAppOwnerGateRequired $context $pr.baseRefName)) {
+        return [pscustomobject]@{ Number = $Number; Head = $head; Enabled = $false; Reason = "$($pr.baseRefName) does not require $script:OwnerGateContext" }
+    }
+    $current = Invoke-GhAppApi $context GET "pulls/$Number"
+    $node = [string]$current.node_id
+    # Auto-merge of an earlier registration goes off first, so that nothing of that registration can merge while the
+    # new one starts.
+    if ($null -ne (Get-GhAppProperty $current 'auto_merge')) {
+        $off = 'mutation($id:ID!){disablePullRequestAutoMerge(input:{pullRequestId:$id}){pullRequest{number}}}'
+        $null = Invoke-GhAppAutoMergeMutation $context $Number 'disablePullRequestAutoMerge' $off @{ id = $node }
+    }
+    # The gate reads the registration from this comment and counts only an approval that is newer than it.
+    $body = "Registered for owner review. An approval of this head merges it once the required checks pass.`n`n<!-- owner-gate head=$head base=$($pr.baseRefName) -->"
+    $comment = Invoke-GhAppApi $context POST "issues/$Number/comments" @{ body = $body } -AsApp
+    # The gate names the registration comment while it waits, so a status of an earlier registration never matches.
+    $waiting = "$script:OwnerGateWaiting (registration $($comment.id))"
+    # Adding the label starts the gate. A label from an earlier registration is removed first, or no event would fire.
+    # The gate stays closed without it, because the registration comment is there.
+    if (@(Get-GhAppItems $context "issues/$Number/labels" | Where-Object { $_.name -ceq $script:OwnerGateLabel }).Count -gt 0) {
+        $null = Invoke-GhAppApi $context DELETE "issues/$Number/labels/$script:OwnerGateLabel" -AsApp
+    }
+    $null = Invoke-GhAppApi $context POST "issues/$Number/labels" @{ labels = @($script:OwnerGateLabel) } -AsApp
+    # Auto-merge starts only after the gate holds the head, and still holds it one interval later.
+    $deadline = (Get-GhAppUtcNow).AddSeconds($TimeoutSeconds)
+    $held = 0
+    while ($held -lt 2) {
+        if ((Get-GhAppUtcNow) -ge $deadline) { throw "#$Number stop: the gate did not report '$waiting'; auto-merge is not enabled." }
+        Start-Sleep -Seconds $PollSeconds
+        $status = Get-GhAppOwnerGateStatus $context $head
+        if ($null -ne $status -and $status.state -ceq 'pending' -and $status.description -ceq $waiting) { $held++ } else { $held = 0 }
+    }
+    # expectedHeadOid makes GitHub refuse when the head moved after the checks above.
+    $on = 'mutation($id:ID!,$head:GitObjectID!){enablePullRequestAutoMerge(input:{pullRequestId:$id,mergeMethod:MERGE,expectedHeadOid:$head}){pullRequest{autoMergeRequest{enabledAt}}}}'
+    $enabled = Invoke-GhAppAutoMergeMutation $context $Number 'enablePullRequestAutoMerge' $on @{ id = $node; head = $head }
+    if ($null -eq $enabled.autoMergeRequest) { throw "#$Number stop: enablePullRequestAutoMerge was not confirmed." }
+    [pscustomobject]@{ Number = $Number; Head = $head; Enabled = $true; Reason = 'waits for the owner approval' }
+}
+
 # Only a missing file means "no ledger". File.Exists also returns false when the file cannot be reached, for example
 # when the path is a directory, so opening the file is the test. Any other failure must stop the caller.
 function Open-GhAppLedgerReader {
@@ -1434,12 +1539,12 @@ function Add-GhAppReuseRecord {
     Add-GhAppLedgerEntry $LedgerPath ([pscustomobject]$entry)
 }
 
-# One merge of a pull request at a time. The lock file lives next to the ledger and goes away with the handle.
+# One merge or registration of a pull request at a time. The lock file lives next to the ledger and goes away with the handle.
 function Enter-GhAppPullRequestLock {
     param([hashtable]$Context, [string]$LedgerPath, [int]$Number)
     $path = "$LedgerPath.$($Context.owner)_$($Context.repo)_$Number.lock"
     try { [IO.FileStream]::new($path, [IO.FileMode]::OpenOrCreate, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None, 1, [IO.FileOptions]::DeleteOnClose) }
-    catch { throw "#$Number stop: another merge of this pull request is running." }
+    catch { throw "#$Number stop: another merge or registration of this pull request is running." }
 }
 
 # The checks of a pull request as gh reports them. An empty list is "no check" only when gh says so (exit 0, or its
@@ -1873,4 +1978,4 @@ function Invoke-GhAppRead {
 Export-ModuleMember -Function Import-GhAppConfig, Push-GhAppBranch, New-GhAppPullRequest,
     Set-GhAppPullRequestBody, Update-GhAppPullRequestBranch, Add-GhAppComment, Sync-GhAppLabels, Add-GhAppReviewRecord,
     Get-GhAppPullRequestReadiness, Request-GhAppOwnerReview, Merge-GhAppApprovedPullRequest, Merge-GhAppTierBPullRequest, Remove-GhAppMergedBranch,
-    Close-GhAppPullRequest, Invoke-GhAppRead, Set-GhAppPullRequestReady, Set-GhAppPullRequestBase
+    Close-GhAppPullRequest, Invoke-GhAppRead, Set-GhAppPullRequestReady, Set-GhAppPullRequestBase, Enable-GhAppOwnerAutoMerge
