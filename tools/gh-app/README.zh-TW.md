@@ -189,6 +189,21 @@ Add-GhAppReviewRecord -Number 7 -ExpectedHeadSha '<REVIEWED_HEAD_SHA>' `
     -Verdict accept -BodyFile .\review-notes.txt
 ```
 
+## New-GhAppInternalTag
+
+為內部里程碑建立 annotated tag，例如 `v1.0.0-g.4`。不建立 GitHub Release。
+
+只接受沒有前導零的 `v<x>.<y>.<z>-g.<n>`，以及 repository 內的 40 碼 commit SHA。
+tag 已存在就拒絕，永遠不移動 tag。建立前先在 `-LogPath` 寫一行 UTC 紀錄。
+在 tag 推送時執行的 workflow，也會因這個 tag 執行，使用前先查該 repository 的 workflow。
+ref 寫入失敗時，錯誤訊息列出已建立的 tag object，並說明 ref 目前的狀態：
+不存在（absent）、指向新物件、指向其他物件，或無法確定（unknown）。函式不重試。
+
+```powershell
+New-GhAppInternalTag -Tag v1.0.0-g.4 -CommitSha '<COMMIT_SHA>' `
+    -Message '<milestone name>' -LogPath ..\tags.log
+```
+
 ## Sync-GhAppLabels
 
 這個函式讓定義檔裡的標籤在一個 repo 中存在。

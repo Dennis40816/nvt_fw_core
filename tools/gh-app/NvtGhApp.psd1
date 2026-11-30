@@ -9,7 +9,8 @@
         'Import-GhAppConfig', 'Push-GhAppBranch', 'New-GhAppPullRequest',
         'Set-GhAppPullRequestBody', 'Update-GhAppPullRequestBranch', 'Add-GhAppComment', 'Sync-GhAppLabels', 'Add-GhAppReviewRecord',
         'Get-GhAppPullRequestReadiness', 'Request-GhAppOwnerReview', 'Merge-GhAppApprovedPullRequest', 'Merge-GhAppTierBPullRequest', 'Remove-GhAppMergedBranch',
-        'Close-GhAppPullRequest', 'Invoke-GhAppRead', 'Set-GhAppPullRequestReady', 'Set-GhAppPullRequestBase', 'Enable-GhAppOwnerAutoMerge'
+        'Close-GhAppPullRequest', 'Invoke-GhAppRead', 'Set-GhAppPullRequestReady', 'Set-GhAppPullRequestBase', 'Enable-GhAppOwnerAutoMerge',
+        'New-GhAppInternalTag'
     )
     CmdletsToExport = @()
     VariablesToExport = @()
