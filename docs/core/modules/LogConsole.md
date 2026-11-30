@@ -222,7 +222,7 @@ Multiline text does not create extra events.
 
 These contracts follow the approved Console redesign, **v3 更新**, **由 app 注入 / SourceRegistry**,
 **增量連結解析**, and **去重與篩選的投影**. They add no UI, product type, resource lookup,
-thread-culture read, local-zone lookup, or file-system access. Store admission, ownership,
+thread-culture read, or file-system access. Only copy and export read the local time zone of the system. Store admission, ownership,
 rejection, dedupe, and scanner grammar remain unchanged.
 
 ### Source registry
@@ -264,8 +264,9 @@ Placeholder 0 receives seconds formatted as `"0.0"` in that culture, such as `2.
 The template is formatted only in Relative mode: a malformed template throws `FormatException` from the projection in that mode and is ignored in Absolute and Hidden modes.
 Pause still uses `PausedAt`, independent of later captures or presentation changes.
 Hidden time stays empty. Absolute time keeps invariant `HH:mm:ss.fff`, converted through the
-explicit `TimeZoneInfo`; the app may pass its chosen local zone or UTC. Core never chooses local time.
-Export and copy continue to use the store's UTC occurrence timestamps, independently of screen options.
+explicit `TimeZoneInfo`; the app may pass its chosen local zone or UTC. The projection never chooses local time.
+Copy and export convert each occurrence timestamp to the local time zone of the system (`TimeZoneInfo.Local`),
+independently of screen options. An app that wants the screen to match passes `TimeZoneInfo.Local` as `AbsoluteTimeZone`.
 
 ### First-line metadata
 
@@ -362,7 +363,7 @@ It never creates a complete export string or byte array.
 The string-returning copy methods allocate only their requested final output.
 UTF-8 has no BOM.
 Time and level options default to enabled.
-Export time is UTC clock time, independent of the screen's time mode.
+Export time is the clock time in the local time zone of the system, independent of the screen's time mode.
 Source and full message are always included.
 Original message line breaks stay unchanged.
 Rows are separated by LF.

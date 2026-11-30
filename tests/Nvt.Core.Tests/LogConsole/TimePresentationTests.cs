@@ -84,13 +84,13 @@ public sealed class TimePresentationTests
         Assert.Equal(expected, Assert.Single(explicitInputs.Rows).TimeText);
     }
 
-    /// <summary>The explicit screen zone changes clock time while copy and stream export retain UTC.</summary>
+    /// <summary>The explicit screen zone changes clock time while copy and stream export use the system zone.</summary>
     /// <param name="offsetHours">The supplied display-zone offset.</param>
     /// <param name="expected">The screen clock time.</param>
     [Theory]
     [InlineData(0, "04:05:06.789")]
     [InlineData(8, "12:05:06.789")]
-    public async Task AbsoluteDisplayUsesExplicitZoneAndExportStaysUtc(int offsetHours, string expected)
+    public async Task AbsoluteDisplayUsesExplicitZoneAndExportUsesSystemZone(int offsetHours, string expected)
     {
         var zone = TimeZoneInfo.CreateCustomTimeZone("app-zone", TimeSpan.FromHours(offsetHours), "App zone", "App zone");
         var timestamp = DateTimeOffset.UnixEpoch.AddHours(4).AddMinutes(5).AddMilliseconds(6789);
@@ -102,12 +102,16 @@ public sealed class TimePresentationTests
         Assert.Equal(expected, Assert.Single(projection.Rows).TimeText);
         Assert.Equal(expected, ConsoleTimeFormatter.Format(timestamp, timestamp, ConsoleTimeMode.Absolute,
             "{0} s ago", CultureInfo.InvariantCulture, zone));
-        const string exported = "04:05:06.789 [Info] [app] message";
+        var exported = LocalClock(timestamp) + " [Info] [app] message";
         Assert.Equal(exported, ConsoleExportFormatter.FormatVisible(projection));
         using var destination = new MemoryStream();
         await ConsoleExportFormatter.WriteLogAsync(destination, projection, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(exported, System.Text.Encoding.UTF8.GetString(destination.ToArray()));
     }
+
+    // Export time follows the zone of the machine. On a machine in UTC this cannot tell local time from UTC.
+    internal static string LocalClock(DateTimeOffset timestamp)
+        => TimeZoneInfo.ConvertTime(timestamp, TimeZoneInfo.Local).ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture);
 
     // A cloned invariant culture does not depend on the ICU data of the machine.
     private static CultureInfo CultureWithSeparator(string separator)

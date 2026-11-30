@@ -129,7 +129,7 @@ public sealed class ConsoleCommandValidationTests
 
     [AvaloniaTheory]
     [InlineData(0, "message")]
-    [InlineData(1, "12:00:00.000 [Info] [app] message")]
+    [InlineData(1, "{time} [Info] [app] message")]
     public void CopyDeliversOnceWhenContentReadKeepsRowValid(int action, string expected)
     {
         using var fixture = new ConsoleTestStore();
@@ -139,7 +139,7 @@ public sealed class ConsoleCommandValidationTests
         var adapters = new ConsoleInteractionAdapters();
         using var controller = fixture.Controller(clipboard: adapters);
         controller.RowCommands.Create((ConsoleRowAction)action, new(1)).Execute(null);
-        Assert.Equal(expected, Assert.Single(adapters.Copied));
+        Assert.Equal(ConsoleInteractionScene.WithLocalTime(expected), Assert.Single(adapters.Copied));
     }
 
 }
