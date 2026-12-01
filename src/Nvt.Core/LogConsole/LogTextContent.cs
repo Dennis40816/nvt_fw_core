@@ -85,7 +85,7 @@ internal static class LogText
 internal sealed class ContentOwner(ILogTextContent content, int length, int residentCharacters, long version, Action<ContentOwner, Action> cleanup)
 {
     internal int ResidentCharacters => residentCharacters;
-    private readonly object _contentGate = new();
+    private readonly Lock _contentGate = new();
     private ILogTextContent? _content = content;
     private int _references = 1;
 

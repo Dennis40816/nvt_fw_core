@@ -35,4 +35,26 @@ public sealed class HostingTests
     {
         Assert.ThrowsAny<ArgumentException>(() => HostEnvironment.GetVariable(name!));
     }
+
+    [Fact]
+    public void ProcessVariableReadAcceptsAnEmptyName()
+    {
+        Assert.Null(HostEnvironment.ReadProcessVariable(string.Empty));
+    }
+
+    [Fact]
+    public void ProcessVariableReadPreservesTheNullParameterName()
+    {
+        var error = Assert.Throws<ArgumentNullException>(() => HostEnvironment.ReadProcessVariable(null!));
+
+        Assert.Equal("variable", error.ParamName);
+    }
+
+    [Theory]
+    [InlineData("PATH")]
+    [InlineData("NVT_CORE_UNSET_1F36696F7E18482F9B01DDF85B59D830")]
+    public void ProcessVariableReadMatchesTheHostReader(string variable)
+    {
+        Assert.Equal(HostEnvironment.GetVariable(variable), HostEnvironment.ReadProcessVariable(variable));
+    }
 }

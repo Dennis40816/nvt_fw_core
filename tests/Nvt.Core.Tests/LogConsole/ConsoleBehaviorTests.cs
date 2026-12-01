@@ -96,7 +96,7 @@ public sealed class ConsoleBehaviorTests
     public void AppCallbacksRunOutsideStoreContentAndCacheLocks()
     {
         var gates = new List<object>();
-        void Observe() => Assert.All(gates, gate => Assert.False(Monitor.IsEntered(gate)));
+        void Observe() => Assert.All(gates, gate => Assert.False(gate is Lock threadLock ? threadLock.IsHeldByCurrentThread : Monitor.IsEntered(gate)));
         using var store = LogStoreTests.CreateStore(clock: new DelegateTimeProvider(() =>
         {
             Observe();
