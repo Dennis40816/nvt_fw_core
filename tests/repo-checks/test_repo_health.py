@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import copy
 import json
+import shutil
 import subprocess
 import unittest
 from pathlib import Path
 
 from test_doc_sync import GitRepositoryTests
+from test_dup_ratchet import source as duplicate_source
 
 REPOSITORY = Path(__file__).resolve().parents[2]
 CHECKER = REPOSITORY / "tools/repo-checks/repo-health.ps1"
@@ -94,6 +96,29 @@ class RepoHealthTests(GitRepositoryTests):
         self.assertEqual(code, result.returncode, result.stdout + result.stderr)
         if text:
             self.assertIn(text, result.stdout)
+
+    def test_duplicate_ratchet_runs_in_verify_and_lowerbaseline(self) -> None:
+        tool = REPOSITORY / "tools/repo-checks/dup_ratchet.py"
+        shutil.copyfile(tool, self.fixture_checker.with_name("dup_ratchet.py"))
+        self.write("src/Fixture/First.cs", duplicate_source("First"))
+        self.write("src/Fixture/Second.cs", duplicate_source("Second"))
+        self.enroll()
+        seeded = subprocess.run(["python", "-B", str(tool), "--repo", "core", "--root", str(self.root), "--update"],
+                                capture_output=True, text=True, encoding="utf-8", timeout=30)
+        self.assert_exit(0, seeded)
+        dup_path = self.root / "eng/code-health/dup-baseline.json"
+        self.assert_exit(0, self.run_health("Verify", "-BaseRef", self.base), "duplicated tokens")
+        self.git("rm", "src/Fixture/Second.cs")
+        self.assert_exit(1, self.run_health("Verify", "-BaseRef", self.base), "run repo-health.ps1 -Mode LowerBaseline")
+        self.assert_exit(0, self.run_health("LowerBaseline", "-BaseRef", self.base), "baseline written: 0")
+        self.assertEqual(0, json.loads(dup_path.read_bytes())["repos"]["core"]["tokens"])
+        self.assert_exit(0, self.run_health("Verify", "-BaseRef", self.base))
+        self.write("src/Fixture/Second.cs", duplicate_source("Second"))
+        before = {p: p.read_bytes() for p in (dup_path, self.root / BASELINE)}
+        for mode in ("Verify", "LowerBaseline"):
+            with self.subTest(mode=mode):
+                self.assert_exit(1, self.run_health(mode, "-BaseRef", self.base), "src/Fixture/Second.cs (lines ")
+                self.assertEqual(before, {p: p.read_bytes() for p in before})
 
     def test_async_methods_local_functions_and_void_delegate_lambdas(self) -> None:
         self.write("src/Fixture/One.cs", '''using System; using System.Threading.Tasks;

@@ -1,0 +1,27 @@
+{
+ "config": {
+  "version": 1,
+  "kind": "cs",
+  "folder": "src",
+  "minimum_tokens": 75,
+  "metric": "duplicated tokens, every copy counted"
+ },
+ "repos": {
+  "core": {
+   "tokens": 2689,
+   "commit": "1e430b471010ccd6ffc226a79cd268f8b21847c3",
+   "files": {
+    "src/Nvt.Core.Avalonia/LogConsole/ConsoleListAutomationPeer.cs": 377,
+    "src/Nvt.Core.Avalonia/LogConsole/ConsoleRowAutomationPeer.cs": 374,
+    "src/Nvt.Core/Files/Windows/Setup/WindowsSetupPathCustody.EmptyChild.cs": 204,
+    "src/Nvt.Core/Files/Windows/WindowsStablePathCustody.Promotion.cs": 638,
+    "src/Nvt.Core/Files/Windows/WindowsStableRelativeWriteTree.cs": 196,
+    "src/Nvt.Core/Launcher/Coordination/LauncherBootstrapCoordinator.cs": 182,
+    "src/Nvt.Core/Launcher/Coordination/ManagedMutationCoordinator.Install.cs": 81,
+    "src/Nvt.Core/Launcher/Coordination/ManagedMutationCoordinator.cs": 81,
+    "src/Nvt.Core/Launcher/Transport/AnonymousPipeManagedApplicationProcess.cs": 278,
+    "src/Nvt.Core/Launcher/Transport/AnonymousPipeManagedLauncherProcess.cs": 278
+   }
+  }
+ }
+}
