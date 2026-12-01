@@ -128,7 +128,7 @@ Every other push after an owner review is refused with `#N has an owner review; 
 
 ### Pushing a workflow file
 
-GitHub needs the `workflows` permission to publish a change to a file under `.github/workflows/`, with either method.
+GitHub needs the `workflows` permission to publish a change to a file under `.github/workflows/`, with either method. It takes the change without that permission only when another branch already has the same file.
 The module does not request it by default. Every other push is unchanged.
 Add `-IncludeWorkflowsWrite` and `-WorkflowsLogPath <FILE>` to ask for it for one push.
 
@@ -137,6 +137,8 @@ Add `-IncludeWorkflowsWrite` and `-WorkflowsLogPath <FILE>` to ask for it for on
 - Each use appends one line to the log file: UTC time, branch, file count and workflow file count. The line holds no token.
 - The helper receives one more argument, `-IncludeWorkflowsWrite`, for the token requests of that push only. The stored configuration does not change and nothing is cached.
 - If GitHub did not grant `workflows` to the installation, the helper says so and the function shows that fixed sentence: `Installation token lacks the requested workflows permission.` The owner accepts the new permission on the installation page.
+
+Every push is checked, with or without the switch. When an open PR of the branch has auto-merge on, a push that changes a file under `.github/workflows/` is refused, also with `-AllowOpenPr`, and nothing is pushed. The pushed commit is compared with the current head of the branch, so a merge of the base branch or a rebase that brings a workflow change counts too. The switch cannot decide this, because GitHub takes a workflow file without the permission when another branch already has the same file.
 
 ```powershell
 Push-GhAppBranch -Worktree . -LocalBase '<LOCAL_BASE_SHA>' `
@@ -369,6 +371,10 @@ Call `Request-GhAppOwnerReview` for the same head first.
 
 The PR must be open, not a draft, from this repository, authored by `botLogin`, on the expected head and on the registered base.
 The function writes nothing and returns `Enabled = $false` when the base ruleset does not require `governance / owner-gate` from GitHub Actions (integration ID `15368`). Without that rule GitHub would merge with no owner approval.
+
+It refuses a PR that changes a file under `.github/workflows/`, including a rename out of that folder. A workflow with `statuses: write` can report the gate status itself. Merge such a PR after the owner approves it.
+It also refuses when it cannot read the whole file list: the count differs from `changed_files`, the PR has more than 3,000 files, or the head moved.
+A refused PR keeps no auto-merge: one left on by an earlier registration is turned off first.
 
 Otherwise it does these steps as the App:
 

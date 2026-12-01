@@ -1639,6 +1639,12 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
             $null = Invoke-GhAppGit $script:GitRoot @('update-ref', 'HEAD', $script:LocalHead)
             $null = Invoke-GhAppGit $script:GitRoot @('read-tree', $script:HeadTree)
         }
+        function New-AutoMergeSteps {
+            # The open PR list with auto-merge on, then the current head of the branch.
+            New-ApiStep 'pulls?state=open&head=example-owner%3Atest%2Fmodule&per_page=100&page=1' -Value @(
+                @{ number = 7; auto_merge = @{ merge_method = 'merge' } })
+            New-ApiStep 'git/ref/heads/test%2Fmodule' -Value @{ object = @{ sha = $script:BaseCommit } }
+        }
         It 'keeps the flag off for an ordinary push' {
             Set-Responses @(New-PushSteps)
             $null = Invoke-PushFixture
@@ -1702,6 +1708,89 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
             } finally { Restore-Head }
             $message | Should Be "HTTP unknown /repos/$script:RepositoryName/git/blobs (token helper exit 1): Installation token lacks the requested workflows permission. (after 3 attempts)"
             Assert-NoToken $message
+        }
+        It 'refuses a workflow push to a branch whose pull request has auto-merge on, before any write' {
+            $null = Set-WorkflowHead
+            try {
+                Set-Responses (New-AutoMergeSteps)
+                $message = Get-Message {
+                    Push-GhAppBranch -Worktree $script:GitRoot -LocalBase $script:BaseCommit -RemoteParent $script:HeadSha `
+                        -Branch test/module -MessageFile $script:BodyFile -IncludeWorkflowsWrite -WorkflowsLogPath $script:WorkflowsLog -AllowOpenPr
+                }
+            } finally { Restore-Head }
+            $message | Should Be '#7 has auto-merge on; a push that changes a workflow file is refused.'
+            @(Get-Calls).Count | Should Be 2
+        }
+        It 'refuses a workflow change without the switch to a branch with auto-merge on' {
+            $null = Set-WorkflowHead
+            try {
+                Set-Responses (New-AutoMergeSteps)
+                $message = Get-Message {
+                    Push-GhAppBranch -Worktree $script:GitRoot -LocalBase $script:BaseCommit -RemoteParent $script:HeadSha `
+                        -Branch test/module -MessageFile $script:BodyFile -AllowOpenPr -Method Api
+                }
+            } finally { Restore-Head }
+            $message | Should Be '#7 has auto-merge on; a push that changes a workflow file is refused.'
+            @(Get-Calls).Count | Should Be 2
+        }
+        It 'sees a workflow change from a subfolder, with diff.relative and literal pathspecs set' {
+            $null = Set-WorkflowHead
+            $folder = Join-Path $script:GitRoot 'sub'
+            $null = [IO.Directory]::CreateDirectory($folder)
+            $null = Invoke-GhAppGit $script:GitRoot @('config', 'diff.relative', 'true')
+            $literal = $env:GIT_LITERAL_PATHSPECS
+            $env:GIT_LITERAL_PATHSPECS = '1'
+            try {
+                Set-Responses (New-AutoMergeSteps)
+                $message = Get-Message {
+                    Push-GhAppBranch -Worktree $folder -LocalBase $script:BaseCommit -RemoteParent $script:HeadSha `
+                        -Branch test/module -MessageFile $script:BodyFile -AllowOpenPr -Method Api
+                }
+            } finally {
+                $env:GIT_LITERAL_PATHSPECS = $literal
+                $null = Invoke-GhAppGit $script:GitRoot @('config', '--unset', 'diff.relative')
+                [IO.Directory]::Delete($folder)
+                Restore-Head
+            }
+            $message | Should Be '#7 has auto-merge on; a push that changes a workflow file is refused.'
+            @(Get-Calls).Count | Should Be 2
+        }
+        It 'compares with the branch head, not with a LocalBase that already holds the change' {
+            $null = Set-WorkflowHead
+            try {
+                # The shape of a base merge with the base as first parent: LocalBase has the workflow, the old head does not.
+                $newer = (Invoke-GhAppGit $script:GitRoot @('rev-parse', '--verify', 'HEAD')).Trim()
+                Set-Responses (New-AutoMergeSteps)
+                $message = Get-Message {
+                    Push-GhAppBranch -Worktree $script:GitRoot -LocalBase $newer -RemoteParent $newer -ExtraParent $script:BaseCommit `
+                        -Branch test/module -MessageFile $script:BodyFile -AllowOpenPr -Method Api
+                }
+            } finally { Restore-Head }
+            $message | Should Be '#7 has auto-merge on; a push that changes a workflow file is refused.'
+            @(Get-Calls).Count | Should Be 2
+        }
+        It 'keeps an ordinary push to a branch with auto-merge on' {
+            $steps = @(New-PushSteps -Open @(@{ number = 7; auto_merge = @{ merge_method = 'merge' } }))
+            $head = New-ApiStep 'git/ref/heads/test%2Fmodule' -Value @{ object = @{ sha = $script:BaseCommit } }
+            Set-Responses (@($steps[0], $head) + @($steps | Select-Object -Skip 1))
+            (Invoke-PushFixture -AllowOpenPr).Commit | Should Be $script:MergeSha
+        }
+        It 'allows a workflow push when the open pull request has auto-merge off' {
+            $workflow = Set-WorkflowHead
+            try {
+                Set-Responses @((New-ApiStep 'pulls?state=open&head=example-owner%3Atest%2Fmodule&per_page=100&page=1' -Value @(
+                        @{ number = 7; auto_merge = $null })),
+                    (New-ApiStep 'pulls/7/reviews?per_page=100&page=1' -Value @()),
+                    (New-ApiStep "git/commits/$script:HeadSha" -Value @{ tree = @{ sha = $script:BaseTree } }),
+                    (New-ApiStep git/blobs POST @{ sha = $workflow.Blob } -App),
+                    (New-ApiStep git/trees POST @{ sha = $workflow.Tree } -App),
+                    (New-ApiStep git/commits POST @{ sha = $script:MergeSha } -App),
+                    (New-ApiStep 'git/ref/heads/test%2Fmodule' -ExitCode 1 -ErrorText 'HTTP 404'),
+                    (New-ApiStep git/refs POST @{} -App))
+                $result = Push-GhAppBranch -Worktree $script:GitRoot -LocalBase $script:BaseCommit -RemoteParent $script:HeadSha `
+                    -Branch test/module -MessageFile $script:BodyFile -IncludeWorkflowsWrite -WorkflowsLogPath $script:WorkflowsLog -Method Api -AllowOpenPr
+            } finally { Restore-Head }
+            $result.Commit | Should Be $script:MergeSha
         }
         It 'asks for the workflows permission for the token of a git push' {
             $workflow = Set-WorkflowHead
@@ -4144,12 +4233,22 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
             New-ApiStep "commits/$script:HeadSha/statuses?per_page=100" -Value @(
                 @{ context = 'governance / owner-gate'; state = $State; description = $Description })
         }
+        function New-GateFilesStep {
+            param([object[]]$Files = @(@{ filename = 'src/a.cs' }), [int]$Page = 1)
+            New-ApiStep "pulls/7/files?per_page=100&page=$Page" -Value @($Files)
+        }
+        function New-GatePrStep {
+            param([switch]$AutoMergeOn, [int]$ChangedFiles = 1, [string]$Head = $script:HeadSha)
+            New-ApiStep 'pulls/7' -Value @{ node_id = 'PR_node'; auto_merge = $(if ($AutoMergeOn) { @{ merge_method = 'merge' } })
+                changed_files = $ChangedFiles; head = @{ sha = $Head } }
+        }
         function New-RegisterSteps {
             param([object[]]$Labels = @(), [switch]$AutoMergeOn, [string]$DisableOutput = '{"data":{"disablePullRequestAutoMerge":{"pullRequest":{"number":7}}}}')
             New-PrStep
             New-GateRulesStep
-            New-ApiStep 'pulls/7' -Value @{ node_id = 'PR_node'; auto_merge = $(if ($AutoMergeOn) { @{ merge_method = 'merge' } }) }
+            New-GatePrStep -AutoMergeOn:$AutoMergeOn
             if ($AutoMergeOn) { New-AutoMergeStep -Output $DisableOutput }
+            New-GateFilesStep
             New-ApiStep 'issues/7/comments' POST -App -Value @{ id = 11 }
             New-ApiStep 'issues/7/labels?per_page=100&page=1' -Value @($Labels)
             if ($Labels.Count -gt 0) { New-ApiStep 'issues/7/labels/owner-review' DELETE -App -RawOutput '[]' }
@@ -4169,10 +4268,10 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
             $result = Invoke-Enable
             $result.Enabled | Should Be $true
             $calls = @(Get-Calls)
-            $calls.Count | Should Be 9
-            (ConvertFrom-Json $calls[3].Input).body.EndsWith("<!-- owner-gate head=$script:HeadSha base=main -->") | Should Be $true
-            (ConvertFrom-Json $calls[5].Input).labels -join ',' | Should Be 'owner-review'
-            $request = ConvertFrom-Json $calls[8].Input
+            $calls.Count | Should Be 10
+            (ConvertFrom-Json $calls[4].Input).body.EndsWith("<!-- owner-gate head=$script:HeadSha base=main -->") | Should Be $true
+            (ConvertFrom-Json $calls[6].Input).labels -join ',' | Should Be 'owner-review'
+            $request = ConvertFrom-Json $calls[9].Input
             $request.query | Should Match 'enablePullRequestAutoMerge'
             $request.query | Should Match 'mergeMethod:MERGE'
             $request.variables.head | Should Be $script:HeadSha
@@ -4182,7 +4281,53 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
             Set-Responses (@(New-RegisterSteps -Labels @(@{ name = 'owner-review' })) + @((New-GateStatusStep), (New-GateStatusStep),
                 (New-AutoMergeStep)))
             (Invoke-Enable).Enabled | Should Be $true
-            @(Get-Calls).Count | Should Be 10
+            @(Get-Calls).Count | Should Be 11
+        }
+        It 'refuses a pull request that changes a workflow file, with no write' {
+            $many = @(1..100 | ForEach-Object { @{ filename = "src/$_.cs" } })
+            $cases = @(
+                @{ Steps = @(New-GateFilesStep -Files @(@{ filename = '.github/workflows/ci.yml' })); Count = 1 },
+                @{ Steps = @(New-GateFilesStep -Files @(@{ filename = 'docs/ci.yml'; previous_filename = '.github/workflows/ci.yml' })); Count = 1 },
+                @{ Steps = @((New-GateFilesStep -Files $many), (New-GateFilesStep -Page 2 -Files @(@{ filename = '.github/workflows/ci.yml' }))); Count = 101 })
+            foreach ($case in $cases) {
+                Reset-Fixture; Import-Fixture; Add-LedgerFixture
+                Set-Responses (@((New-PrStep), (New-GateRulesStep), (New-GatePrStep -ChangedFiles $case.Count)) + @($case.Steps))
+                Get-Message { Invoke-Enable } |
+                    Should Be '#7 stop: it changes a file under .github/workflows/; auto-merge is not enabled. Merge it after the owner approves.'
+                @(Get-Calls | Where-Object AppToken).Count | Should Be 0
+            }
+        }
+        It 'refuses a file list that is not complete or is of another head, with no write' {
+            $cases = @(
+                (New-GatePrStep -ChangedFiles 2),
+                (New-GatePrStep -ChangedFiles 3001),
+                (New-GatePrStep -Head $script:NextSha),
+                (New-ApiStep 'pulls/7' -Value @{ node_id = 'PR_node'; auto_merge = $null; head = @{ sha = $script:HeadSha } }))
+            foreach ($case in $cases) {
+                Reset-Fixture; Import-Fixture; Add-LedgerFixture
+                Set-Responses @((New-PrStep), (New-GateRulesStep), $case, (New-GateFilesStep))
+                Get-Message { Invoke-Enable } |
+                    Should Be "#7 stop: the file list of $script:HeadSha could not be read in full; auto-merge is not enabled."
+                @(Get-Calls | Where-Object AppToken).Count | Should Be 0
+            }
+        }
+        It 'turns an earlier auto-merge off before it refuses a workflow change' {
+            Set-Responses @((New-PrStep), (New-GateRulesStep), (New-GatePrStep -AutoMergeOn),
+                (New-AutoMergeStep -Output '{"data":{"disablePullRequestAutoMerge":{"pullRequest":{"number":7}}}}'),
+                (New-GateFilesStep -Files @(@{ filename = '.github/workflows/ci.yml' })))
+            Get-Message { Invoke-Enable } | Should Match '^#7 stop: it changes a file under '
+            $calls = @(Get-Calls)
+            $calls.Count | Should Be 5
+            (ConvertFrom-Json $calls[3].Input).query | Should Match 'disablePullRequestAutoMerge'
+        }
+        It 'leaves an earlier auto-merge off when the file list cannot be read' {
+            Set-Responses @((New-PrStep), (New-GateRulesStep), (New-GatePrStep -AutoMergeOn),
+                (New-AutoMergeStep -Output '{"data":{"disablePullRequestAutoMerge":{"pullRequest":{"number":7}}}}'),
+                (New-ApiStep 'pulls/7/files?per_page=100&page=1' -ExitCode 1 -ErrorText 'HTTP 404'))
+            Get-Message { Invoke-Enable } | Should Match 'pulls/7/files'
+            $calls = @(Get-Calls)
+            (ConvertFrom-Json $calls[3].Input).query | Should Match 'disablePullRequestAutoMerge'
+            @($calls | Where-Object AppToken).Count | Should Be 1
         }
         It 'writes nothing when the base does not require the gate from GitHub Actions' {
             foreach ($check in @(@{ context = 'required-ci'; integration_id = 15368 }, @{ context = 'governance / owner-gate' },
@@ -4225,22 +4370,22 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
                 Set-Responses (@(New-RegisterSteps) + @((New-GateStatusStep -State success -Description 'Not registered for owner approval')))
                 Get-Message { Enable-GhAppOwnerAutoMerge -Number 7 -ExpectedHeadSha $script:HeadSha -PollSeconds 0 -TimeoutSeconds 150 } |
                     Should Be "#7 stop: the gate did not report 'Waiting for owner approval (registration 11)'; auto-merge is not enabled."
-                @(Get-Calls).Count | Should Be 7
+                @(Get-Calls).Count | Should Be 8
             }
         }
         It 'ignores a waiting status of an earlier registration of the same head' {
             Set-Responses (@(New-RegisterSteps) + @((New-GateStatusStep -Description 'Waiting for owner approval (registration 10)'), (New-GateStatusStep),
                 (New-GateStatusStep), (New-AutoMergeStep)))
             (Invoke-Enable).Enabled | Should Be $true
-            @(Get-Calls).Count | Should Be 10
+            @(Get-Calls).Count | Should Be 11
         }
         It 'turns auto-merge of an earlier registration off before it posts the new one' {
             Set-Responses (@(New-RegisterSteps -AutoMergeOn) + @((New-GateStatusStep), (New-GateStatusStep), (New-AutoMergeStep)))
             (Invoke-Enable).Enabled | Should Be $true
             $calls = @(Get-Calls)
-            $calls.Count | Should Be 10
+            $calls.Count | Should Be 11
             (ConvertFrom-Json $calls[3].Input).query | Should Match 'disablePullRequestAutoMerge'
-            (ConvertFrom-Json $calls[4].Input).body | Should Match 'owner-gate head='
+            (ConvertFrom-Json $calls[5].Input).body | Should Match 'owner-gate head='
         }
         It 'registers nothing when GitHub does not confirm that auto-merge went off' {
             Set-Responses @(New-RegisterSteps -AutoMergeOn -DisableOutput '{"errors":[{"message":"refused"}]}')

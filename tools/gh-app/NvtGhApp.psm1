@@ -657,6 +657,24 @@ function Invoke-GhAppAutoMergeMutation {
     $data.data.$Name.pullRequest
 }
 
+# Auto-merge must not merge a workflow change: a workflow with statuses write can report the owner gate itself.
+# The file list must be complete, or such a file could sit outside it. GitHub lists at most 3,000 files.
+function Assert-GhAppNoWorkflowChange {
+    param([int]$Number, [string]$Head, $Pr, [object[]]$Files)
+    $count = Get-GhAppProperty $Pr 'changed_files'
+    $names = @($Files | ForEach-Object { [string](Get-GhAppProperty $_ 'filename') } | Where-Object { $_ })
+    if ($Pr.head.sha -cne $Head -or $null -eq $count -or [int]$count -gt 3000 -or [int]$count -ne $names.Count) {
+        throw "#$Number stop: the file list of $Head could not be read in full; auto-merge is not enabled."
+    }
+    # A rename out of the folder changes a workflow too.
+    $previous = @($Files | ForEach-Object { [string](Get-GhAppProperty $_ 'previous_filename') } | Where-Object { $_ })
+    foreach ($path in $names + $previous) {
+        if ($path.StartsWith('.github/workflows/', [StringComparison]::Ordinal)) {
+            throw "#$Number stop: it changes a file under .github/workflows/; auto-merge is not enabled. Merge it after the owner approves."
+        }
+    }
+}
+
 # Turns on auto-merge for a pull request that the owner was just asked to review. GitHub then merges as the App, so the
 # push to the base branch starts its workflows. The required owner-gate status holds the merge until the owner approves.
 # Call Request-GhAppOwnerReview for the same head first.
@@ -699,6 +717,10 @@ function Register-GhAppOwnerAutoMerge {
         $off = 'mutation($id:ID!){disablePullRequestAutoMerge(input:{pullRequestId:$id}){pullRequest{number}}}'
         $null = Invoke-GhAppAutoMergeMutation $context $Number 'disablePullRequestAutoMerge' $off @{ id = $node }
     }
+    # The files are read after the switch above, so that a refusal or a failed read leaves auto-merge off. A head that
+    # moves after this point makes GitHub refuse expectedHeadOid below.
+    $files = @(Get-GhAppItems $context "pulls/$Number/files")
+    Assert-GhAppNoWorkflowChange $Number $head $current $files
     # The gate reads the registration from this comment and counts only an approval that is newer than it.
     $body = "Registered for owner review. An approval of this head merges it once the required checks pass.`n`n<!-- owner-gate head=$head base=$($pr.baseRefName) -->"
     $comment = Invoke-GhAppApi $context POST "issues/$Number/comments" @{ body = $body } -AsApp
@@ -1171,6 +1193,20 @@ function Push-GhAppBranch {
     $reviewedKind = $null
     $reviewedLog = $null
     foreach ($pr in $open) {
+        # An auto-merge that is already on would merge a pushed workflow change. The diff decides, not the switch: GitHub
+        # takes a workflow file without the permission when another branch already has the same file. The branch moves from
+        # its current head to the new commit, so that head is compared: LocalBase can be a newer commit that already holds
+        # the change. diff-tree lists every changed file, and no pathspec or diff setting can hide one.
+        if ($null -ne (Get-GhAppProperty $pr 'auto_merge')) {
+            $ref = Invoke-GhAppApi $context GET "git/ref/heads/$([Uri]::EscapeDataString($Branch))"
+            $current = Assert-GhAppSha "refs/heads/$Branch" $ref.object.sha
+            $present = Invoke-GhAppGit -Worktree $Worktree -Arguments @('cat-file', '-e', "$current^{commit}") -AllowedExitCodes @(0, 1, 128) -Result
+            if ($present.ExitCode -ne 0) { Sync-GhAppReviewCommits $context $Worktree @($current) }
+            $changed = (Invoke-GhAppGit $Worktree @('diff-tree', '-r', '-z', '--name-only', '--no-renames', $current, $candidate)).Split([char]0)
+            if (@($changed | Where-Object { $_ -like '.github/workflows/*' }).Count -gt 0) {
+                throw "#$($pr.number) has auto-merge on; a push that changes a workflow file is refused."
+            }
+        }
         $reviews = @(Get-GhAppItems $context "pulls/$($pr.number)/reviews" | Where-Object { $_.user.login -ieq $context.owner })
         if ($reviews.Count -gt 0) {
             # Only a push that keeps the reviewed content passes: a clean base merge or a rebase with the recorded patch-id.

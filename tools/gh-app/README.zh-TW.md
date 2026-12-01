@@ -95,7 +95,7 @@ HEAD 必須包含 `LocalBase`。否則從較舊 base 切出的分支，會把 ba
 更新 ref 前，新 commit 的 tree 必須等於本機 HEAD tree。
 `Api` 方式下，既有 ref 只允許非強制前進，只有 HTTP 404 允許建立缺少的 ref。`-ExtraParent` 加入第二個 parent。
 
-推送 workflow 檔案：兩種方式下，GitHub 都要求 `workflows` 權限，才能發布 `.github/workflows/` 底下檔案的改動。
+推送 workflow 檔案：兩種方式下，GitHub 都要求 `workflows` 權限，才能發布 `.github/workflows/` 底下檔案的改動。只有另一個分支已有相同檔案時，沒有這個權限也收。
 模組預設不要求這個權限，其他推送完全不變。
 加上 `-IncludeWorkflowsWrite` 與 `-WorkflowsLogPath <檔案>`，才為單次推送要求它。
 
@@ -104,6 +104,8 @@ HEAD 必須包含 `LocalBase`。否則從較舊 base 切出的分支，會把 ba
 - 每次使用在紀錄檔追加一行：UTC 時間、分支、檔案數、workflow 檔案數。這行不含 token。
 - 只有該次推送的 token 請求，會多傳 `-IncludeWorkflowsWrite` 給 helper。儲存的設定不變，也不做快取。
 - GitHub 沒有把 `workflows` 授予安裝時，helper 會回報，函式只顯示這一句固定訊息：`Installation token lacks the requested workflows permission.` 這時由 owner 到安裝頁接受新權限。
+
+每一次推送都檢查，有沒有帶開關都一樣。分支開著的 PR 已開啟 auto-merge 時，改動 `.github/workflows/` 底下檔案的推送會被拒絕，即使帶了 `-AllowOpenPr`，而且什麼都不推送。比較的是推出的 commit 和分支目前的 head，所以合併 base 分支或 rebase 帶進的 workflow 改動也算。這件事不能靠開關判斷，因為另一個分支已有相同檔案時，GitHub 不需要這個權限就收下 workflow 檔。
 
 ```powershell
 Push-GhAppBranch -Worktree . -LocalBase '<LOCAL_BASE_SHA>' `
@@ -326,6 +328,10 @@ Request-GhAppOwnerReview -Number 7 -Worktree .
 
 PR 必須保持開啟、不是草稿、來自同一個 repository、作者是 `botLogin`、head 與 base 和登記的相同。
 Base 的 ruleset 沒有要求來自 GitHub Actions（integration ID `15368`）的 `governance / owner-gate` 時，函式不做任何寫入，傳回 `Enabled = $false`。沒有這條規則，GitHub 不等 owner 核准就會合併。
+
+PR 改動 `.github/workflows/` 底下的檔案時，函式拒絕，改名移出該資料夾也算。具有 `statuses: write` 的 workflow 可以自己回報 gate 狀態。這種 PR 由 owner 核准後再合併。
+讀不到完整檔案清單時也拒絕：數量和 `changed_files` 不同、PR 超過 3,000 個檔案，或 head 已經移動。
+被拒絕的 PR 不會留著 auto-merge：上次登記留下的會先關掉。
 
 其他情況由 App 依序執行：
 
