@@ -1,5 +1,4 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
-using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Presenters;
@@ -9,6 +8,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Nvt.Core.Avalonia.Focus;
+using Nvt.Core.Avalonia.Threading;
 using Xunit;
 
 namespace Nvt.Core.Avalonia.Tests.Focus;
@@ -94,6 +94,7 @@ public sealed class FocusToolTipBehaviorTests
     [AvaloniaFact]
     public void KeyboardTraversalOpensOneTooltipAndEscapeKeepsFocus()
     {
+        var dispatcher = UiThread.RegisterCurrentDispatcher();
         var before = new Grid { Focusable = true, Height = 20 };
         var first = new Grid { Focusable = true, Height = 20 };
         var second = new Grid { Focusable = true, Height = 20 };
@@ -110,16 +111,16 @@ public sealed class FocusToolTipBehaviorTests
         {
             window.Show();
             Assert.True(before.Focus());
-            Press(window, Key.Tab, PhysicalKey.Tab);
+            Press(dispatcher, window, Key.Tab, PhysicalKey.Tab);
             Assert.Same(first, window.FocusManager?.GetFocusedElement());
             Assert.True(ToolTip.GetIsOpen(first));
             Assert.False(ToolTip.GetIsOpen(second));
-            Press(window, Key.Tab, PhysicalKey.Tab);
+            Press(dispatcher, window, Key.Tab, PhysicalKey.Tab);
             Assert.Same(second, window.FocusManager?.GetFocusedElement());
             Assert.True(ToolTip.GetIsOpen(second));
             Assert.False(ToolTip.GetIsOpen(first));
 
-            Press(window, Key.Escape, PhysicalKey.Escape);
+            Press(dispatcher, window, Key.Escape, PhysicalKey.Escape);
             Assert.False(escapeReachedWindow);
             Assert.Same(second, window.FocusManager?.GetFocusedElement());
             Assert.False(ToolTip.GetIsOpen(second));
@@ -127,14 +128,14 @@ public sealed class FocusToolTipBehaviorTests
             RaiseFocus(second, NavigationMethod.Tab);
             Assert.False(ToolTip.GetIsOpen(second));
 
-            Press(window, Key.Tab, PhysicalKey.Tab, RawInputModifiers.Shift);
+            Press(dispatcher, window, Key.Tab, PhysicalKey.Tab, RawInputModifiers.Shift);
             Assert.Same(first, window.FocusManager?.GetFocusedElement());
             Assert.True(ToolTip.GetIsOpen(first));
             Assert.True(ToolTip.GetServiceEnabled(second));
-            Press(window, Key.Tab, PhysicalKey.Tab);
+            Press(dispatcher, window, Key.Tab, PhysicalKey.Tab);
             Assert.True(ToolTip.GetIsOpen(second));
             Assert.False(ToolTip.GetIsOpen(first));
-            Press(window, Key.Tab, PhysicalKey.Tab);
+            Press(dispatcher, window, Key.Tab, PhysicalKey.Tab);
             Assert.Same(after, window.FocusManager?.GetFocusedElement());
             Assert.False(ToolTip.GetIsOpen(first));
             Assert.False(ToolTip.GetIsOpen(second));
@@ -278,11 +279,11 @@ public sealed class FocusToolTipBehaviorTests
         });
     }
 
-    private static void Press(Window window, Key key, PhysicalKey physical,
+    private static void Press(Dispatcher dispatcher, Window window, Key key, PhysicalKey physical,
         RawInputModifiers modifiers = RawInputModifiers.None)
     {
         window.KeyPress(key, modifiers, physical, null);
         window.KeyRelease(key, modifiers, physical, null);
-        Dispatcher.UIThread.RunJobs();
+        dispatcher.RunJobs();
     }
 }

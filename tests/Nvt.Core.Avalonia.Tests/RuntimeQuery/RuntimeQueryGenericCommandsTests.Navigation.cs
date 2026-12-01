@@ -1,8 +1,8 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
 using Avalonia.Headless.XUnit;
-using Avalonia.Threading;
 using Nvt.Core.Avalonia.RuntimeQuery;
+using Nvt.Core.Avalonia.Threading;
 using Xunit;
 
 namespace Nvt.Core.Avalonia.Tests.RuntimeQuery;
@@ -85,6 +85,7 @@ public sealed partial class RuntimeQueryGenericCommandsTests
     [AvaloniaFact]
     public async Task ExitReturnsClosingBeforeCloseRuns()
     {
+        var dispatcher = UiThread.RegisterCurrentDispatcher();
         var events = new List<string>();
         var options = Options() with
         {
@@ -96,7 +97,7 @@ public sealed partial class RuntimeQueryGenericCommandsTests
         events.Add("response");
         string[] beforeClose = ["decision", "response"];
         Assert.Equal(beforeClose, events);
-        Dispatcher.UIThread.RunJobs();
+        dispatcher.RunJobs();
         string[] afterClose = [.. beforeClose, "close"];
         Assert.Equal(afterClose, events);
     }
@@ -107,6 +108,7 @@ public sealed partial class RuntimeQueryGenericCommandsTests
     [InlineData(RuntimeQueryExitResult.Rejected, "EXIT_REJECTED", "Exit was rejected.")]
     public async Task ExitDoesNotCloseAfterFailure(RuntimeQueryExitResult result, string code, string message)
     {
+        var dispatcher = UiThread.RegisterCurrentDispatcher();
         var decisions = 0;
         var closes = 0;
         var options = Options() with
@@ -115,7 +117,7 @@ public sealed partial class RuntimeQueryGenericCommandsTests
             Close = () => closes++
         };
         AssertFailure(await Router(options).RouteAsync("exit", null, TestContext.Current.CancellationToken), code, message);
-        Dispatcher.UIThread.RunJobs();
+        dispatcher.RunJobs();
         Assert.Equal(1, decisions);
         Assert.Equal(0, closes);
     }

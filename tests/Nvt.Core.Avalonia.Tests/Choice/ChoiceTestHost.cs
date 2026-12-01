@@ -1,6 +1,5 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
-using Avalonia;
 using Avalonia.Animation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -13,7 +12,6 @@ using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Xunit;
 
@@ -43,6 +41,7 @@ internal static class ChoiceTestHost
             Content = content,
             Tag = new HostOptions(snapshot, !styles),
         };
+        UiTestDispatcher.Capture(host);
         var tokens = new Uri("avares://Nvt.Core.Avalonia/Theme/ThemeTokens.axaml");
         host.Resources.MergedDictionaries.Add(new ResourceInclude(tokens) { Source = tokens });
         host.Styles.Add(new FluentTheme());
@@ -77,7 +76,7 @@ internal static class ChoiceTestHost
 
     internal static void Flush(Window host)
     {
-        Dispatcher.UIThread.RunJobs();
+        UiTestDispatcher.Capture(host).RunJobs();
         host.UpdateLayout();
     }
 

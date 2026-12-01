@@ -10,7 +10,6 @@ using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Xunit;
 
@@ -43,6 +42,7 @@ internal static class ListMenuTestHost
             FontFamily = new FontFamily("avares://Avalonia.Fonts.Inter/Assets#Inter"),
             FontSize = 13,
         };
+        UiTestDispatcher.Capture(host);
         host.Closed += (_, _) => Application.Current.Styles.Remove(fluent);
         host.Styles.Add(new FluentTheme());
         if (core)
@@ -76,10 +76,10 @@ internal static class ListMenuTestHost
 
     internal static void Flush(Window host)
     {
-        Dispatcher.UIThread.RunJobs();
+        UiTestDispatcher.Capture(host).RunJobs();
         host.UpdateLayout();
         global::Avalonia.Headless.AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-        Dispatcher.UIThread.RunJobs();
+        UiTestDispatcher.Capture(host).RunJobs();
         host.UpdateLayout();
     }
 

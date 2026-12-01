@@ -73,7 +73,7 @@ public sealed partial class RuntimeQueryGenericCommandsTests
         host = new RuntimeQueryHost(() => RuntimeQueryTestValues.CreateServer(pipeName, handler));
         try
         {
-            UiThread.RegisterRunningDispatcher(Dispatcher.UIThread);
+            UiThread.RegisterCurrentDispatcher();
             host.Start();
             var clientTask = Task.Run(() => RuntimeQueryIpcClient.SendRequest(pipeName,
                 new RuntimeQueryRequest(RuntimeQueryTestValues.Version, "exit", null), 5000, RuntimeQueryTestValues.NfhError));

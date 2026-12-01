@@ -15,7 +15,6 @@ using Avalonia.Layout;
 using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Media;
 using Avalonia.Styling;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Xunit;
 
@@ -219,7 +218,7 @@ public sealed class ButtonThemeTests
                         Assert.True(before.Focus());
                         host.KeyPress(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, null);
                         host.KeyRelease(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, null);
-                        Dispatcher.UIThread.RunJobs();
+                        UiTestDispatcher.Capture(host).RunJobs();
                         host.UpdateLayout();
                         Assert.Same(button, host.FocusManager!.GetFocusedElement());
                         Assert.Contains(":focus-visible", button.Classes);
@@ -412,7 +411,7 @@ public sealed class ButtonThemeTests
             {
                 Show(host);
                 Assert.True(button.Focus(NavigationMethod.Tab));
-                Dispatcher.UIThread.RunJobs();
+                UiTestDispatcher.Capture(host).RunJobs();
                 host.UpdateLayout();
                 Border ring = Assert.Single(Rings(button));
                 Assert.Equal(new CornerRadius(10, 12, 4, 7), ring.CornerRadius);
@@ -463,7 +462,7 @@ public sealed class ButtonThemeTests
                     Assert.IsAssignableFrom<ISolidColorBrush>(primary.Foreground).Color);
                 foreach ((string key, object value) in overrides)
                     resources[key] = value;
-                Dispatcher.UIThread.RunJobs();
+                UiTestDispatcher.Capture(host).RunJobs();
                 host.UpdateLayout();
 
                 Assert.True(before.Focus());
@@ -484,7 +483,7 @@ public sealed class ButtonThemeTests
 
                     host.KeyPress(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, null);
                     host.KeyRelease(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, null);
-                    Dispatcher.UIThread.RunJobs();
+                    UiTestDispatcher.Capture(host).RunJobs();
                     host.UpdateLayout();
                     Assert.Same(button, host.FocusManager!.GetFocusedElement());
                     Border ring = Assert.Single(Rings(button));
@@ -537,7 +536,7 @@ public sealed class ButtonThemeTests
                 Color originalFocus = BrushColor(primary, "Nvt.Focus.RingBrush");
                 foreach ((string key, Color color) in overrides)
                     resources[key] = new SolidColorBrush(color);
-                Dispatcher.UIThread.RunJobs();
+                UiTestDispatcher.Capture(host).RunJobs();
 
                 Assert.NotEqual(originalAccent, Assert.IsAssignableFrom<ISolidColorBrush>(primary.Background).Color);
                 foreach ((string key, Color color) in overrides)
@@ -546,7 +545,7 @@ public sealed class ButtonThemeTests
                 {
                     SetState(primary, state);
                     SetState(selected, state);
-                    Dispatcher.UIThread.RunJobs();
+                    UiTestDispatcher.Capture(host).RunJobs();
                     Color filled = overrides[state == "rest" ? "NfcAccentBrush" : "NfcAccentStrongBrush"];
                     Assert.Equal(filled, Assert.IsAssignableFrom<ISolidColorBrush>(primary.Background).Color);
                     Assert.Equal(filled, Assert.IsAssignableFrom<ISolidColorBrush>(primary.BorderBrush).Color);
@@ -587,6 +586,7 @@ public sealed class ButtonThemeTests
                 Child = new Border { Padding = new Thickness(12), Child = content },
             },
         };
+        UiTestDispatcher.Capture(host);
         host.Classes.Add("reducedMotion");
         host.Resources.MergedDictionaries.Add(new ResourceInclude(tokens) { Source = tokens });
         host.Styles.Add(new StyleInclude(styles) { Source = styles });
@@ -596,7 +596,7 @@ public sealed class ButtonThemeTests
     private static void Show(Window host)
     {
         host.Show();
-        Dispatcher.UIThread.RunJobs();
+        UiTestDispatcher.Capture(host).RunJobs();
         host.UpdateLayout();
     }
 

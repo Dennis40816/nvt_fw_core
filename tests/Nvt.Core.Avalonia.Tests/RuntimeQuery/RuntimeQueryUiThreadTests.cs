@@ -1,7 +1,6 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
 using Avalonia.Headless.XUnit;
-using Avalonia.Threading;
 using Nvt.Core.Avalonia.RuntimeQuery;
 using Nvt.Core.Avalonia.Threading;
 using Nvt.Core.RuntimeQuery;
@@ -20,29 +19,30 @@ public sealed class RuntimeQueryUiThreadTests
     public async Task WrapRunsOnUiThreadAndPassesInputsUnchanged(bool nullRequest)
     {
         var original = RuntimeQueryTestValues.DispatcherField.GetValue(null);
-        using var cancellation = new CancellationTokenSource();
-        var request = nullRequest ? null : new RuntimeQueryRequest("request-version", "probe",
-            new Dictionary<string, string> { ["CaseKey"] = " unchanged " });
-        var version = new string(" supplied-version ".ToCharArray());
-        var expected = RuntimeQueryResponseEnvelope.Success(new object());
-        var calls = 0;
-        var handler = RuntimeQueryUiThread.Wrap(async (received, receivedVersion, token) =>
-        {
-            Assert.True(Dispatcher.UIThread.CheckAccess());
-            Assert.Same(request, received);
-            Assert.Same(version, receivedVersion);
-            Assert.Equal(cancellation.Token, token);
-            Assert.False(token.IsCancellationRequested);
-            calls++;
-            await Task.Yield();
-            return expected;
-        }, (_, _) => throw new InvalidOperationException("The error mapper must not run."));
         try
         {
-            UiThread.RegisterRunningDispatcher(Dispatcher.UIThread);
+            var dispatcher = UiThread.RegisterCurrentDispatcher();
+            using var cancellation = new CancellationTokenSource();
+            var request = nullRequest ? null : new RuntimeQueryRequest("request-version", "probe",
+                new Dictionary<string, string> { ["CaseKey"] = " unchanged " });
+            var version = new string(" supplied-version ".ToCharArray());
+            var expected = RuntimeQueryResponseEnvelope.Success(new object());
+            var calls = 0;
+            var handler = RuntimeQueryUiThread.Wrap(async (received, receivedVersion, token) =>
+            {
+                Assert.True(dispatcher.CheckAccess());
+                Assert.Same(request, received);
+                Assert.Same(version, receivedVersion);
+                Assert.Equal(cancellation.Token, token);
+                Assert.False(token.IsCancellationRequested);
+                calls++;
+                await Task.Yield();
+                return expected;
+            }, (_, _) => throw new InvalidOperationException("The error mapper must not run."));
+
             var response = await Task.Run(() =>
             {
-                Assert.False(Dispatcher.UIThread.CheckAccess());
+                Assert.False(dispatcher.CheckAccess());
                 return handler(request, version, cancellation.Token);
             }).WaitAsync(RuntimeQueryTestValues.WaitBound, TestContext.Current.CancellationToken);
             Assert.Same(expected, response);
@@ -101,20 +101,21 @@ public sealed class RuntimeQueryUiThreadTests
     public async Task WrapWhenHandlerThrowsLetsExceptionEscapeUnchanged(bool asynchronous)
     {
         var original = RuntimeQueryTestValues.DispatcherField.GetValue(null);
-        var expected = new InvalidOperationException("synthetic handler failure");
-        async Task<RuntimeQueryResponseEnvelope> ThrowAsync()
-        {
-            await Task.Yield();
-            throw expected;
-        }
-        var handler = RuntimeQueryUiThread.Wrap((_, _, _) =>
-        {
-            Assert.True(Dispatcher.UIThread.CheckAccess());
-            return asynchronous ? ThrowAsync() : throw expected;
-        }, (_, _) => throw new InvalidOperationException("The wrapper must not map handler errors."));
         try
         {
-            UiThread.RegisterRunningDispatcher(Dispatcher.UIThread);
+            var dispatcher = UiThread.RegisterCurrentDispatcher();
+            var expected = new InvalidOperationException("synthetic handler failure");
+            async Task<RuntimeQueryResponseEnvelope> ThrowAsync()
+            {
+                await Task.Yield();
+                throw expected;
+            }
+            var handler = RuntimeQueryUiThread.Wrap((_, _, _) =>
+            {
+                Assert.True(dispatcher.CheckAccess());
+                return asynchronous ? ThrowAsync() : throw expected;
+            }, (_, _) => throw new InvalidOperationException("The wrapper must not map handler errors."));
+
             var actual = await Assert.ThrowsAsync<InvalidOperationException>(() => Task.Run(() =>
                 handler(null, RuntimeQueryTestValues.Version, CancellationToken.None))
                 .WaitAsync(RuntimeQueryTestValues.WaitBound, TestContext.Current.CancellationToken));
@@ -131,25 +132,27 @@ public sealed class RuntimeQueryUiThreadTests
     public async Task SendRequestWhenRuntimeQueryThrowsReturnsIpcErrorEnvelope()
     {
         var original = RuntimeQueryTestValues.DispatcherField.GetValue(null);
-        var pipeName = RuntimeQueryTestValues.NewPipeName();
-        var expected = new InvalidOperationException("NullValue must be in [0,65535].");
-        Exception? reportedException = null;
-        var handler = RuntimeQueryUiThread.Wrap((_, _, _) =>
-        {
-            Assert.True(Dispatcher.UIThread.CheckAccess());
-            throw expected;
-        }, RuntimeQueryTestValues.NfhError);
-        var host = new RuntimeQueryHost(() => RuntimeQueryTestValues.CreateServer(pipeName, handler,
-            (kind, exception) =>
-            {
-                if (kind == RuntimeQueryDiagnostic.HandlerFailed)
-                {
-                    reportedException = exception;
-                }
-            }));
+        RuntimeQueryHost? host = null;
         try
         {
-            UiThread.RegisterRunningDispatcher(Dispatcher.UIThread);
+            var dispatcher = UiThread.RegisterCurrentDispatcher();
+            var pipeName = RuntimeQueryTestValues.NewPipeName();
+            var expected = new InvalidOperationException("NullValue must be in [0,65535].");
+            Exception? reportedException = null;
+            var handler = RuntimeQueryUiThread.Wrap((_, _, _) =>
+            {
+                Assert.True(dispatcher.CheckAccess());
+                throw expected;
+            }, RuntimeQueryTestValues.NfhError);
+            host = new RuntimeQueryHost(() => RuntimeQueryTestValues.CreateServer(pipeName, handler,
+                (kind, exception) =>
+                {
+                    if (kind == RuntimeQueryDiagnostic.HandlerFailed)
+                    {
+                        reportedException = exception;
+                    }
+                }));
+
             host.Start();
             var response = await Task.Run(() => RuntimeQueryIpcClient.SendRequest(pipeName,
                 new RuntimeQueryRequest(RuntimeQueryTestValues.Version, "notch-validation",
@@ -163,7 +166,10 @@ public sealed class RuntimeQueryUiThreadTests
         {
             try
             {
-                await host.StopAsync().WaitAsync(RuntimeQueryTestValues.ShutdownBound, TestContext.Current.CancellationToken);
+                if (host is not null)
+                {
+                    await host.StopAsync().WaitAsync(RuntimeQueryTestValues.ShutdownBound, TestContext.Current.CancellationToken);
+                }
             }
             finally
             {

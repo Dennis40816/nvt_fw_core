@@ -2,9 +2,9 @@
 
 using System.Reflection;
 using Avalonia.Headless.XUnit;
-using Avalonia.Threading;
 using Nvt.Core.Avalonia.RuntimeQuery;
 using Nvt.Core.RuntimeQuery;
+using Nvt.Core.Avalonia.Threading;
 using Xunit;
 
 namespace Nvt.Core.Avalonia.Tests.RuntimeQuery;
@@ -28,6 +28,7 @@ public sealed partial class RuntimeQueryGenericCommandsTests
     [InlineData(" \t ", false)]
     public async Task ExitRequestPreservesConfirmationAcrossRouterSettings(string? confirm, bool confirmed)
     {
+        var dispatcher = UiThread.RegisterCurrentDispatcher();
         foreach (var requireConfirmation in new[] { true, false })
         {
             var requests = new List<RuntimeQueryExitRequest>();
@@ -37,7 +38,7 @@ public sealed partial class RuntimeQueryGenericCommandsTests
                 DecideExit = () => throw new InvalidOperationException("The request delegate replaces the legacy delegate."),
                 DecideExitRequest = request =>
                 {
-                    Assert.True(Dispatcher.UIThread.CheckAccess());
+                    Assert.True(dispatcher.CheckAccess());
                     requests.Add(request);
                     return request.Confirmed ? RuntimeQueryExitResult.Closing : RuntimeQueryExitResult.NeedsConfirmation;
                 },
@@ -63,7 +64,7 @@ public sealed partial class RuntimeQueryGenericCommandsTests
                 AssertFailure(response, "USER_CONFIRMATION_REQUIRED", "Exit requires confirmation.");
             }
             Assert.Equal(0, closes);
-            Dispatcher.UIThread.RunJobs();
+            dispatcher.RunJobs();
             Assert.Equal(confirmed ? 1 : 0, closes);
         }
     }
@@ -74,6 +75,7 @@ public sealed partial class RuntimeQueryGenericCommandsTests
     [InlineData(false)]
     public async Task ExitRequestRejectsInvalidConfirmationBeforeCallingDelegate(bool requireConfirmation)
     {
+        var dispatcher = UiThread.RegisterCurrentDispatcher();
         var closes = 0;
         var options = Options() with
         {
@@ -90,7 +92,7 @@ public sealed partial class RuntimeQueryGenericCommandsTests
 
         AssertFailure(response, "INVALID_ARGUMENTS", "Argument '--confirm' must be true/false (or 1/0, on/off).");
         Assert.Equal(await guardedWriter.RouteAsync("probe", args, TestContext.Current.CancellationToken), response);
-        Dispatcher.UIThread.RunJobs();
+        dispatcher.RunJobs();
         Assert.Equal(0, closes);
     }
 
@@ -101,6 +103,7 @@ public sealed partial class RuntimeQueryGenericCommandsTests
     [InlineData(RuntimeQueryExitResult.Rejected, "EXIT_REJECTED", "Exit was rejected.")]
     public async Task ExitRequestReturnsToolDecision(RuntimeQueryExitResult result, string? code, string? message)
     {
+        var dispatcher = UiThread.RegisterCurrentDispatcher();
         foreach (var requireConfirmation in new[] { true, false })
         {
             var decisions = 0;
@@ -121,7 +124,7 @@ public sealed partial class RuntimeQueryGenericCommandsTests
             AssertExitDecision(response, code, message);
             Assert.Equal(1, decisions);
             Assert.Equal(0, closes);
-            Dispatcher.UIThread.RunJobs();
+            dispatcher.RunJobs();
             Assert.Equal(result == RuntimeQueryExitResult.Closing ? 1 : 0, closes);
         }
     }
@@ -133,6 +136,7 @@ public sealed partial class RuntimeQueryGenericCommandsTests
     [InlineData(RuntimeQueryExitResult.Rejected, "EXIT_REJECTED", "Exit was rejected.")]
     public async Task ExitLegacyDecisionIgnoresConfirmationArguments(RuntimeQueryExitResult result, string? code, string? message)
     {
+        var dispatcher = UiThread.RegisterCurrentDispatcher();
         foreach (var requireConfirmation in new[] { true, false })
         {
             foreach (var confirm in new[] { null, "--confirm", "true", "false", "invalid" })
@@ -157,7 +161,7 @@ public sealed partial class RuntimeQueryGenericCommandsTests
                 AssertExitDecision(response, code, message);
                 Assert.Equal(1, decisions);
                 Assert.Equal(0, closes);
-                Dispatcher.UIThread.RunJobs();
+                dispatcher.RunJobs();
                 Assert.Equal(result == RuntimeQueryExitResult.Closing ? 1 : 0, closes);
             }
         }
@@ -169,6 +173,7 @@ public sealed partial class RuntimeQueryGenericCommandsTests
     [InlineData(false)]
     public async Task ExitRequestReturnsResponseBeforeCloseRuns(bool requireConfirmation)
     {
+        var dispatcher = UiThread.RegisterCurrentDispatcher();
         var events = new List<string>();
         string[] beforeClose = ["decision", "response"];
         var options = Options() with
@@ -181,7 +186,7 @@ public sealed partial class RuntimeQueryGenericCommandsTests
             },
             Close = () =>
             {
-                Assert.True(Dispatcher.UIThread.CheckAccess());
+                Assert.True(dispatcher.CheckAccess());
                 Assert.Equal(beforeClose, events);
                 events.Add("close");
             }
@@ -192,7 +197,7 @@ public sealed partial class RuntimeQueryGenericCommandsTests
         AssertSuccess(response, """{"closing":true}""");
         events.Add("response");
         Assert.Equal(beforeClose, events);
-        Dispatcher.UIThread.RunJobs();
+        dispatcher.RunJobs();
         string[] afterClose = [.. beforeClose, "close"];
         Assert.Equal(afterClose, events);
     }
