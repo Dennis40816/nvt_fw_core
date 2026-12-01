@@ -8,6 +8,16 @@
 目標框架是 `net10.0`，沒有新增套件。
 控制器與控制項位於 `Nvt.Core.Avalonia.LogConsole`。控制器持有投影與持久狀態；列表見[列表檢視](#列表檢視)。
 
+Internal mechanisms in `Nvt.Core.LogConsole` include `ConsoleRowSelection` (replace, add,
+remove, toggle, inclusive range, group membership, and expansion sets), `ConsoleCopyText`
+(the 65,536 UTF-16 character clipboard builder with surrogate-safe truncation), and
+`ConsoleLevelSummary` (level-set classification and hidden error counts).
+`ConsoleExportFormatter.Prefix` and `Suffix` are shared by export and bounded copy:
+absolute local time with invariant culture, optional level, stable source ID, and ` ×N`.
+Copy keeps its character cap; export preserves the complete content. Screen time options
+remain independent. These types and helpers stay internal; the same-version Avalonia
+package consumes them through `InternalsVisibleTo`, without adding public API.
+
 ## 設計與來源
 
 這是已核准 Console 設計的新實作，不是產品 console 的直接移植。
