@@ -10,12 +10,12 @@ namespace Nvt.Core.Avalonia.LogConsole;
 internal static class ConsoleCopyText
 {
     internal const int MaximumCharacters = 65_536;
-    internal static string Source(ConsoleRow row) => row.SourceId[..Math.Min(row.SourceId.Length, MaximumCharacters)];
+    internal static string Source(ConsoleRow row) => Complete(row.SourceId[..Math.Min(row.SourceId.Length, MaximumCharacters)]);
     internal static string Message(ConsoleRow row)
     {
         var text = new StringBuilder();
         AppendContent(text, row.TextContent);
-        return text.ToString();
+        return Complete(text.ToString());
     }
     internal static string Rows(IEnumerable<ConsoleRow> rows, ConsoleExportOptions options)
     {
@@ -33,8 +33,10 @@ internal static class ConsoleCopyText
             AppendContent(text, row.TextContent);
             if (row.Count > 1) Append(text, " ×" + row.Count.ToString(CultureInfo.InvariantCulture));
         }
-        return text.ToString();
+        return Complete(text.ToString());
     }
+    private static string Complete(string text)
+        => text.Length == MaximumCharacters && char.IsHighSurrogate(text[^1]) ? text[..^1] : text;
     private static void Append(StringBuilder text, string value)
         => text.Append(value.AsSpan(0, Math.Min(value.Length, MaximumCharacters - text.Length)));
     private static void AppendContent(StringBuilder text, ILogTextContent content)

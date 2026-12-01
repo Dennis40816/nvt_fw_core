@@ -10,6 +10,41 @@ namespace Nvt.Core.Avalonia.Tests.LogConsole;
 /// <summary>Verifies console state and view contracts.</summary>
 public sealed class ConsoleControllerTests
 {
+    [AvaloniaFact]
+    public void ClearWhilePausedResumesFollowing()
+    {
+        using var fixture = new ConsoleTestStore();
+        fixture.Store.Add(LogLevel.Info, "app", "before clear");
+        fixture.Fence();
+        using var controller = fixture.Controller();
+        controller.Pause();
+        ConsoleTestView.Pump();
+
+        controller.ClearCommand.Execute(null);
+        fixture.Fence();
+        ConsoleTestView.Pump();
+
+        Assert.IsType<ConsoleFollow.Following>(controller.ViewState.Follow);
+        Assert.Empty(controller.Projection.Rows);
+    }
+
+    [AvaloniaFact]
+    public void PauseAfterClearCountsNewEvents()
+    {
+        using var scene = new ConsoleInteractionScene(count: 1, message: "before clear");
+        scene.Click(1);
+        scene.Controller.ClearCommand.Execute(null);
+        scene.Publish("after clear");
+        ConsoleInteractionWindow.Pump(scene.Window);
+        var row = Assert.Single(scene.Controller.Projection.Rows);
+        scene.Click(row.MemberSequences[0]);
+
+        scene.Publish("new while paused");
+        ConsoleInteractionWindow.Pump(scene.Window);
+
+        Assert.Equal(1, scene.Controller.Projection.NewSincePauseCount);
+    }
+
     /// <summary>Level and source counts remain raw while rows apply literal search and dedupe.</summary>
     [AvaloniaFact]
     public void LevelAndSourceFiltersProjectRawCountsIndependentlyOfSearchAndDedupe()

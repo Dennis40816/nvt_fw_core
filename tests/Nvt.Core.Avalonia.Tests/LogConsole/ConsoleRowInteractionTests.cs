@@ -319,6 +319,77 @@ public sealed class ConsoleRowInteractionTests
     }
 
     [AvaloniaTheory]
+    [InlineData(RawInputModifiers.None)]
+    [InlineData(RawInputModifiers.Shift)]
+    public void EndThenUpNavigatesFromTheLastVirtualizedRow(RawInputModifiers modifiers)
+    {
+        using var scene = new ConsoleInteractionScene(count: 500, message: "message");
+        var host = ConsoleInteractionWindow.Host(scene.View);
+        host.Offset = default;
+        ConsoleInteractionWindow.Pump(scene.Window);
+        scene.Click(1);
+        Assert.DoesNotContain(host.Children.OfType<ConsoleRowPresenter>(), row => row.RowId == new ConsoleRowId(500));
+
+        scene.SendKey(Key.End);
+        scene.SendKey(Key.Up, modifiers);
+
+        Assert.Equal(499, scene.View.RowInteraction!.FocusedEntry);
+        Assert.True(scene.Row(499).IsFocused);
+        Assert.Equal(Enumerable.Range(499, modifiers == RawInputModifiers.Shift ? 2 : 1).Select(value => (long)value),
+            scene.Controller.ViewState.Selection.Order().ToArray());
+    }
+
+    // The view follows the newest row here, so revealing the target must survive the layout that follows.
+    [AvaloniaFact]
+    public void HomeWhileFollowingFocusesTheFirstRow()
+    {
+        using var scene = new ConsoleInteractionScene(count: 500, message: "message");
+        var host = ConsoleInteractionWindow.Host(scene.View);
+        scene.View.Focus(NavigationMethod.Tab);
+        ConsoleInteractionWindow.Pump(scene.Window);
+        Assert.IsType<ConsoleFollow.Following>(scene.Controller.ViewState.Follow);
+        Assert.True(host.Offset.Y > 0);
+
+        scene.SendKey(Key.Home);
+
+        Assert.Equal(1, scene.View.RowInteraction!.FocusedEntry);
+        Assert.True(scene.Row(1).IsFocused);
+        Assert.Equal([1L], scene.Controller.ViewState.Selection.Order().ToArray());
+        Assert.Equal(0, host.Offset.Y);
+    }
+
+    // Revealing the target pauses the view, which projects the newest events. The old row of the target is then stale.
+    [AvaloniaFact]
+    public void ShiftEndKeepsTheRangeWhenTheTargetGroupGrowsDuringTheMove()
+    {
+        using var scene = new ConsoleInteractionScene(count: 60);
+        scene.Publish("tail");
+        scene.Controller.ToggleDedupeCommand.Execute(null);
+        ConsoleInteractionWindow.Pump(scene.Window);
+        scene.Key(Key.Home);
+        scene.SendKey(Key.Home);
+        Assert.Equal(1, scene.View.RowInteraction!.FocusedEntry);
+        Assert.Equal(61, scene.Controller.Projection.Rows.Length);
+        scene.Controller.Resume();
+        ConsoleInteractionWindow.Pump(scene.Window);
+
+        // The newer event arrives inside the layout that the move itself asks for.
+        var published = false;
+        ConsoleInteractionWindow.Host(scene.View).LayoutUpdated += (_, _) =>
+        {
+            if (published) return;
+            published = true;
+            scene.Publish("tail");
+            scene.Window.Dispatcher.RunJobs();
+        };
+        scene.SendKey(Key.End, RawInputModifiers.Shift);
+
+        Assert.True(published);
+        Assert.True(scene.Controller.ViewState.Selection.Count >= 61,
+            "selected " + string.Join(",", scene.Controller.ViewState.Selection.Order()));
+    }
+
+    [AvaloniaTheory]
     [InlineData(Key.Down, 2)]
     [InlineData(Key.PageDown, 4)]
     [InlineData(Key.End, 4)]
