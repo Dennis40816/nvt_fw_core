@@ -44,8 +44,8 @@
     },
     {
       "path": "repo-health.ps1",
-      "sha256": "2bf1413a1b65da4fea084cdbfadfefce7bf5e436714d098210fb243af61cf502",
-      "byteLength": 143458
+      "sha256": "206e6c2b132de41258467cb1b27da1ba698539db996f1512a75ed58084e72c8d",
+      "byteLength": 143734
     }
   ]
 }

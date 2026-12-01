@@ -88,8 +88,25 @@ class Ratchet(unittest.TestCase):
         data['config']['minimum_tokens'] = 500
         self.baseline.write_text(json.dumps(data), encoding='utf-8')
         self.assertEqual(2, self.run_tool().returncode)
+        data['config']['minimum_tokens'] = 75
+        data['repos']['demo']['tokens'] = float('nan')
+        self.baseline.write_text(json.dumps(data), encoding='utf-8')
+        self.assertEqual(2, self.run_tool().returncode)
+        self.baseline.unlink()
+        self.run_tool('--update')
+        self.assertEqual(0, self.run_tool().returncode)
         self.assertEqual(2, self.run_tool('--ref', 'no-such-ref').returncode)
 
+    def test_back_to_back_copies_in_one_file_count(self):
+        self.write('src/Second.cs', 'class Empty { }\n')
+        self.write('src/First.cs', source('First', BODY * 3))
+        self.run_tool('--update')
+        before = self.tokens()
+        self.write('src/First.cs', source('First', BODY * 4))
+        result = self.run_tool()
+        self.assertEqual(1, result.returncode, result.stdout + result.stderr)
+        self.assertIn('ABOVE', result.stdout)
+        self.assertGreater(before, 0)
 
     def test_reduction_requires_lowering_in_the_same_change(self):
         self.run_tool('--update')
@@ -194,6 +211,14 @@ class Ratchet(unittest.TestCase):
         result = self.run_health_step()
         self.assertEqual(1, result.returncode, result.stdout + result.stderr)
         self.assertIn('exceeds base baseline', result.stdout)
+
+    def test_health_step_a_baseline_at_the_base_ref_cannot_be_removed(self):
+        self.run_tool('--update')
+        self.commit()
+        self.baseline.unlink()
+        result = self.run_health_step()
+        self.assertEqual(1, result.returncode, result.stdout + result.stderr)
+        self.assertIn('was removed', result.stdout)
 
     def test_health_step_tool_error_is_not_a_pass(self):
         self.run_tool('--update')

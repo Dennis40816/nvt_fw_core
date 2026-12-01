@@ -349,7 +349,8 @@ count each token once per file.
   baseline at that ref permits first introduction. Without `-BaseRef`, HEAD is the ceiling.
 - LowerBaseline writes a lower total and never raises it. It runs this step only after the
   other health checks pass. Include `eng/code-health/dup-baseline.json` with the code change.
-- Without the file, the checker skips this step and needs no Python for it.
+- Without the file, the checker skips this step and needs no Python for it. When the file exists at
+  the base ref, removing it fails Verify.
 
 This is a total-only ratchet: removing an old copy can offset a new one. Differently written
 implementations and non-C# code are outside its scope. The `files` map provides diagnostics,

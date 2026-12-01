@@ -1595,8 +1595,13 @@ function Measure-Syntax {
     return $m
 }
 function Invoke-DupRatchet([switch]$Update) {
-    $path = Join-Path $Root 'eng/code-health/dup-baseline.json'
-    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { return 0 }
+    $relative = 'eng/code-health/dup-baseline.json'
+    $path = Join-Path $Root $relative
+    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
+        if (-not $script:AllowedCommit -or -not (& git -C $Root ls-tree --name-only $script:AllowedCommit -- $relative)) { return 0 }
+        Write-Host "$relative was removed; a repository that has the duplicate-code baseline keeps it."
+        return 1
+    }
     $arguments = @('-I', '-B', '-X', 'utf8', (Join-Path $PSScriptRoot 'dup_ratchet.py'), '--repo', $Repo, '--root', $Root, '--baseline', $path)
     if ($script:AllowedCommit) { $arguments += @('--base-ref', $script:AllowedCommit) }
     if ($Update) { $arguments += '--update' }

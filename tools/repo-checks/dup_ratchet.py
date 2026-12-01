@@ -102,7 +102,9 @@ def duplicated_groups(sources, minimum):
             while tokens[a + length] == tokens[b + length] and tokens[a + length] > 0:
                 length += 1
             if owners[a] == owners[b] and a + length > b:
-                continue
+                length = b - a  # back-to-back copies: keep the part that does not overlap
+                if length < minimum:
+                    continue
             matches[tuple(tokens[a:a + length])].update((a, b))
     covered, groups = defaultdict(list), []
     for key, positions in sorted(matches.items(), key=lambda m: (-len(m[0]), sorted(m[1]))):
@@ -157,6 +159,13 @@ def read_sources(root, ref):
     return sources
 
 
+def load_baseline(text):
+    def reject(name):  # NaN would make every size comparison false
+        raise ValueError(f'{name} is not a baseline number')
+
+    return json.loads(text, parse_constant=reject)
+
+
 def main():
     cli = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     cli.add_argument('--repo', required=True, help='key in the baseline file: nfc, core or nfh')
@@ -169,7 +178,7 @@ def main():
     args = cli.parse_args()
 
     baseline_path = Path(args.baseline) if args.baseline else Path(args.root) / 'eng/code-health/dup-baseline.json'
-    stored = json.loads(baseline_path.read_text(encoding='utf-8')) if baseline_path.exists() else {'config': CONFIG, 'repos': {}}
+    stored = load_baseline(baseline_path.read_text(encoding='utf-8')) if baseline_path.exists() else {'config': CONFIG, 'repos': {}}
     if stored['config'] != CONFIG:
         print('cannot compare: the baseline was written with another configuration', file=sys.stderr)
         return 2
@@ -179,7 +188,7 @@ def main():
         git_root = Path(git(args.root, 'rev-parse', '--show-toplevel').decode().strip()).resolve()
         relative = baseline_path.resolve().relative_to(git_root).as_posix()
         if git(args.root, 'ls-tree', '--name-only', base, '--', relative):
-            allowed = json.loads(git(args.root, 'show', f'{base}:{relative}').decode('utf-8'))
+            allowed = load_baseline(git(args.root, 'show', f'{base}:{relative}').decode('utf-8'))
             if allowed['config'] != CONFIG:
                 print('cannot compare: the base baseline was written with another configuration', file=sys.stderr)
                 return 2
