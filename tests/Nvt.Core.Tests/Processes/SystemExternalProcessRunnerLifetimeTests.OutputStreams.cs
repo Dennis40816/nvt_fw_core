@@ -5,7 +5,6 @@ using System.Globalization;
 using Nvt.Core.Processes;
 using Nvt.Core.TestSupport;
 using Xunit;
-using FixtureFiles = Nvt.Core.Tests.Files.FixtureFiles;
 
 namespace Nvt.Core.Tests.Processes;
 
@@ -379,7 +378,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
         {
             try
             {
-                text = await FixtureFiles.ReadFixtureTextAsync(path, TestToken);
+                text = await TestFiles.ReadAllTextAsync(path, TestToken);
                 if (int.TryParse(text.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out int processId) && processId > 0)
                 {
                     return processId;

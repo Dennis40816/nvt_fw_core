@@ -6,7 +6,6 @@ using System.Globalization;
 using Nvt.Core.Processes;
 using Nvt.Core.TestSupport;
 using Xunit;
-using FixtureFiles = Nvt.Core.Tests.Files.FixtureFiles;
 
 namespace Nvt.Core.Tests.Processes;
 
@@ -353,7 +352,7 @@ public sealed class SystemExternalProcessRunnerTests
             {
                 try
                 {
-                    childText = await FixtureFiles.ReadFixtureTextAsync(marker, cancellationToken);
+                    childText = await TestFiles.ReadAllTextAsync(marker, cancellationToken);
                     if (int.TryParse(childText, NumberStyles.None, CultureInfo.InvariantCulture, out int childId) && childId > 0)
                     {
                         return (parent, CaptureProcessIdentity(childId));

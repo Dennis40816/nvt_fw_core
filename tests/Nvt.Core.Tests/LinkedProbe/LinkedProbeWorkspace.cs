@@ -2,6 +2,7 @@
 
 using System.Diagnostics;
 using System.Reflection;
+using Nvt.Core.TestSupport;
 using Xunit;
 
 namespace Nvt.Core.Tests.LinkedProbe;
@@ -70,7 +71,7 @@ internal sealed class LinkedProbeWorkspace : IAsyncDisposable
         }
         string copied = Path.Combine(target, Path.GetFileName(Executable));
         Executable = Path.Combine(target, OperatingSystem.IsWindows() ? "worker helper.exe" : "worker helper");
-        File.Move(copied, Executable);
+        TestFiles.Move(copied, Executable);
     }
 
     internal static async Task ExitAsync(Process process, int expected)

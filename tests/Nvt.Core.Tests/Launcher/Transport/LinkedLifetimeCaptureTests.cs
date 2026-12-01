@@ -8,7 +8,6 @@ using Nvt.Core.TestSupport;
 using Nvt.Core.Tests.LinkedProbe;
 using Nvt.Core.Tests.Processes;
 using Xunit;
-using FixtureFiles = Nvt.Core.Tests.Files.FixtureFiles;
 
 namespace Nvt.Core.Tests.Launcher.Transport;
 
@@ -62,7 +61,7 @@ public sealed class LinkedLifetimeCaptureTests
         {
             await LinkedProbeWorkspace.ExitAsync(child, exit);
             Assert.Equal(exit == 0 ? "Captured" : "InvalidInheritedContext",
-                await FixtureFiles.ReadFixtureTextAsync(marker, TestContext.Current.CancellationToken));
+                await TestFiles.ReadAllTextAsync(marker, TestContext.Current.CancellationToken));
         }
         finally { LinkedLauncherProbe.Stop(child); }
     }
@@ -83,7 +82,7 @@ public sealed class LinkedLifetimeCaptureTests
         try
         {
             await LinkedProbeWorkspace.ExitAsync(child, 24);
-            Assert.Equal("InvalidInheritedContext", await FixtureFiles.ReadFixtureTextAsync(marker, TestContext.Current.CancellationToken));
+            Assert.Equal("InvalidInheritedContext", await TestFiles.ReadAllTextAsync(marker, TestContext.Current.CancellationToken));
         }
         finally { LinkedLauncherProbe.Stop(child); }
     }
@@ -122,14 +121,14 @@ public sealed class LinkedLifetimeCaptureTests
             };
             Assert.Equal(ManagedProcessLifetimeStatus.Active, ManagedProcessLifetimeLease.GetStatus(LinkedLauncherProbe.Protocol, state, kind));
             Assert.Throws<IOException>(() => { using var blocked = new FileStream(state + suffix, FileMode.Open, FileAccess.ReadWrite, FileShare.None); });
-            await FixtureFiles.WriteTextAsync(marker + ".release", "dispose", TestContext.Current.CancellationToken);
+            await TestFiles.WriteAllTextAsync(marker + ".release", "dispose", TestContext.Current.CancellationToken);
             Assert.Equal("False", await LinkedLauncherProbe.MarkerAsync(marker + ".disposed"));
             Assert.False(child.HasExited);
             using (var released = new FileStream(state + suffix, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
             {
                 Assert.True(released.CanWrite);
             }
-            await FixtureFiles.WriteTextAsync(marker + ".exit", "exit", TestContext.Current.CancellationToken);
+            await TestFiles.WriteAllTextAsync(marker + ".exit", "exit", TestContext.Current.CancellationToken);
             await LinkedProbeWorkspace.ExitAsync(child, 0);
             Assert.Equal(ManagedProcessLifetimeStatus.Exited, ManagedProcessLifetimeLease.GetStatus(LinkedLauncherProbe.Protocol, state, kind));
         }
@@ -154,7 +153,7 @@ public sealed class LinkedLifetimeCaptureTests
         try
         {
             await LinkedProbeWorkspace.ExitAsync(child, 24);
-            Assert.Equal("InvalidInheritedContext", await FixtureFiles.ReadFixtureTextAsync(marker, TestContext.Current.CancellationToken));
+            Assert.Equal("InvalidInheritedContext", await TestFiles.ReadAllTextAsync(marker, TestContext.Current.CancellationToken));
             Assert.True(arbitrary.CanWrite);
         }
         finally { LinkedLauncherProbe.Stop(child); }
@@ -171,7 +170,7 @@ public sealed class LinkedLifetimeCaptureTests
         try
         {
             await LinkedProbeWorkspace.ExitAsync(child, 24);
-            Assert.Equal("NotInherited", await FixtureFiles.ReadFixtureTextAsync(marker, TestContext.Current.CancellationToken));
+            Assert.Equal("NotInherited", await TestFiles.ReadAllTextAsync(marker, TestContext.Current.CancellationToken));
         }
         finally { LinkedLauncherProbe.Stop(child); }
     }

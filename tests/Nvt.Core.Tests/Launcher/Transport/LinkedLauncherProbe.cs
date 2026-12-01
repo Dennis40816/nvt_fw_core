@@ -4,9 +4,9 @@ using System.Diagnostics;
 using Nvt.Core.Launcher.Coordination;
 using Nvt.Core.Launcher.Transport;
 using Nvt.Core.Processes;
+using Nvt.Core.TestSupport;
 using Nvt.Core.Tests.LinkedProbe;
 using Xunit;
-using FixtureFiles = Nvt.Core.Tests.Files.FixtureFiles;
 
 namespace Nvt.Core.Tests.Launcher.Transport;
 
@@ -61,7 +61,7 @@ internal static class LinkedLauncherProbe
             {
                 if (File.Exists(path))
                 {
-                    string value = await FixtureFiles.ReadFixtureTextAsync(path, TestContext.Current.CancellationToken);
+                    string value = await TestFiles.ReadAllTextAsync(path, TestContext.Current.CancellationToken);
                     if (value.Length > 0) { return value; }
                 }
             }

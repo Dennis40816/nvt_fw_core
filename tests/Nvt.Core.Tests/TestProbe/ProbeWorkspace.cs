@@ -3,8 +3,8 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Text;
+using Nvt.Core.TestSupport;
 using Xunit;
-using FixtureFiles = Nvt.Core.Tests.Files.FixtureFiles;
 
 namespace Nvt.Core.Tests.TestProbe;
 
@@ -69,7 +69,7 @@ internal sealed class ProbeWorkspace : IAsyncDisposable
         }
         string copied = Path.Combine(target, Path.GetFileName(Executable));
         Executable = Path.Combine(target, OperatingSystem.IsWindows() ? "worker helper.exe" : "worker helper");
-        File.Move(copied, Executable);
+        TestFiles.Move(copied, Executable);
     }
 
     internal static async Task ExitAsync(Process process, int expected, int seconds = 5)
@@ -99,7 +99,7 @@ internal sealed class ProbeWorkspace : IAsyncDisposable
         {
             try
             {
-                string text = await FixtureFiles.ReadFixtureTextAsync(path, TestContext.Current.CancellationToken);
+                string text = await TestFiles.ReadAllTextAsync(path, TestContext.Current.CancellationToken);
                 if (text.Length != 0)
                 {
                     return text;
@@ -124,7 +124,7 @@ internal sealed class ProbeWorkspace : IAsyncDisposable
     }
 
     internal static async Task FileAsync(string path, string expected) =>
-        Assert.Equal(Encoding.UTF8.GetBytes(expected), await FixtureFiles.ReadBytesAsync(path, TestContext.Current.CancellationToken));
+        Assert.Equal(Encoding.UTF8.GetBytes(expected), await TestFiles.ReadAllBytesAsync(path, TestContext.Current.CancellationToken));
 
     internal static async Task KillAsync(Process process)
     {

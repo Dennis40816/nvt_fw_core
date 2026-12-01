@@ -56,7 +56,7 @@ internal static class ProcessProbe
             File.Copy(file, Path.Combine(target, Path.GetRelativePath(source, file)));
         }
         string renamed = Path.Combine(target, name + (OperatingSystem.IsWindows() ? ".exe" : ""));
-        File.Move(Path.Combine(target, Path.GetFileName(Executable)), renamed);
+        TestFiles.Move(Path.Combine(target, Path.GetFileName(Executable)), renamed);
         return renamed;
     }
 }
