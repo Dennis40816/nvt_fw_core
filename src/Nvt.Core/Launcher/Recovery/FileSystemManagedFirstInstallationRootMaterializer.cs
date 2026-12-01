@@ -24,20 +24,7 @@ public sealed partial class FileSystemManagedFirstInstallationRootMaterializer
     private const string BootstrapLaunchRecordedPhase =
         ManagedSetupMarkerIO.BootstrapLaunchRecordedPhase;
 
-    private readonly Func<string, CancellationToken, ValueTask>? _stagingCustodyAcquired;
-    private readonly Func<string, CancellationToken, ValueTask>? _destinationCustodyAcquired;
-    private readonly Func<string, CancellationToken, ValueTask>? _closedRootVerified;
-    private readonly Action<string>? _beforeRepositoryStagingDelete;
-    private readonly Action<string>? _beforeRepositoryStagingCleanup;
-    private readonly Action<int, WindowsSetupStagingCleanupState>?
-        _repositoryStagingCleanupAttemptObserved;
-    private readonly Func<TimeSpan, CancellationToken, ValueTask>?
-        _repositoryStagingCleanupDelay;
-    private readonly Func<int, int>? _repositoryStagingDeleteOpenStatusOverride;
-    private readonly Func<int, int>? _repositoryOwnedDeletionObservationStatusOverride;
-    private readonly Action? _afterMarkerTopologyProof;
-    private readonly Action<string>? _afterRootPromotion;
-    private readonly Action<ManagedSetupBoundary>? _boundaryReached;
+    private readonly ManagedSetupTestHooks _hooks;
     private readonly ManagedSetupPayloadInstaller _installer;
     private readonly IManagedVersionRepository _repository;
     private readonly ManagedSetupLayout _layout;
@@ -72,7 +59,8 @@ public sealed partial class FileSystemManagedFirstInstallationRootMaterializer
         int maximumMarkerBytes, int maximumDescriptorBytes, long maximumExecutableBytes,
         ManagedSetupTestHooks hooks, Action<Exception>? observerDiagnostics = null)
     {
-        _boundaryReached = hooks.BoundaryReached;
+        _ = hooks.BoundaryReached; // Preserve the first hooks access before validating other arguments.
+        _hooks = hooks;
         _repository = repository ?? throw new ArgumentNullException(nameof(repository));
         _installer = installer ?? throw new ArgumentNullException(nameof(installer));
         _layout = layout ?? throw new ArgumentNullException(nameof(layout));
@@ -85,17 +73,6 @@ public sealed partial class FileSystemManagedFirstInstallationRootMaterializer
         _maximumExecutableBytes = maximumExecutableBytes;
         _maximumDescriptorBytes = maximumDescriptorBytes;
         _observerDiagnostics = observerDiagnostics;
-        _stagingCustodyAcquired = hooks.StagingCustodyAcquired;
-        _destinationCustodyAcquired = hooks.DestinationCustodyAcquired;
-        _closedRootVerified = hooks.ClosedRootVerified;
-        _beforeRepositoryStagingDelete = hooks.BeforeRepositoryStagingDelete;
-        _beforeRepositoryStagingCleanup = hooks.BeforeRepositoryStagingCleanup;
-        _repositoryStagingCleanupAttemptObserved = hooks.RepositoryStagingCleanupAttemptObserved;
-        _repositoryStagingCleanupDelay = hooks.RepositoryStagingCleanupDelay;
-        _repositoryStagingDeleteOpenStatusOverride = hooks.RepositoryStagingDeleteOpenStatusOverride;
-        _repositoryOwnedDeletionObservationStatusOverride = hooks.RepositoryOwnedDeletionObservationStatusOverride;
-        _afterMarkerTopologyProof = hooks.AfterMarkerTopologyProof;
-        _afterRootPromotion = hooks.AfterRootPromotion;
     }
 
     /// <inheritdoc />
@@ -204,15 +181,15 @@ public sealed partial class FileSystemManagedFirstInstallationRootMaterializer
                 ManagedSetupDestinationCustody.TryAcquire(
                     request.Root,
                     out custody,
-                    _repositoryStagingDeleteOpenStatusOverride,
-                    _repositoryOwnedDeletionObservationStatusOverride);
+                    _hooks.RepositoryStagingDeleteOpenStatusOverride,
+                    _hooks.RepositoryOwnedDeletionObservationStatusOverride);
             if (custodyIssue != ManagedFirstInstallationMaterializationIssue.None)
             {
                 return Failure(custodyIssue);
             }
-            if (_destinationCustodyAcquired is not null)
+            if (_hooks.DestinationCustodyAcquired is not null)
             {
-                await _destinationCustodyAcquired(request.Root, cancellationToken).ConfigureAwait(false);
+                await _hooks.DestinationCustodyAcquired(request.Root, cancellationToken).ConfigureAwait(false);
             }
             ManagedFirstInstallationMaterializationIssue finalAdmission = custody!.AdmitFreshDestination();
             if (finalAdmission != ManagedFirstInstallationMaterializationIssue.None)
@@ -225,7 +202,7 @@ public sealed partial class FileSystemManagedFirstInstallationRootMaterializer
                 custody,
                 transaction.MarkerName,
                 _markerIO.Serialize(transaction.Marker),
-                _boundaryReached, cancellationToken).ConfigureAwait(false);
+                _hooks.BoundaryReached, cancellationToken).ConfigureAwait(false);
             if (!createdMarker.IsSuccess)
             {
                 return Failure(createdMarker.Issue);
@@ -248,13 +225,13 @@ public sealed partial class FileSystemManagedFirstInstallationRootMaterializer
                     transaction.PromotedMarker,
                     markerStream,
                     custody,
-                    _markerIO, _maximumExecutableBytes, _observerDiagnostics, _boundaryReached,
+                    _markerIO, _maximumExecutableBytes, _observerDiagnostics, _hooks.BoundaryReached,
                     cancellation => VerifyClosedRootAsync(
                         request.Root,
                         request.PayloadIdentity,
                         request.ExpectedAdmission,
                         cancellation),
-                    _afterMarkerTopologyProof),
+                    _hooks.AfterMarkerTopologyProof),
             };
             custody = null;
             markerStream = null;
@@ -317,7 +294,7 @@ public sealed partial class FileSystemManagedFirstInstallationRootMaterializer
         {
             return ManagedFirstInstallationMaterializationIssue.RecoveryRequired;
         }
-        _boundaryReached?.Invoke(ManagedSetupBoundary.BeforePromotion);
+        _hooks.BoundaryReached?.Invoke(ManagedSetupBoundary.BeforePromotion);
         ManagedFirstInstallationMaterializationIssue promotion = custody.Promote(
             Path.GetFileName(request.Root));
         if (promotion != ManagedFirstInstallationMaterializationIssue.None)
@@ -343,9 +320,9 @@ public sealed partial class FileSystemManagedFirstInstallationRootMaterializer
         {
             return staging;
         }
-        if (_stagingCustodyAcquired is not null)
+        if (_hooks.StagingCustodyAcquired is not null)
         {
-            await _stagingCustodyAcquired(transaction.StagingRoot, cancellationToken).ConfigureAwait(false);
+            await _hooks.StagingCustodyAcquired(transaction.StagingRoot, cancellationToken).ConfigureAwait(false);
         }
 
         string launcherPath = Path.Combine(transaction.StagingRoot, _layout.DistributionLauncherFileName);
@@ -391,20 +368,20 @@ public sealed partial class FileSystemManagedFirstInstallationRootMaterializer
 
         IVersionManagerStateStore seedStore = _seedStoreFactory(
             Path.Combine(transaction.StagingRoot, _layout.SeedFileName));
-        _boundaryReached?.Invoke(ManagedSetupBoundary.BeforeSeedWrite);
+        _hooks.BoundaryReached?.Invoke(ManagedSetupBoundary.BeforeSeedWrite);
         await seedStore.SaveAsync(request.Seed, cancellationToken).ConfigureAwait(false);
-        _boundaryReached?.Invoke(ManagedSetupBoundary.AfterSeedWrite);
+        _hooks.BoundaryReached?.Invoke(ManagedSetupBoundary.AfterSeedWrite);
 
         string repositoryStaging = Path.Combine(
             transaction.StagingRoot,
             FileSystemManagedVersionRepository.StagingDirectoryName);
-        _beforeRepositoryStagingCleanup?.Invoke(repositoryStaging);
+        _hooks.BeforeRepositoryStagingCleanup?.Invoke(repositoryStaging);
         if (!await RemoveEmptyRepositoryStagingAsync(
                 custody,
                 repositoryStaging,
-                _beforeRepositoryStagingDelete,
-                _repositoryStagingCleanupAttemptObserved,
-                _repositoryStagingCleanupDelay,
+                _hooks.BeforeRepositoryStagingDelete,
+                _hooks.RepositoryStagingCleanupAttemptObserved,
+                _hooks.RepositoryStagingCleanupDelay,
                 cancellationToken).ConfigureAwait(false))
         {
             return ManagedFirstInstallationMaterializationIssue.RecoveryRequired;
@@ -430,8 +407,8 @@ public sealed partial class FileSystemManagedFirstInstallationRootMaterializer
     {
         try
         {
-            _boundaryReached?.Invoke(ManagedSetupBoundary.AfterPromotion);
-            _afterRootPromotion?.Invoke(request.Root);
+            _hooks.BoundaryReached?.Invoke(ManagedSetupBoundary.AfterPromotion);
+            _hooks.AfterRootPromotion?.Invoke(request.Root);
             WindowsStableTreeLimits setupTreeLimits = CreateSetupTreeLimits(request.Root, request.PayloadIdentity);
             ManagedFirstInstallationMaterializationIssue captured = custody.CaptureClosedTree(
                 request.Root,
@@ -446,9 +423,9 @@ public sealed partial class FileSystemManagedFirstInstallationRootMaterializer
             {
                 return false;
             }
-            if (_closedRootVerified is not null)
+            if (_hooks.ClosedRootVerified is not null)
             {
-                await _closedRootVerified(request.Root, cancellationToken).ConfigureAwait(false);
+                await _hooks.ClosedRootVerified(request.Root, cancellationToken).ConfigureAwait(false);
                 if (!await VerifyClosedRootAsync(
                         request.Root,
                         request.PayloadIdentity,
@@ -465,8 +442,8 @@ public sealed partial class FileSystemManagedFirstInstallationRootMaterializer
                     transaction.Marker,
                     transaction.PromotedMarker,
                     custody.RevalidateClosedTree,
-                    _afterMarkerTopologyProof,
-                    _boundaryReached, cancellationToken)
+                    _hooks.AfterMarkerTopologyProof,
+                    _hooks.BoundaryReached, cancellationToken)
                 .ConfigureAwait(false);
             return true;
         }

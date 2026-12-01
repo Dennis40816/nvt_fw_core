@@ -291,18 +291,12 @@ public sealed class VersionManagerState
         string updateSource,
         bool requireAlreadyNormalized)
     {
-        if (!Path.IsPathFullyQualified(updateSource))
-        {
-            throw new ArgumentException(
-                "Registry-managed update source must be fully qualified.",
-                nameof(updateSource));
-        }
+        ContractValidation.Reject(!Path.IsPathFullyQualified(updateSource),
+            "Registry-managed update source must be fully qualified.", nameof(updateSource));
         string normalized = Path.TrimEndingDirectorySeparator(Path.GetFullPath(updateSource));
-        return !requireAlreadyNormalized || PathComparer.Equals(normalized, updateSource)
-            ? normalized
-            : throw new ArgumentException(
-                "Registry-managed update source must already be normalized.",
-                nameof(updateSource));
+        ContractValidation.Reject(!(!requireAlreadyNormalized || PathComparer.Equals(normalized, updateSource)),
+            "Registry-managed update source must already be normalized.", nameof(updateSource));
+        return normalized;
     }
 
     private static StringComparer PathComparer => OperatingSystem.IsWindows()

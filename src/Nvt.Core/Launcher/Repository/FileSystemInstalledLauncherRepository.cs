@@ -135,10 +135,6 @@ public sealed class FileSystemInstalledLauncherRepository : IInstalledLauncherRe
             return read.Sha256 is not null && string.Equals(Convert.ToHexString(read.Sha256).ToLowerInvariant(), identity.Sha256, StringComparison.Ordinal)
                 ? new(identity, InstalledLauncherIssue.None) : new(null, InstalledLauncherIssue.Tampered);
         }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
         {
             return new(null, InstalledLauncherIssue.Unavailable);
