@@ -19,6 +19,37 @@ public sealed class AnonymousPipeManagedLauncherProcessTests
 {
     private const string JobNamePrefix = @"Local\CoreFixture.ManagedTree";
 
+    /// <summary>A busy Launcher lease stays unconfirmed when the deadline fires during acquisition.</summary>
+    [Fact]
+    public async Task BusyLauncherLeaseAtDeadlineIsTerminationUnconfirmedAsync()
+    {
+        RequireWindows();
+        using var workspace = TestWorkspace.Create();
+        string statePath = workspace.GetPath("state/version-manager.v1.json");
+        var protocol = new ManagedLifetimeProtocol(TransportFixture.Names, JobNamePrefix);
+        using ManagedProcessLifetimeLease? held = ManagedProcessLifetimeLease.TryAcquire(
+            protocol, statePath, ManagedProcessLifetimeKind.Launcher);
+        Assert.NotNull(held);
+        using var expiry = new CancellationTokenSource();
+        using var executableLease = new ProbeLease(workspace.GetPath("must-not-start.exe"), workspace.RootPath);
+        using var environment = new ProtocolEnvironmentScope((TransportFixture.Names.BootstrapAdmissionHandle, null));
+        using BootstrapAdmissionSignal admission = BootstrapAdmissionSignal.Capture(TransportFixture.Names);
+        bool validationReached = false;
+        var hooks = new ManagedProcessStartHooks(
+            BeforeStartValidation: _ => validationReached = true,
+            DeadlineSignal: expiry.Token,
+            AfterLifetimeAcquisition: expiry.Cancel);
+        using AnonymousPipeManagedLauncherProcess adapter = Create(admission, hooks);
+
+        LauncherProcessStartResult result = await adapter.StartUntilReadyAsync(
+            workspace.RootPath, statePath, TransportFixture.Launcher(), executableLease, TimeSpan.FromDays(1),
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(new LauncherProcessStartResult(LauncherProcessStartOutcome.TerminationUnconfirmed, null), result);
+        Assert.True(expiry.IsCancellationRequested);
+        Assert.False(validationReached);
+    }
+
     /// <summary>The exact identity and custom state path reach the candidate launcher.</summary>
     [Fact]
     public async Task ExactReadyCarriesCustomStatePathToCandidate()

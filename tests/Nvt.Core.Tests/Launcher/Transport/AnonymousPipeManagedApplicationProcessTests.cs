@@ -18,6 +18,37 @@ public sealed class AnonymousPipeManagedApplicationProcessTests
 {
     private const string JobNamePrefix = @"Local\CoreFixture.ManagedTree";
 
+    /// <summary>A busy application lease stays unconfirmed when the deadline fires during acquisition.</summary>
+    [Fact]
+    public async Task BusyApplicationLeaseAtDeadlineIsTerminationUnconfirmedAsync()
+    {
+        RequireWindows();
+        using var workspace = TestWorkspace.Create();
+        string statePath = workspace.GetPath("state/version-manager.v1.json");
+        var protocol = new ManagedLifetimeProtocol(TransportFixture.Names, JobNamePrefix);
+        using ManagedProcessLifetimeLease? held = ManagedProcessLifetimeLease.TryAcquire(
+            protocol, statePath, ManagedProcessLifetimeKind.Application);
+        Assert.NotNull(held);
+        using var expiry = new CancellationTokenSource();
+        using var executableLease = new ProbeLease(workspace.GetPath("must-not-start.exe"), workspace.RootPath, true);
+        bool validationReached = false;
+        var hooks = new ManagedProcessStartHooks(
+            BeforeStartValidation: _ => validationReached = true,
+            DeadlineSignal: expiry.Token,
+            AfterLifetimeAcquisition: expiry.Cancel);
+        var adapter = new AnonymousPipeManagedApplicationProcess(
+            TransportFixture.Descriptor, TransportFixture.ApplicationReadyCharacters, statePath,
+            JobNamePrefix, ManagedProcessTermination.Instance, hooks);
+
+        ManagedProcessStartResult result = await adapter.StartUntilReadyAsync(
+            workspace.RootPath, TransportFixture.Version, executableLease, TimeSpan.FromDays(1),
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(new ManagedProcessStartResult(ManagedProcessStartOutcome.TerminationUnconfirmed, null), result);
+        Assert.True(expiry.IsCancellationRequested);
+        Assert.False(validationReached);
+    }
+
     /// <summary>The exact signal succeeds and the original lifetime observation completes within ten seconds.</summary>
     [Fact]
     public async Task ExactReadySignalSucceeds()

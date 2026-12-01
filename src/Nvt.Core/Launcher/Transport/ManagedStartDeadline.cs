@@ -63,47 +63,46 @@ internal sealed class ManagedStartDeadline
         Task<TResult> worker = Task.Run(start);
         try
         {
-            return await worker.WaitAsync(Token).ConfigureAwait(false);
+            TResult result = await worker.WaitAsync(Token).ConfigureAwait(false);
+            if (Volatile.Read(ref _creationStarted) == 0)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+            }
+            return result;
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException) when (Token.IsCancellationRequested)
         {
             // Once native creation began, its worker owns the terminal result.
             // READY may have been accepted just before cancellation; discarding
             // that result would leave a live accepted child without a state commit.
-            if (Volatile.Read(ref _creationStarted) != 0)
+            // Before creation, wait for lease release with the same bound, then
+            // preserve caller cancellation even if the worker returns a result.
+            bool cancelledBeforeCreation = cancellationToken.IsCancellationRequested &&
+                Volatile.Read(ref _creationStarted) == 0;
+            try
             {
-                try
+                TResult result = await worker.WaitAsync(
+                        CleanupWaitTimeout,
+                        _time,
+                        CancellationToken.None)
+                    .ConfigureAwait(false);
+                if (!cancelledBeforeCreation)
                 {
-                    return await worker.WaitAsync(
-                            CleanupWaitTimeout,
-                            _time,
-                            CancellationToken.None)
-                        .ConfigureAwait(false);
+                    return result;
                 }
-                catch (TimeoutException)
+            }
+            catch (OperationCanceledException) when (cancelledBeforeCreation)
+            {
+                // The worker has completed its pre-creation cleanup.
+            }
+            catch (TimeoutException)
+            {
+                if (!cancelledBeforeCreation)
                 {
                     return terminationUnconfirmed();
                 }
             }
             throw;
-        }
-        catch (OperationCanceledException) when (Token.IsCancellationRequested)
-        {
-            // Before creation the worker may still own its lease and pipe. After
-            // creation it may need both bounded termination steps. In either case,
-            // fallback is safe only after the worker has completed its cleanup.
-            try
-            {
-                return await worker.WaitAsync(
-                        CleanupWaitTimeout,
-                        _time,
-                        CancellationToken.None)
-                    .ConfigureAwait(false);
-            }
-            catch (TimeoutException)
-            {
-                return terminationUnconfirmed();
-            }
         }
         finally
         {

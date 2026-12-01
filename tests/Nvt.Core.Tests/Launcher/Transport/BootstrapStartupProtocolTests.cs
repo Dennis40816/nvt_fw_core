@@ -279,6 +279,55 @@ public sealed class BootstrapStartupProtocolTests
         Assert.False(WindowsPipeHandles.IsOpen(duplicate));
     }
 
+    /// <summary>Cancellation during a claimed receipt preserves fallback and emits exactly one line.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AdmissionCancellationPreservesFallbackAndWritesExactlyOnceAsync(bool cancelBeforeFlush)
+    {
+        RequireWindows();
+        using var pipe = new AnonymousPipeServerStream(PipeDirection.In, HandleInheritability.None);
+        string duplicate = WindowsPipeHandles.DuplicateClient(pipe);
+        using var environment = AdmissionEnvironment(duplicate);
+        using var expiry = new CancellationTokenSource();
+        using BootstrapAdmissionSignal admission = BootstrapAdmissionSignal.Capture(
+            TransportFixture.Names,
+            beforeWrite: cancelBeforeFlush ? null : expiry.Cancel,
+            beforeFlush: cancelBeforeFlush ? expiry.Cancel : null);
+        pipe.DisposeLocalCopyOfClientHandle();
+
+        bool candidateReported = await admission.ReportAdmittedAsync(expiry.Token);
+        bool fallbackReported = await admission.ReportAdmittedAsync(TestContext.Current.CancellationToken);
+
+        Assert.True(expiry.IsCancellationRequested);
+        Assert.True(candidateReported);
+        Assert.True(fallbackReported);
+        using var bytes = new MemoryStream();
+        await pipe.CopyToAsync(bytes, TestContext.Current.CancellationToken);
+        Assert.Equal("ADMITTED\n"u8.ToArray(), bytes.ToArray());
+    }
+
+    /// <summary>Cancellation before claiming leaves the one-use receipt available to fallback.</summary>
+    [Fact]
+    public async Task CancelledAdmissionEntryLeavesReceiptAvailableToFallbackAsync()
+    {
+        RequireWindows();
+        using var pipe = new AnonymousPipeServerStream(PipeDirection.In, HandleInheritability.None);
+        string duplicate = WindowsPipeHandles.DuplicateClient(pipe);
+        using var environment = AdmissionEnvironment(duplicate);
+        using BootstrapAdmissionSignal admission = BootstrapAdmissionSignal.Capture(TransportFixture.Names);
+        using var expiry = new CancellationTokenSource();
+        pipe.DisposeLocalCopyOfClientHandle();
+        await expiry.CancelAsync();
+
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            async () => await admission.ReportAdmittedAsync(expiry.Token));
+        Assert.True(await admission.ReportAdmittedAsync(TestContext.Current.CancellationToken));
+        using var bytes = new MemoryStream();
+        await pipe.CopyToAsync(bytes, TestContext.Current.CancellationToken);
+        Assert.Equal("ADMITTED\n"u8.ToArray(), bytes.ToArray());
+    }
+
     private static ProtocolEnvironmentScope StartEnvironment(string? context, string? handle) =>
         new((TransportFixture.Names.BootstrapStartContext, context), (TransportFixture.Names.BootstrapStartHandle, handle));
     private static ProtocolEnvironmentScope AdmissionEnvironment(string? handle) =>
