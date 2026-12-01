@@ -1792,6 +1792,44 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
             } finally { Restore-Head }
             $result.Commit | Should Be $script:MergeSha
         }
+        It 'publishes and counts a workflow from a subfolder with diff.relative enabled' {
+            $workflow = Set-WorkflowHead
+            $folder = Join-Path $script:GitRoot 'sub'
+            $null = [IO.Directory]::CreateDirectory($folder)
+            $null = Invoke-GhAppGit $script:GitRoot @('config', 'diff.relative', 'true')
+            Mock-RemoteRef
+            try {
+                New-RemoteFixture
+                Set-Responses @(New-GitPushSteps)
+                $result = Push-GhAppBranch -Worktree $folder -LocalBase $script:BaseCommit -RemoteParent $script:BaseCommit `
+                    -Branch test/module -MessageFile $script:BodyFile -IncludeWorkflowsWrite -WorkflowsLogPath $script:WorkflowsLog
+                $result.Files | Should Be 1
+                $result.Tree | Should Be $workflow.Tree
+                [IO.File]::ReadAllText($script:WorkflowsLog) | Should Match 'files=1 workflowFiles=1'
+                @(Get-HelperRecords).Count | Should Be 1
+            } finally {
+                $script:GitPushBase = 'https://github.com'
+                $null = Invoke-GhAppGit $script:GitRoot @('config', '--unset', 'diff.relative')
+                [IO.Directory]::Delete($folder)
+                Restore-Head
+            }
+        }
+        It 'still refuses workflows permission for ordinary changes from a relative subfolder' {
+            $folder = Join-Path $script:GitRoot 'sub'
+            $null = [IO.Directory]::CreateDirectory($folder)
+            $null = Invoke-GhAppGit $script:GitRoot @('config', 'diff.relative', 'true')
+            try {
+                Get-Message {
+                    Push-GhAppBranch -Worktree $folder -LocalBase $script:BaseCommit -RemoteParent $script:BaseCommit `
+                        -Branch test/module -MessageFile $script:BodyFile -IncludeWorkflowsWrite -WorkflowsLogPath $script:WorkflowsLog
+                } | Should Be 'IncludeWorkflowsWrite refused: the push changes no file under .github/workflows/.'
+                @(Get-Calls).Count | Should Be 0
+                @(Get-HelperRecords).Count | Should Be 0
+            } finally {
+                $null = Invoke-GhAppGit $script:GitRoot @('config', '--unset', 'diff.relative')
+                [IO.Directory]::Delete($folder)
+            }
+        }
         It 'asks for the workflows permission for the token of a git push' {
             $workflow = Set-WorkflowHead
             Mock-RemoteRef
@@ -3229,6 +3267,18 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
             Get-GhAppPatchId $script:ReviewGitRoot $script:BaseUpdateMerges[0] $script:BaseUpdateCommits[0] | Should Be $script:PatchId
             $script:OtherPatchId | Should Not Be $script:PatchId
         }
+        It 'keeps the whole-repository patch-id from a subfolder with diff.relative enabled' {
+            $folder = Join-Path $script:ReviewGitRoot 'sub'
+            $null = [IO.Directory]::CreateDirectory($folder)
+            $null = Invoke-GhAppGit $script:ReviewGitRoot @('config', 'diff.relative', 'true')
+            try {
+                Get-GhAppPatchId $folder $script:ReviewedSha $script:ReviewBase | Should Be $script:PatchId
+                Get-GhAppPatchId $folder $script:RebasedWhitespace $script:ReviewBase | Should Be $script:PatchId
+            } finally {
+                $null = Invoke-GhAppGit $script:ReviewGitRoot @('config', '--unset', 'diff.relative')
+                [IO.Directory]::Delete($folder)
+            }
+        }
         It 'refuses to identify an empty diff' {
             Get-Message { Get-GhAppPatchId $script:ReviewGitRoot $script:ReviewedSha $script:ReviewedSha } | Should Be 'The pull request has no diff to identify.'
         }
@@ -3619,6 +3669,7 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
             Reset-Fixture; Import-Fixture
             # The fixtures already contain every object. Only fetching is replaced; the probe commit and patch-ids use real Git.
             Mock Sync-GhAppReviewCommits {}
+            $script:GuardGitPush = $false
             $script:PushLogFile = Join-Path $script:FixtureRoot 'push-after-review.log'
             if ([IO.File]::Exists($script:PushLogFile)) { [IO.File]::Delete($script:PushLogFile) }
             $script:PatchId = Get-GhAppPatchId $script:ReviewGitRoot $script:ReviewedSha $script:ReviewBase
@@ -3657,6 +3708,162 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
             $result.Commit | Should Be $script:MergeSha
             $log = [IO.File]::ReadAllText($script:PushLogFile)
             $log | Should Match "push after owner review kind=base-merge pr=#7 branch=test/module parents=$script:ReviewedSha,$script:ReviewBase"
+        }
+        function New-GuardGitSteps {
+            param([string[]]$Parents = @($script:ReviewedSha, $script:ReviewBase), [switch]$Unreviewed)
+            if ($Unreviewed) {
+                New-ApiStep 'pulls?state=open&head=example-owner%3Atest%2Fmodule&per_page=100&page=1' -Value @()
+            } else { New-GuardReadSteps }
+            foreach ($parent in $Parents) {
+                $tree = (Invoke-GhAppGit $script:ReviewGitRoot @('rev-parse', "$parent^{tree}")).Trim()
+                New-ApiStep "git/commits/$parent" -Value @{ tree = @{ sha = $tree } }
+            }
+            @{ Arguments = @('api', '/users/example-app%5Bbot%5D', '--hostname', 'github.com', '--method', 'GET'); App = $false
+                Output = '{"id":42}'; Error = ''; ExitCode = 0 }
+        }
+        function New-GuardRemote {
+            New-RemoteFixture
+            $script:GuardGitPush = $true
+            # Pester 3 keeps mocks for the whole block; API push tests must consume their fake ref responses.
+            Mock Invoke-GhAppApi {
+                $name = [Uri]::UnescapeDataString($Suffix.Substring('git/ref/'.Length))
+                [pscustomobject]@{ object = [pscustomobject]@{ sha = [string](& git --git-dir $script:RemoteRepo rev-parse "refs/$name") } }
+            } -ParameterFilter { $script:GuardGitPush -and $Suffix -clike 'git/ref/heads/*' }
+            $null = Invoke-GhAppGit $script:ReviewGitRoot @('push', '--quiet', $script:RemoteRepo,
+                "$($script:ReviewedSha):refs/heads/test/module", "$($script:ReviewBase):refs/heads/review-base")
+        }
+        It 'accepts the rebased tree with reviewed head first in the later approval proof' {
+            Add-LedgerFixture -Head $script:ReviewedSha -PatchId $script:PatchId
+            $tree = (Invoke-GhAppGit $script:ReviewGitRoot @('rev-parse', "$($script:Rebased)^{tree}")).Trim()
+            $probe = New-GhAppPushCommit $script:ReviewGitRoot @{ Name = 'Fixture'; Email = 'fixture@example.invalid' } `
+                $tree @($script:ReviewedSha, $script:ReviewBase) ([Text.Encoding]::UTF8.GetBytes('rebased publication'))
+            Set-Responses @((New-ReviewStep -Reviews @((New-Review -Head $script:ReviewedSha))))
+            $proof = Get-GhAppApprovedReviewRequest (Get-GhAppContext '') 7 $script:ReviewGitRoot `
+                (New-Pr -Head $probe -BaseHead $script:ReviewBase) $script:LedgerFile
+            $proof.Approval.commit_id | Should Be $script:ReviewedSha
+            $proof.Reuse | Should Be $null
+        }
+        It 'refuses a single KeepCommits merge whose rebuilt parent order differs from the proof' {
+            Add-LedgerFixture -Head $script:ReviewedSha
+            $tree = (Invoke-GhAppGit $script:ReviewGitRoot @('rev-parse', "$($script:CleanMerge)^{tree}")).Trim()
+            $reverse = New-GhAppPushCommit $script:ReviewGitRoot @{ Name = 'Fixture'; Email = 'fixture@example.invalid' } `
+                $tree @($script:ReviewBase, $script:ReviewedSha) ([Text.Encoding]::UTF8.GetBytes('reversed merge'))
+            Set-ReviewHead $reverse
+            New-GuardRemote
+            try {
+                Set-Responses @(New-GuardGitSteps)
+                Get-Message {
+                    Push-GhAppBranch -Worktree $script:ReviewGitRoot -LocalBase $script:ReviewedSha -RemoteParent $script:ReviewedSha `
+                        -ExtraParent $script:ReviewBase -Branch test/module -KeepCommits -AllowOpenPr `
+                        -LedgerPath $script:LedgerFile -PushLogPath $script:PushLogFile
+                } | Should Be '#7 has an owner review; push refused. Open a follow-up PR instead.'
+                Read-Remote '%H' refs/heads/test/module | Should Be $script:ReviewedSha
+                @(Get-HelperRecords).Count | Should Be 0
+                [IO.File]::Exists($script:PushLogFile) | Should Be $false
+            } finally { $script:GitPushBase = 'https://github.com' }
+        }
+        It 'allows a single KeepCommits merge whose rebuilt parents match the proof' {
+            Add-LedgerFixture -Head $script:ReviewedSha
+            Set-ReviewHead $script:CleanMerge
+            New-GuardRemote
+            try {
+                Set-Responses @(New-GuardGitSteps)
+                $result = Push-GhAppBranch -Worktree $script:ReviewGitRoot -LocalBase $script:ReviewedSha -RemoteParent $script:ReviewedSha `
+                    -ExtraParent $script:ReviewBase -Branch test/module -KeepCommits -AllowOpenPr `
+                    -LedgerPath $script:LedgerFile -PushLogPath $script:PushLogFile
+                Read-Remote '%P' $result.Commit | Should Be "$script:ReviewedSha $script:ReviewBase"
+                $result.OwnerReviewPush | Should Be 'base-merge'
+            } finally { $script:GitPushBase = 'https://github.com' }
+        }
+        It 'publishes a reviewed rebase onto a different base tree as a non-force merge and preserves approval' {
+            Add-LedgerFixture -Head $script:ReviewedSha -PatchId $script:PatchId
+            Set-ReviewHead $script:Rebased
+            New-GuardRemote
+            try {
+                $steps = @(New-GuardGitSteps)
+                $steps += New-ReviewStep -Reviews @((New-Review -Head $script:ReviewedSha))
+                Set-Responses $steps
+                $result = Push-GhAppBranch -Worktree $script:ReviewGitRoot -LocalBase $script:ReviewBase -RemoteParent $script:ReviewedSha `
+                    -ExtraParent $script:ReviewBase -Branch test/module -MessageFile $script:BodyFile -AllowOpenPr `
+                    -LedgerPath $script:LedgerFile -PushLogPath $script:PushLogFile
+                Read-Remote '%P' $result.Commit | Should Be "$script:ReviewedSha $script:ReviewBase"
+                Read-Remote '%T' $result.Commit | Should Be (Invoke-GhAppGit $script:ReviewGitRoot @('rev-parse', "$($script:Rebased)^{tree}")).Trim()
+                (Invoke-GhAppGit -Worktree $script:ReviewGitRoot -Arguments @('merge-base', '--is-ancestor', $script:ReviewedSha, $result.Commit) -Result).ExitCode | Should Be 0
+                $proof = Get-GhAppApprovedReviewRequest (Get-GhAppContext '') 7 $script:ReviewGitRoot `
+                    (New-Pr -Head $result.Commit -BaseHead $script:ReviewBase) $script:LedgerFile
+                $proof.Approval.commit_id | Should Be $script:ReviewedSha
+                $proof.Reuse | Should Be $null
+            } finally { $script:GitPushBase = 'https://github.com' }
+        }
+        It 'keeps the base tree check for an unreviewed Git push with two parents' {
+            Set-ReviewHead $script:Rebased
+            Set-Responses @(New-GuardGitSteps -Unreviewed)
+            Get-Message {
+                Push-GhAppBranch -Worktree $script:ReviewGitRoot -LocalBase $script:ReviewBase -RemoteParent $script:ReviewedSha `
+                    -ExtraParent $script:ReviewBase -Branch test/module -MessageFile $script:BodyFile
+            } | Should Match '^base tree mismatch:'
+            @(Get-HelperRecords).Count | Should Be 0
+        }
+        It 'keeps the base tree check when the proven second parent is not LocalBase' {
+            Add-LedgerFixture -Head $script:ReviewedSha -PatchId $script:PatchId
+            Set-ReviewHead $script:Rebased
+            Set-Responses @(New-GuardGitSteps)
+            Get-Message {
+                Push-GhAppBranch -Worktree $script:ReviewGitRoot -LocalBase $script:ReviewRoot -RemoteParent $script:ReviewedSha `
+                    -ExtraParent $script:ReviewBase -Branch test/module -MessageFile $script:BodyFile -AllowOpenPr `
+                    -LedgerPath $script:LedgerFile -PushLogPath $script:PushLogFile
+            } | Should Match '^base tree mismatch:'
+            @(Get-HelperRecords).Count | Should Be 0
+        }
+        It 'refuses a single KeepCommits rebase whose rebuilt parent count differs from the proof' {
+            Add-LedgerFixture -Head $script:ReviewedSha -PatchId $script:PatchId
+            Set-ReviewHead $script:Rebased
+            Set-Responses @(New-GuardGitSteps)
+            Get-Message {
+                Push-GhAppBranch -Worktree $script:ReviewGitRoot -LocalBase $script:ReviewBase -RemoteParent $script:ReviewedSha `
+                    -ExtraParent $script:ReviewBase -Branch test/module -KeepCommits -AllowOpenPr `
+                    -LedgerPath $script:LedgerFile -PushLogPath $script:PushLogFile
+            } | Should Be '#7 has an owner review; push refused. Open a follow-up PR instead.'
+            @(Get-HelperRecords).Count | Should Be 0
+            [IO.File]::Exists($script:PushLogFile) | Should Be $false
+        }
+        It 'refuses changed or whitespace-only content before a reviewed Git push' {
+            foreach ($head in @($script:RebasedChanged, $script:RebasedWhitespace)) {
+                Reset-Fixture; Import-Fixture
+                Add-LedgerFixture -Head $script:ReviewedSha -PatchId $script:PatchId
+                Set-ReviewHead $head
+                Set-Responses @(New-GuardReadSteps)
+                Get-Message {
+                    Push-GhAppBranch -Worktree $script:ReviewGitRoot -LocalBase $script:ReviewBase -RemoteParent $script:ReviewedSha `
+                        -ExtraParent $script:ReviewBase -Branch test/module -MessageFile $script:BodyFile -AllowOpenPr `
+                        -LedgerPath $script:LedgerFile -PushLogPath $script:PushLogFile
+                } | Should Be '#7 has an owner review; push refused. Open a follow-up PR instead.'
+                @(Get-Calls).Count | Should Be 2
+                @(Get-HelperRecords).Count | Should Be 0
+                [IO.File]::Exists($script:PushLogFile) | Should Be $false
+            }
+        }
+        It 'keeps the base tree check for the API after a successful reviewed content proof' {
+            Add-LedgerFixture -Head $script:ReviewedSha -PatchId $script:PatchId
+            Set-ReviewHead $script:Rebased
+            Set-Responses @(New-GuardGitSteps)
+            Get-Message { Invoke-GuardPush -LocalBase $script:ReviewBase -Remote $script:ReviewedSha -Extra $script:ReviewBase } |
+                Should Match '^base tree mismatch:'
+            @(Get-HelperRecords).Count | Should Be 0
+        }
+        It 'still refuses a non-fast-forward reviewed Git push with the base as its only parent' {
+            Add-LedgerFixture -Head $script:ReviewedSha -PatchId $script:PatchId
+            Set-ReviewHead $script:Rebased
+            New-GuardRemote
+            try {
+                Set-Responses @(New-GuardGitSteps -Parents @($script:ReviewBase))
+                Get-Message {
+                    Push-GhAppBranch -Worktree $script:ReviewGitRoot -LocalBase $script:ReviewBase -RemoteParent $script:ReviewBase `
+                        -Branch test/module -MessageFile $script:BodyFile -AllowOpenPr `
+                        -LedgerPath $script:LedgerFile -PushLogPath $script:PushLogFile
+                } | Should Match '^git push failed \(exit 1\): \[rejected\] \('
+                Read-Remote '%H' refs/heads/test/module | Should Be $script:ReviewedSha
+            } finally { $script:GitPushBase = 'https://github.com' }
         }
         It 'refuses KeepCommits with more than one new commit after an owner review' {
             Add-LedgerFixture -Head $script:ReviewedSha
