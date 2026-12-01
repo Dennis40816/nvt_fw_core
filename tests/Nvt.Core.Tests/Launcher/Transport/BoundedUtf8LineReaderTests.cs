@@ -142,7 +142,7 @@ public sealed class BoundedUtf8LineReaderTests
     {
         using var stream = new MemoryStream("READY:1.2.3\n"u8.ToArray());
         using var cancellation = new CancellationTokenSource();
-        cancellation.Cancel();
+        await cancellation.CancelAsync();
         _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
             await BoundedUtf8LineReader.ReadAsync(stream, 128, 256, cancellation.Token));
         Assert.True(stream.CanRead);

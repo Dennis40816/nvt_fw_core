@@ -389,7 +389,7 @@ public sealed class BoundedArchiveReaderTests
     public async Task CancellationBeforeReadingPropagatesWithoutConsumption()
     {
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        cancellation.Cancel();
+        await cancellation.CancelAsync();
         await using var source = new GeneratedExpandedStream(8);
         var budget = new ExpandedByteBudget(8);
 
