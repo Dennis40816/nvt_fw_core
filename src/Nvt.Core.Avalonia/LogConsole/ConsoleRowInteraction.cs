@@ -192,10 +192,9 @@ internal sealed class ConsoleRowInteraction
         };
         next = Math.Clamp(next, 0, _view.Projection!.Rows.Length - 1);
         var row = _view.Projection.Rows[next];
-        Activate(row, e.KeyModifiers, false, NavigationMethod.Directional);
         _host.Reveal(next);
         _host.UpdateLayout();
-        FocusRow(row, NavigationMethod.Directional);
+        Activate(row, e.KeyModifiers, false, NavigationMethod.Directional);
     }
 
     private void FocusRow(ConsoleRow row, NavigationMethod method)
