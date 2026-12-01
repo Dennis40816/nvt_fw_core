@@ -92,6 +92,7 @@ public sealed record ConsoleViewState
             var order = anchor.RowOrder.SelectMany(id => MapReadingRow(id).DefaultIfEmpty(id)).Distinct().ToImmutableArray();
             follow = new ConsoleFollow.Paused(anchor with { RowId = rowId, RowOrder = order }, paused.PausedAt);
         }
+        else if (Follow is ConsoleFollow.Paused) follow = new ConsoleFollow.Following();
         return this with
         {
             Follow = follow,
