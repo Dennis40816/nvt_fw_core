@@ -52,10 +52,10 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
             Task<ExternalProcessResult> run = runner.RunAsync(QuietWait(workspace.RootPath, TimeSpan.FromSeconds(60)), cancellation.Token).AsTask();
             _ = await phases.Reached(ExternalProcessRunnerPhase.Started).WaitAsync(Watchdog, TestToken);
 
-            var clock = Stopwatch.StartNew();
+            long startTimestamp = TimeProvider.System.GetTimestamp();
             TimeSpan cancelReturned = await CancelWithinAsync(cancellation, _cancelReturnBound);
             _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run.WaitAsync(Watchdog, TestToken));
-            TimeSpan runEnded = clock.Elapsed;
+            TimeSpan runEnded = TimeProvider.System.GetElapsedTime(startTimestamp);
 
             Assert.True(cancelReturned < _cancelReturnBound, $"Cancel() took {cancelReturned}.");
             Assert.True(runEnded < Fast.Deadline + SchedulingMargin, $"The run took {runEnded} after Cancel().");

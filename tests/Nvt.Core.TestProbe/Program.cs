@@ -172,8 +172,8 @@ namespace Nvt.Core.TestProbe
 
         internal static async Task<bool> HandshakeAsync(Func<bool> complete)
         {
-            long deadline = Environment.TickCount64 + HandshakeLimitMilliseconds;
-            while (!complete() && Environment.TickCount64 < deadline)
+            long startTimestamp = TimeProvider.System.GetTimestamp();
+            while (!complete() && TimeProvider.System.GetElapsedTime(startTimestamp) < TimeSpan.FromMilliseconds(HandshakeLimitMilliseconds))
             {
                 await Task.Delay(HandshakePollMilliseconds);
             }

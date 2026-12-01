@@ -198,8 +198,8 @@ internal static class LauncherModes
 
     internal static async Task<bool> WaitForFileAsync(string path, CancellationToken cancellationToken)
     {
-        long deadline = Environment.TickCount64 + 5_000;
-        while (!File.Exists(path) && Environment.TickCount64 < deadline)
+        long startTimestamp = TimeProvider.System.GetTimestamp();
+        while (!File.Exists(path) && TimeProvider.System.GetElapsedTime(startTimestamp) < TimeSpan.FromMilliseconds(5_000))
         {
             await Task.Delay(10, cancellationToken).ConfigureAwait(false);
         }
