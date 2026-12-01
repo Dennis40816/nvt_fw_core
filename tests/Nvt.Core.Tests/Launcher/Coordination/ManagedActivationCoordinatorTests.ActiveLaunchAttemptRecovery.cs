@@ -2,7 +2,6 @@
 
 using Nvt.Core.Launcher.Activation;
 using Nvt.Core.Launcher.Contracts;
-using Nvt.Core.Launcher.Persistence;
 
 using Nvt.Core.Launcher.Coordination;
 
@@ -71,23 +70,23 @@ public sealed partial class LauncherBootstrapCoordinatorTests
     public async Task BootstrapRecoversApplicationGuardOnlyAfterDesktopLifetimeExited()
     {
         var appStore = new RecordingAppStateStore(
-            VersionActivationPolicy.RecordActiveLaunch(AppState(App100)));
+            VersionActivationPolicy.RecordActiveLaunch(AppState(_app100)));
         var launcherStore = new RecordingLauncherStateStore(
-            LauncherBootstrapState.Create(Root, Launcher100, Launcher100, pending: null, failed: null));
+            LauncherBootstrapState.Create(Root, _launcher100, _launcher100, pending: null, failed: null));
         var process = new RecordingLauncherProcess(LauncherProcessStartOutcome.Ready);
         process.ApplicationLifetimeStatuses.Enqueue(ManagedProcessLifetimeStatus.Active);
         process.ApplicationLifetimeStatuses.Enqueue(ManagedProcessLifetimeStatus.Exited);
 
         LauncherBootstrapResult blocked = await Create(
-            appStore, launcherStore, new RecordingLauncherRepository(Launcher100), process)
+            appStore, launcherStore, new RecordingLauncherRepository(_launcher100), process)
             .RunAsync(TestContext.Current.CancellationToken);
         LauncherBootstrapResult recovered = await Create(
-            appStore, launcherStore, new RecordingLauncherRepository(Launcher100), process)
+            appStore, launcherStore, new RecordingLauncherRepository(_launcher100), process)
             .RunAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(LauncherBootstrapOutcome.TerminationUnconfirmed, blocked.Outcome);
         Assert.Equal(LauncherBootstrapOutcome.Ready, recovered.Outcome);
-        Assert.Equal([Launcher100], process.Started);
+        Assert.Equal([_launcher100], process.Started);
         Assert.Null(appStore.ReadyState.PendingActivation);
         Assert.Null(launcherStore.Current!.Pending);
     }
@@ -99,20 +98,20 @@ public sealed partial class LauncherBootstrapCoordinatorTests
         VersionManagerState appState = AppStateWithPendingActivation();
         var appStore = new RecordingAppStateStore(appState)
         {
-            StateAfterFirstLoad = AppState(App101, App100),
+            StateAfterFirstLoad = AppState(_app101, _app100),
         };
         var launcherStore = new RecordingLauncherStateStore(
-            LauncherBootstrapState.Create(Root, Launcher100, Launcher100, pending: null, failed: null));
+            LauncherBootstrapState.Create(Root, _launcher100, _launcher100, pending: null, failed: null));
         var process = new RecordingLauncherProcess(LauncherProcessStartOutcome.Ready);
 
         LauncherBootstrapResult result = await Create(
             appStore,
             launcherStore,
-            new RecordingLauncherRepository(Launcher100, Launcher101),
+            new RecordingLauncherRepository(_launcher100, _launcher101),
             process).RunAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(LauncherBootstrapOutcome.Ready, result.Outcome);
-        Assert.Equal([Launcher100], process.Started);
+        Assert.Equal([_launcher100], process.Started);
         Assert.Equal(2, launcherStore.SaveCount);
         Assert.Null(launcherStore.Current!.Pending);
     }
@@ -165,33 +164,33 @@ public sealed partial class LauncherBootstrapCoordinatorTests
     public async Task ActiveLauncherTerminationUnconfirmedBlocksSecondRunThenRecoversAfterExit()
     {
         var launcherStore = new RecordingLauncherStateStore(
-            LauncherBootstrapState.Create(Root, Launcher100, Launcher100, pending: null, failed: null));
+            LauncherBootstrapState.Create(Root, _launcher100, _launcher100, pending: null, failed: null));
         var process = new RecordingLauncherProcess(
             LauncherProcessStartOutcome.TerminationUnconfirmed,
             LauncherProcessStartOutcome.Ready);
         process.LauncherLifetimeStatuses.Enqueue(ManagedProcessLifetimeStatus.Active);
         process.LauncherLifetimeStatuses.Enqueue(ManagedProcessLifetimeStatus.Unavailable);
         process.LauncherLifetimeStatuses.Enqueue(ManagedProcessLifetimeStatus.Exited);
-        var appStore = new RecordingAppStateStore(AppState(App100));
+        var appStore = new RecordingAppStateStore(AppState(_app100));
 
         LauncherBootstrapResult first = await Create(
-            appStore, launcherStore, new RecordingLauncherRepository(Launcher100), process)
+            appStore, launcherStore, new RecordingLauncherRepository(_launcher100), process)
             .RunAsync(TestContext.Current.CancellationToken);
         LauncherBootstrapResult second = await Create(
-            appStore, launcherStore, new RecordingLauncherRepository(Launcher100), process)
+            appStore, launcherStore, new RecordingLauncherRepository(_launcher100), process)
             .RunAsync(TestContext.Current.CancellationToken);
         LauncherBootstrapResult unreadable = await Create(
-            appStore, launcherStore, new RecordingLauncherRepository(Launcher100), process)
+            appStore, launcherStore, new RecordingLauncherRepository(_launcher100), process)
             .RunAsync(TestContext.Current.CancellationToken);
         LauncherBootstrapResult recovered = await Create(
-            appStore, launcherStore, new RecordingLauncherRepository(Launcher100), process)
+            appStore, launcherStore, new RecordingLauncherRepository(_launcher100), process)
             .RunAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(LauncherBootstrapOutcome.TerminationUnconfirmed, first.Outcome);
         Assert.Equal(LauncherBootstrapOutcome.TerminationUnconfirmed, second.Outcome);
         Assert.Equal(LauncherBootstrapOutcome.TerminationUnconfirmed, unreadable.Outcome);
         Assert.Equal(LauncherBootstrapOutcome.Ready, recovered.Outcome);
-        Assert.Equal([Launcher100, Launcher100], process.Started);
+        Assert.Equal([_launcher100, _launcher100], process.Started);
         Assert.Null(launcherStore.Current!.Pending);
     }
 
@@ -200,22 +199,22 @@ public sealed partial class LauncherBootstrapCoordinatorTests
     public async Task ActiveLauncherConfirmedFailureClearsGuardAndAllowsLaterReadyStart()
     {
         var launcherStore = new RecordingLauncherStateStore(
-            LauncherBootstrapState.Create(Root, Launcher100, Launcher100, pending: null, failed: null));
+            LauncherBootstrapState.Create(Root, _launcher100, _launcher100, pending: null, failed: null));
         var process = new RecordingLauncherProcess(
             LauncherProcessStartOutcome.StartFailed,
             LauncherProcessStartOutcome.Ready);
-        var appStore = new RecordingAppStateStore(AppState(App100));
+        var appStore = new RecordingAppStateStore(AppState(_app100));
 
         LauncherBootstrapResult first = await Create(
-            appStore, launcherStore, new RecordingLauncherRepository(Launcher100), process)
+            appStore, launcherStore, new RecordingLauncherRepository(_launcher100), process)
             .RunAsync(TestContext.Current.CancellationToken);
         LauncherBootstrapResult second = await Create(
-            appStore, launcherStore, new RecordingLauncherRepository(Launcher100), process)
+            appStore, launcherStore, new RecordingLauncherRepository(_launcher100), process)
             .RunAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(LauncherBootstrapOutcome.StartFailed, first.Outcome);
         Assert.Equal(LauncherBootstrapOutcome.Ready, second.Outcome);
-        Assert.Equal([Launcher100, Launcher100], process.Started);
+        Assert.Equal([_launcher100, _launcher100], process.Started);
         Assert.Null(launcherStore.Current!.Pending);
     }
 }
