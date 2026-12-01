@@ -97,7 +97,14 @@ public sealed class LogStore : IDisposable
     public long Add(LogLevel level, string sourceId, string message, DateTimeOffset? timestamp = null)
     {
         ArgumentNullException.ThrowIfNull(message);
-        return Add(new LogWrite(level, sourceId, new InMemoryLogTextContent(message), timestamp));
+        InMemoryLogTextContent? content = new(message);
+        try
+        {
+            var id = Add(new LogWrite(level, sourceId, content, timestamp));
+            if (id != 0) content = null; // Only acceptance transfers ownership to the store.
+            return id;
+        }
+        finally { content?.Dispose(); }
     }
 
     /// <summary>Prepares and enqueues content, transferring ownership only on acceptance.</summary>

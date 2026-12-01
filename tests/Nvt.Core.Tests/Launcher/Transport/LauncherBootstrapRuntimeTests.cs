@@ -128,6 +128,34 @@ public sealed class LauncherBootstrapRuntimeTests
         await LinkedBootstrapTests.AssertRuntimeAsync(identity, authorize: true);
     }
 
+    /// <summary>A classification fault releases lifetime, START and ADMITTED captures before propagating.</summary>
+    [Fact]
+    public void StartupClassificationFailureReleasesAllCaptures()
+    {
+        RequireWindows();
+        using var workspace = TestWorkspace.Create();
+        using var environment = EmptyContext();
+        using var start = new BootstrapStartAuthorization(TransportFixture.Names);
+        using var admission = new AnonymousPipeServerStream(PipeDirection.In, HandleInheritability.None);
+        string startHandle = DuplicateStart(start);
+        string admissionHandle = WindowsPipeHandles.DuplicateClient(admission);
+        using var inherited = new ProtocolEnvironmentScope(
+            (TransportFixture.Names.BootstrapStartContext, "v1"),
+            (TransportFixture.Names.BootstrapStartHandle, startHandle),
+            (TransportFixture.Names.BootstrapAdmissionHandle, admissionHandle));
+        var trace = new TraceLog();
+        var failure = new IOException("Injected classification failure.");
+        using var lifetime = new FaultingLifetimeCapture(failure, () => trace.Add("lifetime.dispose"));
+        var hooks = new LauncherBootstrapRuntimeHooks((_, _, _) => lifetime);
+        var runtime = Runtime(static (_, _) => throw new InvalidOperationException("State must not be accessed."), hooks);
+
+        Assert.Same(failure, Assert.Throws<IOException>(() => runtime.CaptureStartup(workspace.GetPath("state.json"))));
+
+        Assert.Equal(["lifetime.dispose"], trace.Events);
+        Assert.False(WindowsPipeHandles.IsOpen(startHandle));
+        Assert.False(WindowsPipeHandles.IsOpen(admissionHandle));
+    }
+
     /// <summary>A malformed START signal returns its frozen exit reason before any managed-state access.</summary>
     [Fact]
     public async Task UnauthorizedStartReturnsExactExitBeforeComposition()
@@ -358,6 +386,11 @@ public sealed class LauncherBootstrapRuntimeTests
         private readonly List<string> _events = [];
         internal void Add(string value) { lock (_sync) { _events.Add(value); } }
         internal string[] Events { get { lock (_sync) { return [.. _events]; } } }
+    }
+    private sealed class FaultingLifetimeCapture(Exception failure, Action dispose) : IInheritedManagedProcessLifetimeCapture
+    {
+        public InheritedManagedProcessLifetimeOutcome Outcome => throw failure;
+        public void Dispose() => dispose();
     }
     private sealed class ActionDisposable(Action action) : IDisposable
     {

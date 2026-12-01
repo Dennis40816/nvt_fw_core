@@ -16,22 +16,22 @@ public static partial class RuntimeQueryGenericCommands
         ArgumentNullException.ThrowIfNull(options);
         return Array.AsReadOnly<RuntimeQueryCommand>(
         [
-            new("help", RuntimeQueryCommandRisk.ReadOnly, (_, _, cancellationToken) => Run(() => Help(options), cancellationToken)),
-            new("ping", RuntimeQueryCommandRisk.ReadOnly, (_, _, cancellationToken) => Run(() => RuntimeQueryResponseEnvelope.Success(new
+            new("help", RuntimeQueryCommandRisk.ReadOnly, (_, _, cancellationToken) => RunAsync(() => Help(options), cancellationToken)),
+            new("ping", RuntimeQueryCommandRisk.ReadOnly, (_, _, cancellationToken) => RunAsync(() => RuntimeQueryResponseEnvelope.Success(new
             {
                 toolName = options.ToolName, version = options.ToolVersion, processId = Environment.ProcessId
             }), cancellationToken)),
-            new("focus", RuntimeQueryCommandRisk.ChangesState, (_, _, cancellationToken) => Run(() => Focus(options), cancellationToken)),
-            new("page", RuntimeQueryCommandRisk.ChangesState, (_, args, cancellationToken) => Run(() => Page(options.Navigation, args), cancellationToken)),
+            new("focus", RuntimeQueryCommandRisk.ChangesState, (_, _, cancellationToken) => RunAsync(() => Focus(options), cancellationToken)),
+            new("page", RuntimeQueryCommandRisk.ChangesState, (_, args, cancellationToken) => RunAsync(() => Page(options.Navigation, args), cancellationToken)),
             new("screenshot", RuntimeQueryCommandRisk.ChangesState, (_, args, cancellationToken) => ScreenshotAsync(options, args, cancellationToken)),
-            new("exit", RuntimeQueryCommandRisk.ChangesState, (_, args, cancellationToken) => Run(() => Exit(options, args), cancellationToken))
+            new("exit", RuntimeQueryCommandRisk.ChangesState, (_, args, cancellationToken) => RunAsync(() => Exit(options, args), cancellationToken))
             {
                 ReceivesConfirmation = true
             }
         ]);
     }
 
-    private static Task<RuntimeQueryResponseEnvelope> Run(
+    private static Task<RuntimeQueryResponseEnvelope> RunAsync(
         Func<RuntimeQueryResponseEnvelope> action, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();

@@ -135,30 +135,7 @@ public sealed class LauncherBootstrapRuntime
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(statePath);
         bool lifetimeAdvertised = new InheritedManagedProcessLifetime(_protocol.Descriptor.ProtocolNames, _protocol.Lifetime.JobNamePrefix).IsContextAdvertised();
-        IInheritedManagedProcessLifetimeCapture lifetime = _hooks.CaptureLifetime is { } capture
-            ? capture(statePath, ManagedProcessLifetimeKind.Bootstrap, lifetimeAdvertised)
-            : ManagedProcessLifetimeLease.CaptureInherited(_protocol.Lifetime, statePath,
-                ManagedProcessLifetimeKind.Bootstrap, lifetimeAdvertised);
-        var gate = BootstrapStartGate.Capture(_protocol.Descriptor.ProtocolNames);
-        var admission = BootstrapAdmissionSignal.Capture(_protocol.Descriptor.ProtocolNames);
-        ManagedImmutableBootstrapIdentity? identity =
-            _protocol.BootstrapIdentity.CaptureAndClear();
-        bool legacy = lifetime.Outcome == InheritedManagedProcessLifetimeOutcome.NotInherited &&
-            gate.Outcome == BootstrapStartGateInheritanceOutcome.NotInherited &&
-            admission.Outcome == BootstrapAdmissionInheritanceOutcome.NotInherited;
-        bool inherited = lifetime.Outcome == InheritedManagedProcessLifetimeOutcome.Captured &&
-            gate.Outcome == BootstrapStartGateInheritanceOutcome.Inherited &&
-            admission.Outcome == BootstrapAdmissionInheritanceOutcome.Inherited;
-        return new(
-            legacy
-                ? LauncherBootstrapStartupOutcome.LegacyDirect
-                : inherited
-                    ? LauncherBootstrapStartupOutcome.Inherited
-                    : LauncherBootstrapStartupOutcome.InvalidInheritedContext,
-            lifetime,
-            gate,
-            admission,
-            inherited ? identity : null);
+        return new(_protocol.Lifetime, _protocol.BootstrapIdentity, _hooks, statePath, lifetimeAdvertised);
     }
 
     private async ValueTask<int> RunCoreAsync(
@@ -358,28 +335,60 @@ public sealed class LauncherBootstrapRuntime
 
     internal sealed class LauncherBootstrapStartupContext : IDisposable
     {
-        private readonly StartupCapture _capture;
+        private readonly IInheritedManagedProcessLifetimeCapture _lifetime;
+        private readonly BootstrapStartGate _gate;
 
         internal LauncherBootstrapStartupContext(
-            LauncherBootstrapStartupOutcome outcome,
-            IInheritedManagedProcessLifetimeCapture lifetime,
-            BootstrapStartGate gate,
-            BootstrapAdmissionSignal admission,
-            ManagedImmutableBootstrapIdentity? identity)
+            ManagedLifetimeProtocol lifetimeProtocol,
+            InheritedManagedBootstrapIdentityContext bootstrapIdentity,
+            LauncherBootstrapRuntimeHooks hooks,
+            string statePath,
+            bool lifetimeAdvertised)
         {
-            _capture = new(outcome, lifetime, gate, admission, identity);
+            if (hooks.CaptureLifetime is { } capture)
+            {
+                _lifetime = capture(statePath, ManagedProcessLifetimeKind.Bootstrap, lifetimeAdvertised);
+            }
+            else
+            {
+                _lifetime = ManagedProcessLifetimeLease.CaptureInherited(lifetimeProtocol, statePath,
+                    ManagedProcessLifetimeKind.Bootstrap, lifetimeAdvertised);
+            }
+            try
+            {
+                _gate = BootstrapStartGate.Capture(lifetimeProtocol.Names);
+                Admission = BootstrapAdmissionSignal.Capture(lifetimeProtocol.Names);
+                ManagedImmutableBootstrapIdentity? identity = bootstrapIdentity.CaptureAndClear();
+                bool legacy = _lifetime.Outcome == InheritedManagedProcessLifetimeOutcome.NotInherited &&
+                    _gate.Outcome == BootstrapStartGateInheritanceOutcome.NotInherited &&
+                    Admission.Outcome == BootstrapAdmissionInheritanceOutcome.NotInherited;
+                bool inherited = _lifetime.Outcome == InheritedManagedProcessLifetimeOutcome.Captured &&
+                    _gate.Outcome == BootstrapStartGateInheritanceOutcome.Inherited &&
+                    Admission.Outcome == BootstrapAdmissionInheritanceOutcome.Inherited;
+                Outcome = legacy
+                    ? LauncherBootstrapStartupOutcome.LegacyDirect
+                    : inherited
+                        ? LauncherBootstrapStartupOutcome.Inherited
+                        : LauncherBootstrapStartupOutcome.InvalidInheritedContext;
+                Identity = inherited ? identity : null;
+            }
+            catch
+            {
+                Dispose();
+                throw;
+            }
         }
 
-        internal LauncherBootstrapStartupOutcome Outcome => _capture.Outcome;
-        internal BootstrapAdmissionSignal Admission => _capture.Admission;
-        internal ManagedImmutableBootstrapIdentity? Identity => _capture.Identity;
+        internal LauncherBootstrapStartupOutcome Outcome { get; }
+        internal BootstrapAdmissionSignal Admission { get; }
+        internal ManagedImmutableBootstrapIdentity? Identity { get; }
 
         internal ValueTask<bool> WaitForStartAsync(CancellationToken cancellationToken)
         {
             return Outcome switch
             {
                 LauncherBootstrapStartupOutcome.LegacyDirect => ValueTask.FromResult(true),
-                LauncherBootstrapStartupOutcome.Inherited => _capture.Gate.WaitForStartAsync(cancellationToken),
+                LauncherBootstrapStartupOutcome.Inherited => _gate.WaitForStartAsync(cancellationToken),
                 LauncherBootstrapStartupOutcome.InvalidInheritedContext => ValueTask.FromResult(false),
                 _ => throw new InvalidOperationException("Bootstrap startup outcome is undefined."),
             };
@@ -387,15 +396,16 @@ public sealed class LauncherBootstrapRuntime
 
         public void Dispose()
         {
-            Admission.Dispose();
-            _capture.Gate.Dispose();
-            _capture.Lifetime.Dispose();
+            // Construction can fail after any capture; unwind every resource acquired so far.
+            try { Admission?.Dispose(); }
+            finally
+            {
+                try { _gate?.Dispose(); }
+                finally { _lifetime.Dispose(); }
+            }
         }
-
-        private sealed record StartupCapture(
-            LauncherBootstrapStartupOutcome Outcome, IInheritedManagedProcessLifetimeCapture Lifetime,
-            BootstrapStartGate Gate, BootstrapAdmissionSignal Admission, ManagedImmutableBootstrapIdentity? Identity);
     }
+
     private sealed record RuntimeProtocol(
         ProductDescriptor Descriptor, int MaximumReadyLineCharacters,
         InheritedManagedBootstrapIdentityContext BootstrapIdentity, ManagedLifetimeProtocol Lifetime);
