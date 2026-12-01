@@ -1,6 +1,5 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
-using System.Collections.Immutable;
 using System.Reflection;
 using System.Reflection.Emit;
 using Nvt.Core.LogConsole;
@@ -23,7 +22,7 @@ public sealed class ConsoleLinkTests
         var span = Assert.Single(ConsoleLinkScanner.Scan(text));
         Assert.Equal(expected, span.Target);
         Assert.Equal(text.Length, span.Length);
-        var content = new ChunkedContent(new string('x', 1009) + " " + text);
+        using var content = new ChunkedContent(new string('x', 1009) + " " + text);
         var segmented = Assert.Single(ConsoleLinkScanner.Scan(content));
         Assert.Equal(expected, segmented.Target);
         Assert.Equal(1010, segmented.Start);
