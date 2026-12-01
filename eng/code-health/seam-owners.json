@@ -36,6 +36,15 @@
       "reason": "A same-volume move replaces the target in one step. The protected writer owns this rename like the one in PublishAsync.",
       "kind": "permanent-seam",
       "review": "Core PR feature/core/nfh-host-apis; owner approval of the PR"
+    },
+    {
+      "path": "src/Nvt.Core/Processes/ShellProcessLauncher.cs",
+      "member": "Nvt.Core.Processes.ShellProcessLauncher.Start(ProcessStartInfo)",
+      "symbol": "M:System.Diagnostics.Process.Start(System.Diagnostics.ProcessStartInfo)",
+      "owner": "NVT CORE",
+      "reason": "Shell activation may wait for user interaction (for example a UAC prompt), so it starts here outside the process-wide launch lock of ProcessLaunchGate.",
+      "kind": "permanent-seam",
+      "review": "Core PR fix/core/warnings-shell; owner approval of the PR"
     }
   ]
 }
