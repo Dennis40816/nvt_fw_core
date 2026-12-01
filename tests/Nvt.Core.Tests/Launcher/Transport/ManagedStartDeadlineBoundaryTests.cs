@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
 using Nvt.Core.Launcher.Transport;
+using Nvt.Core.TestSupport;
 using Xunit;
 
 namespace Nvt.Core.Tests.Launcher.Transport;
@@ -34,31 +35,36 @@ public sealed class ManagedStartDeadlineBoundaryTests
                 TestContext.Current.CancellationToken));
     }
 
-    /// <summary>Cancellation before creation propagates while an unfinished worker retains its cleanup ownership.</summary>
+    /// <summary>Cancellation before creation waits for the cleanup bound while the worker retains ownership.</summary>
     [Fact]
-    public async Task CallerCancellationBeforeCreationDoesNotWaitForUnfinishedWorker()
+    public async Task CallerCancellationBeforeCreationWaitsForCleanupBoundAsync()
     {
         using var caller = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new SignalWait("release managed start worker");
         var exited = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var deadline = new ManagedStartDeadline(TimeSpan.FromSeconds(10), caller.Token);
+        var time = new ManualTimeProvider(DateTimeOffset.UnixEpoch);
+        var deadline = new ManagedStartDeadline(Timeout.InfiniteTimeSpan, time, caller.Token);
         Task<int> result = deadline.RunAsync(async () =>
         {
-            try { entered.SetResult(); await release.Task; return 7; }
+            try { entered.SetResult(); await release.WaitAsync(TestContext.Current.CancellationToken); return 7; }
             finally { exited.SetResult(); }
         }, static () => -1, caller.Token);
         try
         {
             await entered.Task.WaitAsync(TestContext.Current.CancellationToken);
-            caller.Cancel();
-            _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
-                await result.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
+            await caller.CancelAsync();
+            TimeSpan cleanup = 2 * ManagedProcessTermination.DefaultWaitTimeout;
+            await time.WhenPendingAsync(1, cleanup, TestContext.Current.CancellationToken)
+                .WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+            Assert.False(result.IsCompleted);
+            time.Advance(cleanup);
+            await TransportFixture.AssertCancelledAsync(result);
             Assert.False(exited.Task.IsCompleted);
         }
         finally
         {
-            _ = release.TrySetResult();
+            _ = release.Set();
             await exited.Task.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
         }
     }
@@ -69,22 +75,22 @@ public sealed class ManagedStartDeadlineBoundaryTests
     {
         using var expiry = new CancellationTokenSource();
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new SignalWait("release managed start worker");
         var deadline = new ManagedStartDeadline(TimeSpan.FromSeconds(10),
             TestContext.Current.CancellationToken, expiry.Token);
         Task<bool> result = deadline.RunAsync(async () =>
         {
             entered.SetResult();
-            await release.Task;
+            await release.WaitAsync(TestContext.Current.CancellationToken);
             return deadline.TryBeginCreation();
         }, static () => true, TestContext.Current.CancellationToken);
         try
         {
             await entered.Task.WaitAsync(TestContext.Current.CancellationToken);
             expiry.Cancel();
-            release.SetResult();
+            _ = release.Set();
             Assert.False(await result.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
         }
-        finally { _ = release.TrySetResult(); }
+        finally { _ = release.Set(); }
     }
 }
