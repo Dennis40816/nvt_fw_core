@@ -191,10 +191,12 @@ internal sealed class ConsoleRowInteraction
             _ => _view.Projection!.Rows.Length - 1,
         };
         next = Math.Clamp(next, 0, _view.Projection!.Rows.Length - 1);
-        var row = _view.Projection.Rows[next];
+        var entry = _view.Projection.Rows[next].MemberSequences[0];
         _host.Reveal(next);
         _host.UpdateLayout();
-        Activate(row, e.KeyModifiers, false, NavigationMethod.Directional);
+        // Revealing can pause the view and project newer events, so find the row of the target again.
+        var current = FindEntry(entry);
+        if (current >= 0) Activate(_view.Projection.Rows[current], e.KeyModifiers, false, NavigationMethod.Directional);
     }
 
     private void FocusRow(ConsoleRow row, NavigationMethod method)

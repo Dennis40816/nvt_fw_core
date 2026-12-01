@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
 using Avalonia;
+using Avalonia.Threading;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -356,6 +357,38 @@ public sealed class ConsoleRowInteractionTests
         Assert.True(scene.Row(1).IsFocused);
         Assert.Equal([1L], scene.Controller.ViewState.Selection.Order().ToArray());
         Assert.Equal(0, host.Offset.Y);
+    }
+
+    // Revealing the target pauses the view, which projects the newest events. The old row of the target is then stale.
+    [AvaloniaFact]
+    public void ShiftEndKeepsTheRangeWhenTheTargetGroupGrowsDuringTheMove()
+    {
+        using var scene = new ConsoleInteractionScene(count: 60);
+        scene.Publish("tail");
+        scene.Controller.ToggleDedupeCommand.Execute(null);
+        ConsoleInteractionWindow.Pump(scene.Window);
+        scene.Key(Key.Home);
+        scene.SendKey(Key.Home);
+        Assert.Equal(1, scene.View.RowInteraction!.FocusedEntry);
+        Assert.Equal(61, scene.Controller.Projection.Rows.Length);
+        scene.Controller.Resume();
+        ConsoleInteractionWindow.Pump(scene.Window);
+
+        // The newer event arrives inside the layout that the move itself asks for.
+        var published = false;
+        ConsoleInteractionWindow.Host(scene.View).LayoutUpdated += (_, _) =>
+        {
+            if (published) return;
+            published = true;
+            scene.Publish("tail");
+            Dispatcher.UIThread.RunJobs();
+        };
+        scene.SendKey(Key.End, RawInputModifiers.Shift);
+
+        Assert.True(published);
+
+        Assert.True(scene.Controller.ViewState.Selection.Count >= 61,
+            "selected " + string.Join(",", scene.Controller.ViewState.Selection.Order()));
     }
 
     [AvaloniaTheory]
