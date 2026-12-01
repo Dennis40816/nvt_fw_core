@@ -11,6 +11,7 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Themes.Fluent;
 using Avalonia.VisualTree;
+using Nvt.Core.Hosting;
 using Nvt.Core.Avalonia.Progress;
 using Nvt.Core.Avalonia.Theme;
 using Nvt.Core.Progress;
@@ -29,7 +30,7 @@ public sealed partial class DividerStylesRenderer(ITestOutputHelper output)
     [AvaloniaFact]
     public void RenderStateSheetsOrCheckLayout()
     {
-        string? directory = Environment.GetEnvironmentVariable("NVT_DIVIDER_IMAGES_DIR");
+        string? directory = HostEnvironment.GetVariable("NVT_DIVIDER_IMAGES_DIR");
         if (!string.IsNullOrWhiteSpace(directory)) Directory.CreateDirectory(directory);
         Render(BuildSheet(), "divider-light.png", dark: false, square: false);
         Render(BuildSheet(), "divider-dark.png", dark: true, square: false);

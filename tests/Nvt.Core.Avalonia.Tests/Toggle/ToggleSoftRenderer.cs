@@ -9,6 +9,7 @@ using Avalonia.Layout;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
+using Nvt.Core.Hosting;
 using Nvt.Core.Avalonia.Theme;
 using Xunit;
 using static Nvt.Core.Avalonia.Tests.Toggle.ToggleTestHost;
@@ -22,7 +23,7 @@ public sealed class ToggleSoftRenderer(ITestOutputHelper output)
     [AvaloniaFact]
     public void RenderSoftStylesOrCheckLayout()
     {
-        string? destination = Environment.GetEnvironmentVariable("NVT_TOGGLE_IMAGES_DIR");
+        string? destination = HostEnvironment.GetVariable("NVT_TOGGLE_IMAGES_DIR");
         if (!string.IsNullOrWhiteSpace(destination)) Directory.CreateDirectory(destination);
         foreach (bool dark in new[] { false, true })
         {

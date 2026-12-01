@@ -2,6 +2,7 @@
 
 using System.IO.Pipes;
 using System.Text;
+using Nvt.Core.Hosting;
 using Nvt.Core.Launcher.Activation;
 using Nvt.Core.Launcher.Contracts;
 using Nvt.Core.Launcher.Coordination;
@@ -45,7 +46,7 @@ public sealed class LauncherBootstrapRuntimeTests
         var trace = new TraceLog();
         var runtime = Runtime((root, state) =>
         {
-            Assert.Null(Environment.GetEnvironmentVariable(TransportFixture.Names.BootstrapIdentity));
+            Assert.Null(HostEnvironment.GetVariable(TransportFixture.Names.BootstrapIdentity));
             Assert.Equal(Path.GetFullPath(workspace.RootPath), root);
             Assert.Equal(workspace.GetPath("state.json"), state);
             trace.Add("compose");
@@ -70,7 +71,7 @@ public sealed class LauncherBootstrapRuntimeTests
         Environment.SetEnvironmentVariable(TransportFixture.Names.BootstrapIdentity, SerializedIdentity());
         var runtime = Runtime(static (_, _) => throw new InvalidOperationException("Managed state must not be accessed."));
         Assert.Equal(22, await runtime.RunEntryAsync(string.Empty, workspace.GetPath("state.json"), TestContext.Current.CancellationToken));
-        Assert.All(ContextKeys, static name => Assert.Null(Environment.GetEnvironmentVariable(name)));
+        Assert.All(ContextKeys, static name => Assert.Null(HostEnvironment.GetVariable(name)));
     }
 
     /// <summary>Identity clearing follows lifetime capture, and managed state remains inaccessible until exact START authorization.</summary>
@@ -99,8 +100,8 @@ public sealed class LauncherBootstrapRuntimeTests
             Assert.Equal(workspace.GetPath("state.json"), state);
             Assert.Equal(ManagedProcessLifetimeKind.Bootstrap, kind);
             Assert.True(advertised);
-            Assert.Equal(serialized, Environment.GetEnvironmentVariable(TransportFixture.Names.BootstrapIdentity));
-            Assert.Equal(startHandle, Environment.GetEnvironmentVariable(TransportFixture.Names.BootstrapStartHandle));
+            Assert.Equal(serialized, HostEnvironment.GetVariable(TransportFixture.Names.BootstrapIdentity));
+            Assert.Equal(startHandle, HostEnvironment.GetVariable(TransportFixture.Names.BootstrapStartHandle));
             trace.Add("lifetime");
             Environment.SetEnvironmentVariable(TransportFixture.Names.LifetimeContext, null);
             return InheritedManagedProcessLifetimeCapture.Create(new ActionDisposable(() => trace.Add("lease.dispose")),
@@ -108,14 +109,14 @@ public sealed class LauncherBootstrapRuntimeTests
         });
         var runtime = Runtime((_, _) =>
         {
-            Assert.Null(Environment.GetEnvironmentVariable(TransportFixture.Names.BootstrapIdentity));
+            Assert.Null(HostEnvironment.GetVariable(TransportFixture.Names.BootstrapIdentity));
             trace.Add("compose");
             return Services(new StateStore(new(null, VersionManagerStateLoadIssue.Invalid), trace));
         }, hooks);
         Task<int> entry = runtime.RunEntryAsync(workspace.RootPath, workspace.GetPath("state.json"), TestContext.Current.CancellationToken).AsTask();
         Assert.False(entry.IsCompleted);
         Assert.Equal(_expectedTrace.BeforeAuthorization, trace.Events);
-        Assert.Null(Environment.GetEnvironmentVariable(TransportFixture.Names.BootstrapIdentity));
+        Assert.Null(HostEnvironment.GetVariable(TransportFixture.Names.BootstrapIdentity));
         Assert.Equal(0u, WindowsPipeHandles.Flags(startHandle) & 1u);
         Assert.Equal(0u, WindowsPipeHandles.Flags(admissionHandle) & 1u);
         Assert.True(start.TryAuthorize());
@@ -218,8 +219,8 @@ public sealed class LauncherBootstrapRuntimeTests
         using LauncherReadyInheritance context = runtime.CaptureNestedReadyContext();
         Assert.Equal(LauncherReadyInheritanceOutcome.InvalidInheritedContext, context.Outcome);
         Assert.False(WindowsPipeHandles.IsOpen(handle));
-        Assert.Null(Environment.GetEnvironmentVariable(TransportFixture.Names.LauncherReadyHandle));
-        Assert.Null(Environment.GetEnvironmentVariable(TransportFixture.Names.ExpectedLauncherReady));
+        Assert.Null(HostEnvironment.GetVariable(TransportFixture.Names.LauncherReadyHandle));
+        Assert.Null(HostEnvironment.GetVariable(TransportFixture.Names.ExpectedLauncherReady));
     }
 
     /// <summary>Candidate, previous LKG, and active identities can each report the exact reloaded admission only once.</summary>
@@ -253,8 +254,8 @@ public sealed class LauncherBootstrapRuntimeTests
         pipe.DisposeLocalCopyOfClientHandle();
         Assert.Equal(LauncherReadyInheritanceOutcome.Inherited, context.Outcome);
         Assert.Equal(0u, WindowsPipeHandles.Flags(handle) & 1u);
-        Assert.Null(Environment.GetEnvironmentVariable(TransportFixture.Names.LauncherReadyHandle));
-        Assert.Null(Environment.GetEnvironmentVariable(TransportFixture.Names.ExpectedLauncherReady));
+        Assert.Null(HostEnvironment.GetVariable(TransportFixture.Names.LauncherReadyHandle));
+        Assert.Null(HostEnvironment.GetVariable(TransportFixture.Names.ExpectedLauncherReady));
         Assert.True(await runtime.ReportNestedReadyAsync(context, workspace.RootPath, workspace.GetPath("state.json"), TestContext.Current.CancellationToken));
         using var reader = new StreamReader(pipe, Encoding.UTF8, leaveOpen: true);
         string bytes = await reader.ReadToEndAsync(TestContext.Current.CancellationToken).WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);

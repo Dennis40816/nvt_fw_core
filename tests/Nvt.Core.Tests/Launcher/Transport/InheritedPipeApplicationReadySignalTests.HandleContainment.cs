@@ -5,6 +5,7 @@ using System.Globalization;
 using System.IO.Pipes;
 using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
+using Nvt.Core.Hosting;
 using Nvt.Core.Launcher.Contracts;
 using Nvt.Core.Launcher.Coordination;
 using Nvt.Core.Launcher.Transport;
@@ -30,9 +31,9 @@ public sealed partial class InheritedPipeApplicationReadySignalTests
             PipeDirection.In,
             HandleInheritability.Inheritable);
         string inheritedDuplicate = DuplicateApplicationReadyClientHandle(pipe);
-        string? priorHandle = Environment.GetEnvironmentVariable(
+        string? priorHandle = HostEnvironment.GetVariable(
             TransportFixture.Names.ApplicationReadyHandle);
-        string? priorVersion = Environment.GetEnvironmentVariable(
+        string? priorVersion = HostEnvironment.GetVariable(
             TransportFixture.Names.ExpectedApplicationVersion);
         try
         {
@@ -55,9 +56,9 @@ public sealed partial class InheritedPipeApplicationReadySignalTests
 
             Assert.Equal(ApplicationReadySignalOutcome.InvalidInheritedContext, outcome);
             Assert.Empty(await reader.ReadToEndAsync(timeout.Token));
-            Assert.Null(Environment.GetEnvironmentVariable(
+            Assert.Null(HostEnvironment.GetVariable(
                 TransportFixture.Names.ApplicationReadyHandle));
-            Assert.Null(Environment.GetEnvironmentVariable(
+            Assert.Null(HostEnvironment.GetVariable(
                 TransportFixture.Names.ExpectedApplicationVersion));
         }
         finally
@@ -83,9 +84,9 @@ public sealed partial class InheritedPipeApplicationReadySignalTests
             PipeDirection.In,
             HandleInheritability.Inheritable);
         string handle = DuplicateApplicationReadyClientHandle(pipe);
-        string? priorHandle = Environment.GetEnvironmentVariable(
+        string? priorHandle = HostEnvironment.GetVariable(
             TransportFixture.Names.ApplicationReadyHandle);
-        string? priorVersion = Environment.GetEnvironmentVariable(
+        string? priorVersion = HostEnvironment.GetVariable(
             TransportFixture.Names.ExpectedApplicationVersion);
         try
         {

@@ -2,6 +2,7 @@
 
 using System.IO.Pipes;
 using System.Text;
+using Nvt.Core.Hosting;
 using Nvt.Core.Launcher.Transport;
 using Nvt.Core.Tests.Processes;
 using Xunit;
@@ -222,7 +223,7 @@ public sealed class BootstrapStartupProtocolTests
     {
         RequireWindows();
         using var environment = AdmissionEnvironment(null);
-        Assert.Null(Environment.GetEnvironmentVariable(TransportFixture.Names.BootstrapAdmissionHandle));
+        Assert.Null(HostEnvironment.GetVariable(TransportFixture.Names.BootstrapAdmissionHandle));
         using BootstrapAdmissionSignal signal = BootstrapAdmissionSignal.Capture(TransportFixture.Names);
         Assert.Equal(BootstrapAdmissionInheritanceOutcome.NotInherited, signal.Outcome);
         Assert.True(await signal.ReportAdmittedAsync(TestContext.Current.CancellationToken));
@@ -239,7 +240,7 @@ public sealed class BootstrapStartupProtocolTests
         using BootstrapAdmissionSignal signal = BootstrapAdmissionSignal.Capture(TransportFixture.Names);
         Assert.Equal(BootstrapAdmissionInheritanceOutcome.Invalid, signal.Outcome);
         Assert.False(await signal.ReportAdmittedAsync(TestContext.Current.CancellationToken));
-        Assert.Null(Environment.GetEnvironmentVariable(TransportFixture.Names.BootstrapAdmissionHandle));
+        Assert.Null(HostEnvironment.GetVariable(TransportFixture.Names.BootstrapAdmissionHandle));
     }
 
     /// <summary>ADMITTED is exactly nine UTF-8 bytes, emitted once, with EOF after the owned handle closes.</summary>
@@ -260,7 +261,7 @@ public sealed class BootstrapStartupProtocolTests
         deadline.CancelAfter(TimeSpan.FromSeconds(2));
         await pipe.CopyToAsync(bytes, deadline.Token);
         Assert.Equal("ADMITTED\n"u8.ToArray(), bytes.ToArray());
-        Assert.Null(Environment.GetEnvironmentVariable(TransportFixture.Names.BootstrapAdmissionHandle));
+        Assert.Null(HostEnvironment.GetVariable(TransportFixture.Names.BootstrapAdmissionHandle));
     }
 
     /// <summary>A failed write consumes admission and later calls cannot claim success.</summary>
@@ -284,8 +285,8 @@ public sealed class BootstrapStartupProtocolTests
         new((TransportFixture.Names.BootstrapAdmissionHandle, handle));
     private static void AssertStartEnvironmentCleared()
     {
-        Assert.Null(Environment.GetEnvironmentVariable(TransportFixture.Names.BootstrapStartContext));
-        Assert.Null(Environment.GetEnvironmentVariable(TransportFixture.Names.BootstrapStartHandle));
+        Assert.Null(HostEnvironment.GetVariable(TransportFixture.Names.BootstrapStartContext));
+        Assert.Null(HostEnvironment.GetVariable(TransportFixture.Names.BootstrapStartHandle));
     }
     private static void RequireWindows()
     {
