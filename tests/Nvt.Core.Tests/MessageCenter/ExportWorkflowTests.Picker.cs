@@ -103,7 +103,7 @@ public sealed partial class ExportWorkflowTests
         };
         await host.PickAsync();
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        cancellation.Cancel();
+        await cancellation.CancelAsync();
         host.Picker = () => canceledTask
             ? Task.FromCanceled<string?>(cancellation.Token)
             : throw new OperationCanceledException("picker canceled", cancellation.Token);
