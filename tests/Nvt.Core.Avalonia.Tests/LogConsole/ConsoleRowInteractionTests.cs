@@ -6,7 +6,6 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.LogicalTree;
-using Avalonia.Threading;
 using Nvt.Core.Avalonia.Icons;
 using Nvt.Core.Avalonia.LogConsole;
 using Nvt.Core.LogConsole;
@@ -381,7 +380,7 @@ public sealed class ConsoleRowInteractionTests
             if (published) return;
             published = true;
             scene.Publish("tail");
-            Dispatcher.UIThread.RunJobs();
+            scene.Window.Dispatcher.RunJobs();
         };
         scene.SendKey(Key.End, RawInputModifiers.Shift);
 
