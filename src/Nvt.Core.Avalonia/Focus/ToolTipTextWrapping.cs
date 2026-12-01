@@ -10,14 +10,14 @@ namespace Nvt.Core.Avalonia.Focus;
 /// <summary>Converts nonblank string tooltips to wrapping text with live tooltip resource bindings.</summary>
 public static class ToolTipTextWrapping
 {
-    // RegistrationLock protects the subscription through registration and disposal.
-    private static readonly Lock RegistrationLock = new();
+    // _registrationLock protects the subscription through registration and disposal.
+    private static readonly Lock _registrationLock = new();
     private static IDisposable? _registration;
 
     /// <summary>Installs the application-wide string tooltip handler once. Call before assigning tooltips.</summary>
     public static void Register()
     {
-        lock (RegistrationLock)
+        lock (_registrationLock)
         {
             _registration ??= ToolTip.TipProperty.Changed.AddClassHandler<Control, object?>(OnTipChanged);
         }
@@ -26,7 +26,7 @@ public static class ToolTipTextWrapping
     /// <summary>Removes the handler for test isolation. Already converted tooltips keep their resource bindings.</summary>
     public static void Unregister()
     {
-        lock (RegistrationLock)
+        lock (_registrationLock)
         {
             _registration?.Dispose();
             _registration = null;

@@ -15,19 +15,19 @@ public sealed class BackgroundJobService<TProgress, TResult>
 {
     // The gate protects the active job, identity counter, snapshot, and completion flags.
     private readonly object gate = new();
-    private ActiveJob? active;
+    private ActiveJob? _active;
     private long nextJobId;
-    private BackgroundJobSnapshot<TProgress, TResult> snapshot = new(0, BackgroundJobStatus.Idle);
+    private BackgroundJobSnapshot<TProgress, TResult> _snapshot = new(0, BackgroundJobStatus.Idle);
 
     // Read under gate, before completion replaces the cancelling snapshot with a terminal snapshot.
-    private bool CancelRequested => snapshot.Status == BackgroundJobStatus.Cancelling;
+    private bool CancelRequested => _snapshot.Status == BackgroundJobStatus.Cancelling;
 
     /// <summary>Gets the current snapshot under the service lock.</summary>
     public BackgroundJobSnapshot<TProgress, TResult> Snapshot
     {
         get
         {
-            lock (gate) return snapshot;
+            lock (gate) return _snapshot;
         }
     }
 
@@ -51,16 +51,16 @@ public sealed class BackgroundJobService<TProgress, TResult>
         BackgroundJobSnapshot<TProgress, TResult> started;
         lock (gate)
         {
-            if (active is not null)
+            if (_active is not null)
                 throw new InvalidOperationException("A background job is already active.");
             nextJobId = checked(nextJobId + 1);
             job = new ActiveJob(nextJobId, new CancellationTokenSource(), observer);
-            active = job;
+            _active = job;
             started = new BackgroundJobSnapshot<TProgress, TResult>(
                 job.JobId,
                 BackgroundJobStatus.Running,
                 initialProgress);
-            snapshot = started;
+            _snapshot = started;
         }
         SafeReport(observer, started);
         var completion = Task.Run(() => RunAsync(job, operation, observer));
@@ -77,12 +77,12 @@ public sealed class BackgroundJobService<TProgress, TResult>
         ActiveJob job;
         lock (gate)
         {
-            if (active is null || CancelRequested)
+            if (_active is null || CancelRequested)
                 return false;
-            snapshot = snapshot with { Status = BackgroundJobStatus.Cancelling };
-            cancelling = snapshot;
-            observer = active.Observer;
-            job = active;
+            _snapshot = _snapshot with { Status = BackgroundJobStatus.Cancelling };
+            cancelling = _snapshot;
+            observer = _active.Observer;
+            job = _active;
         }
         SafeReport(observer, cancelling);
         try
@@ -130,14 +130,14 @@ public sealed class BackgroundJobService<TProgress, TResult>
             // Keep the request through this transition so disposal still waits for Cancel to return.
             var cancelRequested = CancelRequested;
             completed = cancelRequested || job.Cancellation.IsCancellationRequested
-                ? new BackgroundJobSnapshot<TProgress, TResult>(job.JobId, BackgroundJobStatus.Cancelled, snapshot.Progress)
+                ? new BackgroundJobSnapshot<TProgress, TResult>(job.JobId, BackgroundJobStatus.Cancelled, _snapshot.Progress)
                 : error is not null
-                    ? new BackgroundJobSnapshot<TProgress, TResult>(job.JobId, BackgroundJobStatus.Failed, snapshot.Progress, Error: error)
-                    : new BackgroundJobSnapshot<TProgress, TResult>(job.JobId, BackgroundJobStatus.Succeeded, snapshot.Progress, result);
-            if (active?.JobId == job.JobId)
+                    ? new BackgroundJobSnapshot<TProgress, TResult>(job.JobId, BackgroundJobStatus.Failed, _snapshot.Progress, Error: error)
+                    : new BackgroundJobSnapshot<TProgress, TResult>(job.JobId, BackgroundJobStatus.Succeeded, _snapshot.Progress, result);
+            if (_active?.JobId == job.JobId)
             {
-                snapshot = completed;
-                active = null;
+                _snapshot = completed;
+                _active = null;
                 publish = true;
             }
             job.CompletionFinished = true;
@@ -156,9 +156,9 @@ public sealed class BackgroundJobService<TProgress, TResult>
         BackgroundJobSnapshot<TProgress, TResult>? update = null;
         lock (gate)
         {
-            if (active?.JobId != jobId || !snapshot.IsActive) return;
-            snapshot = snapshot with { Progress = progress };
-            update = snapshot;
+            if (_active?.JobId != jobId || !_snapshot.IsActive) return;
+            _snapshot = _snapshot with { Progress = progress };
+            update = _snapshot;
         }
         SafeReport(observer, update);
     }

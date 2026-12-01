@@ -650,7 +650,7 @@ internal sealed partial class WindowsStablePathCustody : IDisposable
         string value = relativePath.Replace('\\', '/');
         return Path.IsPathFullyQualified(relativePath) || value.StartsWith('/') ||
                value.Split('/').Any(static component =>
-                   component.Length == 0 || component is "." or ".." || component.Contains(':'))
+                   component.Length == 0 || component is "." or ".." || component.Contains(':', StringComparison.Ordinal))
             ? throw new ArgumentException(
                 "A normalized relative file path is required.",
                 nameof(relativePath))

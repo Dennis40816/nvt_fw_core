@@ -23,6 +23,6 @@ public static class CsvQuoting
 
         return value.IndexOfAny([',', '"', '\r', '\n']) < 0
             ? value
-            : $"\"{value.Replace("\"", "\"\"")}\"";
+            : $"\"{value.Replace("\"", "\"\"", StringComparison.Ordinal)}\"";
     }
 }

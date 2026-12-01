@@ -8,7 +8,7 @@ namespace Nvt.Core.Avalonia.RuntimeQuery;
 public sealed class RuntimeQueryHost
 {
     private readonly Func<RuntimeQueryIpcServer> _factory;
-    private readonly object _sync = new();
+    private readonly Lock _sync = new();
     private RuntimeQueryIpcServer? _server;
     // The last stop, shared with later callers until a new server starts. Guarded by _sync.
     private Task _stopTask = Task.CompletedTask;

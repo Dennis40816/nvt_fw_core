@@ -21,7 +21,7 @@ public sealed class RuntimeQueryIpcServer : IAsyncDisposable
     private readonly Action<RuntimeQueryDiagnostic, Exception?>? _diagnostic;
     private readonly Func<RuntimeQueryRequest?, string, CancellationToken, Task<RuntimeQueryResponseEnvelope>> _handler;
     private readonly CancellationTokenSource _lifecycleCts = new();
-    private readonly object _sync = new();
+    private readonly Lock _sync = new();
     // _sync protects connection state and the run-loop and disposal tasks.
     private ConnectionState? _activeConnection;
     private Task? _runLoopTask;

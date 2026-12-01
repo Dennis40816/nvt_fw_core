@@ -7,7 +7,7 @@ namespace Nvt.Core.Persistence;
 /// <summary>Serializes local-state saves and lets a newer immutable snapshot supersede queued work.</summary>
 public sealed class LatestSnapshotPersistenceCoordinator<TSnapshot>
 {
-    private readonly object _gate = new();
+    private readonly Lock _gate = new();
     private readonly Func<TSnapshot, TSnapshot> _capture;
     private readonly Func<TSnapshot, CancellationToken, Task> _saveAsync;
     private readonly Action<Exception?, long>? _saveCompleted;

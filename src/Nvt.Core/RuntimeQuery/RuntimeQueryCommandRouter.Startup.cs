@@ -27,7 +27,7 @@ public sealed partial class RuntimeQueryCommandRouter
                 continue;
             }
 
-            var separator = token.IndexOf('=');
+            var separator = token.IndexOf('=', StringComparison.Ordinal);
             var name = separator < 0 ? token[2..] : token[2..separator];
             var option = $"--{name}";
             var isConfirmation = _requireConfirmation && string.Equals(name, "confirm", StringComparison.Ordinal);
