@@ -1,7 +1,6 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
 using Nvt.Core.Launcher.Activation;
-using Nvt.Core.Launcher.Contracts;
 using Nvt.Core.Launcher.Repository;
 using Nvt.Core.Tests.Launcher.Verification;
 using Nvt.Core.Tests.Launcher.Contracts;
