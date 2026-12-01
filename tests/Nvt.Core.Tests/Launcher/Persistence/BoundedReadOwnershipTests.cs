@@ -14,7 +14,7 @@ public sealed class BoundedReadOwnershipTests
         string source = Path.Combine(FindRepositoryRoot(), "src");
 
         string[] owners = [.. Directory.EnumerateFiles(source, "*.cs", SearchOption.AllDirectories)
-            .Where(path => File.ReadAllText(path).Contains("ChangeKind == FileChangeKind.ShortRead", StringComparison.Ordinal))
+            .Where(path => File.ReadLines(path).Any(line => line.Contains("ChangeKind == FileChangeKind.ShortRead", StringComparison.Ordinal)))
             .Select(path => Path.GetFileName(path))];
 
         Assert.Equal(["BoundedStateFile.cs"], owners);
