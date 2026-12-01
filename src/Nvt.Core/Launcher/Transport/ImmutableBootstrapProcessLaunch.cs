@@ -179,7 +179,7 @@ internal sealed class ImmutableBootstrapProcessLaunch : IImmutableBootstrapLaunc
         ImmutableBootstrapWaitBudget budget,
         CancellationToken cancellationToken)
     {
-        long budgetStarted = Stopwatch.GetTimestamp();
+        long budgetStarted = TimeProvider.System.GetTimestamp();
         if (Volatile.Read(ref _state) != (int)LaunchPhase.Admitted)
         {
             return new(ImmutableBootstrapCompletionOutcome.Unavailable);
@@ -192,7 +192,7 @@ internal sealed class ImmutableBootstrapProcessLaunch : IImmutableBootstrapLaunc
         {
             Process process = StartedProcess ?? throw new InvalidOperationException(
                 "An admitted Bootstrap has no process receipt.");
-            long completionStarted = Stopwatch.GetTimestamp();
+            long completionStarted = TimeProvider.System.GetTimestamp();
             await process.WaitForExitAsync(operation.Token).ConfigureAwait(false);
             int exitCode = process.ExitCode;
             if (operation.IsCancellationRequested ||
