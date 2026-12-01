@@ -12235,26 +12235,6 @@
     },
     {
       "rule": "RS0030",
-      "syntaxHash": "55846e3628a7916d9014b09692193c442d2067a3b2405fcbf405e6503f4f4783",
-      "member": "Nvt.Core.Tests.Launcher.Coordination.InstalledApplicationCoordinatorTests.NamedInstalledAppsExposeFactsAndUseContainedReadyPath(string,string)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.IO.Path.GetTempPath",
-      "path": "tests/Nvt.Core.Tests/Launcher/Coordination/InstalledApplicationCoordinatorTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "a1ffe5992dee9c9bf1fd2de7ba1d9596a11ab078cd2f56cc8c9f8553cc0e2c65",
-      "member": "Nvt.Core.Tests.Launcher.Coordination.InstalledApplicationCoordinatorTests.NamedInstalledAppsExposeFactsAndUseContainedReadyPath(string,string)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.IO.Path.GetTempPath",
-      "path": "tests/Nvt.Core.Tests/Launcher/Coordination/InstalledApplicationCoordinatorTests.cs"
-    },
-    {
-      "rule": "RS0030",
       "syntaxHash": "5542969879a77897524eed40e6eedb7c866db88cfc6be4691fc797c0a674787c",
       "member": "Nvt.Core.Tests.Launcher.Coordination.LauncherBootstrapCoordinatorTests.Root",
       "count": 1,

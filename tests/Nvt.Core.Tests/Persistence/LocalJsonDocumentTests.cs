@@ -44,6 +44,22 @@ public sealed class LocalJsonDocumentTests
         Assert.Null(typeof(LocalJsonDocument).GetField("Options"));
     }
 
+    /// <summary>The codec uses frozen defaults independently of every mutable options copy.</summary>
+    [Fact]
+    public async Task DeserializationUsesReadOnlyDefaultOptions()
+    {
+        using var stream = new MemoryStream("{}"u8.ToArray());
+        var document = await LocalJsonDocument.DeserializeAsync<OptionsDocument>(stream, TestContext.Current.CancellationToken);
+        JsonSerializerOptions options = Assert.IsType<OptionsDocument>(document).Options;
+
+        Assert.True(options.IsReadOnly);
+        Assert.True(options.WriteIndented);
+        Assert.Equal(System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull, options.DefaultIgnoreCondition);
+        Assert.NotNull(options.TypeInfoResolver);
+        Assert.Null(LocalJsonDocument.CreateOptions().TypeInfoResolver);
+        Assert.Throws<InvalidOperationException>(() => options.WriteIndented = false);
+    }
+
     // Codec-only portion of ShellPreferenceFileStoreRoundTripsAndInvalidValuesFallBack.
     /// <summary>Preference-shaped JSON retains the original property names, values, and defaults.</summary>
     [Fact]
@@ -278,6 +294,25 @@ public sealed class LocalJsonDocumentTests
         "utf32be" => new UTF32Encoding(true, true),
         _ => throw new ArgumentOutOfRangeException(nameof(name)),
     };
+
+    [System.Text.Json.Serialization.JsonConverter(typeof(OptionsDocumentConverter))]
+    private sealed record OptionsDocument(JsonSerializerOptions Options);
+
+    private sealed class OptionsDocumentConverter : System.Text.Json.Serialization.JsonConverter<OptionsDocument>
+    {
+        public OptionsDocumentConverter()
+        {
+        }
+
+        public override OptionsDocument Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+        {
+            reader.Skip();
+            return new(options);
+        }
+
+        public override void Write(Utf8JsonWriter writer, OptionsDocument value, JsonSerializerOptions options) =>
+            throw new NotSupportedException();
+    }
 
     private sealed record PreferenceDocument(int SchemaVersion, PreferenceValues Preferences);
 

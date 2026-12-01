@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
-using Nvt.Core.Files;
 using Nvt.Core.Launcher.Contracts;
+using Nvt.Core.Launcher.Persistence;
 
 namespace Nvt.Core.Launcher.Repository;
 
@@ -87,37 +87,8 @@ internal static class RepositoryPathSafety
 
     internal static bool IsReparsePoint(string path) => (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0;
 
-    internal static async ValueTask<byte[]?> ReadBoundedFileAsync(string path, int maximumBytes,
-        CancellationToken cancellationToken)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(path);
-        ArgumentOutOfRangeException.ThrowIfLessThan(maximumBytes, 1);
-        if (!File.Exists(path) || IsReparsePoint(path))
-        {
-            return null;
-        }
-        await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read,
-            bufferSize: 64 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
-        long length = stream.Length;
-        if (length is < 1 || length > maximumBytes)
-        {
-            return null;
-        }
-        try
-        {
-            BoundedReadResult result = await BoundedFileReader.ReadAndHashAsync(stream, length,
-                FileCaptureMode.CaptureBytes, cancellationToken).ConfigureAwait(false);
-            return result.Bytes;
-        }
-        catch (FileChangedDuringReadException exception) when (exception.ChangeKind == FileChangeKind.ShortRead)
-        {
-            throw new EndOfStreamException("Unable to read beyond the end of the stream.");
-        }
-        catch (FileChangedDuringReadException)
-        {
-            return null;
-        }
-    }
+    internal static ValueTask<byte[]?> ReadBoundedFileAsync(string path, int maximumBytes,
+        CancellationToken cancellationToken) => BoundedStateFile.ReadAsync(path, maximumBytes, cancellationToken);
 
     internal static string ResolvePayloadPath(string root, string relativePath)
     {

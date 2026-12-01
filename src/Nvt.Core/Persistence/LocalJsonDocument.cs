@@ -26,11 +26,7 @@ public static class LocalJsonDocument
 
     private static JsonSerializerOptions CreateFrozenOptions()
     {
-        var options = new JsonSerializerOptions
-        {
-            WriteIndented = true,
-            DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
-        };
+        var options = CreateOptions();
         options.MakeReadOnly(populateMissingResolver: true);
         return options;
     }

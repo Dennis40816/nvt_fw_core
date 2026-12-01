@@ -28,10 +28,8 @@ internal readonly record struct ExternalProcessCleanupTiming(
     /// The reader stop lies inside the deadline (deadline minus reserve); the reserve is not added after the
     /// deadline, so every wait shares the one deadline.
     /// </remarks>
-    internal CleanupSchedule Schedule(long signaledAt)
-    {
-        return Schedule(signaledAt, Stopwatch.Frequency);
-    }
+    internal CleanupSchedule Schedule(long signaledAt) =>
+        Schedule(signaledAt, Stopwatch.Frequency);
 
     /// <summary>The same schedule in the timestamp unit of an injected <see cref="TimeProvider"/>.</summary>
     internal CleanupSchedule Schedule(long signaledAt, long timestampFrequency)
@@ -44,15 +42,11 @@ internal readonly record struct ExternalProcessCleanupTiming(
             signaledAt + deadlineTicks);
     }
 
-    internal static long Ticks(TimeSpan span)
-    {
-        return Ticks(span, Stopwatch.Frequency);
-    }
+    internal static long Ticks(TimeSpan span) =>
+        Ticks(span, Stopwatch.Frequency);
 
-    internal static long Ticks(TimeSpan span, long timestampFrequency)
-    {
-        return (long)(span.TotalSeconds * timestampFrequency);
-    }
+    internal static long Ticks(TimeSpan span, long timestampFrequency) =>
+        (long)(span.TotalSeconds * timestampFrequency);
 
     internal void Validate()
     {

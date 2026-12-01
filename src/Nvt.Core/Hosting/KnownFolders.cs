@@ -8,8 +8,6 @@ public static class KnownFolders
 {
     /// <summary>Gets the per-user folder for application data that does not roam.</summary>
     /// <returns>The folder path. It is empty only when the operating system has no such folder for the current user.</returns>
-    public static string GetLocalApplicationData()
-    {
-        return Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-    }
+    public static string GetLocalApplicationData() =>
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
 }

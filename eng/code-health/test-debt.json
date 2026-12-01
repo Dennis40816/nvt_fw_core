@@ -1256,16 +1256,6 @@
     {
       "symbol": "Path.GetTempPath",
       "syntaxHash": "15972ffd0281f42a70b858ebd4b9b60671db7a9de50925492572bf0bb8b91a6f",
-      "member": "Nvt.Core.Tests.Launcher.Coordination.InstalledApplicationCoordinatorTests.NamedInstalledAppsExposeFactsAndUseContainedReadyPath(string,string)",
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "count": 2,
-      "rule": "tempPathInTests",
-      "path": "tests/Nvt.Core.Tests/Launcher/Coordination/InstalledApplicationCoordinatorTests.cs"
-    },
-    {
-      "symbol": "Path.GetTempPath",
-      "syntaxHash": "15972ffd0281f42a70b858ebd4b9b60671db7a9de50925492572bf0bb8b91a6f",
       "member": "Nvt.Core.Tests.Launcher.Coordination.LauncherBootstrapCoordinatorTests.Root",
       "project": "Nvt.Core.Tests",
       "owner": "NVT CORE",

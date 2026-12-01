@@ -141,8 +141,6 @@ public sealed class StartupTrace
             writeHostSections);
     }
 
-    private static long GetAllocatedBytes()
-    {
-        return GC.GetTotalAllocatedBytes(precise: false);
-    }
+    private static long GetAllocatedBytes() =>
+        GC.GetTotalAllocatedBytes(precise: false);
 }

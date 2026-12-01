@@ -15,10 +15,8 @@ internal static class BoundedProcessOutputReader
     private const int ReadBufferLength = 4096;
     private const int TailLength = MaximumCapturedCharacters - PrefixLength;
 
-    internal static async Task<string> ReadAsync(TextReader reader)
-    {
-        return (await DrainAsync(reader, CancellationToken.None).ConfigureAwait(false)).Text;
-    }
+    internal static async Task<string> ReadAsync(TextReader reader) =>
+        (await DrainAsync(reader, CancellationToken.None).ConfigureAwait(false)).Text;
 
     /// <summary>
     /// Windows redirected process pipes are synchronous handles: ReadAsync queues blocking reads on the thread pool.
@@ -59,10 +57,8 @@ internal static class BoundedProcessOutputReader
     /// Drains until end of stream or until <paramref name="stopToken"/> stops the drain. A stopped drain keeps the
     /// bounded text captured so far and reports that end of stream was not reached; it never throws for the stop.
     /// </summary>
-    internal static Task<BoundedProcessOutput> DrainAsync(TextReader reader, CancellationToken stopToken)
-    {
-        return DrainAsync(reader, readCancellation: null, stopToken);
-    }
+    internal static Task<BoundedProcessOutput> DrainAsync(TextReader reader, CancellationToken stopToken) =>
+        DrainAsync(reader, readCancellation: null, stopToken);
 
     private static async Task<BoundedProcessOutput> DrainAsync(
         TextReader reader,
