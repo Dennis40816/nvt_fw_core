@@ -10,6 +10,7 @@ using Nvt.Core.Tests.Files;
 using Nvt.Core.Tests.Launcher.Contracts;
 using Nvt.Core.Tests.Launcher.Verification;
 using Xunit;
+using FixtureFiles = Nvt.Core.Tests.Files.FixtureFiles;
 
 namespace Nvt.Core.Tests.Launcher.Repository;
 
@@ -179,9 +180,9 @@ public sealed class RepositoryBoundaryTests
         var policy = new FixturePolicy(projection);
         var codec = new AdmissionCodec { PadToBytes = 4096 };
         var admission = new ManagedVersionAdmission(PackageFixture.Version, "large-synthetic-admission", manifestHash);
-        await File.WriteAllBytesAsync(Path.Combine(versionRoot, "RELEASE-MANIFEST.json"), manifest, TestContext.Current.CancellationToken);
-        await File.WriteAllBytesAsync(Path.Combine(versionRoot, "SHA256SUMS.txt"), checksums, TestContext.Current.CancellationToken);
-        await File.WriteAllBytesAsync(Path.Combine(versionRoot, ".managed-admission.v1.json"), codec.Encode(admission).ToArray(),
+        await FixtureFiles.WriteBytesAsync(Path.Combine(versionRoot, "RELEASE-MANIFEST.json"), manifest, TestContext.Current.CancellationToken);
+        await FixtureFiles.WriteBytesAsync(Path.Combine(versionRoot, "SHA256SUMS.txt"), checksums, TestContext.Current.CancellationToken);
+        await FixtureFiles.WriteBytesAsync(Path.Combine(versionRoot, ".managed-admission.v1.json"), codec.Encode(admission).ToArray(),
             TestContext.Current.CancellationToken);
         var repository = new FileSystemManagedVersionRepository(ContractFixture.Descriptor, policy, PackageFixture.FrozenLimits, codec);
         var result = await repository.InventoryAsync(managedRoot, [admission], null, null, null, TestContext.Current.CancellationToken);

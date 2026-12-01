@@ -2,9 +2,9 @@
 
 using Nvt.Core.Launcher.Contracts;
 using Nvt.Core.Launcher.Repository;
-using Nvt.Core.Tests.Launcher.Contracts;
 using Nvt.Core.Tests.Launcher.Verification;
 using Xunit;
+using FixtureFiles = Nvt.Core.Tests.Files.FixtureFiles;
 
 namespace Nvt.Core.Tests.Launcher.Repository;
 
@@ -48,7 +48,7 @@ public sealed class RepositoryWriteCustodyTests
                 if (foreign is null)
                 {
                     foreign = Path.Combine(directory, "foreign-child.txt");
-                    File.WriteAllText(foreign, "foreign");
+                    FixtureFiles.WriteText(foreign, "foreign");
                     cancellation.Cancel();
                 }
             },
@@ -58,7 +58,7 @@ public sealed class RepositoryWriteCustodyTests
         Assert.NotNull(foreign);
         Assert.Equal(ManagedVersionInstallIssue.CleanupIncomplete, result.Issue);
         Assert.False(Directory.Exists(fixture.VersionRoot));
-        Assert.Equal("foreign", await File.ReadAllTextAsync(foreign, TestContext.Current.CancellationToken));
+        Assert.Equal("foreign", await FixtureFiles.ReadFixtureTextAsync(foreign, TestContext.Current.CancellationToken));
     }
 
     /// <summary>Native rename cannot replace a destination created at the final topology gate.</summary>
@@ -74,13 +74,13 @@ public sealed class RepositoryWriteCustodyTests
                 target = Path.Combine(Directory.GetParent(Directory.GetParent(staging)!.FullName)!.FullName,
                     "versions", PackageFixture.Version.ToString());
                 Directory.CreateDirectory(target);
-                File.WriteAllText(Path.Combine(target, "owner.txt"), "destination-owner");
+                FixtureFiles.WriteText(Path.Combine(target, "owner.txt"), "destination-owner");
             },
         });
         var result = await fixture.InstallAsync();
         Assert.Equal(ManagedVersionInstallIssue.IdentityConflict, result.Issue);
         Assert.NotNull(target);
-        Assert.Equal("destination-owner", await File.ReadAllTextAsync(Path.Combine(target, "owner.txt"),
+        Assert.Equal("destination-owner", await FixtureFiles.ReadFixtureTextAsync(Path.Combine(target, "owner.txt"),
             TestContext.Current.CancellationToken));
         Assert.Equal("owner.txt", Assert.Single(Directory.EnumerateFiles(target).Select(Path.GetFileName)));
         fixture.AssertEmptyStaging();
@@ -113,13 +113,13 @@ public sealed class RepositoryWriteCustodyTests
         });
         outside = Directory.CreateDirectory(fixture.PathFor("outside")).FullName;
         string sentinel = Path.Combine(outside, "sentinel.txt");
-        await File.WriteAllTextAsync(sentinel, "outside-owner", TestContext.Current.CancellationToken);
+        await FixtureFiles.WriteTextAsync(sentinel, "outside-owner", TestContext.Current.CancellationToken);
         var result = await fixture.InstallAsync();
         Assert.Equal(ManagedVersionInstallIssue.CleanupIncomplete, result.Issue);
         Assert.False(Directory.Exists(fixture.VersionRoot));
         Assert.False(linkBlocked);
         Assert.False(File.Exists(Path.Combine(outside, "data.bin")));
-        Assert.Equal("outside-owner", await File.ReadAllTextAsync(sentinel, TestContext.Current.CancellationToken));
+        Assert.Equal("outside-owner", await FixtureFiles.ReadFixtureTextAsync(sentinel, TestContext.Current.CancellationToken));
         Assert.NotEmpty(Directory.EnumerateFileSystemEntries(Path.Combine(fixture.ManagedRoot, ".staging")));
     }
 
@@ -173,7 +173,7 @@ public sealed class RepositoryWriteCustodyTests
             {
                 Directory.CreateDirectory(stagingPath!);
                 foreign = Path.Combine(stagingPath!, "foreign.txt");
-                File.WriteAllText(foreign, "foreign");
+                FixtureFiles.WriteText(foreign, "foreign");
                 cancellation.Cancel();
             },
         });
@@ -182,7 +182,7 @@ public sealed class RepositoryWriteCustodyTests
                 cancellation.Token));
         Assert.False(Directory.Exists(fixture.VersionRoot));
         Assert.NotNull(foreign);
-        Assert.Equal("foreign", await File.ReadAllTextAsync(foreign, TestContext.Current.CancellationToken));
+        Assert.Equal("foreign", await FixtureFiles.ReadFixtureTextAsync(foreign, TestContext.Current.CancellationToken));
     }
 
     /// <summary>A captured plan retains the package file's sharing custody until extraction finishes.</summary>
@@ -248,7 +248,7 @@ public sealed class RepositoryWriteCustodyTests
     {
         try
         {
-            File.WriteAllText(path, "attacker");
+            FixtureFiles.WriteText(path, "attacker");
             return false;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)

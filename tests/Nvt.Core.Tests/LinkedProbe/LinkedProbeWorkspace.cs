@@ -10,7 +10,8 @@ internal sealed class LinkedProbeWorkspace : IAsyncDisposable
 {
     private static readonly TimeSpan Bound = TimeSpan.FromSeconds(5);
     private readonly List<Process> _processes = [];
-    internal string Root { get; } = Directory.CreateTempSubdirectory("core-linked-probe-").FullName;
+    private readonly Nvt.Core.TestSupport.TestWorkspace _workspace = Nvt.Core.TestSupport.TestWorkspace.Create();
+    internal string Root => _workspace.RootPath;
     internal string Executable { get; private set; } = Path.Combine(AppContext.BaseDirectory, "linked-probe",
         OperatingSystem.IsWindows() ? "Nvt.Core.LinkedProbe.exe" : "Nvt.Core.LinkedProbe");
 
@@ -113,24 +114,7 @@ internal sealed class LinkedProbeWorkspace : IAsyncDisposable
                 process.Dispose();
             }
         }
-        string resolved = Path.GetFullPath(Root);
-        string temp = Path.TrimEndingDirectorySeparator(Path.GetFullPath(Path.GetTempPath())) + Path.DirectorySeparatorChar;
-        if (!resolved.StartsWith(temp, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
-        {
-            throw new InvalidOperationException("The test folder must remain inside the temporary directory.");
-        }
-        for (int attempt = 0; ; attempt++)
-        {
-            try
-            {
-                Directory.Delete(resolved, recursive: true);
-                break;
-            }
-            catch (Exception error) when (attempt < 4 && error is IOException or UnauthorizedAccessException)
-            {
-                await Task.Delay(25, TestContext.Current.CancellationToken);
-            }
-        }
+        await _workspace.DisposeAsync();
         if (errors.Count != 0)
         {
             throw new AggregateException("Linked probe cleanup failed.", errors);

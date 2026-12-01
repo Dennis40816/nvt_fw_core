@@ -9,6 +9,7 @@ using Nvt.Core.Launcher.Repository;
 using Nvt.Core.Tests.Launcher.Contracts;
 using Nvt.Core.Tests.Launcher.Verification;
 using Xunit;
+using FixtureFiles = Nvt.Core.Tests.Files.FixtureFiles;
 
 namespace Nvt.Core.Tests.Launcher.Repository;
 
@@ -51,8 +52,8 @@ public sealed class RepositoryCrashTests
         Task<string> stderr = process.StandardError.ReadToEndAsync(TestContext.Current.CancellationToken);
         try
         {
-            var elapsed = Stopwatch.StartNew();
-            while (!File.Exists(marker) && !process.HasExited && elapsed.Elapsed < TimeSpan.FromSeconds(60))
+            long elapsed = TimeProvider.System.GetTimestamp();
+            while (!File.Exists(marker) && !process.HasExited && TimeProvider.System.GetElapsedTime(elapsed) < TimeSpan.FromSeconds(60))
             {
                 await Task.Delay(25, TestContext.Current.CancellationToken);
             }
@@ -61,7 +62,7 @@ public sealed class RepositoryCrashTests
                 Assert.Fail("Repository probe exited before its physical gate: " + await stdout + await stderr);
             }
             Assert.True(File.Exists(marker), "Repository probe did not reach its physical gate.");
-            string observed = await File.ReadAllTextAsync(marker, TestContext.Current.CancellationToken);
+            string observed = await FixtureFiles.ReadFixtureTextAsync(marker, TestContext.Current.CancellationToken);
             Assert.Equal(afterPromotion, Directory.Exists(fixture.VersionRoot));
             Assert.True(Directory.Exists(observed));
             Assert.Equal(fixture.Package.Files.Count + 3,
@@ -171,12 +172,12 @@ internal static class InstallationCrashProbe
         });
         // The parent wrote the source package; ZIP entry times differ between runs, so hash the parent's bytes.
         string sourcePackage = Path.Combine(fixtureRoot, "source", Assert.IsType<string>(package.Candidate.PackagePath.Value));
-        var candidate = package.CandidateFor(File.ReadAllBytes(sourcePackage));
+        var candidate = package.CandidateFor(FixtureFiles.ReadBytes(sourcePackage));
         void Hold(string path)
         {
             // Publish the complete marker atomically so the parent never reads a partial file.
             string pending = marker + ".pending";
-            File.WriteAllText(pending, path);
+            FixtureFiles.WriteText(pending, path);
             File.Move(pending, marker);
             using var gate = new ManualResetEvent(false);
             gate.WaitOne();

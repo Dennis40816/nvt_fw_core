@@ -1,5 +1,7 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
+using Nvt.Core.TestSupport;
+
 namespace Nvt.Core.Tests.Launcher.Verification;
 
 // Supplies expanded bytes without exposing seek, position or length metadata.
@@ -62,7 +64,7 @@ internal sealed class GatedExpandedStream : MemoryStream
     public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
     {
         ReadStarted.TrySetResult();
-        await Task.Delay(Timeout.Infinite, cancellationToken).ConfigureAwait(false);
+        await new SignalWait("expanded read cancellation").WaitAsync(cancellationToken).ConfigureAwait(false);
         return 0;
     }
 }

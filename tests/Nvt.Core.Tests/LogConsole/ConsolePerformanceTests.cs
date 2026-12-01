@@ -1,8 +1,8 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
-using System.Diagnostics;
 using Nvt.Core.Hosting;
 using Nvt.Core.LogConsole;
+using Nvt.Core.TestSupport;
 using Xunit;
 
 namespace Nvt.Core.Tests.LogConsole;
@@ -24,10 +24,12 @@ public sealed class ConsolePerformanceTests(ITestOutputHelper output)
         var filter = new ConsoleFilter { Deduplicate = true, SearchText = "export" };
         var view = new ConsoleViewState();
         using (ConsoleProjector.Project(snapshot, filter, view)) { }
-        var stopwatch = Stopwatch.StartNew();
+        TimeSpan elapsed = RelativePerf.MedianTime(() =>
+        {
+            using var sample = ConsoleProjector.Project(snapshot, filter, view);
+        }, warmups: 0);
         using var projection = ConsoleProjector.Project(snapshot, filter, view);
-        stopwatch.Stop();
-        output.WriteLine($"10,000 events, dedupe + search: {stopwatch.Elapsed.TotalMilliseconds:F3} ms; {projection.RowCount} rows.");
+        output.WriteLine($"10,000 events, dedupe + search: {elapsed.TotalMilliseconds:F3} ms median; {projection.RowCount} rows.");
         Assert.Equal(10_000, projection.EventCount);
         Assert.Equal(1_000, projection.RowCount);
     }

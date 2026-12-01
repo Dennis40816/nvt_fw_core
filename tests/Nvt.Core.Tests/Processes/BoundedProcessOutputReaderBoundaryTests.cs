@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
+using Nvt.Core.TestSupport;
 using System.Buffers;
 using System.Text;
 using Nvt.Core.Processes;
@@ -366,7 +367,7 @@ public sealed class BoundedProcessOutputReaderBoundaryTests
             }
 
             _ = _allTextServed.TrySetResult();
-            await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken).ConfigureAwait(false);
+            await new SignalWait("output read cancellation").WaitAsync(cancellationToken).ConfigureAwait(false);
             return 0;
         }
     }

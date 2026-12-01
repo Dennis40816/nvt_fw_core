@@ -51,7 +51,7 @@ public sealed class WindowsStablePromotionAcquisitionTests
         }
         Assert.Null(acquired.Custody);
         Assert.Equal(WindowsStableCustodyIssue.Unavailable, acquired.Issue);
-        File.WriteAllBytes(payload, [9]);
+        FixtureFiles.WriteBytes(payload, [9]);
         Directory.Move(root, root + ".released");
     }
 
@@ -130,7 +130,7 @@ public sealed class WindowsStablePromotionAcquisitionTests
             Assert.Throws<OverflowException>(() =>
                 WindowsStablePathCustody.TryAcquireImmutableTree(root, limits, TestContext.Current.CancellationToken));
         }
-        File.WriteAllBytes(payload, [2]);
+        FixtureFiles.WriteBytes(payload, [2]);
         Directory.Move(root, root + ".released");
     }
 
