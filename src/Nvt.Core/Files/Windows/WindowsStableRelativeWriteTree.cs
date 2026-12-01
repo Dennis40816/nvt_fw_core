@@ -143,7 +143,7 @@ internal sealed class WindowsStableRelativeWriteRoot : IDisposable
             }
 
             string stagingName = Guid.NewGuid().ToString("N");
-            int rootStatus = CreatePromotableDirectory(stagingParent, stagingName, out stagingRoot);
+            int rootStatus = CreateDirectory(stagingParent, stagingName, out stagingRoot);
             if (rootStatus != WindowsStablePathCustody.NativeMethods.StatusSuccess ||
                 !WindowsStablePathCustody.HasExpectedType(stagingRoot, directory: true))
             {
@@ -209,29 +209,6 @@ internal sealed class WindowsStableRelativeWriteRoot : IDisposable
     }
 
     internal static int CreateDirectory(
-        SafeFileHandle parent,
-        string name,
-        out SafeFileHandle handle)
-    {
-        return WindowsStablePathCustody.CreateRelative(
-            parent,
-            name,
-            WindowsStablePathCustody.NativeMethods.ListDirectory |
-                WindowsStablePathCustody.NativeMethods.AddFile |
-                WindowsStablePathCustody.NativeMethods.AddSubdirectory |
-                WindowsStablePathCustody.NativeMethods.ReadAttributes |
-                WindowsStablePathCustody.NativeMethods.Delete |
-                WindowsStablePathCustody.NativeMethods.Synchronize,
-            WindowsStablePathCustody.NativeMethods.ShareRead |
-                WindowsStablePathCustody.NativeMethods.ShareDelete,
-            WindowsStablePathCustody.NativeMethods.DirectoryFile |
-                WindowsStablePathCustody.NativeMethods.SynchronousIoNonAlert |
-                WindowsStablePathCustody.NativeMethods.OpenReparsePoint,
-            WindowsStablePathCustody.NativeMethods.FileCreate,
-            out handle);
-    }
-
-    private static int CreatePromotableDirectory(
         SafeFileHandle parent,
         string name,
         out SafeFileHandle handle)

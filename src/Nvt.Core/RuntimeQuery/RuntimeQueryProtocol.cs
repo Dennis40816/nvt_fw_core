@@ -52,10 +52,8 @@ public sealed record RuntimeQueryError(string Code, string Message);
 public sealed record RuntimeQueryResponseEnvelope(bool Ok, object? Data, RuntimeQueryError? Error)
 {
     /// <summary>Creates a successful response.</summary>
-    public static RuntimeQueryResponseEnvelope Success(object? data)
-    {
-        return new RuntimeQueryResponseEnvelope(Ok: true, Data: data, Error: null);
-    }
+    public static RuntimeQueryResponseEnvelope Success(object? data) =>
+        new RuntimeQueryResponseEnvelope(Ok: true, Data: data, Error: null);
 
     /// <summary>Creates a failed response using caller-supplied text.</summary>
     public static RuntimeQueryResponseEnvelope Failure(string code, string message)

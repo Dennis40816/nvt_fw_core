@@ -23,6 +23,12 @@ internal static class BoundedStateFile
         {
             return null;
         }
+        return await ReadContentAsync(stream, admittedLength, cancellationToken).ConfigureAwait(false);
+    }
+
+    internal static async ValueTask<byte[]?> ReadContentAsync(
+        Stream stream, long admittedLength, CancellationToken cancellationToken)
+    {
         try
         {
             BoundedReadResult result = await BoundedFileReader.ReadAndHashAsync(

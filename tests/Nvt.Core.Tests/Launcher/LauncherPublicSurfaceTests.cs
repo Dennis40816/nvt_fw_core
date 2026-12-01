@@ -1,7 +1,6 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
 using Nvt.Core.Launcher.Activation;
-using Nvt.Core.Launcher.Coordination;
 using Nvt.Core.Launcher.Verification;
 using Xunit;
 
@@ -12,10 +11,6 @@ public sealed class LauncherPublicSurfaceTests
 {
     private static readonly HashSet<Type> _internalTypes =
     [
-        typeof(InstalledApplicationCoordinator),
-        typeof(InstalledApplicationPresentation),
-        typeof(InstalledApplicationInfo),
-        typeof(IInstalledApplicationPresentation),
         typeof(ManagedPackageVerifier),
     ];
 
