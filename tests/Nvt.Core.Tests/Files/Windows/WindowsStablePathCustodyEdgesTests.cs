@@ -8,7 +8,7 @@ namespace Nvt.Core.Tests.Files.Windows;
 /// <summary>Exercises native reservation boundaries and every partial acquisition stage.</summary>
 public sealed class WindowsStablePathCustodyEdgesTests
 {
-    private static readonly WindowsStableTreeLimits InstalledLimits =
+    private static readonly WindowsStableTreeLimits _installedLimits =
         WindowsStableTreeLimits.ForInstalledVersion(4097, 4096, 536870912, 4096);
 
     /// <summary>Physical file, directory and sparse byte boundaries are independent and inclusive.</summary>
@@ -47,7 +47,7 @@ public sealed class WindowsStablePathCustodyEdgesTests
             file.SetLength(536875008 + offset);
         }
         WindowsStableCustodyResult acquired = WindowsStablePathCustody.TryAcquireImmutableTree(
-            root, InstalledLimits, TestContext.Current.CancellationToken);
+            root, _installedLimits, TestContext.Current.CancellationToken);
         using (acquired.Custody)
         {
             Assert.Equal(offset <= 0, acquired.IsAcquired);
@@ -89,12 +89,12 @@ public sealed class WindowsStablePathCustodyEdgesTests
         if (cancel)
         {
             Assert.ThrowsAny<OperationCanceledException>(() =>
-                WindowsStablePathCustody.TryAcquireImmutableTree(root, InstalledLimits, cancellation.Token, Hook));
+                WindowsStablePathCustody.TryAcquireImmutableTree(root, _installedLimits, cancellation.Token, Hook));
         }
         else
         {
             Assert.Throws<InvalidOperationException>(() =>
-                WindowsStablePathCustody.TryAcquireImmutableTree(root, InstalledLimits, cancellation.Token, Hook));
+                WindowsStablePathCustody.TryAcquireImmutableTree(root, _installedLimits, cancellation.Token, Hook));
         }
         File.WriteAllBytes(payload, [4]);
         Directory.Move(root, root + ".released");
@@ -133,7 +133,7 @@ public sealed class WindowsStablePathCustodyEdgesTests
         using (blocker)
         {
             WindowsStableCustodyResult acquired = WindowsStablePathCustody.TryAcquireImmutableTree(
-                root, InstalledLimits, TestContext.Current.CancellationToken);
+                root, _installedLimits, TestContext.Current.CancellationToken);
             acquired.Custody?.Dispose();
             Assert.False(acquired.IsAcquired);
         }
@@ -173,7 +173,7 @@ public sealed class WindowsStablePathCustodyEdgesTests
         using var workspace = new TestWorkspace();
         string payload = workspace.Write("tree/nested/payload", [1]);
         string root = workspace.PathFor("tree");
-        var acquired = WindowsStablePathCustody.TryAcquireImmutableTree(root, InstalledLimits,
+        var acquired = WindowsStablePathCustody.TryAcquireImmutableTree(root, _installedLimits,
             TestContext.Current.CancellationToken);
         using WindowsStablePathCustody custody = Assert.IsType<WindowsStablePathCustody>(acquired.Custody);
         int duplicates = 0;
@@ -204,7 +204,7 @@ public sealed class WindowsStablePathCustodyEdgesTests
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows native custody is required.");
         using var workspace = new TestWorkspace();
         string payload = workspace.Write("tree/payload", [1]);
-        var acquired = WindowsStablePathCustody.TryAcquireImmutableTree(workspace.PathFor("tree"), InstalledLimits,
+        var acquired = WindowsStablePathCustody.TryAcquireImmutableTree(workspace.PathFor("tree"), _installedLimits,
             TestContext.Current.CancellationToken);
         using WindowsStablePathCustody original = acquired.Custody!;
         using WindowsStablePathCustody clone = original.TryClone(cancellationToken: TestContext.Current.CancellationToken).Custody!;
@@ -231,7 +231,7 @@ public sealed class WindowsStablePathCustodyEdgesTests
             var error = Assert.Throws<ArgumentOutOfRangeException>(() =>
                 WindowsStablePathCustody.GetRenameFileNameOffset(pointerSize));
             Assert.Equal("pointerSize", error.ParamName);
-            Assert.StartsWith("FILE_RENAME_INFORMATION supports only 32-bit and 64-bit pointer layouts.", error.Message);
+            Assert.StartsWith("FILE_RENAME_INFORMATION supports only 32-bit and 64-bit pointer layouts.", error.Message, StringComparison.CurrentCulture);
         }
         else
         {

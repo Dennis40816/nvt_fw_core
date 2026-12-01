@@ -11,13 +11,13 @@ namespace Nvt.Core.Avalonia.Tests.ReportList;
 /// <summary>Direct synthetic coverage of cumulative loading, labels, checked math and publication.</summary>
 public sealed class ReportPagedListViewModelTests
 {
-    private static readonly string[] ModelNotifications =
+    private static readonly string[] _modelNotifications =
     [
         "model:VisibleCount", "model:RemainingCount", "model:HasMoreItems",
         "model:PageStatus", "model:LoadMoreLabel", "command:load",
     ];
-    private static readonly string[] AddNotifications = ["items:Count", "items:Item[]", "items:Add"];
-    private static readonly string[] CountNotification = ["items:Count"];
+    private static readonly string[] _addNotifications = ["items:Count", "items:Item[]", "items:Add"];
+    private static readonly string[] _countNotification = ["items:Count"];
 
     /// <summary>Empty sources keep the formatted zero status and all-loaded label with either initial-load choice.</summary>
     [Theory]
@@ -41,7 +41,7 @@ public sealed class ReportPagedListViewModelTests
 
         // RelayCommand.Execute does not enforce CanExecute; the frozen body still publishes its notifications.
         page.LoadMoreCommand.Execute(null);
-        Assert.Equal(ModelNotifications, notifications);
+        Assert.Equal(_modelNotifications, notifications);
     }
 
     /// <summary>Deferred construction, labels and command availability cause no row access or source enumeration.</summary>
@@ -111,7 +111,7 @@ public sealed class ReportPagedListViewModelTests
 
         List<string> notifications = Observe(page);
         page.LoadMoreCommand.Execute(null);
-        Assert.Equal(ModelNotifications, notifications);
+        Assert.Equal(_modelNotifications, notifications);
         Assert.Equal(5, source.Reads.Count);
     }
 
@@ -247,13 +247,13 @@ public sealed class ReportPagedListViewModelTests
 
         page.LoadMoreCommand.Execute(null);
 
-        Assert.Equal(Enumerable.Range(0, pageSize).SelectMany(static _ => AddNotifications).Concat(ModelNotifications), notifications);
+        Assert.Equal(Enumerable.Range(0, pageSize).SelectMany(static _ => _addNotifications).Concat(_modelNotifications), notifications);
         Assert.Equal(Enumerable.Range(1, pageSize), counts);
         notifications.Clear();
         counts.Clear();
         page.LoadMoreCommand.Execute(null);
         int nextCount = Math.Min(pageSize, 3 - pageSize);
-        Assert.Equal(Enumerable.Range(0, nextCount).SelectMany(static _ => AddNotifications).Concat(ModelNotifications), notifications);
+        Assert.Equal(Enumerable.Range(0, nextCount).SelectMany(static _ => _addNotifications).Concat(_modelNotifications), notifications);
         Assert.Equal(Enumerable.Range(pageSize + 1, nextCount), counts);
     }
 
@@ -335,7 +335,7 @@ public sealed class ReportPagedListViewModelTests
         else
         {
             page.LoadMoreCommand.Execute(null);
-            Assert.Equal(ModelNotifications, notifications);
+            Assert.Equal(_modelNotifications, notifications);
         }
 
         Assert.Equal(0, Assert.Single(page.Items));
@@ -354,7 +354,7 @@ public sealed class ReportPagedListViewModelTests
         Assert.Equal(0, Assert.Single(page.Items));
         Assert.Equal(2, page.RemainingCount);
         Assert.True(page.HasMoreItems);
-        Assert.Equal(AddNotifications, notifications);
+        Assert.Equal(_addNotifications, notifications);
         notifications.Clear();
         page.EnsureInitialPage();
         Assert.Empty(notifications);
@@ -374,7 +374,7 @@ public sealed class ReportPagedListViewModelTests
         Assert.Equal("row", Assert.Single(page.Items));
         Assert.Equal(0, page.RemainingCount);
         Assert.False(page.LoadMoreCommand.CanExecute(null));
-        Assert.Equal(CountNotification, notifications);
+        Assert.Equal(_countNotification, notifications);
     }
 
     /// <summary>An enabled command after a partial source failure still checks addition before another indexed read.</summary>

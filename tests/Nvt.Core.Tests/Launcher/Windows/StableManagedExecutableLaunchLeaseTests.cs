@@ -15,7 +15,7 @@ namespace Nvt.Core.Tests.Launcher.Windows;
 /// <summary>Exercises held executable identity, PE admission and final native launch validation.</summary>
 public sealed class StableManagedExecutableLaunchLeaseTests
 {
-    private static readonly WindowsStableTreeLimits Limits =
+    private static readonly WindowsStableTreeLimits _limits =
         WindowsStableTreeLimits.ForInstalledVersion(4097, 4096, 536870912, 4096);
 
     /// <summary>The descriptor-relative executable cannot be swapped until its application lease is released.</summary>
@@ -371,7 +371,7 @@ public sealed class StableManagedExecutableLaunchLeaseTests
 
     private static WindowsStablePathCustody Acquire(string root) =>
         Assert.IsType<WindowsStablePathCustody>(WindowsStablePathCustody.TryAcquireImmutableTree(
-            root, Limits, TestContext.Current.CancellationToken).Custody);
+            root, _limits, TestContext.Current.CancellationToken).Custody);
 
     private static string Hash(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
 

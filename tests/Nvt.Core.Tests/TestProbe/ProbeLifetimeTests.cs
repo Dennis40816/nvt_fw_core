@@ -9,20 +9,20 @@ namespace Nvt.Core.Tests.TestProbe;
 [Collection(nameof(ProbeEnvironmentGroup))]
 public sealed class ProbeLifetimeTests
 {
-    private static readonly string[] PortableWaitingModes = ["silent-wait", "tree-grandchild", "hold-lock"];
-    private static readonly string[] WindowsWaitingModes = ["tree-root-wait", "orphan-chain-root"];
+    private static readonly string[] _portableWaitingModes = ["silent-wait", "tree-grandchild", "hold-lock"];
+    private static readonly string[] _windowsWaitingModes = ["tree-root-wait", "orphan-chain-root"];
 
     // A waiting mode stays alive until the test creates its release file, so these tests do not depend on a clock.
     // One test runs its modes at the same time.
     [Fact]
     public Task PortableWaitingModesWriteTheirMarkersAndExitZeroWhenReleased() =>
-        Task.WhenAll(PortableWaitingModes.Select(WaitingModeAsync));
+        Task.WhenAll(_portableWaitingModes.Select(WaitingModeAsync));
 
     [Fact]
     public Task WindowsWaitingModesWriteTheirMarkersAndExitZeroWhenReleased()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Descendant handle inheritance requires Windows.");
-        return Task.WhenAll(WindowsWaitingModes.Select(WaitingModeAsync));
+        return Task.WhenAll(_windowsWaitingModes.Select(WaitingModeAsync));
     }
 
     private static async Task WaitingModeAsync(string mode)

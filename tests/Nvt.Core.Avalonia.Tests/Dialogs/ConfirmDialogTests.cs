@@ -18,7 +18,7 @@ namespace Nvt.Core.Avalonia.Tests.Dialogs;
 /// <summary>Characterizes NFH's frozen confirmation dialog behavior in the existing headless host.</summary>
 public sealed class ConfirmDialogTests
 {
-    private static readonly Uri ButtonStylesUri = new("avares://Nvt.Core.Avalonia/Theme/ButtonStyles.axaml");
+    private static readonly Uri _buttonStylesUri = new("avares://Nvt.Core.Avalonia/Theme/ButtonStyles.axaml");
 
     /// <summary>Supplied text remains selectable, including empty and multiline Unicode content.</summary>
     [AvaloniaTheory]
@@ -105,7 +105,7 @@ public sealed class ConfirmDialogTests
             RequestedThemeVariant = dark ? ThemeVariant.Dark : ThemeVariant.Light,
         };
         dialog.Classes.Add("reducedMotion");
-        dialog.Styles.Add(new StyleInclude(ButtonStylesUri) { Source = ButtonStylesUri });
+        dialog.Styles.Add(new StyleInclude(_buttonStylesUri) { Source = _buttonStylesUri });
         try
         {
             dialog.Show();
@@ -213,7 +213,7 @@ public sealed class ConfirmDialogTests
         try
         {
             dialog.Classes.Add("reducedMotion");
-            dialog.Styles.Add(new StyleInclude(ButtonStylesUri) { Source = ButtonStylesUri });
+            dialog.Styles.Add(new StyleInclude(_buttonStylesUri) { Source = _buttonStylesUri });
             dialog.Show();
             Assert.Equal(360, dialog.Width);
             Assert.Equal(170, dialog.Height);

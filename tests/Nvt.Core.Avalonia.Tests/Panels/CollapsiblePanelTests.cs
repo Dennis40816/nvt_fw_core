@@ -413,12 +413,12 @@ public sealed class CollapsiblePanelTests
         finally { host.Close(); }
     }
 
-    private static readonly string[] HostStates = [":pointerover", ":pressed", ":checked"];
+    private static readonly string[] _hostStates = [":pointerover", ":pressed", ":checked"];
 
     private static ControlTheme HostToggleTheme()
     {
         var theme = new ControlTheme(typeof(ToggleButton));
-        foreach (string state in HostStates)
+        foreach (string state in _hostStates)
         {
             theme.Children.Add(new Style(selector => selector.Nesting().Class(state).Template()
                 .OfType<ContentPresenter>().Name("PART_ContentPresenter"))

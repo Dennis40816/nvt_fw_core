@@ -12,8 +12,8 @@ namespace Nvt.Core.Tests.Processes;
 [Collection(ProcessSerialCollection.Name)]
 public sealed class SystemExternalProcessRunnerBoundaryTests
 {
-    private static readonly string[] LaunchArguments = ["", "two words", "quote\"inside", "trail\\", "工具"];
-    private static readonly string[] PhaseNames =
+    private static readonly string[] _launchArguments = ["", "two words", "quote\"inside", "trail\\", "工具"];
+    private static readonly string[] _phaseNames =
     [
         "Started", "ExitSignaled", "TimeoutSignaled", "CancellationSignaled", "OutputHeldAfterExit",
         "TerminationStarted", "ReaderStopRequested", "Returning", "Detached", "ResourcesReleased", "ResourcesReleaseFailed",
@@ -34,8 +34,8 @@ public sealed class SystemExternalProcessRunnerBoundaryTests
         Assert.Null(ExternalProcessRunnerSeams.Production.Observe);
         Assert.Same(TimeProvider.System, ExternalProcessRunnerSeams.Production.Time);
         ExternalProcessCleanupTiming.Default.Validate();
-        Assert.Equal(PhaseNames, Enum.GetNames<ExternalProcessRunnerPhase>());
-        Assert.Equal(Enumerable.Range(0, PhaseNames.Length), Enum.GetValues<ExternalProcessRunnerPhase>().Select(phase => (int)phase));
+        Assert.Equal(_phaseNames, Enum.GetNames<ExternalProcessRunnerPhase>());
+        Assert.Equal(Enumerable.Range(0, _phaseNames.Length), Enum.GetValues<ExternalProcessRunnerPhase>().Select(phase => (int)phase));
     }
 
     /// <summary>Schedule(1000) uses the frozen absolute Stopwatch tick calculations and one total deadline.</summary>
@@ -349,11 +349,11 @@ public sealed class SystemExternalProcessRunnerBoundaryTests
     [Fact]
     public void LaunchInfoPreservesArgumentsAndWorkingDirectory()
     {
-        var request = new ExternalProcessStartInfo(" relative tool ", " relative folder ", LaunchArguments, TimeSpan.FromTicks(1));
+        var request = new ExternalProcessStartInfo(" relative tool ", " relative folder ", _launchArguments, TimeSpan.FromTicks(1));
         ProcessStartInfo actual = SystemExternalProcessRunner.CreateProcessStartInfo(request);
         Assert.Equal(request.ExecutablePath, actual.FileName);
         Assert.Equal(request.WorkingDirectory, actual.WorkingDirectory);
-        Assert.Equal(LaunchArguments, actual.ArgumentList);
+        Assert.Equal(_launchArguments, actual.ArgumentList);
         Assert.Empty(actual.Arguments);
         Assert.False(actual.UseShellExecute);
         Assert.True(actual.CreateNoWindow);

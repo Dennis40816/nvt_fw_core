@@ -22,7 +22,7 @@ namespace Nvt.Core.Avalonia.Tests.Dividers;
 /// <summary>Exports the shipped divider family and the actual Fluent baseline using headless rendering only.</summary>
 public sealed partial class DividerStylesRenderer(ITestOutputHelper output)
 {
-    private static readonly DividerState[] VisibleStates = [.. States.Where(state => state.Name != "Disabled interaction")];
+    private static readonly DividerState[] _visibleStates = [.. States.Where(state => state.Name != "Disabled interaction")];
     private readonly record struct ExpanderSnapshot(DividerState State);
 
     /// <summary>Checks layout at scale one and writes four PNGs only when the image destination variable is set.</summary>
@@ -118,9 +118,9 @@ public sealed partial class DividerStylesRenderer(ITestOutputHelper output)
         };
         string[] headings = ["State", "Default / closed", "Default / open", "Section / closed", "Section / open"];
         for (int column = 0; column < headings.Length; column++) Add(grid, Label(headings[column], 11, true), 0, column);
-        for (int index = 0; index < VisibleStates.Length; index++)
+        for (int index = 0; index < _visibleStates.Length; index++)
         {
-            DividerState state = VisibleStates[index];
+            DividerState state = _visibleStates[index];
             var label = Label(state.Name, 11);
             label.VerticalAlignment = VerticalAlignment.Top;
             label.Margin = new Thickness(0, 19, 0, 0);
@@ -230,9 +230,9 @@ public sealed partial class DividerStylesRenderer(ITestOutputHelper output)
         Add(grid, Label("State", 11, true), 0, 0);
         Add(grid, Label("Vertical", 11), 1, 0);
         Add(grid, Label("Horizontal", 11), 2, 0);
-        for (int index = 0; index < VisibleStates.Length; index++)
+        for (int index = 0; index < _visibleStates.Length; index++)
         {
-            DividerState state = VisibleStates[index];
+            DividerState state = _visibleStates[index];
             Add(grid, Label(state.Pressed ? "Dragging / pressed" : state.Name, 11, true), 0, index + 1);
             Add(grid, Splitter(state, horizontal: false), 1, index + 1);
             Add(grid, Splitter(state, horizontal: true), 2, index + 1);
@@ -277,7 +277,7 @@ public sealed partial class DividerStylesRenderer(ITestOutputHelper output)
         var panel = new StackPanel { Spacing = 20 };
         panel.Children.Add(Label(title, 16, true));
         panel.Children.Add(Label("Expander / every header state", 13, true));
-        foreach (DividerState state in VisibleStates)
+        foreach (DividerState state in _visibleStates)
         {
             var cell = new Grid { ColumnDefinitions = new ColumnDefinitions("120,*"), Height = 104, ColumnSpacing = 16 };
             var label = Label(state.Name, 11);
@@ -312,12 +312,12 @@ public sealed partial class DividerStylesRenderer(ITestOutputHelper output)
         panel.Children.Add(separators);
         panel.Children.Add(Label("GridSplitter / every state", 13, true));
         var splitters = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*,*,*,*"), ColumnSpacing = 12, Height = 112 };
-        for (int index = 0; index < VisibleStates.Length; index++)
+        for (int index = 0; index < _visibleStates.Length; index++)
         {
             var cell = new Grid { RowDefinitions = new RowDefinitions("28,*"), RowSpacing = 12 };
-            var splitter = Splitter(VisibleStates[index], horizontal: false);
+            var splitter = Splitter(_visibleStates[index], horizontal: false);
             splitter.Width = 6;
-            Add(cell, Label(VisibleStates[index].Pressed ? "Dragging" : VisibleStates[index].Focus ? "Focus" : VisibleStates[index].Over ? "Over" : VisibleStates[index].Name, 11), 0, 0);
+            Add(cell, Label(_visibleStates[index].Pressed ? "Dragging" : _visibleStates[index].Focus ? "Focus" : _visibleStates[index].Over ? "Over" : _visibleStates[index].Name, 11), 0, 0);
             Add(cell, splitter, 1, 0);
             Add(splitters, cell, 0, index);
         }

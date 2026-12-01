@@ -25,11 +25,11 @@ public sealed class ReportPagerCoreThemeGeometryTests(ITestOutputHelper output)
     private const double WindowWidth = 960;
     private const double WindowHeight = 180;
     private const double Scaling = 1;
-    private static readonly FontFamily SharedFamily = new("fonts:Inter#Inter, Microsoft JhengHei UI, Noto Sans CJK TC, Noto Sans TC, Segoe UI");
+    private static readonly FontFamily _sharedFamily = new("fonts:Inter#Inter, Microsoft JhengHei UI, Noto Sans CJK TC, Noto Sans TC, Segoe UI");
 
     // Bundled Inter covers both label sets; geometry never falls back to installed CJK fonts.
     // The existing binding/accessibility tests retain the English and Traditional Chinese labels.
-    private static readonly ReportListLabels LongLabels = new(
+    private static readonly ReportListLabels _longLabels = new(
         "There are no report items to display", "Show earlier report items", "Show later report items", "All report items have been loaded",
         static (first, last, total) => $"Displaying report items {first} through {last} from a total of {total} available items",
         static (visible, total) => $"Displaying {visible} from {total} available report items",
@@ -59,7 +59,7 @@ public sealed class ReportPagerCoreThemeGeometryTests(ITestOutputHelper output)
     [InlineData(true, 960, true, true)]
     public void CoreThemeGeometryUsesFixedInputsThroughNavigation(bool windowed, double width, bool dark, bool longLabels)
     {
-        ReportListLabels labels = longLabels ? LongLabels : ReportListTestData.English;
+        ReportListLabels labels = longLabels ? _longLabels : ReportListTestData.English;
         using PagerTemplateTestHost frozen = Create(CreateModel(9, 4, windowed, labels), windowed, true, width, dark);
         using PagerTemplateTestHost core = Create(CreateModel(9, 4, windowed, labels), windowed, false, width, dark);
         ReportPagerGeometryTests.MigrateFrozenStyles(frozen);
@@ -125,7 +125,7 @@ public sealed class ReportPagerCoreThemeGeometryTests(ITestOutputHelper output)
         TextBlock before = Assert.IsType<TextBlock>(frozen.Root.Children[0]);
         TextBlock after = Assert.IsType<TextBlock>(core.Root.Children[0]);
         Assert.Equal("captionText", Assert.Single(before.Classes));
-        Assert.Equal(SharedFamily, before.FontFamily);
+        Assert.Equal(_sharedFamily, before.FontFamily);
         Assert.Equal(13d, before.FontSize);
         Assert.Equal(FontWeight.Normal, before.FontWeight);
         PagerTemplateTestHost.AssertCaptionRoles(after);
@@ -210,8 +210,8 @@ public sealed class ReportPagerCoreThemeGeometryTests(ITestOutputHelper output)
         Assert.Equal(width, host.Content.Bounds.Width);
         Assert.Equal(dark ? ThemeVariant.Dark : ThemeVariant.Light, host.Window.ActualThemeVariant);
         Assert.True(host.Window.UseLayoutRounding);
-        Assert.Equal(SharedFamily, Assert.IsType<FontFamily>(host.Window.FindResource("Nvt.Font.NfcLegacy.Ui.Family")));
-        Assert.Equal(SharedFamily, host.Window.FontFamily);
+        Assert.Equal(_sharedFamily, Assert.IsType<FontFamily>(host.Window.FindResource("Nvt.Font.NfcLegacy.Ui.Family")));
+        Assert.Equal(_sharedFamily, host.Window.FontFamily);
         Assert.Equal(13d, host.Window.FontSize);
         Assert.Equal(13d, Assert.IsType<double>(host.Window.FindResource("Nvt.Font.NfcLegacy.Size13")));
         Assert.Equal(8d, Assert.IsType<double>(host.Window.FindResource("NfcSpace8")));
@@ -235,14 +235,14 @@ public sealed class ReportPagerCoreThemeGeometryTests(ITestOutputHelper output)
         foreach (Button button in host.Root.GetVisualDescendants().OfType<Button>())
         {
             PagerTemplateTestHost.AssertNeutralRole(button);
-            Assert.Equal(SharedFamily, button.FontFamily);
+            Assert.Equal(_sharedFamily, button.FontFamily);
             Assert.Equal(13d, button.FontSize);
         }
 
         var typefaces = new HashSet<GlyphTypeface>();
         foreach (TextBlock text in host.Root.GetVisualDescendants().OfType<TextBlock>())
         {
-            Assert.Equal(text == status ? status.FindResource("Nvt.Font.Caption.Family") : SharedFamily, text.FontFamily);
+            Assert.Equal(text == status ? status.FindResource("Nvt.Font.Caption.Family") : _sharedFamily, text.FontFamily);
             Assert.Equal(text == status ? 11d : 13d, text.FontSize);
             Assert.Equal(FontWeight.Normal, text.FontWeight);
             Assert.Equal(FontStyle.Normal, text.FontStyle);

@@ -264,7 +264,7 @@ public sealed class LogStoreTests
 
     internal static TimeProvider FixedClock() => new DelegateTimeProvider(() => DateTimeOffset.UnixEpoch.AddSeconds(10));
     internal static LogWrite Write(string message) => new(LogLevel.Info, "app", new InMemoryLogTextContent(message));
-    private static readonly ConditionalWeakTable<LogStore, WriterScheduler> Writers = new();
+    private static readonly ConditionalWeakTable<LogStore, WriterScheduler> _writers = new();
 
     internal static LogStore CreateStore(int entries = 10_000, long characters = 4 * 1024 * 1024,
         long pending = 256 * 1024, Action<Action>? schedule = null, TimeProvider? clock = null,
@@ -272,11 +272,11 @@ public sealed class LogStoreTests
     {
         var writer = new WriterScheduler(schedule);
         var store = new LogStore(entries, characters, pending, clock ?? FixedClock(), writer.Schedule, fingerprint ?? LogText.Fingerprint);
-        Writers.Add(store, writer);
+        _writers.Add(store, writer);
         return store;
     }
 
-    internal static void Flush(LogStore store) => Writers.GetValue(store, _ => throw new InvalidOperationException()).Flush(store);
+    internal static void Flush(LogStore store) => _writers.GetValue(store, _ => throw new InvalidOperationException()).Flush(store);
     internal static LogSnapshot Capture(LogStore store) { Flush(store); return store.CaptureSnapshot(); }
     internal static LogChangeSet Changes(LogStore store, long version) { Flush(store); return store.GetChangesSince(version); }
 

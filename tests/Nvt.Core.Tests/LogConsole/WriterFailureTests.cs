@@ -11,8 +11,8 @@ namespace Nvt.Core.Tests.LogConsole;
 /// <summary>Writer failure ownership and asynchronous error delivery.</summary>
 public sealed class WriterFailureTests
 {
-    private static readonly string[] RecoveredMessages = ["a", "b", "c"];
-    private static readonly string[] CleanupMessages = ["first", "second", "third"];
+    private static readonly string[] _recoveredMessages = ["a", "b", "c"];
+    private static readonly string[] _cleanupMessages = ["first", "second", "third"];
     /// <summary>Disposal during a notification-only clock failure still releases every owned handle.</summary>
     /// <param name="throwOnDispose">Whether one content disposal throws.</param>
     [Theory]
@@ -166,9 +166,9 @@ public sealed class WriterFailureTests
         using (var recovered = await recovery.WaitAsync(waitCancellation.Token))
         {
             Assert.Equal(new[] { earlier, later, newer }, recovered.Entries.Select(entry => entry.EntryId));
-            Assert.Equal(RecoveredMessages, recovered.Entries.Select(entry => LogText.ReadAll(entry.TextContent)));
+            Assert.Equal(_recoveredMessages, recovered.Entries.Select(entry => LogText.ReadAll(entry.TextContent)));
         }
-        Assert.Equal(CleanupMessages, cleanupOrder);
+        Assert.Equal(_cleanupMessages, cleanupOrder);
         Assert.Equal(1, first.Disposals);
         Assert.Equal(1, second.Disposals);
         Assert.Equal(1, third.Disposals);

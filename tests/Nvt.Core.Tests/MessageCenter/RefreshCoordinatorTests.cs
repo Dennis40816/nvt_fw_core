@@ -9,7 +9,7 @@ namespace Nvt.Core.Tests.MessageCenter;
 /// <summary>Characterizes asynchronous admission, token ownership, retry, and task-owned cleanup.</summary>
 public sealed class RefreshCoordinatorTests
 {
-    private static readonly TimeSpan WaitLimit = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan _waitLimit = TimeSpan.FromSeconds(5);
 
     /// <summary>A missing refresh delegate is rejected at construction.</summary>
     [Fact]
@@ -636,7 +636,7 @@ public sealed class RefreshCoordinatorTests
     private static async Task LogOutcomeAsync(List<Trace> log, string name, Task request)
     {
         Exception? error = await Record.ExceptionAsync(
-            () => request.WaitAsync(WaitLimit, TestContext.Current.CancellationToken));
+            () => request.WaitAsync(_waitLimit, TestContext.Current.CancellationToken));
         if (error is OperationCanceledException canceled)
         {
             Assert.True(request.IsCanceled);
@@ -699,7 +699,7 @@ public sealed class RefreshCoordinatorTests
         internal async Task RunNextAsync()
         {
             await _posted.WaitAsync(TestContext.Current.CancellationToken)
-                .WaitAsync(WaitLimit, TestContext.Current.CancellationToken);
+                .WaitAsync(_waitLimit, TestContext.Current.CancellationToken);
             Assert.True(_callbacks.TryDequeue(out var work));
             Invoke(() =>
             {
@@ -719,7 +719,7 @@ public sealed class RefreshCoordinatorTests
         internal async Task WaitForPostAsync()
         {
             await _posted.WaitAsync(TestContext.Current.CancellationToken)
-                .WaitAsync(WaitLimit, TestContext.Current.CancellationToken);
+                .WaitAsync(_waitLimit, TestContext.Current.CancellationToken);
             _posted.Release();
         }
 
