@@ -281,7 +281,7 @@ public sealed class AtomicOutputWriteBytesTests : IDisposable
         }
 
         using var cancellation = new CancellationTokenSource();
-        if (scenario == Scenario.CancelBeforeCall) cancellation.Cancel();
+        if (scenario == Scenario.CancelBeforeCall) await cancellation.CancelAsync();
         var failure = new IOException("Synthetic flush failure.");
         FaultingFileStream? injectedStream = null;
         Func<string, FileStream>? createStream = scenario is Scenario.CancelAfterDiskFlush
@@ -466,12 +466,12 @@ public sealed class AtomicOutputWriteBytesTests : IDisposable
 
     private sealed class RecordingSynchronizationContext : SynchronizationContext
     {
-        private int postCount;
-        public int PostCount => Volatile.Read(ref postCount);
+        private int _postCount;
+        public int PostCount => Volatile.Read(ref _postCount);
 
         public override void Post(SendOrPostCallback d, object? state)
         {
-            Interlocked.Increment(ref postCount);
+            Interlocked.Increment(ref _postCount);
             ThreadPool.QueueUserWorkItem(work =>
             {
                 var previous = Current;

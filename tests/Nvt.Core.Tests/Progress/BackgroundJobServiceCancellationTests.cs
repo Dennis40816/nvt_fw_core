@@ -139,7 +139,7 @@ public sealed class BackgroundJobServiceCancellationTests
             releaseNext.TrySetResult();
             await handle.Completion.WaitAsync(TestContext.Current.CancellationToken);
             if (next is not null) await next.Completion.WaitAsync(TestContext.Current.CancellationToken);
-            registration.Dispose();
+            await registration.DisposeAsync();
         }
     }
 
