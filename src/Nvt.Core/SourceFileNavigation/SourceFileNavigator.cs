@@ -1,7 +1,6 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
 using System.Diagnostics;
-using Nvt.Core.Processes;
 
 namespace Nvt.Core.SourceFileNavigation;
 
@@ -22,7 +21,7 @@ public static class SourceFileNavigator
     /// are converted to failure results. Other exceptions propagate to the caller.
     /// </remarks>
     public static bool TryStart(string executable, IReadOnlyList<string> arguments, out string? error) =>
-        TryStart(executable, arguments, ProcessLaunchGate.Start, out error);
+        TryStart(executable, arguments, Process.Start, out error);
 
     /// <summary>
     /// Attempts to open a file using shell execution and its default application.
@@ -37,7 +36,7 @@ public static class SourceFileNavigator
     /// Only <see cref="InvalidOperationException"/> and <see cref="System.ComponentModel.Win32Exception"/>
     /// are converted to failure results. Other exceptions propagate to the caller.
     /// </remarks>
-    public static SourceFileOpenResult OpenDefault(string path) => OpenDefault(path, ProcessLaunchGate.Start);
+    public static SourceFileOpenResult OpenDefault(string path) => OpenDefault(path, Process.Start);
 
     internal static bool TryStart(
         string executable,
