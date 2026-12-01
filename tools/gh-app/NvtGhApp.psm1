@@ -568,7 +568,7 @@ function Get-GhAppPatchId {
     $null = Assert-GhAppSha 'patch-id head' $Head
     $null = Assert-GhAppSha 'patch-id base' $BaseSha
     $mergeBase = Assert-GhAppSha 'merge base' (Invoke-GhAppGit $Worktree @('merge-base', $BaseSha, $Head)).Trim()
-    $diff = Invoke-GhAppGit -Worktree $Worktree -Bytes -Arguments @('diff', '--binary', '--no-color', '--no-ext-diff',
+    $diff = Invoke-GhAppGit -Worktree $Worktree -Bytes -Arguments @('diff', '--binary', '--no-relative', '--no-color', '--no-ext-diff',
         '--no-textconv', '--no-renames', '--diff-algorithm=myers', '--unified=3', '--inter-hunk-context=0',
         '--src-prefix=a/', '--dst-prefix=b/', $mergeBase, $Head, '--')
     if ($diff.Length -eq 0) { throw 'The pull request has no diff to identify.' }
@@ -885,7 +885,7 @@ function Invoke-GhAppGit {
 
 function Get-GhAppTreeChanges {
     param([string]$Worktree, [string]$LocalBase, [string]$Head = 'HEAD')
-    $raw = Invoke-GhAppGit $Worktree @('diff', '--raw', '-z', '--no-renames', '--no-abbrev', $LocalBase, $Head, '--')
+    $raw = Invoke-GhAppGit $Worktree @('diff', '--raw', '--no-relative', '-z', '--no-renames', '--no-abbrev', $LocalBase, $Head, '--')
     if (-not $raw) { return }
     $parts = $raw.Split([char]0)
     for ($index = 0; $index -lt $parts.Length - 1; $index += 2) {
@@ -1075,13 +1075,15 @@ function Send-GhAppGitPush {
 # Publishes by git push. Without Commits it makes one commit with the HEAD tree and Message, as the API path does.
 function Publish-GhAppByGit {
     param([hashtable]$Context, [string]$Worktree, [string]$LocalBase, [string[]]$Parents, [string]$Message,
-        [string[]]$Commits, [string]$Candidate, [string]$Branch)
+        [string[]]$Commits, [string]$Candidate, [string]$Branch, [switch]$ReviewedPush)
     $tree = Assert-GhAppSha 'local tree' (Invoke-GhAppGit $Worktree @('rev-parse', '--verify', "$Candidate^{tree}")).Trim()
     $localBaseTree = Assert-GhAppSha 'local base tree' (Invoke-GhAppGit $Worktree @('rev-parse', '--verify', "$LocalBase^{tree}")).Trim()
     # Every parent must be on GitHub already. Otherwise the push would publish it with its local author.
     $remote = @(foreach ($parent in $Parents) { Invoke-GhAppApi $Context GET "git/commits/$parent" })
     $baseTree = Assert-GhAppSha 'remote base tree' $remote[0].tree.sha
-    if ($baseTree -cne $localBaseTree) { throw "base tree mismatch: remote $baseTree local $localBaseTree" }
+    # A proven single commit can keep the reviewed head first and the new local base second, for a non-force push.
+    $reviewedBaseMerge = $ReviewedPush -and -not $Commits -and $Parents.Count -eq 2 -and $Parents[1] -ceq $LocalBase
+    if ($baseTree -cne $localBaseTree -and -not $reviewedBaseMerge) { throw "base tree mismatch: remote $baseTree local $localBaseTree" }
     $missing = @($Parents | Where-Object {
         (Invoke-GhAppGit -Worktree $Worktree -Arguments @('cat-file', '-e', "$_^{commit}") -AllowedExitCodes @(0, 1, 128) -Result).ExitCode -ne 0
     })
@@ -1094,7 +1096,7 @@ function Publish-GhAppByGit {
     Send-GhAppGitPush $Context $Worktree $commit $Branch
     $ref = Invoke-GhAppApi $Context GET "git/ref/heads/$([Uri]::EscapeDataString($Branch))"
     if ([string]$ref.object.sha -cne $commit) { throw "The push reported success, but refs/heads/$Branch is not $commit." }
-    $files = @((Invoke-GhAppGit $Worktree @('diff', '--name-only', '-z', '--no-renames', $LocalBase, $Candidate, '--')).Split([char]0) | Where-Object { $_ })
+    $files = @((Invoke-GhAppGit $Worktree @('diff', '--name-only', '--no-relative', '-z', '--no-renames', $LocalBase, $Candidate, '--')).Split([char]0) | Where-Object { $_ })
     [pscustomobject]@{ Files = $files.Count; Tree = $tree; Commit = $commit }
 }
 
@@ -1219,6 +1221,15 @@ function Push-GhAppBranch {
             } catch { $kind = $null }
             # The proof compares one new commit, so a longer series is not covered by it.
             if ($KeepCommits -and $series.Count -ne 1) { $kind = $null }
+            if ($KeepCommits -and $null -ne $kind) {
+                try {
+                    # Use the real rebuilder: it maps LocalBase to RemoteParent and keeps the local parent order.
+                    # This probe writes only objects, before any push log or remote write.
+                    $probe = Copy-GhAppPushSeries $context @{ Name = 'gh-app'; Email = 'gh-app@example.invalid' } $Worktree $LocalBase $parents $series
+                    $rebuilt = (Invoke-GhAppGit $Worktree @('rev-list', '--parents', '-n', '1', $probe)).Trim()
+                    if ($rebuilt -cne "$probe $($parents -join ' ')") { $kind = $null }
+                } catch { $kind = $null }
+            }
             if ($null -eq $kind) { throw "#$($pr.number) has an owner review; push refused. Open a follow-up PR instead." }
             $reviewedKind = $kind
         }
@@ -1230,7 +1241,7 @@ function Push-GhAppBranch {
         }
     }
     if ($Method -eq 'Git') {
-        $result = Publish-GhAppByGit $context $Worktree $LocalBase $parents $message $series $candidate $Branch
+        $result = Publish-GhAppByGit $context $Worktree $LocalBase $parents $message $series $candidate $Branch -ReviewedPush:($null -ne $reviewedKind)
     } else {
         $result = Write-GhAppCommit $context $Worktree $LocalBase $parents $message $candidate
         $encodedBranch = [Uri]::EscapeDataString($Branch)

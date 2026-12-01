@@ -92,11 +92,13 @@ Owner 負責審查 helper、安裝於儲存庫之外，並限制 token 只能操
 
 HEAD 必須包含 `LocalBase`。否則從較舊 base 切出的分支，會把 base 之後新增的檔案全部刪掉。函式在任何 `gh` 呼叫前檢查這點，所以請先 rebase 到遠端 base。
 本機 base tree 必須等於遠端 parent tree。所有 SHA 必須是 40 個小寫十六進位字元。
+本機 base tree 與遠端 parent tree 相等的檢查只有一個例外：審查內容證明成功後，以 Git 發布單一 commit，傳入 `-LocalBase B -RemoteParent S -ExtraParent B`，即使兩者 tree 不同，仍以 S 為第一個 parent、B 為第二個 parent，維持非強制推送。API 與 `-KeepCommits` 保留原本的 base-tree 檢查。
 更新 ref 前，新 commit 的 tree 必須等於本機 HEAD tree。
 `Api` 方式下，既有 ref 只允許非強制前進，只有 HTTP 404 允許建立缺少的 ref。`-ExtraParent` 加入第二個 parent。
 
 推送 workflow 檔案：兩種方式下，GitHub 都要求 `workflows` 權限，才能發布 `.github/workflows/` 底下檔案的改動。只有另一個分支已有相同檔案時，沒有這個權限也收。
 模組預設不要求這個權限，其他推送完全不變。
+即使 `-Worktree` 指向子目錄且設定 `diff.relative=true`，路徑檢查、檔案數與 patch-id 仍涵蓋整個儲存庫。
 加上 `-IncludeWorkflowsWrite` 與 `-WorkflowsLogPath <檔案>`，才為單次推送要求它。
 
 - 開關預設關閉，每次推送各自決定。
@@ -117,6 +119,8 @@ Push-GhAppBranch -Worktree . -LocalBase '<LOCAL_BASE_SHA>' `
 
 - `base-merge`：推出的 commit 是舊 head 加一個乾淨的 base merge。舊 head 是審核請求的 head，或從它出發的乾淨鏈。第二個 parent（`-ExtraParent`）已包含在 base 分支裡。推出的樹與重算的 merge 樹相同。這與合併證明的規則相同，不需要 patch-id。
 - `rebase`：推出的 commit 的 patch-id 等於審核請求記下的 patch-id，而且與請求 head 各自合併進目前 base 後的 tree 相同。沒有 patch-id 的舊登記無法證明，所以會被拒絕。
+
+Owner review 之後，`-KeepCommits` 只允許一個重建的 commit，而且 parents 的值與順序都必須符合證明。不同時在寫入 push log 或任何遠端資料前拒絕。
 
 推出的 commit 還不存在，所以函式在本機建立一個樹與 parent 相同的探測 commit。探測 commit 不改任何 ref。
 `rebase` 除了 patch-id 之外，還要求整合後的 tree 相同：請求的 head 與探測 commit 各自合併進目前 base，必須得到同一棵 tree。只比 patch-id 不夠，因為它忽略空白與行號。

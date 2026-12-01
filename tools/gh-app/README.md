@@ -107,6 +107,7 @@ Without the system Git settings, a proxy set only there is not used. A proxy in 
 
 HEAD must contain `LocalBase`. A branch cut from an older base would otherwise delete every file the base gained since. The function checks this before any `gh` call, so rebase onto the remote base first.
 The local base tree must equal the remote parent's tree.
+One exception applies to a single Git commit after the review-content proof succeeds: with `-LocalBase B -RemoteParent S -ExtraParent B`, the commit keeps S as its first parent and B as its second, even when their trees differ. This keeps the push non-force. The API method and `-KeepCommits` retain the base-tree check.
 Every commit, blob, and tree SHA must contain exactly 40 lowercase hexadecimal characters.
 The new commit must have the local HEAD tree before any ref changes.
 With the `Api` method an existing ref advances with `force=false`, and only an HTTP 404 permits creating a missing ref.
@@ -117,6 +118,8 @@ Both keep the content that the owner reviewed, and both still need `-AllowOpenPr
 
 - `base-merge`: the pushed commit is the old head plus one clean merge of the base branch. The old head is the review request head, or a clean chain from it. The second parent (`-ExtraParent`) is contained in the base branch. The pushed tree is the recomputed merge tree. This is the rule of the merge proof, and it needs no patch-id.
 - `rebase`: the pushed commit has the patch-id that the review request recorded and the tree of the request head once both are merged into the current base. A request recorded without a patch-id cannot prove this, so a legacy registration is refused.
+
+After an owner review, `-KeepCommits` requires exactly one rebuilt commit whose parents, including their order, match the proven parents. A mismatch is refused before the push log or any remote write.
 
 The pushed commit does not exist yet, so the function builds a local probe commit with the same tree and parents. The probe changes no ref.
 `rebase` needs the patch-id and also the same integrated tree: the request head and the probe, each merged into the current base, must give one tree. The patch-id alone is not enough, because it ignores white space and line numbers.
@@ -130,6 +133,7 @@ Every other push after an owner review is refused with `#N has an owner review; 
 
 GitHub needs the `workflows` permission to publish a change to a file under `.github/workflows/`, with either method. It takes the change without that permission only when another branch already has the same file.
 The module does not request it by default. Every other push is unchanged.
+Path checks, file counts and patch-ids cover the whole repository even when `-Worktree` names a subfolder and `diff.relative=true`.
 Add `-IncludeWorkflowsWrite` and `-WorkflowsLogPath <FILE>` to ask for it for one push.
 
 - The switch is off by default and is chosen for each push.
