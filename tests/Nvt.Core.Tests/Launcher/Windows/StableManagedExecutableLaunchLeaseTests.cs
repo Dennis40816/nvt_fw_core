@@ -6,9 +6,10 @@ using System.Security.Cryptography;
 using Nvt.Core.Files.Windows;
 using Nvt.Core.Launcher.Contracts;
 using Nvt.Core.Launcher.Windows;
-using Nvt.Core.Tests.Files;
 using Nvt.Core.Tests.Launcher.Contracts;
 using Xunit;
+using TestFiles = Nvt.Core.TestSupport.TestFiles;
+using TestWorkspace = Nvt.Core.TestSupport.TestWorkspace;
 
 namespace Nvt.Core.Tests.Launcher.Windows;
 
@@ -23,10 +24,12 @@ public sealed class StableManagedExecutableLaunchLeaseTests
     public async Task AcquiredApplicationLeaseDeniesExecutableSwapUntilReleased()
     {
         RequireWindows();
-        using var workspace = new TestWorkspace();
+        using var workspace = TestWorkspace.Create();
         byte[] bytes = PortableExecutable();
-        string executable = workspace.Write("version/" + ContractFixture.ApplicationPath, bytes);
-        var acquired = await StableManagedExecutableLaunchLease.TryCreateAsync(Acquire(workspace.PathFor("version")),
+        string executable = workspace.GetPath("version/" + ContractFixture.ApplicationPath);
+        Directory.CreateDirectory(Path.GetDirectoryName(executable)!);
+        TestFiles.WriteAllBytes(executable, bytes, FileShare.Read);
+        var acquired = await StableManagedExecutableLaunchLease.TryCreateAsync(Acquire(workspace.GetPath("version")),
             ContractFixture.Descriptor.ApplicationExecutableRelativePath, bytes.Length, Hash(bytes), 200000000,
             TestContext.Current.CancellationToken);
         using IManagedExecutableLaunchLease lease = Assert.IsAssignableFrom<IManagedExecutableLaunchLease>(acquired.Lease);
@@ -35,7 +38,7 @@ public sealed class StableManagedExecutableLaunchLeaseTests
         Assert.Equal(Path.GetDirectoryName(executable), lease.WorkingDirectory);
         Assert.Throws<IOException>(() => File.Move(executable, executable + ".displaced"));
         Assert.Throws<IOException>(() => File.WriteAllBytes(executable, PortableExecutable(marker: 9)));
-        Assert.Throws<IOException>(() => Directory.Move(workspace.PathFor("version"), workspace.PathFor("replacement")));
+        Assert.Throws<IOException>(() => Directory.Move(workspace.GetPath("version"), workspace.GetPath("replacement")));
         Assert.True(lease.TryValidateForStart());
         lease.Dispose();
         File.Move(executable, executable + ".displaced");
@@ -48,11 +51,13 @@ public sealed class StableManagedExecutableLaunchLeaseTests
     public async Task AddedChildAfterManifestProofFailsClosedAndReleasesCustody()
     {
         RequireWindows();
-        using var workspace = new TestWorkspace();
+        using var workspace = TestWorkspace.Create();
         byte[] bytes = PortableExecutable();
-        string executable = workspace.Write("version/" + ContractFixture.LauncherPath, bytes);
-        WindowsStablePathCustody custody = Acquire(workspace.PathFor("version"));
-        string unexpected = workspace.PathFor("version/unexpected.dll");
+        string executable = workspace.GetPath("version/" + ContractFixture.LauncherPath);
+        Directory.CreateDirectory(Path.GetDirectoryName(executable)!);
+        TestFiles.WriteAllBytes(executable, bytes, FileShare.Read);
+        WindowsStablePathCustody custody = Acquire(workspace.GetPath("version"));
+        string unexpected = workspace.GetPath("version/unexpected.dll");
         File.WriteAllText(unexpected, "foreign");
         var acquired = await StableManagedExecutableLaunchLease.TryCreateFromVerifiedTreeAsync(custody,
             ContractFixture.Descriptor.LauncherExecutableRelativePath, bytes.Length, Hash(bytes), 200000000,
@@ -61,7 +66,7 @@ public sealed class StableManagedExecutableLaunchLeaseTests
         Assert.Equal(ManagedExecutableLaunchIssue.UnsafePath, acquired.Issue);
         File.Delete(unexpected);
         File.Move(executable, executable + ".released");
-        Directory.Move(workspace.PathFor("version"), workspace.PathFor("released"));
+        Directory.Move(workspace.GetPath("version"), workspace.GetPath("released"));
     }
 
     /// <summary>Held ancestors block replacement during the admission-to-leaf-open interval.</summary>
@@ -71,9 +76,11 @@ public sealed class StableManagedExecutableLaunchLeaseTests
     public async Task AcquiredLauncherLeaseClosesAncestorAdmissionRace(int ancestorLevels)
     {
         RequireWindows();
-        using var workspace = new TestWorkspace();
+        using var workspace = TestWorkspace.Create();
         byte[] bytes = PortableExecutable();
-        string executable = workspace.Write("version/" + ContractFixture.LauncherPath, bytes);
+        string executable = workspace.GetPath("version/" + ContractFixture.LauncherPath);
+        Directory.CreateDirectory(Path.GetDirectoryName(executable)!);
+        TestFiles.WriteAllBytes(executable, bytes, FileShare.Read);
         string ancestor = executable;
         for (int level = 0; level < ancestorLevels; level++)
         {
@@ -103,9 +110,11 @@ public sealed class StableManagedExecutableLaunchLeaseTests
     public async Task SameLengthExecutableSwapFailsContentAdmission()
     {
         RequireWindows();
-        using var workspace = new TestWorkspace();
+        using var workspace = TestWorkspace.Create();
         byte[] expected = PortableExecutable();
-        string executable = workspace.Write("version/probe.exe", PortableExecutable(marker: 9));
+        string executable = workspace.GetPath("version/probe.exe");
+        Directory.CreateDirectory(Path.GetDirectoryName(executable)!);
+        TestFiles.WriteAllBytes(executable, PortableExecutable(marker: 9), FileShare.Read);
         var acquired = await StableManagedExecutableLaunchLease.TryAcquireAsync(executable, expected.Length,
             Hash(expected), 200000000, TestContext.Current.CancellationToken);
         Assert.Null(acquired.Lease);
@@ -118,14 +127,18 @@ public sealed class StableManagedExecutableLaunchLeaseTests
     public async Task VerifiedTreeDoesNotRehashContentButOuterLauncherDoes()
     {
         RequireWindows();
-        using var workspace = new TestWorkspace();
+        using var workspace = TestWorkspace.Create();
         byte[] bytes = PortableExecutable();
-        string executable = workspace.Write("version/probe.exe", bytes);
-        string other = workspace.Write("version/other.dll", [1]);
+        string executable = workspace.GetPath("version/probe.exe");
+        Directory.CreateDirectory(Path.GetDirectoryName(executable)!);
+        TestFiles.WriteAllBytes(executable, bytes, FileShare.Read);
+        string other = workspace.GetPath("version/other.dll");
+        Directory.CreateDirectory(Path.GetDirectoryName(other)!);
+        TestFiles.WriteAllBytes(other, [1], FileShare.Read);
         File.WriteAllBytes(other, [9]);
         string anotherDigest = new string('a', 64);
         var fullyVerified = await StableManagedExecutableLaunchLease.TryCreateFromVerifiedTreeAsync(
-            Acquire(workspace.PathFor("version")), "probe.exe", bytes.Length, anotherDigest, 200000000,
+            Acquire(workspace.GetPath("version")), "probe.exe", bytes.Length, anotherDigest, 200000000,
             TestContext.Current.CancellationToken);
         using (fullyVerified.Lease)
         {
@@ -133,7 +146,7 @@ public sealed class StableManagedExecutableLaunchLeaseTests
             Assert.True(fullyVerified.Lease!.TryValidateForStart());
             Assert.Throws<IOException>(() => File.WriteAllBytes(other, [2]));
         }
-        var outer = await StableManagedExecutableLaunchLease.TryCreateAsync(Acquire(workspace.PathFor("version")),
+        var outer = await StableManagedExecutableLaunchLease.TryCreateAsync(Acquire(workspace.GetPath("version")),
             "probe.exe", bytes.Length, anotherDigest, 200000000, TestContext.Current.CancellationToken);
         Assert.Null(outer.Lease);
         Assert.Equal(ManagedExecutableLaunchIssue.Tampered, outer.Issue);
@@ -156,9 +169,11 @@ public sealed class StableManagedExecutableLaunchLeaseTests
     public async Task PortableExecutableHeaderBoundaries(int length, int offset, bool valid)
     {
         RequireWindows();
-        using var workspace = new TestWorkspace();
+        using var workspace = TestWorkspace.Create();
         byte[] bytes = PortableExecutable(length, offset);
-        string executable = workspace.Write("probe.exe", bytes);
+        string executable = workspace.GetPath("probe.exe");
+        Directory.CreateDirectory(Path.GetDirectoryName(executable)!);
+        TestFiles.WriteAllBytes(executable, bytes, FileShare.Read);
         var acquired = await StableManagedExecutableLaunchLease.TryAcquireAsync(executable, length, Hash(bytes),
             200000000, TestContext.Current.CancellationToken);
         using (acquired.Lease)
@@ -180,10 +195,12 @@ public sealed class StableManagedExecutableLaunchLeaseTests
     public async Task PortableExecutableSignatureChangesAreTampered(int index)
     {
         RequireWindows();
-        using var workspace = new TestWorkspace();
+        using var workspace = TestWorkspace.Create();
         byte[] bytes = PortableExecutable();
         bytes[index] ^= 0xff;
-        string executable = workspace.Write("probe.exe", bytes);
+        string executable = workspace.GetPath("probe.exe");
+        Directory.CreateDirectory(Path.GetDirectoryName(executable)!);
+        TestFiles.WriteAllBytes(executable, bytes, FileShare.Read);
         var measured = await StableManagedExecutableLaunchLease.TryMeasureAsync(executable, 200000000,
             TestContext.Current.CancellationToken);
         Assert.False(measured.IsMeasured);
@@ -199,8 +216,10 @@ public sealed class StableManagedExecutableLaunchLeaseTests
     public async Task MeasuredExecutableCeilingIsInclusive(long length, bool accepted)
     {
         RequireWindows();
-        using var workspace = new TestWorkspace();
-        string executable = workspace.Write("probe.exe", PortableExecutable());
+        using var workspace = TestWorkspace.Create();
+        string executable = workspace.GetPath("probe.exe");
+        Directory.CreateDirectory(Path.GetDirectoryName(executable)!);
+        TestFiles.WriteAllBytes(executable, PortableExecutable(), FileShare.Read);
         using (FileStream file = new(executable, FileMode.Open, FileAccess.Write, FileShare.None))
         {
             file.SetLength(length);
@@ -250,13 +269,15 @@ public sealed class StableManagedExecutableLaunchLeaseTests
     public async Task HeldCopyPreservesContentAndRejectsExistingDestination()
     {
         RequireWindows();
-        using var workspace = new TestWorkspace();
+        using var workspace = TestWorkspace.Create();
         byte[] bytes = PortableExecutable();
-        string executable = workspace.Write("probe.exe", bytes);
+        string executable = workspace.GetPath("probe.exe");
+        Directory.CreateDirectory(Path.GetDirectoryName(executable)!);
+        TestFiles.WriteAllBytes(executable, bytes, FileShare.Read);
         var acquired = await StableManagedExecutableLaunchLease.TryAcquireMeasuredAsync(executable, 68,
             TestContext.Current.CancellationToken);
         using StableManagedExecutableLaunchLease lease = Assert.IsType<StableManagedExecutableLaunchLease>(acquired.Lease);
-        string destination = workspace.PathFor("copied.exe");
+        string destination = workspace.GetPath("copied.exe");
         await lease.CopyToAsync(destination, TestContext.Current.CancellationToken);
         Assert.Equal(bytes, File.ReadAllBytes(destination));
         await Assert.ThrowsAsync<IOException>(async () =>
@@ -269,17 +290,19 @@ public sealed class StableManagedExecutableLaunchLeaseTests
     public async Task CancelledLeaseCreationConsumesAndReleasesOwnedCustody()
     {
         RequireWindows();
-        using var workspace = new TestWorkspace();
+        using var workspace = TestWorkspace.Create();
         byte[] bytes = PortableExecutable();
-        string executable = workspace.Write("version/probe.exe", bytes);
-        WindowsStablePathCustody custody = Acquire(workspace.PathFor("version"));
+        string executable = workspace.GetPath("version/probe.exe");
+        Directory.CreateDirectory(Path.GetDirectoryName(executable)!);
+        TestFiles.WriteAllBytes(executable, bytes, FileShare.Read);
+        WindowsStablePathCustody custody = Acquire(workspace.GetPath("version"));
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         cancellation.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
             await StableManagedExecutableLaunchLease.TryCreateAsync(custody, "probe.exe", 68, Hash(bytes),
                 200000000, cancellation.Token));
         File.WriteAllBytes(executable, bytes);
-        Directory.Move(workspace.PathFor("version"), workspace.PathFor("released"));
+        Directory.Move(workspace.GetPath("version"), workspace.GetPath("released"));
     }
 
     /// <summary>The copied framework-dependent shared probe starts while exact executable custody remains held.</summary>
@@ -287,12 +310,12 @@ public sealed class StableManagedExecutableLaunchLeaseTests
     public async Task SharedProbeStartsFromDescriptorPathWhileLeaseIsHeld()
     {
         RequireWindows();
-        using var workspace = new TestWorkspace();
+        using var workspace = TestWorkspace.Create();
         string root = CopyProbe(workspace);
         var acquired = await AcquireProbe(root);
         using IManagedExecutableLaunchLease lease = acquired.Lease!;
         Assert.True(acquired.IsAcquired, acquired.Issue.ToString());
-        string marker = workspace.PathFor("started.txt");
+        string marker = workspace.GetPath("started.txt");
         using Process? process = StartAtValidation(lease, marker, beforeValidation: null);
         Assert.NotNull(process);
         try
@@ -320,12 +343,12 @@ public sealed class StableManagedExecutableLaunchLeaseTests
     public async Task SharedProbeLateChildFailsFinalStartValidation()
     {
         RequireWindows();
-        using var workspace = new TestWorkspace();
+        using var workspace = TestWorkspace.Create();
         string root = CopyProbe(workspace);
         var acquired = await AcquireProbe(root);
         using IManagedExecutableLaunchLease lease = acquired.Lease!;
         Assert.True(acquired.IsAcquired);
-        string marker = workspace.PathFor("never-started.txt");
+        string marker = workspace.GetPath("never-started.txt");
         using Process? process = StartAtValidation(lease, marker,
             () => File.WriteAllText(Path.Combine(root, "late-child.dll"), "foreign"));
         Assert.Null(process);
@@ -344,10 +367,12 @@ public sealed class StableManagedExecutableLaunchLeaseTests
     public async Task TransferredCustodyRejectsNonpositiveExecutableLimit(long maximum, bool alreadyVerified)
     {
         RequireWindows();
-        using var workspace = new TestWorkspace();
+        using var workspace = TestWorkspace.Create();
         byte[] bytes = PortableExecutable();
-        string executable = workspace.Write("version/probe.exe", bytes);
-        WindowsStablePathCustody custody = Acquire(workspace.PathFor("version"));
+        string executable = workspace.GetPath("version/probe.exe");
+        Directory.CreateDirectory(Path.GetDirectoryName(executable)!);
+        TestFiles.WriteAllBytes(executable, bytes, FileShare.Read);
+        WindowsStablePathCustody custody = Acquire(workspace.GetPath("version"));
         var error = await Assert.ThrowsAsync<ArgumentOutOfRangeException>(async () =>
         {
             if (alreadyVerified)
@@ -363,7 +388,7 @@ public sealed class StableManagedExecutableLaunchLeaseTests
         });
         Assert.Equal("maximumExecutableBytes", error.ParamName);
         File.WriteAllBytes(executable, bytes);
-        Directory.Move(workspace.PathFor("version"), workspace.PathFor("released"));
+        Directory.Move(workspace.GetPath("version"), workspace.GetPath("released"));
     }
 
     private static void RequireWindows() =>
@@ -401,7 +426,7 @@ public sealed class StableManagedExecutableLaunchLeaseTests
     private static string CopyProbe(TestWorkspace workspace)
     {
         string source = Path.Combine(AppContext.BaseDirectory, "probe");
-        string root = Directory.CreateDirectory(workspace.PathFor("version")).FullName;
+        string root = Directory.CreateDirectory(workspace.GetPath("version")).FullName;
         string target = Directory.CreateDirectory(Path.Combine(root, "launcher")).FullName;
         foreach (string directory in Directory.EnumerateDirectories(source, "*", SearchOption.AllDirectories))
         {

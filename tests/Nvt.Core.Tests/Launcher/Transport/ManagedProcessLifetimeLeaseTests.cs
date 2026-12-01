@@ -163,7 +163,7 @@ public sealed class ManagedProcessLifetimeLeaseTests
         await process.WaitForExitAsync(TestContext.Current.CancellationToken)
             .WaitAsync(ProcessProbe.FixtureBound, TestContext.Current.CancellationToken);
         Assert.Equal(0, process.ExitCode);
-        Assert.Equal("started", await File.ReadAllTextAsync(marker, TestContext.Current.CancellationToken));
+        Assert.Equal("started", await TestFiles.ReadAllTextAsync(marker, TestContext.Current.CancellationToken));
     }
 
     /// <summary>The exact declared pipe is usable while a different physical handle remains excluded.</summary>
@@ -220,7 +220,7 @@ public sealed class ManagedProcessLifetimeLeaseTests
         {
             try
             {
-                if (File.Exists(marker) && int.TryParse(await File.ReadAllTextAsync(marker,
+                if (File.Exists(marker) && int.TryParse(await TestFiles.ReadAllTextAsync(marker,
                     TestContext.Current.CancellationToken), NumberStyles.None, CultureInfo.InvariantCulture, out int id))
                 {
                     return id;

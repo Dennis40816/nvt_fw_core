@@ -18,10 +18,13 @@ public sealed class WindowsStablePromotionAcquisitionTests
     public void EveryAcquisitionModeReleasesRejectedCapture(string mode)
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows native custody is required.");
-        using var workspace = new TestWorkspace();
-        string payload = workspace.Write("tree/a", [1, 2, 3]);
-        workspace.Write("tree/z", [4, 5, 6]);
-        string root = workspace.PathFor("tree");
+        using var workspace = TestWorkspace.Create();
+        string payload = workspace.GetPath("tree/a");
+        Directory.CreateDirectory(Path.GetDirectoryName(payload)!);
+        TestFiles.WriteAllBytes(payload, [1, 2, 3], FileShare.Read);
+        Directory.CreateDirectory(Path.GetDirectoryName(workspace.GetPath("tree/z"))!);
+        TestFiles.WriteAllBytes(workspace.GetPath("tree/z"), [4, 5, 6], FileShare.Read);
+        string root = workspace.GetPath("tree");
         var limits = new WindowsStableTreeLimits(2, 1, 3);
         WindowsStableCustodyResult acquired;
         if (mode == "held-root")
@@ -63,8 +66,8 @@ public sealed class WindowsStablePromotionAcquisitionTests
     public void MissingChildObservationFaultReleasesAncestors(bool cancel)
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows native custody is required.");
-        using var workspace = new TestWorkspace();
-        string parent = Directory.CreateDirectory(workspace.PathFor("parent")).FullName;
+        using var workspace = TestWorkspace.Create();
+        string parent = Directory.CreateDirectory(workspace.GetPath("parent")).FullName;
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         void Hook(WindowsStableCustodyStage stage)
         {
@@ -100,9 +103,11 @@ public sealed class WindowsStablePromotionAcquisitionTests
     public void CheckedEnumerationAllowanceOverflowReleasesRootAndAncestors(string mode)
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows native custody is required.");
-        using var workspace = new TestWorkspace();
-        string payload = workspace.Write("tree/payload", [1]);
-        string root = workspace.PathFor("tree");
+        using var workspace = TestWorkspace.Create();
+        string payload = workspace.GetPath("tree/payload");
+        Directory.CreateDirectory(Path.GetDirectoryName(payload)!);
+        TestFiles.WriteAllBytes(payload, [1], FileShare.Read);
+        string root = workspace.GetPath("tree");
         var limits = new WindowsStableTreeLimits(int.MaxValue, 1, 1);
         if (mode == "held-root")
         {
@@ -153,8 +158,8 @@ public sealed class WindowsStablePromotionAcquisitionTests
     public void NativeUnicodeNameLengthUsesCheckedUshort(int characters)
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows native custody is required.");
-        using var workspace = new TestWorkspace();
-        string root = Directory.CreateDirectory(workspace.PathFor("tree")).FullName;
+        using var workspace = TestWorkspace.Create();
+        string root = Directory.CreateDirectory(workspace.GetPath("tree")).FullName;
         Assert.Equal(WindowsStableCustodyIssue.None,
             WindowsStableRelativeWriteRoot.TryAcquire(root, out var borrowed));
         using (borrowed)
@@ -186,8 +191,8 @@ public sealed class WindowsStablePromotionAcquisitionTests
     public void ClosedBorrowedRootDoesNotAcquireByPath()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows native custody is required.");
-        using var workspace = new TestWorkspace();
-        string root = Directory.CreateDirectory(workspace.PathFor("tree")).FullName;
+        using var workspace = TestWorkspace.Create();
+        string root = Directory.CreateDirectory(workspace.GetPath("tree")).FullName;
         Assert.Equal(WindowsStableCustodyIssue.None,
             WindowsStableRelativeWriteRoot.TryAcquire(root, out var borrowed));
         var handle = borrowed!.RootHandle;

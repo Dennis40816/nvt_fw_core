@@ -8,6 +8,7 @@ using Nvt.Core.Startup;
 using Nvt.Core.Tests.Launcher.Transport;
 using Xunit;
 using TestFiles = Nvt.Core.TestSupport.TestFiles;
+using TestWorkspace = Nvt.Core.TestSupport.TestWorkspace;
 
 namespace Nvt.Core.Tests.Startup;
 
@@ -18,8 +19,8 @@ public sealed class StartupTraceTests
     [Fact]
     public async Task EnabledTraceWritesOrderedDeterministicStages()
     {
-        using var workspace = new TestWorkspace();
-        string outputPath = workspace.PathFor("startup.json");
+        using var workspace = TestWorkspace.Create();
+        string outputPath = workspace.GetPath("startup.json");
         long origin = 1234;
         DateTimeOffset started = new(2026, 7, 20, 1, 2, 3, TimeSpan.Zero);
         var time = new FakeTimeProvider(
@@ -68,8 +69,8 @@ public sealed class StartupTraceTests
     [Fact]
     public async Task TraceNeverOverwritesAnExistingFileOrBlocksStartup()
     {
-        using var workspace = new TestWorkspace();
-        string outputPath = workspace.PathFor("startup.json");
+        using var workspace = TestWorkspace.Create();
+        string outputPath = workspace.GetPath("startup.json");
         await File.WriteAllTextAsync(outputPath, "owner data", Encoding.UTF8, TestContext.Current.CancellationToken);
         byte[] original = await File.ReadAllBytesAsync(outputPath, TestContext.Current.CancellationToken);
         StartupTrace trace = StartupTrace.Create(outputPath);
@@ -120,8 +121,8 @@ public sealed class StartupTraceTests
     [Fact]
     public async Task CompletionIgnoresLaterMarksAndLeavesFileUnchanged()
     {
-        using var workspace = new TestWorkspace();
-        string outputPath = workspace.PathFor("startup.json");
+        using var workspace = TestWorkspace.Create();
+        string outputPath = workspace.GetPath("startup.json");
         var time = new FakeTimeProvider(
             [0, Stopwatch.Frequency],
             [DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch.AddSeconds(1)]);
@@ -145,8 +146,8 @@ public sealed class StartupTraceTests
     [Fact]
     public async Task StartFromEnvironmentReadsNamedVariable()
     {
-        using var workspace = new TestWorkspace();
-        string outputPath = workspace.PathFor("environment.json");
+        using var workspace = TestWorkspace.Create();
+        string outputPath = workspace.GetPath("environment.json");
         string variableName = "STARTUP_TRACE_TEST_" + Guid.NewGuid().ToString("N");
         using (var environment = new ProtocolEnvironmentScope((variableName, "  " + outputPath + "  ")))
         {
@@ -183,8 +184,8 @@ public sealed class StartupTraceTests
     [Fact]
     public void MissingParentDirectoryDoesNotBlockStartup()
     {
-        using var workspace = new TestWorkspace();
-        string parentPath = workspace.PathFor("missing");
+        using var workspace = TestWorkspace.Create();
+        string parentPath = workspace.GetPath("missing");
         string outputPath = Path.Combine(parentPath, "startup.json");
         var time = new FakeTimeProvider([0, Stopwatch.Frequency],
             [DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch.AddSeconds(1)]);
@@ -204,8 +205,8 @@ public sealed class StartupTraceTests
     [Fact]
     public async Task HostSectionsFollowStagesAndProduceValidJson()
     {
-        using var workspace = new TestWorkspace();
-        string outputPath = workspace.PathFor("startup.json");
+        using var workspace = TestWorkspace.Create();
+        string outputPath = workspace.GetPath("startup.json");
         StartupTrace trace = StartupTrace.Create(outputPath);
         int callbackCalls = 0;
 
@@ -237,8 +238,8 @@ public sealed class StartupTraceTests
     [Fact]
     public async Task ThreeStagesMatchHandComputedDurationsAndAllocations()
     {
-        using var workspace = new TestWorkspace();
-        string outputPath = workspace.PathFor("startup.json");
+        using var workspace = TestWorkspace.Create();
+        string outputPath = workspace.GetPath("startup.json");
         long origin = 5000;
         var time = new FakeTimeProvider(
             [origin, origin + (Stopwatch.Frequency / 4), origin + (3 * Stopwatch.Frequency / 4),
@@ -268,12 +269,12 @@ public sealed class StartupTraceTests
     [Fact]
     public void ProvidersAreReadInRequiredOrder()
     {
-        using var workspace = new TestWorkspace();
+        using var workspace = TestWorkspace.Create();
         var reads = new List<string>();
         var time = new FakeTimeProvider([0, Stopwatch.Frequency, 2 * Stopwatch.Frequency],
             [DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch.AddSeconds(2)], reads.Add);
         var allocations = new Queue<long>([100, 200, 300]);
-        StartupTrace trace = StartupTrace.Create(workspace.PathFor("startup.json"), time, () =>
+        StartupTrace trace = StartupTrace.Create(workspace.GetPath("startup.json"), time, () =>
         {
             reads.Add("allocatedBytes");
             return allocations.Dequeue();
@@ -290,8 +291,8 @@ public sealed class StartupTraceTests
     [Fact]
     public async Task DecreasingAllocationsAreClampedToZero()
     {
-        using var workspace = new TestWorkspace();
-        string outputPath = workspace.PathFor("startup.json");
+        using var workspace = TestWorkspace.Create();
+        string outputPath = workspace.GetPath("startup.json");
         var time = new FakeTimeProvider([0, Stopwatch.Frequency, 2 * Stopwatch.Frequency, 3 * Stopwatch.Frequency],
             [DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch.AddSeconds(3)]);
         var allocations = new Queue<long>([100, 90, 150, 120]);
@@ -314,11 +315,11 @@ public sealed class StartupTraceTests
     [Fact]
     public void HostSectionExceptionsPropagateAndCompletionRemainsFinal()
     {
-        using var workspace = new TestWorkspace();
+        using var workspace = TestWorkspace.Create();
         var time = new FakeTimeProvider([0, Stopwatch.Frequency],
             [DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch.AddSeconds(1)]);
         var allocations = new Queue<long>([0, 100]);
-        StartupTrace trace = StartupTrace.Create(workspace.PathFor("startup.json"), time, allocations.Dequeue);
+        StartupTrace trace = StartupTrace.Create(workspace.GetPath("startup.json"), time, allocations.Dequeue);
         var expected = new InvalidOperationException("Synthetic host section failure.");
 
         InvalidOperationException actual = Assert.Throws<InvalidOperationException>(() =>
@@ -336,8 +337,8 @@ public sealed class StartupTraceTests
     [InlineData("  ")]
     public void MarkRejectsBlankStagesEvenWhenRecordingIsInactive(string? stage)
     {
-        using var workspace = new TestWorkspace();
-        StartupTrace trace = StartupTrace.Create(workspace.PathFor("startup.json"));
+        using var workspace = TestWorkspace.Create();
+        StartupTrace trace = StartupTrace.Create(workspace.GetPath("startup.json"));
         Assert.ThrowsAny<ArgumentException>(() => trace.Mark(stage!));
         Assert.True(trace.Complete("ready", "test-trace-v1"));
 

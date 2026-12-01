@@ -15,8 +15,8 @@ public sealed class WindowsStableRelativeWriteTreeTests
     public void PreparedTreePromotesWithHeldParentAndDeletesExactFinalTree()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows native custody is required.");
-        using var workspace = new TestWorkspace();
-        string managedRoot = Directory.CreateDirectory(workspace.PathFor("managed")).FullName;
+        using var workspace = TestWorkspace.Create();
+        string managedRoot = Directory.CreateDirectory(workspace.GetPath("managed")).FullName;
         Assert.Equal(
             WindowsStableCustodyIssue.None,
             WindowsStableRelativeWriteRoot.TryAcquire(
@@ -62,8 +62,8 @@ public sealed class WindowsStableRelativeWriteTreeTests
     public void PromotedTreeCancellationCleansHeldRootAndPreservesForeignStagingReplacement()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows native custody is required.");
-        using var workspace = new TestWorkspace();
-        string managedRoot = Directory.CreateDirectory(workspace.PathFor("managed")).FullName;
+        using var workspace = TestWorkspace.Create();
+        string managedRoot = Directory.CreateDirectory(workspace.GetPath("managed")).FullName;
         Assert.Equal(
             WindowsStableCustodyIssue.None,
             WindowsStableRelativeWriteRoot.TryAcquire(
@@ -114,8 +114,8 @@ public sealed class WindowsStableRelativeWriteTreeTests
     public void PreparedTreeRejectsAndPreservesSubstitutedDescendant()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows native custody is required.");
-        using var workspace = new TestWorkspace();
-        string managedRoot = Directory.CreateDirectory(workspace.PathFor("managed")).FullName;
+        using var workspace = TestWorkspace.Create();
+        string managedRoot = Directory.CreateDirectory(workspace.GetPath("managed")).FullName;
         Assert.Equal(
             WindowsStableCustodyIssue.None,
             WindowsStableRelativeWriteRoot.TryAcquire(
@@ -144,7 +144,7 @@ public sealed class WindowsStableRelativeWriteTreeTests
         }
         Assert.Equal(WindowsStableCustodyIssue.None, tree.PrepareForPromotion());
         string stagedPayload = Path.Combine(tree.StagingPath, "nested", "payload.bin");
-        string releasedOriginal = workspace.PathFor("released-original.bin");
+        string releasedOriginal = workspace.GetPath("released-original.bin");
         TestFiles.Move(stagedPayload, releasedOriginal);
         TestFiles.WriteAllText(stagedPayload, "foreign");
 

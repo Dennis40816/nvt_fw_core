@@ -2,6 +2,8 @@
 
 using Nvt.Core.Files.Windows;
 using Xunit;
+using TestFiles = Nvt.Core.TestSupport.TestFiles;
+using TestWorkspace = Nvt.Core.TestSupport.TestWorkspace;
 
 namespace Nvt.Core.Tests.Files.Windows;
 
@@ -25,8 +27,8 @@ public sealed class WindowsStablePathCustodyEdgesTests
     public void ImmutableTreeEnforcesFrozenPhysicalBoundaries(string dimension, int offset)
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows native custody is required.");
-        using var workspace = new TestWorkspace();
-        string root = Directory.CreateDirectory(workspace.PathFor("tree")).FullName;
+        using var workspace = TestWorkspace.Create();
+        string root = Directory.CreateDirectory(workspace.GetPath("tree")).FullName;
         if (dimension == "files")
         {
             for (int index = 0; index < 4097 + offset; index++)
@@ -70,9 +72,11 @@ public sealed class WindowsStablePathCustodyEdgesTests
     public void NativeAcquisitionReleasesEveryHandleAfterStageFailure(bool afterTree, bool cancel)
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows native custody is required.");
-        using var workspace = new TestWorkspace();
-        string payload = workspace.Write("tree/nested/payload", [1, 2, 3]);
-        string root = workspace.PathFor("tree");
+        using var workspace = TestWorkspace.Create();
+        string payload = workspace.GetPath("tree/nested/payload");
+        Directory.CreateDirectory(Path.GetDirectoryName(payload)!);
+        TestFiles.WriteAllBytes(payload, [1, 2, 3], FileShare.Read);
+        string root = workspace.GetPath("tree");
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         void Hook(WindowsStableCustodyStage stage)
         {
@@ -109,18 +113,21 @@ public sealed class WindowsStablePathCustodyEdgesTests
     public void NativeAcquisitionFailureReleasesPartialCustody(string scenario)
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows native custody is required.");
-        using var workspace = new TestWorkspace();
-        string root = Directory.CreateDirectory(workspace.PathFor("tree")).FullName;
-        workspace.Write("tree/a", [1]);
-        string leaf = workspace.Write("tree/z", [2]);
+        using var workspace = TestWorkspace.Create();
+        string root = Directory.CreateDirectory(workspace.GetPath("tree")).FullName;
+        Directory.CreateDirectory(Path.GetDirectoryName(workspace.GetPath("tree/a"))!);
+        TestFiles.WriteAllBytes(workspace.GetPath("tree/a"), [1], FileShare.Read);
+        string leaf = workspace.GetPath("tree/z");
+        Directory.CreateDirectory(Path.GetDirectoryName(leaf)!);
+        TestFiles.WriteAllBytes(leaf, [2], FileShare.Read);
         FileStream? blocker = null;
         if (scenario == "missing-ancestor")
         {
-            root = workspace.PathFor("missing/tree");
+            root = workspace.GetPath("missing/tree");
         }
         else if (scenario == "missing-root")
         {
-            root = workspace.PathFor("missing");
+            root = workspace.GetPath("missing");
         }
         else if (scenario == "wrong-root-type")
         {
@@ -138,7 +145,7 @@ public sealed class WindowsStablePathCustodyEdgesTests
             Assert.False(acquired.IsAcquired);
         }
         File.WriteAllBytes(leaf, [3]);
-        Directory.Move(workspace.PathFor("tree"), workspace.PathFor("released"));
+        Directory.Move(workspace.GetPath("tree"), workspace.GetPath("released"));
     }
 
     /// <summary>A linked ancestor is rejected before any original leaf can supply identity.</summary>
@@ -146,10 +153,11 @@ public sealed class WindowsStablePathCustodyEdgesTests
     public void LinkedAncestorNeverAcquiresCustody()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows native custody is required.");
-        using var workspace = new TestWorkspace();
-        string target = Directory.CreateDirectory(workspace.PathFor("target")).FullName;
-        workspace.Write("target/leaf", [1]);
-        string link = workspace.PathFor("link");
+        using var workspace = TestWorkspace.Create();
+        string target = Directory.CreateDirectory(workspace.GetPath("target")).FullName;
+        Directory.CreateDirectory(Path.GetDirectoryName(workspace.GetPath("target/leaf"))!);
+        TestFiles.WriteAllBytes(workspace.GetPath("target/leaf"), [1], FileShare.Read);
+        string link = workspace.GetPath("link");
         try
         {
             Directory.CreateSymbolicLink(link, target);
@@ -170,9 +178,11 @@ public sealed class WindowsStablePathCustodyEdgesTests
     public void CloneCancellationReleasesEveryPartialDuplicate()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows native custody is required.");
-        using var workspace = new TestWorkspace();
-        string payload = workspace.Write("tree/nested/payload", [1]);
-        string root = workspace.PathFor("tree");
+        using var workspace = TestWorkspace.Create();
+        string payload = workspace.GetPath("tree/nested/payload");
+        Directory.CreateDirectory(Path.GetDirectoryName(payload)!);
+        TestFiles.WriteAllBytes(payload, [1], FileShare.Read);
+        string root = workspace.GetPath("tree");
         var acquired = WindowsStablePathCustody.TryAcquireImmutableTree(root, _installedLimits,
             TestContext.Current.CancellationToken);
         using WindowsStablePathCustody custody = Assert.IsType<WindowsStablePathCustody>(acquired.Custody);
@@ -202,9 +212,11 @@ public sealed class WindowsStablePathCustodyEdgesTests
     public void ClonePreservesIdentityAndSharingUntilItsOwnDisposal()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows native custody is required.");
-        using var workspace = new TestWorkspace();
-        string payload = workspace.Write("tree/payload", [1]);
-        var acquired = WindowsStablePathCustody.TryAcquireImmutableTree(workspace.PathFor("tree"), _installedLimits,
+        using var workspace = TestWorkspace.Create();
+        string payload = workspace.GetPath("tree/payload");
+        Directory.CreateDirectory(Path.GetDirectoryName(payload)!);
+        TestFiles.WriteAllBytes(payload, [1], FileShare.Read);
+        var acquired = WindowsStablePathCustody.TryAcquireImmutableTree(workspace.GetPath("tree"), _installedLimits,
             TestContext.Current.CancellationToken);
         using WindowsStablePathCustody original = acquired.Custody!;
         using WindowsStablePathCustody clone = original.TryClone(cancellationToken: TestContext.Current.CancellationToken).Custody!;

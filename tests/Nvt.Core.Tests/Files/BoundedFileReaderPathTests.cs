@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using Nvt.Core.Files;
 using Xunit;
 using TestFiles = Nvt.Core.TestSupport.TestFiles;
+using TestWorkspace = Nvt.Core.TestSupport.TestWorkspace;
 
 namespace Nvt.Core.Tests.Files;
 
@@ -14,9 +15,11 @@ public sealed class BoundedFileReaderPathTests
     [Fact]
     public async Task ReadFileAsyncReturnsLengthHashAndBytes()
     {
-        using var workspace = new TestWorkspace();
-        string path = workspace.Write("input.bin", [1, 2, 3, 4]);
-        string root = RootedPathGuard.ResolveExistingRoot(workspace.Root);
+        using var workspace = TestWorkspace.Create();
+        string path = workspace.GetPath("input.bin");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        TestFiles.WriteAllBytes(path, [1, 2, 3, 4], FileShare.Read);
+        string root = RootedPathGuard.ResolveExistingRoot(workspace.RootPath);
 
         BoundedReadResult result = await BoundedFileReader.ReadFileAsync(
             path, [root], 4, FileCaptureMode.CaptureBytes, TestContext.Current.CancellationToken);
@@ -32,9 +35,11 @@ public sealed class BoundedFileReaderPathTests
     [InlineData(FileCaptureMode.CaptureBytes)]
     public async Task ReadFileAsyncRejectsFileAboveResolvedMaximum(FileCaptureMode mode)
     {
-        using var workspace = new TestWorkspace();
-        string path = workspace.Write("oversized.bin", [1, 2, 3, 4]);
-        string root = RootedPathGuard.ResolveExistingRoot(workspace.Root);
+        using var workspace = TestWorkspace.Create();
+        string path = workspace.GetPath("oversized.bin");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        TestFiles.WriteAllBytes(path, [1, 2, 3, 4], FileShare.Read);
+        string root = RootedPathGuard.ResolveExistingRoot(workspace.RootPath);
 
         FileSizeLimitExceededException exception = await Assert.ThrowsAsync<FileSizeLimitExceededException>(() =>
             BoundedFileReader.ReadFileAsync(path, [root], 3, mode, TestContext.Current.CancellationToken).AsTask());
@@ -49,13 +54,13 @@ public sealed class BoundedFileReaderPathTests
     [Fact]
     public async Task ReadFileAsyncRejectsHundredMegabyteOverflowBeforeMaterialization()
     {
-        using var workspace = new TestWorkspace();
-        string path = workspace.PathFor("oversized-sparse.bin");
+        using var workspace = TestWorkspace.Create();
+        string path = workspace.GetPath("oversized-sparse.bin");
         await using (var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write))
         {
             stream.SetLength(100_000_001);
         }
-        string root = RootedPathGuard.ResolveExistingRoot(workspace.Root);
+        string root = RootedPathGuard.ResolveExistingRoot(workspace.RootPath);
 
         FileSizeLimitExceededException exception = await Assert.ThrowsAsync<FileSizeLimitExceededException>(() =>
             BoundedFileReader.ReadFileAsync(path, [root], 100_000_000,
@@ -71,9 +76,11 @@ public sealed class BoundedFileReaderPathTests
     [InlineData(FileCaptureMode.CaptureBytes)]
     public async Task ReadFileAsyncDetectsSameSizeMutation(FileCaptureMode mode)
     {
-        using var workspace = new TestWorkspace();
-        string path = workspace.Write("input.bin", [1, 2, 3, 4]);
-        string root = RootedPathGuard.ResolveExistingRoot(workspace.Root);
+        using var workspace = TestWorkspace.Create();
+        string path = workspace.GetPath("input.bin");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        TestFiles.WriteAllBytes(path, [1, 2, 3, 4], FileShare.Read);
+        string root = RootedPathGuard.ResolveExistingRoot(workspace.RootPath);
         BoundedReadResult first = await BoundedFileReader.ReadFileAsync(
             path, [root], int.MaxValue, mode, TestContext.Current.CancellationToken);
         await TestFiles.WriteAllBytesAsync(path, [1, 2, 9, 4], TestContext.Current.CancellationToken);
@@ -103,9 +110,9 @@ public sealed class BoundedFileReaderPathTests
     [InlineData(FileCaptureMode.CaptureBytes)]
     public async Task ReadFileAsyncRejectsPathOutsideAllowedRoot(FileCaptureMode mode)
     {
-        using var workspace = new TestWorkspace();
-        string allowed = RootedPathGuard.ResolveRoot(workspace.PathFor("allowed"));
-        string outside = Directory.CreateDirectory(workspace.PathFor("outside")).FullName;
+        using var workspace = TestWorkspace.Create();
+        string allowed = RootedPathGuard.ResolveRoot(workspace.GetPath("allowed"));
+        string outside = Directory.CreateDirectory(workspace.GetPath("outside")).FullName;
         string path = Path.Combine(outside, "input.bin");
         await TestFiles.WriteAllBytesAsync(path, [1], TestContext.Current.CancellationToken);
 
@@ -120,10 +127,12 @@ public sealed class BoundedFileReaderPathTests
     [InlineData(131089)]
     public async Task ReadFileAsyncHashesCompleteFileWithExplicitPayloadMode(int length)
     {
-        using var workspace = new TestWorkspace();
+        using var workspace = TestWorkspace.Create();
         byte[] bytes = [.. Enumerable.Range(0, length).Select(static index => (byte)(index % 251))];
-        string path = workspace.Write("boundary.bin", bytes);
-        string root = RootedPathGuard.ResolveExistingRoot(workspace.Root);
+        string path = workspace.GetPath("boundary.bin");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        TestFiles.WriteAllBytes(path, bytes, FileShare.Read);
+        string root = RootedPathGuard.ResolveExistingRoot(workspace.RootPath);
         byte[] expected = SHA256.HashData(bytes);
 
         BoundedReadResult identity = await BoundedFileReader.ReadFileAsync(
@@ -145,10 +154,10 @@ public sealed class BoundedFileReaderPathTests
     [InlineData(2)]
     public async Task ReadFileAsyncRejectsInvalidModeBeforeAccessingPath(int modeValue)
     {
-        using var workspace = new TestWorkspace();
-        string root = RootedPathGuard.ResolveExistingRoot(workspace.Root);
+        using var workspace = TestWorkspace.Create();
+        string root = RootedPathGuard.ResolveExistingRoot(workspace.RootPath);
         ArgumentOutOfRangeException exception = await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
-            BoundedFileReader.ReadFileAsync(workspace.PathFor("missing.bin"), [root], long.MaxValue,
+            BoundedFileReader.ReadFileAsync(workspace.GetPath("missing.bin"), [root], long.MaxValue,
                 (FileCaptureMode)modeValue, TestContext.Current.CancellationToken).AsTask());
         Assert.Equal("mode", exception.ParamName);
     }
@@ -159,13 +168,13 @@ public sealed class BoundedFileReaderPathTests
     [InlineData(FileCaptureMode.CaptureBytes)]
     public async Task ReadFileAsyncPropagatesCancellationBeforeAccessingPath(FileCaptureMode mode)
     {
-        using var workspace = new TestWorkspace();
-        string root = RootedPathGuard.ResolveExistingRoot(workspace.Root);
+        using var workspace = TestWorkspace.Create();
+        string root = RootedPathGuard.ResolveExistingRoot(workspace.RootPath);
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         cancellation.Cancel();
 
         _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            BoundedFileReader.ReadFileAsync(workspace.PathFor("missing.bin"), [root], long.MaxValue,
+            BoundedFileReader.ReadFileAsync(workspace.GetPath("missing.bin"), [root], long.MaxValue,
                 mode, cancellation.Token).AsTask());
     }
 
@@ -206,8 +215,10 @@ public sealed class BoundedFileReaderPathTests
     [InlineData(FileCaptureMode.CaptureBytes)]
     public async Task ReadFileAsyncUsesExistingParentForNullRoots(FileCaptureMode mode)
     {
-        using var workspace = new TestWorkspace();
-        string path = workspace.Write("nested/input.bin", [1, 2, 3, 4]);
+        using var workspace = TestWorkspace.Create();
+        string path = workspace.GetPath("nested/input.bin");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        TestFiles.WriteAllBytes(path, [1, 2, 3, 4], FileShare.Read);
 
         BoundedReadResult result = await BoundedFileReader.ReadFileAsync(
             path, null, 4, mode, TestContext.Current.CancellationToken);
@@ -234,9 +245,11 @@ public sealed class BoundedFileReaderPathTests
     [InlineData(2, FileCaptureMode.CaptureBytes)]
     public async Task ReadFileAsyncEnforcesSmallestPositiveMaximum(int length, FileCaptureMode mode)
     {
-        using var workspace = new TestWorkspace();
+        using var workspace = TestWorkspace.Create();
         byte[] bytes = new byte[length];
-        string path = workspace.Write("input.bin", bytes);
+        string path = workspace.GetPath("input.bin");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        TestFiles.WriteAllBytes(path, bytes, FileShare.Read);
         if (length > 1)
         {
             FileSizeLimitExceededException exception = await Assert.ThrowsAsync<FileSizeLimitExceededException>(() =>
@@ -266,8 +279,8 @@ public sealed class BoundedFileReaderPathTests
     public async Task ReadFileAsyncEnforcesHundredMegabyteBoundary(int length, FileCaptureMode mode)
     {
         const long maximum = 100_000_000;
-        using var workspace = new TestWorkspace();
-        string path = workspace.PathFor("sparse.bin");
+        using var workspace = TestWorkspace.Create();
+        string path = workspace.GetPath("sparse.bin");
         await using (var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write))
         {
             stream.SetLength(length);
@@ -316,9 +329,11 @@ public sealed class BoundedFileReaderPathTests
     [InlineData(65537, FileCaptureMode.CaptureBytes)]
     public async Task ReadFileAsyncHashesBufferBoundaries(int length, FileCaptureMode mode)
     {
-        using var workspace = new TestWorkspace();
+        using var workspace = TestWorkspace.Create();
         byte[] bytes = [.. Enumerable.Range(0, length).Select(static index => (byte)(index % 251))];
-        string path = workspace.Write("boundary.bin", bytes);
+        string path = workspace.GetPath("boundary.bin");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        TestFiles.WriteAllBytes(path, bytes, FileShare.Read);
 
         BoundedReadResult result = await BoundedFileReader.ReadFileAsync(
             path, null, length, mode, TestContext.Current.CancellationToken);
@@ -332,11 +347,13 @@ public sealed class BoundedFileReaderPathTests
     [Fact]
     public async Task ReadFileAsyncUsesNonNullRootsAsSupplied()
     {
-        using var workspace = new TestWorkspace();
-        string unused = RootedPathGuard.ResolveRoot(workspace.PathFor("unused"));
-        string root = RootedPathGuard.ResolveExistingRoot(workspace.Root);
+        using var workspace = TestWorkspace.Create();
+        string unused = RootedPathGuard.ResolveRoot(workspace.GetPath("unused"));
+        string root = RootedPathGuard.ResolveExistingRoot(workspace.RootPath);
         Directory.Delete(unused);
-        string path = workspace.Write("input.bin", [1]);
+        string path = workspace.GetPath("input.bin");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        TestFiles.WriteAllBytes(path, [1], FileShare.Read);
 
         BoundedReadResult result = await BoundedFileReader.ReadFileAsync(
             path, [unused, root], 1, FileCaptureMode.IdentityOnly, TestContext.Current.CancellationToken);
@@ -348,8 +365,8 @@ public sealed class BoundedFileReaderPathTests
     [Fact]
     public async Task ReadFileAsyncRejectsEmptyRootsAndMissingParents()
     {
-        using var workspace = new TestWorkspace();
-        string path = workspace.PathFor("missing/input.bin");
+        using var workspace = TestWorkspace.Create();
+        string path = workspace.GetPath("missing/input.bin");
         InvalidOperationException roots = await Assert.ThrowsAsync<InvalidOperationException>(() =>
             BoundedFileReader.ReadFileAsync(path, [], 1, FileCaptureMode.IdentityOnly,
                 TestContext.Current.CancellationToken).AsTask());
@@ -358,7 +375,7 @@ public sealed class BoundedFileReaderPathTests
             BoundedFileReader.ReadFileAsync(path, null, 1, FileCaptureMode.IdentityOnly,
                 TestContext.Current.CancellationToken).AsTask());
         _ = await Assert.ThrowsAsync<FileNotFoundException>(() =>
-            BoundedFileReader.ReadFileAsync(workspace.PathFor("missing.bin"), null, 1,
+            BoundedFileReader.ReadFileAsync(workspace.GetPath("missing.bin"), null, 1,
                 FileCaptureMode.IdentityOnly, TestContext.Current.CancellationToken).AsTask());
     }
 
@@ -368,8 +385,10 @@ public sealed class BoundedFileReaderPathTests
     [InlineData(2)]
     public async Task ReadFileAsyncDisposesStream(int maximumBytes)
     {
-        using var workspace = new TestWorkspace();
-        string path = workspace.Write("input.bin", [1, 2]);
+        using var workspace = TestWorkspace.Create();
+        string path = workspace.GetPath("input.bin");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        TestFiles.WriteAllBytes(path, [1, 2], FileShare.Read);
         if (maximumBytes == 1)
         {
             _ = await Assert.ThrowsAsync<FileSizeLimitExceededException>(() =>

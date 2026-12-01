@@ -4,6 +4,8 @@ using System.IO.Pipes;
 using Microsoft.Win32.SafeHandles;
 using Nvt.Core.Files;
 using Xunit;
+using TestFiles = Nvt.Core.TestSupport.TestFiles;
+using TestWorkspace = Nvt.Core.TestSupport.TestWorkspace;
 
 namespace Nvt.Core.Tests.Files;
 
@@ -23,8 +25,10 @@ public sealed class RegularFileGuardTests
     [Fact]
     public void RequirePathAndOpenHandleAcceptRegularFile()
     {
-        using var workspace = new TestWorkspace();
-        string path = workspace.Write("input.bin", [1]);
+        using var workspace = TestWorkspace.Create();
+        string path = workspace.GetPath("input.bin");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        TestFiles.WriteAllBytes(path, [1], FileShare.Read);
         using SafeFileHandle handle = File.OpenHandle(path, FileMode.Open, FileAccess.Read, FileShare.Read);
 
         RegularFileGuard.RequirePath(path);
@@ -35,10 +39,10 @@ public sealed class RegularFileGuardTests
     [Fact]
     public void RequirePathRejectsDirectory()
     {
-        using var workspace = new TestWorkspace();
+        using var workspace = TestWorkspace.Create();
         UnauthorizedAccessException exception = Assert.Throws<UnauthorizedAccessException>(() =>
-            RegularFileGuard.RequirePath(workspace.Root));
-        Assert.Equal($"File '{workspace.Root}' must be a regular filesystem file.", exception.Message);
+            RegularFileGuard.RequirePath(workspace.RootPath));
+        Assert.Equal($"File '{workspace.RootPath}' must be a regular filesystem file.", exception.Message);
     }
 
     /// <summary>Windows missing paths preserve the File.GetAttributes exception.</summary>
@@ -46,8 +50,8 @@ public sealed class RegularFileGuardTests
     public void RequirePathRejectsMissingWindowsPath()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows missing-path behavior requires Windows execution.");
-        using var workspace = new TestWorkspace();
-        _ = Assert.Throws<FileNotFoundException>(() => RegularFileGuard.RequirePath(workspace.PathFor("missing.bin")));
+        using var workspace = TestWorkspace.Create();
+        _ = Assert.Throws<FileNotFoundException>(() => RegularFileGuard.RequirePath(workspace.GetPath("missing.bin")));
     }
 
     /// <summary>Unix missing paths report the original native inspection failure.</summary>
@@ -55,8 +59,8 @@ public sealed class RegularFileGuardTests
     public void RequirePathRejectsMissingUnixPath()
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "Unix lstat requires a non-Windows host.");
-        using var workspace = new TestWorkspace();
-        string path = workspace.PathFor("missing.bin");
+        using var workspace = TestWorkspace.Create();
+        string path = workspace.GetPath("missing.bin");
         IOException exception = Assert.Throws<IOException>(() => RegularFileGuard.RequirePath(path));
         Assert.Equal($"Could not inspect file '{path}' (native error 2).", exception.Message);
     }
@@ -109,8 +113,10 @@ public sealed class RegularFileGuardTests
     [Fact]
     public void RequireOpenHandleRejectsClosedHandle()
     {
-        using var workspace = new TestWorkspace();
-        string path = workspace.Write("input.bin", [1]);
+        using var workspace = TestWorkspace.Create();
+        string path = workspace.GetPath("input.bin");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        TestFiles.WriteAllBytes(path, [1], FileShare.Read);
         using SafeFileHandle handle = File.OpenHandle(path);
         handle.Dispose();
 
@@ -148,9 +154,11 @@ public sealed class RegularFileGuardTests
     [Fact]
     public void RequirePathRejectsSymbolicLink()
     {
-        using var workspace = new TestWorkspace();
-        string file = workspace.Write("input.bin", [1]);
-        string link = workspace.PathFor("link.bin");
+        using var workspace = TestWorkspace.Create();
+        string file = workspace.GetPath("input.bin");
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        TestFiles.WriteAllBytes(file, [1], FileShare.Read);
+        string link = workspace.GetPath("link.bin");
         CreateFileLinkOrSkip(link, file);
 
         UnauthorizedAccessException exception = Assert.Throws<UnauthorizedAccessException>(() => RegularFileGuard.RequirePath(link));
@@ -162,8 +170,10 @@ public sealed class RegularFileGuardTests
     public void ReadUnixIdentityReturnsEqualIdentity()
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "Unix stat requires a non-Windows host.");
-        using var workspace = new TestWorkspace();
-        string path = workspace.Write("input.bin", [1]);
+        using var workspace = TestWorkspace.Create();
+        string path = workspace.GetPath("input.bin");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        TestFiles.WriteAllBytes(path, [1], FileShare.Read);
 
         (long Device, long Inode)? first = RegularFileGuard.ReadUnixIdentity(path);
         (long Device, long Inode)? second = RegularFileGuard.ReadUnixIdentity(path);
@@ -177,9 +187,11 @@ public sealed class RegularFileGuardTests
     public void ReadUnixIdentityFollowsFileLink()
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "Unix stat requires a non-Windows host.");
-        using var workspace = new TestWorkspace();
-        string file = workspace.Write("input.bin", [1]);
-        string link = workspace.PathFor("link.bin");
+        using var workspace = TestWorkspace.Create();
+        string file = workspace.GetPath("input.bin");
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        TestFiles.WriteAllBytes(file, [1], FileShare.Read);
+        string link = workspace.GetPath("link.bin");
         CreateFileLinkOrSkip(link, file);
 
         (long Device, long Inode)? expected = RegularFileGuard.ReadUnixIdentity(file);
@@ -192,10 +204,12 @@ public sealed class RegularFileGuardTests
     public void ReadUnixIdentityReturnsNullForMissingPathAndNonDirectoryParent()
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "Unix stat requires a non-Windows host.");
-        using var workspace = new TestWorkspace();
-        string file = workspace.Write("input.bin", [1]);
+        using var workspace = TestWorkspace.Create();
+        string file = workspace.GetPath("input.bin");
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        TestFiles.WriteAllBytes(file, [1], FileShare.Read);
 
-        Assert.Null(RegularFileGuard.ReadUnixIdentity(workspace.PathFor("missing.bin")));
+        Assert.Null(RegularFileGuard.ReadUnixIdentity(workspace.GetPath("missing.bin")));
         Assert.Null(RegularFileGuard.ReadUnixIdentity(Path.Combine(file, "child.bin")));
     }
 

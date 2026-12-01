@@ -2,7 +2,7 @@
 
 using Nvt.Core.Files.Windows;
 using Xunit;
-
+using TestWorkspace = Nvt.Core.TestSupport.TestWorkspace;
 
 namespace Nvt.Core.Tests.Files.Windows;
 
@@ -16,8 +16,8 @@ public sealed class WindowsStablePathCustodyTests
     public void HeldDirectoryCaptureRevalidatesLongDescendantPath()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows native custody is required.");
-        using var workspace = new TestWorkspace();
-        string root = workspace.PathFor("long-promoted-root");
+        using var workspace = TestWorkspace.Create();
+        string root = workspace.GetPath("long-promoted-root");
         string directory = root;
         int directoryCount = 0;
         while (Path.Combine(directory, "payload.bin").Length <= 270)
@@ -54,8 +54,8 @@ public sealed class WindowsStablePathCustodyTests
     public void HeldDirectoryTransfersExactIdentityAndDeleteDenialToClosedCustody()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows native custody is required.");
-        using var workspace = new TestWorkspace();
-        string root = workspace.PathFor("promoted-root");
+        using var workspace = TestWorkspace.Create();
+        string root = workspace.GetPath("promoted-root");
         _ = Directory.CreateDirectory(root);
         string payload = Path.Combine(root, "payload.bin");
         File.WriteAllBytes(payload, [1, 2, 3]);
@@ -101,8 +101,8 @@ public sealed class WindowsStablePathCustodyTests
     public void ImmutableTreeLocksContentAndDetectsAddedChildUntilDisposed()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows native custody is required.");
-        using var workspace = new TestWorkspace();
-        string root = workspace.PathFor("version");
+        using var workspace = TestWorkspace.Create();
+        string root = workspace.GetPath("version");
         string executable = Path.Combine(root, "NvtFwCombiner.exe");
         string library = Path.Combine(root, "runtime", "NvtFwCombiner.dll");
         _ = Directory.CreateDirectory(Path.GetDirectoryName(library)!);
@@ -133,8 +133,8 @@ public sealed class WindowsStablePathCustodyTests
     public void FileCustodyCannotMixAnAncestorReplacementWithTheOriginalLeaf()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows native custody is required.");
-        using var workspace = new TestWorkspace();
-        string parent = workspace.PathFor("parent");
+        using var workspace = TestWorkspace.Create();
+        string parent = workspace.GetPath("parent");
         _ = Directory.CreateDirectory(parent);
         string file = Path.Combine(parent, "probe.exe");
         File.WriteAllBytes(file, [1, 2, 3]);
@@ -171,15 +171,15 @@ public sealed class WindowsStablePathCustodyTests
     public void FileCustodyDistinguishesHeldParentChildAbsenceFromUnavailableParent()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows native custody is required.");
-        using var workspace = new TestWorkspace();
-        string parent = workspace.PathFor("parent");
+        using var workspace = TestWorkspace.Create();
+        string parent = workspace.GetPath("parent");
         _ = Directory.CreateDirectory(parent);
 
         WindowsStableCustodyResult missingChild = WindowsStablePathCustody.TryAcquireFile(
             Path.Combine(parent, "missing.json"),
             cancellationToken: TestContext.Current.CancellationToken);
         WindowsStableCustodyResult missingParent = WindowsStablePathCustody.TryAcquireFile(
-            Path.Combine(workspace.PathFor("missing-parent"), "missing.json"),
+            Path.Combine(workspace.GetPath("missing-parent"), "missing.json"),
             cancellationToken: TestContext.Current.CancellationToken);
         WindowsStableCustodyResult missingTree = WindowsStablePathCustody.TryAcquireImmutableTree(
             Path.Combine(parent, "missing-tree"),
@@ -202,8 +202,8 @@ public sealed class WindowsStablePathCustodyTests
     public void FileCustodyDoesNotCollapseLeafCreationRaceIntoMissing()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows native custody is required.");
-        using var workspace = new TestWorkspace();
-        string parent = workspace.PathFor("parent");
+        using var workspace = TestWorkspace.Create();
+        string parent = workspace.GetPath("parent");
         _ = Directory.CreateDirectory(parent);
         string marker = Path.Combine(parent, "marker.json");
         bool created = false;
@@ -231,10 +231,10 @@ public sealed class WindowsStablePathCustodyTests
     public void FileCustodyNeverClassifiesReparseLeafAsMissing()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows native custody is required.");
-        using var workspace = new TestWorkspace();
-        string parent = workspace.PathFor("parent");
+        using var workspace = TestWorkspace.Create();
+        string parent = workspace.GetPath("parent");
         _ = Directory.CreateDirectory(parent);
-        string target = workspace.PathFor("target.json");
+        string target = workspace.GetPath("target.json");
         File.WriteAllText(target, "{}");
         string marker = Path.Combine(parent, "marker.json");
         try
@@ -260,9 +260,9 @@ public sealed class WindowsStablePathCustodyTests
     public void ImmutableTreeRejectsReparseChild()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows native custody is required.");
-        using var workspace = new TestWorkspace();
-        string root = workspace.PathFor("version");
-        string target = workspace.PathFor("target.txt");
+        using var workspace = TestWorkspace.Create();
+        string root = workspace.GetPath("version");
+        string target = workspace.GetPath("target.txt");
         _ = Directory.CreateDirectory(root);
         File.WriteAllText(target, "target");
         try
@@ -310,8 +310,8 @@ public sealed class WindowsStablePathCustodyTests
     public void ImmutableTreeEnforcesPackageEntryBoundAndReleasesPartialCustody()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows native custody is required.");
-        using var workspace = new TestWorkspace();
-        string root = workspace.PathFor("version");
+        using var workspace = TestWorkspace.Create();
+        string root = workspace.GetPath("version");
         _ = Directory.CreateDirectory(root);
         for (int index = 0;
              index <= 4097;
@@ -336,8 +336,8 @@ public sealed class WindowsStablePathCustodyTests
     public void ImmutableTreeEnforcesPackageByteBoundAndReleasesPartialCustody()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows native custody is required.");
-        using var workspace = new TestWorkspace();
-        string root = workspace.PathFor("version");
+        using var workspace = TestWorkspace.Create();
+        string root = workspace.GetPath("version");
         _ = Directory.CreateDirectory(root);
         string oversized = Path.Combine(root, "oversized.bin");
         using (FileStream stream = File.Create(oversized))
@@ -361,8 +361,8 @@ public sealed class WindowsStablePathCustodyTests
     public void ImmutableTreeCancellationReleasesPartialCustody()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows native custody is required.");
-        using var workspace = new TestWorkspace();
-        string root = workspace.PathFor("version");
+        using var workspace = TestWorkspace.Create();
+        string root = workspace.GetPath("version");
         _ = Directory.CreateDirectory(root);
         File.WriteAllBytes(Path.Combine(root, "payload.bin"), [1, 2, 3]);
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
@@ -392,8 +392,8 @@ public sealed class WindowsStablePathCustodyTests
     public void ImmutableTreeAcceptsExactPackageEntryBound()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows native custody is required.");
-        using var workspace = new TestWorkspace();
-        string root = workspace.PathFor("version");
+        using var workspace = TestWorkspace.Create();
+        string root = workspace.GetPath("version");
         _ = Directory.CreateDirectory(root);
         for (int index = 0;
              index < 4097;
@@ -420,8 +420,8 @@ public sealed class WindowsStablePathCustodyTests
     public void ImmutableTreeAcceptsExactPackageByteBound()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows native custody is required.");
-        using var workspace = new TestWorkspace();
-        string root = workspace.PathFor("version");
+        using var workspace = TestWorkspace.Create();
+        string root = workspace.GetPath("version");
         _ = Directory.CreateDirectory(root);
         string boundary = Path.Combine(root, "boundary.bin");
         using (FileStream stream = File.Create(boundary))
@@ -447,8 +447,8 @@ public sealed class WindowsStablePathCustodyTests
     public void ImmutableTreeAppliesIndependentFileAndDirectoryLimits()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows native custody is required.");
-        using var workspace = new TestWorkspace();
-        string root = workspace.PathFor("version");
+        using var workspace = TestWorkspace.Create();
+        string root = workspace.GetPath("version");
         _ = Directory.CreateDirectory(Path.Combine(root, "one", "two"));
         File.WriteAllBytes(Path.Combine(root, "one", "payload.bin"), [1]);
         var limits = new WindowsStableTreeLimits(
@@ -472,8 +472,8 @@ public sealed class WindowsStablePathCustodyTests
     public void ImmutableTreeAcceptsExactDirectoryLimit()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows native custody is required.");
-        using var workspace = new TestWorkspace();
-        string root = workspace.PathFor("version");
+        using var workspace = TestWorkspace.Create();
+        string root = workspace.GetPath("version");
         _ = Directory.CreateDirectory(Path.Combine(root, "one", "two"));
         File.WriteAllBytes(Path.Combine(root, "one", "payload.bin"), [1]);
         var limits = new WindowsStableTreeLimits(1, 2, 1);

@@ -4,6 +4,7 @@ using Nvt.Core.Files.Windows;
 using Nvt.Core.Launcher.Contracts;
 using Xunit;
 using TestFiles = Nvt.Core.TestSupport.TestFiles;
+using TestWorkspace = Nvt.Core.TestSupport.TestWorkspace;
 
 namespace Nvt.Core.Tests.Files.Windows;
 
@@ -15,10 +16,12 @@ public sealed class WindowsStableRelativeWriteTreeEdgesTests
     public void NestedJunctionRaceNeverWritesOutsideAndPreservesForeignResidue()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows native custody is required.");
-        using var workspace = new TestWorkspace();
-        string managed = Directory.CreateDirectory(workspace.PathFor("managed")).FullName;
-        string outside = Directory.CreateDirectory(workspace.PathFor("outside")).FullName;
-        string sentinel = workspace.Write("outside/sentinel", [42]);
+        using var workspace = TestWorkspace.Create();
+        string managed = Directory.CreateDirectory(workspace.GetPath("managed")).FullName;
+        string outside = Directory.CreateDirectory(workspace.GetPath("outside")).FullName;
+        string sentinel = workspace.GetPath("outside/sentinel");
+        Directory.CreateDirectory(Path.GetDirectoryName(sentinel)!);
+        TestFiles.WriteAllBytes(sentinel, [42], FileShare.Read);
         using WindowsStableRelativeWriteRoot root = Acquire(managed);
         bool injected = false;
         using WindowsStableRelativeWriteTree tree = Create(root, new(1, 2, 4, new(1, 2, 4)), directory =>
@@ -50,9 +53,9 @@ public sealed class WindowsStableRelativeWriteTreeEdgesTests
     public void HeldRewriteIsDeniedAndLateChildPreventsPromotionAndExactCleanup()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows native custody is required.");
-        using var workspace = new TestWorkspace();
+        using var workspace = TestWorkspace.Create();
         using WindowsStableRelativeWriteRoot root = Acquire(
-            Directory.CreateDirectory(workspace.PathFor("managed")).FullName);
+            Directory.CreateDirectory(workspace.GetPath("managed")).FullName);
         using WindowsStableRelativeWriteTree tree = Create(root, new(1, 0, 4, new(1, 1, 4)));
         using (FileStream file = tree.CreateFile("payload"))
         {
@@ -76,8 +79,8 @@ public sealed class WindowsStableRelativeWriteTreeEdgesTests
     public void PromotionNeverReplacesLateDestination()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows native custody is required.");
-        using var workspace = new TestWorkspace();
-        string managed = Directory.CreateDirectory(workspace.PathFor("managed")).FullName;
+        using var workspace = TestWorkspace.Create();
+        string managed = Directory.CreateDirectory(workspace.GetPath("managed")).FullName;
         using WindowsStableRelativeWriteRoot root = Acquire(managed);
         using WindowsStableRelativeWriteTree tree = Create(root, new(1, 0, 4, new(1, 1, 4)));
         using (FileStream file = tree.CreateFile("payload"))
@@ -102,9 +105,9 @@ public sealed class WindowsStableRelativeWriteTreeEdgesTests
     public void PrepareChecksExactByteReservation(int actualBytes, int expected)
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows native custody is required.");
-        using var workspace = new TestWorkspace();
+        using var workspace = TestWorkspace.Create();
         using WindowsStableRelativeWriteRoot root = Acquire(
-            Directory.CreateDirectory(workspace.PathFor("managed")).FullName);
+            Directory.CreateDirectory(workspace.GetPath("managed")).FullName);
         using WindowsStableRelativeWriteTree tree = Create(root, new(1, 0, 4, new(1, 1, 4)));
         using (FileStream file = tree.CreateFile("payload"))
         {
@@ -123,9 +126,9 @@ public sealed class WindowsStableRelativeWriteTreeEdgesTests
     public void RelativePathCharacterBoundary(int length, bool accepted)
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows native custody is required.");
-        using var workspace = new TestWorkspace();
+        using var workspace = TestWorkspace.Create();
         using WindowsStableRelativeWriteRoot root = Acquire(
-            Directory.CreateDirectory(workspace.PathFor("managed")).FullName);
+            Directory.CreateDirectory(workspace.GetPath("managed")).FullName);
         using WindowsStableRelativeWriteTree tree = Create(root, new(1, 2, 1, new(1, 2, 1)));
         string path = new string('a', 200) + "/" + new string('b', 200) + "/" + new string('c', length - 402);
         Assert.Equal(length, path.Length);
@@ -147,9 +150,9 @@ public sealed class WindowsStableRelativeWriteTreeEdgesTests
     public void CreateFileStopsAtIndependentReservations()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows native custody is required.");
-        using var workspace = new TestWorkspace();
+        using var workspace = TestWorkspace.Create();
         using WindowsStableRelativeWriteRoot root = Acquire(
-            Directory.CreateDirectory(workspace.PathFor("managed")).FullName);
+            Directory.CreateDirectory(workspace.GetPath("managed")).FullName);
         using WindowsStableRelativeWriteTree tree = Create(root, new(2, 1, 2, new(2, 1, 2)));
         using (FileStream file = tree.CreateFile("one/a"))
         {
@@ -171,9 +174,9 @@ public sealed class WindowsStableRelativeWriteTreeEdgesTests
     public void ProductPathAdmissionIsMandatoryAndRunsBeforeCreation()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows native custody is required.");
-        using var workspace = new TestWorkspace();
+        using var workspace = TestWorkspace.Create();
         using WindowsStableRelativeWriteRoot root = Acquire(
-            Directory.CreateDirectory(workspace.PathFor("managed")).FullName);
+            Directory.CreateDirectory(workspace.GetPath("managed")).FullName);
         int calls = 0;
         Assert.Equal(WindowsStableCustodyIssue.None, root.TryCreateVersionTree("1.0.0", ".staging", "versions",
             new(1, 1, 1, new(1, 1, 1)), 512, _ => { calls++; return false; }, null, out var created));
@@ -190,8 +193,8 @@ public sealed class WindowsStableRelativeWriteTreeEdgesTests
     public void WriteTreeRejectsNonpositivePathLimit(int limit)
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows native custody is required.");
-        using var workspace = new TestWorkspace();
-        string managed = Directory.CreateDirectory(workspace.PathFor("managed")).FullName;
+        using var workspace = TestWorkspace.Create();
+        string managed = Directory.CreateDirectory(workspace.GetPath("managed")).FullName;
         using WindowsStableRelativeWriteRoot root = Acquire(managed);
         var error = Assert.Throws<ArgumentOutOfRangeException>(() => root.TryCreateVersionTree("1.0.0",
             ".staging", "versions", new(1, 1, 1, new(1, 1, 1)), limit, ContractValidation.IsSafeRelativePath,
@@ -205,8 +208,8 @@ public sealed class WindowsStableRelativeWriteTreeEdgesTests
     public void WriteTreeRejectsMissingPolicyAndOverReservationWithoutResidue()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows native custody is required.");
-        using var workspace = new TestWorkspace();
-        string managed = Directory.CreateDirectory(workspace.PathFor("managed")).FullName;
+        using var workspace = TestWorkspace.Create();
+        string managed = Directory.CreateDirectory(workspace.GetPath("managed")).FullName;
         using WindowsStableRelativeWriteRoot root = Acquire(managed);
         Assert.Throws<ArgumentNullException>(() => root.TryCreateVersionTree("1.0.0", ".staging", "versions",
             new(1, 1, 1, new(1, 1, 1)), 512, null!, null, out _));

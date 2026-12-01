@@ -2,6 +2,8 @@
 
 using Nvt.Core.Files;
 using Xunit;
+using TestFiles = Nvt.Core.TestSupport.TestFiles;
+using TestWorkspace = Nvt.Core.TestSupport.TestWorkspace;
 
 namespace Nvt.Core.Tests.Files;
 
@@ -11,8 +13,8 @@ public sealed partial class RootedPathGuardTests
     [Fact]
     public void ResolveRootCreatesMissingDirectory()
     {
-        using var workspace = new TestWorkspace();
-        string path = workspace.PathFor("new/nested");
+        using var workspace = TestWorkspace.Create();
+        string path = workspace.GetPath("new/nested");
         string expected = Path.GetFullPath(path) + Path.DirectorySeparatorChar;
 
         Assert.Equal(expected, RootedPathGuard.ResolveRoot(path));
@@ -25,8 +27,8 @@ public sealed partial class RootedPathGuardTests
     [Fact]
     public void ResolveExistingRootRejectsMissingDirectory()
     {
-        using var workspace = new TestWorkspace();
-        string path = workspace.PathFor("missing");
+        using var workspace = TestWorkspace.Create();
+        string path = workspace.GetPath("missing");
 
         DirectoryNotFoundException exception = Assert.Throws<DirectoryNotFoundException>(() =>
             RootedPathGuard.ResolveExistingRoot(path));
@@ -41,9 +43,11 @@ public sealed partial class RootedPathGuardTests
     [InlineData("root2")]
     public void ResolveExistingFileUnderRootsRejectsOutsidePath(string sibling)
     {
-        using var workspace = new TestWorkspace();
-        string root = RootedPathGuard.ResolveRoot(workspace.PathFor("root"));
-        string path = workspace.Write($"{sibling}/input.bin", [1]);
+        using var workspace = TestWorkspace.Create();
+        string root = RootedPathGuard.ResolveRoot(workspace.GetPath("root"));
+        string path = workspace.GetPath($"{sibling}/input.bin");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        TestFiles.WriteAllBytes(path, [1], FileShare.Read);
 
         UnauthorizedAccessException exception = Assert.Throws<UnauthorizedAccessException>(() =>
             RootedPathGuard.ResolveExistingFileUnderRoots(path, [root]));
@@ -56,24 +60,26 @@ public sealed partial class RootedPathGuardTests
     [Fact]
     public void ResolveExistingFileUnderRootsAcceptsSecondRoot()
     {
-        using var workspace = new TestWorkspace();
-        string first = RootedPathGuard.ResolveRoot(workspace.PathFor("first"));
-        string second = RootedPathGuard.ResolveRoot(workspace.PathFor("second"));
-        string path = workspace.Write("second/input.bin", [1]);
+        using var workspace = TestWorkspace.Create();
+        string first = RootedPathGuard.ResolveRoot(workspace.GetPath("first"));
+        string second = RootedPathGuard.ResolveRoot(workspace.GetPath("second"));
+        string path = workspace.GetPath("second/input.bin");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        TestFiles.WriteAllBytes(path, [1], FileShare.Read);
 
         Assert.Equal(path, RootedPathGuard.ResolveExistingFileUnderRoots(path, [first, second]));
         Assert.True(RootedPathGuard.IsUnderRoot(path, second.TrimEnd(Path.DirectorySeparatorChar)));
         Assert.False(RootedPathGuard.IsUnderRoot(second.TrimEnd(Path.DirectorySeparatorChar), second));
-        Assert.True(RootedPathGuard.IsUnderRoot(workspace.PathFor("second/../second/input.bin"), second));
+        Assert.True(RootedPathGuard.IsUnderRoot(Path.Combine(workspace.RootPath, "second", "..", "second", "input.bin"), second));
     }
 
     /// <summary>A new target is accepted only when its parent already exists.</summary>
     [Fact]
     public void ResolveFileUnderRootsAcceptsNewFileWithExistingParent()
     {
-        using var workspace = new TestWorkspace();
-        string root = RootedPathGuard.ResolveExistingRoot(workspace.Root);
-        string path = workspace.PathFor("new.json");
+        using var workspace = TestWorkspace.Create();
+        string root = RootedPathGuard.ResolveExistingRoot(workspace.RootPath);
+        string path = workspace.GetPath("new.json");
 
         Assert.Equal(path, RootedPathGuard.ResolveFileUnderRoots(path, [root], mustExist: false));
         Assert.False(File.Exists(path));
@@ -83,11 +89,11 @@ public sealed partial class RootedPathGuardTests
     [Fact]
     public void ResolveFileUnderRootsRejectsUnavailableTargets()
     {
-        using var workspace = new TestWorkspace();
-        string root = RootedPathGuard.ResolveExistingRoot(workspace.Root);
-        string parent = workspace.PathFor("missing");
-        string missing = workspace.PathFor("missing/input.bin");
-        string directory = Directory.CreateDirectory(workspace.PathFor("directory")).FullName;
+        using var workspace = TestWorkspace.Create();
+        string root = RootedPathGuard.ResolveExistingRoot(workspace.RootPath);
+        string parent = workspace.GetPath("missing");
+        string missing = workspace.GetPath("missing/input.bin");
+        string directory = Directory.CreateDirectory(workspace.GetPath("directory")).FullName;
 
         DirectoryNotFoundException parentException = Assert.Throws<DirectoryNotFoundException>(() =>
             RootedPathGuard.ResolveFileUnderRoots(missing, [root], mustExist: false));
@@ -108,8 +114,8 @@ public sealed partial class RootedPathGuardTests
     [Fact]
     public void ResolveFileUnderRootsValidatesArgumentsInFrozenOrder()
     {
-        using var workspace = new TestWorkspace();
-        string missing = workspace.PathFor("missing.bin");
+        using var workspace = TestWorkspace.Create();
+        string missing = workspace.GetPath("missing.bin");
 
         InvalidOperationException empty = Assert.Throws<InvalidOperationException>(() =>
             RootedPathGuard.ResolveFileUnderRoots(missing, [], mustExist: true));
@@ -139,8 +145,8 @@ public sealed partial class RootedPathGuardTests
     [Fact]
     public void ResolveFileNameUnderRootAcceptsPlainFileName()
     {
-        using var workspace = new TestWorkspace();
-        string root = workspace.PathFor("missing");
+        using var workspace = TestWorkspace.Create();
+        string root = workspace.GetPath("missing");
 
         Assert.Equal(Path.Combine(root, "a.json"), RootedPathGuard.ResolveFileNameUnderRoot("a.json", root));
         Assert.False(Directory.Exists(root));
@@ -155,9 +161,9 @@ public sealed partial class RootedPathGuardTests
     [InlineData("c:x.json")]
     public void ResolveFileNameUnderRootRejectsPathSyntax(string fileName)
     {
-        using var workspace = new TestWorkspace();
+        using var workspace = TestWorkspace.Create();
         ArgumentException exception = Assert.Throws<ArgumentException>(() =>
-            RootedPathGuard.ResolveFileNameUnderRoot(fileName, workspace.Root));
+            RootedPathGuard.ResolveFileNameUnderRoot(fileName, workspace.RootPath));
         Assert.Equal("fileName", exception.ParamName);
         Assert.StartsWith("File name must be a plain filename without path syntax.", exception.Message, StringComparison.Ordinal);
     }
@@ -189,9 +195,9 @@ public sealed partial class RootedPathGuardTests
     [InlineData("..", "File paths cannot contain empty, current, or parent segments.")]
     public void ResolveExistingRelativeFileUnderRootRejectsAdditionalSyntax(string relativePath, string message)
     {
-        using var workspace = new TestWorkspace();
+        using var workspace = TestWorkspace.Create();
         ArgumentException exception = Assert.Throws<ArgumentException>(() =>
-            RootedPathGuard.ResolveExistingRelativeFileUnderRoot(relativePath, workspace.Root));
+            RootedPathGuard.ResolveExistingRelativeFileUnderRoot(relativePath, workspace.RootPath));
         Assert.Equal("relativePath", exception.ParamName);
         Assert.StartsWith(message, exception.Message, StringComparison.Ordinal);
     }
@@ -200,16 +206,16 @@ public sealed partial class RootedPathGuardTests
     [Fact]
     public void ResolveExistingRelativeFileUnderRootPreservesCheckOrderAndMissingMessage()
     {
-        using var workspace = new TestWorkspace();
+        using var workspace = TestWorkspace.Create();
         ArgumentNullException root = Assert.Throws<ArgumentNullException>(() =>
             RootedPathGuard.ResolveExistingRelativeFileUnderRoot("a\\b", null!));
         Assert.Equal("rootDirectory", root.ParamName);
         _ = Assert.Throws<ArgumentException>(() =>
-            RootedPathGuard.ResolveExistingRelativeFileUnderRoot("a\\b", workspace.PathFor("missing")));
+            RootedPathGuard.ResolveExistingRelativeFileUnderRoot("a\\b", workspace.GetPath("missing")));
         FileNotFoundException file = Assert.Throws<FileNotFoundException>(() =>
-            RootedPathGuard.ResolveExistingRelativeFileUnderRoot("missing.bin", workspace.Root));
+            RootedPathGuard.ResolveExistingRelativeFileUnderRoot("missing.bin", workspace.RootPath));
         Assert.Equal("Relative file was not found.", file.Message);
-        Assert.Equal(workspace.PathFor("missing.bin"), file.FileName);
+        Assert.Equal(workspace.GetPath("missing.bin"), file.FileName);
     }
 
     /// <summary>File links, linked parents, and linked roots are explicitly rejected.</summary>
@@ -219,9 +225,11 @@ public sealed partial class RootedPathGuardTests
     [InlineData("Root")]
     public void ResolvePathsRejectSymbolicLinks(string linkKind)
     {
-        using var workspace = new TestWorkspace();
-        string file = workspace.Write("target/input.bin", [1]);
-        string link = workspace.PathFor("link");
+        using var workspace = TestWorkspace.Create();
+        string file = workspace.GetPath("target/input.bin");
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        TestFiles.WriteAllBytes(file, [1], FileShare.Read);
+        string link = workspace.GetPath("link");
         try
         {
             if (linkKind == "File")
@@ -230,7 +238,7 @@ public sealed partial class RootedPathGuardTests
             }
             else
             {
-                _ = Directory.CreateSymbolicLink(link, workspace.PathFor("target"));
+                _ = Directory.CreateSymbolicLink(link, workspace.GetPath("target"));
             }
         }
         catch (Exception exception) when (exception is UnauthorizedAccessException or IOException or PlatformNotSupportedException)
@@ -246,13 +254,13 @@ public sealed partial class RootedPathGuardTests
         else
         {
             string path = linkKind == "File" ? link : Path.Combine(link, "input.bin");
-            AssertReparseRejection(() => RootedPathGuard.ResolveExistingFileUnderRoots(path, [workspace.Root]));
+            AssertReparseRejection(() => RootedPathGuard.ResolveExistingFileUnderRoots(path, [workspace.RootPath]));
             string relative = linkKind == "File" ? "link" : "link/input.bin";
-            AssertReparseRejection(() => RootedPathGuard.ResolveExistingRelativeFileUnderRoot(relative, workspace.Root));
+            AssertReparseRejection(() => RootedPathGuard.ResolveExistingRelativeFileUnderRoot(relative, workspace.RootPath));
             if (linkKind == "Parent")
             {
                 AssertReparseRejection(() => RootedPathGuard.ResolveFileUnderRoots(
-                    Path.Combine(link, "new.bin"), [workspace.Root], mustExist: false));
+                    Path.Combine(link, "new.bin"), [workspace.RootPath], mustExist: false));
             }
         }
     }
@@ -262,11 +270,13 @@ public sealed partial class RootedPathGuardTests
     public void ResolveExistingFileUnderRootsFoldsWindowsCase()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows case folding requires Windows execution.");
-        using var workspace = new TestWorkspace();
-        string path = workspace.Write("mixed/Input.bin", [1]);
+        using var workspace = TestWorkspace.Create();
+        string path = workspace.GetPath("mixed/Input.bin");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        TestFiles.WriteAllBytes(path, [1], FileShare.Read);
         string folded = path.ToUpperInvariant();
-        Assert.True(RootedPathGuard.IsUnderRoot(folded, workspace.Root.ToLowerInvariant()));
-        Assert.Equal(folded, RootedPathGuard.ResolveExistingFileUnderRoots(folded, [workspace.Root]));
+        Assert.True(RootedPathGuard.IsUnderRoot(folded, workspace.RootPath.ToLowerInvariant()));
+        Assert.Equal(folded, RootedPathGuard.ResolveExistingFileUnderRoots(folded, [workspace.RootPath]));
     }
 
     /// <summary>Non-Windows admission compares path case ordinally even without filesystem access.</summary>
@@ -274,8 +284,8 @@ public sealed partial class RootedPathGuardTests
     public void IsUnderRootPreservesNonWindowsCase()
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "Ordinal path case sensitivity requires a non-Windows host.");
-        using var workspace = new TestWorkspace();
-        string root = workspace.PathFor("mixed");
+        using var workspace = TestWorkspace.Create();
+        string root = workspace.GetPath("mixed");
         Assert.True(RootedPathGuard.IsUnderRoot(Path.Combine(root, "input.bin"), root));
         Assert.False(RootedPathGuard.IsUnderRoot(Path.Combine(root.ToUpperInvariant(), "input.bin"), root));
     }

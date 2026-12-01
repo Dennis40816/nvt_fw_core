@@ -3,9 +3,10 @@
 using Nvt.Core.Launcher.Activation;
 using Nvt.Core.Launcher.Contracts;
 using Nvt.Core.Launcher.Repository;
-using Nvt.Core.Tests.Files;
 using Nvt.Core.Tests.Launcher.Contracts;
 using Xunit;
+using TestFiles = Nvt.Core.TestSupport.TestFiles;
+using TestWorkspace = Nvt.Core.TestSupport.TestWorkspace;
 
 namespace Nvt.Core.Tests.Launcher.Repository;
 
@@ -111,11 +112,11 @@ public sealed class LauncherInstallationSelfTestTests
 
 internal sealed class SelfTestFixture : IDisposable
 {
-    private readonly TestWorkspace _workspace = new();
+    private readonly TestWorkspace _workspace = TestWorkspace.Create();
 
     internal SelfTestFixture()
     {
-        Root = Directory.CreateDirectory(_workspace.PathFor("managed")).FullName;
+        Root = Directory.CreateDirectory(_workspace.GetPath("managed")).FullName;
         Admission = ContractFixture.Admission(ContractFixture.App100, "self-test-admission", 'c');
         Identity = ContractFixture.CreateIdentity(owner: Admission.Version, ownerAdmissionIdentity: Admission.AdmissionIdentity,
             ownerReleaseManifestSha256: Admission.ReleaseManifestSha256);
@@ -123,7 +124,9 @@ internal sealed class SelfTestFixture : IDisposable
             [Admission], null, null, false, managedRootIdentity: Root), VersionManagerStateLoadIssue.None) };
         LauncherStore = new() { Initial = new(LauncherBootstrapState.Create(Root, Identity, Identity, null, null),
             LauncherBootstrapStateLoadIssue.None) };
-        BootstrapPath = _workspace.Write("managed/" + ContractFixture.BootstrapFileName, [1, 2, 3]);
+        BootstrapPath = _workspace.GetPath("managed/" + ContractFixture.BootstrapFileName);
+        Directory.CreateDirectory(Path.GetDirectoryName(BootstrapPath)!);
+        TestFiles.WriteAllBytes(BootstrapPath, [1, 2, 3], FileShare.Read);
     }
 
     internal string Root { get; }

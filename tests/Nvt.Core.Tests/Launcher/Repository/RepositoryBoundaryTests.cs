@@ -1,16 +1,16 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
-using TestFiles = Nvt.Core.TestSupport.TestFiles;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Nvt.Core.Launcher.Activation;
 using Nvt.Core.Launcher.Contracts;
 using Nvt.Core.Launcher.Repository;
-using Nvt.Core.Tests.Files;
 using Nvt.Core.Tests.Launcher.Contracts;
 using Nvt.Core.Tests.Launcher.Verification;
 using Xunit;
+using TestFiles = Nvt.Core.TestSupport.TestFiles;
+using TestWorkspace = Nvt.Core.TestSupport.TestWorkspace;
 
 namespace Nvt.Core.Tests.Launcher.Repository;
 
@@ -148,9 +148,9 @@ public sealed class RepositoryBoundaryTests
     [InlineData(1)]
     public async Task InstalledActualExpandedBytesPreserveFrozenBoundary(int delta)
     {
-        using var workspace = new TestWorkspace();
-        string managedRoot = Directory.CreateDirectory(workspace.PathFor("managed")).FullName;
-        string versionRoot = Directory.CreateDirectory(workspace.PathFor("managed/versions/0.10.6")).FullName;
+        using var workspace = TestWorkspace.Create();
+        string managedRoot = Directory.CreateDirectory(workspace.GetPath("managed")).FullName;
+        string versionRoot = Directory.CreateDirectory(workspace.GetPath("managed/versions/0.10.6")).FullName;
         const string path = "content.bin";
         long targetExpanded = 536_870_912L + delta;
         string zeroHash = new('0', 64);

@@ -6,16 +6,17 @@ using Nvt.Core.Launcher.Activation;
 using Nvt.Core.Files.Windows;
 using Nvt.Core.Launcher.Contracts;
 using Nvt.Core.Launcher.Repository;
-using Nvt.Core.Tests.Files;
 using Nvt.Core.Tests.Launcher.Contracts;
 using Nvt.Core.Tests.Launcher.Verification;
 using Xunit;
+using TestFiles = Nvt.Core.TestSupport.TestFiles;
+using TestWorkspace = Nvt.Core.TestSupport.TestWorkspace;
 
 namespace Nvt.Core.Tests.Launcher.Repository;
 
 internal sealed class RepositoryFixture : IDisposable
 {
-    private readonly TestWorkspace _workspace = new();
+    private readonly TestWorkspace _workspace = TestWorkspace.Create();
 
     internal RepositoryFixture(PackageFixture? package = null, PackageVerificationLimits? limits = null,
         RepositoryOperations? operations = null, AdmissionCodec? codec = null)
@@ -30,7 +31,8 @@ internal sealed class RepositoryFixture : IDisposable
         Codec = codec ?? new AdmissionCodec();
         SourceRoot = PathFor("source");
         ManagedRoot = Directory.CreateDirectory(PathFor("managed")).FullName;
-        _workspace.Write("source/" + Package.Candidate.PackagePath.Value, Package.PackageBytes);
+        Directory.CreateDirectory(Path.GetDirectoryName(_workspace.GetPath("source/" + Package.Candidate.PackagePath.Value))!);
+        TestFiles.WriteAllBytes(_workspace.GetPath("source/" + Package.Candidate.PackagePath.Value), Package.PackageBytes, FileShare.Read);
         Repository = new FileSystemManagedVersionRepository(ContractFixture.Descriptor, Package.Policy, Limits, Codec,
             operations ?? new RepositoryOperations());
     }
@@ -42,7 +44,7 @@ internal sealed class RepositoryFixture : IDisposable
     internal string SourceRoot { get; }
     internal string ManagedRoot { get; }
     internal string VersionRoot => Path.Combine(ManagedRoot, "versions", PackageFixture.Version.ToString());
-    internal string PathFor(string relative) => _workspace.PathFor(relative);
+    internal string PathFor(string relative) => _workspace.GetPath(relative);
     internal string InstalledPath(string relative) => Path.Combine(VersionRoot, relative.Replace('/', Path.DirectorySeparatorChar));
     internal ValueTask<ManagedVersionInstallResult> InstallAsync() => Repository.InstallAsync(ManagedRoot, SourceRoot,
         Package.Candidate, TestContext.Current.CancellationToken);
@@ -87,8 +89,8 @@ internal sealed class RepositoryFixture : IDisposable
     internal static void RequireWindows()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows native custody is required.");
-        using var workspace = new TestWorkspace();
-        var issue = WindowsStableRelativeWriteRoot.TryAcquire(workspace.Root, out var root);
+        using var workspace = TestWorkspace.Create();
+        var issue = WindowsStableRelativeWriteRoot.TryAcquire(workspace.RootPath, out var root);
         root?.Dispose();
         Assert.SkipWhen(issue == WindowsStableCustodyIssue.AccessDenied,
             "The Windows fixture's ancestor chain denies the native custody access required by this test.");

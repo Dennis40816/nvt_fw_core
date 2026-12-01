@@ -3,6 +3,8 @@
 using System.Text;
 using Nvt.Core.Files;
 using Xunit;
+using TestFiles = Nvt.Core.TestSupport.TestFiles;
+using TestWorkspace = Nvt.Core.TestSupport.TestWorkspace;
 
 namespace Nvt.Core.Tests.Files;
 
@@ -13,12 +15,14 @@ public sealed partial class RootedPathGuardTests
     [Fact]
     public void ResolveExistingRelativeFileUnderRootReturnsConfinedFile()
     {
-        using var workspace = new TestWorkspace();
-        string expected = workspace.Write("profiles/profile.json", Encoding.UTF8.GetBytes("{}"));
+        using var workspace = TestWorkspace.Create();
+        string expected = workspace.GetPath("profiles/profile.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(expected)!);
+        TestFiles.WriteAllBytes(expected, Encoding.UTF8.GetBytes("{}"), FileShare.Read);
 
         string actual = RootedPathGuard.ResolveExistingRelativeFileUnderRoot(
             "profiles/profile.json",
-            workspace.Root);
+            workspace.RootPath);
 
         Assert.Equal(Path.GetFullPath(expected), actual);
     }
@@ -35,40 +39,42 @@ public sealed partial class RootedPathGuardTests
     [InlineData("C:/profiles/profile.json")]
     public void ResolveExistingRelativeFileUnderRootRejectsPathSyntax(string relativePath)
     {
-        using var workspace = new TestWorkspace();
+        using var workspace = TestWorkspace.Create();
 
         _ = Assert.Throws<ArgumentException>(() =>
-            RootedPathGuard.ResolveExistingRelativeFileUnderRoot(relativePath, workspace.Root));
+            RootedPathGuard.ResolveExistingRelativeFileUnderRoot(relativePath, workspace.RootPath));
     }
 
     /// <summary>Verifies missing files and directories cannot masquerade as relative files.</summary>
     [Fact]
     public void ResolveExistingRelativeFileUnderRootRequiresFile()
     {
-        using var workspace = new TestWorkspace();
-        _ = Directory.CreateDirectory(workspace.PathFor("profiles/directory.json"));
+        using var workspace = TestWorkspace.Create();
+        _ = Directory.CreateDirectory(workspace.GetPath("profiles/directory.json"));
 
         _ = Assert.Throws<FileNotFoundException>(() =>
             RootedPathGuard.ResolveExistingRelativeFileUnderRoot(
                 "profiles/missing.json",
-                workspace.Root));
+                workspace.RootPath));
         _ = Assert.Throws<FileNotFoundException>(() =>
             RootedPathGuard.ResolveExistingRelativeFileUnderRoot(
                 "profiles/directory.json",
-                workspace.Root));
+                workspace.RootPath));
     }
 
     /// <summary>Verifies the selected directory root must already exist and cannot be a file.</summary>
     [Fact]
     public void ResolveExistingRelativeFileUnderRootRequiresDirectoryRoot()
     {
-        using var workspace = new TestWorkspace();
-        string fileRoot = workspace.Write("root.bin", []);
+        using var workspace = TestWorkspace.Create();
+        string fileRoot = workspace.GetPath("root.bin");
+        Directory.CreateDirectory(Path.GetDirectoryName(fileRoot)!);
+        TestFiles.WriteAllBytes(fileRoot, [], FileShare.Read);
 
         _ = Assert.Throws<DirectoryNotFoundException>(() =>
             RootedPathGuard.ResolveExistingRelativeFileUnderRoot(
                 "profiles/profile.json",
-                workspace.PathFor("missing")));
+                workspace.GetPath("missing")));
         _ = Assert.Throws<DirectoryNotFoundException>(() =>
             RootedPathGuard.ResolveExistingRelativeFileUnderRoot(
                 "profiles/profile.json",

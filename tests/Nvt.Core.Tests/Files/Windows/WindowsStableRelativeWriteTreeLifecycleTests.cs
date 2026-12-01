@@ -5,6 +5,7 @@ using Nvt.Core.Files.Windows;
 using Nvt.Core.Launcher.Contracts;
 using Xunit;
 using TestFiles = Nvt.Core.TestSupport.TestFiles;
+using TestWorkspace = Nvt.Core.TestSupport.TestWorkspace;
 
 namespace Nvt.Core.Tests.Files.Windows;
 
@@ -324,8 +325,8 @@ public sealed class WindowsStableRelativeWriteTreeLifecycleTests
         internal LifecycleFixture(bool writeFiles = true)
         {
             Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows native custody is required.");
-            _workspace = new TestWorkspace();
-            ManagedRoot = Directory.CreateDirectory(_workspace.PathFor("managed")).FullName;
+            _workspace = TestWorkspace.Create();
+            ManagedRoot = Directory.CreateDirectory(_workspace.GetPath("managed")).FullName;
             _root = AcquireHeldRoot(ManagedRoot);
             Assert.Equal(WindowsStableCustodyIssue.None, _root.TryCreateVersionTree(
                 "1.0.0", ".staging", "versions", new(2, 1, 8, new(3, 1, 32)), 512,

@@ -34,16 +34,21 @@ public sealed class SourceConsumptionTests
     public void ManifestMatchesCanonicalSource()
     {
         var directory = Path.Combine(AppContext.BaseDirectory, "canonical");
-        using var manifest = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(directory, "manifest.json")));
+        using var manifestStream = new FileStream(Path.Combine(directory, "manifest.json"), FileMode.Open, FileAccess.Read, FileShare.Read);
+        using var manifest = JsonDocument.Parse(manifestStream);
         var root = manifest.RootElement;
         Assert.Equal(1, root.GetProperty("version").GetInt32());
         var entry = Assert.Single(root.GetProperty("files").EnumerateArray());
         Assert.Equal("src/Nvt.Core/Threading/UiEventRunner.cs", entry.GetProperty("path").GetString());
         Assert.Equal("NVT_CORE_SOURCE_CONSUMPTION", entry.GetProperty("compileSymbol").GetString());
-        var bytes = File.ReadAllBytes(Path.Combine(directory, "UiEventRunner.cs"));
+        using var source = new FileStream(Path.Combine(directory, "UiEventRunner.cs"), FileMode.Open, FileAccess.Read, FileShare.Read);
+        using var buffer = new MemoryStream();
+        source.CopyTo(buffer);
+        byte[] bytes = buffer.ToArray();
 
         Assert.DoesNotContain((byte)'\r', bytes);
         Assert.Equal(bytes.Length, entry.GetProperty("byteLength").GetInt32());
-        Assert.Equal(Convert.ToHexStringLower(SHA256.HashData(bytes)), entry.GetProperty("sha256").GetString());
+        buffer.Position = 0;
+        Assert.Equal(Convert.ToHexStringLower(SHA256.HashData(buffer)), entry.GetProperty("sha256").GetString());
     }
 }
