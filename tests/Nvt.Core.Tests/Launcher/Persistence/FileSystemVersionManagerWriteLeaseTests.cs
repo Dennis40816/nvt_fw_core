@@ -6,6 +6,7 @@ using System.Text;
 using Nvt.Core.Launcher.Persistence;
 using Nvt.Core.Tests.TestProbe;
 using Xunit;
+using TestFiles = Nvt.Core.TestSupport.TestFiles;
 
 namespace Nvt.Core.Tests.Launcher.Persistence;
 
@@ -274,7 +275,7 @@ public sealed class FileSystemVersionManagerWriteLeaseTests
             workspace.PathFor(), TimeSpan.Zero, operations, Token);
         Assert.Equal(VersionManagerWriteLeaseIssue.Unavailable, denied.Issue);
         string parentFile = workspace.PathFor("parent-file");
-        await File.WriteAllTextAsync(parentFile, "synthetic", Token);
+        await TestFiles.WriteAllTextAsync(parentFile, "synthetic", Token);
         using VersionManagerWriteLeaseResult blocked = await FileSystemVersionManagerWriteLease.TryAcquireAsync(
             Path.Combine(parentFile, "state.bin"), TimeSpan.Zero, Token);
         Assert.Equal(VersionManagerWriteLeaseIssue.Unavailable, blocked.Issue);

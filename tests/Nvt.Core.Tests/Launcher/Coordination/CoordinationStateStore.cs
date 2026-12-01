@@ -5,6 +5,7 @@ using Nvt.Core.Launcher.Activation;
 using Nvt.Core.Launcher.Persistence;
 using Nvt.Core.Tests.Launcher.Persistence;
 using Xunit;
+using TestFiles = Nvt.Core.TestSupport.TestFiles;
 
 namespace Nvt.Core.Tests.Launcher.Coordination;
 
@@ -18,11 +19,11 @@ internal class CoordinationStateStore : IVersionManagerStateStore, IDisposable
         StatePath = _workspace.PathFor();
         _file = new(StatePath, 1_048_576);
         FailOnSave = failOnSave;
-        File.WriteAllBytes(StatePath, CoordinationStateCodec.Encode(state));
+        TestFiles.WriteAllBytes(StatePath, CoordinationStateCodec.Encode(state), FileShare.Read);
     }
     internal string StatePath { get; }
     internal bool HoldsWriter => _lease?.HoldsStatePath(StatePath) == true;
-    internal VersionManagerState State => CoordinationStateCodec.Decode(File.ReadAllBytes(StatePath));
+    internal VersionManagerState State => CoordinationStateCodec.Decode(TestFiles.ReadAllBytes(StatePath));
     internal int SaveCount { get; private set; }
     internal int WriteLeaseCount { get; private set; }
     internal int FailOnSave { get; set; }
@@ -32,7 +33,7 @@ internal class CoordinationStateStore : IVersionManagerStateStore, IDisposable
     internal Action<VersionManagerState>? BeforeSave { get; set; }
     internal Action? BeforeLoad { get; set; }
     internal VersionManagerStateLoadIssue LoadIssue { get; set; }
-    internal void ReplaceState(VersionManagerState replacement) => File.WriteAllBytes(StatePath, CoordinationStateCodec.Encode(replacement));
+    internal void ReplaceState(VersionManagerState replacement) => TestFiles.WriteAllBytes(StatePath, CoordinationStateCodec.Encode(replacement), FileShare.Read);
     public async ValueTask<VersionManagerWriteLeaseResult> TryAcquireWriteLeaseAsync(TimeSpan waitTimeout, CancellationToken cancellationToken)
     {
         BeforeAcquire?.Invoke();
@@ -78,12 +79,12 @@ internal sealed class CoordinationLauncherStateStore : ILauncherBootstrapStateSt
     {
         _app = app;
         _file = new(app.StatePath, ".synthetic-launcher.json", 65_536);
-        if (state is not null) { File.WriteAllBytes(_file.StatePathIdentity, CoordinationStateCodec.Encode(state)); }
+        if (state is not null) { TestFiles.WriteAllBytes(_file.StatePathIdentity, CoordinationStateCodec.Encode(state), FileShare.Read); }
     }
     internal int FailOnSave { get; set; } = int.MaxValue;
     internal int SaveCount { get; private set; }
     internal LauncherBootstrapState? State => File.Exists(_file.StatePathIdentity)
-        ? CoordinationStateCodec.DecodeLauncher(File.ReadAllBytes(_file.StatePathIdentity)) : null;
+        ? CoordinationStateCodec.DecodeLauncher(TestFiles.ReadAllBytes(_file.StatePathIdentity)) : null;
     public async ValueTask<LauncherBootstrapStateLoadResult> LoadAsync(CancellationToken cancellationToken)
     {
         _app.Trace.Add("load:launcher");

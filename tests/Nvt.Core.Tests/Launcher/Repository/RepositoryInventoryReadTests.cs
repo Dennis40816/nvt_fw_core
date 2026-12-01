@@ -6,6 +6,7 @@ using Nvt.Core.Launcher.Repository;
 using Nvt.Core.Tests.Launcher.Verification;
 using Nvt.Core.Tests.Launcher.Contracts;
 using Xunit;
+using TestFiles = Nvt.Core.TestSupport.TestFiles;
 
 namespace Nvt.Core.Tests.Launcher.Repository;
 
@@ -57,15 +58,15 @@ public sealed class RepositoryInventoryReadTests
         }
         else if (mutation == "extra")
         {
-            await File.WriteAllTextAsync(fixture.InstalledPath("extra.txt"), "extra", TestContext.Current.CancellationToken);
+            await TestFiles.WriteAllTextAsync(fixture.InstalledPath("extra.txt"), "extra", TestContext.Current.CancellationToken);
         }
         else if (mutation == "digest")
         {
-            await File.WriteAllTextAsync(fixture.InstalledPath("README.txt"), "foobar", TestContext.Current.CancellationToken);
+            await TestFiles.WriteAllTextAsync(fixture.InstalledPath("README.txt"), "foobar", TestContext.Current.CancellationToken);
         }
         else
         {
-            await File.WriteAllTextAsync(fixture.InstalledPath(".managed-admission.v1.json"), "{broken-json",
+            await TestFiles.WriteAllTextAsync(fixture.InstalledPath(".managed-admission.v1.json"), "{broken-json",
                 TestContext.Current.CancellationToken);
         }
         var result = await fixture.InventoryAsync(admission);
@@ -111,7 +112,7 @@ public sealed class RepositoryInventoryReadTests
         });
         using var fixture = new RepositoryFixture(package);
         var admission = (await fixture.SeedInstalledAsync()) with { AdmissionIdentity = new string('a', 3000) };
-        await File.WriteAllBytesAsync(fixture.InstalledPath(".managed-admission.v1.json"), fixture.Codec.Encode(admission).ToArray(),
+        await TestFiles.WriteAllBytesAsync(fixture.InstalledPath(".managed-admission.v1.json"), fixture.Codec.Encode(admission).ToArray(),
             TestContext.Current.CancellationToken);
         var result = await fixture.InventoryAsync(admission);
         Assert.True(result.IsSuccess);

@@ -5,6 +5,7 @@ using Nvt.Core.Launcher.Repository;
 using Nvt.Core.Tests.Launcher.Contracts;
 using Nvt.Core.Tests.Launcher.Verification;
 using Xunit;
+using TestFiles = Nvt.Core.TestSupport.TestFiles;
 
 namespace Nvt.Core.Tests.Launcher.Repository;
 
@@ -21,7 +22,7 @@ public sealed class RepositoryVerificationBoundaryTests
         using var fixture = new RepositoryFixture();
         byte[] bytes = PackageFixture.PadPackageTo(fixture.Package.PackageBytes, 134_217_728 + delta);
         string packagePath = Path.Combine(fixture.SourceRoot, Assert.IsType<string>(fixture.Package.Candidate.PackagePath.Value));
-        await File.WriteAllBytesAsync(packagePath, bytes, TestContext.Current.CancellationToken);
+        await TestFiles.WriteAllBytesAsync(packagePath, bytes, TestContext.Current.CancellationToken);
         var result = await fixture.Repository.VerifyPackageAsync(fixture.SourceRoot, fixture.Package.CandidateFor(bytes),
             TestContext.Current.CancellationToken);
         Assert.Equal(delta <= 0, result.IsVerified);

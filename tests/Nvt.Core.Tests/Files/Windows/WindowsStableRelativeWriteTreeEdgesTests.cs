@@ -3,6 +3,7 @@
 using Nvt.Core.Files.Windows;
 using Nvt.Core.Launcher.Contracts;
 using Xunit;
+using TestFiles = Nvt.Core.TestSupport.TestFiles;
 
 namespace Nvt.Core.Tests.Files.Windows;
 
@@ -39,7 +40,7 @@ public sealed class WindowsStableRelativeWriteTreeEdgesTests
         Assert.Equal("A package directory changed during relative creation.", error.Message);
         Assert.True(injected);
         Assert.False(File.Exists(Path.Combine(outside, "probe.exe")));
-        Assert.Equal([42], File.ReadAllBytes(sentinel));
+        Assert.Equal([42], TestFiles.ReadAllBytes(sentinel));
         Assert.Equal(WindowsStableCustodyIssue.Changed, tree.Cleanup());
         Assert.True(Directory.Exists(tree.StagingPath));
     }

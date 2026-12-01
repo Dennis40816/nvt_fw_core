@@ -3,6 +3,7 @@
 using System.Security.Cryptography;
 using Nvt.Core.Files;
 using Xunit;
+using TestFiles = Nvt.Core.TestSupport.TestFiles;
 
 namespace Nvt.Core.Tests.Files;
 
@@ -75,7 +76,7 @@ public sealed class BoundedFileReaderPathTests
         string root = RootedPathGuard.ResolveExistingRoot(workspace.Root);
         BoundedReadResult first = await BoundedFileReader.ReadFileAsync(
             path, [root], int.MaxValue, mode, TestContext.Current.CancellationToken);
-        await File.WriteAllBytesAsync(path, [1, 2, 9, 4], TestContext.Current.CancellationToken);
+        await TestFiles.WriteAllBytesAsync(path, [1, 2, 9, 4], TestContext.Current.CancellationToken);
 
         BoundedReadResult second = await BoundedFileReader.ReadFileAsync(
             path, [root], int.MaxValue, mode, TestContext.Current.CancellationToken);
@@ -106,7 +107,7 @@ public sealed class BoundedFileReaderPathTests
         string allowed = RootedPathGuard.ResolveRoot(workspace.PathFor("allowed"));
         string outside = Directory.CreateDirectory(workspace.PathFor("outside")).FullName;
         string path = Path.Combine(outside, "input.bin");
-        await File.WriteAllBytesAsync(path, [1], TestContext.Current.CancellationToken);
+        await TestFiles.WriteAllBytesAsync(path, [1], TestContext.Current.CancellationToken);
 
         _ = await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
             BoundedFileReader.ReadFileAsync(path, [allowed], int.MaxValue,

@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.Json;
 using Nvt.Core.Startup;
 using Xunit;
+using TestFiles = Nvt.Core.TestSupport.TestFiles;
 
 namespace Nvt.Core.Tests.Startup;
 
@@ -225,7 +226,7 @@ public sealed class StartupTraceTests
         }));
 
         using JsonDocument document = JsonDocument.Parse(
-            await File.ReadAllBytesAsync(outputPath, TestContext.Current.CancellationToken));
+            await TestFiles.ReadAllBytesAsync(outputPath, TestContext.Current.CancellationToken));
         JsonElement root = document.RootElement;
         Assert.Equal(1, callbackCalls);
         Assert.Equal(["schemaVersion", "processId", "runtime", "osArchitecture", "processArchitecture",

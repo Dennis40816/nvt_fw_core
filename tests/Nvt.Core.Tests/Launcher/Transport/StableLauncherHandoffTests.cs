@@ -242,9 +242,9 @@ public sealed class StableLauncherHandoffTests
         ManagedImmutableBootstrapIdentity identity = Measure(executable);
         int pid = 0;
         var handoff = Create(root, workspace.GetPath("state.json"), identity, hasExited: process => { pid = process.Id; return false; });
-        File.Move(executable, executable + ".missing");
+        TestFiles.Move(executable, executable + ".missing");
         Assert.Equal(new(StableLauncherStartOutcome.HandoffFailed), await handoff.TryStartLauncherAsync(TestContext.Current.CancellationToken));
-        File.Move(executable + ".missing", executable);
+        TestFiles.Move(executable + ".missing", executable);
         using var environment = new ProtocolEnvironmentScope(("CORE_TEST_PROBE_MODE", "silent-wait"));
         try { Assert.Equal(new(StableLauncherStartOutcome.Started), await handoff.TryStartLauncherAsync(TestContext.Current.CancellationToken)); }
         finally { Terminate(pid); }
@@ -479,7 +479,7 @@ public sealed class StableLauncherHandoffTests
         ManagedImmutableBootstrapIdentity.Create(TransportFixture.Descriptor, TransportFixture.Descriptor.BootstrapExecutableFileName, length, new string('a', 64));
     private static ManagedImmutableBootstrapIdentity Measure(string executable)
     {
-        byte[] bytes = File.ReadAllBytes(executable);
+        byte[] bytes = TestFiles.ReadAllBytes(executable);
         return ManagedImmutableBootstrapIdentity.Create(TransportFixture.Descriptor, Path.GetFileName(executable), bytes.LongLength,
             Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant());
     }
