@@ -2765,16 +2765,6 @@
     },
     {
       "rule": "suppressions",
-      "syntaxHash": "bc367affce8c61f20132214d5a3e6f6387b65e648a8c29e55ad7454eb2b3860f",
-      "member": "MSBuild",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia",
-      "owner": "NVT CORE",
-      "symbol": "WarningsNotAsErrors:IDE0330",
-      "path": "src/Nvt.Core.Avalonia/Nvt.Core.Avalonia.csproj"
-    },
-    {
-      "rule": "suppressions",
       "syntaxHash": "c7c0ce178aea3d14f1838e12bab4b081985ba7bb3ad6443f4abd4c3c3fd0f1fa",
       "member": "MSBuild",
       "count": 1,
@@ -2831,16 +2821,6 @@
       "project": "Nvt.Core",
       "owner": "NVT CORE",
       "symbol": "WarningsNotAsErrors:CA2000",
-      "path": "src/Nvt.Core/Nvt.Core.csproj"
-    },
-    {
-      "rule": "suppressions",
-      "syntaxHash": "d4fffba3d5da0ccee8cc2d7cc3f104f0ee74be01570078c16d3dd117199ff61f",
-      "member": "MSBuild",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "WarningsNotAsErrors:CA5392",
       "path": "src/Nvt.Core/Nvt.Core.csproj"
     },
     {
@@ -3015,16 +2995,6 @@
     },
     {
       "rule": "suppressions",
-      "syntaxHash": "d4fffba3d5da0ccee8cc2d7cc3f104f0ee74be01570078c16d3dd117199ff61f",
-      "member": "MSBuild",
-      "count": 1,
-      "project": "Nvt.Core.LinkedProbe",
-      "owner": "NVT CORE",
-      "symbol": "WarningsNotAsErrors:CA5392",
-      "path": "tests/Nvt.Core.LinkedProbe/Nvt.Core.LinkedProbe.csproj"
-    },
-    {
-      "rule": "suppressions",
       "syntaxHash": "bb1ca5f022100d02ffa0107a5dda01b003a67f3a1e6d59ad9c3313f91cd2ed1d",
       "member": "MSBuild",
       "count": 1,
@@ -3035,32 +3005,12 @@
     },
     {
       "rule": "suppressions",
-      "syntaxHash": "c7c0ce178aea3d14f1838e12bab4b081985ba7bb3ad6443f4abd4c3c3fd0f1fa",
-      "member": "MSBuild",
-      "count": 1,
-      "project": "Nvt.Core.LinkedProbe",
-      "owner": "NVT CORE",
-      "symbol": "WarningsNotAsErrors:IDE1006",
-      "path": "tests/Nvt.Core.LinkedProbe/Nvt.Core.LinkedProbe.csproj"
-    },
-    {
-      "rule": "suppressions",
       "syntaxHash": "2c4f3956570bce7332a7ff7f06c63c2ecd8ff0eaf045063be96b34e851276a6d",
       "member": "MSBuild",
       "count": 1,
       "project": "Nvt.Core.LinkedProbe",
       "owner": "NVT CORE",
       "symbol": "WarningsNotAsErrors:RS0030",
-      "path": "tests/Nvt.Core.LinkedProbe/Nvt.Core.LinkedProbe.csproj"
-    },
-    {
-      "rule": "suppressions",
-      "syntaxHash": "730f5cf58209220c8bb07a0c13ba2ba6977761bc420cc4aca8f73a41274ed392",
-      "member": "MSBuild",
-      "count": 1,
-      "project": "Nvt.Core.LinkedProbe",
-      "owner": "NVT CORE",
-      "symbol": "WarningsNotAsErrors:VSTHRD103",
       "path": "tests/Nvt.Core.LinkedProbe/Nvt.Core.LinkedProbe.csproj"
     },
     {
@@ -3115,16 +3065,6 @@
     },
     {
       "rule": "suppressions",
-      "syntaxHash": "d4fffba3d5da0ccee8cc2d7cc3f104f0ee74be01570078c16d3dd117199ff61f",
-      "member": "MSBuild",
-      "count": 1,
-      "project": "Nvt.Core.TestProbe",
-      "owner": "NVT CORE",
-      "symbol": "WarningsNotAsErrors:CA5392",
-      "path": "tests/Nvt.Core.TestProbe/Nvt.Core.TestProbe.csproj"
-    },
-    {
-      "rule": "suppressions",
       "syntaxHash": "bb1ca5f022100d02ffa0107a5dda01b003a67f3a1e6d59ad9c3313f91cd2ed1d",
       "member": "MSBuild",
       "count": 1,
@@ -3175,32 +3115,12 @@
     },
     {
       "rule": "suppressions",
-      "syntaxHash": "11296c0397a890e23ef507ec0659e1184f2e4bd21bfa743070e05f95234b6dbe",
-      "member": "MSBuild",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "WarningsNotAsErrors:CA1307",
-      "path": "tests/Nvt.Core.Tests/Nvt.Core.Tests.csproj"
-    },
-    {
-      "rule": "suppressions",
       "syntaxHash": "bad626465c6a54682188a75adf07a18ca66f6624c5be8c66a41b3700de43aa1b",
       "member": "MSBuild",
       "count": 1,
       "project": "Nvt.Core.Tests",
       "owner": "NVT CORE",
       "symbol": "WarningsNotAsErrors:CA2000",
-      "path": "tests/Nvt.Core.Tests/Nvt.Core.Tests.csproj"
-    },
-    {
-      "rule": "suppressions",
-      "syntaxHash": "d4fffba3d5da0ccee8cc2d7cc3f104f0ee74be01570078c16d3dd117199ff61f",
-      "member": "MSBuild",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "WarningsNotAsErrors:CA5392",
       "path": "tests/Nvt.Core.Tests/Nvt.Core.Tests.csproj"
     },
     {
@@ -3221,16 +3141,6 @@
       "project": "Nvt.Core.Tests",
       "owner": "NVT CORE",
       "symbol": "WarningsNotAsErrors:IDE0060",
-      "path": "tests/Nvt.Core.Tests/Nvt.Core.Tests.csproj"
-    },
-    {
-      "rule": "suppressions",
-      "syntaxHash": "bc367affce8c61f20132214d5a3e6f6387b65e648a8c29e55ad7454eb2b3860f",
-      "member": "MSBuild",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "WarningsNotAsErrors:IDE0330",
       "path": "tests/Nvt.Core.Tests/Nvt.Core.Tests.csproj"
     },
     {
@@ -3705,46 +3615,6 @@
     },
     {
       "rule": "CA1307",
-      "syntaxHash": "4b2203392721b26f8d7e2e37c88fabb0028870676c4c3d0ec23915a3720e9074",
-      "member": "Nvt.Core.Tests.Files.Windows.WindowsStablePathCustodyEdgesTests.RenameLayoutBoundaries(int,int)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "CA1307",
-      "path": "tests/Nvt.Core.Tests/Files/Windows/WindowsStablePathCustodyEdgesTests.cs"
-    },
-    {
-      "rule": "CA1307",
-      "syntaxHash": "cab27f162ecb4c18e873df4d433855110330cd9190ac9a1c3f39049a7b61bb74",
-      "member": "Nvt.Core.Tests.Launcher.Verification.FixturePolicy.TryReadManifest(ReadOnlyMemory<byte>,ManagedAppVersion,IReadOnlyCollection<string>?,out PackageManifest?)",
-      "count": 2,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "CA1307",
-      "path": "tests/Nvt.Core.Tests/Launcher/Verification/PackageFixture.cs"
-    },
-    {
-      "rule": "CA1307",
-      "syntaxHash": "0ba98078de7d648d97b6bb1b3ae7872bd9c712cef1d85813ef502d3ae7021d6a",
-      "member": "Nvt.Core.Csv.CsvQuoting.Quote(string)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "CA1307",
-      "path": "src/Nvt.Core/Csv/CsvQuoting.cs"
-    },
-    {
-      "rule": "CA1307",
-      "syntaxHash": "40ed2a30379a97c8645cd3c77a2ecf0c8d6267b907a8db1d0a7d30fb84366c92",
-      "member": "Nvt.Core.Files.Windows.WindowsStablePathCustody.NormalizeRelativeFile(string)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "CA1307",
-      "path": "src/Nvt.Core/Files/Windows/WindowsStablePathCustody.cs"
-    },
-    {
-      "rule": "CA1307",
       "syntaxHash": "648b4c769c8ba76e5eccf90cbc8e738e508a5544abc428d04a0c9e3f276aee93",
       "member": "Nvt.Core.Launcher.Verification.ManagedPackageVerifier.VerifyChecksumDocument(byte[],byte[],IReadOnlyList<PackageFile>)",
       "count": 1,
@@ -3762,16 +3632,6 @@
       "owner": "NVT CORE",
       "symbol": "CA1307",
       "path": "src/Nvt.Core/RuntimeQuery/RuntimeQueryCommandLine.cs"
-    },
-    {
-      "rule": "CA1307",
-      "syntaxHash": "bbc7f1de4af12c67ea02c3cc0a677f2ecd92221b7e04fe321121d0146e7395a6",
-      "member": "Nvt.Core.RuntimeQuery.RuntimeQueryCommandRouter.ParseStartupArguments(IReadOnlyList<string>)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "CA1307",
-      "path": "src/Nvt.Core/RuntimeQuery/RuntimeQueryCommandRouter.Startup.cs"
     },
     {
       "rule": "CA2000",
@@ -4035,16 +3895,6 @@
     },
     {
       "rule": "CA2000",
-      "syntaxHash": "b14bc6184a26937a16280e035b430ea8565857b56d4daebfab6a7e60dfd958ef",
-      "member": "Nvt.Core.Tests.LogConsole.AdmissionRegressionTests.RejectionDoesNotPublishNotifyThrowDisposeOrConsumeIds()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "CA2000",
-      "path": "tests/Nvt.Core.Tests/LogConsole/AdmissionRegressionTests.cs"
-    },
-    {
-      "rule": "CA2000",
       "syntaxHash": "567ce64f97df97da474765225a101b494ed6fa81eb3fabe9251716d25d8b1fdf",
       "member": "Nvt.Core.Tests.LogConsole.AdmissionRegressionTests.WriterComparisonKeepsActiveContentInsidePendingBound()",
       "count": 1,
@@ -4157,16 +4007,6 @@
       "rule": "CA2000",
       "syntaxHash": "db33fb14e0a1a6af86b734d1d5eb027dd55153098a4d8ddbdbdbe37c4345906c",
       "member": "Nvt.Core.Tests.LogConsole.ConsoleLinkTests.CacheReusesLiveEntriesAndRejectsStaleSnapshots()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "CA2000",
-      "path": "tests/Nvt.Core.Tests/LogConsole/ConsoleLinkTests.cs"
-    },
-    {
-      "rule": "CA2000",
-      "syntaxHash": "0a540cf010289963709673363cf80baa65abaeb56f633e258ef06ceb163aba8c",
-      "member": "Nvt.Core.Tests.LogConsole.ConsoleLinkTests.MatchingQuotesPreserveFullPathAndLocationInBothScanners(string,string)",
       "count": 1,
       "project": "Nvt.Core.Tests",
       "owner": "NVT CORE",
@@ -4624,646 +4464,6 @@
       "path": "src/Nvt.Core/RuntimeQuery/RuntimeQueryIpcServer.cs"
     },
     {
-      "rule": "CA5392",
-      "syntaxHash": "e77ebf25d83d2e7d68600f1d023b6318d868364c16be498b78267c526c0bd83a",
-      "member": "Nvt.Core.LinkedProbe.Launcher.LauncherModes.GetHandleInformation(IntPtr,out uint)",
-      "count": 1,
-      "project": "Nvt.Core.LinkedProbe",
-      "owner": "NVT CORE",
-      "symbol": "CA5392",
-      "path": "tests/Nvt.Core.LinkedProbe/Launcher/LauncherModes.cs"
-    },
-    {
-      "rule": "CA5392",
-      "syntaxHash": "e77ebf25d83d2e7d68600f1d023b6318d868364c16be498b78267c526c0bd83a",
-      "member": "Nvt.Core.LinkedProbe.Launcher.LauncherRuntimeMode.GetHandleInformation(IntPtr,out uint)",
-      "count": 1,
-      "project": "Nvt.Core.LinkedProbe",
-      "owner": "NVT CORE",
-      "symbol": "CA5392",
-      "path": "tests/Nvt.Core.LinkedProbe/Launcher/LauncherRuntimeMode.cs"
-    },
-    {
-      "rule": "CA5392",
-      "syntaxHash": "efbe1459b93f538b596a2728e1e8745e4e62452650546335079d1933a2c11ffa",
-      "member": "Nvt.Core.TestProbe.LifetimeJob.AssignProcessToJobObject(SafeFileHandle,IntPtr)",
-      "count": 1,
-      "project": "Nvt.Core.TestProbe",
-      "owner": "NVT CORE",
-      "symbol": "CA5392",
-      "path": "tests/Nvt.Core.TestProbe/LifetimeJob.cs"
-    },
-    {
-      "rule": "CA5392",
-      "syntaxHash": "6674fb345098aac0f49b02847a04272bb71b79a792e57b8c6d9de69c8150e31a",
-      "member": "Nvt.Core.TestProbe.LifetimeJob.OpenJobObject(uint,bool,string)",
-      "count": 1,
-      "project": "Nvt.Core.TestProbe",
-      "owner": "NVT CORE",
-      "symbol": "CA5392",
-      "path": "tests/Nvt.Core.TestProbe/LifetimeJob.cs"
-    },
-    {
-      "rule": "CA5392",
-      "syntaxHash": "9c575ab8aa46ca1c89b530be9a8413ca34e467a639ac83005a0b7fcf7fec54dc",
-      "member": "Nvt.Core.TestProbe.LifetimeJob.SetHandleInformation(IntPtr,uint,uint)",
-      "count": 1,
-      "project": "Nvt.Core.TestProbe",
-      "owner": "NVT CORE",
-      "symbol": "CA5392",
-      "path": "tests/Nvt.Core.TestProbe/LifetimeJob.cs"
-    },
-    {
-      "rule": "CA5392",
-      "syntaxHash": "d0792b67e431dceea0a69fcca2633d6bb9b8d594304622a997a217c8f6278f52",
-      "member": "Nvt.Core.TestProbe.WindowsProcess.CloseHandle(IntPtr)",
-      "count": 1,
-      "project": "Nvt.Core.TestProbe",
-      "owner": "NVT CORE",
-      "symbol": "CA5392",
-      "path": "tests/Nvt.Core.TestProbe/WindowsProcess.cs"
-    },
-    {
-      "rule": "CA5392",
-      "syntaxHash": "f37df239911caebf0557eb55677a2d17fd25a7128d513a4807caff047505c21c",
-      "member": "Nvt.Core.TestProbe.WindowsProcess.CreateProcess(string,IntPtr,IntPtr,IntPtr,bool,uint,IntPtr,string?,ref StartupInfoEx,out ProcessInformation)",
-      "count": 1,
-      "project": "Nvt.Core.TestProbe",
-      "owner": "NVT CORE",
-      "symbol": "CA5392",
-      "path": "tests/Nvt.Core.TestProbe/WindowsProcess.cs"
-    },
-    {
-      "rule": "CA5392",
-      "syntaxHash": "b32990cfb920379ebf86e2df26f61d9a558477507366927c433873bb80e93ece",
-      "member": "Nvt.Core.TestProbe.WindowsProcess.DeleteProcThreadAttributeList(IntPtr)",
-      "count": 1,
-      "project": "Nvt.Core.TestProbe",
-      "owner": "NVT CORE",
-      "symbol": "CA5392",
-      "path": "tests/Nvt.Core.TestProbe/WindowsProcess.cs"
-    },
-    {
-      "rule": "CA5392",
-      "syntaxHash": "8b3ea73637058e729135c22d6a824d27601e5b587cdf936689a6b97f088cc40f",
-      "member": "Nvt.Core.TestProbe.WindowsProcess.DuplicateHandle(IntPtr,IntPtr,IntPtr,out SafeFileHandle,uint,bool,uint)",
-      "count": 1,
-      "project": "Nvt.Core.TestProbe",
-      "owner": "NVT CORE",
-      "symbol": "CA5392",
-      "path": "tests/Nvt.Core.TestProbe/WindowsProcess.cs"
-    },
-    {
-      "rule": "CA5392",
-      "syntaxHash": "b6f40ddf81de4e6c368ff7ed7c1c5f4cbb76ab07bc115d2dc18661125d65a929",
-      "member": "Nvt.Core.TestProbe.WindowsProcess.GetStdHandle(int)",
-      "count": 1,
-      "project": "Nvt.Core.TestProbe",
-      "owner": "NVT CORE",
-      "symbol": "CA5392",
-      "path": "tests/Nvt.Core.TestProbe/WindowsProcess.cs"
-    },
-    {
-      "rule": "CA5392",
-      "syntaxHash": "7fcece8dca212b03227807840f91cc4c93ac3deeb632bcb1efb05ae821acc871",
-      "member": "Nvt.Core.TestProbe.WindowsProcess.InitializeProcThreadAttributeList(IntPtr,uint,uint,ref nuint)",
-      "count": 1,
-      "project": "Nvt.Core.TestProbe",
-      "owner": "NVT CORE",
-      "symbol": "CA5392",
-      "path": "tests/Nvt.Core.TestProbe/WindowsProcess.cs"
-    },
-    {
-      "rule": "CA5392",
-      "syntaxHash": "560c28392baf8244cca7663c21d1a0cbde9def5a5b0f8510dd1c02a380178435",
-      "member": "Nvt.Core.TestProbe.WindowsProcess.ResumeThread(IntPtr)",
-      "count": 1,
-      "project": "Nvt.Core.TestProbe",
-      "owner": "NVT CORE",
-      "symbol": "CA5392",
-      "path": "tests/Nvt.Core.TestProbe/WindowsProcess.cs"
-    },
-    {
-      "rule": "CA5392",
-      "syntaxHash": "64ff806100fa8bb4bc4f54be0208180b8c473d87139961ec37927edfad45d5f9",
-      "member": "Nvt.Core.TestProbe.WindowsProcess.TerminateProcess(IntPtr,uint)",
-      "count": 1,
-      "project": "Nvt.Core.TestProbe",
-      "owner": "NVT CORE",
-      "symbol": "CA5392",
-      "path": "tests/Nvt.Core.TestProbe/WindowsProcess.cs"
-    },
-    {
-      "rule": "CA5392",
-      "syntaxHash": "b4cc97a76dc1664a6dd38b7aabb9519fe01136a33a9edc553e56a8225e5c82c4",
-      "member": "Nvt.Core.TestProbe.WindowsProcess.UpdateProcThreadAttribute(IntPtr,uint,nuint,IntPtr,nuint,IntPtr,IntPtr)",
-      "count": 1,
-      "project": "Nvt.Core.TestProbe",
-      "owner": "NVT CORE",
-      "symbol": "CA5392",
-      "path": "tests/Nvt.Core.TestProbe/WindowsProcess.cs"
-    },
-    {
-      "rule": "CA5392",
-      "syntaxHash": "4c5d71c65f16017ca48e05c434920a5f4fb329e513929c72f49e61d3a2f0d64f",
-      "member": "Nvt.Core.TestProbe.WindowsProcess.WaitForSingleObject(IntPtr,uint)",
-      "count": 1,
-      "project": "Nvt.Core.TestProbe",
-      "owner": "NVT CORE",
-      "symbol": "CA5392",
-      "path": "tests/Nvt.Core.TestProbe/WindowsProcess.cs"
-    },
-    {
-      "rule": "CA5392",
-      "syntaxHash": "608794f2f4504f228271c1a1fca632ed5211b0389c918f831fe4df144b294107",
-      "member": "Nvt.Core.Tests.Launcher.Transport.InheritedPipeApplicationReadySignalTests.DuplicateApplicationReadyHandle(IntPtr,IntPtr,IntPtr,out SafeFileHandle,uint,bool,uint)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "CA5392",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/InheritedPipeApplicationReadySignalTests.HandleContainment.cs"
-    },
-    {
-      "rule": "CA5392",
-      "syntaxHash": "e79fa1db209ec26bd51bd1f41fabb8ebcaf228df4c65d902874a1a4445a857c9",
-      "member": "Nvt.Core.Tests.Launcher.Transport.InheritedPipeApplicationReadySignalTests.GetApplicationReadyCurrentProcess()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "CA5392",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/InheritedPipeApplicationReadySignalTests.HandleContainment.cs"
-    },
-    {
-      "rule": "CA5392",
-      "syntaxHash": "5326cd48291066be6ca5462bef3cbe48e2273ba86532b5cd8ed03c4e9a87e948",
-      "member": "Nvt.Core.Tests.Launcher.Transport.InheritedPipeApplicationReadySignalTests.GetApplicationReadyHandleInformation(IntPtr,out uint)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "CA5392",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/InheritedPipeApplicationReadySignalTests.HandleContainment.cs"
-    },
-    {
-      "rule": "CA5392",
-      "syntaxHash": "765de66e970a5c0fd5c10a82850fe3babbabf75e1d107c3014bfb44a5b1265dc",
-      "member": "Nvt.Core.Tests.Launcher.Transport.WindowsPipeHandles.DuplicateHandle(IntPtr,IntPtr,IntPtr,out SafeFileHandle,uint,bool,uint)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "CA5392",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/WindowsPipeHandles.cs"
-    },
-    {
-      "rule": "CA5392",
-      "syntaxHash": "d6375b5e98bd654038076f75d8b36f46ba2e9555f0a3c6f975a5b3e59dd0be2b",
-      "member": "Nvt.Core.Tests.Launcher.Transport.WindowsPipeHandles.GetCurrentProcess()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "CA5392",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/WindowsPipeHandles.cs"
-    },
-    {
-      "rule": "CA5392",
-      "syntaxHash": "e77ebf25d83d2e7d68600f1d023b6318d868364c16be498b78267c526c0bd83a",
-      "member": "Nvt.Core.Tests.Launcher.Transport.WindowsPipeHandles.GetHandleInformation(IntPtr,out uint)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "CA5392",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/WindowsPipeHandles.cs"
-    },
-    {
-      "rule": "CA5392",
-      "syntaxHash": "42ea95572a7c50c8d0578ce9dd58b50e1e3e933b3e46c89d965c08f49523ae45",
-      "member": "Nvt.Core.Tests.Processes.ProcessLaunchGateBoundaryTests.GetHandleInformation(IntPtr,out uint)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "CA5392",
-      "path": "tests/Nvt.Core.Tests/Processes/ProcessLaunchGateBoundaryTests.cs"
-    },
-    {
-      "rule": "CA5392",
-      "syntaxHash": "d45a1cc5c6668ad88bdd65f80dab7799359038e68e94891823c789f265ecabc5",
-      "member": "Nvt.Core.Tests.TestProbe.ProbeJob.CreateJobObject(IntPtr,string)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "CA5392",
-      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeJob.cs"
-    },
-    {
-      "rule": "CA5392",
-      "syntaxHash": "8b6fbed7d84af86d9952df12d26fe7288bf9dc695a748e17b636c79c245a16d3",
-      "member": "Nvt.Core.Tests.TestProbe.ProbeJob.IsProcessInJob(IntPtr,SafeFileHandle,out bool)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "CA5392",
-      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeJob.cs"
-    },
-    {
-      "rule": "CA5392",
-      "syntaxHash": "faeb01e5bbbab47c4dc893703b7eedf15321af4b26f7c2b854abe94478fb78f9",
-      "member": "Nvt.Core.Tests.TestProbe.ProbeJob.TerminateJobObject(SafeFileHandle,uint)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "CA5392",
-      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeJob.cs"
-    },
-    {
-      "rule": "CA5392",
-      "syntaxHash": "40153665f17fdbf7e2a6a79e05e3cd6049435f5c1ce4bda16f2c4fad5c7ea65e",
-      "member": "Nvt.Core.Files.RegularFileGuard.UnixFStat(SafeFileHandle,out UnixFileStatus)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "CA5392",
-      "path": "src/Nvt.Core/Files/RegularFileGuard.cs"
-    },
-    {
-      "rule": "CA5392",
-      "syntaxHash": "02c9c896f3a2bf6141ed50cc336dd19ce3fcdb1e75fe244f272823fec647f965",
-      "member": "Nvt.Core.Files.RegularFileGuard.UnixLStat(string,out UnixFileStatus)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "CA5392",
-      "path": "src/Nvt.Core/Files/RegularFileGuard.cs"
-    },
-    {
-      "rule": "CA5392",
-      "syntaxHash": "ce3077f7739a0a51e35d577379b00ddcbe0bf5150173c276aa1084487650591a",
-      "member": "Nvt.Core.Files.RegularFileGuard.UnixStat(string,out UnixFileStatus)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "CA5392",
-      "path": "src/Nvt.Core/Files/RegularFileGuard.cs"
-    },
-    {
-      "rule": "CA5392",
-      "syntaxHash": "af381228f5b1c983affbb517da99f91f9fb1630b2f7eb0f3fe5da80483365839",
-      "member": "Nvt.Core.Files.RegularFileGuard.WindowsGetFileType(SafeFileHandle)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "CA5392",
-      "path": "src/Nvt.Core/Files/RegularFileGuard.cs"
-    },
-    {
-      "rule": "CA5392",
-      "syntaxHash": "7e8b60a60be07328204f64ab4390046793c30a9bfa1c0208176c0840f84f403a",
-      "member": "Nvt.Core.Files.Windows.WindowsStablePathCustody.NativeMethods.CreateFile(string,uint,uint,nint,uint,uint,nint)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "CA5392",
-      "path": "src/Nvt.Core/Files/Windows/WindowsStablePathCustody.Native.cs"
-    },
-    {
-      "rule": "CA5392",
-      "syntaxHash": "fcc96e98e2878bfe0b3fdceb8282f1fdb13d1e078bd9b078d2b3daac1524bb84",
-      "member": "Nvt.Core.Files.Windows.WindowsStablePathCustody.NativeMethods.DuplicateHandle(nint,SafeFileHandle,nint,out SafeFileHandle,uint,bool,uint)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "CA5392",
-      "path": "src/Nvt.Core/Files/Windows/WindowsStablePathCustody.Native.cs"
-    },
-    {
-      "rule": "CA5392",
-      "syntaxHash": "b8119cf16cb0d7fa7a65706ded3bac5a33f06dcbece34a70df59c3fc284c2c2d",
-      "member": "Nvt.Core.Files.Windows.WindowsStablePathCustody.NativeMethods.GetCurrentProcess()",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "CA5392",
-      "path": "src/Nvt.Core/Files/Windows/WindowsStablePathCustody.Native.cs"
-    },
-    {
-      "rule": "CA5392",
-      "syntaxHash": "79cf8258eca1489b6869d5203dc23c4de88d175bc40a11d235d9c5eb6246aec1",
-      "member": "Nvt.Core.Files.Windows.WindowsStablePathCustody.NativeMethods.GetFileIdentityByHandle(SafeFileHandle,int,out FileIdInfo,uint)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "CA5392",
-      "path": "src/Nvt.Core/Files/Windows/WindowsStablePathCustody.Native.cs"
-    },
-    {
-      "rule": "CA5392",
-      "syntaxHash": "e94dbc7317f39f08ee28a1f1f6c9ea08325beed638354e12e2ef04453d7aa64b",
-      "member": "Nvt.Core.Files.Windows.WindowsStablePathCustody.NativeMethods.GetFileInformationByHandleEx(SafeFileHandle,int,out FileAttributeTagInfo,uint)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "CA5392",
-      "path": "src/Nvt.Core/Files/Windows/WindowsStablePathCustody.Native.cs"
-    },
-    {
-      "rule": "CA5392",
-      "syntaxHash": "eb17d15c7749614af313a953a5ac69b16695c6a314a8459b38e7b951cfec90c9",
-      "member": "Nvt.Core.Files.Windows.WindowsStablePathCustody.NativeMethods.NtCreateFile(out SafeFileHandle,uint,in ObjectAttributes,out IoStatusBlock,nint,uint,uint,uint,uint,nint,uint)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "CA5392",
-      "path": "src/Nvt.Core/Files/Windows/WindowsStablePathCustody.Native.cs"
-    },
-    {
-      "rule": "CA5392",
-      "syntaxHash": "10e71fed87822260f428b3499ec4c149b316dff713de3a3d12a93c671687e2ed",
-      "member": "Nvt.Core.Files.Windows.WindowsStablePathCustody.NativeMethods.NtSetInformationFile(SafeFileHandle,out IoStatusBlock,nint,uint,int)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "CA5392",
-      "path": "src/Nvt.Core/Files/Windows/WindowsStablePathCustody.Native.cs"
-    },
-    {
-      "rule": "CA5392",
-      "syntaxHash": "221964ad88cef8673f1b938de6d2daefd9502f00f47d16c0faf7da0efddabe03",
-      "member": "Nvt.Core.Files.Windows.WindowsStablePathCustody.NativeMethods.SetFileInformationByHandle(SafeFileHandle,int,in FileDispositionInfo,uint)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "CA5392",
-      "path": "src/Nvt.Core/Files/Windows/WindowsStablePathCustody.Native.cs"
-    },
-    {
-      "rule": "CA5392",
-      "syntaxHash": "bc0a813f66f2f58862462bc0ca822e798ff18ed0a109288155ad9a5cbeb5d133",
-      "member": "Nvt.Core.Launcher.Transport.BootstrapAdmissionSignal.SetHandleInformation(IntPtr,uint,uint)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "CA5392",
-      "path": "src/Nvt.Core/Launcher/Transport/BootstrapStartupProtocol.cs"
-    },
-    {
-      "rule": "CA5392",
-      "syntaxHash": "bc0a813f66f2f58862462bc0ca822e798ff18ed0a109288155ad9a5cbeb5d133",
-      "member": "Nvt.Core.Launcher.Transport.BootstrapStartGate.SetHandleInformation(IntPtr,uint,uint)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "CA5392",
-      "path": "src/Nvt.Core/Launcher/Transport/BootstrapStartupProtocol.cs"
-    },
-    {
-      "rule": "CA5392",
-      "syntaxHash": "65b279cfb8b87f3764d3985721caf336227885a578da15230e780f867c9062e8",
-      "member": "Nvt.Core.Launcher.Transport.ManagedLifetimeNativePath.GetFinalPathNameByHandle(SafeFileHandle,char*,uint,uint)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "CA5392",
-      "path": "src/Nvt.Core/Launcher/Transport/ManagedLifetimeNativePath.cs"
-    },
-    {
-      "rule": "CA5392",
-      "syntaxHash": "7fab431879b1048e1f0ed2367e762d669eebf90d6c72813862a725bdd0f5cc05",
-      "member": "Nvt.Core.Launcher.Transport.ManagedProcessLifetimeLease.AssignProcessToJobObject(IntPtr,IntPtr)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "CA5392",
-      "path": "src/Nvt.Core/Launcher/Transport/ManagedProcessLifetimeLease.cs"
-    },
-    {
-      "rule": "CA5392",
-      "syntaxHash": "e8834c3ad5158dc669adc88832f32ca6f727deb367bc7764b0ce2502733c05c6",
-      "member": "Nvt.Core.Launcher.Transport.ManagedProcessLifetimeLease.CreateJobObject(IntPtr,string)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "CA5392",
-      "path": "src/Nvt.Core/Launcher/Transport/ManagedProcessLifetimeLease.cs"
-    },
-    {
-      "rule": "CA5392",
-      "syntaxHash": "6f223dab37802e3b2846fa2848f682fa02d2b427a78f8428b35e8a247e440181",
-      "member": "Nvt.Core.Launcher.Transport.ManagedProcessLifetimeLease.GetCurrentProcess()",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "CA5392",
-      "path": "src/Nvt.Core/Launcher/Transport/ManagedProcessLifetimeLease.cs"
-    },
-    {
-      "rule": "CA5392",
-      "syntaxHash": "00d16768265318277fba7e92dd853ce2bc13cd2a62772896da713133f6419713",
-      "member": "Nvt.Core.Launcher.Transport.ManagedProcessLifetimeLease.OpenJobObject(uint,bool,string)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "CA5392",
-      "path": "src/Nvt.Core/Launcher/Transport/ManagedProcessLifetimeLease.cs"
-    },
-    {
-      "rule": "CA5392",
-      "syntaxHash": "11fe42e310dc56d838bba2c0c3fdf91eebba88fd3ce9b1a8efe6157905f026c1",
-      "member": "Nvt.Core.Launcher.Transport.ManagedProcessLifetimeLease.QueryInformationJobObject(IntPtr,int,out JobBasicAccountingInformation,int,out int)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "CA5392",
-      "path": "src/Nvt.Core/Launcher/Transport/ManagedProcessLifetimeLease.cs"
-    },
-    {
-      "rule": "CA5392",
-      "syntaxHash": "bc0a813f66f2f58862462bc0ca822e798ff18ed0a109288155ad9a5cbeb5d133",
-      "member": "Nvt.Core.Launcher.Transport.ManagedProcessLifetimeLease.SetHandleInformation(IntPtr,uint,uint)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "CA5392",
-      "path": "src/Nvt.Core/Launcher/Transport/ManagedProcessLifetimeLease.cs"
-    },
-    {
-      "rule": "CA5392",
-      "syntaxHash": "0021e44ba577685e93b60f5be5541bb1efd3221b7d619b6802d4fb0e87c89bb0",
-      "member": "Nvt.Core.Launcher.Transport.ManagedProcessLifetimeLease.SetInformationJobObject(IntPtr,int,in JobExtendedLimitInformation,int)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "CA5392",
-      "path": "src/Nvt.Core/Launcher/Transport/ManagedProcessLifetimeLease.cs"
-    },
-    {
-      "rule": "CA5392",
-      "syntaxHash": "52e003c136b40a13f313037cfa23cf414ebaf8dd854e915ab3604c10acda08be",
-      "member": "Nvt.Core.Launcher.Transport.ManagedProcessLifetimeLease.TerminateJobObject(IntPtr,uint)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "CA5392",
-      "path": "src/Nvt.Core/Launcher/Transport/ManagedProcessLifetimeLease.cs"
-    },
-    {
-      "rule": "CA5392",
-      "syntaxHash": "0ce5be04cc5d5b041258570fb2db8014f601b3a5ffe422acb68492e006c4a96f",
-      "member": "Nvt.Core.Processes.WindowsContainedProcessStarter.CloseHandle(IntPtr)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "CA5392",
-      "path": "src/Nvt.Core/Processes/WindowsContainedProcessStarter.cs"
-    },
-    {
-      "rule": "CA5392",
-      "syntaxHash": "eea0c72bdc042e1e5f24877db1d022b21f2f310ba8a7657762f04ee42530a3cf",
-      "member": "Nvt.Core.Processes.WindowsContainedProcessStarter.CreateProcess(string,IntPtr,IntPtr,IntPtr,bool,uint,IntPtr,string?,ref StartupInfoEx,out ProcessInformation)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "CA5392",
-      "path": "src/Nvt.Core/Processes/WindowsContainedProcessStarter.cs"
-    },
-    {
-      "rule": "CA5392",
-      "syntaxHash": "36d95b94c85cf689100171259a4cdc6df41e001ca117295dd90e17a458153392",
-      "member": "Nvt.Core.Processes.WindowsContainedProcessStarter.DeleteProcThreadAttributeList(IntPtr)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "CA5392",
-      "path": "src/Nvt.Core/Processes/WindowsContainedProcessStarter.cs"
-    },
-    {
-      "rule": "CA5392",
-      "syntaxHash": "5f629e391eac9403790188bdcc8538379f4e2aea7bf38774fae16d7667074555",
-      "member": "Nvt.Core.Processes.WindowsContainedProcessStarter.DuplicateHandle(IntPtr,IntPtr,IntPtr,out SafeFileHandle,uint,bool,uint)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "CA5392",
-      "path": "src/Nvt.Core/Processes/WindowsContainedProcessStarter.cs"
-    },
-    {
-      "rule": "CA5392",
-      "syntaxHash": "2125b988bc42c60ed382fa247a3286f0c2f3625135044a5518a9a5281d185b1c",
-      "member": "Nvt.Core.Processes.WindowsContainedProcessStarter.GetCurrentProcess()",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "CA5392",
-      "path": "src/Nvt.Core/Processes/WindowsContainedProcessStarter.cs"
-    },
-    {
-      "rule": "CA5392",
-      "syntaxHash": "3240b684eb84e60ea10233cc2644478d3032fe61c9ae5ea53eeb21d300793fe9",
-      "member": "Nvt.Core.Processes.WindowsContainedProcessStarter.InitializeProcThreadAttributeList(IntPtr,uint,uint,ref nuint)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "CA5392",
-      "path": "src/Nvt.Core/Processes/WindowsContainedProcessStarter.cs"
-    },
-    {
-      "rule": "CA5392",
-      "syntaxHash": "28a24b09dd8c7e919424bfa5415dee1b252d24258d3bf46e8ec499599a25d807",
-      "member": "Nvt.Core.Processes.WindowsContainedProcessStarter.ResumeThread(IntPtr)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "CA5392",
-      "path": "src/Nvt.Core/Processes/WindowsContainedProcessStarter.cs"
-    },
-    {
-      "rule": "CA5392",
-      "syntaxHash": "bc0a813f66f2f58862462bc0ca822e798ff18ed0a109288155ad9a5cbeb5d133",
-      "member": "Nvt.Core.Processes.WindowsContainedProcessStarter.SetHandleInformation(IntPtr,uint,uint)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "CA5392",
-      "path": "src/Nvt.Core/Processes/WindowsContainedProcessStarter.cs"
-    },
-    {
-      "rule": "CA5392",
-      "syntaxHash": "908cda70e810dc8c379f775faa5c32121ad1ff829cd83c8ab13f27a24697349b",
-      "member": "Nvt.Core.Processes.WindowsContainedProcessStarter.TerminateProcess(IntPtr,uint)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "CA5392",
-      "path": "src/Nvt.Core/Processes/WindowsContainedProcessStarter.cs"
-    },
-    {
-      "rule": "CA5392",
-      "syntaxHash": "f0674039dd86e0d609baee922d663a5f23f34e944e517a41132be52b7876b126",
-      "member": "Nvt.Core.Processes.WindowsContainedProcessStarter.UpdateProcThreadAttribute(IntPtr,uint,nuint,IntPtr,nuint,IntPtr,IntPtr)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "CA5392",
-      "path": "src/Nvt.Core/Processes/WindowsContainedProcessStarter.cs"
-    },
-    {
-      "rule": "CA5392",
-      "syntaxHash": "7b1294d28c991bbc42774445acf1e5a381969a45e8a78b50066bef6fa6d8dd24",
-      "member": "Nvt.Core.Processes.WindowsContainedProcessStarter.WaitForSingleObject(IntPtr,uint)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "CA5392",
-      "path": "src/Nvt.Core/Processes/WindowsContainedProcessStarter.cs"
-    },
-    {
-      "rule": "CA5392",
-      "syntaxHash": "746943255b8affc86dba2405c0313e3a5a2e098b3020e1ceb78e2369901b525d",
-      "member": "Nvt.Core.Processes.WindowsSynchronousReadCancellation.CancelSynchronousIo(SafeFileHandle)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "CA5392",
-      "path": "src/Nvt.Core/Processes/WindowsSynchronousReadCancellation.cs"
-    },
-    {
-      "rule": "CA5392",
-      "syntaxHash": "95f6e6a70874e39f880a5c9ffd1d08768e8965af54cf41dedaf3386c6c7453d8",
-      "member": "Nvt.Core.Processes.WindowsSynchronousReadCancellation.GetCurrentThreadId()",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "CA5392",
-      "path": "src/Nvt.Core/Processes/WindowsSynchronousReadCancellation.cs"
-    },
-    {
-      "rule": "CA5392",
-      "syntaxHash": "6401d00eea875c7b63abd9f33d6d0f8909361c68ab95418b3a38ea140674275c",
-      "member": "Nvt.Core.Processes.WindowsSynchronousReadCancellation.OpenThread(uint,int,uint)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "CA5392",
-      "path": "src/Nvt.Core/Processes/WindowsSynchronousReadCancellation.cs"
-    },
-    {
-      "rule": "CA5392",
-      "syntaxHash": "8cae0d343d8bcab2afa0a2ab52e9b053eb6cc8088655a7e6e80d3e26651258d4",
-      "member": "Nvt.Core.RuntimeQuery.RuntimeQueryIpcClient.AllowSetForegroundWindow(uint)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "CA5392",
-      "path": "src/Nvt.Core/RuntimeQuery/RuntimeQueryIpcClient.cs"
-    },
-    {
-      "rule": "CA5392",
-      "syntaxHash": "ada17b7c3e8b81dde67e823de91a4e94c82f75b7c7a8ffd5690139450cc65cec",
-      "member": "Nvt.Core.RuntimeQuery.RuntimeQueryIpcClient.GetNamedPipeServerProcessId(SafePipeHandle,out uint)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "CA5392",
-      "path": "src/Nvt.Core/RuntimeQuery/RuntimeQueryIpcClient.cs"
-    },
-    {
       "rule": "EnableGenerateDocumentationFile",
       "syntaxHash": "8b7387f9dc9ede978c4d2aadcdfb0d7ac497fca46a729d49a7ce66d6b6834e57",
       "member": "MSBuild",
@@ -5575,16 +4775,6 @@
     },
     {
       "rule": "FORMAT:IDE0005",
-      "syntaxHash": "259f2f0eeec34c6c7a575b98dd7a42d478f78e0ad1a0a14ac646497bda84d7c9",
-      "member": "<global>",
-      "count": 3,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE0005",
-      "path": "tests/Nvt.Core.Tests/LogConsole/ConsoleLinkTests.cs"
-    },
-    {
-      "rule": "FORMAT:IDE0005",
       "syntaxHash": "2c68f33f82b983e67f901a1f7e82f39f7484901b24c9ae0308b1bf3af493ba96",
       "member": "<global>",
       "count": 3,
@@ -5682,16 +4872,6 @@
       "owner": "NVT CORE",
       "symbol": "IDE0005",
       "path": "tests/Nvt.Core.Tests/Launcher/Coordination/LauncherBootstrapCoordinatorTests.Stores.cs"
-    },
-    {
-      "rule": "FORMAT:IDE0005",
-      "syntaxHash": "8fc22ba55ebe7944145313cce1d28a187df8ea1e72f15ad7a249ef4030bd380e",
-      "member": "<global>",
-      "count": 3,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE0005",
-      "path": "tests/Nvt.Core.Tests/Launcher/Repository/RepositoryInventoryReadTests.cs"
     },
     {
       "rule": "FORMAT:IDE0005",
@@ -7395,26 +6575,6 @@
     },
     {
       "rule": "IDE0330",
-      "syntaxHash": "2ef4ffb844d9ed23beb1ca75f95279e3c70cf3e053df4e0c5a529d16a98eea84",
-      "member": "Nvt.Core.Avalonia.RuntimeQuery.RuntimeQueryHost.fields:_sync",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia",
-      "owner": "NVT CORE",
-      "symbol": "IDE0330",
-      "path": "src/Nvt.Core.Avalonia/RuntimeQuery/RuntimeQueryHost.cs"
-    },
-    {
-      "rule": "IDE0330",
-      "syntaxHash": "2ef4ffb844d9ed23beb1ca75f95279e3c70cf3e053df4e0c5a529d16a98eea84",
-      "member": "Nvt.Core.Tests.Launcher.Transport.LauncherBootstrapRuntimeTests.TraceLog.fields:_sync",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE0330",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/LauncherBootstrapRuntimeTests.cs"
-    },
-    {
-      "rule": "IDE0330",
       "syntaxHash": "4f667dad9d642834dfc41ed083dd219d3ec1dc7fed518c924c4a33050a957749",
       "member": "Nvt.Core.Launcher.Transport.ImmutableBootstrapProcessLaunch.fields:_cleanupSync",
       "count": 1,
@@ -7455,16 +6615,6 @@
     },
     {
       "rule": "IDE0330",
-      "syntaxHash": "9b2ba7c636c35a3af163392495443e979fd209add10393472468ae2363ae6954",
-      "member": "Nvt.Core.Persistence.LatestSnapshotPersistenceCoordinator`1.fields:_gate",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "IDE0330",
-      "path": "src/Nvt.Core/Persistence/LatestSnapshotPersistenceCoordinator.cs"
-    },
-    {
-      "rule": "IDE0330",
       "syntaxHash": "a0462d3750dedb72121df8f289cf2c53f3e32e5e45bb300137c669da72f189d5",
       "member": "Nvt.Core.Processes.ProcessLaunchGate.fields:StartLock",
       "count": 1,
@@ -7472,16 +6622,6 @@
       "owner": "NVT CORE",
       "symbol": "IDE0330",
       "path": "src/Nvt.Core/Processes/ProcessLaunchGate.cs"
-    },
-    {
-      "rule": "IDE0330",
-      "syntaxHash": "9b2ba7c636c35a3af163392495443e979fd209add10393472468ae2363ae6954",
-      "member": "Nvt.Core.Processes.SystemExternalProcessRunner.Invocation.fields:_gate",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "IDE0330",
-      "path": "src/Nvt.Core/Processes/SystemExternalProcessRunner.Invocation.cs"
     },
     {
       "rule": "IDE0330",
@@ -7494,206 +6634,6 @@
       "path": "src/Nvt.Core/Progress/BackgroundJobService.cs"
     },
     {
-      "rule": "IDE0330",
-      "syntaxHash": "2ef4ffb844d9ed23beb1ca75f95279e3c70cf3e053df4e0c5a529d16a98eea84",
-      "member": "Nvt.Core.Progress.LoadingScopeCoordinator.fields:_sync",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "IDE0330",
-      "path": "src/Nvt.Core/Progress/LoadingScopeCoordinator.cs"
-    },
-    {
-      "rule": "IDE0330",
-      "syntaxHash": "9b2ba7c636c35a3af163392495443e979fd209add10393472468ae2363ae6954",
-      "member": "Nvt.Core.Progress.ThrottledProgress`1.fields:_gate",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "IDE0330",
-      "path": "src/Nvt.Core/Progress/ThrottledProgress.cs"
-    },
-    {
-      "rule": "IDE0330",
-      "syntaxHash": "2ef4ffb844d9ed23beb1ca75f95279e3c70cf3e053df4e0c5a529d16a98eea84",
-      "member": "Nvt.Core.RuntimeQuery.RuntimeQueryIpcServer.fields:_sync",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "IDE0330",
-      "path": "src/Nvt.Core/RuntimeQuery/RuntimeQueryIpcServer.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "edc5156c3635d5541dbf7ff44b4c66b391ad6a3bac3d97839ef0e003b3c6778b",
-      "member": "Nvt.Core.Avalonia.Tests.Dialogs.ConfirmDialogTests.fields:ButtonStylesUri",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Dialogs/ConfirmDialogTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "26c7a4fc498a0bfb52cbea89ef7069ad35af4976591124b7f369d151d3230582",
-      "member": "Nvt.Core.Avalonia.Tests.Dividers.DividerStylesRenderer.fields:VisibleStates",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Dividers/DividerStylesRenderer.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "ffd41a980ab2f699173df6b1d4bcfdecd2fbf68fdb91d7dca6ce3b1ed384803a",
-      "member": "Nvt.Core.Avalonia.Tests.Focus.ToolTipStylesTests.fields:ExpectedSelectors",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Focus/ToolTipStylesTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "76af897e128a66be57e0e7a6e158909ceb51c0d324d1f49487e8dac3c2731563",
-      "member": "Nvt.Core.Avalonia.Tests.Focus.ToolTipStylesTests.fields:RadiusKeys",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Focus/ToolTipStylesTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "7a326790de741eefe1685e0c83e7b95adf9560f9327f2720aee43207accd0c35",
-      "member": "Nvt.Core.Avalonia.Tests.Icons.IconSessionFixture.fields:session",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Icons/IconSessionFixture.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "5b415aadc43227f9319b6d04ede06fb680f2c9f0651f189eacc31dfb8cee7d79",
-      "member": "Nvt.Core.Avalonia.Tests.Icons.IconTests.fields:ConsumerKeys",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Icons/IconTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "ad20dd0cba1a153450322da00dd7339136261cf443993f39b37caa73b33e1175",
-      "member": "Nvt.Core.Avalonia.Tests.Icons.IconTests.fields:fixture",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Icons/IconTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "4dc8a93dba38603c5fa24020e0ed73af6abd023392deb903d2bc1c7257c0a131",
-      "member": "Nvt.Core.Avalonia.Tests.Icons.IconTests.fields:IconSelectors",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Icons/IconTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "7a49496d6b34532e8f0999709094e87b8131956f8a086b55b2bddf09d1c094e5",
-      "member": "Nvt.Core.Avalonia.Tests.Icons.IconTests.fields:ResourcesUri",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Icons/IconTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "27f3d1b2769f25aa82afff890e5127c039a60de02936a1946df303a163b60da8",
-      "member": "Nvt.Core.Avalonia.Tests.Icons.IconTests.fields:StylesUri",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Icons/IconTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "a3983f032ac53ea91bf5a1f6ba47bd8f7a0117597f59f1f192754a541f3fca75",
-      "member": "Nvt.Core.Avalonia.Tests.Panels.CollapsiblePanelTests.fields:HostStates",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Panels/CollapsiblePanelTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "3749d09c43a89483bec56c5906bdbe9a8ac4b733c384b6656303c35af7e26986",
-      "member": "Nvt.Core.Avalonia.Tests.ReportList.ReportPagedListViewModelTests.fields:AddNotifications",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Avalonia.Tests/ReportList/ReportPagedListViewModelTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "ead22ec40a9ffc4f4242d0beb257cfcd216a6783c02ff80772adc5e53151ac39",
-      "member": "Nvt.Core.Avalonia.Tests.ReportList.ReportPagedListViewModelTests.fields:CountNotification",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Avalonia.Tests/ReportList/ReportPagedListViewModelTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "5171f944f7fc8facc63d17cc971c3eceea10b1d25d70b4380f48ee7148f09c21",
-      "member": "Nvt.Core.Avalonia.Tests.ReportList.ReportPagedListViewModelTests.fields:ModelNotifications",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Avalonia.Tests/ReportList/ReportPagedListViewModelTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "f44d2dba4a7f543e3ad6cce7e24cef2b7069f59db117795035ddd781edde485d",
-      "member": "Nvt.Core.Avalonia.Tests.ReportList.ReportPagerCoreThemeGeometryTests.fields:LongLabels",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Avalonia.Tests/ReportList/ReportPagerCoreThemeGeometryTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "0a33b22b5d117ac2998897f2e9ef11024cb629b3e15b342e41cbdfa52e4f3f4f",
-      "member": "Nvt.Core.Avalonia.Tests.ReportList.ReportPagerCoreThemeGeometryTests.fields:SharedFamily",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Avalonia.Tests/ReportList/ReportPagerCoreThemeGeometryTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "91f5b31ace29307229608754ead35ff562395211f3c18f7817dabde28621fcdd",
-      "member": "Nvt.Core.Avalonia.Tests.ReportList.ReportWindowedListViewModelTests.fields:PageNotifications",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Avalonia.Tests/ReportList/ReportWindowedListViewModelTests.cs"
-    },
-    {
       "rule": "IDE1006",
       "syntaxHash": "43804d43be2b862255f59608844ee2fc25995e9ce5a0558f0e79eda0c0c70731",
       "member": "Nvt.Core.Avalonia.Tests.Shell.PageHostTests.fields:MaterializationOrder",
@@ -7702,136 +6642,6 @@
       "owner": "NVT CORE",
       "symbol": "IDE1006",
       "path": "tests/Nvt.Core.Avalonia.Tests/Shell/PageHostTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "81717c4900362721e89f04cb67228ca1a184f9c522d9a61d4884361ee3042275",
-      "member": "Nvt.Core.Avalonia.Tests.Theme.ControlTuningTests.fields:ToggleRoles",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Theme/ControlTuningTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "9b1b2ed2097bc2afc142e12dd8bec232b531a73cc1776412da178b6279c760e3",
-      "member": "Nvt.Core.Avalonia.Tests.Theme.PaletteContrastTests.fields:AccentSurfaces",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Theme/PaletteContrastTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "7389e9ef3c87a6cdeefd421a3f88d9b20f336f90abe1cd750a4b60640eaaba2f",
-      "member": "Nvt.Core.Avalonia.Tests.Theme.PaletteContrastTests.fields:AccentText",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Theme/PaletteContrastTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "f4edb21f62b5b42d973ffd0a7eba58b6a0a1e4160ebae78af8fde0fc518ef77b",
-      "member": "Nvt.Core.Avalonia.Tests.Theme.PaletteContrastTests.fields:BodyText",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Theme/PaletteContrastTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "d27e5bb7b6f90839107a8402d8adaa6ab637dc68c4640af2115c6b5e66d11f10",
-      "member": "Nvt.Core.Avalonia.Tests.Theme.PaletteContrastTests.fields:FocusRings",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Theme/PaletteContrastTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "f0a1fce25240b542f7feb39ccf9df2dc387ab6ae7521ed1f553a8c2e060e67ed",
-      "member": "Nvt.Core.Avalonia.Tests.Theme.PaletteContrastTests.fields:NeutralSurfaces",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Theme/PaletteContrastTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "92925945b3930eddc80645dc1c7ee8a98c95402ef11a77d370a5c4560c07ab79",
-      "member": "Nvt.Core.Avalonia.Tests.Theme.PaletteContrastTests.fields:SemanticText",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Theme/PaletteContrastTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "3f9d514979761666b02e5709d1d0003e3aa1553c8649b26a070617f5832fa58f",
-      "member": "Nvt.Core.Avalonia.Tests.Theme.ScrollStylesTests.fields:ContentHeights",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Theme/ScrollStylesTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "fcb4a12e96ac2daf2fd1446115364268c83438f2c4d28d5c7087c5fd716f058e",
-      "member": "Nvt.Core.Avalonia.Tests.Theme.ScrollStylesTests.fields:ScrollResourceKeys",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Theme/ScrollStylesTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "3f2623d79b40b261af84c0a4ec45453c2a16c4fc9f3d668ea0517804f1615631",
-      "member": "Nvt.Core.Avalonia.Tests.Theme.ScrollStylesTests.fields:ViewportBoundSelectors",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Theme/ScrollStylesTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "c492a1f43bad592417a7915561ad837e6f24ef07d769d3af3e34c440711da78d",
-      "member": "Nvt.Core.Avalonia.Tests.Theme.UiResourceResolverTests.fields:DarkColor",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Theme/UiResourceResolverTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "576a4289d75e456dbeb9d128fc09a99f73f7b026604ecd1612a33caa9a2c269f",
-      "member": "Nvt.Core.Avalonia.Tests.Theme.UiResourceResolverTests.fields:LightColor",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Theme/UiResourceResolverTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "b6cb458da3519449d5722c609128beed3fb6ffca621fbce260cb193f900d6ed5",
-      "member": "Nvt.Core.Avalonia.Focus.ToolTipTextWrapping.fields:RegistrationLock",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "src/Nvt.Core.Avalonia/Focus/ToolTipTextWrapping.cs"
     },
     {
       "rule": "IDE1006",
@@ -7852,26 +6662,6 @@
       "owner": "NVT CORE",
       "symbol": "IDE1006",
       "path": "src/Nvt.Core.Avalonia/Threading/UiThread.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "540f8e0aae38907e05e96182f380f5c0f2a911f07a9b0b82f14677be2cdc557b",
-      "member": "Nvt.Core.LinkedProbe.Launcher.LauncherModes.fields:StartBytes",
-      "count": 1,
-      "project": "Nvt.Core.LinkedProbe",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.LinkedProbe/Launcher/LauncherModes.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "2d9d605f66349955cfc56aafa3586fc1d452e03feaa6b61d96dd8298295a4e2f",
-      "member": "Nvt.Core.LinkedProbe.ProbeInputs.fields:Names",
-      "count": 1,
-      "project": "Nvt.Core.LinkedProbe",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.LinkedProbe/ProbeInputs.cs"
     },
     {
       "rule": "IDE1006",
@@ -8035,26 +6825,6 @@
     },
     {
       "rule": "IDE1006",
-      "syntaxHash": "3f85772e396fca360093cbbf2e648dfb664fd8352fd28b3c06ec08b4ed966a5c",
-      "member": "Nvt.Core.Tests.Files.Windows.WindowsStablePathCustodyEdgesTests.fields:InstalledLimits",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/Files/Windows/WindowsStablePathCustodyEdgesTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "5a35560f887d0b3e0ba554aee094fcd6f9378f41f42629580a6e4c1d25a3be30",
-      "member": "Nvt.Core.Tests.Files.Windows.WindowsStablePathCustodyTests.fields:InstalledLimits",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/Files/Windows/WindowsStablePathCustodyTests.cs"
-    },
-    {
-      "rule": "IDE1006",
       "syntaxHash": "520f414827c62d6a78d44eceb930b5916f717db2e551cfdf1532c4feee015676",
       "member": "Nvt.Core.Tests.Files.Windows.WindowsStableRelativeWriteTreeLifecycleTests.fields:Payload",
       "count": 1,
@@ -8115,46 +6885,6 @@
     },
     {
       "rule": "IDE1006",
-      "syntaxHash": "6977583470e7b58b26308981b8942f007672dcb71890aefce11caa57c312f9fe",
-      "member": "Nvt.Core.Tests.Launcher.Activation.LauncherBootstrapContractTests.fields:App100",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/Launcher/Activation/LauncherBootstrapContractTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "7a22531344d834450509af47aa4a8c137935d7324e44034613d628c4b5b90905",
-      "member": "Nvt.Core.Tests.Launcher.Activation.LauncherBootstrapContractTests.fields:App101",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/Launcher/Activation/LauncherBootstrapContractTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "f03184c10be8dff4aa41f1e6deebbb945b5f56b28ec2b5e3e4b9b7d4c59c2d6f",
-      "member": "Nvt.Core.Tests.Launcher.Activation.VersionActivationPolicyTests.fields:CandidateVersions",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/Launcher/Activation/VersionActivationPolicyTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "c835b1eacabc566d81f9a84304f0e8121c4be8ccbc5bfd61fed569a2609aecd1",
-      "member": "Nvt.Core.Tests.Launcher.Activation.VersionActivationPolicyTests.fields:DeleteVersions",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/Launcher/Activation/VersionActivationPolicyTests.cs"
-    },
-    {
-      "rule": "IDE1006",
       "syntaxHash": "d108d08fe4ac22f1ed37bbcd6f4a6b11c18e4584067629464953150052580026",
       "member": "Nvt.Core.Tests.Launcher.Coordination.CoordinationBoundaryTests.fields:Admission",
       "count": 1,
@@ -8192,116 +6922,6 @@
       "owner": "NVT CORE",
       "symbol": "IDE1006",
       "path": "tests/Nvt.Core.Tests/Launcher/Coordination/CoordinationBoundaryTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "71d9efb796bb2346bf05b3a26dadf07f1a205fb7c54ec81047d33f98ebd28d7f",
-      "member": "Nvt.Core.Tests.Launcher.Coordination.CoordinationCrashMatrixTests.fields:ApplicationRestartTrace",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/Launcher/Coordination/CoordinationCrashMatrixTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "780ad8d5f6b846bbd7e86eaad0e8ca664493634073ec8a29a22b06b921270e45",
-      "member": "Nvt.Core.Tests.Launcher.Coordination.CoordinationCrashMatrixTests.fields:Candidate",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/Launcher/Coordination/CoordinationCrashMatrixTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "957a2bed826097da8fbbcf44136016cb2eeebe2a732dc508514fc30a9f15f2bb",
-      "member": "Nvt.Core.Tests.Launcher.Coordination.CoordinationCrashMatrixTests.fields:CandidateAdmission",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/Launcher/Coordination/CoordinationCrashMatrixTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "7974b4c2b6dd437cc0553276dc8675f146d4f0b931356dd5eb6cd6500a360aa9",
-      "member": "Nvt.Core.Tests.Launcher.Coordination.CoordinationCrashMatrixTests.fields:CandidateLauncher",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/Launcher/Coordination/CoordinationCrashMatrixTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "1f6376dbcddf9cdecf63c918e5f2a194cb0f6c64d87c55429f19a26ebbb572a1",
-      "member": "Nvt.Core.Tests.Launcher.Coordination.CoordinationCrashMatrixTests.fields:Current",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/Launcher/Coordination/CoordinationCrashMatrixTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "6bd960fbbf3710a1ad0e6ee74d0d52fcdb22ebc693520c90ff86c6c4ea59e363",
-      "member": "Nvt.Core.Tests.Launcher.Coordination.CoordinationCrashMatrixTests.fields:CurrentAdmission",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/Launcher/Coordination/CoordinationCrashMatrixTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "fe0f57c568e6c91036acc03e9de8fccb3ceaea6185320b9a7ff171447cbb2cf7",
-      "member": "Nvt.Core.Tests.Launcher.Coordination.CoordinationCrashMatrixTests.fields:CurrentLauncher",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/Launcher/Coordination/CoordinationCrashMatrixTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "a6c3f4fe6a9de3e587a2c6d30950f491d3882137830158c0af9379df88eb8a7f",
-      "member": "Nvt.Core.Tests.Launcher.Coordination.CoordinationCrashMatrixTests.fields:Launchers",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/Launcher/Coordination/CoordinationCrashMatrixTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "ad7e4b0c1f6f44665ae5c04d440d060eb352c144ee1b0f110542219522d2e927",
-      "member": "Nvt.Core.Tests.Launcher.Coordination.CoordinationCrashMatrixTests.fields:Lifetimes",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/Launcher/Coordination/CoordinationCrashMatrixTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "41463af8ac5019bf919b6192dce529ed6a9bac377dd3afeaac401e18c3f3ccee",
-      "member": "Nvt.Core.Tests.Launcher.Coordination.CoordinationCrashMatrixTests.fields:Plans",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/Launcher/Coordination/CoordinationCrashMatrixTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "ced0e242cbc66baeb294e5ddba32d613e55e4247ee4293fb8468e50857db9738",
-      "member": "Nvt.Core.Tests.Launcher.Coordination.CoordinationStateCodec.fields:Options",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/Launcher/Coordination/CoordinationStateCodec.cs"
     },
     {
       "rule": "IDE1006",
@@ -8355,26 +6975,6 @@
     },
     {
       "rule": "IDE1006",
-      "syntaxHash": "27ee73827f7a84f576e4ac6a07b604c28ad76356b4c6a562a893f944ec6ce623",
-      "member": "Nvt.Core.Tests.Launcher.Coordination.ManagedVersionSeedBootstrapperTests.fields:SeedWriterLeaseTimeout",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/Launcher/Coordination/ManagedVersionSeedBootstrapperTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "88882c3fcfc756472a48af8db47f88b31d957d8198813f54cc3d82a749a0d8fd",
-      "member": "Nvt.Core.Tests.Launcher.Persistence.StatePublicationTests.fields:NativeMoveFailures",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/Launcher/Persistence/StatePublicationTests.cs"
-    },
-    {
-      "rule": "IDE1006",
       "syntaxHash": "c84b4db65171ca15576bcbe28f932ffc35b9e32d983f01cc2e6ed3cd02faf0ce",
       "member": "Nvt.Core.Tests.Launcher.Persistence.StatePublicationTests.fields:Prior",
       "count": 1,
@@ -8382,56 +6982,6 @@
       "owner": "NVT CORE",
       "symbol": "IDE1006",
       "path": "tests/Nvt.Core.Tests/Launcher/Persistence/StatePublicationTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "d4dde1b9f34b57168b461bf66941897d608c0f32a095defc032be7962d725a15",
-      "member": "Nvt.Core.Tests.Launcher.Persistence.StatePublicationTests.fields:Replacement",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/Launcher/Persistence/StatePublicationTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "5c37242a7e5321866ddbd24f0b23c1011ce7b85242471f83fe3027d416ae1548",
-      "member": "Nvt.Core.Tests.Launcher.Repository.RepositoryFixture.fields:workspace",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/Launcher/Repository/RepositoryFixture.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "5c37242a7e5321866ddbd24f0b23c1011ce7b85242471f83fe3027d416ae1548",
-      "member": "Nvt.Core.Tests.Launcher.Repository.SelfTestFixture.fields:workspace",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/Launcher/Repository/LauncherInstallationSelfTestTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "2b94f93c9f9aece4dde410b1f263b1f4b3e86415ba1843b88d558968e9a8151e",
-      "member": "Nvt.Core.Tests.Launcher.Transport.ImmutableBootstrapProcessLaunchTests.fields:AdmissionBudget",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/ImmutableBootstrapProcessLaunchTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "baf6fe50ac645967eab6a3cef555f3e00e82e5659fb4036d7e9e9c43f907ff38",
-      "member": "Nvt.Core.Tests.Launcher.Transport.ImmutableBootstrapProcessLaunchTests.fields:CompletionBudget",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/ImmutableBootstrapProcessLaunchTests.cs"
     },
     {
       "rule": "IDE1006",
@@ -8455,38 +7005,8 @@
     },
     {
       "rule": "IDE1006",
-      "syntaxHash": "8869c9e33be082ebe9b4d79ee8b893403835d2c2c9a07ed6d7f55aecfe2ec23f",
-      "member": "Nvt.Core.Tests.Launcher.Transport.LauncherBootstrapRuntimeTests.fields:ExpectedTrace",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/LauncherBootstrapRuntimeTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "2b94f93c9f9aece4dde410b1f263b1f4b3e86415ba1843b88d558968e9a8151e",
-      "member": "Nvt.Core.Tests.Launcher.Transport.LinkedBootstrapTests.fields:AdmissionBudget",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/LinkedBootstrapTests.cs"
-    },
-    {
-      "rule": "IDE1006",
       "syntaxHash": "1c94bff5cdeab376c34bac3927ef9f96387458a1fcb9ba8c1b7b48e5232ccaa3",
       "member": "Nvt.Core.Tests.Launcher.Transport.LinkedBootstrapTests.fields:ClosedHandles",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/LinkedBootstrapTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "baf6fe50ac645967eab6a3cef555f3e00e82e5659fb4036d7e9e9c43f907ff38",
-      "member": "Nvt.Core.Tests.Launcher.Transport.LinkedBootstrapTests.fields:CompletionBudget",
       "count": 1,
       "project": "Nvt.Core.Tests",
       "owner": "NVT CORE",
@@ -8545,56 +7065,6 @@
     },
     {
       "rule": "IDE1006",
-      "syntaxHash": "69e489149d039dd3d8533040265369e6c61a65ddcb09bd15a0af59493c27047c",
-      "member": "Nvt.Core.Tests.Launcher.Verification.ObservedPackageStream.fields:input",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/Launcher/Verification/PackageStreamAndPlanTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "43e9c38fe4ac5205dcd07f8241938ed0c7b1d97d2cbe7e07cf5551c8c0f24f72",
-      "member": "Nvt.Core.Tests.Launcher.Verification.ObservedPackageStream.fields:probed",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/Launcher/Verification/PackageStreamAndPlanTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "98000a73f294a07515034d4aaa877d23f48d1b60b1d0ee0825c6966d2d1b173c",
-      "member": "Nvt.Core.Tests.Launcher.Verification.ObservedPackageStream.fields:zipReading",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/Launcher/Verification/PackageStreamAndPlanTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "48d08360648e55d9bdd3599b50f08c115dd4225d16703039b1634d23c34d36d8",
-      "member": "Nvt.Core.Tests.Launcher.Windows.StableManagedExecutableLaunchLeaseTests.fields:Limits",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/Launcher/Windows/StableManagedExecutableLaunchLeaseTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "5c946fc141728847d5a85fdb026d95a06a6ea2f3b3398bfdf6c8d0b019dd271e",
-      "member": "Nvt.Core.Tests.LinkedProbe.LinkedProbeTests.fields:DefaultNames",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/LinkedProbe/LinkedProbeTests.cs"
-    },
-    {
-      "rule": "IDE1006",
       "syntaxHash": "8190f3ede26bbb5e21f6e3524f48c822a90ac7a3f683e6f04158ba262748364a",
       "member": "Nvt.Core.Tests.LinkedProbe.LinkedProbeWorkspace.fields:Bound",
       "count": 1,
@@ -8602,166 +7072,6 @@
       "owner": "NVT CORE",
       "symbol": "IDE1006",
       "path": "tests/Nvt.Core.Tests/LinkedProbe/LinkedProbeWorkspace.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "75bb6e730e7a12dfb1c00fadc4d56ea48efdc7e2c51bee692458fcd4c143fe0b",
-      "member": "Nvt.Core.Tests.LogConsole.CallbackBarrierTests.fields:PublishedMessages",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/LogConsole/CallbackBarrierTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "bb4bcf5bb3beee82d522dd6715ec0b6a24b601eed2c7182dcd21027c61d34577",
-      "member": "Nvt.Core.Tests.LogConsole.ConsoleBehaviorTests.fields:PostPauseOrder",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/LogConsole/ConsoleBehaviorTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "c6b26e701908146a8609e10dd846eec58307e8aaa4f7293535c9fd51e8ac5cc1",
-      "member": "Nvt.Core.Tests.LogConsole.ConsoleBehaviorTests.fields:ResumedPostPauseOrder",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/LogConsole/ConsoleBehaviorTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "0907e9d46aeffaea12e07f2eefa1e5796524b3ce43607eaf4d095538e5fa9caf",
-      "member": "Nvt.Core.Tests.LogConsole.ConsoleBehaviorTests.fields:SurvivingPausedOrder",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/LogConsole/ConsoleBehaviorTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "073f64dd3613d0c0f088b409fd1fd06854985891a806fd93d29e5b19f6f3b9bf",
-      "member": "Nvt.Core.Tests.LogConsole.ConsoleBehaviorTests.fields:SurvivingPostPauseOrder",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/LogConsole/ConsoleBehaviorTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "bdf51ea527b4434f90b3783fe0552d093130f7234060d3fbc48c0588a138140c",
-      "member": "Nvt.Core.Tests.LogConsole.ConsoleProjectionTests.fields:OrderABC",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/LogConsole/ConsoleProjectionTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "b73be9fee180eeb358831b22624204eb4880ab9196d1255fe7560097f3aa0147",
-      "member": "Nvt.Core.Tests.LogConsole.ConsoleProjectionTests.fields:OrderBAC",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/LogConsole/ConsoleProjectionTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "0dd22a03214f3aac0fb3e5fc67e15d55d9ab2a840361f8b9943a469f3d8219fd",
-      "member": "Nvt.Core.Tests.LogConsole.LogStoreTests.fields:Writers",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/LogConsole/LogStoreTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "07df4b393d33dad3c5f9110bb99aa4935797d058e10cc1fbabccca0923f4f61e",
-      "member": "Nvt.Core.Tests.LogConsole.SourceRegistryTests.fields:ChangedIds",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/LogConsole/SourceRegistryTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "86f0e315f6af53175711a0a1486ed42de44655c6e92b833ea6bf2a468c51bd52",
-      "member": "Nvt.Core.Tests.LogConsole.SourceRegistryTests.fields:DeclaredIds",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/LogConsole/SourceRegistryTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "3f108803bd7c3131c31729104779b6b3a677e61a25895c7df0342ed1f0a684a3",
-      "member": "Nvt.Core.Tests.LogConsole.SourceRegistryTests.fields:DeclaredNames",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/LogConsole/SourceRegistryTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "8183cf9a5ab4931f3448d05aa4b1ccc37df4fbba80095262d7a4354e126d01ee",
-      "member": "Nvt.Core.Tests.LogConsole.SourceRegistryTests.fields:UnknownIds",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/LogConsole/SourceRegistryTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "b3327dd298869e8cc15497276be8e54e8614ba59a1c572c60c482a1340668bff",
-      "member": "Nvt.Core.Tests.LogConsole.SourceRegistryTests.fields:UnknownNames",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/LogConsole/SourceRegistryTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "676040ca62fdcca4851b4393016f0f61ecfe52157671eb24e2e943c21c5c55c4",
-      "member": "Nvt.Core.Tests.LogConsole.StructuredLinkAdmissionTests.fields:SortedStarts",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/LogConsole/StructuredLinkAdmissionTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "eacec012d4049fcdec29d069c36f169e660b933a329ba7ba3ed8d0b0453ab4df",
-      "member": "Nvt.Core.Tests.LogConsole.WriterFailureTests.fields:CleanupMessages",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/LogConsole/WriterFailureTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "317e153cd748cedadc349764b97365ce9d40d12f7a80dcfb29199608efa85a0a",
-      "member": "Nvt.Core.Tests.LogConsole.WriterFailureTests.fields:RecoveredMessages",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/LogConsole/WriterFailureTests.cs"
     },
     {
       "rule": "IDE1006",
@@ -8775,96 +7085,6 @@
     },
     {
       "rule": "IDE1006",
-      "syntaxHash": "59f4030f9ce7efec360b80a02666fdad704dbfd681d1a8afcd6f79fc67e77335",
-      "member": "Nvt.Core.Tests.MessageCenter.ExportWorkflowTests.fields:GateTimeout",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/MessageCenter/ExportWorkflowTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "d954f7591d66ccaa92ec07af4b538ea62814dc14a7ce0254c9bc40c469bac9b4",
-      "member": "Nvt.Core.Tests.MessageCenter.RefreshCoordinatorTests.fields:WaitLimit",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/MessageCenter/RefreshCoordinatorTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "3720e9fafdd8c62cffb81fe7ec2e00d83984e2a9cafde2d58e45bf9c80c9d835",
-      "member": "Nvt.Core.Tests.Processes.ExternalProcessContractTests.fields:CleanupNames",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/Processes/ExternalProcessContractTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "b4387a90c72d0edab85e7dfc0127370c80841ab23c5c1bbec0ce848ab3bf17bb",
-      "member": "Nvt.Core.Tests.Processes.ExternalProcessContractTests.fields:CleanupValues",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/Processes/ExternalProcessContractTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "5b36fda17a04c26c430c181546801968cbf5ed126826ad1ee1da3d45c608acf3",
-      "member": "Nvt.Core.Tests.Processes.ExternalProcessContractTests.fields:OriginalArguments",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/Processes/ExternalProcessContractTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "738268560d313d712849b9eb9d6070a115ccf8d22f11185f121d8b9c2c747b94",
-      "member": "Nvt.Core.Tests.Processes.ProcessLaunchGateBoundaryTests.fields:QuotedArguments",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/Processes/ProcessLaunchGateBoundaryTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "332a164979fa62d06ef5ea986735eb75d88f6335eb323beb795008d1578baa47",
-      "member": "Nvt.Core.Tests.Processes.SystemExternalProcessRunnerBoundaryTests.fields:LaunchArguments",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/Processes/SystemExternalProcessRunnerBoundaryTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "44bfc0ad9ac80bcebeee1f3a5c4ae50687cc55cc9dbee437e9a9441fcee7caf1",
-      "member": "Nvt.Core.Tests.Processes.SystemExternalProcessRunnerBoundaryTests.fields:PhaseNames",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/Processes/SystemExternalProcessRunnerBoundaryTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "7d47518735d6049f6129b3d74f1cc95c0186900dab9dc69049a3495375fd0d44",
-      "member": "Nvt.Core.Tests.Processes.SystemExternalProcessRunnerLifetimeBoundaryTests.fields:ExitArguments",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/Processes/SystemExternalProcessRunnerLifetimeBoundaryTests.cs"
-    },
-    {
-      "rule": "IDE1006",
       "syntaxHash": "c42dc99c1eaf5dae2b3bf720cd474839c6dfe14c05a8e1491057cf7ce690eb32",
       "member": "Nvt.Core.Tests.Processes.SystemExternalProcessRunnerLifetimeBoundaryTests.fields:Fast",
       "count": 1,
@@ -8875,38 +7095,8 @@
     },
     {
       "rule": "IDE1006",
-      "syntaxHash": "cd5ce36ec1ecff165e1a710def5c2c7338823cfbb7808cb27e4a49be9d15ba1b",
-      "member": "Nvt.Core.Tests.Processes.SystemExternalProcessRunnerLifetimeBoundaryTests.fields:Watchdog",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/Processes/SystemExternalProcessRunnerLifetimeBoundaryTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "7d47518735d6049f6129b3d74f1cc95c0186900dab9dc69049a3495375fd0d44",
-      "member": "Nvt.Core.Tests.Processes.SystemExternalProcessRunnerLifetimeTests.fields:ExitArguments",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/Processes/SystemExternalProcessRunnerLifetimeTests.cs"
-    },
-    {
-      "rule": "IDE1006",
       "syntaxHash": "c42dc99c1eaf5dae2b3bf720cd474839c6dfe14c05a8e1491057cf7ce690eb32",
       "member": "Nvt.Core.Tests.Processes.SystemExternalProcessRunnerLifetimeTests.fields:Fast",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/Processes/SystemExternalProcessRunnerLifetimeTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "e18e35922ba958e77db9e3e3553f0ed79c3382df45ae7e30f29d6bedbafc9351",
-      "member": "Nvt.Core.Tests.Processes.SystemExternalProcessRunnerLifetimeTests.fields:QuietArguments",
       "count": 1,
       "project": "Nvt.Core.Tests",
       "owner": "NVT CORE",
@@ -8935,86 +7125,6 @@
     },
     {
       "rule": "IDE1006",
-      "syntaxHash": "b5b700c3cfa38547003977811947ffcbd9255035dbef0c61777f97f18a67017a",
-      "member": "Nvt.Core.Tests.Progress.LoadingScopeCoordinatorTests.fields:HiddenThenShown",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/Progress/LoadingScopeCoordinatorTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "c2c42872bf2c061a2ed1d373426ec95530268ccfecbc9106d337c6d2f1e1e039",
-      "member": "Nvt.Core.Tests.Progress.LoadingScopeCoordinatorTests.fields:Minimum",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/Progress/LoadingScopeCoordinatorTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "1f7ee3b73bd2e1acc9a1cdd04ce87aadec703d5c388b6b0a5c09275c17c27d98",
-      "member": "Nvt.Core.Tests.Progress.LoadingScopeCoordinatorTests.fields:RunOrder",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/Progress/LoadingScopeCoordinatorTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "b9562cac979fd733b17f7c5026bc438fc05aafb650836eec1e7523901d52e248",
-      "member": "Nvt.Core.Tests.Progress.LoadingScopeCoordinatorTests.fields:ShownOnly",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/Progress/LoadingScopeCoordinatorTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "711511c2e3e7f7a17ecaafb8d284d4d0bdd81ac718f91d9422693202651cf32f",
-      "member": "Nvt.Core.Tests.Progress.LoadingScopeCoordinatorTests.fields:ShownThenHidden",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/Progress/LoadingScopeCoordinatorTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "4a625ff18c04b138fab4edd207a3632d37510ee131098a85f2a6788f3374ff3b",
-      "member": "Nvt.Core.Tests.Progress.LoadingScopeCoordinatorTests.fields:ShownTwice",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/Progress/LoadingScopeCoordinatorTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "63c6b17a1135400e2b37ff8766662a80943445cca1f03a2dcaf9006e2ef7ad84",
-      "member": "Nvt.Core.Tests.Progress.LoadingScopeCoordinatorTests.fields:ShownTwiceThenHidden",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/Progress/LoadingScopeCoordinatorTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "34222db5276e06139dd88cc6d2b52ec41a1ec4a1f91dc7ff3c118808d8b27371",
-      "member": "Nvt.Core.Tests.Progress.LoadingScopeCoordinatorTests.fields:ShownTwiceThenHiddenTwice",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/Progress/LoadingScopeCoordinatorTests.cs"
-    },
-    {
-      "rule": "IDE1006",
       "syntaxHash": "84d97fff8a6a3b13c9a662c8e4e9de1251d2505e3ac78c4ceee3cbfda2beed29",
       "member": "Nvt.Core.Tests.Progress.LoadingScopeCoordinatorTests.fields:WaitLimit",
       "count": 1,
@@ -9025,16 +7135,6 @@
     },
     {
       "rule": "IDE1006",
-      "syntaxHash": "e2faaa9501ce3821cf760c2b65ef2fa5477e9988e9607a04e330cd343913c7cf",
-      "member": "Nvt.Core.Tests.Progress.ThrottledProgressTests.fields:MinimumInterval",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/Progress/ThrottledProgressTests.cs"
-    },
-    {
-      "rule": "IDE1006",
       "syntaxHash": "23329821020205f38698206bd61efb2d7f15c955b386c4faee6a0f30a65a0c7c",
       "member": "Nvt.Core.Tests.Progress.ThrottledProgressTests.fields:TestTimeout",
       "count": 1,
@@ -9042,196 +7142,6 @@
       "owner": "NVT CORE",
       "symbol": "IDE1006",
       "path": "tests/Nvt.Core.Tests/Progress/ThrottledProgressTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "be8888a01ad2e3f4bad594e7c8d57942c7b4eae69fd602a1e9b9763d1416e588",
-      "member": "Nvt.Core.Tests.ReportList.FactoryReadOnlyListTests.fields:RepeatedFirstIndices",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/ReportList/FactoryReadOnlyListTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "9fd0205fe5ab340c783bf4f05b4780e8b214990572adb2aace953990ad7bf014",
-      "member": "Nvt.Core.Tests.ReportList.FactoryReadOnlyListTests.fields:RepeatedFirstThenSecondIndices",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/ReportList/FactoryReadOnlyListTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "c338d238711ca7ac71039ae39d8c8d4636a145684c84ff2034d96e0a2ca16cf6",
-      "member": "Nvt.Core.Tests.ReportList.FactoryReadOnlyListTests.fields:SequentialIndices",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/ReportList/FactoryReadOnlyListTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "d9c0581bfef225c46f89960b0c37b572a620b62e6a113e44daa7cbd870c4b049",
-      "member": "Nvt.Core.Tests.ReportList.IndexedReadOnlyListTests.fields:LastIndexOnly",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/ReportList/IndexedReadOnlyListTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "df5a534b94e435e9928f31f735423c05beff1e01d363239cbdf29d0bc1e823dd",
-      "member": "Nvt.Core.Tests.ReportList.IndexedReadOnlyListTests.fields:LastThenFirstIndices",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/ReportList/IndexedReadOnlyListTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "9407f78a2cf76ac58e5e7dbfd4b93b02098c6a4fb07a24ff95581f03b098fefe",
-      "member": "Nvt.Core.Tests.ReportList.ResettableObservableCollectionTests.fields:CountNotification",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/ReportList/ResettableObservableCollectionTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "0d75293dfd781c65438662f3104b2a5d0c14e4d36dbf059dcbbfd45cd84ba530",
-      "member": "Nvt.Core.Tests.ReportList.ResettableObservableCollectionTests.fields:FirstItem",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/ReportList/ResettableObservableCollectionTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "82a84ace40feb3d32dbb665600baf93ad59ee5bddeb67937db6b5c759100e155",
-      "member": "Nvt.Core.Tests.ReportList.ResettableObservableCollectionTests.fields:ReplacementNotifications",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/ReportList/ResettableObservableCollectionTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "9181c14054a3093f95e3f610fce5fea51b712fcf97fa5b7526639fb0a6711d7e",
-      "member": "Nvt.Core.Tests.ReportList.ResettableObservableCollectionTests.fields:SecondItem",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/ReportList/ResettableObservableCollectionTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "9b409f11b6c4dde9a132dbae28201a9f9e662faf862c6926c796affe2d15e3cb",
-      "member": "Nvt.Core.Tests.ReportList.ResettableObservableCollectionTests.fields:TwoItems",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/ReportList/ResettableObservableCollectionTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "6d8a5456e53ec8fdd17d9a56ed9eb9bd8d28732f5e40ad2668f90dec50ac32d3",
-      "member": "Nvt.Core.Tests.RuntimeQuery.RuntimeQueryCommandRouterTests.fields:RegisteredNames",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/RuntimeQuery/RuntimeQueryCommandRouterTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "7fd3cef5dbd52f0185f3f11636787d6154c5329ba9063ed6f7827805a119ac58",
-      "member": "Nvt.Core.Tests.TestProbe.ProbeLifetimeTests.fields:PortableWaitingModes",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeLifetimeTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "ac9750aec0bac93d401c6277970e9dd86f52190803d1c61e3b8c71256e652974",
-      "member": "Nvt.Core.Tests.TestProbe.ProbeLifetimeTests.fields:WindowsWaitingModes",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeLifetimeTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "84d97fff8a6a3b13c9a662c8e4e9de1251d2505e3ac78c4ceee3cbfda2beed29",
-      "member": "Nvt.Core.Tests.Threading.UiEventRunnerTests.fields:WaitLimit",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/Threading/UiEventRunnerTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "4bdc12d4d900012706ac8466218e0b8a38bf67cf7558ff5e0e7409a654cff65f",
-      "member": "Nvt.Core.Tests.Threading.UiEventRunnerTests.RecordingContext.fields:callbacks",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/Threading/UiEventRunnerTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "1172208c3803fe6d7fe244a314cbb9e556f2f905d633c4274a254c0e4b97c18f",
-      "member": "Nvt.Core.Tests.Threading.UiEventRunnerTests.RecordingContext.fields:postCount",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/Threading/UiEventRunnerTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "e3c50fc9f3f5bde42bbc3b8ec20965cfea715889a173bc1d7c526f1d40eaaaeb",
-      "member": "Nvt.Core.Tests.Threading.UiEventRunnerTests.RecordingContext.fields:posted",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/Threading/UiEventRunnerTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "86fe63cc58ea9197e3ae069c97c52f1da2558e0849bb7b320128b5f597320be4",
-      "member": "Nvt.Core.Tests.Time.DelegateTimeProviderTests.StatefulTimeProvider.fields:state",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/Time/DelegateTimeProviderTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "b736ad5ed385348006a2e4ba84562789ea64561cfaec14c6d5aa82a821d79fe3",
-      "member": "Nvt.Core.Files.RootedPathGuard.fields:PathComparison",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "src/Nvt.Core/Files/RootedPathGuard.cs"
     },
     {
       "rule": "IDE1006",
@@ -9565,16 +7475,6 @@
     },
     {
       "rule": "IDE1006",
-      "syntaxHash": "4f37e991a1cfde09cc139a0748053c31162a6980dc907f55bb636bcd5075762b",
-      "member": "Nvt.Core.Processes.WindowsContainedProcessStarter.fields:QuotingCharacters",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "src/Nvt.Core/Processes/WindowsContainedProcessStarter.cs"
-    },
-    {
-      "rule": "IDE1006",
       "syntaxHash": "75a3105f868d402093327f30f108f9e58db81032444301dc37f4dca6a7d233d0",
       "member": "Nvt.Core.Processes.WindowsContainedProcessStarter.ProcessInformation.fields:threadId",
       "count": 1,
@@ -9755,16 +7655,6 @@
     },
     {
       "rule": "IDE1006",
-      "syntaxHash": "6c10457fd3a6aaae1d62f9b71b2b70eeef093b708b123c458d3567813917556a",
-      "member": "Nvt.Core.Progress.BackgroundJobService`2.fields:active",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "src/Nvt.Core/Progress/BackgroundJobService.cs"
-    },
-    {
-      "rule": "IDE1006",
       "syntaxHash": "328c44c570991f9ebb517fb0c5b223572925e5f814f18ee36fcc02dfdf0583af",
       "member": "Nvt.Core.Progress.BackgroundJobService`2.fields:gate",
       "count": 1,
@@ -9782,26 +7672,6 @@
       "owner": "NVT CORE",
       "symbol": "IDE1006",
       "path": "src/Nvt.Core/Progress/BackgroundJobService.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "681e0882f8b53a891e1efdaded5894339cf430696499bc5adeff7ad4cf47b968",
-      "member": "Nvt.Core.Progress.BackgroundJobService`2.fields:snapshot",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "src/Nvt.Core/Progress/BackgroundJobService.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "e2af064a2bd804797e2e4d628885eb1c0d2a0b4cae1d06a03d5ac0a6e120b13f",
-      "member": "Nvt.Core.Progress.ProgressUpdate.fields:fraction",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "src/Nvt.Core/Progress/ProgressUpdate.cs"
     },
     {
       "rule": "IDE1006",
@@ -10355,16 +8225,6 @@
     },
     {
       "rule": "RS0030",
-      "syntaxHash": "cb2aa1bbdb8c6c446e3f294aef39055cbfbb1c38534589ea9371d4a6270e3726",
-      "member": "Nvt.Core.Avalonia.Tests.RuntimeQuery.RuntimeQueryGenericCommandsTests.RacingCaptureContent.Render(DrawingContext)",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.IO.File.WriteAllText(System.String,System.String)",
-      "path": "tests/Nvt.Core.Avalonia.Tests/RuntimeQuery/RuntimeQueryGenericCommandsTests.Screenshot.cs"
-    },
-    {
-      "rule": "RS0030",
       "syntaxHash": "072a97039dfa5817300dddb4140f4eb1608279960b0986c784794d820a2a6574",
       "member": "Nvt.Core.Avalonia.Tests.RuntimeQuery.RuntimeQueryGenericCommandsTests.ScreenshotCaptureObservesCancellationAfterStarting()",
       "count": 1,
@@ -10392,26 +8252,6 @@
       "owner": "NVT CORE",
       "symbol": "M:System.IO.File.WriteAllBytes(System.String,System.ReadOnlySpan{System.Byte})",
       "path": "tests/Nvt.Core.Avalonia.Tests/RuntimeQuery/RuntimeQueryGenericCommandsTests.Cancellation.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "d498a60faeb32ab9868bc536268ed1f885721fc3671fcc8ff76265979cbbb509",
-      "member": "Nvt.Core.Avalonia.Tests.RuntimeQuery.RuntimeQueryGenericCommandsTests.ScreenshotDoesNotReplaceExistingFile(bool)",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.IO.File.ReadAllBytes(System.String)",
-      "path": "tests/Nvt.Core.Avalonia.Tests/RuntimeQuery/RuntimeQueryGenericCommandsTests.Screenshot.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "0cec13c93b3b22d3b4c0c249adba09abcee3468742473aabfbcfd04527de59ac",
-      "member": "Nvt.Core.Avalonia.Tests.RuntimeQuery.RuntimeQueryGenericCommandsTests.ScreenshotDoesNotReplaceExistingFile(bool)",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.IO.File.WriteAllBytes(System.String,System.Byte[])",
-      "path": "tests/Nvt.Core.Avalonia.Tests/RuntimeQuery/RuntimeQueryGenericCommandsTests.Screenshot.cs"
     },
     {
       "rule": "RS0030",
@@ -11345,26 +9185,6 @@
     },
     {
       "rule": "RS0030",
-      "syntaxHash": "aba127daa68c8ccc1b67ae25bebe632fd4927a7d7c6cc23c159ca4ecc562be46",
-      "member": "Nvt.Core.Tests.Files.BoundedFileReaderPathTests.ReadFileAsyncDetectsSameSizeMutation(FileCaptureMode)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.IO.File.WriteAllBytesAsync(System.String,System.Byte[],System.Threading.CancellationToken)",
-      "path": "tests/Nvt.Core.Tests/Files/BoundedFileReaderPathTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "538e4fda6c07778c3f23b7eb6234399aee0367dd6cbd02dac00eb31e2bcf89f9",
-      "member": "Nvt.Core.Tests.Files.BoundedFileReaderPathTests.ReadFileAsyncRejectsPathOutsideAllowedRoot(FileCaptureMode)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.IO.File.WriteAllBytesAsync(System.String,System.Byte[],System.Threading.CancellationToken)",
-      "path": "tests/Nvt.Core.Tests/Files/BoundedFileReaderPathTests.cs"
-    },
-    {
-      "rule": "RS0030",
       "syntaxHash": "edf28b5f5bfdefc753bba90dffd268599badba40a7bd3676be9ddc73b51af2c6",
       "member": "Nvt.Core.Tests.Files.BoundedFileReaderStorageBoundaryTests.ReadAndHashAsyncEnforcesCaptureStorageBoundary(int)",
       "count": 1,
@@ -11755,16 +9575,6 @@
     },
     {
       "rule": "RS0030",
-      "syntaxHash": "e34cc740e5d2deefb0692e59a5a7c9e8b2fe6ae19be5c78ff57a9a66f3174d96",
-      "member": "Nvt.Core.Tests.Files.Windows.WindowsStableRelativeWriteTreeEdgesTests.NestedJunctionRaceNeverWritesOutsideAndPreservesForeignResidue()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.IO.File.ReadAllBytes(System.String)",
-      "path": "tests/Nvt.Core.Tests/Files/Windows/WindowsStableRelativeWriteTreeEdgesTests.cs"
-    },
-    {
-      "rule": "RS0030",
       "syntaxHash": "c2fe88b3c16cdc817cf6086f468c5ce4b4cd4b7a04c71ac68a550eba3f41f293",
       "member": "Nvt.Core.Tests.Files.Windows.WindowsStableRelativeWriteTreeEdgesTests.PromotionNeverReplacesLateDestination()",
       "count": 1,
@@ -11811,16 +9621,6 @@
       "project": "Nvt.Core.Tests",
       "owner": "NVT CORE",
       "symbol": "M:System.IO.File.ReadAllText(System.String)",
-      "path": "tests/Nvt.Core.Tests/Files/Windows/WindowsStableRelativeWriteTreeLifecycleTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "4fc49e28651451108e3a7bc624bdedc50781128297837e4512b8fd82ec7f9572",
-      "member": "Nvt.Core.Tests.Files.Windows.WindowsStableRelativeWriteTreeLifecycleTests.LifecycleFixture.CreateForeignStagingReplacement()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.IO.File.WriteAllText(System.String,System.String)",
       "path": "tests/Nvt.Core.Tests/Files/Windows/WindowsStableRelativeWriteTreeLifecycleTests.cs"
     },
     {
@@ -12185,56 +9985,6 @@
     },
     {
       "rule": "RS0030",
-      "syntaxHash": "a70c32b826230fd0ff194443cf23c3bdb12091565722698ee7a512914cdf2443",
-      "member": "Nvt.Core.Tests.Launcher.Coordination.CoordinationLauncherStateStore..ctor(CoordinationStateStore,LauncherBootstrapState?)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.IO.File.WriteAllBytes(System.String,System.Byte[])",
-      "path": "tests/Nvt.Core.Tests/Launcher/Coordination/CoordinationStateStore.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "29b23fc9f35431cd782b28ad65558efbeb7ea41f7a765ae7b4668d774c43dfc3",
-      "member": "Nvt.Core.Tests.Launcher.Coordination.CoordinationLauncherStateStore.State",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.IO.File.ReadAllBytes(System.String)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Coordination/CoordinationStateStore.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "876c0f9cbb4387ddfd3a33345285f6dfa1ca007fe16a93656585fe1c61240a66",
-      "member": "Nvt.Core.Tests.Launcher.Coordination.CoordinationStateStore..ctor(VersionManagerState,int)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.IO.File.WriteAllBytes(System.String,System.Byte[])",
-      "path": "tests/Nvt.Core.Tests/Launcher/Coordination/CoordinationStateStore.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "29ac7370e4f02cba92a7396d190596c366f5d46f02f0f4abb9f2985aff13de1a",
-      "member": "Nvt.Core.Tests.Launcher.Coordination.CoordinationStateStore.ReplaceState(VersionManagerState)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.IO.File.WriteAllBytes(System.String,System.Byte[])",
-      "path": "tests/Nvt.Core.Tests/Launcher/Coordination/CoordinationStateStore.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "d0223a2fe3dbd923e7f738b591bf48f75bc61dfcdd71ecadfcf526ad4046c2db",
-      "member": "Nvt.Core.Tests.Launcher.Coordination.CoordinationStateStore.State",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.IO.File.ReadAllBytes(System.String)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Coordination/CoordinationStateStore.cs"
-    },
-    {
-      "rule": "RS0030",
       "syntaxHash": "5542969879a77897524eed40e6eedb7c866db88cfc6be4691fc797c0a674787c",
       "member": "Nvt.Core.Tests.Launcher.Coordination.LauncherBootstrapCoordinatorTests.Root",
       "count": 1,
@@ -12252,16 +10002,6 @@
       "owner": "NVT CORE",
       "symbol": "M:System.IO.Path.GetTempPath",
       "path": "tests/Nvt.Core.Tests/Launcher/Coordination/LauncherBootstrapCoordinatorTests.Builders.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "9b14ec695833ee2c08fc665fe26864d6b6621373d503336d8d776e1321804169",
-      "member": "Nvt.Core.Tests.Launcher.Persistence.FileSystemVersionManagerWriteLeaseTests.InaccessibleLockAndInvalidParentAreUnavailable()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.IO.File.WriteAllTextAsync(System.String,System.String,System.Threading.CancellationToken)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Persistence/FileSystemVersionManagerWriteLeaseTests.cs"
     },
     {
       "rule": "RS0030",
@@ -12295,46 +10035,6 @@
     },
     {
       "rule": "RS0030",
-      "syntaxHash": "fc21a5fcd2d4936d757d4a1b4a4ebcc24cff7694176c78344b559e6fa8214fd7",
-      "member": "Nvt.Core.Tests.Launcher.Persistence.StateFileTests.ExplicitStateCeilingsAreInclusive(bool,int)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.IO.File.ReadAllBytesAsync(System.String,System.Threading.CancellationToken)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Persistence/StateFileTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "0107fc8f7bdd5cd2ef64a36da80a299ec758e6ef150333f891ece258c862b50a",
-      "member": "Nvt.Core.Tests.Launcher.Persistence.StateFileTests.ExplicitStateCeilingsAreInclusive(bool,int)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.IO.File.WriteAllBytesAsync(System.String,System.Byte[],System.Threading.CancellationToken)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Persistence/StateFileTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "93a9c0aa01351610300c1210a2633ca58c55b0da9a61e2ea327cd0ce7c7c39b0",
-      "member": "Nvt.Core.Tests.Launcher.Persistence.StateFileTests.ExplicitStateCeilingsAreInclusive(bool,int)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.IO.File.WriteAllBytesAsync(System.String,System.Byte[],System.Threading.CancellationToken)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Persistence/StateFileTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "a1e098cc7bb2a6be5549a03a27e19031ed48cbc423706cdfe70ddea89723f737",
-      "member": "Nvt.Core.Tests.Launcher.Persistence.StateFileTests.HeldStateCannotBeRead()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.IO.File.WriteAllBytesAsync(System.String,System.Byte[],System.Threading.CancellationToken)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Persistence/StateFileTests.cs"
-    },
-    {
-      "rule": "RS0030",
       "syntaxHash": "14cf0d670af9d2982fcd5425c31b7556cda5194a0b0941472ef90547543ede7d",
       "member": "Nvt.Core.Tests.Launcher.Persistence.StateFileTests.MissingAndEmptyStatePreserveCheckOrder()",
       "count": 1,
@@ -12351,36 +10051,6 @@
       "project": "Nvt.Core.Tests",
       "owner": "NVT CORE",
       "symbol": "M:System.IO.File.WriteAllBytesAsync(System.String,System.Byte[],System.Threading.CancellationToken)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Persistence/StateFileTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "84f570deaa498f752d8266fc2f4c88152e2505b9f6ce7bd33097ead86868d64d",
-      "member": "Nvt.Core.Tests.Launcher.Persistence.StateFileTests.NonCanonicalStateIsRejected(int)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.IO.File.WriteAllBytesAsync(System.String,System.Byte[],System.Threading.CancellationToken)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Persistence/StateFileTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "e7d4ecc84f801957a9506cb11f99cc4b9310f5aa313c4420d3b0ceffdc057d36",
-      "member": "Nvt.Core.Tests.Launcher.Persistence.StateFileTests.ReparseStateIsRejected()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.IO.File.WriteAllBytesAsync(System.String,System.Byte[],System.Threading.CancellationToken)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Persistence/StateFileTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "84e87345c1af0f3f83a9d33fdb559d0aa70884dd86d459744f8ac03ffeb5eaa9",
-      "member": "Nvt.Core.Tests.Launcher.Persistence.StateFileTests.SaveAndLoadRoundTrip(bool)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.IO.File.ReadAllBytesAsync(System.String,System.Threading.CancellationToken)",
       "path": "tests/Nvt.Core.Tests/Launcher/Persistence/StateFileTests.cs"
     },
     {
@@ -12452,46 +10122,6 @@
       "owner": "NVT CORE",
       "symbol": "M:System.IO.File.ReadAllBytesAsync(System.String,System.Threading.CancellationToken)",
       "path": "tests/Nvt.Core.Tests/Launcher/Persistence/StatePublicationTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "56597f94a658731eb98d582d59aeaf49baf5b8666ab3dcd8f971eba184ddf8d7",
-      "member": "Nvt.Core.Tests.Launcher.Repository.FileSystemManagedVersionRepositoryTests.IdenticalInstallIsIdempotentButChangedIdentityConflicts()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.IO.File.ReadAllBytesAsync(System.String,System.Threading.CancellationToken)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Repository/FileSystemManagedVersionRepositoryTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "e82cd6c7d88465343eef4e5825b59666e2e4d014cc70e8046506637a294af373",
-      "member": "Nvt.Core.Tests.Launcher.Repository.FileSystemManagedVersionRepositoryTests.IdenticalInstallIsIdempotentButChangedIdentityConflicts()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.IO.File.WriteAllBytesAsync(System.String,System.Byte[],System.Threading.CancellationToken)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Repository/FileSystemManagedVersionRepositoryTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "46b59eb09f302052be7be9b3f4046558fd067497b93311cca319a4d2e1d30f9e",
-      "member": "Nvt.Core.Tests.Launcher.Repository.FileSystemManagedVersionRepositoryTests.InventoryReportsExactDamageReason(string,ManagedVersionDamageReason)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.IO.File.WriteAllTextAsync(System.String,System.String,System.Threading.CancellationToken)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Repository/FileSystemManagedVersionRepositoryTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "c25f272b725e6d23592a5c7141e55129612c2e19350712c80b93f1dfa24acfba",
-      "member": "Nvt.Core.Tests.Launcher.Repository.FileSystemManagedVersionRepositoryTests.UnadmittedDirectoryIsDamagedAndForgedDeleteIsBlocked()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.IO.File.WriteAllTextAsync(System.String,System.String,System.Threading.CancellationToken)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Repository/FileSystemManagedVersionRepositoryTests.cs"
     },
     {
       "rule": "RS0030",
@@ -12712,56 +10342,6 @@
       "owner": "NVT CORE",
       "symbol": "M:System.IO.File.WriteAllBytesAsync(System.String,System.Byte[],System.Threading.CancellationToken)",
       "path": "tests/Nvt.Core.Tests/Launcher/Repository/RepositoryFixture.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "e2ec42def9e084bc8f274d48cbc968eb7a7b8175a90468d321b99cc9df85ba3f",
-      "member": "Nvt.Core.Tests.Launcher.Repository.RepositoryInventoryReadTests.ApplicationInventoryDoesNotBorrowLauncherOwnerAdmissionStringCeiling()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.IO.File.WriteAllBytesAsync(System.String,System.Byte[],System.Threading.CancellationToken)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Repository/RepositoryInventoryReadTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "312cdd006ef6dd38a72c381f3a9e0c5c176713a7dc0684bb534733e93e2a3e7f",
-      "member": "Nvt.Core.Tests.Launcher.Repository.RepositoryInventoryReadTests.PhysicalInstalledProofPreservesDamageCategories(string,ManagedVersionDamageReason)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.IO.File.WriteAllTextAsync(System.String,System.String,System.Threading.CancellationToken)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Repository/RepositoryInventoryReadTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "396f8748f5d80896b5b28345b7ffe5c94c802b15fec18c0ed91ff018d66a32e6",
-      "member": "Nvt.Core.Tests.Launcher.Repository.RepositoryInventoryReadTests.PhysicalInstalledProofPreservesDamageCategories(string,ManagedVersionDamageReason)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.IO.File.WriteAllTextAsync(System.String,System.String,System.Threading.CancellationToken)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Repository/RepositoryInventoryReadTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "46b59eb09f302052be7be9b3f4046558fd067497b93311cca319a4d2e1d30f9e",
-      "member": "Nvt.Core.Tests.Launcher.Repository.RepositoryInventoryReadTests.PhysicalInstalledProofPreservesDamageCategories(string,ManagedVersionDamageReason)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.IO.File.WriteAllTextAsync(System.String,System.String,System.Threading.CancellationToken)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Repository/RepositoryInventoryReadTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "eaba6b006a3503981d765a56ea987652f22616fc3946ddfeefa3e59ae72dd705",
-      "member": "Nvt.Core.Tests.Launcher.Repository.RepositoryVerificationBoundaryTests.CompressedPackagePreservesFrozenBoundary(int)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.IO.File.WriteAllBytesAsync(System.String,System.Byte[],System.Threading.CancellationToken)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Repository/RepositoryVerificationBoundaryTests.cs"
     },
     {
       "rule": "RS0030",
@@ -14395,16 +11975,6 @@
     },
     {
       "rule": "RS0030",
-      "syntaxHash": "5f04b488d2e3e57e1ae91df2a605492c26efff09118d20091408c49866f7d6f5",
-      "member": "Nvt.Core.Tests.Launcher.Transport.StableLauncherHandoffTests.Measure(string)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.IO.File.ReadAllBytes(System.String)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/StableLauncherHandoffTests.cs"
-    },
-    {
-      "rule": "RS0030",
       "syntaxHash": "b47b7e59e8dc897011876b0419e683269ea6eff5371829a3d9c5edf5868d15c7",
       "member": "Nvt.Core.Tests.Launcher.Transport.StableLauncherHandoffTests.NonpositiveIdentityCeilingIsRejected(int)",
       "count": 2,
@@ -14485,26 +12055,6 @@
     },
     {
       "rule": "RS0030",
-      "syntaxHash": "1c4164d31b1770b6144b04e19679b1dffa9d2c9fb6bbb7f65e35111f2e4ef86d",
-      "member": "Nvt.Core.Tests.Launcher.Transport.StableLauncherHandoffTests.StableLauncherHandoffRejectsMissingAndStartsExactLauncher()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.IO.File.Move(System.String,System.String)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/StableLauncherHandoffTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "abba9fbe3c159657a9bf0c4e5efc5028452658c806e7e3a1b8bfcb549771b1d3",
-      "member": "Nvt.Core.Tests.Launcher.Transport.StableLauncherHandoffTests.StableLauncherHandoffRejectsMissingAndStartsExactLauncher()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.IO.File.Move(System.String,System.String)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/StableLauncherHandoffTests.cs"
-    },
-    {
-      "rule": "RS0030",
       "syntaxHash": "9d0152f9dba587a227e0da99e7615ae6e99467e091fbfd15bb46019cb2b6e9b2",
       "member": "Nvt.Core.Tests.Launcher.Transport.StableLauncherHandoffTests.StableLauncherHandoffRejectsRelativeAuthorityPaths(bool)",
       "count": 1,
@@ -14522,16 +12072,6 @@
       "owner": "NVT CORE",
       "symbol": "M:System.Threading.Tasks.Task.Delay(System.Int32,System.Threading.CancellationToken)",
       "path": "tests/Nvt.Core.Tests/Launcher/Transport/StableLauncherHandoffTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "97df8ade50f8fb71c9e24ed4176d59e0f831bf96ba1c48808bbe11f13fc99acc",
-      "member": "Nvt.Core.Tests.Launcher.Transport.WindowsCustodyCapability.RequireFile(string)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.IO.File.WriteAllText(System.String,System.String)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/WindowsCustodyCapability.cs"
     },
     {
       "rule": "RS0030",
@@ -14562,26 +12102,6 @@
       "owner": "NVT CORE",
       "symbol": "M:System.Threading.Tasks.Task.Delay(System.Int32,System.Threading.CancellationToken)",
       "path": "tests/Nvt.Core.Tests/Launcher/Verification/ArchiveReadTestStreams.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "2ebce8a236ab454280f2712553dbfc3e83eaf5eb454e7d2b2794234dbc75d95d",
-      "member": "Nvt.Core.Tests.Launcher.Verification.ManagedPackageVerifierTests.ExactExpandedByteBudgetInstallsWhileOneByteLessFailsBeforeMaterialization()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.IO.File.ReadAllBytesAsync(System.String,System.Threading.CancellationToken)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Verification/ManagedPackageVerifierTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "2f6802e66ef8db91b0fe5179d835f59769f55137ea871cb0e9a7fc9c588c730b",
-      "member": "Nvt.Core.Tests.Launcher.Verification.ManagedPackageVerifierTests.ExactExpandedByteBudgetInstallsWhileOneByteLessFailsBeforeMaterialization()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.IO.File.ReadAllBytesAsync(System.String,System.Threading.CancellationToken)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Verification/ManagedPackageVerifierTests.cs"
     },
     {
       "rule": "RS0030",
@@ -15685,16 +13205,6 @@
     },
     {
       "rule": "RS0030",
-      "syntaxHash": "0f4b2b59e021d27a3bdef55f28bebcb240dc50dc77f1986077e6a70fd224d60f",
-      "member": "Nvt.Core.Tests.Startup.StartupTraceTests.HostSectionsFollowStagesAndProduceValidJson()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.IO.File.ReadAllBytesAsync(System.String,System.Threading.CancellationToken)",
-      "path": "tests/Nvt.Core.Tests/Startup/StartupTraceTests.cs"
-    },
-    {
-      "rule": "RS0030",
       "syntaxHash": "ac2e0b536bdf15f39bcbb49110c6e46211de7c6642426c0a56beaed9bd6c1784",
       "member": "Nvt.Core.Tests.Startup.StartupTraceTests.MissingParentDirectoryDoesNotBlockStartup()",
       "count": 1,
@@ -16227,26 +13737,6 @@
       "rule": "RS0030",
       "syntaxHash": "04a47f8dfb6faca2f0fec33726417a9f448b4f3a3b2f40765ee2fe32346e4186",
       "member": "Nvt.Core.Launcher.Transport.ImmutableBootstrapProcessLaunch.WaitForAdmissionAsync(ImmutableBootstrapWaitBudget,CancellationToken)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "T:System.Diagnostics.Stopwatch",
-      "path": "src/Nvt.Core/Launcher/Transport/ImmutableBootstrapProcessLaunch.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "04a47f8dfb6faca2f0fec33726417a9f448b4f3a3b2f40765ee2fe32346e4186",
-      "member": "Nvt.Core.Launcher.Transport.ImmutableBootstrapProcessLaunch.WaitForCompletionAsync(ImmutableBootstrapWaitBudget,CancellationToken)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "T:System.Diagnostics.Stopwatch",
-      "path": "src/Nvt.Core/Launcher/Transport/ImmutableBootstrapProcessLaunch.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "66b766e512a03314beccc7fa6db91da8c8b54a4b48cd460ceb431623ffc38169",
-      "member": "Nvt.Core.Launcher.Transport.ImmutableBootstrapProcessLaunch.WaitForCompletionAsync(ImmutableBootstrapWaitBudget,CancellationToken)",
       "count": 1,
       "project": "Nvt.Core",
       "owner": "NVT CORE",
@@ -37286,16 +34776,6 @@
     {
       "rule": "VSTHRD103",
       "syntaxHash": "582c2ef7897d5a60433a9897cce6d2ea2e5cdb2c3063f0bb7f0c4bca83868662",
-      "member": "Nvt.Core.Avalonia.Tests.RuntimeQuery.RuntimeQueryGenericCommandsTests.CancelledGenericHandlerNeverStartsWork(string)",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "VSTHRD103",
-      "path": "tests/Nvt.Core.Avalonia.Tests/RuntimeQuery/RuntimeQueryGenericCommandsTests.Cancellation.cs"
-    },
-    {
-      "rule": "VSTHRD103",
-      "syntaxHash": "582c2ef7897d5a60433a9897cce6d2ea2e5cdb2c3063f0bb7f0c4bca83868662",
       "member": "Nvt.Core.Avalonia.Tests.RuntimeQuery.RuntimeQueryGenericCommandsTests.ScreenshotCaptureObservesCancellationAfterStarting()",
       "count": 1,
       "project": "Nvt.Core.Avalonia.Tests",
@@ -37342,26 +34822,6 @@
       "owner": "NVT CORE",
       "symbol": "VSTHRD103",
       "path": "tests/Nvt.Core.Avalonia.Tests/RuntimeQuery/RuntimeQueryUiCancellationTests.cs"
-    },
-    {
-      "rule": "VSTHRD103",
-      "syntaxHash": "2a3df1084741a04565cc61c62b881781574bc6b434b5a032b35ca388fc9ffe28",
-      "member": "Nvt.Core.LinkedProbe.Probe.RunAsync(string[],CancellationToken)",
-      "count": 1,
-      "project": "Nvt.Core.LinkedProbe",
-      "owner": "NVT CORE",
-      "symbol": "VSTHRD103",
-      "path": "tests/Nvt.Core.LinkedProbe/Program.cs"
-    },
-    {
-      "rule": "VSTHRD103",
-      "syntaxHash": "56a507d4042517cac25a9bf4971b7fc7b6cc8af49f7f8097c6f5c51d781d3239",
-      "member": "Nvt.Core.LinkedProbe.Probe.RunAsync(string[],CancellationToken)",
-      "count": 1,
-      "project": "Nvt.Core.LinkedProbe",
-      "owner": "NVT CORE",
-      "symbol": "VSTHRD103",
-      "path": "tests/Nvt.Core.LinkedProbe/Program.cs"
     },
     {
       "rule": "VSTHRD103",
@@ -37462,56 +34922,6 @@
       "owner": "NVT CORE",
       "symbol": "VSTHRD103",
       "path": "tests/Nvt.Core.Tests/Files/BoundedFileReaderPathTests.cs"
-    },
-    {
-      "rule": "VSTHRD103",
-      "syntaxHash": "582c2ef7897d5a60433a9897cce6d2ea2e5cdb2c3063f0bb7f0c4bca83868662",
-      "member": "Nvt.Core.Tests.Files.BoundedFileReaderStorageBoundaryTests.ReadAndHashAsyncCancelsBeforeCaptureStorageBoundary(int)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "VSTHRD103",
-      "path": "tests/Nvt.Core.Tests/Files/BoundedFileReaderStorageBoundaryTests.cs"
-    },
-    {
-      "rule": "VSTHRD103",
-      "syntaxHash": "582c2ef7897d5a60433a9897cce6d2ea2e5cdb2c3063f0bb7f0c4bca83868662",
-      "member": "Nvt.Core.Tests.Files.BoundedFileReaderStreamTests.ReadAndHashAsyncPropagatesCancellationBeforeReading(FileCaptureMode)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "VSTHRD103",
-      "path": "tests/Nvt.Core.Tests/Files/BoundedFileReaderStreamTests.cs"
-    },
-    {
-      "rule": "VSTHRD103",
-      "syntaxHash": "582c2ef7897d5a60433a9897cce6d2ea2e5cdb2c3063f0bb7f0c4bca83868662",
-      "member": "Nvt.Core.Tests.Files.BoundedFileReaderStreamTests.ReadAndHashAsyncPropagatesCancellationForCancelledToken()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "VSTHRD103",
-      "path": "tests/Nvt.Core.Tests/Files/BoundedFileReaderStreamTests.cs"
-    },
-    {
-      "rule": "VSTHRD103",
-      "syntaxHash": "582c2ef7897d5a60433a9897cce6d2ea2e5cdb2c3063f0bb7f0c4bca83868662",
-      "member": "Nvt.Core.Tests.Files.BoundedFileReaderStreamTests.ReadAndHashAsyncRejectsNullStream()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "VSTHRD103",
-      "path": "tests/Nvt.Core.Tests/Files/BoundedFileReaderStreamTests.cs"
-    },
-    {
-      "rule": "VSTHRD103",
-      "syntaxHash": "582c2ef7897d5a60433a9897cce6d2ea2e5cdb2c3063f0bb7f0c4bca83868662",
-      "member": "Nvt.Core.Tests.Files.BoundedFileReaderStreamTests.ReadAndHashAsyncValidatesArgumentsBeforeCancellation(long,int,string)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "VSTHRD103",
-      "path": "tests/Nvt.Core.Tests/Files/BoundedFileReaderStreamTests.cs"
     },
     {
       "rule": "VSTHRD103",
@@ -37736,16 +35146,6 @@
     {
       "rule": "VSTHRD103",
       "syntaxHash": "582c2ef7897d5a60433a9897cce6d2ea2e5cdb2c3063f0bb7f0c4bca83868662",
-      "member": "Nvt.Core.Tests.Launcher.Transport.BoundedUtf8LineReaderTests.CancellationLeavesInputOpen()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "VSTHRD103",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/BoundedUtf8LineReaderTests.cs"
-    },
-    {
-      "rule": "VSTHRD103",
-      "syntaxHash": "582c2ef7897d5a60433a9897cce6d2ea2e5cdb2c3063f0bb7f0c4bca83868662",
       "member": "Nvt.Core.Tests.Launcher.Transport.ImmutableBootstrapProcessLaunchTests.AdmissionAndCompletionHaveExactOneUseOrder()",
       "count": 1,
       "project": "Nvt.Core.Tests",
@@ -37876,16 +35276,6 @@
     {
       "rule": "VSTHRD103",
       "syntaxHash": "582c2ef7897d5a60433a9897cce6d2ea2e5cdb2c3063f0bb7f0c4bca83868662",
-      "member": "Nvt.Core.Tests.Launcher.Verification.BoundedArchiveReaderTests.CancellationBeforeReadingPropagatesWithoutConsumption()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "VSTHRD103",
-      "path": "tests/Nvt.Core.Tests/Launcher/Verification/BoundedArchiveReaderTests.cs"
-    },
-    {
-      "rule": "VSTHRD103",
-      "syntaxHash": "582c2ef7897d5a60433a9897cce6d2ea2e5cdb2c3063f0bb7f0c4bca83868662",
       "member": "Nvt.Core.Tests.Launcher.Verification.BoundedArchiveReaderTests.CancellationDuringReadPropagatesThroughDeterministicGate()",
       "count": 1,
       "project": "Nvt.Core.Tests",
@@ -37962,16 +35352,6 @@
       "owner": "NVT CORE",
       "symbol": "VSTHRD103",
       "path": "tests/Nvt.Core.Tests/LogConsole/SnapshotReaderTests.cs"
-    },
-    {
-      "rule": "VSTHRD103",
-      "syntaxHash": "582c2ef7897d5a60433a9897cce6d2ea2e5cdb2c3063f0bb7f0c4bca83868662",
-      "member": "Nvt.Core.Tests.MessageCenter.ExportWorkflowTests.CanceledPickerPreservesOldFailure(bool)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "VSTHRD103",
-      "path": "tests/Nvt.Core.Tests/MessageCenter/ExportWorkflowTests.cs"
     },
     {
       "rule": "VSTHRD103",
@@ -38136,16 +35516,6 @@
     {
       "rule": "VSTHRD103",
       "syntaxHash": "582c2ef7897d5a60433a9897cce6d2ea2e5cdb2c3063f0bb7f0c4bca83868662",
-      "member": "Nvt.Core.Tests.RuntimeQuery.RuntimeQueryCancellationTests.CancelledRequestNeverStartsHandler(bool)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "VSTHRD103",
-      "path": "tests/Nvt.Core.Tests/RuntimeQuery/RuntimeQueryCancellationTests.cs"
-    },
-    {
-      "rule": "VSTHRD103",
-      "syntaxHash": "582c2ef7897d5a60433a9897cce6d2ea2e5cdb2c3063f0bb7f0c4bca83868662",
       "member": "Nvt.Core.Tests.RuntimeQuery.RuntimeQueryCancellationTests.HandlerExceptionsRemainUnchangedAfterCancellation(bool)",
       "count": 1,
       "project": "Nvt.Core.Tests",
@@ -38177,7 +35547,7 @@
       "rule": "VSTHRD103",
       "syntaxHash": "582c2ef7897d5a60433a9897cce6d2ea2e5cdb2c3063f0bb7f0c4bca83868662",
       "member": "Nvt.Core.Tests.RuntimeQuery.RuntimeQueryCancellationTests.StartupCancellationPreventsNextCommand(RuntimeQueryStartupPhase,bool)",
-      "count": 2,
+      "count": 1,
       "project": "Nvt.Core.Tests",
       "owner": "NVT CORE",
       "symbol": "VSTHRD103",
