@@ -28,8 +28,10 @@ public sealed class ManagedProcessLifetimeLeaseTests
         using var workspace = TestWorkspace.Create();
         string state = workspace.GetPath("state.json");
         using ManagedProcessLifetimeLease first = Acquire(state);
-        Assert.Equal(ManagedProcessLifetimeLeaseAcquisitionOutcome.Busy,
-            ManagedProcessLifetimeLease.Acquire(Protocol, state, ManagedProcessLifetimeKind.Application, out var second));
+        var outcome = ManagedProcessLifetimeLease.Acquire(
+            Protocol, state, ManagedProcessLifetimeKind.Application, out var second);
+        using var secondLease = second;
+        Assert.Equal(ManagedProcessLifetimeLeaseAcquisitionOutcome.Busy, outcome);
         Assert.Null(second);
         Assert.Equal(0u, WindowsPipeHandles.Flags(first.InheritedHandle) & 1u);
         var info = new ProcessStartInfo();

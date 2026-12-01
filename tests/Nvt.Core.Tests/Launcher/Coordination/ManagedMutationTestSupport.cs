@@ -70,7 +70,7 @@ internal static partial class ManagedMutationTestSupport
 
 internal static class ManagedMutationTestFactory
 {
-    internal static ManagedMutationCoordinator Create(ManagedAppVersion currentAppVersion, string root,
+    internal static ManagedMutationCoordinator Create(ManagedAppVersion _, string root,
         CoordinationStateStore state, ManagedMutationTestSupport.IBoundPackageSelection selection,
         IManagedVersionRepository repository, ILauncherMutationFence? fence = null)
     {
