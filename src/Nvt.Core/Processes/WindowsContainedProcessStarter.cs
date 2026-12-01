@@ -12,7 +12,7 @@ namespace Nvt.Core.Processes;
 
 internal static partial class WindowsContainedProcessStarter
 {
-    private static readonly char[] QuotingCharacters = [' ', '\t', '"'];
+    private static readonly char[] _quotingCharacters = [' ', '\t', '"'];
 
     private const uint CreateSuspended = 0x00000004;
     private const uint CreateNoWindow = 0x08000000;
@@ -300,7 +300,7 @@ internal static partial class WindowsContainedProcessStarter
 
     private static void AppendQuotedArgument(StringBuilder result, string argument)
     {
-        if (argument.Length != 0 && argument.IndexOfAny(QuotingCharacters) < 0)
+        if (argument.Length != 0 && argument.IndexOfAny(_quotingCharacters) < 0)
         {
             _ = result.Append(argument);
             return;

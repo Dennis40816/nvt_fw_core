@@ -17,9 +17,9 @@ namespace Nvt.Core.Avalonia.Tests.Focus;
 /// <summary>Guards tooltip style tokens, shared shapes, text contrast, and template foreground rules.</summary>
 public sealed class ToolTipStylesTests
 {
-    private static readonly string[] ExpectedSelectors =
+    private static readonly string[] _expectedSelectors =
         ["ToolTip", "ToolTip TextBlock, ToolTip SelectableTextBlock", "ToolTip /template/ ContentPresenter"];
-    private static readonly string[] RadiusKeys = ["Nvt.Shape.ControlCornerRadius", "Nvt.ToolTip.CornerRadius"];
+    private static readonly string[] _radiusKeys = ["Nvt.Shape.ControlCornerRadius", "Nvt.ToolTip.CornerRadius"];
     /// <summary>Both themes resolve the palette and exact geometry with at least 4.5:1 text contrast.</summary>
     [AvaloniaTheory]
     [InlineData(false, false, 14.629)]
@@ -103,7 +103,7 @@ public sealed class ToolTipStylesTests
         XElement source = XDocument.Load(Path.Combine(root.FullName, relative)).Root!;
         XNamespace ns = source.Name.Namespace;
         XElement[] styles = [.. source.Elements(ns + "Style")];
-        Assert.Equal(ExpectedSelectors, styles.Select(style => style.Attribute("Selector")!.Value));
+        Assert.Equal(_expectedSelectors, styles.Select(style => style.Attribute("Selector")!.Value));
         foreach (XElement style in styles)
         {
             XElement[] setters = [.. style.Elements(ns + "Setter")];
@@ -115,7 +115,7 @@ public sealed class ToolTipStylesTests
                 if (property == "CornerRadius")
                 {
                     XElement binding = Assert.Single(setter.Elements(ns + "MultiBinding"));
-                    Assert.Equal(RadiusKeys,
+                    Assert.Equal(_radiusKeys,
                         binding.Elements(ns + "DynamicResource").Select(resource => resource.Attribute("ResourceKey")!.Value));
                 }
                 else Assert.StartsWith("{DynamicResource Nvt.ToolTip.", setter.Attribute("Value")!.Value, StringComparison.Ordinal);

@@ -219,7 +219,7 @@ public sealed class PackageStreamAndPlanTests
 
 internal sealed class ObservedPackageStream(byte[] bytes) : Stream
 {
-    private readonly MemoryStream input = new(bytes);
+    private readonly MemoryStream _input = new(bytes);
     internal bool Readable { get; init; } = true;
     internal bool Seekable { get; init; } = true;
     internal bool FaultOnMetadata { get; init; }
@@ -237,27 +237,27 @@ internal sealed class ObservedPackageStream(byte[] bytes) : Stream
     internal CancellationToken LastToken { get; private set; }
     internal bool HashProbeCompletedBeforeZipRead { get; private set; }
     internal TaskCompletionSource ReadStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private bool probed;
-    private bool zipReading;
+    private bool _probed;
+    private bool _zipReading;
 
-    public override bool CanRead => Readable && input.CanRead;
-    public override bool CanSeek => Seekable && input.CanSeek;
+    public override bool CanRead => Readable && _input.CanRead;
+    public override bool CanSeek => Seekable && _input.CanSeek;
     public override bool CanWrite => false;
     public override long Length => FaultOnMetadata ? throw new InvalidOperationException("Unsupported stream metadata was accessed.") :
-        probed && FinalLength.HasValue ? FinalLength.Value : ObservedLength ?? input.Length;
+        _probed && FinalLength.HasValue ? FinalLength.Value : ObservedLength ?? _input.Length;
     public override long Position
     {
-        get => probed && WrongFinalPosition ? 0 : input.Position;
+        get => _probed && WrongFinalPosition ? 0 : _input.Position;
         set
         {
-            if (probed && value == 0) zipReading = true;
-            input.Position = value;
+            if (_probed && value == 0) _zipReading = true;
+            _input.Position = value;
         }
     }
 
     public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
     {
-        if (!zipReading)
+        if (!_zipReading)
         {
             AsyncReads++;
             LastRequested = buffer.Length;
@@ -268,11 +268,11 @@ internal sealed class ObservedPackageStream(byte[] bytes) : Stream
         if (Gate) await Task.Delay(Timeout.Infinite, cancellationToken).ConfigureAwait(false);
         cancellationToken.ThrowIfCancellationRequested();
         if (ReadFault is not null) throw ReadFault;
-        int read = await input.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
-        if (!zipReading)
+        int read = await _input.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
+        if (!_zipReading)
         {
             BytesRead += read;
-            if (read == 0 && buffer.Length == 1) probed = true;
+            if (read == 0 && buffer.Length == 1) _probed = true;
         }
         return read;
     }
@@ -280,30 +280,30 @@ internal sealed class ObservedPackageStream(byte[] bytes) : Stream
     public override int Read(byte[] buffer, int offset, int count)
     {
         ObserveZipRead();
-        return input.Read(buffer, offset, count);
+        return _input.Read(buffer, offset, count);
     }
 
     public override int Read(Span<byte> buffer)
     {
         ObserveZipRead();
-        return input.Read(buffer);
+        return _input.Read(buffer);
     }
 
     private void ObserveZipRead()
     {
         SyncReads++;
-        if (SyncReads == 1) HashProbeCompletedBeforeZipRead = probed;
+        if (SyncReads == 1) HashProbeCompletedBeforeZipRead = _probed;
     }
 
     public override void Flush() => throw new NotSupportedException();
-    public override long Seek(long offset, SeekOrigin origin) => input.Seek(offset, origin);
+    public override long Seek(long offset, SeekOrigin origin) => _input.Seek(offset, origin);
     public override void SetLength(long value) => throw new NotSupportedException();
     public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
 
     protected override void Dispose(bool disposing)
     {
         WasDisposed = true;
-        if (disposing) input.Dispose();
+        if (disposing) _input.Dispose();
         base.Dispose(disposing);
     }
 }

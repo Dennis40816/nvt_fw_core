@@ -30,7 +30,7 @@ public sealed partial class SystemExternalProcessRunner
         private readonly CancellationTokenSource _exitObservationStop = new();
         private readonly TaskCompletionSource _cancellationSignal =
             new(TaskCreationOptions.RunContinuationsAsynchronously);
-        private readonly object _gate = new();
+        private readonly Lock _gate = new();
         private readonly List<Task> _background = [];
         private Task<BoundedProcessOutput> _stdout = Task.FromResult(new BoundedProcessOutput(string.Empty, false));
         private Task<BoundedProcessOutput> _stderr = Task.FromResult(new BoundedProcessOutput(string.Empty, false));

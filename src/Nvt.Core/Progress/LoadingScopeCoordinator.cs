@@ -16,7 +16,7 @@ public sealed class LoadingScopeCoordinator
     private readonly Func<Task> _yieldFrameAsync;
     private readonly TimeSpan _minimumVisibleDuration;
     private readonly TimeProvider _timeProvider;
-    private readonly object _sync = new();
+    private readonly Lock _sync = new();
     private int _scopeCount;
     private DateTimeOffset _visibleSinceUtc;
 

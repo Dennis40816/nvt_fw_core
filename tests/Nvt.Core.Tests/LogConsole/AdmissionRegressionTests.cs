@@ -19,7 +19,7 @@ public sealed class AdmissionRegressionTests
         store.SetReady(true);
         var accepted = new TestContent("seed", 4);
         var first = store.Add(new LogWrite(LogLevel.Info, "app", accepted));
-        var rejected = new TestContent("next", 4);
+        using var rejected = new TestContent("next", 4);
         Assert.Null(Record.Exception(() => Assert.Equal(0, store.Add(new LogWrite(LogLevel.Info, "app", rejected)))));
         Assert.Null(Record.Exception(() => Assert.False(store.AddBatch(store.Generation,
             [new LogWrite(LogLevel.Info, "app", rejected)]))));
@@ -47,7 +47,6 @@ public sealed class AdmissionRegressionTests
         store.Dispose();
         LogStoreTests.Flush(store);
         Assert.Equal(0, rejected.Disposals);
-        rejected.Dispose();
     }
 
     /// <summary>A zero-charge unending batch is inspected only to the first excess handle.</summary>

@@ -18,7 +18,7 @@ namespace Nvt.Core.Avalonia.Tests.Theme;
 /// <summary>Checks post-adoption geometry tuning on attached controls without replacing their templates.</summary>
 public sealed class ControlTuningTests
 {
-    private static readonly string[] ToggleRoles = ["toggleSegment", "toggleTab", "toggleIcon", "toggleSoft", "toggleSwitch"];
+    private static readonly string[] _toggleRoles = ["toggleSegment", "toggleTab", "toggleIcon", "toggleSoft", "toggleSwitch"];
 
     /// <summary>Updates exterior and inset focus margins together across all redesigned control families.</summary>
     [AvaloniaTheory]
@@ -34,7 +34,7 @@ public sealed class ControlTuningTests
             new Expander { Header = "Details" }, new GridSplitter { Height = 80 },
             new ListBoxItem { Content = "Item" }, new ComboBoxItem { Content = "Item" },
             new MenuItem { Header = "Action" }, new ToggleSwitch(),
-            .. ToggleRoles.Select(role => new ToggleButton { Content = "Option", Classes = { role } }),
+            .. _toggleRoles.Select(role => new ToggleButton { Content = "Option", Classes = { role } }),
         ];
         var root = new StackPanel();
         foreach (TemplatedControl control in controls) root.Children.Add(control);

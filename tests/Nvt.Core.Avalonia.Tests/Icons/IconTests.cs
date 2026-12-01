@@ -27,17 +27,17 @@ public sealed class IconTests
         "avares://Nvt.Core.Fonts/Assets/MaterialSymbolsOutlined#Material Symbols Outlined";
     private const string IconAsset =
         "avares://Nvt.Core.Fonts/Assets/MaterialSymbolsOutlined/MaterialSymbolsOutlined-Regular.ttf";
-    private static readonly string[] ConsumerKeys = ["ConstantIcon", "ResourceIcon"];
-    private static readonly string[] IconSelectors =
+    private static readonly string[] _consumerKeys = ["ConstantIcon", "ResourceIcon"];
+    private static readonly string[] _iconSelectors =
         ["TextBlock.nvtIcon", "TextBlock.nvtIcon.small", "TextBlock.nvtIcon.large"];
-    private static readonly Uri ResourcesUri = new("avares://Nvt.Core.Avalonia/Icons/IconResources.axaml");
-    private static readonly Uri StylesUri = new("avares://Nvt.Core.Avalonia/Icons/IconStyles.axaml");
+    private static readonly Uri _resourcesUri = new("avares://Nvt.Core.Avalonia/Icons/IconResources.axaml");
+    private static readonly Uri _stylesUri = new("avares://Nvt.Core.Avalonia/Icons/IconStyles.axaml");
 
-    private readonly IconSessionFixture fixture;
+    private readonly IconSessionFixture _fixture;
 
     /// <summary>Initializes the tests with the icon collection's shared session.</summary>
     /// <param name="fixture">The shared headless session.</param>
-    public IconTests(IconSessionFixture fixture) => this.fixture = fixture;
+    public IconTests(IconSessionFixture fixture) => this._fixture = fixture;
 
     /// <summary>Checks every constant against the actual bundled font and its private-use character range.</summary>
     [Fact]
@@ -85,7 +85,7 @@ public sealed class IconTests
         }
 
         Assert.Equal(constants.Keys.Order(StringComparer.Ordinal), resources.Keys.Order(StringComparer.Ordinal));
-        var include = new ResourceInclude(ResourcesUri) { Source = ResourcesUri };
+        var include = new ResourceInclude(_resourcesUri) { Source = _resourcesUri };
         foreach ((string name, string glyph) in constants)
         {
             Assert.Equal(glyph, resources[name]);
@@ -129,7 +129,7 @@ public sealed class IconTests
     {
         var uri = new Uri("avares://Nvt.Core.Avalonia.Tests/Icons/IconConsumers.axaml");
         var include = new ResourceInclude(uri) { Source = uri };
-        foreach (string key in ConsumerKeys)
+        foreach (string key in _consumerKeys)
         {
             Assert.True(include.TryGetResource(key, null, out var value), key);
             var icon = Assert.IsType<TextBlock>(value);
@@ -169,7 +169,7 @@ public sealed class IconTests
             double defaultSize = plain.FontSize;
             FontWeight defaultWeight = plain.FontWeight;
             Assert.NotEqual(new FontFamily(IconFamily), defaultFamily);
-            host.Styles.Add(new StyleInclude(StylesUri) { Source = StylesUri });
+            host.Styles.Add(new StyleInclude(_stylesUri) { Source = _stylesUri });
             host.UpdateLayout();
 
             foreach ((string modifier, double size) in new[] { ("", 16d), ("small", 13d), ("large", 24d) })
@@ -224,7 +224,7 @@ public sealed class IconTests
     {
         XElement[] styles = [.. ReadSource("IconStyles").Root!.Elements()];
         Assert.Equal(
-            IconSelectors,
+            _iconSelectors,
             styles.Select(style => style.Attribute("Selector")!.Value));
         Assert.All(styles.SelectMany(style => style.Elements()), setter =>
             Assert.NotEqual("Foreground", setter.Attribute("Property")!.Value));
@@ -256,5 +256,5 @@ public sealed class IconTests
         ?? throw new InvalidOperationException("Missing icon test resource: " + name);
 
     private Task RunAsync(Action action) =>
-        this.fixture.Session.Dispatch(action, TestContext.Current.CancellationToken);
+        this._fixture.Session.Dispatch(action, TestContext.Current.CancellationToken);
 }

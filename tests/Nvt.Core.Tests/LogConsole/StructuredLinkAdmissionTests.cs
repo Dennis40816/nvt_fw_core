@@ -9,7 +9,7 @@ namespace Nvt.Core.Tests.LogConsole;
 /// <summary>Structured link validation before ownership transfers.</summary>
 public sealed class StructuredLinkAdmissionTests
 {
-    private static readonly int[] SortedStarts = [0, 3];
+    private static readonly int[] _sortedStarts = [0, 3];
     /// <summary>Invalid structured links fail before single or batch ownership transfers.</summary>
     /// <param name="batch">Whether to admit a complete batch.</param>
     /// <param name="start">The supplied span start.</param>
@@ -87,6 +87,6 @@ public sealed class StructuredLinkAdmissionTests
         using var snapshot = LogStoreTests.Capture(store);
         Assert.Equal(spans, Assert.Single(snapshot.Entries).LinkSpans);
         var index = new ConsoleLinkCache().GetLinks(snapshot, snapshot.Entries[0]);
-        Assert.Equal(SortedStarts, index.Spans.Select(span => span.Start));
+        Assert.Equal(_sortedStarts, index.Spans.Select(span => span.Start));
     }
 }

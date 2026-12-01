@@ -10,7 +10,7 @@ namespace Nvt.Core.Tests.Threading;
 /// <summary>Verifies event failure observation, cancellation, and calling-context behavior.</summary>
 public sealed class UiEventRunnerTests
 {
-    private static readonly TimeSpan WaitLimit = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan _waitLimit = TimeSpan.FromSeconds(10);
 
     /// <summary>The observation task includes reporting a failure delivered after the action yields.</summary>
     [Fact]
@@ -309,7 +309,7 @@ public sealed class UiEventRunnerTests
         Assert.False(observation.IsCompleted);
         pending.SetResult();
         await context.RunNextAsync();
-        await observation.WaitAsync(WaitLimit, TestContext.Current.CancellationToken);
+        await observation.WaitAsync(_waitLimit, TestContext.Current.CancellationToken);
 
         Assert.Empty(reports);
         Assert.Empty(context.PostExceptions);
@@ -360,19 +360,19 @@ public sealed class UiEventRunnerTests
 
     private sealed class RecordingContext : SynchronizationContext, IDisposable
     {
-        private readonly ConcurrentQueue<(SendOrPostCallback Callback, object? State)> callbacks = new();
-        private readonly SemaphoreSlim posted = new(0);
-        private int postCount;
+        private readonly ConcurrentQueue<(SendOrPostCallback Callback, object? State)> _callbacks = new();
+        private readonly SemaphoreSlim _posted = new(0);
+        private int _postCount;
 
         internal List<Exception> PostExceptions { get; } = [];
 
-        internal int PostCount => Volatile.Read(ref postCount);
+        internal int PostCount => Volatile.Read(ref _postCount);
 
         public override void Post(SendOrPostCallback d, object? state)
         {
-            callbacks.Enqueue((d, state));
-            Interlocked.Increment(ref postCount);
-            posted.Release();
+            _callbacks.Enqueue((d, state));
+            Interlocked.Increment(ref _postCount);
+            _posted.Release();
         }
 
         internal void Invoke(Action action)
@@ -385,8 +385,8 @@ public sealed class UiEventRunnerTests
 
         internal async Task RunNextAsync()
         {
-            Assert.True(await posted.WaitAsync(WaitLimit, TestContext.Current.CancellationToken));
-            Assert.True(callbacks.TryDequeue(out var callback));
+            Assert.True(await _posted.WaitAsync(_waitLimit, TestContext.Current.CancellationToken));
+            Assert.True(_callbacks.TryDequeue(out var callback));
             Invoke(() =>
             {
                 try { callback.Callback(callback.State); }
@@ -394,6 +394,6 @@ public sealed class UiEventRunnerTests
             });
         }
 
-        public void Dispose() => posted.Dispose();
+        public void Dispose() => _posted.Dispose();
     }
 }

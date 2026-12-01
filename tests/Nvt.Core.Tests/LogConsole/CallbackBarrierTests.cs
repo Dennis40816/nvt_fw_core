@@ -10,7 +10,7 @@ namespace Nvt.Core.Tests.LogConsole;
 /// <summary>Isolated app faults leave pending publication barriers intact.</summary>
 public sealed class CallbackBarrierTests
 {
-    private static readonly string[] PublishedMessages = ["seed", "later"];
+    private static readonly string[] _publishedMessages = ["seed", "later"];
     /// <summary>A subscriber fault cannot fault a barrier for its newly admitted work.</summary>
     [Fact]
     public async Task ChangedFailureDoesNotFaultPendingCapture()
@@ -32,7 +32,7 @@ public sealed class CallbackBarrierTests
         Assert.NotNull(pending);
         using var published = await pending.WaitAsync(waitCancellation.Token);
         Assert.Equal(2, published.Version);
-        Assert.Equal(PublishedMessages, published.Entries.Select(e => LogText.ReadAll(e.TextContent)));
+        Assert.Equal(_publishedMessages, published.Entries.Select(e => LogText.ReadAll(e.TextContent)));
         store.Dispose();
         Take(callbacks)();
     }

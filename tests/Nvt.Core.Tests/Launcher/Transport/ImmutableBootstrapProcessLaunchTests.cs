@@ -19,8 +19,8 @@ namespace Nvt.Core.Tests.Launcher.Transport;
 [Collection(ProcessSerialCollection.Name)]
 public sealed class ImmutableBootstrapProcessLaunchTests
 {
-    private static readonly ImmutableBootstrapWaitBudget AdmissionBudget = new(TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(5_500));
-    private static readonly ImmutableBootstrapWaitBudget CompletionBudget = new(TimeSpan.FromMilliseconds(44_500), TimeSpan.FromSeconds(45));
+    private static readonly ImmutableBootstrapWaitBudget _admissionBudget = new(TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(5_500));
+    private static readonly ImmutableBootstrapWaitBudget _completionBudget = new(TimeSpan.FromMilliseconds(44_500), TimeSpan.FromSeconds(45));
     private static ManagedLifetimeProtocol Protocol { get; } = new(TransportFixture.Names, @"Local\CoreFixture.ManagedTree");
 
     /// <summary>Admission cancellation terminates both Root Bootstrap and a real descendant.</summary>
@@ -43,7 +43,7 @@ public sealed class ImmutableBootstrapProcessLaunchTests
             cancellation.CancelAfter(TimeSpan.FromMilliseconds(100));
 
             ImmutableBootstrapAdmissionResult result =
-                await launch.WaitForAdmissionAsync(AdmissionBudget, cancellation.Token);
+                await launch.WaitForAdmissionAsync(_admissionBudget, cancellation.Token);
 
             Assert.Equal(ImmutableBootstrapAdmissionOutcome.HealthUnavailable, result.Outcome);
             Assert.False(IsRunning(rootId));
@@ -67,7 +67,7 @@ public sealed class ImmutableBootstrapProcessLaunchTests
         int childId = await WaitForProcessMarkerAsync(marker);
 
         ImmutableBootstrapAdmissionResult result = await launch.WaitForAdmissionAsync(
-            AdmissionBudget,
+            _admissionBudget,
             TestContext.Current.CancellationToken);
 
         Assert.Equal(ImmutableBootstrapAdmissionOutcome.HealthUnavailable, result.Outcome);
@@ -94,13 +94,13 @@ public sealed class ImmutableBootstrapProcessLaunchTests
             await client.WriteAsync("ADMITTED\n"u8.ToArray(), TestContext.Current.CancellationToken);
             await client.FlushAsync(TestContext.Current.CancellationToken);
             ImmutableBootstrapAdmissionResult admission = await launch.WaitForAdmissionAsync(
-                AdmissionBudget,
+                _admissionBudget,
                 TestContext.Current.CancellationToken);
             using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
             cancellation.CancelAfter(TimeSpan.FromMilliseconds(100));
 
             ImmutableBootstrapCompletionResult completion =
-                await launch.WaitForCompletionAsync(CompletionBudget, cancellation.Token);
+                await launch.WaitForCompletionAsync(_completionBudget, cancellation.Token);
 
             Assert.Equal(ImmutableBootstrapAdmissionOutcome.Admitted, admission.Outcome);
             Assert.Equal(ImmutableBootstrapCompletionOutcome.Unavailable, completion.Outcome);
@@ -138,10 +138,10 @@ public sealed class ImmutableBootstrapProcessLaunchTests
                 await client.FlushAsync(TestContext.Current.CancellationToken);
 
                 ImmutableBootstrapAdmissionResult admission = await launch.WaitForAdmissionAsync(
-                    AdmissionBudget,
+                    _admissionBudget,
                     TestContext.Current.CancellationToken);
                 ImmutableBootstrapCompletionResult completion = await launch.WaitForCompletionAsync(
-                    CompletionBudget,
+                    _completionBudget,
                     TestContext.Current.CancellationToken);
 
                 Assert.Equal(ImmutableBootstrapAdmissionOutcome.Admitted, admission.Outcome);
@@ -181,10 +181,10 @@ public sealed class ImmutableBootstrapProcessLaunchTests
                 await acceptedClient.FlushAsync(TestContext.Current.CancellationToken);
 
                 ImmutableBootstrapAdmissionResult admission = await accepted.WaitForAdmissionAsync(
-                    AdmissionBudget,
+                    _admissionBudget,
                     TestContext.Current.CancellationToken);
                 ImmutableBootstrapCompletionResult completion = await accepted.WaitForCompletionAsync(
-                    CompletionBudget,
+                    _completionBudget,
                     TestContext.Current.CancellationToken);
 
                 Assert.Equal(ImmutableBootstrapAdmissionOutcome.Admitted, admission.Outcome);
@@ -206,7 +206,7 @@ public sealed class ImmutableBootstrapProcessLaunchTests
                 cancellation.CancelAfter(TimeSpan.FromMilliseconds(100));
 
                 ImmutableBootstrapAdmissionResult failedAdmission = await failed.WaitForAdmissionAsync(
-                    AdmissionBudget,
+                    _admissionBudget,
                     cancellation.Token);
 
                 Assert.Equal(
@@ -244,7 +244,7 @@ public sealed class ImmutableBootstrapProcessLaunchTests
         cancellation.CancelAfter(TimeSpan.FromMilliseconds(100));
 
         ImmutableBootstrapAdmissionResult result = await launch.WaitForAdmissionAsync(
-            AdmissionBudget,
+            _admissionBudget,
             cancellation.Token);
 
         Assert.Equal(ImmutableBootstrapAdmissionOutcome.HealthUnavailable, result.Outcome);
@@ -272,7 +272,7 @@ public sealed class ImmutableBootstrapProcessLaunchTests
         cancellation.Cancel();
 
         ImmutableBootstrapAdmissionResult result = await launch.WaitForAdmissionAsync(
-            AdmissionBudget,
+            _admissionBudget,
             cancellation.Token);
 
         Assert.Equal(ImmutableBootstrapAdmissionOutcome.HealthUnavailable, result.Outcome);
@@ -300,12 +300,12 @@ public sealed class ImmutableBootstrapProcessLaunchTests
         await client.FlushAsync(TestContext.Current.CancellationToken);
 
         ImmutableBootstrapAdmissionResult admission = await launch.WaitForAdmissionAsync(
-            AdmissionBudget,
+            _admissionBudget,
             TestContext.Current.CancellationToken);
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         cancellation.CancelAfter(TimeSpan.FromMilliseconds(100));
         ImmutableBootstrapCompletionResult completion =
-            await launch.WaitForCompletionAsync(CompletionBudget, cancellation.Token);
+            await launch.WaitForCompletionAsync(_completionBudget, cancellation.Token);
 
         Assert.Equal(ImmutableBootstrapAdmissionOutcome.Admitted, admission.Outcome);
         Assert.Equal(ImmutableBootstrapCompletionOutcome.Unavailable, completion.Outcome);
@@ -325,17 +325,17 @@ public sealed class ImmutableBootstrapProcessLaunchTests
         pipe.DisposeLocalCopyOfClientHandle();
         using ImmutableBootstrapProcessLaunch launch = CreateBootstrapLaunch(process, pipe, workspace.RootPath);
         Assert.Equal(ImmutableBootstrapCompletionOutcome.Unavailable,
-            (await launch.WaitForCompletionAsync(CompletionBudget, TestContext.Current.CancellationToken)).Outcome);
+            (await launch.WaitForCompletionAsync(_completionBudget, TestContext.Current.CancellationToken)).Outcome);
         await writer.WriteAsync("ADMITTED\n"u8.ToArray(), TestContext.Current.CancellationToken);
         await writer.FlushAsync(TestContext.Current.CancellationToken);
         Assert.Equal(ImmutableBootstrapAdmissionOutcome.Admitted,
-            (await launch.WaitForAdmissionAsync(AdmissionBudget, TestContext.Current.CancellationToken)).Outcome);
+            (await launch.WaitForAdmissionAsync(_admissionBudget, TestContext.Current.CancellationToken)).Outcome);
         Assert.Equal(ImmutableBootstrapAdmissionOutcome.HealthUnavailable,
-            (await launch.WaitForAdmissionAsync(AdmissionBudget, TestContext.Current.CancellationToken)).Outcome);
+            (await launch.WaitForAdmissionAsync(_admissionBudget, TestContext.Current.CancellationToken)).Outcome);
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         cancellation.Cancel();
         Assert.Equal(ImmutableBootstrapCompletionOutcome.Unavailable,
-            (await launch.WaitForCompletionAsync(CompletionBudget, cancellation.Token)).Outcome);
+            (await launch.WaitForCompletionAsync(_completionBudget, cancellation.Token)).Outcome);
         Assert.False(IsRunning(processId));
     }
 
@@ -356,7 +356,7 @@ public sealed class ImmutableBootstrapProcessLaunchTests
         using ImmutableBootstrapProcessLaunch launch = CreateBootstrapLaunch(process, pipe, workspace.RootPath);
         await writer.WriteAsync(Encoding.UTF8.GetBytes(new string('界', characters) + "\n"), TestContext.Current.CancellationToken);
         await writer.FlushAsync(TestContext.Current.CancellationToken);
-        ImmutableBootstrapAdmissionResult result = await launch.WaitForAdmissionAsync(AdmissionBudget, TestContext.Current.CancellationToken);
+        ImmutableBootstrapAdmissionResult result = await launch.WaitForAdmissionAsync(_admissionBudget, TestContext.Current.CancellationToken);
         Assert.Equal(ImmutableBootstrapAdmissionOutcome.HealthUnavailable, result.Outcome);
         Assert.True(result.HasValidShape);
         Assert.False(IsRunning(processId));
@@ -383,8 +383,8 @@ public sealed class ImmutableBootstrapProcessLaunchTests
         await writer.FlushAsync(TestContext.Current.CancellationToken);
         await writer.DisposeAsync();
         Assert.Equal(ImmutableBootstrapAdmissionOutcome.Admitted,
-            (await launch.WaitForAdmissionAsync(AdmissionBudget, TestContext.Current.CancellationToken)).Outcome);
-        ImmutableBootstrapCompletionResult completion = await launch.WaitForCompletionAsync(CompletionBudget, TestContext.Current.CancellationToken);
+            (await launch.WaitForAdmissionAsync(_admissionBudget, TestContext.Current.CancellationToken)).Outcome);
+        ImmutableBootstrapCompletionResult completion = await launch.WaitForCompletionAsync(_completionBudget, TestContext.Current.CancellationToken);
         Assert.Equal(expected, completion.Outcome);
         Assert.Equal(code, completion.ExitCode);
         Assert.True(completion.HasValidShape);
@@ -408,8 +408,8 @@ public sealed class ImmutableBootstrapProcessLaunchTests
         await writer.FlushAsync(TestContext.Current.CancellationToken);
         await process.WaitForExitAsync(TestContext.Current.CancellationToken);
 
-        ImmutableBootstrapAdmissionResult admission = await launch.WaitForAdmissionAsync(AdmissionBudget, TestContext.Current.CancellationToken);
-        ImmutableBootstrapCompletionResult completion = await launch.WaitForCompletionAsync(CompletionBudget, TestContext.Current.CancellationToken);
+        ImmutableBootstrapAdmissionResult admission = await launch.WaitForAdmissionAsync(_admissionBudget, TestContext.Current.CancellationToken);
+        ImmutableBootstrapCompletionResult completion = await launch.WaitForCompletionAsync(_completionBudget, TestContext.Current.CancellationToken);
 
         Assert.Equal(ImmutableBootstrapAdmissionOutcome.Admitted, admission.Outcome);
         Assert.Equal(ImmutableBootstrapCompletionOutcome.TerminationUnconfirmed, completion.Outcome);
@@ -433,7 +433,7 @@ public sealed class ImmutableBootstrapProcessLaunchTests
         using var pipe = new AnonymousPipeServerStream(PipeDirection.In, HandleInheritability.None);
         pipe.DisposeLocalCopyOfClientHandle();
         using ImmutableBootstrapProcessLaunch launch = CreateBootstrapLaunch(process, pipe, workspace.RootPath);
-        ImmutableBootstrapAdmissionResult result = await launch.WaitForAdmissionAsync(AdmissionBudget, TestContext.Current.CancellationToken);
+        ImmutableBootstrapAdmissionResult result = await launch.WaitForAdmissionAsync(_admissionBudget, TestContext.Current.CancellationToken);
         Assert.Equal(outcome, result.Outcome);
         Assert.Equal(code, result.ExitCode);
         Assert.Equal(issue, result.ExitIssue);
@@ -527,7 +527,7 @@ public sealed class ImmutableBootstrapProcessLaunchTests
             new SlowThenRealTermination(TimeSpan.FromSeconds(1)));
         await client.WriteAsync("ADMITTED\n"u8.ToArray(), TestContext.Current.CancellationToken);
         await client.FlushAsync(TestContext.Current.CancellationToken);
-        ImmutableBootstrapAdmissionResult admission = await launch.WaitForAdmissionAsync(AdmissionBudget, TestContext.Current.CancellationToken);
+        ImmutableBootstrapAdmissionResult admission = await launch.WaitForAdmissionAsync(_admissionBudget, TestContext.Current.CancellationToken);
         var budget = new ImmutableBootstrapWaitBudget(TimeSpan.FromMilliseconds(100), TimeSpan.FromMilliseconds(600));
         using var operationCutoff = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         operationCutoff.CancelAfter(budget.RemainingOperation);

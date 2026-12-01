@@ -27,7 +27,7 @@ public sealed class LauncherBootstrapRuntimeTests
         TransportFixture.Names.BootstrapIdentity, TransportFixture.Names.LauncherReadyHandle,
         TransportFixture.Names.ExpectedLauncherReady,
     ];
-    private static readonly TraceExpectations ExpectedTrace = new(
+    private static readonly TraceExpectations _expectedTrace = new(
         ["compose", "app.load"], ["lifetime"],
         ["lifetime", "compose", "app.load", "lease.dispose", "job.dispose"],
         ["writer.acquire", "app.load", "launcher.load", "writer.dispose"]);
@@ -52,7 +52,7 @@ public sealed class LauncherBootstrapRuntimeTests
             return Services(new StateStore(new(null, VersionManagerStateLoadIssue.Invalid), trace));
         });
         Assert.Equal(10, await runtime.RunEntryAsync(workspace.RootPath, workspace.GetPath("state.json"), TestContext.Current.CancellationToken));
-        Assert.Equal(ExpectedTrace.Legacy, trace.Events);
+        Assert.Equal(_expectedTrace.Legacy, trace.Events);
     }
 
     /// <summary>Every partial startup component is consumed and rejected before managed-root validation or adapter composition.</summary>
@@ -114,13 +114,13 @@ public sealed class LauncherBootstrapRuntimeTests
         }, hooks);
         Task<int> entry = runtime.RunEntryAsync(workspace.RootPath, workspace.GetPath("state.json"), TestContext.Current.CancellationToken).AsTask();
         Assert.False(entry.IsCompleted);
-        Assert.Equal(ExpectedTrace.BeforeAuthorization, trace.Events);
+        Assert.Equal(_expectedTrace.BeforeAuthorization, trace.Events);
         Assert.Null(Environment.GetEnvironmentVariable(TransportFixture.Names.BootstrapIdentity));
         Assert.Equal(0u, WindowsPipeHandles.Flags(startHandle) & 1u);
         Assert.Equal(0u, WindowsPipeHandles.Flags(admissionHandle) & 1u);
         Assert.True(start.TryAuthorize());
         Assert.Equal(10, await entry.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
-        Assert.Equal(ExpectedTrace.Inherited, trace.Events);
+        Assert.Equal(_expectedTrace.Inherited, trace.Events);
         Assert.False(WindowsPipeHandles.IsOpen(startHandle));
         Assert.False(WindowsPipeHandles.IsOpen(admissionHandle));
         // The local seam isolates capture order; the linked child also runs native capture
@@ -259,7 +259,7 @@ public sealed class LauncherBootstrapRuntimeTests
         using var reader = new StreamReader(pipe, Encoding.UTF8, leaveOpen: true);
         string bytes = await reader.ReadToEndAsync(TestContext.Current.CancellationToken).WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
         Assert.Equal(LauncherReadyProtocol.Create(expected, Admission) + "\n", bytes);
-        Assert.Equal(ExpectedTrace.Ready, trace.Events);
+        Assert.Equal(_expectedTrace.Ready, trace.Events);
         Assert.False(await runtime.ReportNestedReadyAsync(context, workspace.RootPath, workspace.GetPath("state.json"), TestContext.Current.CancellationToken));
     }
 
@@ -353,11 +353,11 @@ public sealed class LauncherBootstrapRuntimeTests
 
     private sealed class TraceLog
     {
-        private readonly object _sync = new();
-        // Guard: _sync protects trace writes and immutable snapshots.
+        private readonly Lock _gate = new();
+        // Guard: _gate protects trace writes and immutable snapshots.
         private readonly List<string> _events = [];
-        internal void Add(string value) { lock (_sync) { _events.Add(value); } }
-        internal string[] Events { get { lock (_sync) { return [.. _events]; } } }
+        internal void Add(string value) { lock (_gate) { _events.Add(value); } }
+        internal string[] Events { get { lock (_gate) { return [.. _events]; } } }
     }
     private sealed class ActionDisposable(Action action) : IDisposable
     {

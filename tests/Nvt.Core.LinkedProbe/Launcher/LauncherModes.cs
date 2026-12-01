@@ -15,7 +15,7 @@ namespace Nvt.Core.LinkedProbe.Launcher;
 internal static class LauncherModes
 {
     internal const string JobNamePrefix = @"Local\CoreFixture.ManagedTree";
-    private static readonly byte[] StartBytes = "START\n"u8.ToArray();
+    private static readonly byte[] _startBytes = "START\n"u8.ToArray();
 
     internal static ProductDescriptor Descriptor(ProbeContext context) => new(
         "Fixture", "test-runtime", "test-registry", "Fixture.exe", "launcher/Fixture.Launcher.exe",
@@ -210,7 +210,7 @@ internal static class LauncherModes
     {
         using BootstrapStartGate gate = BootstrapStartGate.Capture(context.ProtocolNames);
         if (gate.Outcome != BootstrapStartGateInheritanceOutcome.Inherited) { return false; }
-        return await gate.WaitForStartAsync(StartBytes, context.CancellationToken).ConfigureAwait(false);
+        return await gate.WaitForStartAsync(_startBytes, context.CancellationToken).ConfigureAwait(false);
     }
 
     [DllImport("kernel32.dll", SetLastError = true)]

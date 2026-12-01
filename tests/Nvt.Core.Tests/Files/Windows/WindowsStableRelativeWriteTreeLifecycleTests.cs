@@ -4,6 +4,7 @@ using Microsoft.Win32.SafeHandles;
 using Nvt.Core.Files.Windows;
 using Nvt.Core.Launcher.Contracts;
 using Xunit;
+using TestFiles = Nvt.Core.TestSupport.TestFiles;
 
 namespace Nvt.Core.Tests.Files.Windows;
 
@@ -381,7 +382,7 @@ public sealed class WindowsStableRelativeWriteTreeLifecycleTests
         internal void CreateForeignStagingReplacement()
         {
             Directory.CreateDirectory(StagingPath);
-            File.WriteAllText(Path.Combine(StagingPath, "foreign.txt"), "foreign");
+            TestFiles.WriteAllText(Path.Combine(StagingPath, "foreign.txt"), "foreign");
         }
 
         internal string[] SnapshotPaths() => Directory

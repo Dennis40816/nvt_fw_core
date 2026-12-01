@@ -56,7 +56,7 @@ public sealed class BoundedFileReaderStorageBoundaryTests
     public async Task ReadAndHashAsyncCancelsBeforeCaptureStorageBoundary(int delta)
     {
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        cancellation.Cancel();
+        await cancellation.CancelAsync();
         long length = (long)Array.MaxLength + delta;
         await using var stream = new GeneratedReadStream(length);
 

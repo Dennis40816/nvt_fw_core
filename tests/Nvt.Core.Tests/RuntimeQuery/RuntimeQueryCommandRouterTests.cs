@@ -10,7 +10,7 @@ namespace Nvt.Core.Tests.RuntimeQuery;
 /// <summary>Characterizes the command router and the request check.</summary>
 public sealed class RuntimeQueryCommandRouterTests
 {
-    private static readonly string[] RegisteredNames = ["zeta", "alpha", "Case", " padded "];
+    private static readonly string[] _registeredNames = ["zeta", "alpha", "Case", " padded "];
     /// <summary>Routing trims and lowercases names and reports unknown names with the source message.</summary>
     [Theory]
     [MemberData(nameof(RuntimeQueryCommandCases.Commands), MemberType = typeof(RuntimeQueryCommandCases))]
@@ -117,12 +117,12 @@ public sealed class RuntimeQueryCommandRouterTests
             [" padded "] = (_, cancellationToken) => Task.FromResult(RuntimeQueryResponseEnvelope.Success(null))
         };
         var router = new RuntimeQueryCommandRouter(handlers);
-        Assert.Equal(RegisteredNames, router.RegisteredCommands);
+        Assert.Equal(_registeredNames, router.RegisteredCommands);
         var list = Assert.IsAssignableFrom<IList<string>>(router.RegisteredCommands);
         Assert.True(list.IsReadOnly);
         Assert.Throws<NotSupportedException>(() => list.Add("extra"));
         Assert.Throws<NotSupportedException>(() => list[0] = "changed");
-        Assert.Equal(RegisteredNames, handlers.Keys);
+        Assert.Equal(_registeredNames, handlers.Keys);
     }
 
     /// <summary>An empty handler table registers no commands.</summary>

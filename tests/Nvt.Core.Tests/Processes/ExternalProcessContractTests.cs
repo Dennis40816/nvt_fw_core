@@ -9,10 +9,10 @@ namespace Nvt.Core.Tests.Processes;
 /// <summary>Characterizes launch validation, argument ownership, result equality, and failure contracts.</summary>
 public sealed class ExternalProcessContractTests
 {
-    private static readonly string[] OriginalArguments = ["first", "two words", ""];
-    private static readonly string[] CleanupNames =
+    private static readonly string[] _originalArguments = ["first", "two words", ""];
+    private static readonly string[] _cleanupNames =
         ["Complete", "TerminationUnconfirmed", "OutputStreamHeldOpen", "OutputReadFailed"];
-    private static readonly int[] CleanupValues = [0, 1, 2, 3];
+    private static readonly int[] _cleanupValues = [0, 1, 2, 3];
 
     /// <summary>Null paths retain the source's null exception type and parameter name.</summary>
     [Theory]
@@ -122,7 +122,7 @@ public sealed class ExternalProcessContractTests
         arguments.Add("later");
         arguments.Clear();
 
-        Assert.Equal(OriginalArguments, request.Arguments);
+        Assert.Equal(_originalArguments, request.Arguments);
         Assert.Equal(" tool ", request.ExecutablePath);
         Assert.Equal(" work ", request.WorkingDirectory);
 
@@ -223,7 +223,7 @@ public sealed class ExternalProcessContractTests
     [Fact]
     public void CleanupEnumPreservesExactNamesAndOrder()
     {
-        Assert.Equal(CleanupNames, Enum.GetNames<ExternalProcessCleanup>());
-        Assert.Equal(CleanupValues, Enum.GetValues<ExternalProcessCleanup>().Select(value => (int)value));
+        Assert.Equal(_cleanupNames, Enum.GetNames<ExternalProcessCleanup>());
+        Assert.Equal(_cleanupValues, Enum.GetValues<ExternalProcessCleanup>().Select(value => (int)value));
     }
 }

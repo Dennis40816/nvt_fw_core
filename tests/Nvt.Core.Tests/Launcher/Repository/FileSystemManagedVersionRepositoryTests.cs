@@ -6,6 +6,7 @@ using Nvt.Core.Launcher.Repository;
 using Nvt.Core.Tests.Launcher.Contracts;
 using Nvt.Core.Tests.Launcher.Verification;
 using Xunit;
+using TestFiles = Nvt.Core.TestSupport.TestFiles;
 
 namespace Nvt.Core.Tests.Launcher.Repository;
 
@@ -110,7 +111,7 @@ public sealed class FileSystemManagedVersionRepositoryTests
         string otherSource = fixture.PathFor("other-source");
         string changedPath = Path.Combine(otherSource, Assert.IsType<string>(changed.Candidate.PackagePath.Value));
         Directory.CreateDirectory(Path.GetDirectoryName(changedPath)!);
-        await File.WriteAllBytesAsync(changedPath, changed.PackageBytes, TestContext.Current.CancellationToken);
+        await TestFiles.WriteAllBytesAsync(changedPath, changed.PackageBytes, TestContext.Current.CancellationToken);
         var conflict = await new FileSystemManagedVersionRepository(ContractFixture.Descriptor, changed.Policy,
             PackageFixture.FrozenLimits, fixture.Codec).InstallAsync(fixture.ManagedRoot, otherSource, changed.Candidate,
                 TestContext.Current.CancellationToken);
@@ -119,7 +120,7 @@ public sealed class FileSystemManagedVersionRepositoryTests
         Assert.True(second.WasAlreadyInstalled);
         Assert.Equal(ManagedVersionInstallIssue.IdentityConflict, conflict.Issue);
         Assert.Equal(first.Admission, second.Admission);
-        Assert.Equal(fixture.Package.Files["README.txt"], await File.ReadAllBytesAsync(fixture.InstalledPath("README.txt"),
+        Assert.Equal(fixture.Package.Files["README.txt"], await TestFiles.ReadAllBytesAsync(fixture.InstalledPath("README.txt"),
             TestContext.Current.CancellationToken));
     }
 
@@ -145,7 +146,7 @@ public sealed class FileSystemManagedVersionRepositoryTests
     {
         using var fixture = new RepositoryFixture();
         Directory.CreateDirectory(fixture.VersionRoot);
-        await File.WriteAllTextAsync(fixture.InstalledPath("unknown.txt"), "unknown", TestContext.Current.CancellationToken);
+        await TestFiles.WriteAllTextAsync(fixture.InstalledPath("unknown.txt"), "unknown", TestContext.Current.CancellationToken);
         var observed = await fixture.Repository.InventoryAsync(fixture.ManagedRoot, [], null, null, null,
             TestContext.Current.CancellationToken);
         var deleted = await fixture.Repository.DeleteAsync(fixture.ManagedRoot,
@@ -192,7 +193,7 @@ public sealed class FileSystemManagedVersionRepositoryTests
         }
         else if (mutation == "extra")
         {
-            await File.WriteAllTextAsync(fixture.InstalledPath("extra.txt"), "extra", TestContext.Current.CancellationToken);
+            await TestFiles.WriteAllTextAsync(fixture.InstalledPath("extra.txt"), "extra", TestContext.Current.CancellationToken);
         }
         else if (mutation == "manifest")
         {

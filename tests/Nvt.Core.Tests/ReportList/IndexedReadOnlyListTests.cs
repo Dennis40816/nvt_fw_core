@@ -10,8 +10,8 @@ namespace Nvt.Core.Tests.ReportList;
 /// <summary>Characterizes ordered views and their source-dependent lookup semantics.</summary>
 public sealed class IndexedReadOnlyListTests
 {
-    private static readonly int[] LastIndexOnly = [2];
-    private static readonly int[] LastThenFirstIndices = [2, 0];
+    private static readonly int[] _lastIndexOnly = [2];
+    private static readonly int[] _lastThenFirstIndices = [2, 0];
 
     /// <summary>Selection lookup skips an in-flight row without waiting or invoking its factory again.</summary>
     [Fact]
@@ -157,12 +157,12 @@ public sealed class IndexedReadOnlyListTests
         Assert.Empty(calls);
         Assert.True(enumerator.MoveNext());
         object first = enumerator.Current;
-        Assert.Equal(LastIndexOnly, calls);
+        Assert.Equal(_lastIndexOnly, calls);
         Assert.True(enumerator.MoveNext());
         Assert.True(enumerator.MoveNext());
         Assert.Same(first, enumerator.Current);
         Assert.False(enumerator.MoveNext());
-        Assert.Equal(LastThenFirstIndices, calls);
+        Assert.Equal(_lastThenFirstIndices, calls);
         Assert.Equal(2, source.MaterializedCount);
     }
 
@@ -245,11 +245,11 @@ public sealed class IndexedReadOnlyListTests
 
         Assert.Empty(calls);
         Assert.Equal(1, view.IndexOf(new SyntheticRow(0)));
-        Assert.Equal(LastThenFirstIndices, calls);
+        Assert.Equal(_lastThenFirstIndices, calls);
         calls.Clear();
 
         Assert.True(view.Contains(new SyntheticRow(2)));
-        Assert.Equal(LastIndexOnly, calls);
+        Assert.Equal(_lastIndexOnly, calls);
     }
 
     private sealed record SyntheticRow(int Key);

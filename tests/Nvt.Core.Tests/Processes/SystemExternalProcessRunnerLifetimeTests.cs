@@ -19,8 +19,8 @@ namespace Nvt.Core.Tests.Processes;
 public sealed partial class SystemExternalProcessRunnerLifetimeTests
 {
     private const int HelperLifetimeSeconds = 30;
-    private static readonly string[] QuietArguments = ["--mode", "silent-wait"];
-    private static readonly string[] ExitArguments = ["--mode", "exit"];
+    private static readonly string[] _quietArguments = ["--mode", "silent-wait"];
+    private static readonly string[] _exitArguments = ["--mode", "exit"];
     private static readonly TimeSpan Watchdog = TimeSpan.FromSeconds(40);
     private static readonly TimeSpan SchedulingMargin = TimeSpan.FromSeconds(4);
     // Cancel() must return, not block on the termination it requests. A blocking callback waits for the 60 s helper,
@@ -420,7 +420,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
         return new ExternalProcessStartInfo(
             ProcessProbe.Executable,
             root,
-            QuietArguments,
+            _quietArguments,
             timeout);
     }
 
@@ -429,7 +429,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
         return new ExternalProcessStartInfo(
             ProcessProbe.Executable,
             root,
-            ExitArguments,
+            _exitArguments,
             TimeSpan.FromSeconds(HelperLifetimeSeconds));
     }
 

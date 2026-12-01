@@ -25,8 +25,8 @@ public sealed class UiResourceResolverTests
     private const string Core = "Core";
     private const string FrozenNfh = "FrozenNfh";
     private const string ThemedColorKey = "Test.ThemedColor";
-    private static readonly Color LightColor = Color.Parse("#FF102030");
-    private static readonly Color DarkColor = Color.Parse("#FF405060");
+    private static readonly Color _lightColor = Color.Parse("#FF102030");
+    private static readonly Color _darkColor = Color.Parse("#FF405060");
 
     /// <summary>A control in a window resolves its own theme dictionary for Light and Dark.</summary>
     [AvaloniaTheory]
@@ -39,12 +39,12 @@ public sealed class UiResourceResolverTests
         try
         {
             window.RequestedThemeVariant = ThemeVariant.Light;
-            Assert.Equal(LightColor, resolver.GetColor(owner, ThemedColorKey));
+            Assert.Equal(_lightColor, resolver.GetColor(owner, ThemedColorKey));
             Assert.Equal(ExpectedApplicationColor("NfcSurfaceBrush", ThemeVariant.Light),
                 resolver.GetColor(owner, "NfcSurfaceBrush"));
 
             window.RequestedThemeVariant = ThemeVariant.Dark;
-            Assert.Equal(DarkColor, resolver.GetColor(owner, ThemedColorKey));
+            Assert.Equal(_darkColor, resolver.GetColor(owner, ThemedColorKey));
             Assert.Equal(ExpectedApplicationColor("NfcSurfaceBrush", ThemeVariant.Dark),
                 resolver.GetColor(owner, "NfcSurfaceBrush"));
         }
@@ -210,8 +210,8 @@ public sealed class UiResourceResolverTests
     {
         var owner = new Border();
         var window = new Window { Content = owner };
-        var light = new ResourceDictionary { [ThemedColorKey] = LightColor };
-        var dark = new ResourceDictionary { [ThemedColorKey] = DarkColor };
+        var light = new ResourceDictionary { [ThemedColorKey] = _lightColor };
+        var dark = new ResourceDictionary { [ThemedColorKey] = _darkColor };
         window.Resources.ThemeDictionaries[ThemeVariant.Light] = light;
         window.Resources.ThemeDictionaries[ThemeVariant.Dark] = dark;
         window.Show();

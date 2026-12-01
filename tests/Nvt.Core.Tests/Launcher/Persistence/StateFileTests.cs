@@ -3,6 +3,7 @@
 using Nvt.Core.Launcher.Activation;
 using Nvt.Core.Launcher.Persistence;
 using Xunit;
+using TestFiles = Nvt.Core.TestSupport.TestFiles;
 
 namespace Nvt.Core.Tests.Launcher.Persistence;
 
@@ -39,7 +40,7 @@ public sealed class StateFileTests
         Assert.Equal(expected, actual);
         Assert.Equal(("synthetic-source", true), SyntheticStateCodec.Decode(actual));
         string publishedPath = launcher ? journal.StatePathIdentity : app.StatePathIdentity;
-        Assert.Equal(expected, await File.ReadAllBytesAsync(publishedPath, Token));
+        Assert.Equal(expected, await TestFiles.ReadAllBytesAsync(publishedPath, Token));
         Assert.False(File.Exists(publishedPath + ".tmp"));
         Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(path)!, "*.tmp"));
         Assert.True(lease.HoldsStatePath(path));
@@ -111,7 +112,7 @@ public sealed class StateFileTests
             case 1: bytes[1] = 2; break;
             case 2: bytes = [.. bytes, 0]; break;
         }
-        await File.WriteAllBytesAsync(file.StatePathIdentity, bytes, Token);
+        await TestFiles.WriteAllBytesAsync(file.StatePathIdentity, bytes, Token);
         byte[]? raw = await file.ReadAsync(Token);
         Assert.Equal(bytes, raw);
         Assert.Null(SyntheticStateCodec.Decode(raw));
@@ -141,12 +142,12 @@ public sealed class StateFileTests
         string actualPath = launcher ? journal.StatePathIdentity : path;
         byte[] bytes = new byte[length];
         Array.Fill(bytes, (byte)0xA5);
-        await File.WriteAllBytesAsync(actualPath, bytes, Token);
+        await TestFiles.WriteAllBytesAsync(actualPath, bytes, Token);
         byte[]? read = launcher ? await journal.ReadAsync(Token) : await app.ReadAsync(Token);
         if (length == 0 || length > maximum) Assert.Null(read);
         else Assert.Equal(bytes, read);
         byte[] prior = [0x13];
-        await File.WriteAllBytesAsync(actualPath, prior, Token);
+        await TestFiles.WriteAllBytesAsync(actualPath, prior, Token);
         if (launcher)
         {
             LauncherBootstrapStateSaveResult saved = await journal.TryWriteAsync(bytes, Token);
@@ -158,7 +159,7 @@ public sealed class StateFileTests
             Assert.Equal("Version-manager state exceeds its bounded size.", error.Message);
         }
         else await app.WriteAsync(bytes, Token);
-        Assert.Equal(length > maximum ? prior : bytes, await File.ReadAllBytesAsync(actualPath, Token));
+        Assert.Equal(length > maximum ? prior : bytes, await TestFiles.ReadAllBytesAsync(actualPath, Token));
         Assert.Empty(Directory.GetFiles(workspace.Root, "*.tmp"));
     }
 
@@ -219,7 +220,7 @@ public sealed class StateFileTests
         using var workspace = new StateFileWorkspace();
         string target = workspace.PathFor("target.bin");
         string link = workspace.PathFor("link.bin");
-        await File.WriteAllBytesAsync(target, new byte[1], Token);
+        await TestFiles.WriteAllBytesAsync(target, new byte[1], Token);
         try { File.CreateSymbolicLink(link, target); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
         {
@@ -235,7 +236,7 @@ public sealed class StateFileTests
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows sharing modes are required.");
         using var workspace = new StateFileWorkspace();
         string path = workspace.PathFor();
-        await File.WriteAllBytesAsync(path, new byte[1], Token);
+        await TestFiles.WriteAllBytesAsync(path, new byte[1], Token);
         using var held = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
         await Assert.ThrowsAnyAsync<IOException>(async () => await new VersionManagerStateFile(path, 1).ReadAsync(Token));
     }

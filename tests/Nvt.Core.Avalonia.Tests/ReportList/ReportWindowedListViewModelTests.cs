@@ -11,7 +11,7 @@ namespace Nvt.Core.Avalonia.Tests.ReportList;
 /// <summary>Frozen fixed-window assertions and boundary, identity and notification characterization.</summary>
 public sealed class ReportWindowedListViewModelTests
 {
-    private static readonly string[] PageNotifications =
+    private static readonly string[] _pageNotifications =
     [
         "items:Count", "items:Item[]", "items:Reset",
         "model:VisibleCount", "model:PageIndex", "model:HasPreviousPage", "model:HasNextPage",
@@ -297,7 +297,7 @@ public sealed class ReportWindowedListViewModelTests
         };
 
         navigator.NextPageCommand.Execute(null);
-        Assert.Equal(PageNotifications, notifications);
+        Assert.Equal(_pageNotifications, notifications);
 
         notifications.Clear();
         navigator.ShowItemAt(deferred ? 1 : 2);
@@ -308,7 +308,7 @@ public sealed class ReportWindowedListViewModelTests
             expectedIndex = 0;
             expectedVisible = 2;
             navigator.PreviousPageCommand.Execute(null);
-            Assert.Equal(PageNotifications, notifications);
+            Assert.Equal(_pageNotifications, notifications);
         }
     }
 
@@ -448,7 +448,7 @@ public sealed class ReportWindowedListViewModelTests
 
         Assert.Equal(1, navigator.PageIndex);
         Assert.Equal(2, Assert.Single(navigator.Items));
-        Assert.Equal(PageNotifications.Take(3), notifications);
+        Assert.Equal(_pageNotifications.Take(3), notifications);
         Assert.False(navigator.NextPageCommand.CanExecute(null));
         Assert.True(navigator.PreviousPageCommand.CanExecute(null));
     }
