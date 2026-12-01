@@ -1,12 +1,12 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
 using Avalonia;
-using Avalonia.Threading;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.LogicalTree;
+using Avalonia.Threading;
 using Nvt.Core.Avalonia.Icons;
 using Nvt.Core.Avalonia.LogConsole;
 using Nvt.Core.LogConsole;
@@ -386,7 +386,6 @@ public sealed class ConsoleRowInteractionTests
         scene.SendKey(Key.End, RawInputModifiers.Shift);
 
         Assert.True(published);
-
         Assert.True(scene.Controller.ViewState.Selection.Count >= 61,
             "selected " + string.Join(",", scene.Controller.ViewState.Selection.Order()));
     }
