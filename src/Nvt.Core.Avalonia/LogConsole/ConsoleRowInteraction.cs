@@ -57,7 +57,7 @@ internal sealed class ConsoleRowInteraction
         if (action == ConsoleSelectionAction.Replace)
             action = intent.Modifiers.HasFlag(KeyModifiers.Shift) ? ConsoleSelectionAction.Range
                 : intent.Modifiers.HasFlag(KeyModifiers.Control) ? ConsoleSelectionAction.Toggle : action;
-        var (selected, anchor) = ConsoleRowSelection.Select(projection.Rows, row, state.Selection, origin, action);
+        var (selected, anchor) = ConsoleRowSelection.Select(projection.Rows, row, state.Selection, origin, action, FindEntry);
         if (moveFocus)
             _focus = new(row.MemberSequences[0], intent.Modifiers.HasFlag(KeyModifiers.Shift) ? anchor : row.MemberSequences[0]);
         var expanded = ConsoleRowSelection.Expand(state.ExpandedIds, row.Id, intent.Toggle, intent.Expanded);

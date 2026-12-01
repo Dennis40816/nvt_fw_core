@@ -21,7 +21,8 @@ public sealed class ConsoleRowSelectionTests
         using var content = new InMemoryLogTextContent("message");
         var rows = Rows(content);
         var selection = ImmutableHashSet.Create(1L, 2L, 9L);
-        var result = ConsoleRowSelection.Select(rows, rows[rowIndex], selection, 1, (ConsoleSelectionAction)action);
+        var result = ConsoleRowSelection.Select(rows, rows[rowIndex], selection, 1, (ConsoleSelectionAction)action,
+            static _ => throw new InvalidOperationException());
         Assert.Equal(expected, result.Selection.Order());
         Assert.Equal(1, result.Anchor);
         if (action == 3) Assert.Same(selection, result.Selection);
@@ -36,9 +37,20 @@ public sealed class ConsoleRowSelectionTests
     {
         using var content = new InMemoryLogTextContent("message");
         var rows = Rows(content);
-        var result = ConsoleRowSelection.Select(rows, rows[rowIndex], [9], anchor, ConsoleSelectionAction.Range);
+        var result = ConsoleRowSelection.Select(rows, rows[rowIndex], [9], anchor, ConsoleSelectionAction.Range,
+            entry => ConsoleRowSelection.FindEntry(rows, entry));
         Assert.Equal(expected, result.Selection.Order());
         Assert.Equal(expectedAnchor, result.Anchor);
+    }
+
+    [Fact]
+    public void RangeResetsAnchorWhenLookupCannotFindItInTheCurrentProjection()
+    {
+        using var content = new InMemoryLogTextContent("message");
+        var rows = Rows(content);
+        var result = ConsoleRowSelection.Select(rows, rows[1], [9], 2, ConsoleSelectionAction.Range, static _ => -1);
+        Assert.Equal(new long[] { 1, 3 }, result.Selection.Order());
+        Assert.Equal(1, result.Anchor);
     }
 
     [Theory]

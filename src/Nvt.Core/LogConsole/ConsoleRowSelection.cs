@@ -12,12 +12,13 @@ internal static class ConsoleRowSelection
         => row.MemberSequences.Any(selection.Contains);
 
     internal static (ImmutableHashSet<long> Selection, long Anchor) Select(ImmutableArray<ConsoleRow> rows,
-        ConsoleRow row, ImmutableHashSet<long> selection, long anchor, ConsoleSelectionAction action)
+        ConsoleRow row, ImmutableHashSet<long> selection, long anchor, ConsoleSelectionAction action,
+        Func<long, int> findEntry)
     {
         if (action == ConsoleSelectionAction.Range)
         {
             var end = rows.IndexOf(row);
-            var start = FindEntry(rows, anchor);
+            var start = findEntry(anchor);
             if (start < 0) { start = end; anchor = row.MemberSequences[0]; }
             return (rows.Skip(Math.Min(start, end)).Take(Math.Abs(end - start) + 1)
                 .SelectMany(item => item.MemberSequences).ToImmutableHashSet(), anchor);
