@@ -360,14 +360,14 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
             $calls[2].AppToken | Should Be $true
             Assert-NoToken
         }
-        It 'leaves a correct-author PR open with CloseOnWrongAuthor and registers it, because it is not a draft' {
+        It 'leaves a correct-author PR open with CloseOnWrongAuthor and does not register it by default' {
             Set-Responses @((New-ApiStep pulls POST @{ number = 7 } -App),
-                (New-ApiStep pulls/7 -Value @{ user = @{ login = 'example-app[bot]' } }), (New-PrStep))
+                (New-ApiStep pulls/7 -Value @{ user = @{ login = 'example-app[bot]' } }))
             $result = New-GhAppPullRequest -Head test/module -Title title -BodyFile $script:BodyFile -CloseOnWrongAuthor
             $result.Number | Should Be 7
             $result.Url | Should Be "https://github.com/$script:RepositoryName/pull/7"
-            $result.ReviewRequest.head | Should Be $script:HeadSha
-            @(Get-Calls).Count | Should Be 3
+            $result.ReviewRequest | Should Be $null
+            @(Get-Calls).Count | Should Be 2
             Assert-NoToken ($result | Out-String)
         }
         It 'replaces a PR body from a file through the App' {
@@ -3292,19 +3292,32 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
             ($withoutTree.PSObject.Properties.Name -join ',') | Should Be 'owner,repo,number,head,requestedAt,base'
             @([IO.File]::ReadAllLines($script:LedgerFile)).Count | Should Be 2
         }
-        It 'registers a pull request that opens ready, with its patch-id' {
+        It 'registers a pull request that opens ready with -RequestOwnerReview, with its patch-id' {
             Set-Responses @((New-ApiStep pulls POST @{ number = 7 } -App), (New-ApiStep pulls/7 -Value @{ user = @{ login = 'example-app[bot]' } }),
                 (New-PrStep -Pr (New-Pr -Head $script:ReviewedSha -BaseHead $script:ReviewBase)))
-            $result = New-GhAppPullRequest -Head test/module -Title title -BodyFile $script:BodyFile -Worktree $script:ReviewGitRoot
+            $result = New-GhAppPullRequest -Head test/module -Title title -BodyFile $script:BodyFile -Worktree $script:ReviewGitRoot -RequestOwnerReview
             $result.ReviewRequest.head | Should Be $script:ReviewedSha
             $result.ReviewRequest.patchId | Should Be $script:PatchId
             @([IO.File]::ReadAllLines($script:LedgerFile)).Count | Should Be 1
         }
-        It 'registers a pull request that opens ready, without a patch-id when no worktree is given' {
+        It 'registers a pull request that opens ready with -RequestOwnerReview, without a patch-id when no worktree is given' {
             Set-Responses @((New-ApiStep pulls POST @{ number = 7 } -App), (New-ApiStep pulls/7 -Value @{ user = @{ login = 'example-app[bot]' } }), (New-PrStep))
-            $result = New-GhAppPullRequest -Head test/module -Title title -BodyFile $script:BodyFile
+            $result = New-GhAppPullRequest -Head test/module -Title title -BodyFile $script:BodyFile -RequestOwnerReview
             $result.ReviewRequest.head | Should Be $script:HeadSha
             ($result.ReviewRequest.PSObject.Properties.Name -join ',') | Should Be 'owner,repo,number,head,requestedAt,base'
+        }
+        It 'does not register a pull request that opens ready unless -RequestOwnerReview is given' {
+            Set-Responses @((New-ApiStep pulls POST @{ number = 7 } -App), (New-ApiStep pulls/7 -Value @{ user = @{ login = 'example-app[bot]' } }))
+            $result = New-GhAppPullRequest -Head test/module -Title title -BodyFile $script:BodyFile -Worktree $script:ReviewGitRoot
+            $result.Number | Should Be 7
+            $result.ReviewRequest | Should Be $null
+            @(Get-Calls).Count | Should Be 2
+            [IO.File]::Exists($script:LedgerFile) | Should Be $false
+        }
+        It 'refuses -Draft with -RequestOwnerReview before any write' {
+            Get-Message { New-GhAppPullRequest -Head test/module -Title title -BodyFile $script:BodyFile -Draft -RequestOwnerReview } |
+                Should Be 'A draft is never registered for owner review. Use Set-GhAppPullRequestReady when it is ready.'
+            @(Get-Calls).Count | Should Be 0
         }
         It 'does not register a draft pull request' {
             Set-Responses @((New-ApiStep pulls POST @{ number = 7 } -App), (New-ApiStep pulls/7 -Value @{ user = @{ login = 'example-app[bot]' } }))
