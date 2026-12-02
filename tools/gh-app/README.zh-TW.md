@@ -396,6 +396,8 @@ Set-GhAppPullRequestBase -Number 7 -NewBase main -ExpectedHeadSha '<HEAD_SHA>' -
 ## Merge-GhAppApprovedPullRequest
 
 `Merge-GhAppApprovedPullRequest` 依序處理 PR。已關閉或合併的 PR 會略過。
+每個編號都必須是正整數，可用整數或十進位字串給。`[char]` 例如 `'f'`（PowerShell 會轉成 102）、浮點數、布林、`0` 與負數，都會在任何請求之前停止整個呼叫。
+每個編號也必須在這個 repository 的 review ledger 有登記。有任何一個沒登記，就在讀取或合併這批的任何 PR 之前停止。
 遇到第一個不安全操作或失敗請求時，整批處理停止。
 10-05 規則允許在核准後乾淨合併 base，必要 checks 通過後保留原核准。
 人工解衝突必須重新取得 owner 核准並記錄新的送審 request。
@@ -529,6 +531,7 @@ Invoke-GhAppRead -Arguments @('pr', 'view', '7', '--json', 'state,headRefOid')
 ## Merge-GhAppTierBPullRequest
 
 這個函式合併一張 B 級 PR。B 級 PR 不經 owner 核准，所以工具自己證明每個條件，任一條件不成立就拒絕。
+`-Number` 必須是正整數，可用整數或十進位字串給。其他值（例如 `[char]`）會在任何請求之前停止呼叫。
 它不需要送審登記，也不需要 owner 核准。它讀 PR、review、workflow run、檔案與 review 討論串。
 
 下列條件全部成立才合併：
