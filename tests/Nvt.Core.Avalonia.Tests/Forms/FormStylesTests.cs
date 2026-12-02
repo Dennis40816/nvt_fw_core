@@ -387,7 +387,9 @@ public sealed class FormStylesTests
             var surface = Assert.IsAssignableFrom<Control>(Part<Popup>(combo, "PART_Popup").Child);
             Assert.Equal(limit, surface.Bounds.Height);
             ScrollViewer scroll = Assert.Single(surface.GetVisualDescendants().OfType<ScrollViewer>());
-            Assert.Equal(10 * (double)combo.FindResource("NfcControlHeight")!, scroll.Viewport.Height);
+            double rowHeight = (double)combo.FindResource("NfcControlHeight")!;
+            Assert.Equal(rowHeight, surface.GetVisualDescendants().OfType<ComboBoxItem>().First().Bounds.Height);
+            Assert.Equal(10 * rowHeight, scroll.Viewport.Height);
             Assert.True(scroll.Extent.Height > scroll.Viewport.Height);
         }
         finally { host.Close(); }

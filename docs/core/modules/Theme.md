@@ -817,7 +817,7 @@ Adopters: none yet.
 `ListStyles.axaml` gives `ListBoxItem` and `ComboBoxItem` one shared look.
 The ListBox host has no background, border, or padding. The app supplies its surrounding surface.
 Rows have a 32 DIP minimum height and padding 10,5.
-`FormStyles.axaml` limits every ComboBox drop-down to `Nvt.ComboBox.DropDownMaxHeight`, ten rows. A longer list scrolls.
+`FormStyles.axaml` limits every ComboBox drop-down to `Nvt.ComboBox.DropDownMaxHeight`, ten standard rows. A longer list scrolls.
 Add `compact` to a ListBox or individual item for a 24 DIP row with padding 10,0.
 The ComboBox box keeps its existing theme and template.
 
