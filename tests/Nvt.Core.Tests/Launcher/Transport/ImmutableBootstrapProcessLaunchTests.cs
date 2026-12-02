@@ -38,7 +38,7 @@ public sealed class ImmutableBootstrapProcessLaunchTests
             out int rootId);
         await using (client)
         {
-            int childId = await WaitForProcessMarkerAsync(marker);
+            int childId = await ProcessMarkerWaiter.WaitAsync(marker, TestContext.Current.CancellationToken);
             using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
             cancellation.CancelAfter(TimeSpan.FromMilliseconds(100));
 
@@ -64,7 +64,7 @@ public sealed class ImmutableBootstrapProcessLaunchTests
             marker,
             "tree-root-exit",
             out int rootId);
-        int childId = await WaitForProcessMarkerAsync(marker);
+        int childId = await ProcessMarkerWaiter.WaitAsync(marker, TestContext.Current.CancellationToken);
 
         ImmutableBootstrapAdmissionResult result = await launch.WaitForAdmissionAsync(
             _admissionBudget,
@@ -90,7 +90,7 @@ public sealed class ImmutableBootstrapProcessLaunchTests
             out int rootId);
         await using (client)
         {
-            int childId = await WaitForProcessMarkerAsync(marker);
+            int childId = await ProcessMarkerWaiter.WaitAsync(marker, TestContext.Current.CancellationToken);
             await client.WriteAsync("ADMITTED\n"u8.ToArray(), TestContext.Current.CancellationToken);
             await client.FlushAsync(TestContext.Current.CancellationToken);
             ImmutableBootstrapAdmissionResult admission = await launch.WaitForAdmissionAsync(
@@ -133,7 +133,7 @@ public sealed class ImmutableBootstrapProcessLaunchTests
                 exitCode);
             await using (client)
             {
-                childId = await WaitForProcessMarkerAsync(marker);
+                childId = await ProcessMarkerWaiter.WaitAsync(marker, TestContext.Current.CancellationToken);
                 await client.WriteAsync("ADMITTED\n"u8.ToArray(), TestContext.Current.CancellationToken);
                 await client.FlushAsync(TestContext.Current.CancellationToken);
 
@@ -174,7 +174,7 @@ public sealed class ImmutableBootstrapProcessLaunchTests
                        out _))
             await using (acceptedClient)
             {
-                acceptedChildId = await WaitForProcessMarkerAsync(acceptedMarker);
+                acceptedChildId = await ProcessMarkerWaiter.WaitAsync(acceptedMarker, TestContext.Current.CancellationToken);
                 await acceptedClient.WriteAsync(
                     "ADMITTED\n"u8.ToArray(),
                     TestContext.Current.CancellationToken);
@@ -201,7 +201,7 @@ public sealed class ImmutableBootstrapProcessLaunchTests
                 out int failedRootId);
             await using (failedClient)
             {
-                int failedChildId = await WaitForProcessMarkerAsync(failedMarker);
+                int failedChildId = await ProcessMarkerWaiter.WaitAsync(failedMarker, TestContext.Current.CancellationToken);
                 using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
                 cancellation.CancelAfter(TimeSpan.FromMilliseconds(100));
 
@@ -641,25 +641,6 @@ public sealed class ImmutableBootstrapProcessLaunchTests
         info.Environment["CORE_TEST_PROBE_MARKER"] = Path.Combine(root, "silent-probe");
         return ProcessLaunchGate.StartContained(info, [], static () => true)
             ?? throw new InvalidOperationException("Silent probe did not start.");
-    }
-
-    private static async Task<int> WaitForProcessMarkerAsync(string marker)
-    {
-        long startTimestamp = TimeProvider.System.GetTimestamp();
-        while (TimeProvider.System.GetElapsedTime(startTimestamp) < TimeSpan.FromMilliseconds(5_000))
-        {
-            try
-            {
-                if (File.Exists(marker) && int.TryParse(await File.ReadAllTextAsync(marker,
-                    TestContext.Current.CancellationToken), NumberStyles.None, CultureInfo.InvariantCulture, out int id))
-                {
-                    return id;
-                }
-            }
-            catch (IOException) { }
-            await Task.Delay(10, TestContext.Current.CancellationToken);
-        }
-        throw new InvalidOperationException("Process marker was not readable before its deadline.");
     }
 
     private static bool IsRunning(int id)

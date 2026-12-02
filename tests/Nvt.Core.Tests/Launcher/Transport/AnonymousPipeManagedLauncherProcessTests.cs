@@ -62,8 +62,8 @@ public sealed class AnonymousPipeManagedLauncherProcessTests
                 LauncherProcessStartResult result = await process.StartUntilReadyAsync(workspace.RootPath,
                     workspace.GetPath("state/custom state.json"), TransportFixture.Launcher(), lease,
                     TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
-                rootId = await ReadProcessMarkerAsync(marker + ".root");
-                childId = await ReadProcessMarkerAsync(marker + ".child");
+                rootId = await ProcessMarkerWaiter.WaitAsync(marker + ".root", TestContext.Current.CancellationToken);
+                childId = await ProcessMarkerWaiter.WaitAsync(marker + ".child", TestContext.Current.CancellationToken);
                 Assert.Equal(LauncherProcessStartOutcome.Ready, result.Outcome);
             }
             long startTimestamp = TimeProvider.System.GetTimestamp();
@@ -293,25 +293,6 @@ public sealed class AnonymousPipeManagedLauncherProcessTests
             ("CORE_TEST_PROBE_TREE_MARKER", treeMarker), ("CORE_TEST_PROBE_IDENTITY_MARKER", identityMarker));
 
     private static ProbeLease Lease(string executable) => new(executable, Path.GetDirectoryName(executable)!);
-
-    private static async Task<int> ReadProcessMarkerAsync(string marker)
-    {
-        long startTimestamp = TimeProvider.System.GetTimestamp();
-        while (TimeProvider.System.GetElapsedTime(startTimestamp) < TimeSpan.FromMilliseconds(5_000))
-        {
-            try
-            {
-                if (File.Exists(marker) && int.TryParse(await File.ReadAllTextAsync(marker,
-                        TestContext.Current.CancellationToken), NumberStyles.None, CultureInfo.InvariantCulture, out int id))
-                {
-                    return id;
-                }
-            }
-            catch (IOException) { }
-            await Task.Delay(10, TestContext.Current.CancellationToken);
-        }
-        throw new InvalidOperationException("Process marker was not readable before its deadline.");
-    }
 
     private static bool IsRunning(int processId)
     {
