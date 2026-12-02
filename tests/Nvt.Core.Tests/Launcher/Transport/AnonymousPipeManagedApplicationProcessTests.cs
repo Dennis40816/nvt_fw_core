@@ -243,11 +243,11 @@ public sealed class AnonymousPipeManagedApplicationProcessTests
     private static async Task WaitForApplicationLifetimeExitAsync(string statePath)
     {
         var protocol = new ManagedLifetimeProtocol(TransportFixture.Names, JobNamePrefix);
-        long deadline = Environment.TickCount64 + 10_000;
+        long startTimestamp = TimeProvider.System.GetTimestamp();
         ManagedProcessLifetimeStatus status;
         while ((status = ManagedProcessLifetimeLease.GetStatus(protocol, statePath,
                    ManagedProcessLifetimeKind.Application)) != ManagedProcessLifetimeStatus.Exited &&
-               Environment.TickCount64 < deadline)
+               TimeProvider.System.GetElapsedTime(startTimestamp) < TimeSpan.FromMilliseconds(10_000))
         {
             await Task.Delay(25, TestContext.Current.CancellationToken);
         }

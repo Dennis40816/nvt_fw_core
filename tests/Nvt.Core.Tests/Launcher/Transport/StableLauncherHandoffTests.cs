@@ -143,10 +143,10 @@ public sealed class StableLauncherHandoffTests
         launch.Dispose();
         // The frozen Dispose starts background cleanup; wait for exclusive reacquisition before deleting the fixture.
         var protocol = new ManagedLifetimeProtocol(TransportFixture.Names, JobNamePrefix);
-        long deadline = Environment.TickCount64 + 5_000;
+        long startTimestamp = TimeProvider.System.GetTimestamp();
         ManagedProcessLifetimeLease? released;
         while ((released = ManagedProcessLifetimeLease.TryAcquire(protocol, state,
-                   Nvt.Core.Launcher.Coordination.ManagedProcessLifetimeKind.Bootstrap)) is null && Environment.TickCount64 < deadline)
+                   Nvt.Core.Launcher.Coordination.ManagedProcessLifetimeKind.Bootstrap)) is null && TimeProvider.System.GetElapsedTime(startTimestamp) < TimeSpan.FromMilliseconds(5_000))
         {
             await Task.Delay(25, TestContext.Current.CancellationToken);
         }
@@ -419,9 +419,9 @@ public sealed class StableLauncherHandoffTests
         Assert.True(start.IsStarted);
         Assert.True(start.HasValidShape);
         using IImmutableBootstrapLaunch launch = Assert.IsAssignableFrom<IImmutableBootstrapLaunch>(start.Launch);
-        var deadline = Stopwatch.StartNew();
+        long startTimestamp = TimeProvider.System.GetTimestamp();
         int childId = 0;
-        while (deadline.Elapsed < TimeSpan.FromSeconds(5) && childId == 0)
+        while (TimeProvider.System.GetElapsedTime(startTimestamp) < TimeSpan.FromSeconds(5) && childId == 0)
         {
             if (File.Exists(marker))
             {
