@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
+using System.Collections.ObjectModel;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -64,7 +65,7 @@ public sealed class HistoryTreeView : UserControl
             UpdateRows();
     }
 
-    private static IReadOnlyList<HistoryEntry> Snapshot(IReadOnlyList<HistoryEntry> entries)
+    private static ReadOnlyCollection<HistoryEntry> Snapshot(IReadOnlyList<HistoryEntry> entries)
     {
         ArgumentNullException.ThrowIfNull(entries);
         HistoryEntry[] copy = entries.ToArray();

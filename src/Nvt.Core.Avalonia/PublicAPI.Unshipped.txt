@@ -24,7 +24,6 @@ Nvt.Core.Avalonia.History.HistoryTreeView.DetailsTemplate.get -> Avalonia.Contro
 Nvt.Core.Avalonia.History.HistoryTreeView.DetailsTemplate.set -> void
 Nvt.Core.Avalonia.History.HistoryTreeView.Entries.get -> System.Collections.Generic.IReadOnlyList<Nvt.Core.Avalonia.History.HistoryEntry!>!
 Nvt.Core.Avalonia.History.HistoryTreeView.Entries.set -> void
-override Nvt.Core.Avalonia.History.HistoryTreeView.OnPropertyChanged(Avalonia.AvaloniaPropertyChangedEventArgs! change) -> void
 static readonly Nvt.Core.Avalonia.History.HistoryTreeView.CurrentIdProperty -> Avalonia.StyledProperty<string?>!
 static readonly Nvt.Core.Avalonia.History.HistoryTreeView.CurrentLabelProperty -> Avalonia.StyledProperty<string!>!
 static readonly Nvt.Core.Avalonia.History.HistoryTreeView.DetailsTemplateProperty -> Avalonia.StyledProperty<Avalonia.Controls.Templates.IDataTemplate?>!

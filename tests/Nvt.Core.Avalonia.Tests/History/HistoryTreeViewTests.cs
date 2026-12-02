@@ -74,14 +74,14 @@ public sealed class HistoryTreeViewTests
             Expander row = Expanders(tree)[0];
             Assert.True(Header(row).Focus());
 
-            host.KeyPress(key);
-            host.KeyRelease(key);
+            host.KeyPress(key, RawInputModifiers.None, PhysicalKey.None, null);
+            host.KeyRelease(key, RawInputModifiers.None, PhysicalKey.None, null);
             host.UpdateLayout();
 
             Assert.True(row.IsExpanded);
             Assert.True(Details(row).IsEffectivelyVisible);
-            host.KeyPress(key);
-            host.KeyRelease(key);
+            host.KeyPress(key, RawInputModifiers.None, PhysicalKey.None, null);
+            host.KeyRelease(key, RawInputModifiers.None, PhysicalKey.None, null);
             host.UpdateLayout();
             Assert.False(row.IsExpanded);
             Assert.False(Details(row).IsEffectivelyVisible);
