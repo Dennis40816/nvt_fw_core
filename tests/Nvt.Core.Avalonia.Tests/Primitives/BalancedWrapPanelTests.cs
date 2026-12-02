@@ -9,7 +9,7 @@ using Xunit;
 
 namespace Nvt.Core.Avalonia.Tests.Primitives;
 
-/// <summary>Pins rectangles derived by hand from the frozen NFH wrapping and balancing algorithm.</summary>
+/// <summary>Checks panel properties, visibility and measure/arrange wiring to the numeric layout plan.</summary>
 public sealed class BalancedWrapPanelTests
 {
     /// <summary>Spacing defaults to zero and last-row balancing is enabled.</summary>
@@ -20,156 +20,6 @@ public sealed class BalancedWrapPanelTests
         Assert.Equal(0, panel.ItemSpacing);
         Assert.Equal(0, panel.LineSpacing);
         Assert.True(panel.BalanceLastRow);
-    }
-
-    /// <summary>One row uses desired widths plus spacing and the tallest child for its height.</summary>
-    [AvaloniaFact]
-    public void OneRowKeepsChildSizesAndHorizontalSpacing()
-    {
-        var panel = new BalancedWrapPanel
-        {
-            ItemSpacing = 5,
-            LineSpacing = 7,
-            Children = { new FixedControl(20, 10), new FixedControl(30, 20), new FixedControl(10, 15) },
-        };
-
-        Layout(panel, 100, 20);
-
-        Assert.Equal(new Size(70, 20), panel.DesiredSize);
-        Assert.Collection(panel.Children,
-            child => Assert.Equal(new Rect(0, 0, 20, 10), child.Bounds),
-            child => Assert.Equal(new Rect(25, 0, 30, 20), child.Bounds),
-            child => Assert.Equal(new Rect(60, 0, 10, 15), child.Bounds));
-    }
-
-    /// <summary>Rows that exactly fit are retained; each next row starts after the maximum height and spacing.</summary>
-    [AvaloniaFact]
-    public void SeveralRowsUseTheirOwnMaximumHeights()
-    {
-        var panel = new BalancedWrapPanel
-        {
-            ItemSpacing = 5,
-            LineSpacing = 7,
-            Children =
-            {
-                new FixedControl(30, 10), new FixedControl(30, 20),
-                new FixedControl(30, 15), new FixedControl(30, 25),
-                new FixedControl(30, 12), new FixedControl(30, 18),
-            },
-        };
-
-        Layout(panel, 65, 77);
-
-        Assert.Equal(new Size(65, 77), panel.DesiredSize);
-        Assert.Collection(panel.Children,
-            child => Assert.Equal(new Rect(0, 0, 30, 10), child.Bounds),
-            child => Assert.Equal(new Rect(35, 0, 30, 20), child.Bounds),
-            child => Assert.Equal(new Rect(0, 27, 30, 15), child.Bounds),
-            child => Assert.Equal(new Rect(35, 27, 30, 25), child.Bounds),
-            child => Assert.Equal(new Rect(0, 59, 30, 12), child.Bounds),
-            child => Assert.Equal(new Rect(35, 59, 30, 18), child.Bounds));
-    }
-
-    /// <summary>Moving the tallest child recalculates both row heights and inserts it before the last child.</summary>
-    [AvaloniaFact]
-    public void BalancedLastRowMovesPreviousLastChildAndRecalculatesHeight()
-    {
-        var panel = FourChildren();
-
-        Layout(panel, 70, 49);
-
-        // Greedy rows are [1,2,3] and [4]. Moving 3 gives heights 12 and 30, with a 7-pixel gap.
-        Assert.Equal(new Size(45, 49), panel.DesiredSize);
-        Assert.Collection(panel.Children,
-            child => Assert.Equal(new Rect(0, 0, 20, 10), child.Bounds),
-            child => Assert.Equal(new Rect(25, 0, 20, 12), child.Bounds),
-            child => Assert.Equal(new Rect(0, 19, 20, 30), child.Bounds),
-            child => Assert.Equal(new Rect(25, 19, 20, 15), child.Bounds));
-    }
-
-    /// <summary>Disabling balancing preserves the greedy three-child row and single-child last row.</summary>
-    [AvaloniaFact]
-    public void DisabledBalancingKeepsUnbalancedLastRow()
-    {
-        var panel = FourChildren();
-        panel.BalanceLastRow = false;
-
-        Layout(panel, 70, 52);
-
-        Assert.Equal(new Size(70, 52), panel.DesiredSize);
-        Assert.Collection(panel.Children,
-            child => Assert.Equal(new Rect(0, 0, 20, 10), child.Bounds),
-            child => Assert.Equal(new Rect(25, 0, 20, 12), child.Bounds),
-            child => Assert.Equal(new Rect(50, 0, 20, 30), child.Bounds),
-            child => Assert.Equal(new Rect(0, 37, 20, 15), child.Bounds));
-    }
-
-    /// <summary>Only the final pair of rows is considered for balancing.</summary>
-    [AvaloniaFact]
-    public void BalancingLeavesEarlierRowsUnchanged()
-    {
-        var panel = new BalancedWrapPanel
-        {
-            ItemSpacing = 5,
-            LineSpacing = 7,
-            Children =
-            {
-                new FixedControl(20, 10), new FixedControl(20, 10), new FixedControl(20, 10),
-                new FixedControl(20, 10), new FixedControl(20, 10), new FixedControl(20, 10),
-                new FixedControl(20, 10),
-            },
-        };
-
-        Layout(panel, 70, 44);
-
-        Assert.Equal(new Size(70, 44), panel.DesiredSize);
-        Assert.Collection(panel.Children,
-            child => Assert.Equal(new Rect(0, 0, 20, 10), child.Bounds),
-            child => Assert.Equal(new Rect(25, 0, 20, 10), child.Bounds),
-            child => Assert.Equal(new Rect(50, 0, 20, 10), child.Bounds),
-            child => Assert.Equal(new Rect(0, 17, 20, 10), child.Bounds),
-            child => Assert.Equal(new Rect(25, 17, 20, 10), child.Bounds),
-            child => Assert.Equal(new Rect(0, 34, 20, 10), child.Bounds),
-            child => Assert.Equal(new Rect(25, 34, 20, 10), child.Bounds));
-    }
-
-    /// <summary>A child is not moved when it would exceed the available width.</summary>
-    [AvaloniaFact]
-    public void BalancingDoesNotMoveAChildThatCannotFit()
-    {
-        var panel = new BalancedWrapPanel
-        {
-            ItemSpacing = 5,
-            LineSpacing = 7,
-            Children = { new FixedControl(20, 10), new FixedControl(30, 20), new FixedControl(60, 15) },
-        };
-
-        Layout(panel, 60, 42);
-
-        Assert.Equal(new Size(60, 42), panel.DesiredSize);
-        Assert.Collection(panel.Children,
-            child => Assert.Equal(new Rect(0, 0, 20, 10), child.Bounds),
-            child => Assert.Equal(new Rect(25, 0, 30, 20), child.Bounds),
-            child => Assert.Equal(new Rect(0, 27, 60, 15), child.Bounds));
-    }
-
-    /// <summary>A single-child preceding row is never emptied by balancing.</summary>
-    [AvaloniaFact]
-    public void BalancingKeepsSingleChildPreviousRow()
-    {
-        var panel = new BalancedWrapPanel
-        {
-            ItemSpacing = 5,
-            LineSpacing = 3,
-            Children = { new FixedControl(40, 10), new FixedControl(40, 20) },
-        };
-
-        Layout(panel, 50, 33);
-
-        Assert.Equal(new Size(40, 33), panel.DesiredSize);
-        Assert.Collection(panel.Children,
-            child => Assert.Equal(new Rect(0, 0, 40, 10), child.Bounds),
-            child => Assert.Equal(new Rect(0, 13, 40, 20), child.Bounds));
     }
 
     /// <summary>Visible zero-size children consume spacing; collapsed children consume no row space.</summary>
@@ -286,6 +136,12 @@ public sealed class BalancedWrapPanelTests
     {
         var panel = FourChildren();
         Layout(panel, 70, 49);
+        Assert.Equal(new Size(45, 49), panel.DesiredSize);
+        Assert.Collection(panel.Children,
+            child => Assert.Equal(new Rect(0, 0, 20, 10), child.Bounds),
+            child => Assert.Equal(new Rect(25, 0, 20, 12), child.Bounds),
+            child => Assert.Equal(new Rect(0, 19, 20, 30), child.Bounds),
+            child => Assert.Equal(new Rect(25, 19, 20, 15), child.Bounds));
         Assert.True(panel.IsMeasureValid);
         panel.BalanceLastRow = false;
         Assert.False(panel.IsMeasureValid);
@@ -301,6 +157,11 @@ public sealed class BalancedWrapPanelTests
         Assert.False(panel.IsMeasureValid);
         Layout(panel, 70, 50);
         Assert.Equal(new Size(46, 50), panel.DesiredSize);
+        Assert.Collection(panel.Children,
+            child => Assert.Equal(new Rect(0, 0, 20, 10), child.Bounds),
+            child => Assert.Equal(new Rect(26, 0, 20, 12), child.Bounds),
+            child => Assert.Equal(new Rect(0, 20, 20, 30), child.Bounds),
+            child => Assert.Equal(new Rect(26, 20, 20, 15), child.Bounds));
     }
 
     private static BalancedWrapPanel FourChildren() => new()

@@ -22,6 +22,17 @@ Load `Theme/ThemeTokens.axaml` into the application's resources and add the defa
 
 `BalancedWrapPanel` needs no default style. Hosts supply their own text, content and product-specific classes.
 
+## Numeric layout plan
+
+`src/Nvt.Core/Layout/`, namespace `Nvt.Core.Layout`, owns the wrapping, last-row balancing and item placement algorithm. Core was searched for wrapping planners and numeric size/point types; none fit this contract. Numeric tuples avoid adding separate geometry types.
+
+- `BalancedWrapLayout.Calculate(IReadOnlyList<(double Width, double Height)> itemSizes, double availableWidth, double itemSpacing, double lineSpacing, bool balanceLastRow)` returns `WrapLayoutPlan`. All arguments are supplied by the panel; there are no duplicated defaults.
+- `WrapLayoutPlan.Items` is an owned read-only list of `(int Index, double X, double Y)` in input order. `Width` and `Height` give the total size. It has no public constructor and retains neither input sizes nor rows.
+- NaN and either infinite available width mean unlimited width. Negative finite widths become zero. Sizes and spacing are otherwise used as supplied, including zero sizes and negative or non-finite spacing. Empty input always returns zero size.
+- Width comparisons, incremental row widths, balancing subtraction, position increments and total-height summation keep the original floating-point operation order. In particular, total height sums row heights before adding all inter-row spacing; positions add each row height and spacing incrementally.
+
+The panel keeps its public API and measures every child with `Size.Infinity`. It filters visible children, collects numeric desired sizes and maps plan indexes back to that visible list for `Arrange`, keeping each child's desired size. Measure and arrange calculate separate plans using their respective widths; neither caches a plan.
+
 ## Provenance
 
 Frozen parent baseline: repository `Dennis40816/nvt-freeform-helper`, ref `1.3.x`, full commit `e01e07a361b8dc264a06b3741f40274feeeace2d`. Source uses Avalonia 11.3.12 and xUnit 2; Core uses Avalonia 12.1.1 and xUnit v3.
@@ -35,7 +46,7 @@ Extracted file paths at that commit:
 - `src/FreeformHelper.UI/Styles/Controls.PadInfo.axaml` — the `PadInfoSectionFrame` template and its divider-line/title rules only.
 - `src/FreeformHelper.UI/Styles/Controls.Settings.axaml` — the label alignment and `settingsInfoLabelText` rules only.
 
-`src/FreeformHelper.UI/Styles/Tokens.axaml` was read to identify the frozen token values; its resources are not imported. `BalancedWrapPanel`'s measure, arrange, row construction and balancing algorithm is unchanged. The other controls receive generic names, namespace and internal style classes. The fixed ancestor class is replaced by the requested `TipTargetClass` property.
+`src/FreeformHelper.UI/Styles/Tokens.axaml` was read to identify the frozen token values; its resources are not imported. `BalancedWrapPanel` now delegates numeric row construction, balancing and positions to `Nvt.Core.Layout.BalancedWrapLayout`; the algorithm and UI measure/arrange contract are unchanged. The other controls receive generic names, namespace and internal style classes. The fixed ancestor class is replaced by the requested `TipTargetClass` property.
 
 ## Token mappings
 
@@ -73,11 +84,30 @@ The rectangle expectations were reasoned from the frozen algorithm before runnin
 
 For example, the four-child balanced case first produces rows `[1,2,3]` and `[4]`. Moving child 3 yields row heights 12 and 30, so the second row starts at `12 + 7 = 19` and desired height is `12 + 7 + 30 = 49`. Without balancing, row heights stay 30 and 15, so the second row starts at 37 and desired height is 52. Visible zero-size children count toward spacing; collapsed children are excluded. Empty and collapsed-only panels measure `0x0`. Tests also pin measurement invalidation when any layout property changes.
 
+### Numeric test migration
+
+These seven tests moved from `tests/Nvt.Core.Avalonia.Tests/Primitives/BalancedWrapPanelTests.cs` to plain xUnit tests in `tests/Nvt.Core.Tests/Layout/BalancedWrapLayoutTests.cs`, retaining each original input, total size and literal position under the same method name:
+
+- `OneRowKeepsChildSizesAndHorizontalSpacing`
+- `SeveralRowsUseTheirOwnMaximumHeights`
+- `BalancedLastRowMovesPreviousLastChildAndRecalculatesHeight`
+- `DisabledBalancingKeepsUnbalancedLastRow`
+- `BalancingLeavesEarlierRowsUnchanged`
+- `BalancingDoesNotMoveAChildThatCannotFit`
+- `BalancingKeepsSingleChildPreviousRow`
+
+No test cases were dropped. The numeric tests additionally cover zero-size items, empty input, NaN/negative/zero/infinite widths, negative and non-finite spacing, floating-point addition order, input ownership and the immutable result collection. All expected positions are literals.
+
+The UI suite retains `PropertiesHaveFrozenDefaults`, `ZeroSizeAndCollapsedChildrenKeepFrozenSpacingRules`, `EmptyAndCollapsedOnlyPanelsHaveZeroDesiredSize`, `InfiniteAvailableWidthKeepsOneRow`, `ArrangeRebuildsRowsForFinalWidth`, `BalanceLastRowCanBeSetFromStyles` and `LayoutPropertyChangesInvalidateMeasurement`. The last test checks literal rectangles before and after property changes, covering each property-to-plan connection. The infinite-width test still checks every child's infinite measurement constraint. Visibility, style and invalidation cases continue to require the shared UI session.
+
+For this refactor, validation was limited to reading source, API declarations and analyzer configuration; no build or tests were run in the sandbox. Host validation must run both the Core Layout tests and the Avalonia Primitives tests.
+
 Run after restore:
 
 ```powershell
 $env:AVALONIA_TELEMETRY_OPTOUT = '1'
 dotnet build Nvt.Core.sln --no-restore
+dotnet test tests/Nvt.Core.Tests/Nvt.Core.Tests.csproj --no-build --filter "FullyQualifiedName~Nvt.Core.Tests.Layout"
 dotnet test tests/Nvt.Core.Avalonia.Tests/Nvt.Core.Avalonia.Tests.csproj --no-build --filter "FullyQualifiedName~Nvt.Core.Avalonia.Tests.Primitives"
 ```
 

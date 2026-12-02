@@ -22,6 +22,17 @@
 
 `BalancedWrapPanel` 不需要預設樣式。文字、內容與產品專用類別由使用端提供。
 
+## 純數值排列計畫
+
+`src/Nvt.Core/Layout/`（命名空間 `Nvt.Core.Layout`）負責換行、末列平衡與項目位置計算。已搜尋 Core 的換行規劃器及數值尺寸／座標型別，沒有符合此契約的既有型別，因此使用數值 tuple，避免另增幾何型別。
+
+- `BalancedWrapLayout.Calculate(IReadOnlyList<(double Width, double Height)> itemSizes, double availableWidth, double itemSpacing, double lineSpacing, bool balanceLastRow)` 回傳 `WrapLayoutPlan`。所有參數由面板傳入，不重複定義預設值。
+- `WrapLayoutPlan.Items` 是依輸入順序排列、自有儲存空間的唯讀 `(int Index, double X, double Y)` 清單；`Width` 與 `Height` 為總尺寸。計畫沒有公開建構函式，也不保留輸入尺寸或列資料。
+- 可用寬度為 NaN、正無限或負無限時皆視為無限寬；有限負值視為零。其他尺寸與間距直接使用輸入值，包含零尺寸、負間距與非有限間距。空輸入一律回傳零尺寸。
+- 寬度比較、列寬逐次累加、平衡時的減法、位置遞增與總高度加總，都保留原本的浮點運算順序。總高度先加總列高再加入所有列間距；位置則逐列累加列高與間距。
+
+面板維持公開 API，並以 `Size.Infinity` 量測每個子項目。面板篩選可見子項目、收集數值期望尺寸，再以計畫索引對應回可見清單，使用原期望尺寸呼叫 `Arrange`。量測與排列分別依各自寬度產生計畫，不快取計畫。
+
 ## 來源
 
 凍結的父專案基準：儲存庫 `Dennis40816/nvt-freeform-helper`、ref `1.3.x`、完整 commit `e01e07a361b8dc264a06b3741f40274feeeace2d`。來源使用 Avalonia 11.3.12 與 xUnit 2；Core 使用 Avalonia 12.1.1 與 xUnit v3。
@@ -35,7 +46,7 @@
 - `src/FreeformHelper.UI/Styles/Controls.PadInfo.axaml` — 僅擷取 `PadInfoSectionFrame` 範本及其分隔線、標題規則。
 - `src/FreeformHelper.UI/Styles/Controls.Settings.axaml` — 僅擷取標籤對齊及 `settingsInfoLabelText` 規則。
 
-讀取 `src/FreeformHelper.UI/Styles/Tokens.axaml` 是為了確認凍結的 token 值，並未匯入其資源。`BalancedWrapPanel` 的量測、排列、列建構與平衡演算法完全不變。另兩個控制項改用通用名稱、命名空間與內部樣式類別。固定祖先類別改為本任務要求的 `TipTargetClass` 屬性。
+讀取 `src/FreeformHelper.UI/Styles/Tokens.axaml` 是為了確認凍結的 token 值，並未匯入其資源。`BalancedWrapPanel` 現在將數值列建構、平衡與位置計算委派給 `Nvt.Core.Layout.BalancedWrapLayout`；演算法與 UI 量測／排列契約不變。另兩個控制項改用通用名稱、命名空間與內部樣式類別。固定祖先類別改為本任務要求的 `TipTargetClass` 屬性。
 
 ## Token 對應
 
@@ -73,11 +84,30 @@
 
 例如四個子項目的平衡情境，先形成 `[1,2,3]` 與 `[4]` 兩列。移動子項目 3 後，列高度變成 12 與 30，因此第二列從 `12 + 7 = 19` 開始，期望高度為 `12 + 7 + 30 = 49`。停用平衡時，列高度保持 30 與 15，因此第二列從 37 開始，期望高度為 52。可見的零尺寸子項目仍計入間距；收合子項目則排除。空面板與只有收合子項目的面板量測為 `0x0`。測試也固定驗證任一排列屬性變更時會使量測失效。
 
+### 數值測試搬移
+
+以下七個測試從 `tests/Nvt.Core.Avalonia.Tests/Primitives/BalancedWrapPanelTests.cs` 搬至 `tests/Nvt.Core.Tests/Layout/BalancedWrapLayoutTests.cs`，改用一般 xUnit；各自保留原輸入、總尺寸、固定位置與方法名稱：
+
+- `OneRowKeepsChildSizesAndHorizontalSpacing`
+- `SeveralRowsUseTheirOwnMaximumHeights`
+- `BalancedLastRowMovesPreviousLastChildAndRecalculatesHeight`
+- `DisabledBalancingKeepsUnbalancedLastRow`
+- `BalancingLeavesEarlierRowsUnchanged`
+- `BalancingDoesNotMoveAChildThatCannotFit`
+- `BalancingKeepsSingleChildPreviousRow`
+
+沒有刪除任何測試案例。數值測試另涵蓋零尺寸、空輸入、NaN／負值／零／無限寬度、負值與非有限間距、浮點加法順序、輸入所有權及結果集合不可變性。所有位置預期值皆使用字面值。
+
+UI 測試保留 `PropertiesHaveFrozenDefaults`、`ZeroSizeAndCollapsedChildrenKeepFrozenSpacingRules`、`EmptyAndCollapsedOnlyPanelsHaveZeroDesiredSize`、`InfiniteAvailableWidthKeepsOneRow`、`ArrangeRebuildsRowsForFinalWidth`、`BalanceLastRowCanBeSetFromStyles` 與 `LayoutPropertyChangesInvalidateMeasurement`。最後一項在屬性變更前後核對固定矩形，涵蓋每個屬性至計畫的連接；無限寬測試仍核對每個子項目的無限量測限制。可見性、樣式與失效案例繼續使用共用 UI session。
+
+本次重構僅透過閱讀原始碼、API 宣告及分析器設定進行核對，未在 sandbox 建置或執行測試。主機驗證須執行 Core Layout 與 Avalonia Primitives 兩組測試。
+
 還原套件後執行：
 
 ```powershell
 $env:AVALONIA_TELEMETRY_OPTOUT = '1'
 dotnet build Nvt.Core.sln --no-restore
+dotnet test tests/Nvt.Core.Tests/Nvt.Core.Tests.csproj --no-build --filter "FullyQualifiedName~Nvt.Core.Tests.Layout"
 dotnet test tests/Nvt.Core.Avalonia.Tests/Nvt.Core.Avalonia.Tests.csproj --no-build --filter "FullyQualifiedName~Nvt.Core.Avalonia.Tests.Primitives"
 ```
 
