@@ -3,7 +3,6 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.IO.Pipes;
-using System.Runtime.InteropServices;
 using System.Text;
 using Nvt.Core.Launcher.Contracts;
 using Nvt.Core.Launcher.Coordination;
@@ -118,8 +117,7 @@ internal static class LauncherModes
             await File.WriteAllTextAsync(marker, capture.Outcome.ToString(), context.CancellationToken).ConfigureAwait(false);
             if (capture.Outcome == InheritedManagedProcessLifetimeOutcome.Captured && context.Inputs.Optional("pause") == "dispose")
             {
-                var handle = new IntPtr(long.Parse(inheritedHandle!, CultureInfo.InvariantCulture));
-                if (!GetHandleInformation(handle, out uint flags)) { throw new InvalidOperationException("Captured handle is closed."); }
+                uint flags = WindowsPipeHandles.Flags(inheritedHandle!);
                 await File.WriteAllLinesAsync(marker + ".context",
                     [(flags & 1u).ToString(CultureInfo.InvariantCulture),
                         Environment.GetEnvironmentVariable(names.LifetimeContext) ?? "<null>",
@@ -216,8 +214,4 @@ internal static class LauncherModes
         if (gate.Outcome != BootstrapStartGateInheritanceOutcome.Inherited) { return false; }
         return await gate.WaitForStartAsync(_startBytes, context.CancellationToken).ConfigureAwait(false);
     }
-
-    [DllImport("kernel32.dll", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool GetHandleInformation(IntPtr handle, out uint flags);
 }

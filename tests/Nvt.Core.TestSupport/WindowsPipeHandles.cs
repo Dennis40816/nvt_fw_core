@@ -1,10 +1,12 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO.Pipes;
 using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
+using Nvt.Core.Files.Windows;
 
 namespace Nvt.Core.TestSupport;
 
@@ -33,8 +35,11 @@ internal static class WindowsPipeHandles
 
     private static SafeFileHandle DuplicateOwned(IntPtr source, bool inheritable)
     {
-        IntPtr process = GetCurrentProcess();
-        if (!DuplicateHandle(process, source, process, out SafeFileHandle duplicate, 0, inheritable, 2))
+        using Process process = Process.GetCurrentProcess();
+        using var sourceHandle = new SafeFileHandle(source, ownsHandle: false);
+        if (!WindowsStablePathCustody.NativeMethods.DuplicateHandle(
+                process.Handle, sourceHandle, process.Handle, out SafeFileHandle duplicate, 0, inheritable,
+                WindowsStablePathCustody.NativeMethods.DuplicateSameAccess))
         {
             throw new Win32Exception(Marshal.GetLastPInvokeError());
         }
@@ -58,16 +63,5 @@ internal static class WindowsPipeHandles
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool DuplicateHandle(
-        IntPtr sourceProcess, IntPtr sourceHandle, IntPtr targetProcess, out SafeFileHandle targetHandle,
-        uint desiredAccess, [MarshalAs(UnmanagedType.Bool)] bool inheritHandle, uint options);
-
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("kernel32.dll", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool GetHandleInformation(IntPtr handle, out uint flags);
-
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("kernel32.dll")]
-    private static extern IntPtr GetCurrentProcess();
+    internal static extern bool GetHandleInformation(IntPtr handle, out uint flags);
 }

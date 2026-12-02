@@ -1,7 +1,6 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
 using System.Globalization;
-using System.Runtime.InteropServices;
 using Nvt.Core.Launcher.Activation;
 using Nvt.Core.Launcher.Contracts;
 using Nvt.Core.Launcher.Persistence;
@@ -65,7 +64,7 @@ internal static class LauncherRuntimeMode
     }
 
     private static string Flags(string? raw) => raw is not null &&
-        GetHandleInformation(new IntPtr(long.Parse(raw, CultureInfo.InvariantCulture)), out uint flags)
+        WindowsPipeHandles.GetHandleInformation(new IntPtr(long.Parse(raw, CultureInfo.InvariantCulture)), out uint flags)
             ? (flags & 1u).ToString(CultureInfo.InvariantCulture) : "closed";
 
     private sealed class StateStore(string marker) : IVersionManagerStateStore
@@ -100,8 +99,4 @@ internal static class LauncherRuntimeMode
         public ValueTask<InstalledLauncherResult> VerifyAsync(string managedRoot, ManagedVersionAdmission admission, CancellationToken cancellationToken) => throw new InvalidOperationException("Launcher verification cannot run.");
         public ValueTask<InstalledLauncherLaunchResult> AcquireLaunchLeaseAsync(string managedRoot, ManagedVersionAdmission admission, CancellationToken cancellationToken) => throw new InvalidOperationException("Launcher acquisition cannot run.");
     }
-
-    [DllImport("kernel32.dll", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool GetHandleInformation(IntPtr handle, out uint flags);
 }
