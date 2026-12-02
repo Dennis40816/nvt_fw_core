@@ -5,9 +5,8 @@ using System.Globalization;
 using System.IO.Pipes;
 using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
-using Xunit;
 
-namespace Nvt.Core.Tests.Launcher.Transport;
+namespace Nvt.Core.TestSupport;
 
 internal static class WindowsPipeHandles
 {
@@ -42,18 +41,6 @@ internal static class WindowsPipeHandles
         return duplicate;
     }
 
-    internal static async Task AssertReaderReleasedAsync(AnonymousPipeServerStream pipe)
-    {
-        IOException error = await Assert.ThrowsAsync<IOException>(async () =>
-            await pipe.WriteAsync(new byte[1], TestContext.Current.CancellationToken));
-        // ERROR_BROKEN_PIPE and ERROR_NO_DATA both mean that the original reader is gone.
-        Assert.True((error.HResult & 0xffff) is 109 or 232, error.Message);
-    }
-
-    internal static async Task AssertWriterReleasedAsync(AnonymousPipeServerStream pipe) =>
-        Assert.Equal(0, await pipe.ReadAsync(new byte[1], TestContext.Current.CancellationToken).AsTask()
-            .WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
-
     internal static uint Flags(string handle)
     {
         if (!GetHandleInformation(new IntPtr(long.Parse(handle, CultureInfo.InvariantCulture)), out uint flags))
@@ -63,20 +50,24 @@ internal static class WindowsPipeHandles
         return flags;
     }
 
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [DllImport("kernelbase.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool CompareObjectHandles(IntPtr handle, SafeFileHandle original);
 
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool DuplicateHandle(
         IntPtr sourceProcess, IntPtr sourceHandle, IntPtr targetProcess, out SafeFileHandle targetHandle,
         uint desiredAccess, [MarshalAs(UnmanagedType.Bool)] bool inheritHandle, uint options);
 
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool GetHandleInformation(IntPtr handle, out uint flags);
 
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [DllImport("kernel32.dll")]
     private static extern IntPtr GetCurrentProcess();
 }

@@ -9,7 +9,7 @@ namespace Nvt.Core.Tests.LinkedProbe;
 
 internal sealed class LinkedProbeWorkspace : IAsyncDisposable
 {
-    private static readonly TimeSpan Bound = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan Bound = ProbeCompletion.WaitBudget;
     private readonly List<Process> _processes = [];
     private readonly Nvt.Core.TestSupport.TestWorkspace _workspace = Nvt.Core.TestSupport.TestWorkspace.Create();
     internal string Root => _workspace.RootPath;

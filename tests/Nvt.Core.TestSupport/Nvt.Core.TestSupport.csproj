@@ -17,6 +17,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Nvt.Core.TestSupport.Tests" />
     <InternalsVisibleTo Include="Nvt.Core.Tests" />
+    <InternalsVisibleTo Include="Nvt.Core.LinkedProbe" />
     <InternalsVisibleTo Include="Nvt.Core.Avalonia.Tests" />
     <None Update="README.md" Pack="true" PackagePath="" />
   </ItemGroup>
