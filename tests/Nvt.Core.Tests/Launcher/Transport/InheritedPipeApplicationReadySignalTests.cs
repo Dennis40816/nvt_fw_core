@@ -25,18 +25,10 @@ public sealed partial class InheritedPipeApplicationReadySignalTests
         ManagedAppVersion version = ManagedAppVersion.Parse("1.2.3");
         using var pipe = new AnonymousPipeServerStream(PipeDirection.In, HandleInheritability.Inheritable);
         string inheritedDuplicate = WindowsPipeHandles.DuplicateClient(pipe);
-        string? priorHandle = HostEnvironment.GetVariable(
-            TransportFixture.Names.ApplicationReadyHandle);
-        string? priorVersion = HostEnvironment.GetVariable(
-            TransportFixture.Names.ExpectedApplicationVersion);
-        try
+        using (var environment = new ProtocolEnvironmentScope(
+            (TransportFixture.Names.ApplicationReadyHandle, inheritedDuplicate),
+            (TransportFixture.Names.ExpectedApplicationVersion, version.ToString())))
         {
-            Environment.SetEnvironmentVariable(
-                TransportFixture.Names.ApplicationReadyHandle,
-                inheritedDuplicate);
-            Environment.SetEnvironmentVariable(
-                TransportFixture.Names.ExpectedApplicationVersion,
-                version.ToString());
             using var signal = new InheritedPipeApplicationReadySignal(TransportFixture.Names);
 
             ApplicationReadySignalOutcome first = await signal.ReportReadyAsync(
@@ -56,15 +48,6 @@ public sealed partial class InheritedPipeApplicationReadySignalTests
             Assert.Null(HostEnvironment.GetVariable(
                 TransportFixture.Names.ExpectedApplicationVersion));
         }
-        finally
-        {
-            Environment.SetEnvironmentVariable(
-                TransportFixture.Names.ApplicationReadyHandle,
-                priorHandle);
-            Environment.SetEnvironmentVariable(
-                TransportFixture.Names.ExpectedApplicationVersion,
-                priorVersion);
-        }
     }
 
     /// <summary>A mismatched expected version consumes no untrusted handle and clears both ambient values.</summary>
@@ -79,18 +62,10 @@ public sealed partial class InheritedPipeApplicationReadySignalTests
             PipeDirection.In,
             HandleInheritability.Inheritable);
         string inheritedDuplicate = WindowsPipeHandles.DuplicateClient(pipe);
-        string? priorHandle = HostEnvironment.GetVariable(
-            TransportFixture.Names.ApplicationReadyHandle);
-        string? priorVersion = HostEnvironment.GetVariable(
-            TransportFixture.Names.ExpectedApplicationVersion);
-        try
+        using (var environment = new ProtocolEnvironmentScope(
+            (TransportFixture.Names.ApplicationReadyHandle, inheritedDuplicate),
+            (TransportFixture.Names.ExpectedApplicationVersion, "1.2.2")))
         {
-            Environment.SetEnvironmentVariable(
-                TransportFixture.Names.ApplicationReadyHandle,
-                inheritedDuplicate);
-            Environment.SetEnvironmentVariable(
-                TransportFixture.Names.ExpectedApplicationVersion,
-                "1.2.2");
 
             using var signal = new InheritedPipeApplicationReadySignal(TransportFixture.Names);
             ApplicationReadySignalOutcome result = await signal.ReportReadyAsync(
@@ -110,15 +85,6 @@ public sealed partial class InheritedPipeApplicationReadySignalTests
             Assert.Null(HostEnvironment.GetVariable(
                 TransportFixture.Names.ExpectedApplicationVersion));
         }
-        finally
-        {
-            Environment.SetEnvironmentVariable(
-                TransportFixture.Names.ApplicationReadyHandle,
-                priorHandle);
-            Environment.SetEnvironmentVariable(
-                TransportFixture.Names.ExpectedApplicationVersion,
-                priorVersion);
-        }
     }
 
     /// <summary>An invalid inherited handle is consumed and reported without escaping an I/O exception.</summary>
@@ -126,18 +92,10 @@ public sealed partial class InheritedPipeApplicationReadySignalTests
     public async Task ApplicationReadySignalRejectsInvalidInheritedHandle()
     {
         ManagedAppVersion version = ManagedAppVersion.Parse("1.2.3");
-        string? priorHandle = HostEnvironment.GetVariable(
-            TransportFixture.Names.ApplicationReadyHandle);
-        string? priorVersion = HostEnvironment.GetVariable(
-            TransportFixture.Names.ExpectedApplicationVersion);
-        try
+        using (var environment = new ProtocolEnvironmentScope(
+            (TransportFixture.Names.ApplicationReadyHandle, "not-a-pipe-handle"),
+            (TransportFixture.Names.ExpectedApplicationVersion, version.ToString())))
         {
-            Environment.SetEnvironmentVariable(
-                TransportFixture.Names.ApplicationReadyHandle,
-                "not-a-pipe-handle");
-            Environment.SetEnvironmentVariable(
-                TransportFixture.Names.ExpectedApplicationVersion,
-                version.ToString());
 
             using var signal = new InheritedPipeApplicationReadySignal(TransportFixture.Names);
             ApplicationReadySignalOutcome result = await signal.ReportReadyAsync(
@@ -151,38 +109,21 @@ public sealed partial class InheritedPipeApplicationReadySignalTests
             Assert.Null(HostEnvironment.GetVariable(
                 TransportFixture.Names.ExpectedApplicationVersion));
         }
-        finally
-        {
-            Environment.SetEnvironmentVariable(
-                TransportFixture.Names.ApplicationReadyHandle,
-                priorHandle);
-            Environment.SetEnvironmentVariable(
-                TransportFixture.Names.ExpectedApplicationVersion,
-                priorVersion);
-        }
     }
 
     /// <summary>Missing launcher inheritance is distinct from a partial untrusted context.</summary>
     [Fact]
     public async Task ApplicationReadySignalDistinguishesUnmanagedAndPartialInheritance()
     {
-        string? priorHandle = HostEnvironment.GetVariable(
-            TransportFixture.Names.ApplicationReadyHandle);
-        string? priorVersion = HostEnvironment.GetVariable(
-            TransportFixture.Names.ExpectedApplicationVersion);
-        try
+        using (var environment = new ProtocolEnvironmentScope(
+            (TransportFixture.Names.ApplicationReadyHandle, null),
+            (TransportFixture.Names.ExpectedApplicationVersion, null)))
         {
-            Environment.SetEnvironmentVariable(
-                TransportFixture.Names.ApplicationReadyHandle,
-                null);
-            Environment.SetEnvironmentVariable(
-                TransportFixture.Names.ExpectedApplicationVersion,
-                null);
             using var unmanagedSignal = new InheritedPipeApplicationReadySignal(TransportFixture.Names);
             ApplicationReadySignalOutcome unmanaged = await unmanagedSignal.ReportReadyAsync(
                 ManagedAppVersion.Parse("1.2.3"),
                 TestContext.Current.CancellationToken);
-            Environment.SetEnvironmentVariable(
+            environment.Set(
                 TransportFixture.Names.ExpectedApplicationVersion,
                 "1.2.3");
             using var partialSignal = new InheritedPipeApplicationReadySignal(TransportFixture.Names);
@@ -192,15 +133,6 @@ public sealed partial class InheritedPipeApplicationReadySignalTests
 
             Assert.Equal(ApplicationReadySignalOutcome.NotInherited, unmanaged);
             Assert.Equal(ApplicationReadySignalOutcome.InvalidInheritedContext, partial);
-        }
-        finally
-        {
-            Environment.SetEnvironmentVariable(
-                TransportFixture.Names.ApplicationReadyHandle,
-                priorHandle);
-            Environment.SetEnvironmentVariable(
-                TransportFixture.Names.ExpectedApplicationVersion,
-                priorVersion);
         }
     }
 
