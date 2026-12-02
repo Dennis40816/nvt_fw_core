@@ -371,6 +371,28 @@ public sealed class FormStylesTests
         finally { host.Close(); }
     }
 
+    /// <summary>A long drop-down list shows ten whole rows within the height token and scrolls the rest.</summary>
+    [AvaloniaFact]
+    public void ComboBoxDropDownIsLimitedToTheHeightToken()
+    {
+        string[] options = Enumerable.Range(1, 20).Select(index => $"Option {index}").ToArray();
+        var combo = new ComboBox { ItemsSource = options, SelectedIndex = 0 };
+        Window host = FormsTestHost.Create(combo, height: 600);
+        try
+        {
+            FormsTestHost.Show(host);
+            combo.IsDropDownOpen = true;
+            Flush(host);
+            double limit = (double)combo.FindResource("Nvt.ComboBox.DropDownMaxHeight")!;
+            var surface = Assert.IsAssignableFrom<Control>(Part<Popup>(combo, "PART_Popup").Child);
+            Assert.Equal(limit, surface.Bounds.Height);
+            ScrollViewer scroll = Assert.Single(surface.GetVisualDescendants().OfType<ScrollViewer>());
+            Assert.Equal(10 * (double)combo.FindResource("NfcControlHeight")!, scroll.Viewport.Height);
+            Assert.True(scroll.Extent.Height > scroll.Viewport.Height);
+        }
+        finally { host.Close(); }
+    }
+
     /// <summary>Keeps palette, radii, dimensions, padding, and thickness out of new style rules.</summary>
     [Fact]
     public void StylesContainNoLiteralColorsOrGeometry()
