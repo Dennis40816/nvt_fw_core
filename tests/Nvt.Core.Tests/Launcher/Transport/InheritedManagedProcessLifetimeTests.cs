@@ -47,7 +47,7 @@ public sealed class InheritedManagedProcessLifetimeTests
     public void PartialLifetimeContextIsAdvertisedConsumedAndRejected(int field)
     {
         using var environment = EmptyLifetime();
-        Environment.SetEnvironmentVariable(LifetimeKeys[field], " ");
+        environment.Set(LifetimeKeys[field], " ");
         var entry = Entry();
         Assert.True(entry.IsContextAdvertised());
         using IInheritedManagedProcessLifetimeCapture capture = entry.Capture(null, ManagedProcessLifetimeKind.Application, false);
@@ -66,7 +66,7 @@ public sealed class InheritedManagedProcessLifetimeTests
         var entry = Entry();
         Assert.False(entry.IsApplicationReadyContextAdvertised());
         string key = field == 0 ? TransportFixture.Names.ApplicationReadyHandle : TransportFixture.Names.ExpectedApplicationVersion;
-        Environment.SetEnvironmentVariable(key, " ");
+        environment.Set(key, " ");
         Assert.True(entry.IsApplicationReadyContextAdvertised());
         Assert.Equal(" ", HostEnvironment.GetVariable(key));
     }
@@ -84,8 +84,8 @@ public sealed class InheritedManagedProcessLifetimeTests
     public void InvalidHandleTextIsConsumedAndRejected(string? handle)
     {
         using var environment = EmptyLifetime();
-        Environment.SetEnvironmentVariable(TransportFixture.Names.LifetimeContext, "v1");
-        Environment.SetEnvironmentVariable(TransportFixture.Names.LifetimeHandle, handle);
+        environment.Set(TransportFixture.Names.LifetimeContext, "v1");
+        environment.Set(TransportFixture.Names.LifetimeHandle, handle);
         using IInheritedManagedProcessLifetimeCapture capture = Entry().Capture(null, ManagedProcessLifetimeKind.Application, true);
         Assert.Equal(InheritedManagedProcessLifetimeOutcome.InvalidInheritedContext, capture.Outcome);
         AssertConsumed();

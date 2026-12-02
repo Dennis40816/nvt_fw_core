@@ -5,6 +5,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 using Nvt.Core.Startup;
+using Nvt.Core.Tests.Launcher.Transport;
 using Xunit;
 using TestFiles = Nvt.Core.TestSupport.TestFiles;
 
@@ -147,9 +148,8 @@ public sealed class StartupTraceTests
         using var workspace = new TestWorkspace();
         string outputPath = workspace.PathFor("environment.json");
         string variableName = "STARTUP_TRACE_TEST_" + Guid.NewGuid().ToString("N");
-        try
+        using (var environment = new ProtocolEnvironmentScope((variableName, "  " + outputPath + "  ")))
         {
-            Environment.SetEnvironmentVariable(variableName, "  " + outputPath + "  ");
             StartupTrace trace = StartupTrace.StartFromEnvironment(variableName);
 
             Assert.True(trace.IsEnabled);
@@ -159,10 +159,6 @@ public sealed class StartupTraceTests
                 await File.ReadAllBytesAsync(outputPath, TestContext.Current.CancellationToken));
             Assert.Equal("test-trace-v1", document.RootElement.GetProperty("schemaVersion").GetString());
         }
-        finally
-        {
-            Environment.SetEnvironmentVariable(variableName, null);
-        }
     }
 
     /// <summary>An unset host-selected environment variable disables recording while retaining timing.</summary>
@@ -170,9 +166,8 @@ public sealed class StartupTraceTests
     public void StartFromEnvironmentWithoutVariableKeepsTimingEnabled()
     {
         string variableName = "STARTUP_TRACE_TEST_" + Guid.NewGuid().ToString("N");
-        try
+        using (var environment = new ProtocolEnvironmentScope((variableName, null)))
         {
-            Environment.SetEnvironmentVariable(variableName, null);
             StartupTrace trace = StartupTrace.StartFromEnvironment(variableName);
 
             trace.Mark("ignored");
@@ -181,10 +176,6 @@ public sealed class StartupTraceTests
             Assert.NotSame(StartupTrace.Disabled, trace);
             Assert.True(Assert.IsType<TimeSpan>(trace.ElapsedSinceManagedEntry) >= TimeSpan.Zero);
             Assert.False(trace.Complete("ignored", "test-trace-v1"));
-        }
-        finally
-        {
-            Environment.SetEnvironmentVariable(variableName, null);
         }
     }
 
