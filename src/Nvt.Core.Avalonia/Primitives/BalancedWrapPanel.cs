@@ -64,11 +64,12 @@ public sealed class BalancedWrapPanel : Panel
     {
         var children = GetVisibleChildren();
         var plan = CalculateLayout(children, finalSize.Width);
-        foreach (var item in plan.Items)
+        for (var index = 0; index < plan.Positions.Count; index++)
         {
-            var child = children[item.Index];
+            var child = children[index];
+            var position = plan.Positions[index];
             var desired = child.DesiredSize;
-            child.Arrange(new Rect(item.X, item.Y, desired.Width, desired.Height));
+            child.Arrange(new Rect(position.X, position.Y, desired.Width, desired.Height));
         }
 
         return finalSize;

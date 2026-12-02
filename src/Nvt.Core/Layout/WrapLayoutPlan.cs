@@ -5,15 +5,15 @@ namespace Nvt.Core.Layout;
 /// <summary>An immutable numeric layout with positions in input order and a total size.</summary>
 public sealed class WrapLayoutPlan
 {
-    internal WrapLayoutPlan((int Index, double X, double Y)[] items, double width, double height)
+    internal WrapLayoutPlan((double X, double Y)[] positions, double width, double height)
     {
-        Items = Array.AsReadOnly(items);
+        Positions = Array.AsReadOnly(positions);
         Width = width;
         Height = height;
     }
 
-    /// <summary>Gets input indexes and positions. The plan owns the underlying storage.</summary>
-    public IReadOnlyList<(int Index, double X, double Y)> Items { get; }
+    /// <summary>Gets positions in input order. The plan owns the underlying storage.</summary>
+    public IReadOnlyList<(double X, double Y)> Positions { get; }
 
     /// <summary>Gets the maximum row width, preserving incremental width calculations.</summary>
     public double Width { get; }

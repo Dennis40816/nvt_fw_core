@@ -11,7 +11,7 @@ public static class BalancedWrapLayout
     /// <param name="itemSpacing">Horizontal spacing between items, used without normalization.</param>
     /// <param name="lineSpacing">Vertical spacing between rows, used without normalization.</param>
     /// <param name="balanceLastRow">Whether the preceding row's last item can join a single-item last row.</param>
-    /// <returns>Input indexes, positions and total size, with no UI objects or retained rows.</returns>
+    /// <returns>Positions in input order and total size, with no UI objects or retained rows.</returns>
     public static WrapLayoutPlan Calculate(
         IReadOnlyList<(double Width, double Height)> itemSizes, double availableWidth,
         double itemSpacing, double lineSpacing, bool balanceLastRow)
@@ -90,7 +90,7 @@ public static class BalancedWrapLayout
         var height = rows.Count == 0
             ? 0
             : rows.Sum(static row => row.Height) + (rows.Count - 1) * lineSpacing;
-        var items = new (int Index, double X, double Y)[itemSizes.Count];
+        var positions = new (double X, double Y)[itemSizes.Count];
         var y = 0d;
         foreach (var row in rows)
         {
@@ -98,14 +98,14 @@ public static class BalancedWrapLayout
             foreach (var index in row.Items)
             {
                 var desired = itemSizes[index];
-                items[index] = (index, x, y);
+                positions[index] = (x, y);
                 x += desired.Width + itemSpacing;
             }
 
             y += row.Height + lineSpacing;
         }
 
-        return new WrapLayoutPlan(items, width, height);
+        return new WrapLayoutPlan(positions, width, height);
     }
 
     // Mutable rows are local to Calculate. Incremental widths preserve the original floating-point order.

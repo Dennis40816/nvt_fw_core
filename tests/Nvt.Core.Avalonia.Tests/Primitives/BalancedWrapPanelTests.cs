@@ -164,6 +164,32 @@ public sealed class BalancedWrapPanelTests
             child => Assert.Equal(new Rect(26, 20, 20, 15), child.Bounds));
     }
 
+    /// <summary>A spacing change during a child's arrange settles through measure invalidation.</summary>
+    [AvaloniaFact]
+    public void ItemSpacingChangedDuringChildArrangeSettlesToUpdatedRectangles()
+    {
+        var panel = new BalancedWrapPanel { ItemSpacing = 5, LineSpacing = 7 };
+        panel.Children.Add(new SpacingChangingControl(panel));
+        panel.Children.Add(new FixedControl(20, 10));
+        panel.Children.Add(new FixedControl(20, 10));
+        var host = new Window { Width = 70, Height = 60, Content = panel, UseLayoutRounding = false };
+        try
+        {
+            host.Show();
+            host.UpdateLayout();
+
+            Assert.Equal(10, panel.ItemSpacing);
+            Assert.True(panel.IsMeasureValid);
+            Assert.True(panel.IsArrangeValid);
+            Assert.Equal(new Size(50, 27), panel.DesiredSize);
+            Assert.Collection(panel.Children,
+                child => Assert.Equal(new Rect(0, 0, 20, 10), child.Bounds),
+                child => Assert.Equal(new Rect(0, 17, 20, 10), child.Bounds),
+                child => Assert.Equal(new Rect(30, 17, 20, 10), child.Bounds));
+        }
+        finally { host.Close(); }
+    }
+
     private static BalancedWrapPanel FourChildren() => new()
     {
         ItemSpacing = 5,
@@ -180,6 +206,17 @@ public sealed class BalancedWrapPanelTests
         panel.UseLayoutRounding = false;
         panel.Measure(new Size(width, double.PositiveInfinity));
         panel.Arrange(new Rect(0, 0, width, height));
+    }
+
+    private sealed class SpacingChangingControl(BalancedWrapPanel panel) : Control
+    {
+        protected override Size MeasureOverride(Size availableSize) => new(20, 10);
+
+        protected override Size ArrangeOverride(Size finalSize)
+        {
+            panel.ItemSpacing = 10;
+            return finalSize;
+        }
     }
 
     private sealed class FixedControl(double width, double height) : Control

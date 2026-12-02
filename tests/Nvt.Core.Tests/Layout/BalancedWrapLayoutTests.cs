@@ -15,10 +15,10 @@ public sealed class BalancedWrapLayoutTests
 
         Assert.Equal(70, plan.Width);
         Assert.Equal(20, plan.Height);
-        Assert.Collection(plan.Items,
-            item => Assert.Equal((0, 0d, 0d), item),
-            item => Assert.Equal((1, 25d, 0d), item),
-            item => Assert.Equal((2, 60d, 0d), item));
+        Assert.Collection(plan.Positions,
+            position => Assert.Equal((0d, 0d), position),
+            position => Assert.Equal((25d, 0d), position),
+            position => Assert.Equal((60d, 0d), position));
     }
 
     [Fact]
@@ -29,13 +29,13 @@ public sealed class BalancedWrapLayoutTests
 
         Assert.Equal(65, plan.Width);
         Assert.Equal(77, plan.Height);
-        Assert.Collection(plan.Items,
-            item => Assert.Equal((0, 0d, 0d), item),
-            item => Assert.Equal((1, 35d, 0d), item),
-            item => Assert.Equal((2, 0d, 27d), item),
-            item => Assert.Equal((3, 35d, 27d), item),
-            item => Assert.Equal((4, 0d, 59d), item),
-            item => Assert.Equal((5, 35d, 59d), item));
+        Assert.Collection(plan.Positions,
+            position => Assert.Equal((0d, 0d), position),
+            position => Assert.Equal((35d, 0d), position),
+            position => Assert.Equal((0d, 27d), position),
+            position => Assert.Equal((35d, 27d), position),
+            position => Assert.Equal((0d, 59d), position),
+            position => Assert.Equal((35d, 59d), position));
     }
 
     [Fact]
@@ -45,11 +45,11 @@ public sealed class BalancedWrapLayoutTests
 
         Assert.Equal(45, plan.Width);
         Assert.Equal(49, plan.Height);
-        Assert.Collection(plan.Items,
-            item => Assert.Equal((0, 0d, 0d), item),
-            item => Assert.Equal((1, 25d, 0d), item),
-            item => Assert.Equal((2, 0d, 19d), item),
-            item => Assert.Equal((3, 25d, 19d), item));
+        Assert.Collection(plan.Positions,
+            position => Assert.Equal((0d, 0d), position),
+            position => Assert.Equal((25d, 0d), position),
+            position => Assert.Equal((0d, 19d), position),
+            position => Assert.Equal((25d, 19d), position));
     }
 
     [Fact]
@@ -59,11 +59,11 @@ public sealed class BalancedWrapLayoutTests
 
         Assert.Equal(70, plan.Width);
         Assert.Equal(52, plan.Height);
-        Assert.Collection(plan.Items,
-            item => Assert.Equal((0, 0d, 0d), item),
-            item => Assert.Equal((1, 25d, 0d), item),
-            item => Assert.Equal((2, 50d, 0d), item),
-            item => Assert.Equal((3, 0d, 37d), item));
+        Assert.Collection(plan.Positions,
+            position => Assert.Equal((0d, 0d), position),
+            position => Assert.Equal((25d, 0d), position),
+            position => Assert.Equal((50d, 0d), position),
+            position => Assert.Equal((0d, 37d), position));
     }
 
     [Fact]
@@ -74,14 +74,14 @@ public sealed class BalancedWrapLayoutTests
 
         Assert.Equal(70, plan.Width);
         Assert.Equal(44, plan.Height);
-        Assert.Collection(plan.Items,
-            item => Assert.Equal((0, 0d, 0d), item),
-            item => Assert.Equal((1, 25d, 0d), item),
-            item => Assert.Equal((2, 50d, 0d), item),
-            item => Assert.Equal((3, 0d, 17d), item),
-            item => Assert.Equal((4, 25d, 17d), item),
-            item => Assert.Equal((5, 0d, 34d), item),
-            item => Assert.Equal((6, 25d, 34d), item));
+        Assert.Collection(plan.Positions,
+            position => Assert.Equal((0d, 0d), position),
+            position => Assert.Equal((25d, 0d), position),
+            position => Assert.Equal((50d, 0d), position),
+            position => Assert.Equal((0d, 17d), position),
+            position => Assert.Equal((25d, 17d), position),
+            position => Assert.Equal((0d, 34d), position),
+            position => Assert.Equal((25d, 34d), position));
     }
 
     [Fact]
@@ -91,10 +91,10 @@ public sealed class BalancedWrapLayoutTests
 
         Assert.Equal(60, plan.Width);
         Assert.Equal(42, plan.Height);
-        Assert.Collection(plan.Items,
-            item => Assert.Equal((0, 0d, 0d), item),
-            item => Assert.Equal((1, 25d, 0d), item),
-            item => Assert.Equal((2, 0d, 27d), item));
+        Assert.Collection(plan.Positions,
+            position => Assert.Equal((0d, 0d), position),
+            position => Assert.Equal((25d, 0d), position),
+            position => Assert.Equal((0d, 27d), position));
     }
 
     [Fact]
@@ -104,9 +104,9 @@ public sealed class BalancedWrapLayoutTests
 
         Assert.Equal(40, plan.Width);
         Assert.Equal(33, plan.Height);
-        Assert.Collection(plan.Items,
-            item => Assert.Equal((0, 0d, 0d), item),
-            item => Assert.Equal((1, 0d, 13d), item));
+        Assert.Collection(plan.Positions,
+            position => Assert.Equal((0d, 0d), position),
+            position => Assert.Equal((0d, 13d), position));
     }
 
     [Fact]
@@ -116,10 +116,10 @@ public sealed class BalancedWrapLayoutTests
 
         Assert.Equal(60, plan.Width);
         Assert.Equal(15, plan.Height);
-        Assert.Collection(plan.Items,
-            item => Assert.Equal((0, 0d, 0d), item),
-            item => Assert.Equal((1, 25d, 0d), item),
-            item => Assert.Equal((2, 30d, 0d), item));
+        Assert.Collection(plan.Positions,
+            position => Assert.Equal((0d, 0d), position),
+            position => Assert.Equal((25d, 0d), position),
+            position => Assert.Equal((30d, 0d), position));
     }
 
     [Fact]
@@ -129,7 +129,7 @@ public sealed class BalancedWrapLayoutTests
 
         Assert.Equal(0, plan.Width);
         Assert.Equal(0, plan.Height);
-        Assert.Empty(plan.Items);
+        Assert.Empty(plan.Positions);
     }
 
     [Theory]
@@ -143,11 +143,11 @@ public sealed class BalancedWrapLayoutTests
 
         Assert.Equal(115, plan.Width);
         Assert.Equal(20, plan.Height);
-        Assert.Collection(plan.Items,
-            item => Assert.Equal((0, 0d, 0d), item),
-            item => Assert.Equal((1, 25d, 0d), item),
-            item => Assert.Equal((2, 60d, 0d), item),
-            item => Assert.Equal((3, 105d, 0d), item));
+        Assert.Collection(plan.Positions,
+            position => Assert.Equal((0d, 0d), position),
+            position => Assert.Equal((25d, 0d), position),
+            position => Assert.Equal((60d, 0d), position),
+            position => Assert.Equal((105d, 0d), position));
     }
 
     [Theory]
@@ -159,9 +159,9 @@ public sealed class BalancedWrapLayoutTests
 
         Assert.Equal(30, plan.Width);
         Assert.Equal(37, plan.Height);
-        Assert.Collection(plan.Items,
-            item => Assert.Equal((0, 0d, 0d), item),
-            item => Assert.Equal((1, 0d, 17d), item));
+        Assert.Collection(plan.Positions,
+            position => Assert.Equal((0d, 0d), position),
+            position => Assert.Equal((0d, 17d), position));
     }
 
     [Fact]
@@ -171,9 +171,9 @@ public sealed class BalancedWrapLayoutTests
 
         Assert.Equal(0, plan.Width);
         Assert.Equal(7, plan.Height);
-        Assert.Collection(plan.Items,
-            item => Assert.Equal((0, 0d, 0d), item),
-            item => Assert.Equal((1, 0d, 7d), item));
+        Assert.Collection(plan.Positions,
+            position => Assert.Equal((0d, 0d), position),
+            position => Assert.Equal((0d, 7d), position));
     }
 
     [Fact]
@@ -183,10 +183,10 @@ public sealed class BalancedWrapLayoutTests
 
         Assert.Equal(35, plan.Width);
         Assert.Equal(24, plan.Height);
-        Assert.Collection(plan.Items,
-            item => Assert.Equal((0, 0d, 0d), item),
-            item => Assert.Equal((1, 15d, 0d), item),
-            item => Assert.Equal((2, 0d, 9d), item));
+        Assert.Collection(plan.Positions,
+            position => Assert.Equal((0d, 0d), position),
+            position => Assert.Equal((15d, 0d), position),
+            position => Assert.Equal((0d, 9d), position));
     }
 
     [Fact]
@@ -197,9 +197,9 @@ public sealed class BalancedWrapLayoutTests
 
         Assert.Equal(10000000000000002d, plan.Width);
         Assert.Equal(1, plan.Height);
-        Assert.Collection(plan.Items,
-            item => Assert.Equal((0, 0d, 0d), item),
-            item => Assert.Equal((1, 10000000000000000d, 0d), item));
+        Assert.Collection(plan.Positions,
+            position => Assert.Equal((0d, 0d), position),
+            position => Assert.Equal((10000000000000000d, 0d), position));
     }
 
     [Fact]
@@ -210,10 +210,10 @@ public sealed class BalancedWrapLayoutTests
 
         Assert.Equal(1, plan.Width);
         Assert.Equal(10000000000000002d, plan.Height);
-        Assert.Collection(plan.Items,
-            item => Assert.Equal((0, 0d, 0d), item),
-            item => Assert.Equal((1, 0d, 10000000000000000d), item),
-            item => Assert.Equal((2, 0d, 10000000000000002d), item));
+        Assert.Collection(plan.Positions,
+            position => Assert.Equal((0d, 0d), position),
+            position => Assert.Equal((0d, 10000000000000000d), position),
+            position => Assert.Equal((0d, 10000000000000002d), position));
     }
 
     [Fact]
@@ -223,9 +223,9 @@ public sealed class BalancedWrapLayoutTests
 
         Assert.True(double.IsNaN(plan.Width));
         Assert.Equal(20, plan.Height);
-        Assert.Collection(plan.Items,
-            item => Assert.Equal((0, 0d, 0d), item),
-            item => Assert.Equal((1, double.NaN, 0d), item));
+        Assert.Collection(plan.Positions,
+            position => Assert.Equal((0d, 0d), position),
+            position => Assert.Equal((double.NaN, 0d), position));
     }
 
     [Theory]
@@ -237,7 +237,7 @@ public sealed class BalancedWrapLayoutTests
 
         Assert.Equal(20, plan.Width);
         Assert.True(double.IsNaN(plan.Height));
-        Assert.Equal((0, 0d, 0d), Assert.Single(plan.Items));
+        Assert.Equal((0d, 0d), Assert.Single(plan.Positions));
     }
 
     [Fact]
@@ -250,19 +250,19 @@ public sealed class BalancedWrapLayoutTests
 
         Assert.Equal(55, plan.Width);
         Assert.Equal(20, plan.Height);
-        Assert.Collection(plan.Items,
-            item => Assert.Equal((0, 0d, 0d), item),
-            item => Assert.Equal((1, 25d, 0d), item));
+        Assert.Collection(plan.Positions,
+            position => Assert.Equal((0d, 0d), position),
+            position => Assert.Equal((25d, 0d), position));
     }
 
     [Fact]
-    public void PlanItemsCannotBeMutatedThroughACollectionInterface()
+    public void PlanPositionsCannotBeMutatedThroughACollectionInterface()
     {
         var plan = BalancedWrapLayout.Calculate([(20, 10)], 100, 5, 7, true);
-        var items = Assert.IsAssignableFrom<IList<(int Index, double X, double Y)>>(plan.Items);
+        var positions = Assert.IsAssignableFrom<IList<(double X, double Y)>>(plan.Positions);
 
-        Assert.True(items.IsReadOnly);
-        Assert.Throws<NotSupportedException>(() => items[0] = (9, 10, 20));
-        Assert.Equal((0, 0d, 0d), Assert.Single(plan.Items));
+        Assert.True(positions.IsReadOnly);
+        Assert.Throws<NotSupportedException>(() => positions[0] = (10, 20));
+        Assert.Equal((0d, 0d), Assert.Single(plan.Positions));
     }
 }

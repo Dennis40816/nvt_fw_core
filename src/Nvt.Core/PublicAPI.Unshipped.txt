@@ -681,6 +681,6 @@ static Nvt.Core.IO.AtomicOutput.MoveAsync(string! source, string! target, System
 Nvt.Core.Layout.BalancedWrapLayout
 Nvt.Core.Layout.WrapLayoutPlan
 Nvt.Core.Layout.WrapLayoutPlan.Height.get -> double
-Nvt.Core.Layout.WrapLayoutPlan.Items.get -> System.Collections.Generic.IReadOnlyList<(int Index, double X, double Y)>!
+Nvt.Core.Layout.WrapLayoutPlan.Positions.get -> System.Collections.Generic.IReadOnlyList<(double X, double Y)>!
 Nvt.Core.Layout.WrapLayoutPlan.Width.get -> double
 static Nvt.Core.Layout.BalancedWrapLayout.Calculate(System.Collections.Generic.IReadOnlyList<(double Width, double Height)>! itemSizes, double availableWidth, double itemSpacing, double lineSpacing, bool balanceLastRow) -> Nvt.Core.Layout.WrapLayoutPlan!
