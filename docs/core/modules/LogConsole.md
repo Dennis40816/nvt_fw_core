@@ -9,6 +9,16 @@ It targets `net10.0`.
 It adds no package.
 The controller and controls live in `Nvt.Core.Avalonia.LogConsole`. The controller owns projection and durable state; the list is described under [List view](#list-view).
 
+Internal mechanisms in `Nvt.Core.LogConsole` include `ConsoleRowSelection` (replace, add,
+remove, toggle, inclusive range, group membership, and expansion sets), `ConsoleCopyText`
+(the 65,536 UTF-16 character clipboard builder with surrogate-safe truncation), and
+`ConsoleLevelSummary` (level-set classification and hidden error counts).
+`ConsoleExportFormatter.Prefix` and `Suffix` are shared by export and bounded copy:
+absolute local time with invariant culture, optional level, stable source ID, and ` ×N`.
+Copy keeps its character cap; export preserves the complete content. Screen time options
+remain independent. These types and helpers stay internal; the same-version Avalonia
+package consumes them through `InternalsVisibleTo`, without adding public API.
+
 ## Design and provenance
 
 This implements the approved Console design.
@@ -17,6 +27,14 @@ The behavior reference is the earlier NFH console and the approved console redes
 An NFH measurement included product projection and UI work; the Core performance test measures only projection.
 These workloads do not establish a comparable UI speedup.
 The non-UI layer includes no UI or product logic.
+
+Selection, copy text and level summary extraction: the frozen baseline is recorded in the extraction commit message. Extracted paths:
+
+- `src/Nvt.Core.Avalonia/LogConsole/ConsoleRowInteraction.cs`
+- `src/Nvt.Core.Avalonia/LogConsole/ConsoleRowSelection.cs`
+- `src/Nvt.Core.Avalonia/LogConsole/ConsoleCopyText.cs`
+- `src/Nvt.Core.Avalonia/LogConsole/ConsoleLevelSummary.cs`
+- `src/Nvt.Core/LogConsole/ConsoleExportFormatter.cs`
 
 ## State structure
 

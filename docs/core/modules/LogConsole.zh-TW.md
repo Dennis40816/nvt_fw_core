@@ -8,6 +8,8 @@
 目標框架是 `net10.0`，沒有新增套件。
 控制器與控制項位於 `Nvt.Core.Avalonia.LogConsole`。控制器持有投影與持久狀態；列表見[列表檢視](#列表檢視)。
 
+`Nvt.Core.LogConsole` 的 internal 機制包含 `ConsoleRowSelection`（取代、加入、移除、切換、含端點範圍、群組成員與展開集合）、`ConsoleCopyText`（上限 65,536 個 UTF-16 字元、截斷時不切開 surrogate 的剪貼簿組字）及 `ConsoleLevelSummary`（等級集合分類與隱藏的錯誤數）。匯出與有上限的複製共用 `ConsoleExportFormatter.Prefix` 與 `Suffix`：以 invariant culture 表示的絕對本地時間、可省略的等級、固定的 source ID，以及 ` ×N`。複製保留字元上限，匯出保留完整內容。畫面的時間選項各自獨立。這些型別與輔助方法維持 internal；同版本的 Avalonia 套件透過 `InternalsVisibleTo` 使用，不增加公開 API。
+
 ## 設計與來源
 
 這是已核准 Console 設計的新實作，不是產品 console 的直接移植。
@@ -15,6 +17,14 @@
 NFH 量測包含產品投影與 UI 工作；不同 workload 不能作為直接的 UI 效能比較。
 此模組的效能測試只量測純投影，不能直接證明 UI 改善。
 非 UI 資料層沒有 UI 或產品邏輯。
+
+選取、複製文字與等級摘要的擷取：凍結基準記錄在擷取的 commit 訊息。擷取路徑：
+
+- `src/Nvt.Core.Avalonia/LogConsole/ConsoleRowInteraction.cs`
+- `src/Nvt.Core.Avalonia/LogConsole/ConsoleRowSelection.cs`
+- `src/Nvt.Core.Avalonia/LogConsole/ConsoleCopyText.cs`
+- `src/Nvt.Core.Avalonia/LogConsole/ConsoleLevelSummary.cs`
+- `src/Nvt.Core/LogConsole/ConsoleExportFormatter.cs`
 
 ## 狀態結構
 
