@@ -2206,6 +2206,26 @@
     {
       "rule": "suppressions",
       "syntaxHash": "9059781aa36ec7242c9e378006e2f3273e124a43539463f0cba80acc15c6db57",
+      "member": "file:Nvt.Core.Tests.TestProbe.ProbeEnvironmentGroup;Nvt.Core.Tests.TestProbe.ProbeInputTests;Nvt.Core.Tests.TestProbe.ProbePipeTests",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:directive",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressions",
+      "syntaxHash": "9059781aa36ec7242c9e378006e2f3273e124a43539463f0cba80acc15c6db57",
+      "member": "file:Nvt.Core.Tests.TestProbe.ProbeEnvironmentGroup;Nvt.Core.Tests.TestProbe.ProbeInputTests;Nvt.Core.Tests.TestProbe.ProbePipeTests",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressions",
+      "syntaxHash": "9059781aa36ec7242c9e378006e2f3273e124a43539463f0cba80acc15c6db57",
       "member": "file:Nvt.Core.Tests.TestProbe.ProbeReadyTests",
       "count": 1,
       "project": "Nvt.Core.Tests",
@@ -4602,6 +4622,16 @@
       "owner": "NVT CORE",
       "symbol": "IDE0005",
       "path": "tests/Nvt.Core.Tests/Launcher/Coordination/ManagedActivationCoordinatorTests.LaunchLease.cs"
+    },
+    {
+      "rule": "FORMAT:IDE0005",
+      "syntaxHash": "3bf62292d4eb01c701f9ebbdb26f0bb18622ae1b7ce4a406154733620c738676",
+      "member": "<global>",
+      "count": 3,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "IDE0005",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
     },
     {
       "rule": "FORMAT:IDE0005",
@@ -10435,12 +10465,62 @@
     },
     {
       "rule": "RS0030",
+      "syntaxHash": "0c7ffc07d010a69a0478d199d8cc645c5e739202d50e42a2810e9fc279c49050",
+      "member": "Nvt.Core.Tests.TestProbe.ProbeInputTests.EnvironmentInputsPreserveUnicodeAndArgumentInputsWin()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "M:System.Environment.GetEnvironmentVariable(System.String)",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "RS0030",
       "syntaxHash": "fe16dc4947a4d9cd1d09f9fd913d5acfa98599a1be2f4ea26cd6db62b62f3fce",
       "member": "Nvt.Core.Tests.TestProbe.ProbeInputTests.EnvironmentInputsPreserveUnicodeAndArgumentInputsWin()",
       "count": 1,
       "project": "Nvt.Core.Tests",
       "owner": "NVT CORE",
       "symbol": "M:System.Environment.GetEnvironmentVariable(System.String)",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "RS0030",
+      "syntaxHash": "031f416b10d0379f912dd3f2d618d4ce5b471c02b1a7068744960cb6d368ff04",
+      "member": "Nvt.Core.Tests.TestProbe.ProbeInputTests.EnvironmentInputsPreserveUnicodeAndArgumentInputsWin()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "M:System.Environment.SetEnvironmentVariable(System.String,System.String)",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "RS0030",
+      "syntaxHash": "2f3561c71c9468f0deed4b2473b9305a18ed6f115575d4682d07dee33b478bb1",
+      "member": "Nvt.Core.Tests.TestProbe.ProbeInputTests.EnvironmentInputsPreserveUnicodeAndArgumentInputsWin()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "M:System.Environment.SetEnvironmentVariable(System.String,System.String)",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "RS0030",
+      "syntaxHash": "a310e6f69f5b8709605879a6580566d88ab357b4805c6dad023b05606fea5350",
+      "member": "Nvt.Core.Tests.TestProbe.ProbeInputTests.EnvironmentInputsPreserveUnicodeAndArgumentInputsWin()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "M:System.Environment.SetEnvironmentVariable(System.String,System.String)",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "RS0030",
+      "syntaxHash": "f98dad06ad351df4e865c9d9c40eabc01d62aa70aee80d99016b779c93293db0",
+      "member": "Nvt.Core.Tests.TestProbe.ProbeInputTests.EnvironmentInputsPreserveUnicodeAndArgumentInputsWin()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "M:System.Environment.SetEnvironmentVariable(System.String,System.String)",
       "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
     },
     {
@@ -25212,6 +25292,1476 @@
       "owner": "NVT CORE",
       "symbol": "pragma:CS1591",
       "path": "tests/Nvt.Core.Tests/TestProbe/ProbeDualOutputTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "031f416b10d0379f912dd3f2d618d4ce5b471c02b1a7068744960cb6d368ff04",
+      "member": "Nvt.Core.Tests.TestProbe.ProbeInputTests.EnvironmentInputsPreserveUnicodeAndArgumentInputsWin()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "0c7ffc07d010a69a0478d199d8cc645c5e739202d50e42a2810e9fc279c49050",
+      "member": "Nvt.Core.Tests.TestProbe.ProbeInputTests.EnvironmentInputsPreserveUnicodeAndArgumentInputsWin()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "0e3ffa51848fa66901d2e286b00073cbe745a21c0a91ced253ddcf8f5b730ed5",
+      "member": "Nvt.Core.Tests.TestProbe.ProbeInputTests.EnvironmentInputsPreserveUnicodeAndArgumentInputsWin()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "147e78b4b0b40c951abaf7af1cf050603b7b5eca080928fc3796a49db0ed3fd4",
+      "member": "Nvt.Core.Tests.TestProbe.ProbeInputTests.EnvironmentInputsPreserveUnicodeAndArgumentInputsWin()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "1bf4830a4cc5c7e139103f48ed91261c8599cdc057f1f744a5f3c6f0e00c9d65",
+      "member": "Nvt.Core.Tests.TestProbe.ProbeInputTests.EnvironmentInputsPreserveUnicodeAndArgumentInputsWin()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "1c367fd867719ec002e904437e4f17735603a7e8ea4e1661d7edadc6e7b4c593",
+      "member": "Nvt.Core.Tests.TestProbe.ProbeInputTests.EnvironmentInputsPreserveUnicodeAndArgumentInputsWin()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "2f3561c71c9468f0deed4b2473b9305a18ed6f115575d4682d07dee33b478bb1",
+      "member": "Nvt.Core.Tests.TestProbe.ProbeInputTests.EnvironmentInputsPreserveUnicodeAndArgumentInputsWin()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "3c379876517630b422dd6dd0fd8bfd5970016c4102efcca90e6827f759e73138",
+      "member": "Nvt.Core.Tests.TestProbe.ProbeInputTests.EnvironmentInputsPreserveUnicodeAndArgumentInputsWin()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "4d18267deb5ff64ebe35c2d61665157d92f6c3c810899a7238a8b6df9b7dc92c",
+      "member": "Nvt.Core.Tests.TestProbe.ProbeInputTests.EnvironmentInputsPreserveUnicodeAndArgumentInputsWin()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "5c7f6ce28f63eaa60f9fdffcb450bbb8342938c85b93d0ddf16d1ae93587b20b",
+      "member": "Nvt.Core.Tests.TestProbe.ProbeInputTests.EnvironmentInputsPreserveUnicodeAndArgumentInputsWin()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "7e7a3a4be76dd2e8483619a37588200b20dcea540d9d6adb024512c20ffdf67a",
+      "member": "Nvt.Core.Tests.TestProbe.ProbeInputTests.EnvironmentInputsPreserveUnicodeAndArgumentInputsWin()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "991fbffa01985abdcd85a02dee699b9671df341cf437644123aa0f0ca6ed5b60",
+      "member": "Nvt.Core.Tests.TestProbe.ProbeInputTests.EnvironmentInputsPreserveUnicodeAndArgumentInputsWin()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "9ba1fcd89245ef7778f38983bb0ee5b9ad5c9d96c6af54cb5262704cc53057f1",
+      "member": "Nvt.Core.Tests.TestProbe.ProbeInputTests.EnvironmentInputsPreserveUnicodeAndArgumentInputsWin()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "a310e6f69f5b8709605879a6580566d88ab357b4805c6dad023b05606fea5350",
+      "member": "Nvt.Core.Tests.TestProbe.ProbeInputTests.EnvironmentInputsPreserveUnicodeAndArgumentInputsWin()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "a73eb56b6aead51e35997ed04d3185c7409805df64a6e127db3e96ade44a0728",
+      "member": "Nvt.Core.Tests.TestProbe.ProbeInputTests.EnvironmentInputsPreserveUnicodeAndArgumentInputsWin()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "a9b7baecb57ed664a67e5593605f1fccd48ff81fe203280e69d3f644d34dcb22",
+      "member": "Nvt.Core.Tests.TestProbe.ProbeInputTests.EnvironmentInputsPreserveUnicodeAndArgumentInputsWin()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "b988128c5c97563262196deb74c1f6ae681e3e01528b50cd2f6386cd5880f324",
+      "member": "Nvt.Core.Tests.TestProbe.ProbeInputTests.EnvironmentInputsPreserveUnicodeAndArgumentInputsWin()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "bfd4029b69b76e3ddb8b488b971204dc2c808fd0c071672e2b5202db5b802f33",
+      "member": "Nvt.Core.Tests.TestProbe.ProbeInputTests.EnvironmentInputsPreserveUnicodeAndArgumentInputsWin()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "d4269153293259697b5e49f21eadf8a3d7a8abb4fa178445e072471b7104943f",
+      "member": "Nvt.Core.Tests.TestProbe.ProbeInputTests.EnvironmentInputsPreserveUnicodeAndArgumentInputsWin()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "da55a103082eafccaa43d62ad00e8ad6e703d2318ebaad0db80d99d58f32c2ed",
+      "member": "Nvt.Core.Tests.TestProbe.ProbeInputTests.EnvironmentInputsPreserveUnicodeAndArgumentInputsWin()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "dffc045b7ecd4ce5b17170dc901fb7e9058df2b3654b80754c514842c4f44b8f",
+      "member": "Nvt.Core.Tests.TestProbe.ProbeInputTests.EnvironmentInputsPreserveUnicodeAndArgumentInputsWin()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "f98dad06ad351df4e865c9d9c40eabc01d62aa70aee80d99016b779c93293db0",
+      "member": "Nvt.Core.Tests.TestProbe.ProbeInputTests.EnvironmentInputsPreserveUnicodeAndArgumentInputsWin()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "fe16dc4947a4d9cd1d09f9fd913d5acfa98599a1be2f4ea26cd6db62b62f3fce",
+      "member": "Nvt.Core.Tests.TestProbe.ProbeInputTests.EnvironmentInputsPreserveUnicodeAndArgumentInputsWin()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "093e39824866727f5bc7355a394d6b92966a584153f5571dc6b03e8acfd12fb2",
+      "member": "Nvt.Core.Tests.TestProbe.ProbeInputTests.ExitReturnsRequestedCodeWithoutOutput(int)",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "1bf4830a4cc5c7e139103f48ed91261c8599cdc057f1f744a5f3c6f0e00c9d65",
+      "member": "Nvt.Core.Tests.TestProbe.ProbeInputTests.ExitReturnsRequestedCodeWithoutOutput(int)",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "5c7f6ce28f63eaa60f9fdffcb450bbb8342938c85b93d0ddf16d1ae93587b20b",
+      "member": "Nvt.Core.Tests.TestProbe.ProbeInputTests.ExitReturnsRequestedCodeWithoutOutput(int)",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "603b47a96fff7bdd25fe7e03b933705e7cbb6c3e1c161d1d68245dc1735494fe",
+      "member": "Nvt.Core.Tests.TestProbe.ProbeInputTests.ExitReturnsRequestedCodeWithoutOutput(int)",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "991fbffa01985abdcd85a02dee699b9671df341cf437644123aa0f0ca6ed5b60",
+      "member": "Nvt.Core.Tests.TestProbe.ProbeInputTests.ExitReturnsRequestedCodeWithoutOutput(int)",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "c6ad02c8bbbc36546a6111c8b54ecf4e8718f487e966a8df4125af1d7e7eccc2",
+      "member": "Nvt.Core.Tests.TestProbe.ProbeInputTests.ExitReturnsRequestedCodeWithoutOutput(int)",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "0c69ddd23f87a2716e213ed1aa3e9948e59b3d41187f7b0725bc9aea72123b9c",
+      "member": "Nvt.Core.Tests.TestProbe.ProbeInputTests.HandleModesReportUnsupportedSystems()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "1bf4830a4cc5c7e139103f48ed91261c8599cdc057f1f744a5f3c6f0e00c9d65",
+      "member": "Nvt.Core.Tests.TestProbe.ProbeInputTests.HandleModesReportUnsupportedSystems()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "218e5238f094c489a5d3967f054e9966387d5dbbf2cd661554802b8cd9dfb851",
+      "member": "Nvt.Core.Tests.TestProbe.ProbeInputTests.HandleModesReportUnsupportedSystems()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "28da746df53e8a9a110bae8a22416ec2d1d231efbb8703cc61a5bc7c7eafdd00",
+      "member": "Nvt.Core.Tests.TestProbe.ProbeInputTests.HandleModesReportUnsupportedSystems()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "396497c20cbcfb6f62f562af3963e565e59eb5808344fec2f209b999e4672698",
+      "member": "Nvt.Core.Tests.TestProbe.ProbeInputTests.HandleModesReportUnsupportedSystems()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "50de87af8a152ac4607fdca216280649d2c7ce53ad977c4c3e412250e489deba",
+      "member": "Nvt.Core.Tests.TestProbe.ProbeInputTests.HandleModesReportUnsupportedSystems()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "5c7f6ce28f63eaa60f9fdffcb450bbb8342938c85b93d0ddf16d1ae93587b20b",
+      "member": "Nvt.Core.Tests.TestProbe.ProbeInputTests.HandleModesReportUnsupportedSystems()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "75bd2551419045d83be0df33926b4f0f11f2b0ffb5e695e8e4a77ab45341cb56",
+      "member": "Nvt.Core.Tests.TestProbe.ProbeInputTests.HandleModesReportUnsupportedSystems()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "a2d6193fc08f192c5fe48c8dfb184a8a6563d94d69183679e94ba04240e81aaa",
+      "member": "Nvt.Core.Tests.TestProbe.ProbeInputTests.HandleModesReportUnsupportedSystems()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "093e39824866727f5bc7355a394d6b92966a584153f5571dc6b03e8acfd12fb2",
+      "member": "Nvt.Core.Tests.TestProbe.ProbeInputTests.InvalidInputsReturnUsageCodeAndOneErrorLine(string[],string)",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "1bf4830a4cc5c7e139103f48ed91261c8599cdc057f1f744a5f3c6f0e00c9d65",
+      "member": "Nvt.Core.Tests.TestProbe.ProbeInputTests.InvalidInputsReturnUsageCodeAndOneErrorLine(string[],string)",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "27f64fefebb139295ad2b796abc3ef00fdd8746d4c05977179e3e9b01f664768",
+      "member": "Nvt.Core.Tests.TestProbe.ProbeInputTests.InvalidInputsReturnUsageCodeAndOneErrorLine(string[],string)",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "3706f59a88df261d3267aa8a0d11d5188c233d69e1eef0c4d8f1c569c52e3631",
+      "member": "Nvt.Core.Tests.TestProbe.ProbeInputTests.InvalidInputsReturnUsageCodeAndOneErrorLine(string[],string)",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "4a73bda5d8dec1b252e5ebbae0050acf300538ce66125bc4fcaf0e09285e7903",
+      "member": "Nvt.Core.Tests.TestProbe.ProbeInputTests.InvalidInputsReturnUsageCodeAndOneErrorLine(string[],string)",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "50de87af8a152ac4607fdca216280649d2c7ce53ad977c4c3e412250e489deba",
+      "member": "Nvt.Core.Tests.TestProbe.ProbeInputTests.InvalidInputsReturnUsageCodeAndOneErrorLine(string[],string)",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "5c7f6ce28f63eaa60f9fdffcb450bbb8342938c85b93d0ddf16d1ae93587b20b",
+      "member": "Nvt.Core.Tests.TestProbe.ProbeInputTests.InvalidInputsReturnUsageCodeAndOneErrorLine(string[],string)",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "f7b62501cd89426032bbbd07b77109c309fd882b2eb34984f1ee511a51a0f2fb",
+      "member": "Nvt.Core.Tests.TestProbe.ProbeInputTests.InvalidInputsReturnUsageCodeAndOneErrorLine(string[],string)",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "113640568111f6788c026c0068a3225685182c2231c6cd388aa93c57edab4332",
+      "member": "Nvt.Core.Tests.TestProbe.ProbeInputTests.RenamedApphostRunsFromAnotherFolder()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "1bf4830a4cc5c7e139103f48ed91261c8599cdc057f1f744a5f3c6f0e00c9d65",
+      "member": "Nvt.Core.Tests.TestProbe.ProbeInputTests.RenamedApphostRunsFromAnotherFolder()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "5c7f6ce28f63eaa60f9fdffcb450bbb8342938c85b93d0ddf16d1ae93587b20b",
+      "member": "Nvt.Core.Tests.TestProbe.ProbeInputTests.RenamedApphostRunsFromAnotherFolder()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "991fbffa01985abdcd85a02dee699b9671df341cf437644123aa0f0ca6ed5b60",
+      "member": "Nvt.Core.Tests.TestProbe.ProbeInputTests.RenamedApphostRunsFromAnotherFolder()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "b988128c5c97563262196deb74c1f6ae681e3e01528b50cd2f6386cd5880f324",
+      "member": "Nvt.Core.Tests.TestProbe.ProbeInputTests.RenamedApphostRunsFromAnotherFolder()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "d4269153293259697b5e49f21eadf8a3d7a8abb4fa178445e072471b7104943f",
+      "member": "Nvt.Core.Tests.TestProbe.ProbeInputTests.RenamedApphostRunsFromAnotherFolder()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "d74ee7eba9677205df2cf2a6b24417e28daf9df70d05547bf7657faef96bae6d",
+      "member": "Nvt.Core.Tests.TestProbe.ProbeInputTests.RenamedApphostRunsFromAnotherFolder()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "e2438155daf84df6d00ff96446ae66a77eabc14f0169d06d9ef178c335a7c73a",
+      "member": "Nvt.Core.Tests.TestProbe.ProbeInputTests.RenamedApphostRunsFromAnotherFolder()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "06cc3520093358273e94a8c74411c6b458024ed55cbd9301fd99e756341f0282",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.DetachedDescendantLeavesBothRedirectedStreamsAtEndOfStream()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "1a3abdd9f57e1d028d63e54ace57f1484948e5e12df7b5c8113775c53f4fa0e6",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.DetachedDescendantLeavesBothRedirectedStreamsAtEndOfStream()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "1bf4830a4cc5c7e139103f48ed91261c8599cdc057f1f744a5f3c6f0e00c9d65",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.DetachedDescendantLeavesBothRedirectedStreamsAtEndOfStream()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "41ad0318132aa14305e25bb953a29757f1018843055ba897da7d13e6ccaa2cc8",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.DetachedDescendantLeavesBothRedirectedStreamsAtEndOfStream()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "5c7f6ce28f63eaa60f9fdffcb450bbb8342938c85b93d0ddf16d1ae93587b20b",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.DetachedDescendantLeavesBothRedirectedStreamsAtEndOfStream()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "6efc0de7df7eec202e173860bf85b4fd8e3bc85ddfccd98bd7ac4d63f3953237",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.DetachedDescendantLeavesBothRedirectedStreamsAtEndOfStream()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "877d71090b3afe487358a66c014b1e35f1832a1ba1281f55b6f9c99904cf3119",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.DetachedDescendantLeavesBothRedirectedStreamsAtEndOfStream()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "991fbffa01985abdcd85a02dee699b9671df341cf437644123aa0f0ca6ed5b60",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.DetachedDescendantLeavesBothRedirectedStreamsAtEndOfStream()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "acd74dbc281c4740a18b182a1d92e4805a82da938ee336a609a02a3bf0c4c156",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.DetachedDescendantLeavesBothRedirectedStreamsAtEndOfStream()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "b988128c5c97563262196deb74c1f6ae681e3e01528b50cd2f6386cd5880f324",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.DetachedDescendantLeavesBothRedirectedStreamsAtEndOfStream()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "cbd9db071adcd824a0551f4c9322b85e4b6b3624066e0938e107e505ba6d091c",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.DetachedDescendantLeavesBothRedirectedStreamsAtEndOfStream()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "00e322ad528a7a871d846cfa5806ff721f4f447a3f923369377b3d17df8fee3e",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.OrphanLeafKeepsRootTextOpenAfterRootAndMiddleExitNormally()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "03cafb77378770b03b75dd8e934ae58a060403a8f0afbeef9287a579ffe1c291",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.OrphanLeafKeepsRootTextOpenAfterRootAndMiddleExitNormally()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "06cc3520093358273e94a8c74411c6b458024ed55cbd9301fd99e756341f0282",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.OrphanLeafKeepsRootTextOpenAfterRootAndMiddleExitNormally()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "09514dad64f6ed64e5f89415eac508a4521410a3a30806c376d2eaea2a403ba8",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.OrphanLeafKeepsRootTextOpenAfterRootAndMiddleExitNormally()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "15e15c39b2ccc7f52fc342630f98884ca67d6dc9393e3d4ca565fc10c6733fb6",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.OrphanLeafKeepsRootTextOpenAfterRootAndMiddleExitNormally()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "1b3e5a34935c1809e0447a52512c76dad58bd9ab0eb9292601f96e2d1110fa21",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.OrphanLeafKeepsRootTextOpenAfterRootAndMiddleExitNormally()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "1bf4830a4cc5c7e139103f48ed91261c8599cdc057f1f744a5f3c6f0e00c9d65",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.OrphanLeafKeepsRootTextOpenAfterRootAndMiddleExitNormally()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "34b4acf67d7bda2aa7ce9c53a1a3387dd8439904199589c474da798442adffd4",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.OrphanLeafKeepsRootTextOpenAfterRootAndMiddleExitNormally()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "6865837249cffd7ececab743b79bdb3b144d70cb252318b66aa0210830656670",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.OrphanLeafKeepsRootTextOpenAfterRootAndMiddleExitNormally()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "74e8d8df446b12b4d9adaae2dde0e915f84f2dda904f2af473efeafccbd31c16",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.OrphanLeafKeepsRootTextOpenAfterRootAndMiddleExitNormally()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "9075cb607d4caf56ed96227f637c5906fe4e76fdbca57d4712cc0722ab31b0a2",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.OrphanLeafKeepsRootTextOpenAfterRootAndMiddleExitNormally()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "90996b74ddf90089008153ec051a4245707546782aab40f3fe0463c02cf540be",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.OrphanLeafKeepsRootTextOpenAfterRootAndMiddleExitNormally()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "970b0f8b56ce486b38b3d30634ee9ffd1e3e07103605579f208b9922cf8c9f04",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.OrphanLeafKeepsRootTextOpenAfterRootAndMiddleExitNormally()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "b988128c5c97563262196deb74c1f6ae681e3e01528b50cd2f6386cd5880f324",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.OrphanLeafKeepsRootTextOpenAfterRootAndMiddleExitNormally()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "c685953a3dea12274ba8dbe7450409910e2462733de160a305b4383cf94fb9c5",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.OrphanLeafKeepsRootTextOpenAfterRootAndMiddleExitNormally()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "c7d263a52eaa69fa23e011055e310281586ffcc27d58813ca41ba788fbd390ac",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.OrphanLeafKeepsRootTextOpenAfterRootAndMiddleExitNormally()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "cbd9db071adcd824a0551f4c9322b85e4b6b3624066e0938e107e505ba6d091c",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.OrphanLeafKeepsRootTextOpenAfterRootAndMiddleExitNormally()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "ea74732a5bc7994c6a9a5979fad0ca3f23e47715274a172ade576866acd57381",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.OrphanLeafKeepsRootTextOpenAfterRootAndMiddleExitNormally()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "eebadfdd87c4e15f11ec7b1e9d81b1fea302592d1821caecf5f7b91c96815cbe",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.OrphanLeafKeepsRootTextOpenAfterRootAndMiddleExitNormally()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "00e322ad528a7a871d846cfa5806ff721f4f447a3f923369377b3d17df8fee3e",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.OrphanLeafKeepsStreamsOpenAfterRootAndMiddleExit()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "03cafb77378770b03b75dd8e934ae58a060403a8f0afbeef9287a579ffe1c291",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.OrphanLeafKeepsStreamsOpenAfterRootAndMiddleExit()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "06cc3520093358273e94a8c74411c6b458024ed55cbd9301fd99e756341f0282",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.OrphanLeafKeepsStreamsOpenAfterRootAndMiddleExit()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "09514dad64f6ed64e5f89415eac508a4521410a3a30806c376d2eaea2a403ba8",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.OrphanLeafKeepsStreamsOpenAfterRootAndMiddleExit()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "1b3e5a34935c1809e0447a52512c76dad58bd9ab0eb9292601f96e2d1110fa21",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.OrphanLeafKeepsStreamsOpenAfterRootAndMiddleExit()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "1bf4830a4cc5c7e139103f48ed91261c8599cdc057f1f744a5f3c6f0e00c9d65",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.OrphanLeafKeepsStreamsOpenAfterRootAndMiddleExit()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "1d11bcbae0419553dba03eb661f472da8fe66be65b0e124c5cde9d00e584a414",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.OrphanLeafKeepsStreamsOpenAfterRootAndMiddleExit()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "34b4acf67d7bda2aa7ce9c53a1a3387dd8439904199589c474da798442adffd4",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.OrphanLeafKeepsStreamsOpenAfterRootAndMiddleExit()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "4269921342cbc06bed7d0a745c318f6436d92c71a86ee82c3c29609bf54a7c5e",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.OrphanLeafKeepsStreamsOpenAfterRootAndMiddleExit()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "74e8d8df446b12b4d9adaae2dde0e915f84f2dda904f2af473efeafccbd31c16",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.OrphanLeafKeepsStreamsOpenAfterRootAndMiddleExit()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "90996b74ddf90089008153ec051a4245707546782aab40f3fe0463c02cf540be",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.OrphanLeafKeepsStreamsOpenAfterRootAndMiddleExit()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "970b0f8b56ce486b38b3d30634ee9ffd1e3e07103605579f208b9922cf8c9f04",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.OrphanLeafKeepsStreamsOpenAfterRootAndMiddleExit()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "c685953a3dea12274ba8dbe7450409910e2462733de160a305b4383cf94fb9c5",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.OrphanLeafKeepsStreamsOpenAfterRootAndMiddleExit()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "c7d263a52eaa69fa23e011055e310281586ffcc27d58813ca41ba788fbd390ac",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.OrphanLeafKeepsStreamsOpenAfterRootAndMiddleExit()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "cbd9db071adcd824a0551f4c9322b85e4b6b3624066e0938e107e505ba6d091c",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.OrphanLeafKeepsStreamsOpenAfterRootAndMiddleExit()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "dbd51fabd1e67917a0111106cf52ca54bcb94e9e7a5fd5113f4e20a8fecf5faa",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.OrphanLeafKeepsStreamsOpenAfterRootAndMiddleExit()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "fef4baec4e5e00e8cbe69b8eb056c384a8336ff7382e2b9d3d4a6f4aee9d6696",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.OrphanLeafKeepsStreamsOpenAfterRootAndMiddleExit()",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "00e322ad528a7a871d846cfa5806ff721f4f447a3f923369377b3d17df8fee3e",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.PipeHoldingDescendantKeepsBothRedirectedStreamsOpen(bool,int)",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "06cc3520093358273e94a8c74411c6b458024ed55cbd9301fd99e756341f0282",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.PipeHoldingDescendantKeepsBothRedirectedStreamsOpen(bool,int)",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "09514dad64f6ed64e5f89415eac508a4521410a3a30806c376d2eaea2a403ba8",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.PipeHoldingDescendantKeepsBothRedirectedStreamsOpen(bool,int)",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "1bf4830a4cc5c7e139103f48ed91261c8599cdc057f1f744a5f3c6f0e00c9d65",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.PipeHoldingDescendantKeepsBothRedirectedStreamsOpen(bool,int)",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "21a83ab6a51dfd58a07583fa72c4cb6a26a135d950b8114fa760f71d54319af2",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.PipeHoldingDescendantKeepsBothRedirectedStreamsOpen(bool,int)",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "34b4acf67d7bda2aa7ce9c53a1a3387dd8439904199589c474da798442adffd4",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.PipeHoldingDescendantKeepsBothRedirectedStreamsOpen(bool,int)",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "4d592d2a697ccd4c19665de652308b22ca3bd40fdef624d0390e125f9611f65d",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.PipeHoldingDescendantKeepsBothRedirectedStreamsOpen(bool,int)",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "6a6c6d97abf4c0274d99d9dcf9e56a943ef839241a134a74f5b83a188bb64e37",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.PipeHoldingDescendantKeepsBothRedirectedStreamsOpen(bool,int)",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "6efc0de7df7eec202e173860bf85b4fd8e3bc85ddfccd98bd7ac4d63f3953237",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.PipeHoldingDescendantKeepsBothRedirectedStreamsOpen(bool,int)",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "74e8d8df446b12b4d9adaae2dde0e915f84f2dda904f2af473efeafccbd31c16",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.PipeHoldingDescendantKeepsBothRedirectedStreamsOpen(bool,int)",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "817468e5489d782d467404091a0430a4fe773050d214e0aa1a033f06ddbaa044",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.PipeHoldingDescendantKeepsBothRedirectedStreamsOpen(bool,int)",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "877d71090b3afe487358a66c014b1e35f1832a1ba1281f55b6f9c99904cf3119",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.PipeHoldingDescendantKeepsBothRedirectedStreamsOpen(bool,int)",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "970b0f8b56ce486b38b3d30634ee9ffd1e3e07103605579f208b9922cf8c9f04",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.PipeHoldingDescendantKeepsBothRedirectedStreamsOpen(bool,int)",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "983e43fd380404df057d521772b8e47034886a9bbbfc2a8ebd7b2a137490921d",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.PipeHoldingDescendantKeepsBothRedirectedStreamsOpen(bool,int)",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "acd74dbc281c4740a18b182a1d92e4805a82da938ee336a609a02a3bf0c4c156",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.PipeHoldingDescendantKeepsBothRedirectedStreamsOpen(bool,int)",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "c6ad02c8bbbc36546a6111c8b54ecf4e8718f487e966a8df4125af1d7e7eccc2",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.PipeHoldingDescendantKeepsBothRedirectedStreamsOpen(bool,int)",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "c7d263a52eaa69fa23e011055e310281586ffcc27d58813ca41ba788fbd390ac",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.PipeHoldingDescendantKeepsBothRedirectedStreamsOpen(bool,int)",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "cddb9391a45128a3fed3b0587f0046fdd52d8477f038d7a1867d377a950e4a99",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.PipeHoldingDescendantKeepsBothRedirectedStreamsOpen(bool,int)",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "e2438155daf84df6d00ff96446ae66a77eabc14f0169d06d9ef178c335a7c73a",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.PipeHoldingDescendantKeepsBothRedirectedStreamsOpen(bool,int)",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "093e39824866727f5bc7355a394d6b92966a584153f5571dc6b03e8acfd12fb2",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.PipeModesWriteExactUtf8Bytes(string)",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "0fb8093c54f211801dd17cd9cc941245308bd08efe47ed7e54034269c37c037a",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.PipeModesWriteExactUtf8Bytes(string)",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "1bf4830a4cc5c7e139103f48ed91261c8599cdc057f1f744a5f3c6f0e00c9d65",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.PipeModesWriteExactUtf8Bytes(string)",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "2aa0394231e5b3227c0b1cfb808d5b5490040a633993656acf7d02a700066118",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.PipeModesWriteExactUtf8Bytes(string)",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "312bc3a93cac9e85068fd6a8fc6839dc61695cb75aaa0a704a5f87e0e45b5a12",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.PipeModesWriteExactUtf8Bytes(string)",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "465e12a3a2034bc58444821db7dc0fac430f7158ecafdf4681e2fece1c11590a",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.PipeModesWriteExactUtf8Bytes(string)",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "4916283c6170fde35784bb9bb3f23ac7133a64556083dbcc145acbf69b4c7b91",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.PipeModesWriteExactUtf8Bytes(string)",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "4d98eff090380cd7433cca8d0c752816287ca3fa3946cea477991f3c12322fa6",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.PipeModesWriteExactUtf8Bytes(string)",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "5157792bf2cd9662e662dbe04d4fb1fccac2d4715c39633f17798b43628b8f33",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.PipeModesWriteExactUtf8Bytes(string)",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "58240f79931b1b1fa6614e9d75d460d0eb6e9fa2038e63e9c2c47f8ddf165a91",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.PipeModesWriteExactUtf8Bytes(string)",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "5c7f6ce28f63eaa60f9fdffcb450bbb8342938c85b93d0ddf16d1ae93587b20b",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.PipeModesWriteExactUtf8Bytes(string)",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "67a239a36946c721b48ef208a19764e55fdb42cfabba6649efb5133c536293f6",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.PipeModesWriteExactUtf8Bytes(string)",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "7a2bb8b195900456bc72cc60dadb60f31e72395aabb0bfeac0dc4ac4c52b1187",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.PipeModesWriteExactUtf8Bytes(string)",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "7e7a3a4be76dd2e8483619a37588200b20dcea540d9d6adb024512c20ffdf67a",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.PipeModesWriteExactUtf8Bytes(string)",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "889b9865bf2fd684a22ddd00daa9fdd5d5ef6539b82dd628829bcfd4c1718c88",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.PipeModesWriteExactUtf8Bytes(string)",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "991fbffa01985abdcd85a02dee699b9671df341cf437644123aa0f0ca6ed5b60",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.PipeModesWriteExactUtf8Bytes(string)",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "b988128c5c97563262196deb74c1f6ae681e3e01528b50cd2f6386cd5880f324",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.PipeModesWriteExactUtf8Bytes(string)",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "ecc89ca358998d75b37f416e871de36fd2b28b1089afd43bf17f596bca9245a3",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.PipeModesWriteExactUtf8Bytes(string)",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "1bf4830a4cc5c7e139103f48ed91261c8599cdc057f1f744a5f3c6f0e00c9d65",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.UnusableOptionalPipesDoNotProduceErrors(string,string)",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "312bc3a93cac9e85068fd6a8fc6839dc61695cb75aaa0a704a5f87e0e45b5a12",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.UnusableOptionalPipesDoNotProduceErrors(string,string)",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "4a7e4ef4731ff85e65702f30798c01b0f861c3ab5c138562346f8edc9497d511",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.UnusableOptionalPipesDoNotProduceErrors(string,string)",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "5157792bf2cd9662e662dbe04d4fb1fccac2d4715c39633f17798b43628b8f33",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.UnusableOptionalPipesDoNotProduceErrors(string,string)",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "58240f79931b1b1fa6614e9d75d460d0eb6e9fa2038e63e9c2c47f8ddf165a91",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.UnusableOptionalPipesDoNotProduceErrors(string,string)",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "5c7f6ce28f63eaa60f9fdffcb450bbb8342938c85b93d0ddf16d1ae93587b20b",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.UnusableOptionalPipesDoNotProduceErrors(string,string)",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "991fbffa01985abdcd85a02dee699b9671df341cf437644123aa0f0ca6ed5b60",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.UnusableOptionalPipesDoNotProduceErrors(string,string)",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "b988128c5c97563262196deb74c1f6ae681e3e01528b50cd2f6386cd5880f324",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.UnusableOptionalPipesDoNotProduceErrors(string,string)",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
+    },
+    {
+      "rule": "suppressionScopes",
+      "syntaxHash": "c177e4990666dff32dd38d802d4bc951f4969952756c383ade3f5b2fb25c5e68",
+      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.UnusableOptionalPipesDoNotProduceErrors(string,string)",
+      "count": 1,
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "symbol": "pragma:CS1591",
+      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
     },
     {
       "rule": "suppressionScopes",
