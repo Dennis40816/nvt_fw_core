@@ -1,6 +1,5 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
-using Nvt.Core.Launcher.Contracts;
 
 namespace Nvt.Core.Launcher.Activation;
 

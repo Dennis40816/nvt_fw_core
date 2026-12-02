@@ -7,13 +7,13 @@ namespace Nvt.Core.Processes;
 /// <summary>Serializes every production process start in this process.</summary>
 public static class ProcessLaunchGate
 {
-    private static readonly object StartLock = new();
+    private static readonly Lock _startLock = new();
 
     /// <summary>Starts a normal child while excluding concurrent handle duplication.</summary>
     public static Process? Start(ProcessStartInfo startInfo)
     {
         ArgumentNullException.ThrowIfNull(startInfo);
-        lock (StartLock)
+        lock (_startLock)
         {
             return Process.Start(startInfo);
         }
@@ -46,7 +46,7 @@ public static class ProcessLaunchGate
         {
             throw new ArgumentException("Inherited handles must be initialized.", nameof(inheritedHandles));
         }
-        lock (StartLock)
+        lock (_startLock)
         {
             return OperatingSystem.IsWindows()
                 ? WindowsContainedProcessStarter.Start(

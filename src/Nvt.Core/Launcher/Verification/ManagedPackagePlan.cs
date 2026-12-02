@@ -11,24 +11,24 @@ namespace Nvt.Core.Launcher.Verification;
 // Disposal releases the reader but leaves the caller's held package stream open.
 internal sealed class ManagedPackagePlan : IDisposable
 {
-    private readonly ZipArchive archive;
-    private readonly ReadOnlyDictionary<string, ZipArchiveEntry> entries;
-    private readonly byte[] manifestBytes;
-    private readonly byte[] checksumBytes;
-    private readonly PackageVerificationLimits limits;
-    private bool disposed;
+    private readonly ZipArchive _archive;
+    private readonly ReadOnlyDictionary<string, ZipArchiveEntry> _entries;
+    private readonly byte[] _manifestBytes;
+    private readonly byte[] _checksumBytes;
+    private readonly PackageVerificationLimits _limits;
+    private bool _disposed;
 
     internal ManagedPackagePlan(ZipArchive archive, PackageManifest manifest,
         Dictionary<string, ZipArchiveEntry> entries, byte[] manifestBytes, byte[] checksumBytes,
         int implicitDirectoryCount, long expandedBytes, PackageVerificationLimits limits,
         VerifiedUpdateCandidate candidate, ManagedLauncherIdentity? launcher)
     {
-        this.archive = archive;
+        _archive = archive;
         Manifest = manifest;
-        this.entries = new ReadOnlyDictionary<string, ZipArchiveEntry>(entries);
-        this.manifestBytes = manifestBytes;
-        this.checksumBytes = checksumBytes;
-        this.limits = limits;
+        _entries = new ReadOnlyDictionary<string, ZipArchiveEntry>(entries);
+        _manifestBytes = manifestBytes;
+        _checksumBytes = checksumBytes;
+        _limits = limits;
         ImplicitDirectoryCount = implicitDirectoryCount;
         ExpandedBytes = expandedBytes;
         Candidate = candidate;
@@ -38,44 +38,44 @@ internal sealed class ManagedPackagePlan : IDisposable
 
     internal PackageManifest Manifest { get; }
     internal IReadOnlyCollection<string> MemberPaths { get; }
-    internal ReadOnlyMemory<byte> ManifestBytes => manifestBytes;
-    internal ReadOnlyMemory<byte> ChecksumBytes => checksumBytes;
+    internal ReadOnlyMemory<byte> ManifestBytes => _manifestBytes;
+    internal ReadOnlyMemory<byte> ChecksumBytes => _checksumBytes;
     internal VerifiedUpdateCandidate Candidate { get; }
     internal ManagedLauncherIdentity? LauncherIdentity { get; }
     internal bool HasSupportedManagedLauncher => LauncherIdentity is not null;
-    internal int FileCount => entries.Count;
+    internal int FileCount => _entries.Count;
     internal int ImplicitDirectoryCount { get; }
     internal long ExpandedBytes { get; }
-    internal long MaximumInstalledFiles => (long)limits.MaximumArchiveEntries + 1;
+    internal long MaximumInstalledFiles => (long)_limits.MaximumArchiveEntries + 1;
     internal long InstalledFileCount => (long)FileCount + 1;
-    internal int MaximumInstalledDirectories => limits.MaximumInstalledDirectories;
+    internal int MaximumInstalledDirectories => _limits.MaximumInstalledDirectories;
 
-    internal bool AdmitsAdmissionLength(long length) => length >= 1 && length <= limits.MaximumAdmissionBytes;
+    internal bool AdmitsAdmissionLength(long length) => length >= 1 && length <= _limits.MaximumAdmissionBytes;
     internal bool AdmitsInstalledFileCount(long count) => count >= 0 && count <= MaximumInstalledFiles;
 
     internal async ValueTask ExtractAsync(Func<string, Stream> createDestination,
         CancellationToken cancellationToken, Action<long, long>? progress = null)
     {
         ArgumentNullException.ThrowIfNull(createDestination);
-        ObjectDisposedException.ThrowIf(disposed, this);
-        var budget = new ExpandedByteBudget(limits.MaximumExpandedBytes);
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        var budget = new ExpandedByteBudget(_limits.MaximumExpandedBytes);
         long extractedBytes = 0;
         progress?.Invoke(0, ExpandedBytes);
         var expectedFiles = Manifest.Files.ToDictionary(file => file.Path, StringComparer.OrdinalIgnoreCase);
-        foreach ((string relativePath, ZipArchiveEntry entry) in entries)
+        foreach ((string relativePath, ZipArchiveEntry entry) in _entries)
         {
             cancellationToken.ThrowIfCancellationRequested();
             long expectedLength;
             string expectedHash;
             if (relativePath.Equals(ManagedPackageVerifier.ManifestFileName, StringComparison.OrdinalIgnoreCase))
             {
-                expectedLength = manifestBytes.LongLength;
-                expectedHash = Convert.ToHexString(SHA256.HashData(manifestBytes)).ToLowerInvariant();
+                expectedLength = _manifestBytes.LongLength;
+                expectedHash = Convert.ToHexString(SHA256.HashData(_manifestBytes)).ToLowerInvariant();
             }
             else if (relativePath.Equals(ManagedPackageVerifier.ChecksumFileName, StringComparison.OrdinalIgnoreCase))
             {
-                expectedLength = checksumBytes.LongLength;
-                expectedHash = Convert.ToHexString(SHA256.HashData(checksumBytes)).ToLowerInvariant();
+                expectedLength = _checksumBytes.LongLength;
+                expectedHash = Convert.ToHexString(SHA256.HashData(_checksumBytes)).ToLowerInvariant();
             }
             else if (expectedFiles.TryGetValue(relativePath, out PackageFile? expected))
             {
@@ -103,10 +103,10 @@ internal sealed class ManagedPackagePlan : IDisposable
 
     public void Dispose()
     {
-        if (!disposed)
+        if (!_disposed)
         {
-            disposed = true;
-            archive.Dispose();
+            _disposed = true;
+            _archive.Dispose();
         }
     }
 }
