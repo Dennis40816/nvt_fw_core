@@ -128,7 +128,7 @@ internal static class LauncherModes
                         Environment.GetEnvironmentVariable(names.LifetimeKind) ?? "<null>"], context.CancellationToken).ConfigureAwait(false);
                 if (!await WaitForFileAsync(marker + ".release", context.CancellationToken).ConfigureAwait(false)) { return ProbeExitCodes.HandshakeTimedOut; }
                 capture.Dispose();
-                await File.WriteAllTextAsync(marker + ".disposed", GetHandleInformation(handle, out _).ToString(), context.CancellationToken).ConfigureAwait(false);
+                await ProbeCompletion.SignalAsync(marker + ".disposed", context.CancellationToken).ConfigureAwait(false);
                 if (!await WaitForFileAsync(marker + ".exit", context.CancellationToken).ConfigureAwait(false)) { return ProbeExitCodes.HandshakeTimedOut; }
             }
         }

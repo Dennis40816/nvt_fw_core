@@ -9,6 +9,7 @@ using Nvt.Core.Launcher.Contracts;
 using Nvt.Core.Launcher.Coordination;
 using Nvt.Core.Launcher.Transport;
 using Nvt.Core.Processes;
+using Nvt.Core.TestSupport;
 using Nvt.Core.Tests.LinkedProbe;
 using Nvt.Core.Tests.Processes;
 using Xunit;
@@ -23,7 +24,6 @@ public sealed class LinkedBootstrapTests
     private static readonly ImmutableBootstrapWaitBudget _completionBudget = new(TimeSpan.FromMilliseconds(44_500), TimeSpan.FromSeconds(45));
     private static readonly string[] RuntimeWaiting = ["False", "<null>", "0", "0", "<null>", "<null>", "<null>", "<null>", "<null>", "<null>", "<null>", "<null>"];
     private static readonly string[] RuntimeTrace = ["compose", "app.load"];
-    private static readonly string[] ClosedHandles = ["closed", "closed"];
 
     /// <summary>The linked gated child captures Bootstrap lifetime only after exact START bytes and context.</summary>
     [Theory]
@@ -184,8 +184,12 @@ public sealed class LinkedBootstrapTests
             Assert.False(File.Exists(marker));
             await gate.WriteAsync(authorize ? "START\n"u8.ToArray() : "STOP\n"u8.ToArray(), TestContext.Current.CancellationToken);
             await gate.FlushAsync(TestContext.Current.CancellationToken);
+            _ = await LinkedLauncherProbe.MarkerAsync(marker + ".completed");
+            await WindowsPipeHandles.AssertReaderReleasedAsync(gate);
+            await WindowsPipeHandles.AssertWriterReleasedAsync(admission);
+            Assert.False(child.HasExited);
+            await TestFiles.WriteAllTextAsync(marker + ".release", "exit", TestContext.Current.CancellationToken);
             await LinkedProbeWorkspace.ExitAsync(child, authorize ? 10 : 23);
-            Assert.Equal(ClosedHandles, await File.ReadAllLinesAsync(marker + ".closed", TestContext.Current.CancellationToken));
             if (authorize) { Assert.Equal(RuntimeTrace, await File.ReadAllLinesAsync(marker, TestContext.Current.CancellationToken)); }
             else { Assert.False(File.Exists(marker)); }
             lifetime.Dispose();

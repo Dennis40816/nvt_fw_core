@@ -87,7 +87,9 @@ public sealed class LauncherBootstrapRuntimeTests
         using var start = new BootstrapStartAuthorization(TransportFixture.Names);
         using var admission = new AnonymousPipeServerStream(PipeDirection.In, HandleInheritability.None);
         string startHandle = DuplicateStart(start);
+        using var startObject = WindowsPipeHandles.Retain(startHandle);
         string admissionHandle = WindowsPipeHandles.DuplicateClient(admission);
+        using var admissionObject = WindowsPipeHandles.Retain(admissionHandle);
         environment.Set(TransportFixture.Names.LifetimeContext, "v1");
         environment.Set(TransportFixture.Names.BootstrapStartContext, "v1");
         environment.Set(TransportFixture.Names.BootstrapStartHandle, startHandle);
@@ -122,8 +124,8 @@ public sealed class LauncherBootstrapRuntimeTests
         Assert.True(start.TryAuthorize());
         Assert.Equal(10, await entry.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
         Assert.Equal(_expectedTrace.Inherited, trace.Events);
-        Assert.False(WindowsPipeHandles.IsOpen(startHandle));
-        Assert.False(WindowsPipeHandles.IsOpen(admissionHandle));
+        Assert.False(WindowsPipeHandles.IsSameObject(startHandle, startObject));
+        Assert.False(WindowsPipeHandles.IsSameObject(admissionHandle, admissionObject));
         // The local seam isolates capture order; the linked child also runs native capture
         // through the public runtime, with actual handle closure and gated composition.
         await LinkedBootstrapTests.AssertRuntimeAsync(identity, authorize: true);
@@ -213,12 +215,13 @@ public sealed class LauncherBootstrapRuntimeTests
         using var environment = EmptyContext();
         using var pipe = new AnonymousPipeServerStream(PipeDirection.In, HandleInheritability.None);
         string handle = WindowsPipeHandles.DuplicateClient(pipe);
+        using var original = WindowsPipeHandles.Retain(handle);
         environment.Set(TransportFixture.Names.LauncherReadyHandle, handle);
         environment.Set(TransportFixture.Names.ExpectedLauncherReady, expected);
         var runtime = Runtime(static (_, _) => throw new InvalidOperationException("State must not be accessed."));
         using LauncherReadyInheritance context = runtime.CaptureNestedReadyContext();
         Assert.Equal(LauncherReadyInheritanceOutcome.InvalidInheritedContext, context.Outcome);
-        Assert.False(WindowsPipeHandles.IsOpen(handle));
+        Assert.False(WindowsPipeHandles.IsSameObject(handle, original));
         Assert.Null(HostEnvironment.GetVariable(TransportFixture.Names.LauncherReadyHandle));
         Assert.Null(HostEnvironment.GetVariable(TransportFixture.Names.ExpectedLauncherReady));
     }
@@ -296,6 +299,7 @@ public sealed class LauncherBootstrapRuntimeTests
             ? new(null, LauncherBootstrapStateLoadIssue.Invalid) : new(journal, LauncherBootstrapStateLoadIssue.None), trace)));
         using var pipe = new AnonymousPipeServerStream(PipeDirection.In, HandleInheritability.None);
         string handle = WindowsPipeHandles.DuplicateClient(pipe);
+        using var original = WindowsPipeHandles.Retain(handle);
         environment.Set(TransportFixture.Names.LauncherReadyHandle, handle);
         environment.Set(TransportFixture.Names.ExpectedLauncherReady, LauncherReadyProtocol.CreateExpectedPrefix(TransportFixture.Launcher()));
         using LauncherReadyInheritance context = runtime.CaptureNestedReadyContext();
@@ -303,9 +307,10 @@ public sealed class LauncherBootstrapRuntimeTests
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         if (mismatch == "cancelled") { cancellation.Cancel(); }
         Assert.False(await runtime.ReportNestedReadyAsync(context, workspace.RootPath, workspace.GetPath("state.json"), cancellation.Token));
-        Assert.True(WindowsPipeHandles.IsOpen(handle));
+        Assert.True(WindowsPipeHandles.IsSameObject(handle, original));
         context.Dispose();
-        Assert.False(WindowsPipeHandles.IsOpen(handle));
+        Assert.False(WindowsPipeHandles.IsSameObject(handle, original));
+        original.Dispose();
         using var reader = new StreamReader(pipe, Encoding.UTF8, leaveOpen: true);
         Assert.Empty(await reader.ReadToEndAsync(TestContext.Current.CancellationToken).WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
     }

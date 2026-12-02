@@ -109,6 +109,7 @@ public sealed class InheritedManagedProcessLifetimeTests
         var start = new ProcessStartInfo();
         lease.ApplyInheritedContext(start);
         string duplicate = WindowsPipeHandles.Duplicate(lease.InheritedHandleValue);
+        using var original = WindowsPipeHandles.Retain(duplicate);
         start.Environment[TransportFixture.Names.LifetimeHandle] = duplicate;
         switch (mismatch)
         {
@@ -124,8 +125,8 @@ public sealed class InheritedManagedProcessLifetimeTests
         using IInheritedManagedProcessLifetimeCapture capture = Entry().Capture(state, ManagedProcessLifetimeKind.Application, true);
         Assert.Equal(InheritedManagedProcessLifetimeOutcome.InvalidInheritedContext, capture.Outcome);
         AssertConsumed();
-        Assert.False(WindowsPipeHandles.IsOpen(duplicate));
-        Assert.True(WindowsPipeHandles.IsOpen(lease.InheritedHandle));
+        Assert.False(WindowsPipeHandles.IsSameObject(duplicate, original));
+        Assert.True(WindowsPipeHandles.IsSameObject(lease.InheritedHandle, original));
     }
 
     /// <summary>Correct metadata cannot launder a readable handle to a different physical file.</summary>
@@ -138,13 +139,14 @@ public sealed class InheritedManagedProcessLifetimeTests
         using ManagedProcessLifetimeLease lease = Acquire(state, ManagedProcessLifetimeKind.Application);
         using var arbitrary = new FileStream(workspace.GetPath("arbitrary.txt"), FileMode.Create, FileAccess.ReadWrite, FileShare.Read);
         string duplicate = WindowsPipeHandles.Duplicate(arbitrary.SafeFileHandle.DangerousGetHandle());
+        using var original = WindowsPipeHandles.Retain(duplicate);
         var start = new ProcessStartInfo();
         lease.ApplyInheritedContext(start);
         start.Environment[TransportFixture.Names.LifetimeHandle] = duplicate;
         using var environment = ApplyLifetime(start);
         using IInheritedManagedProcessLifetimeCapture capture = Entry().Capture(state, ManagedProcessLifetimeKind.Application, true);
         Assert.Equal(InheritedManagedProcessLifetimeOutcome.InvalidInheritedContext, capture.Outcome);
-        Assert.False(WindowsPipeHandles.IsOpen(duplicate));
+        Assert.False(WindowsPipeHandles.IsSameObject(duplicate, original));
         AssertConsumed();
     }
 
