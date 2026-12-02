@@ -306,7 +306,9 @@ public sealed class HistoryTreeViewTests
         ],
         DetailsTemplate = new FuncDataTemplate<object>((value, _) => new TextBlock
         {
-            Text = value?.ToString(), Height = 96, Classes = { "historyDetails" },
+            Text = value?.ToString(),
+            Height = 96,
+            Classes = { "historyDetails" },
         }),
     };
 
