@@ -241,14 +241,72 @@ public sealed class ImmutableBootstrapProcessLaunchTests
         using ImmutableBootstrapProcessLaunch launch =
             CreateBootstrapLaunch(process, pipe, workspace.RootPath);
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        cancellation.CancelAfter(TimeSpan.FromMilliseconds(100));
+        using (Process observer = Process.GetProcessById(processId))
+        {
+            // Open an independent native handle before cleanup can dispose the launch's Process.
+            _ = observer.SafeHandle;
+            long started = TimeProvider.System.GetTimestamp();
+            long cancelledAt = 0;
+            await using CancellationTokenRegistration registration = cancellation.Token.Register(() =>
+                Interlocked.Exchange(ref cancelledAt, TimeProvider.System.GetTimestamp()));
+            cancellation.CancelAfter(TimeSpan.FromMilliseconds(100));
 
-        ImmutableBootstrapAdmissionResult result = await launch.WaitForAdmissionAsync(
-            _admissionBudget,
-            cancellation.Token);
+            ImmutableBootstrapAdmissionResult result = await launch.WaitForAdmissionAsync(
+                _admissionBudget,
+                cancellation.Token);
+            TimeSpan returnedAt = TimeProvider.System.GetElapsedTime(started);
+            bool exitedAtResult = observer.HasExited;
+            TimeSpan sampledAt = TimeProvider.System.GetElapsedTime(started);
 
-        Assert.Equal(ImmutableBootstrapAdmissionOutcome.HealthUnavailable, result.Outcome);
+            if (result.Outcome != ImmutableBootstrapAdmissionOutcome.HealthUnavailable)
+            {
+                string diagnostic = await DescribeAdmissionCancellationFailureAsync(
+                    observer, result, exitedAtResult, started, Volatile.Read(ref cancelledAt), returnedAt, sampledAt);
+                Assert.Fail(diagnostic);
+            }
+            Assert.Equal(ImmutableBootstrapAdmissionOutcome.HealthUnavailable, result.Outcome);
+        }
         AssertProcessExited(processId);
+    }
+
+    private static async Task<string> DescribeAdmissionCancellationFailureAsync(
+        Process observer, ImmutableBootstrapAdmissionResult result, bool exitedAtResult,
+        long started, long cancelledAt, TimeSpan returnedAt, TimeSpan sampledAt)
+    {
+        string wait = "not needed: exited at result sample";
+        if (!exitedAtResult)
+        {
+            using var observation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+            try
+            {
+                await SignalWait.WaitAsync(observer.WaitForExitAsync(observation.Token),
+                    "failed bootstrap admission: held process exit", cancellationToken: observation.Token);
+                wait = "exit observed after result";
+            }
+            catch (Exception exception) when (exception is TimeoutException or OperationCanceledException or InvalidOperationException or Win32Exception)
+            {
+                wait = $"{exception.GetType().Name}: {exception.Message}";
+            }
+            finally
+            {
+                await observation.CancelAsync();
+            }
+        }
+        bool exitedAfter = observer.HasExited;
+        TimeSpan observedAt = exitedAtResult ? sampledAt : TimeProvider.System.GetElapsedTime(started);
+        string exitCode = exitedAfter ? observer.ExitCode.ToString(CultureInfo.InvariantCulture) : "unavailable";
+        string cancelled = cancelledAt == 0 ? "not observed at result sample" :
+            TimeProvider.System.GetElapsedTime(started, cancelledAt).ToString("c", CultureInfo.InvariantCulture);
+        string paths = result.Outcome != ImmutableBootstrapAdmissionOutcome.TerminationUnconfirmed ? "not applicable" :
+            result.ExitCode == 19 ? "MapExitBeforeAdmission: reported exit 19" :
+            "cleanup returned false (tree or root unconfirmed); cleanup observation timed out; total observation budget exhausted";
+        return $"Expected HealthUnavailable; returned {result}; result.ExitCode={result.ExitCode?.ToString(CultureInfo.InvariantCulture) ?? "null"}.\n" +
+            $"Unconfirmed candidates: {paths}. Cleanup task state unavailable: no existing internal observation seam.\n" +
+            $"Held process {observer.Id}: HasExited at result sample={exitedAtResult} (sample={sampledAt:c}); " +
+            $"HasExited afterwards={exitedAfter}; observed process ExitCode={exitCode}; {wait}.\n" +
+            $"Monotonic times from before CancelAfter: cancel callback={cancelled}; result={returnedAt:c}; " +
+            $"{(exitedAfter ? "exit observed" : "last observation")}={observedAt:c}. " +
+            "Samples are observations, not the OS exit instant; cleanup branch and scheduling are not exposed.";
     }
 
     /// <summary>A token cancelled before the wait still aborts and confirms the started tree.</summary>
