@@ -26,11 +26,24 @@ The module lives in `src/Nvt.Core/ReportList/`.
 The namespace is `Nvt.Core.ReportList`.
 It targets .NET 10.
 It depends only on the BCL.
-It owns all four generic collection types below.
+It owns all four generic collection types below and the shared paging range rules.
 The paging models live in `src/Nvt.Core.Avalonia/ReportList/`, namespace `Nvt.Core.Avalonia.ReportList`, targeting .NET 10.
 They use CommunityToolkit.Mvvm 8.4.2 and the shared collections, with no Locale dependency.
 The internal non-copying `ObjectReadOnlyList<T>` adapter comes from `ReportIndexedReadOnlyLists.cs:105-126`.
 The two model algorithms are extracted in full; NFC retains their language mapping and supplies labels.
+Their range calculations are shared through `ReportPaging` in `Nvt.Core`.
+
+## Paging range extraction baseline
+
+Frozen parent baseline: repository `Dennis40816/nvt_fw_core`, ref `origin/main`, full commit `0e9214f711367103400057be3bce1ecba5dbb2f7`.
+Extracted source paths:
+
+- `src/Nvt.Core.Avalonia/ReportList/ReportWindowedListViewModel.cs`
+- `src/Nvt.Core.Avalonia/ReportList/ReportPagedListViewModel.cs`
+
+This baseline supplements the original NFC import baseline above.
+The extraction moves only page counts, containing-page selection, fixed-window and batch bounds, remaining/next counts, and one-based visible ranges into `Nvt.Core.ReportList.ReportPaging`.
+State, row access, collection publication, notifications, commands and label formatting remain in the two view models.
 
 ## Public API
 
@@ -95,6 +108,35 @@ Replacing from the collection itself produces an empty collection.
 Enumeration failure leaves the added prefix without replacement notifications.
 Observer exceptions propagate at the notification that throws.
 The inherited reentrancy rule is preserved.
+
+### Shared paging range rules
+
+`ReportPaging` is a static BCL-only helper used by both paging models.
+It reuses `IReadOnlyCollection<T>` rather than introducing a collection or range owner.
+Its six methods are:
+
+| Method | Result |
+| --- | --- |
+| `GetPageCount<T>(items, pageSize)` | Checked page count, with zero pages for an empty source. |
+| `GetContainingPage(index, totalCount, pageSize)` | Zero-based page containing a valid index. |
+| `GetWindow<T>(items, pageSize, pageIndex)` | Value tuple `(Start, EndExclusive)` after page validation. |
+| `GetNextBatchEnd<T>(items, pageSize, visibleCount)` | Checked exclusive end clamped to the source count; also used by `GetWindow`. |
+| `GetRemainingBatch(totalCount, visibleCount, pageSize)` | Value tuple `(RemainingCount, NextCount)`, without checked end addition. |
+| `GetVisibleRange(pageIndex, pageSize, visibleCount)` | One-based inclusive value tuple `(First, Last)` for a nonempty window. |
+
+Collection counts must remain stable; numeric count and position arguments come from valid model state.
+All methods reject a nonpositive `pageSize` with the existing BCL exception type, parameter name, actual value and message.
+Collection arguments reject null; containing-item validation retains the unsigned comparison and `index` exception without an actual value.
+The models retain their original construction validation order.
+Empty page counting reads `Count` once; nonempty page counting reads it twice.
+A valid fixed window reads it twice during page validation, then once after checked end addition.
+A batch reads it once after checked addition; an overflowing batch does not read it.
+No helper enumerates or indexes the source.
+No count delegate, settings object, new state or eager load is introduced.
+The empty/deferred status branch stays in the windowed model; visible-range arithmetic retains `first + visibleCount - 1` as a checked intermediate expression.
+
+`tests/Nvt.Core.Tests/ReportList/ReportPagingTests.cs` characterizes empty sources, last windows, deferred range queries without row creation, invalid indices and sizes, remaining/next counts, integer limits, count-read order and checked intermediate overflow.
+The existing view-model and mechanism tests remain unchanged, including source-failure prefixes, row identities, labels and notification traces.
 
 ### Paging models and labels
 

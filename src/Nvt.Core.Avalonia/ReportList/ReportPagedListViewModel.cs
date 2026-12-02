@@ -3,6 +3,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Nvt.Core.ReportList;
 
 namespace Nvt.Core.Avalonia.ReportList;
 
@@ -48,7 +49,7 @@ public sealed class ReportPagedListViewModel : ObservableObject
     public int VisibleCount => Items.Count;
 
     /// <summary>Gets the source count minus the cumulative loaded count.</summary>
-    public int RemainingCount => TotalCount - VisibleCount;
+    public int RemainingCount => ReportPaging.GetRemainingBatch(TotalCount, VisibleCount, _pageSize).RemainingCount;
 
     /// <summary>Gets whether another batch of rows is available.</summary>
     public bool HasMoreItems => RemainingCount > 0;
@@ -66,7 +67,7 @@ public sealed class ReportPagedListViewModel : ObservableObject
                 return _labels.AllItemsLoaded;
             }
 
-            int nextCount = Math.Min(_pageSize, RemainingCount);
+            int nextCount = ReportPaging.GetRemainingBatch(TotalCount, VisibleCount, _pageSize).NextCount;
             return _labels.LoadMore(nextCount, RemainingCount);
         }
     }
@@ -110,7 +111,7 @@ public sealed class ReportPagedListViewModel : ObservableObject
 
     private void LoadMore()
     {
-        int endExclusive = Math.Min(checked(VisibleCount + _pageSize), TotalCount);
+        int endExclusive = ReportPaging.GetNextBatchEnd(_allItems, _pageSize, VisibleCount);
         for (int index = VisibleCount; index < endExclusive; index++)
         {
             _items.Add(_allItems[index]);

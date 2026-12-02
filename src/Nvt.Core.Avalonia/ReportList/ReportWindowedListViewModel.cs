@@ -55,7 +55,7 @@ public sealed class ReportWindowedListViewModel : ObservableObject
     public int PageIndex { get; private set; }
 
     /// <summary>Gets the number of pages using checked integer arithmetic.</summary>
-    public int PageCount => TotalCount == 0 ? 0 : checked(((TotalCount - 1) / _pageSize) + 1);
+    public int PageCount => ReportPaging.GetPageCount(_allItems, _pageSize);
 
     /// <summary>Gets whether the current page has a predecessor.</summary>
     public bool HasPreviousPage => PageIndex > 0;
@@ -76,8 +76,7 @@ public sealed class ReportWindowedListViewModel : ObservableObject
                 return _labels.NoItems;
             }
 
-            int first = checked((PageIndex * _pageSize) + 1);
-            int last = checked(first + VisibleCount - 1);
+            (int first, int last) = ReportPaging.GetVisibleRange(PageIndex, _pageSize, VisibleCount);
             return _labels.WindowStatus(first, last, TotalCount);
         }
     }
@@ -124,12 +123,7 @@ public sealed class ReportWindowedListViewModel : ObservableObject
     /// <exception cref="OverflowException">Checked window arithmetic overflows, before changing the window.</exception>
     public void ShowItemAt(int index)
     {
-        if ((uint)index >= (uint)TotalCount)
-        {
-            throw new ArgumentOutOfRangeException(nameof(index));
-        }
-
-        int pageIndex = index / _pageSize;
+        int pageIndex = ReportPaging.GetContainingPage(index, TotalCount, _pageSize);
         if (VisibleCount == 0 || PageIndex != pageIndex)
         {
             ShowPage(pageIndex);
@@ -154,10 +148,7 @@ public sealed class ReportWindowedListViewModel : ObservableObject
 
     private void ShowPage(int pageIndex)
     {
-        ArgumentOutOfRangeException.ThrowIfNegative(pageIndex);
-        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(pageIndex, PageCount);
-        int start = checked(pageIndex * _pageSize);
-        int endExclusive = Math.Min(checked(start + _pageSize), TotalCount);
+        (int start, int endExclusive) = ReportPaging.GetWindow(_allItems, _pageSize, pageIndex);
         object[] rows = new object[endExclusive - start];
         for (int index = 0; index < rows.Length; index++)
         {

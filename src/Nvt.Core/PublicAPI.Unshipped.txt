@@ -678,3 +678,10 @@ Nvt.Core.Hosting.KnownFolders
 static Nvt.Core.Hosting.HostEnvironment.GetVariable(string! name) -> string?
 static Nvt.Core.Hosting.KnownFolders.GetLocalApplicationData() -> string!
 static Nvt.Core.IO.AtomicOutput.MoveAsync(string! source, string! target, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Nvt.Core.ReportList.ReportPaging
+static Nvt.Core.ReportList.ReportPaging.GetContainingPage(int index, int totalCount, int pageSize) -> int
+static Nvt.Core.ReportList.ReportPaging.GetNextBatchEnd<T>(System.Collections.Generic.IReadOnlyCollection<T>! items, int pageSize, int visibleCount) -> int
+static Nvt.Core.ReportList.ReportPaging.GetPageCount<T>(System.Collections.Generic.IReadOnlyCollection<T>! items, int pageSize) -> int
+static Nvt.Core.ReportList.ReportPaging.GetRemainingBatch(int totalCount, int visibleCount, int pageSize) -> (int RemainingCount, int NextCount)
+static Nvt.Core.ReportList.ReportPaging.GetVisibleRange(int pageIndex, int pageSize, int visibleCount) -> (int First, int Last)
+static Nvt.Core.ReportList.ReportPaging.GetWindow<T>(System.Collections.Generic.IReadOnlyCollection<T>! items, int pageSize, int pageIndex) -> (int Start, int EndExclusive)

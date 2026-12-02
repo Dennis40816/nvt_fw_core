@@ -26,11 +26,24 @@ Frozen parent baseline: NFC (`nvt_fw_combiner`), ref `origin/1.2.x`, full commit
 命名空間為 `Nvt.Core.ReportList`。
 目標框架為 .NET 10。
 模組僅依賴 BCL。
-模組統一擁有下列四個泛型集合型別。
+模組統一擁有下列四個泛型集合型別與共用分頁範圍規則。
 分頁模型位於 `src/Nvt.Core.Avalonia/ReportList/`，命名空間為 `Nvt.Core.Avalonia.ReportList`，目標框架為 .NET 10。
 模型使用 CommunityToolkit.Mvvm 8.4.2 與共用集合，不依賴 Locale。
 internal 的非複製 `ObjectReadOnlyList<T>` 轉接器來自 `ReportIndexedReadOnlyLists.cs:105-126`。
 兩個模型的演算法完整擷取；NFC 保留語言對應並提供標籤。
+範圍計算由 `Nvt.Core` 的 `ReportPaging` 共用。
+
+## 分頁範圍擷取基準
+
+凍結的父版本基準：儲存庫 `Dennis40816/nvt_fw_core`、ref `origin/main`、完整 commit `0e9214f711367103400057be3bce1ecba5dbb2f7`。
+擷取的來源路徑：
+
+- `src/Nvt.Core.Avalonia/ReportList/ReportWindowedListViewModel.cs`
+- `src/Nvt.Core.Avalonia/ReportList/ReportPagedListViewModel.cs`
+
+此紀錄補充上方原始 NFC 匯入基準。
+本次僅將頁數、索引所屬頁面、固定視窗與批次邊界、剩餘與下一批筆數，以及從一開始的可見範圍移至 `Nvt.Core.ReportList.ReportPaging`。
+狀態、來源列存取、集合發布、通知、命令與標籤格式化仍由兩個 ViewModel 負責。
 
 ## 公開 API
 
@@ -98,6 +111,35 @@ Memoized 查詢採用參考身分比對。
 列舉失敗時不會發送替換通知。
 觀察者例外會從發生例外的通知傳出。
 繼承的重入規則保持不變。
+
+### 共用分頁範圍規則
+
+`ReportPaging` 是兩個分頁模型共用、僅依賴 BCL 的靜態輔助類別。
+它重用 `IReadOnlyCollection<T>`，不新增集合或範圍擁有者。
+六個方法如下：
+
+| 方法 | 結果 |
+| --- | --- |
+| `GetPageCount<T>(items, pageSize)` | 使用 checked 算術計算頁數；空來源為零頁。 |
+| `GetContainingPage(index, totalCount, pageSize)` | 有效索引所屬的從零開始頁碼。 |
+| `GetWindow<T>(items, pageSize, pageIndex)` | 驗證頁碼後傳回 value tuple `(Start, EndExclusive)`。 |
+| `GetNextBatchEnd<T>(items, pageSize, visibleCount)` | 先 checked 計算不含結尾的上界，再以來源筆數裁切；`GetWindow` 也使用此方法。 |
+| `GetRemainingBatch(totalCount, visibleCount, pageSize)` | Value tuple `(RemainingCount, NextCount)`，不執行 checked 結尾加法。 |
+| `GetVisibleRange(pageIndex, pageSize, visibleCount)` | 非空視窗從一開始、包含兩端的 value tuple `(First, Last)`。 |
+
+集合筆數必須保持穩定；數值筆數與位置參數來自有效的模型狀態。
+所有方法皆拒絕非正數 `pageSize`，保留既有 BCL 例外型別、參數名稱、實際值與訊息。
+集合參數拒絕 null；項目索引驗證保留 unsigned 比較，以及不記錄實際值的 `index` 例外。
+模型保留原有的建構驗證順序。
+空來源的頁數計算讀取一次 `Count`；非空來源讀取兩次。
+有效固定視窗在驗證頁碼時讀取兩次，checked 結尾加法成功後再讀取一次。
+批次在 checked 加法成功後讀取一次；批次溢位時不讀取來源筆數。
+輔助方法不列舉來源，也不存取索引子。
+不引入筆數委派、設定物件、新狀態或提早載入。
+空視窗與延後載入的狀態分支留在固定視窗模型；可見範圍保留 `first + visibleCount - 1` 的 checked 中間運算。
+
+`tests/Nvt.Core.Tests/ReportList/ReportPagingTests.cs` 描述空來源、尾頁、不建立來源列的延後範圍查詢、無效索引與大小、剩餘與下一批筆數、整數界限、筆數讀取順序及 checked 中間運算溢位。
+既有 ViewModel 與機制測試保持不變，包括來源失敗前綴、來源列身分、標籤與通知序列。
 
 ### 分頁模型與標籤
 
