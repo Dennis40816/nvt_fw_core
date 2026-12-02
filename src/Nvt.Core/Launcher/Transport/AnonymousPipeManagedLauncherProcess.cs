@@ -7,6 +7,7 @@ using System.Text;
 using Nvt.Core.Launcher.Contracts;
 using Nvt.Core.Launcher.Coordination;
 using Nvt.Core.Processes;
+using static Nvt.Core.Launcher.Transport.AnonymousPipeCleanup;
 
 namespace Nvt.Core.Launcher.Transport;
 
@@ -294,17 +295,6 @@ public sealed class AnonymousPipeManagedLauncherProcess : IManagedLauncherProces
         return termination.IsExitConfirmed && treeExited
             ? new(confirmedOutcome, termination.ExitCode)
             : new(LauncherProcessStartOutcome.TerminationUnconfirmed, null);
-    }
-
-    private static void DisposeLocalClientHandle(AnonymousPipeServerStream pipe)
-    {
-        try
-        {
-            pipe.DisposeLocalCopyOfClientHandle();
-        }
-        catch (Exception exception) when (exception is IOException or InvalidOperationException)
-        {
-        }
     }
 
     private static void DisposeProcess(Process? process)

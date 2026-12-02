@@ -189,16 +189,8 @@ internal sealed class BootstrapStartAuthorization : IDisposable
         return true;
     }
 
-    internal void DisposeLocalClientHandle()
-    {
-        try
-        {
-            _pipe.DisposeLocalCopyOfClientHandle();
-        }
-        catch (Exception exception) when (exception is IOException or InvalidOperationException)
-        {
-        }
-    }
+    internal void DisposeLocalClientHandle() =>
+        AnonymousPipeCleanup.DisposeLocalClientHandle(_pipe);
 
     public void Dispose()
     {
