@@ -2955,16 +2955,6 @@
     },
     {
       "rule": "suppressions",
-      "syntaxHash": "2c4f3956570bce7332a7ff7f06c63c2ecd8ff0eaf045063be96b34e851276a6d",
-      "member": "MSBuild",
-      "count": 1,
-      "project": "Nvt.Core.SourceConsumption.Tests",
-      "owner": "NVT CORE",
-      "symbol": "WarningsNotAsErrors:RS0030",
-      "path": "tests/Nvt.Core.SourceConsumption.Tests/Nvt.Core.SourceConsumption.Tests.csproj"
-    },
-    {
-      "rule": "suppressions",
       "syntaxHash": "bad626465c6a54682188a75adf07a18ca66f6624c5be8c66a41b3700de43aa1b",
       "member": "MSBuild",
       "count": 1,
