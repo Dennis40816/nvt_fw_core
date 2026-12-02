@@ -2715,16 +2715,6 @@
     },
     {
       "rule": "suppressions",
-      "syntaxHash": "11296c0397a890e23ef507ec0659e1184f2e4bd21bfa743070e05f95234b6dbe",
-      "member": "MSBuild",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "WarningsNotAsErrors:CA1307",
-      "path": "src/Nvt.Core/Nvt.Core.csproj"
-    },
-    {
-      "rule": "suppressions",
       "syntaxHash": "bad626465c6a54682188a75adf07a18ca66f6624c5be8c66a41b3700de43aa1b",
       "member": "MSBuild",
       "count": 1,
@@ -2835,16 +2825,6 @@
     },
     {
       "rule": "suppressions",
-      "syntaxHash": "c7c0ce178aea3d14f1838e12bab4b081985ba7bb3ad6443f4abd4c3c3fd0f1fa",
-      "member": "MSBuild",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "WarningsNotAsErrors:IDE1006",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Nvt.Core.Avalonia.Tests.csproj"
-    },
-    {
-      "rule": "suppressions",
       "syntaxHash": "2c4f3956570bce7332a7ff7f06c63c2ecd8ff0eaf045063be96b34e851276a6d",
       "member": "MSBuild",
       "count": 1,
@@ -2881,16 +2861,6 @@
       "project": "Nvt.Core.Avalonia.Tests",
       "owner": "NVT CORE",
       "symbol": "WarningsNotAsErrors:VSTHRD103",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Nvt.Core.Avalonia.Tests.csproj"
-    },
-    {
-      "rule": "suppressions",
-      "syntaxHash": "27099c24eba1604aedca43b9014bdc9515e896e67df661c943f668c4a446b1c1",
-      "member": "MSBuild",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "WarningsNotAsErrors:VSTHRD200",
       "path": "tests/Nvt.Core.Avalonia.Tests/Nvt.Core.Avalonia.Tests.csproj"
     },
     {
@@ -2985,32 +2955,12 @@
     },
     {
       "rule": "suppressions",
-      "syntaxHash": "c7c0ce178aea3d14f1838e12bab4b081985ba7bb3ad6443f4abd4c3c3fd0f1fa",
-      "member": "MSBuild",
-      "count": 1,
-      "project": "Nvt.Core.TestProbe",
-      "owner": "NVT CORE",
-      "symbol": "WarningsNotAsErrors:IDE1006",
-      "path": "tests/Nvt.Core.TestProbe/Nvt.Core.TestProbe.csproj"
-    },
-    {
-      "rule": "suppressions",
       "syntaxHash": "2c4f3956570bce7332a7ff7f06c63c2ecd8ff0eaf045063be96b34e851276a6d",
       "member": "MSBuild",
       "count": 1,
       "project": "Nvt.Core.TestProbe",
       "owner": "NVT CORE",
       "symbol": "WarningsNotAsErrors:RS0030",
-      "path": "tests/Nvt.Core.TestProbe/Nvt.Core.TestProbe.csproj"
-    },
-    {
-      "rule": "suppressions",
-      "syntaxHash": "730f5cf58209220c8bb07a0c13ba2ba6977761bc420cc4aca8f73a41274ed392",
-      "member": "MSBuild",
-      "count": 1,
-      "project": "Nvt.Core.TestProbe",
-      "owner": "NVT CORE",
-      "symbol": "WarningsNotAsErrors:VSTHRD103",
       "path": "tests/Nvt.Core.TestProbe/Nvt.Core.TestProbe.csproj"
     },
     {
