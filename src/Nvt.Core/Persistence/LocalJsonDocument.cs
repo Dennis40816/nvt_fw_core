@@ -9,9 +9,9 @@ namespace Nvt.Core.Persistence;
 /// <summary>JSON codec for local state in a host-supplied storage directory.</summary>
 public static class LocalJsonDocument
 {
-    private static readonly Encoding Utf8 = new UTF8Encoding(false);
-    private static readonly Encoding Utf32Le = new UTF32Encoding(false, false);
-    private static readonly Encoding Utf32Be = new UTF32Encoding(true, false);
+    private static readonly Encoding _utf8 = new UTF8Encoding(false);
+    private static readonly Encoding _utf32Le = new UTF32Encoding(false, false);
+    private static readonly Encoding _utf32Be = new UTF32Encoding(true, false);
 
     private static readonly JsonSerializerOptions Options = CreateFrozenOptions();
 
@@ -55,7 +55,7 @@ public static class LocalJsonDocument
         using Stream utf8Stream = Encoding.CreateTranscodingStream(
             stream,
             sourceEncoding,
-            Utf8,
+            _utf8,
             leaveOpen: true);
         return await JsonSerializer.DeserializeAsync<T>(utf8Stream, Options, cancellationToken)
             .ConfigureAwait(false);
@@ -70,7 +70,7 @@ public static class LocalJsonDocument
         if (utf32Le || utf32Be)
         {
             stream.Position = 4;
-            return utf32Le ? Utf32Le : Utf32Be;
+            return utf32Le ? _utf32Le : _utf32Be;
         }
 
         bool utf16Le = read >= 2 && prefix[0] == 0xFF && prefix[1] == 0xFE;
