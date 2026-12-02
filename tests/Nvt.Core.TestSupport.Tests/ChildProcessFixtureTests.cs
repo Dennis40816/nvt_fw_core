@@ -179,8 +179,7 @@ public sealed class ChildProcessFixtureTests
     public void DisposeRecordsCleanupDiagnostics()
     {
         RequireWindows();
-        var clock = new ManualTimeProvider(new DateTimeOffset(2026, 10, 10, 0, 0, 0, TimeSpan.Zero));
-        using ChildProcessFixture fixture = Start(Sleep, clock: clock);
+        using ChildProcessFixture fixture = Start(Sleep);
 
         fixture.Dispose();
         string diagnostics = fixture.DisposalDiagnostics;
@@ -188,7 +187,8 @@ public sealed class ChildProcessFixtureTests
 
         Assert.True(fixture.HasExited, diagnostics);
         Assert.Contains("KillCalled=True; KillSucceeded=True", diagnostics, StringComparison.Ordinal);
-        Assert.Contains("WaitForExitElapsed=00:00:00; WaitForExitResult=True", diagnostics, StringComparison.Ordinal);
+        Assert.Contains("WaitForExitElapsed=", diagnostics, StringComparison.Ordinal);
+        Assert.Contains("WaitForExitResult=True", diagnostics, StringComparison.Ordinal);
         Assert.Contains("HasExitedBeforeHandleRelease=True", diagnostics, StringComparison.Ordinal);
         Assert.DoesNotContain("Exception=", diagnostics, StringComparison.Ordinal);
         Assert.Equal(diagnostics, fixture.DisposalDiagnostics);

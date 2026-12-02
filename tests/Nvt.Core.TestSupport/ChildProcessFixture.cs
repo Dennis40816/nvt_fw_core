@@ -250,7 +250,8 @@ public sealed class ChildProcessFixture : IDisposable, IAsyncDisposable
 
         bool? waitResult = null;
         InvalidOperationException? waitException = null;
-        long waitStarted = _clock.GetTimestamp();
+        // The system clock: an injected clock must neither throw before the handle is released nor hide the real wait.
+        long waitStarted = TimeProvider.System.GetTimestamp();
         try
         {
             _exitedAtDispose = _process.WaitForExit(_disposeExitWait);
@@ -263,7 +264,7 @@ public sealed class ChildProcessFixture : IDisposable, IAsyncDisposable
         }
         finally
         {
-            _ = diagnostics.AppendLine(CultureInfo.InvariantCulture, $"WaitForExitElapsed={_clock.GetElapsedTime(waitStarted)}; WaitForExitResult={waitResult?.ToString() ?? "not returned"}");
+            _ = diagnostics.AppendLine(CultureInfo.InvariantCulture, $"WaitForExitElapsed={TimeProvider.System.GetElapsedTime(waitStarted)}; WaitForExitResult={waitResult?.ToString() ?? "not returned"}");
             if (waitException is not null)
             {
                 _ = diagnostics.AppendLine(CultureInfo.InvariantCulture, $"WaitForExitException={waitException}");
