@@ -6,6 +6,10 @@ Each `core-v*` release ships `Nvt.Core` and `Nvt.Core.Avalonia` with the same ve
 
 ## Unreleased
 
+### Added
+
+- History: immutable lane layout and a flat `HistoryTreeView` with independent details, current-node shape and host-supplied accessible text. This is a new module without a source-tool baseline.
+
 ### Changed
 
 - `Nvt.Core.Avalonia`: a `ComboBox` drop-down now shows ten standard rows before it scrolls. The new token `Nvt.ComboBox.DropDownMaxHeight` is 330. Before, the drop-down used the Avalonia default of 200 DIP, about six rows. A `MaxDropDownHeight` set on a control still wins.

@@ -678,3 +678,15 @@ Nvt.Core.Hosting.KnownFolders
 static Nvt.Core.Hosting.HostEnvironment.GetVariable(string! name) -> string?
 static Nvt.Core.Hosting.KnownFolders.GetLocalApplicationData() -> string!
 static Nvt.Core.IO.AtomicOutput.MoveAsync(string! source, string! target, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Nvt.Core.History.HistoryNode
+Nvt.Core.History.HistoryNode.HistoryNode(string! id, string? parentId = null) -> void
+Nvt.Core.History.HistoryNode.Id.get -> string!
+Nvt.Core.History.HistoryNode.ParentId.get -> string?
+Nvt.Core.History.HistoryRowLayout
+Nvt.Core.History.HistoryRowLayout.Down.get -> bool
+Nvt.Core.History.HistoryRowLayout.JoiningLanes.get -> System.Collections.Generic.IReadOnlyList<int>!
+Nvt.Core.History.HistoryRowLayout.Lane.get -> int
+Nvt.Core.History.HistoryRowLayout.PassingLanes.get -> System.Collections.Generic.IReadOnlyList<int>!
+Nvt.Core.History.HistoryRowLayout.Up.get -> bool
+Nvt.Core.History.HistoryLayout
+static Nvt.Core.History.HistoryLayout.Create(System.Collections.Generic.IReadOnlyList<Nvt.Core.History.HistoryNode!>! nodes) -> System.Collections.Generic.IReadOnlyList<Nvt.Core.History.HistoryRowLayout!>!
