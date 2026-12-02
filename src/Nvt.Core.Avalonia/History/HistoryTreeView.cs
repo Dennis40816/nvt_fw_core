@@ -91,6 +91,7 @@ public sealed class HistoryTreeView : UserControl
             header.Children.Add(new TextBlock { Text = entry.Title, VerticalAlignment = VerticalAlignment.Center });
             var expander = new Expander { Header = header, Content = entry.Details };
             expander.Classes.Add("flat");
+            expander.Classes.Add("historyRow");
             var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
             grid.Children.Add(new HistoryLines(layout[index], columns));
             Grid.SetColumn(expander, 1);

@@ -111,8 +111,33 @@ public sealed class HistoryTreeViewTests
             Assert.Equal([crossing - gap, lane * 2.5], flat.Select(bounds => bounds.Right));
             Assert.Equal(0, joining.Top);
             Assert.Equal(flat[1].Top, joining.Bottom);
+            Assert.Contains(painted, bounds => bounds.Width == 0 && bounds.X == crossing &&
+                bounds.Top == 0 && bounds.Bottom == lines[3].Bounds.Height);
             Assert.Contains(Paint(lines[2]).Select(drawing => drawing.Geometry!.Bounds),
                 bounds => bounds.Width == 0 && bounds.X == joining.X && bounds.Bottom == lines[2].Bounds.Height);
+        }
+        finally { host.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void SeveralJoiningLinesShareOneStroke()
+    {
+        var tree = new HistoryTreeView
+        {
+            Entries =
+            [
+                new("a", "root", "A", "", null), new("b", "root", "B", "", null), new("c", "root", "C", "", null),
+                new("root", null, "Root", "", null),
+            ],
+        };
+        Window host = Show(tree);
+        try
+        {
+            HistoryLines line = Lines(tree)[3];
+            Rect flat = Assert.Single(Paint(line).Select(drawing => drawing.Geometry!.Bounds), bounds => bounds.Height == 0);
+
+            Assert.Equal(line.LaneWidth * 0.5, flat.Left);
+            Assert.Equal(line.LaneWidth * 2.5, flat.Right);
         }
         finally { host.Close(); }
     }

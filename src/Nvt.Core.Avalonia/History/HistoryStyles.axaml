@@ -16,11 +16,11 @@
     <Setter Property="Foreground" Value="{DynamicResource NfcTextSecondaryBrush}" />
     <Setter Property="Margin" Value="{DynamicResource Nvt.Expander.HeaderPadding}" />
   </Style>
-  <Style Selector="history|HistoryTreeView Expander /template/ ToggleButton#ExpanderHeader">
+  <Style Selector="history|HistoryTreeView Expander.historyRow /template/ ToggleButton#ExpanderHeader">
     <Setter Property="AutomationProperties.Name" Value="{Binding (AutomationProperties.Name), RelativeSource={RelativeSource TemplatedParent}}" />
   </Style>
   <!-- Rows touch each other so that the lines stay connected. The focus ring therefore sits inside the header. -->
-  <Style Selector="history|HistoryTreeView Expander /template/ ToggleButton#ExpanderHeader /template/ Border#ExpanderFocusRing">
+  <Style Selector="history|HistoryTreeView Expander.historyRow /template/ ToggleButton#ExpanderHeader /template/ Border#ExpanderFocusRing">
     <Setter Property="Margin" Value="{DynamicResource Nvt.Controls.InsetFocusRingMargin}" />
   </Style>
 </Styles>
