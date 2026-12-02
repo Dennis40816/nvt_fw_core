@@ -38,11 +38,7 @@ public sealed class ImmutableBootstrapProcessLaunchTests : IAsyncLifetime
         TestWorkspace workspace = Workspace;
         string marker = workspace.GetPath("bootstrap-admission-cancel/grandchild.txt");
         ImmutableBootstrapProcessLaunch launch = _lifetime.StartBootstrapTree(
-            workspace.RootPath,
-            marker,
-            "tree-root-wait",
-            out AnonymousPipeClientStream client,
-            out int rootId);
+            workspace.RootPath, marker, "tree-root-wait", out AnonymousPipeClientStream client, out int rootId);
         await using (client)
         {
             int childId = await _lifetime.TrackDescendantAsync(marker, TestContext.Current.CancellationToken);
@@ -65,12 +61,8 @@ public sealed class ImmutableBootstrapProcessLaunchTests : IAsyncLifetime
         RequireWindows();
         TestWorkspace workspace = Workspace;
         string marker = workspace.GetPath("bootstrap-exit-before-admission/grandchild.txt");
-        ImmutableBootstrapProcessLaunch launch =
-            _lifetime.StartBootstrapTreeWithoutAdmissionWriter(
-            workspace.RootPath,
-            marker,
-            "tree-root-exit",
-            out int rootId);
+        ImmutableBootstrapProcessLaunch launch = _lifetime.StartBootstrapTreeWithoutAdmissionWriter(
+            workspace.RootPath, marker, "tree-root-exit", out int rootId);
         int childId = await _lifetime.TrackDescendantAsync(marker, TestContext.Current.CancellationToken);
 
         ImmutableBootstrapAdmissionResult result = await launch.WaitForAdmissionAsync(
@@ -90,11 +82,7 @@ public sealed class ImmutableBootstrapProcessLaunchTests : IAsyncLifetime
         TestWorkspace workspace = Workspace;
         string marker = workspace.GetPath("bootstrap-completion-timeout/grandchild.txt");
         ImmutableBootstrapProcessLaunch launch = _lifetime.StartBootstrapTree(
-            workspace.RootPath,
-            marker,
-            "tree-root-wait",
-            out AnonymousPipeClientStream client,
-            out int rootId);
+            workspace.RootPath, marker, "tree-root-wait", out AnonymousPipeClientStream client, out int rootId);
         await using (client)
         {
             int childId = await _lifetime.TrackDescendantAsync(marker, TestContext.Current.CancellationToken);
@@ -548,7 +536,11 @@ public sealed class ImmutableBootstrapProcessLaunchTests : IAsyncLifetime
             Assert.Equal(ImmutableBootstrapAdmissionOutcome.TerminationUnconfirmed, result.Outcome);
             Assert.Equal(ImmutableBootstrapExitIssue.TerminationUnconfirmed, result.ExitIssue);
             Assert.True(result.HasValidShape);
-            await AssertHeldCleanupFinishesAfterReleaseAsync(launch, termination, processId);
+            ReleaseHeldCleanup(launch, termination);
+            await SignalWait.WaitAsync(launch.CleanupCompletion, "released bootstrap cleanup",
+                cancellationToken: TestContext.Current.CancellationToken);
+            Assert.False(IsRunning(processId));
+            AssertCleanupLifetime(ManagedProcessLifetimeStatus.Exited);
         }
         finally { termination.Release.Set(); }
     }
@@ -585,27 +577,27 @@ public sealed class ImmutableBootstrapProcessLaunchTests : IAsyncLifetime
             Assert.Equal(ImmutableBootstrapCompletionOutcome.TerminationUnconfirmed, result.Outcome);
             Assert.Equal(ImmutableBootstrapExitIssue.TerminationUnconfirmed, result.ExitIssue);
             Assert.True(result.HasValidShape);
-            await AssertHeldCleanupFinishesAfterReleaseAsync(launch, termination, processId);
+            ReleaseHeldCleanup(launch, termination);
+            await SignalWait.WaitAsync(launch.CleanupCompletion, "released bootstrap cleanup",
+                cancellationToken: TestContext.Current.CancellationToken);
+            Assert.False(IsRunning(processId));
+            AssertCleanupLifetime(ManagedProcessLifetimeStatus.Exited);
         }
         finally { termination.Release.Set(); }
     }
 
-    private async Task AssertHeldCleanupFinishesAfterReleaseAsync(
-        ImmutableBootstrapProcessLaunch launch, BootstrapLaunchTestLifetime.ControlledTermination termination, int processId)
+    private void ReleaseHeldCleanup(
+        ImmutableBootstrapProcessLaunch launch, BootstrapLaunchTestLifetime.ControlledTermination termination)
     {
-        string state = Workspace.GetPath("state.json");
         launch.Dispose();
         Assert.False(launch.CleanupCompletion.IsCompleted);
         Assert.False(termination.Release.IsSet);
-        Assert.Equal(ManagedProcessLifetimeStatus.Active,
-            ManagedProcessLifetimeLease.GetStatus(Protocol, state, ManagedProcessLifetimeKind.Bootstrap));
+        AssertCleanupLifetime(ManagedProcessLifetimeStatus.Active);
         termination.Release.Set();
-        await SignalWait.WaitAsync(launch.CleanupCompletion, "released bootstrap cleanup",
-            cancellationToken: TestContext.Current.CancellationToken);
-        Assert.False(IsRunning(processId));
-        Assert.Equal(ManagedProcessLifetimeStatus.Exited,
-            ManagedProcessLifetimeLease.GetStatus(Protocol, state, ManagedProcessLifetimeKind.Bootstrap));
     }
+
+    private void AssertCleanupLifetime(ManagedProcessLifetimeStatus expected) => Assert.Equal(expected,
+        ManagedProcessLifetimeLease.GetStatus(Protocol, Workspace.GetPath("state.json"), ManagedProcessLifetimeKind.Bootstrap));
 
     /// <summary>Workspace deletion waits for actual lease release, even after an early body failure.</summary>
     [Theory]
@@ -677,7 +669,7 @@ public sealed class ImmutableBootstrapProcessLaunchTests : IAsyncLifetime
             Assert.True(Directory.Exists(lifetime.Workspace.RootPath));
         });
         if (bodyFailure is not null) { failures.Add(bodyFailure); }
-        Exception? teardownFailure = await Record.ExceptionAsync(async () =>
+        Exception? rescueFailure = await Record.ExceptionAsync(async () =>
         {
             Process? remaining = launch is null ? process : observer;
             if (remaining is not null)
@@ -689,13 +681,20 @@ public sealed class ImmutableBootstrapProcessLaunchTests : IAsyncLifetime
                     cancellationToken: CancellationToken.None);
                 Assert.True((await termination).IsExitConfirmed);
             }
-            Exception? failure = await Record.ExceptionAsync(async () => await lifetime.DisposeAsync());
-            observer?.Dispose();
+        });
+        if (rescueFailure is not null) { failures.Add(rescueFailure); }
+        // Disposing again returns the first task. Its failure is read below instead of being thrown here.
+        Task disposal = lifetime.DisposeAsync().AsTask();
+        await disposal.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
+        observer?.Dispose();
+        Exception? releaseFailure = await Record.ExceptionAsync(async () =>
+        {
+            Exception? failure = disposal.Exception?.InnerException;
             if (expectedFailure is not null) { Assert.Same(expectedFailure, failure); }
             else if (failure is not null) { failures.Add(failure); }
             if (launch is null || launch.CleanupCompletion.IsCompleted) { await lifetime.Workspace.DisposeAsync(); }
         });
-        if (teardownFailure is not null) { failures.Add(teardownFailure); }
+        if (releaseFailure is not null) { failures.Add(releaseFailure); }
         if (failures.Count != 0)
         {
             throw new AggregateException(failures);

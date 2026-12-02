@@ -2,7 +2,6 @@
 
 using System.ComponentModel;
 using System.Diagnostics;
-using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.IO.Pipes;
 using Nvt.Core.Launcher.Coordination;
@@ -34,11 +33,25 @@ internal sealed class BootstrapLaunchTestLifetime(IManagedProcessTermination? ob
     {
         try
         {
-            Exception?[] cleanupFailures = await Task.WhenAll(_launches.Select(launch =>
-                Record.ExceptionAsync(async () => await SignalWait.WaitAsync(BeginCleanupAsync(launch),
-                    $"bootstrap cleanup before deleting workspace {Workspace.RootPath}",
-                    cancellationToken: TestContext.Current.CancellationToken)).AsTask()));
-            List<Exception> failures = [.. _observationFailures, .. cleanupFailures.OfType<Exception>()];
+            List<Exception> failures = [.. _observationFailures];
+            // Start every cleanup before waiting for any of them.
+            List<Task> started = [];
+            foreach (ImmutableBootstrapProcessLaunch launch in _launches)
+            {
+                Exception? failure = Record.Exception(launch.Dispose);
+                if (failure is not null) { failures.Add(failure); }
+                started.Add(launch.CleanupCompletion);
+            }
+            Task? cleanups = null;
+            Exception? cleanupFailure = await Record.ExceptionAsync(async () =>
+            {
+                Task combined = Task.WhenAll(started);
+                cleanups = combined;
+                await SignalWait.WaitAsync(combined, $"bootstrap cleanup before deleting workspace {Workspace.RootPath}",
+                    cancellationToken: TestContext.Current.CancellationToken);
+            });
+            // The combined task keeps every cleanup fault; a timeout has no task fault.
+            if (cleanupFailure is not null) { failures.Add(cleanups?.Exception ?? cleanupFailure); }
             foreach (Process observer in _observers)
             {
                 Exception? failure = await Record.ExceptionAsync(() => ConfirmExitAsync(observer));
@@ -55,12 +68,6 @@ internal sealed class BootstrapLaunchTestLifetime(IManagedProcessTermination? ob
             foreach (Process observer in _observers) { observer.Dispose(); }
             foreach (Process process in _processes) { process.Dispose(); }
         }
-    }
-
-    private static Task BeginCleanupAsync(ImmutableBootstrapProcessLaunch launch)
-    {
-        launch.Dispose();
-        return launch.CleanupCompletion;
     }
 
     private async Task ConfirmExitAsync(Process observer)
@@ -146,21 +153,23 @@ internal sealed class BootstrapLaunchTestLifetime(IManagedProcessTermination? ob
         Task<Process?> startTask, AnonymousPipeServerStream admissionPipe, string root,
         IManagedProcessTermination? termination = null)
     {
-        ManagedProcessLifetimeLease lifetime = Acquire(Path.Combine(root, "state.json"));
+        ManagedProcessLifetimeLease? lifetime = null;
         BootstrapStartAuthorization? gate = null;
         try
         {
+            lifetime = Acquire(Path.Combine(root, "state.json"));
             gate = new BootstrapStartAuthorization(TransportFixture.Names);
             var launch = new ImmutableBootstrapProcessLaunch(startTask, admissionPipe, gate, lifetime,
                 termination ?? ManagedProcessTermination.Instance, TimeSpan.FromMilliseconds(500));
-            _ = TrackLaunch(launch);
-            return launch;
+            // The receipt owns both from here.
+            gate = null;
+            lifetime = null;
+            return TrackLaunch(launch);
         }
-        catch
+        finally
         {
             gate?.Dispose();
-            lifetime.Dispose();
-            throw;
+            lifetime?.Dispose();
         }
     }
 
@@ -178,22 +187,23 @@ internal sealed class BootstrapLaunchTestLifetime(IManagedProcessTermination? ob
         string root, string marker, string behavior, out int processId) =>
         TrackLaunch(StartBootstrapTreeCore(root, marker, behavior, false, out _, out processId, 0));
 
-    [SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification =
-        "Process, pipe, gate, and lifetime transfer into the returned receipt; the writer transfers to the caller.")]
     private ImmutableBootstrapProcessLaunch StartBootstrapTreeCore(
         string root, string marker, string behavior, bool provideWriter,
         out AnonymousPipeClientStream? client, out int processId, int exitCode)
     {
         _ = Directory.CreateDirectory(Path.GetDirectoryName(marker)!);
-        ManagedProcessLifetimeLease lifetime = Acquire(Path.Combine(root, "bootstrap-state.json"));
-        var pipe = new AnonymousPipeServerStream(PipeDirection.In, HandleInheritability.None);
-        var gate = new BootstrapStartAuthorization(TransportFixture.Names);
-        client = null;
+        ManagedProcessLifetimeLease? lifetime = null;
+        AnonymousPipeServerStream? pipe = null;
+        BootstrapStartAuthorization? gate = null;
+        AnonymousPipeClientStream? writer = null;
         try
         {
+            lifetime = Acquire(Path.Combine(root, "bootstrap-state.json"));
+            pipe = new AnonymousPipeServerStream(PipeDirection.In, HandleInheritability.None);
+            gate = new BootstrapStartAuthorization(TransportFixture.Names);
             if (provideWriter)
             {
-                client = new AnonymousPipeClientStream(PipeDirection.Out, WindowsPipeHandles.DuplicateClient(pipe));
+                writer = new AnonymousPipeClientStream(PipeDirection.Out, WindowsPipeHandles.DuplicateClient(pipe));
             }
             pipe.DisposeLocalCopyOfClientHandle();
             ProcessStartInfo info = ProcessProbe.Create(behavior);
@@ -205,16 +215,22 @@ internal sealed class BootstrapLaunchTestLifetime(IManagedProcessTermination? ob
             Process process = TrackProcess(ProcessLaunchGate.StartContained(info, [],
                 static () => true) ?? throw new InvalidOperationException("Bootstrap tree probe did not start."));
             processId = process.Id;
-            return new(Task.FromResult<Process?>(process), pipe, gate, lifetime,
+            var launch = new ImmutableBootstrapProcessLaunch(Task.FromResult<Process?>(process), pipe, gate, lifetime,
                 ManagedProcessTermination.Instance, TimeSpan.FromMilliseconds(500));
+            // The receipt owns these resources from here; the caller owns the writer.
+            pipe = null;
+            gate = null;
+            lifetime = null;
+            client = writer;
+            writer = null;
+            return launch;
         }
-        catch
+        finally
         {
-            client?.Dispose();
-            pipe.Dispose();
-            gate.Dispose();
-            lifetime.Dispose();
-            throw;
+            writer?.Dispose();
+            pipe?.Dispose();
+            gate?.Dispose();
+            lifetime?.Dispose();
         }
     }
 
