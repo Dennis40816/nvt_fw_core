@@ -3805,16 +3805,6 @@
     },
     {
       "rule": "CA2000",
-      "syntaxHash": "52a95d277ec6af3e4874dd866d0ad90cbfa05a31d4192647be389116cec89a74",
-      "member": "Nvt.Core.Tests.Launcher.Transport.ManagedProcessLifetimeLeaseTests.ExactLifetimeLeaseIsExclusiveAndNonInheritable()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "CA2000",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/ManagedProcessLifetimeLeaseTests.cs"
-    },
-    {
-      "rule": "CA2000",
       "syntaxHash": "4791d9a0dcbcfdcfe9a4deafab8b8038b973a0c42b8abaddc488c5b41d56bdca",
       "member": "Nvt.Core.Tests.Launcher.Transport.StableLauncherHandoffTests.OwnedHandoffStartsContainedTreeAndCancellationConfirmsDescendantExit()",
       "count": 1,
@@ -6374,16 +6364,6 @@
       "path": "src/Nvt.Core/Threading/UiEventRunner.cs"
     },
     {
-      "rule": "IDE0060",
-      "syntaxHash": "15f71c44982f90306da04cc2bc615cd0af0d3face328299bd763cd454fccf7bd",
-      "member": "Nvt.Core.Tests.Launcher.Coordination.ManagedMutationTestFactory.Create(ManagedAppVersion,string,CoordinationStateStore,ManagedMutationTestSupport.IBoundPackageSelection,IManagedVersionRepository,ILauncherMutationFence?)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE0060",
-      "path": "tests/Nvt.Core.Tests/Launcher/Coordination/ManagedMutationTestSupport.cs"
-    },
-    {
       "rule": "IDE0330",
       "syntaxHash": "4f667dad9d642834dfc41ed083dd219d3ec1dc7fed518c924c4a33050a957749",
       "member": "Nvt.Core.Launcher.Transport.ImmutableBootstrapProcessLaunch.fields:_cleanupSync",
@@ -6762,16 +6742,6 @@
       "owner": "NVT CORE",
       "symbol": "IDE1006",
       "path": "tests/Nvt.Core.Tests/Launcher/Persistence/StatePublicationTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "8d936969d1395737752ce23fdc822c4c066724c97b4177e47419238f722097da",
-      "member": "Nvt.Core.Tests.Launcher.Transport.InheritedManagedProcessLifetimeTests.fields:LifetimeKeys",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/InheritedManagedProcessLifetimeTests.cs"
     },
     {
       "rule": "IDE1006",
