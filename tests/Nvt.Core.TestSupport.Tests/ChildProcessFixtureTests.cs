@@ -179,7 +179,9 @@ public sealed class ChildProcessFixtureTests
     public void DisposeRecordsCleanupDiagnostics()
     {
         RequireWindows();
-        using ChildProcessFixture fixture = Start(Sleep);
+        // A clock that never advances keeps the watchdog from killing the child before this test disposes it.
+        var clock = new ManualTimeProvider(new DateTimeOffset(2026, 10, 10, 0, 0, 0, TimeSpan.Zero));
+        using ChildProcessFixture fixture = Start(Sleep, clock: clock);
 
         fixture.Dispose();
         string diagnostics = fixture.DisposalDiagnostics;
