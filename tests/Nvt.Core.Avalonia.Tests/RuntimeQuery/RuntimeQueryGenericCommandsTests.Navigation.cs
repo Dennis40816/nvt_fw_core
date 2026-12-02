@@ -81,6 +81,22 @@ public sealed partial class RuntimeQueryGenericCommandsTests
         Assert.Equal(0, navigation.SwitchCalls);
     }
 
+    /// <summary>The page adapter preserves unknown tool enum values for Core to reject.</summary>
+    [AvaloniaTheory]
+    [InlineData(-1)]
+    [InlineData(3)]
+    public async Task PageUnknownToolDecisionThrows(int value)
+    {
+        var navigation = new TestNavigation { Result = (RuntimeQueryPageResult)value };
+        var router = Router(Options(navigation: navigation));
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => router.RouteAsync("page", Arg("name", "alpha"), TestContext.Current.CancellationToken));
+
+        Assert.Equal("The tool returned an unknown page result.", exception.Message);
+        Assert.Equal(1, navigation.SwitchCalls);
+        Assert.Equal("zeta", navigation.CurrentPage);
+    }
+
     /// <summary>An approved exit produces its response before the posted close action runs.</summary>
     [AvaloniaFact]
     public async Task ExitReturnsClosingBeforeCloseRuns()
