@@ -2,6 +2,7 @@
 
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Globalization;
 using System.Text;
 using Nvt.Core.Processes;
 
@@ -262,19 +263,19 @@ public sealed class ChildProcessFixture : IDisposable, IAsyncDisposable
         }
         finally
         {
-            _ = diagnostics.AppendLine($"WaitForExitElapsed={_clock.GetElapsedTime(waitStarted)}; WaitForExitResult={waitResult?.ToString() ?? "not returned"}");
+            _ = diagnostics.AppendLine(CultureInfo.InvariantCulture, $"WaitForExitElapsed={_clock.GetElapsedTime(waitStarted)}; WaitForExitResult={waitResult?.ToString() ?? "not returned"}");
             if (waitException is not null)
             {
-                _ = diagnostics.AppendLine($"WaitForExitException={waitException}");
+                _ = diagnostics.AppendLine(CultureInfo.InvariantCulture, $"WaitForExitException={waitException}");
                 AppendNativeErrorCodes(diagnostics, waitException);
             }
             try
             {
-                _ = diagnostics.AppendLine($"HasExitedBeforeHandleRelease={_process.HasExited}");
+                _ = diagnostics.AppendLine(CultureInfo.InvariantCulture, $"HasExitedBeforeHandleRelease={_process.HasExited}");
             }
             catch (Exception exception) when (exception is InvalidOperationException or Win32Exception)
             {
-                _ = diagnostics.AppendLine($"HasExitedBeforeHandleRelease=unknown; HasExitedException={exception}");
+                _ = diagnostics.AppendLine(CultureInfo.InvariantCulture, $"HasExitedBeforeHandleRelease=unknown; HasExitedException={exception}");
                 AppendNativeErrorCodes(diagnostics, exception);
             }
             _disposalDiagnostics = diagnostics.ToString();
@@ -322,10 +323,10 @@ public sealed class ChildProcessFixture : IDisposable, IAsyncDisposable
         }
         if (diagnostics is not null)
         {
-            _ = diagnostics.AppendLine($"KillCalled={killCalled}; KillSucceeded={killSucceeded}");
+            _ = diagnostics.AppendLine(CultureInfo.InvariantCulture, $"KillCalled={killCalled}; KillSucceeded={killSucceeded}");
             if (killException is not null)
             {
-                _ = diagnostics.AppendLine($"KillException={killException}");
+                _ = diagnostics.AppendLine(CultureInfo.InvariantCulture, $"KillException={killException}");
                 AppendNativeErrorCodes(diagnostics, killException);
             }
         }
@@ -335,7 +336,7 @@ public sealed class ChildProcessFixture : IDisposable, IAsyncDisposable
     {
         if (exception is Win32Exception nativeException)
         {
-            _ = diagnostics.AppendLine($"NativeErrorCode={nativeException.NativeErrorCode}");
+            _ = diagnostics.AppendLine(CultureInfo.InvariantCulture, $"NativeErrorCode={nativeException.NativeErrorCode}");
         }
         if (exception is AggregateException aggregateException)
         {
