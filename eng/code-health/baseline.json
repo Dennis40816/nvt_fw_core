@@ -4535,16 +4535,6 @@
     },
     {
       "rule": "FORMAT:FINALNEWLINE",
-      "syntaxHash": "42aa4a5cb25296c79b55534b7adbeb6aff295c7405c235f7348758e0c9acded1",
-      "member": "Nvt.Core.Avalonia.Tests.Progress.LoadingSurfaceTests",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "FINALNEWLINE",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Progress/LoadingSurfaceTests.cs"
-    },
-    {
-      "rule": "FORMAT:FINALNEWLINE",
       "syntaxHash": "ae5869d5004619d77e7483ed8e9e0bdeccde1a517ffece5cb390e7ba5670a4ac",
       "member": "Nvt.Core.Avalonia.Tests.Progress.LoadingTestState",
       "count": 1,
@@ -4562,16 +4552,6 @@
       "owner": "NVT CORE",
       "symbol": "FINALNEWLINE",
       "path": "tests/Nvt.Core.Avalonia.Tests/Progress/ProgressIndicatorTests.cs"
-    },
-    {
-      "rule": "FORMAT:FINALNEWLINE",
-      "syntaxHash": "3ba86ae06bfc52d8bc6993ab0b26eeac4d15008ec295466a9315069e3e60c7ee",
-      "member": "Nvt.Core.Avalonia.Tests.Progress.UiProgressTests",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "FINALNEWLINE",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Progress/UiProgressTests.cs"
     },
     {
       "rule": "FORMAT:FINALNEWLINE",
@@ -4685,16 +4665,6 @@
     },
     {
       "rule": "FORMAT:IDE0005",
-      "syntaxHash": "6ab430e97434e3f0749432a9203e630d89193c5ff9e794a47b8a8123420a373c",
-      "member": "<global>",
-      "count": 3,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE0005",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Focus/FocusToolTipBehaviorTests.cs"
-    },
-    {
-      "rule": "FORMAT:IDE0005",
       "syntaxHash": "71d22828d7ce268fd985aa60909995d42fa657dede2d5cccaee807417d650c94",
       "member": "<global>",
       "count": 3,
@@ -4702,16 +4672,6 @@
       "owner": "NVT CORE",
       "symbol": "IDE0005",
       "path": "tests/Nvt.Core.Avalonia.Tests/Theme/RedesignSheets.cs"
-    },
-    {
-      "rule": "FORMAT:IDE0005",
-      "syntaxHash": "7c9887a08c8386dbe82b8a057b6446029580ea3382c0b9cb4127172d39cd8745",
-      "member": "<global>",
-      "count": 3,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE0005",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Choice/ChoiceTestHost.cs"
     },
     {
       "rule": "FORMAT:IDE0005",
@@ -4742,16 +4702,6 @@
       "owner": "NVT CORE",
       "symbol": "IDE0005",
       "path": "tests/Nvt.Core.Avalonia.Tests/Dividers/DividerRedesignRenderer.cs"
-    },
-    {
-      "rule": "FORMAT:IDE0005",
-      "syntaxHash": "b8772bbf986c40619d1195543853b4c59fa0da04a16968a7919f6ab415e07031",
-      "member": "<global>",
-      "count": 3,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE0005",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Toggle/ToggleTestHost.cs"
     },
     {
       "rule": "FORMAT:IDE0005",
@@ -7725,16 +7675,6 @@
     },
     {
       "rule": "RS0030",
-      "syntaxHash": "92a520b72daebdb8e0484d9cf79de9eb58a108bca1082c1f3232c9d1e5f53dc4",
-      "member": "Nvt.Core.Avalonia.Tests.Choice.ChoiceTestHost.Flush(Window)",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "P:Avalonia.Threading.Dispatcher.UIThread",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Choice/ChoiceTestHost.cs"
-    },
-    {
-      "rule": "RS0030",
       "syntaxHash": "6a880aa8d6873503da499a21f2140c39ce4697924262d74543a53ca4365767af",
       "member": "Nvt.Core.Avalonia.Tests.Dividers.DividerSnapshotClock.fields:Access",
       "count": 1,
@@ -7755,86 +7695,6 @@
     },
     {
       "rule": "RS0030",
-      "syntaxHash": "92a520b72daebdb8e0484d9cf79de9eb58a108bca1082c1f3232c9d1e5f53dc4",
-      "member": "Nvt.Core.Avalonia.Tests.Dividers.DividerTestHost.Flush(Window)",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "P:Avalonia.Threading.Dispatcher.UIThread",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Dividers/DividerTestHost.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "92a520b72daebdb8e0484d9cf79de9eb58a108bca1082c1f3232c9d1e5f53dc4",
-      "member": "Nvt.Core.Avalonia.Tests.Focus.FocusOnRevealBehaviorTests.AncestorRevealWaitsForTargetReattachment()",
-      "count": 3,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "P:Avalonia.Threading.Dispatcher.UIThread",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Focus/FocusOnRevealBehaviorTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "92a520b72daebdb8e0484d9cf79de9eb58a108bca1082c1f3232c9d1e5f53dc4",
-      "member": "Nvt.Core.Avalonia.Tests.Focus.FocusOnRevealBehaviorTests.AttachmentQueuesKeyboardFocusWithTabNavigation()",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "P:Avalonia.Threading.Dispatcher.UIThread",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Focus/FocusOnRevealBehaviorTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "92a520b72daebdb8e0484d9cf79de9eb58a108bca1082c1f3232c9d1e5f53dc4",
-      "member": "Nvt.Core.Avalonia.Tests.Focus.FocusOnRevealBehaviorTests.EnableWaitsForRevealAndDisableCancelsQueuedFocus()",
-      "count": 4,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "P:Avalonia.Threading.Dispatcher.UIThread",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Focus/FocusOnRevealBehaviorTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "92a520b72daebdb8e0484d9cf79de9eb58a108bca1082c1f3232c9d1e5f53dc4",
-      "member": "Nvt.Core.Avalonia.Tests.Focus.FocusOnRevealBehaviorTests.QueuedFocusChecksCurrentVisibilityEnabledStateAndFocusability(bool,bool,bool,bool)",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "P:Avalonia.Threading.Dispatcher.UIThread",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Focus/FocusOnRevealBehaviorTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "92a520b72daebdb8e0484d9cf79de9eb58a108bca1082c1f3232c9d1e5f53dc4",
-      "member": "Nvt.Core.Avalonia.Tests.Focus.FocusOnRevealBehaviorTests.QueuedFocusChecksEffectiveAncestorAvailability(bool,bool)",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "P:Avalonia.Threading.Dispatcher.UIThread",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Focus/FocusOnRevealBehaviorTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "92a520b72daebdb8e0484d9cf79de9eb58a108bca1082c1f3232c9d1e5f53dc4",
-      "member": "Nvt.Core.Avalonia.Tests.Focus.FocusOnRevealBehaviorTests.VisibilityRevealQueuesFocus()",
-      "count": 3,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "P:Avalonia.Threading.Dispatcher.UIThread",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Focus/FocusOnRevealBehaviorTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "92a520b72daebdb8e0484d9cf79de9eb58a108bca1082c1f3232c9d1e5f53dc4",
-      "member": "Nvt.Core.Avalonia.Tests.Focus.FocusToolTipBehaviorTests.Press(Window,Key,PhysicalKey,RawInputModifiers)",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "P:Avalonia.Threading.Dispatcher.UIThread",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Focus/FocusToolTipBehaviorTests.cs"
-    },
-    {
-      "rule": "RS0030",
       "syntaxHash": "579a6d0367f15a4bc85095c9562e8146ddbe485791e6813501ab0788203771b3",
       "member": "Nvt.Core.Avalonia.Tests.Focus.ToolTipStylesRenderer.RenderTooltipsOrCheckLayout()",
       "count": 1,
@@ -7842,16 +7702,6 @@
       "owner": "NVT CORE",
       "symbol": "M:System.Environment.GetEnvironmentVariable(System.String)",
       "path": "tests/Nvt.Core.Avalonia.Tests/Focus/ToolTipStylesRenderer.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "92a520b72daebdb8e0484d9cf79de9eb58a108bca1082c1f3232c9d1e5f53dc4",
-      "member": "Nvt.Core.Avalonia.Tests.Focus.ToolTipTestHost.Flush(Window)",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "P:Avalonia.Threading.Dispatcher.UIThread",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Focus/ToolTipTestHost.cs"
     },
     {
       "rule": "RS0030",
@@ -7865,16 +7715,6 @@
     },
     {
       "rule": "RS0030",
-      "syntaxHash": "7f2ccef5cbbd80fe9a9b211871bdc302229b1006648acba4d1d2a4cec2eae1c5",
-      "member": "Nvt.Core.Avalonia.Tests.Inputs.NumberScrubberTests.Drain()",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "P:Avalonia.Threading.Dispatcher.UIThread",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Inputs/NumberScrubberTests.cs"
-    },
-    {
-      "rule": "RS0030",
       "syntaxHash": "a55e0ab117f68d0b62344db498aa955bffe46d9a33df73f8b85bcbfa39300db7",
       "member": "Nvt.Core.Avalonia.Tests.ListMenu.ListMenuStylesRenderer.RenderStateSheetsAndFluentComparison()",
       "count": 1,
@@ -7882,16 +7722,6 @@
       "owner": "NVT CORE",
       "symbol": "M:System.Environment.GetEnvironmentVariable(System.String)",
       "path": "tests/Nvt.Core.Avalonia.Tests/ListMenu/ListMenuStylesRenderer.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "92a520b72daebdb8e0484d9cf79de9eb58a108bca1082c1f3232c9d1e5f53dc4",
-      "member": "Nvt.Core.Avalonia.Tests.ListMenu.ListMenuTestHost.Flush(Window)",
-      "count": 2,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "P:Avalonia.Threading.Dispatcher.UIThread",
-      "path": "tests/Nvt.Core.Avalonia.Tests/ListMenu/ListMenuTestHost.cs"
     },
     {
       "rule": "RS0030",
@@ -7925,136 +7755,6 @@
     },
     {
       "rule": "RS0030",
-      "syntaxHash": "92a520b72daebdb8e0484d9cf79de9eb58a108bca1082c1f3232c9d1e5f53dc4",
-      "member": "Nvt.Core.Avalonia.Tests.Primitives.InfoLabelTests.BlankTipChangesFollowOnLabelOnly(string)",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "P:Avalonia.Threading.Dispatcher.UIThread",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Primitives/InfoLabelTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "92a520b72daebdb8e0484d9cf79de9eb58a108bca1082c1f3232c9d1e5f53dc4",
-      "member": "Nvt.Core.Avalonia.Tests.Primitives.InfoLabelTests.CreateHost(Control,bool)",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "P:Avalonia.Threading.Dispatcher.UIThread",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Primitives/InfoLabelTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "92a520b72daebdb8e0484d9cf79de9eb58a108bca1082c1f3232c9d1e5f53dc4",
-      "member": "Nvt.Core.Avalonia.Tests.Primitives.InfoLabelTests.ReattachAppliesTipToNewMatchingAncestor()",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "P:Avalonia.Threading.Dispatcher.UIThread",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Primitives/InfoLabelTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "92a520b72daebdb8e0484d9cf79de9eb58a108bca1082c1f3232c9d1e5f53dc4",
-      "member": "Nvt.Core.Avalonia.Tests.Primitives.InfoLabelTests.SelectableWrappedTextTracksTextProperty(bool)",
-      "count": 2,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "P:Avalonia.Threading.Dispatcher.UIThread",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Primitives/InfoLabelTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "92a520b72daebdb8e0484d9cf79de9eb58a108bca1082c1f3232c9d1e5f53dc4",
-      "member": "Nvt.Core.Avalonia.Tests.Progress.LoadingSurfaceTests.Capture(Control,bool)",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "P:Avalonia.Threading.Dispatcher.UIThread",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Progress/LoadingSurfaceTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "92a520b72daebdb8e0484d9cf79de9eb58a108bca1082c1f3232c9d1e5f53dc4",
-      "member": "Nvt.Core.Avalonia.Tests.Progress.LoadingSurfaceTests.ScrimBlocksInputToTheUnderlyingContent()",
-      "count": 2,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "P:Avalonia.Threading.Dispatcher.UIThread",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Progress/LoadingSurfaceTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "92a520b72daebdb8e0484d9cf79de9eb58a108bca1082c1f3232c9d1e5f53dc4",
-      "member": "Nvt.Core.Avalonia.Tests.Progress.LoadingSurfaceTests.SurfaceTakesFocusOnAttachmentAndReveal()",
-      "count": 2,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "P:Avalonia.Threading.Dispatcher.UIThread",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Progress/LoadingSurfaceTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "92a520b72daebdb8e0484d9cf79de9eb58a108bca1082c1f3232c9d1e5f53dc4",
-      "member": "Nvt.Core.Avalonia.Tests.Progress.UiProgressTests.BackgroundReportsPostToTheUiThreadInOrder()",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "P:Avalonia.Threading.Dispatcher.UIThread",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Progress/UiProgressTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "ab3cb56f3110e1f747632ba2d3373ed40e2f5f1c56513a74d459f886fabd3105",
-      "member": "Nvt.Core.Avalonia.Tests.Progress.UiProgressTests.BackgroundReportsPostToTheUiThreadInOrder()",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "P:Avalonia.Threading.Dispatcher.UIThread",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Progress/UiProgressTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "c26944a0e5de2ba77520630e2a17605af6d79c97990798b746d40d30db8e0b74",
-      "member": "Nvt.Core.Avalonia.Tests.Progress.UiProgressTests.BackgroundReportsPostToTheUiThreadInOrder()",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "P:Avalonia.Threading.Dispatcher.UIThread",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Progress/UiProgressTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "92a520b72daebdb8e0484d9cf79de9eb58a108bca1082c1f3232c9d1e5f53dc4",
-      "member": "Nvt.Core.Avalonia.Tests.Progress.UiProgressTests.UiReportRunsInlineBeforeAnAlreadyQueuedReport()",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "P:Avalonia.Threading.Dispatcher.UIThread",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Progress/UiProgressTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "92a520b72daebdb8e0484d9cf79de9eb58a108bca1082c1f3232c9d1e5f53dc4",
-      "member": "Nvt.Core.Avalonia.Tests.ReportList.PagerTemplateTestHost.Execute(Button)",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "P:Avalonia.Threading.Dispatcher.UIThread",
-      "path": "tests/Nvt.Core.Avalonia.Tests/ReportList/ReportPagerTemplateTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "92a520b72daebdb8e0484d9cf79de9eb58a108bca1082c1f3232c9d1e5f53dc4",
-      "member": "Nvt.Core.Avalonia.Tests.ReportList.PagerTemplateTestHost.Render(Window)",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "P:Avalonia.Threading.Dispatcher.UIThread",
-      "path": "tests/Nvt.Core.Avalonia.Tests/ReportList/ReportPagerTemplateTests.cs"
-    },
-    {
-      "rule": "RS0030",
       "syntaxHash": "a3a68a1d6196a801880b6222403c817403f005cabe4398de305470ddb8b53133",
       "member": "Nvt.Core.Avalonia.Tests.ReportList.ReportPagerCoreThemeGeometryTests.CaptureTypographyFrame(PagerTemplateTestHost,bool,string)",
       "count": 1,
@@ -8085,96 +7785,6 @@
     },
     {
       "rule": "RS0030",
-      "syntaxHash": "92a520b72daebdb8e0484d9cf79de9eb58a108bca1082c1f3232c9d1e5f53dc4",
-      "member": "Nvt.Core.Avalonia.Tests.RuntimeQuery.RuntimeQueryGenericCommandsTests.ExitDoesNotCloseAfterFailure(RuntimeQueryExitResult,string,string)",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "P:Avalonia.Threading.Dispatcher.UIThread",
-      "path": "tests/Nvt.Core.Avalonia.Tests/RuntimeQuery/RuntimeQueryGenericCommandsTests.Navigation.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "92a520b72daebdb8e0484d9cf79de9eb58a108bca1082c1f3232c9d1e5f53dc4",
-      "member": "Nvt.Core.Avalonia.Tests.RuntimeQuery.RuntimeQueryGenericCommandsTests.ExitLegacyDecisionIgnoresConfirmationArguments(RuntimeQueryExitResult,string?,string?)",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "P:Avalonia.Threading.Dispatcher.UIThread",
-      "path": "tests/Nvt.Core.Avalonia.Tests/RuntimeQuery/RuntimeQueryGenericCommandsTests.Exit.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "92a520b72daebdb8e0484d9cf79de9eb58a108bca1082c1f3232c9d1e5f53dc4",
-      "member": "Nvt.Core.Avalonia.Tests.RuntimeQuery.RuntimeQueryGenericCommandsTests.ExitRequestPreservesConfirmationAcrossRouterSettings(string?,bool)",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "P:Avalonia.Threading.Dispatcher.UIThread",
-      "path": "tests/Nvt.Core.Avalonia.Tests/RuntimeQuery/RuntimeQueryGenericCommandsTests.Exit.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "c26944a0e5de2ba77520630e2a17605af6d79c97990798b746d40d30db8e0b74",
-      "member": "Nvt.Core.Avalonia.Tests.RuntimeQuery.RuntimeQueryGenericCommandsTests.ExitRequestPreservesConfirmationAcrossRouterSettings(string?,bool)",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "P:Avalonia.Threading.Dispatcher.UIThread",
-      "path": "tests/Nvt.Core.Avalonia.Tests/RuntimeQuery/RuntimeQueryGenericCommandsTests.Exit.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "92a520b72daebdb8e0484d9cf79de9eb58a108bca1082c1f3232c9d1e5f53dc4",
-      "member": "Nvt.Core.Avalonia.Tests.RuntimeQuery.RuntimeQueryGenericCommandsTests.ExitRequestRejectsInvalidConfirmationBeforeCallingDelegate(bool)",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "P:Avalonia.Threading.Dispatcher.UIThread",
-      "path": "tests/Nvt.Core.Avalonia.Tests/RuntimeQuery/RuntimeQueryGenericCommandsTests.Exit.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "92a520b72daebdb8e0484d9cf79de9eb58a108bca1082c1f3232c9d1e5f53dc4",
-      "member": "Nvt.Core.Avalonia.Tests.RuntimeQuery.RuntimeQueryGenericCommandsTests.ExitRequestReturnsResponseBeforeCloseRuns(bool)",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "P:Avalonia.Threading.Dispatcher.UIThread",
-      "path": "tests/Nvt.Core.Avalonia.Tests/RuntimeQuery/RuntimeQueryGenericCommandsTests.Exit.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "c26944a0e5de2ba77520630e2a17605af6d79c97990798b746d40d30db8e0b74",
-      "member": "Nvt.Core.Avalonia.Tests.RuntimeQuery.RuntimeQueryGenericCommandsTests.ExitRequestReturnsResponseBeforeCloseRuns(bool)",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "P:Avalonia.Threading.Dispatcher.UIThread",
-      "path": "tests/Nvt.Core.Avalonia.Tests/RuntimeQuery/RuntimeQueryGenericCommandsTests.Exit.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "92a520b72daebdb8e0484d9cf79de9eb58a108bca1082c1f3232c9d1e5f53dc4",
-      "member": "Nvt.Core.Avalonia.Tests.RuntimeQuery.RuntimeQueryGenericCommandsTests.ExitRequestReturnsToolDecision(RuntimeQueryExitResult,string?,string?)",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "P:Avalonia.Threading.Dispatcher.UIThread",
-      "path": "tests/Nvt.Core.Avalonia.Tests/RuntimeQuery/RuntimeQueryGenericCommandsTests.Exit.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "814fb5ebee6689793feb089200ef8128b846f07222bbae2749172f6544e84e59",
-      "member": "Nvt.Core.Avalonia.Tests.RuntimeQuery.RuntimeQueryGenericCommandsTests.ExitResponseSurvivesToolCloseStoppingHost()",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "P:Avalonia.Threading.Dispatcher.UIThread",
-      "path": "tests/Nvt.Core.Avalonia.Tests/RuntimeQuery/RuntimeQueryGenericCommandsTests.Shutdown.cs"
-    },
-    {
-      "rule": "RS0030",
       "syntaxHash": "c26944a0e5de2ba77520630e2a17605af6d79c97990798b746d40d30db8e0b74",
       "member": "Nvt.Core.Avalonia.Tests.RuntimeQuery.RuntimeQueryGenericCommandsTests.ExitResponseSurvivesToolCloseStoppingHost()",
       "count": 1,
@@ -8182,26 +7792,6 @@
       "owner": "NVT CORE",
       "symbol": "P:Avalonia.Threading.Dispatcher.UIThread",
       "path": "tests/Nvt.Core.Avalonia.Tests/RuntimeQuery/RuntimeQueryGenericCommandsTests.Shutdown.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "92a520b72daebdb8e0484d9cf79de9eb58a108bca1082c1f3232c9d1e5f53dc4",
-      "member": "Nvt.Core.Avalonia.Tests.RuntimeQuery.RuntimeQueryGenericCommandsTests.ExitReturnsClosingBeforeCloseRuns()",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "P:Avalonia.Threading.Dispatcher.UIThread",
-      "path": "tests/Nvt.Core.Avalonia.Tests/RuntimeQuery/RuntimeQueryGenericCommandsTests.Navigation.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "92a520b72daebdb8e0484d9cf79de9eb58a108bca1082c1f3232c9d1e5f53dc4",
-      "member": "Nvt.Core.Avalonia.Tests.RuntimeQuery.RuntimeQueryGenericCommandsTests.FocusRestoresAndActivatesMainWindow()",
-      "count": 2,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "P:Avalonia.Threading.Dispatcher.UIThread",
-      "path": "tests/Nvt.Core.Avalonia.Tests/RuntimeQuery/RuntimeQueryGenericCommandsTests.cs"
     },
     {
       "rule": "RS0030",
@@ -8345,156 +7935,6 @@
     },
     {
       "rule": "RS0030",
-      "syntaxHash": "814fb5ebee6689793feb089200ef8128b846f07222bbae2749172f6544e84e59",
-      "member": "Nvt.Core.Avalonia.Tests.RuntimeQuery.RuntimeQueryUiThreadTests.SendRequestWhenRuntimeQueryThrowsReturnsIpcErrorEnvelope()",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "P:Avalonia.Threading.Dispatcher.UIThread",
-      "path": "tests/Nvt.Core.Avalonia.Tests/RuntimeQuery/RuntimeQueryUiThreadTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "c26944a0e5de2ba77520630e2a17605af6d79c97990798b746d40d30db8e0b74",
-      "member": "Nvt.Core.Avalonia.Tests.RuntimeQuery.RuntimeQueryUiThreadTests.SendRequestWhenRuntimeQueryThrowsReturnsIpcErrorEnvelope()",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "P:Avalonia.Threading.Dispatcher.UIThread",
-      "path": "tests/Nvt.Core.Avalonia.Tests/RuntimeQuery/RuntimeQueryUiThreadTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "4a7a09f8df9f5b2deb160f1c4c29f937fd4fd0419c31f4d28e33b81f07c99530",
-      "member": "Nvt.Core.Avalonia.Tests.RuntimeQuery.RuntimeQueryUiThreadTests.WrapRunsOnUiThreadAndPassesInputsUnchanged(bool)",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "P:Avalonia.Threading.Dispatcher.UIThread",
-      "path": "tests/Nvt.Core.Avalonia.Tests/RuntimeQuery/RuntimeQueryUiThreadTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "814fb5ebee6689793feb089200ef8128b846f07222bbae2749172f6544e84e59",
-      "member": "Nvt.Core.Avalonia.Tests.RuntimeQuery.RuntimeQueryUiThreadTests.WrapRunsOnUiThreadAndPassesInputsUnchanged(bool)",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "P:Avalonia.Threading.Dispatcher.UIThread",
-      "path": "tests/Nvt.Core.Avalonia.Tests/RuntimeQuery/RuntimeQueryUiThreadTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "c26944a0e5de2ba77520630e2a17605af6d79c97990798b746d40d30db8e0b74",
-      "member": "Nvt.Core.Avalonia.Tests.RuntimeQuery.RuntimeQueryUiThreadTests.WrapRunsOnUiThreadAndPassesInputsUnchanged(bool)",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "P:Avalonia.Threading.Dispatcher.UIThread",
-      "path": "tests/Nvt.Core.Avalonia.Tests/RuntimeQuery/RuntimeQueryUiThreadTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "814fb5ebee6689793feb089200ef8128b846f07222bbae2749172f6544e84e59",
-      "member": "Nvt.Core.Avalonia.Tests.RuntimeQuery.RuntimeQueryUiThreadTests.WrapWhenHandlerThrowsLetsExceptionEscapeUnchanged(bool)",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "P:Avalonia.Threading.Dispatcher.UIThread",
-      "path": "tests/Nvt.Core.Avalonia.Tests/RuntimeQuery/RuntimeQueryUiThreadTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "c26944a0e5de2ba77520630e2a17605af6d79c97990798b746d40d30db8e0b74",
-      "member": "Nvt.Core.Avalonia.Tests.RuntimeQuery.RuntimeQueryUiThreadTests.WrapWhenHandlerThrowsLetsExceptionEscapeUnchanged(bool)",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "P:Avalonia.Threading.Dispatcher.UIThread",
-      "path": "tests/Nvt.Core.Avalonia.Tests/RuntimeQuery/RuntimeQueryUiThreadTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "c26944a0e5de2ba77520630e2a17605af6d79c97990798b746d40d30db8e0b74",
-      "member": "Nvt.Core.Avalonia.Tests.Testing.AvaloniaTestHostTests.ApplicationStartsOnTheUiThreadWithThemeResources()",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "P:Avalonia.Threading.Dispatcher.UIThread",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Testing/AvaloniaTestHostTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "2163577b22b483c9b1b9ba989ccd578113929311ff30401ed2b678a1cec1dc35",
-      "member": "Nvt.Core.Avalonia.Tests.Testing.AvaloniaTestHostTests.DispatcherReturnsToTheTestUiThread()",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "P:Avalonia.Threading.Dispatcher.UIThread",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Testing/AvaloniaTestHostTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "c26944a0e5de2ba77520630e2a17605af6d79c97990798b746d40d30db8e0b74",
-      "member": "Nvt.Core.Avalonia.Tests.Testing.AvaloniaTestHostTests.DispatcherReturnsToTheTestUiThread()",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "P:Avalonia.Threading.Dispatcher.UIThread",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Testing/AvaloniaTestHostTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "92a520b72daebdb8e0484d9cf79de9eb58a108bca1082c1f3232c9d1e5f53dc4",
-      "member": "Nvt.Core.Avalonia.Tests.Theme.ButtonThemeTests.ApplicationAccentOverridesUpdateButtonColors(bool,string,string,string,string)",
-      "count": 2,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "P:Avalonia.Threading.Dispatcher.UIThread",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Theme/ButtonThemeTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "92a520b72daebdb8e0484d9cf79de9eb58a108bca1082c1f3232c9d1e5f53dc4",
-      "member": "Nvt.Core.Avalonia.Tests.Theme.ButtonThemeTests.ApplicationAdoptionOverridesUpdateButtonsAndFocus(bool)",
-      "count": 2,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "P:Avalonia.Threading.Dispatcher.UIThread",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Theme/ButtonThemeTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "92a520b72daebdb8e0484d9cf79de9eb58a108bca1082c1f3232c9d1e5f53dc4",
-      "member": "Nvt.Core.Avalonia.Tests.Theme.ButtonThemeTests.FocusRingTracksRectangularControlCorners(bool)",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "P:Avalonia.Threading.Dispatcher.UIThread",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Theme/ButtonThemeTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "92a520b72daebdb8e0484d9cf79de9eb58a108bca1082c1f3232c9d1e5f53dc4",
-      "member": "Nvt.Core.Avalonia.Tests.Theme.ButtonThemeTests.KeyboardFocusShowsOnlyTheRoleRing(string,string,string,double)",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "P:Avalonia.Threading.Dispatcher.UIThread",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Theme/ButtonThemeTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "92a520b72daebdb8e0484d9cf79de9eb58a108bca1082c1f3232c9d1e5f53dc4",
-      "member": "Nvt.Core.Avalonia.Tests.Theme.ButtonThemeTests.Show(Window)",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "P:Avalonia.Threading.Dispatcher.UIThread",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Theme/ButtonThemeTests.cs"
-    },
-    {
-      "rule": "RS0030",
       "syntaxHash": "a9578b9ca6da06bb070db4777fe064f18d6d924445c14a3c081642d8755cb292",
       "member": "Nvt.Core.Avalonia.Tests.Theme.RedesignSheets.Render(string,string,string,Func<Control>,Action<Control>,ITestOutputHelper,bool)",
       "count": 1,
@@ -8535,72 +7975,12 @@
     },
     {
       "rule": "RS0030",
-      "syntaxHash": "c81479aacdeac4e155ffb4a148616edec1099939c2d2e6f02dfce9b430e9db33",
-      "member": "Nvt.Core.Avalonia.Tests.Threading.UiThreadTests.IsCurrentKeepsTheDispatcherOnBackgroundThread()",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "P:Avalonia.Threading.Dispatcher.UIThread",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Threading/UiThreadTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "c81479aacdeac4e155ffb4a148616edec1099939c2d2e6f02dfce9b430e9db33",
-      "member": "Nvt.Core.Avalonia.Tests.Threading.UiThreadTests.IsCurrentReturnsDispatcherAndApplicationOnUiThread()",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "P:Avalonia.Threading.Dispatcher.UIThread",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Threading/UiThreadTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "c81479aacdeac4e155ffb4a148616edec1099939c2d2e6f02dfce9b430e9db33",
-      "member": "Nvt.Core.Avalonia.Tests.Threading.UiThreadTests.RegisterRunningDispatcherRejectsNull()",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "P:Avalonia.Threading.Dispatcher.UIThread",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Threading/UiThreadTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "c81479aacdeac4e155ffb4a148616edec1099939c2d2e6f02dfce9b430e9db33",
-      "member": "Nvt.Core.Avalonia.Tests.Threading.UiThreadTests.RunningDispatcherSchedulesWorkFromBackgroundThread()",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "P:Avalonia.Threading.Dispatcher.UIThread",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Threading/UiThreadTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "c81479aacdeac4e155ffb4a148616edec1099939c2d2e6f02dfce9b430e9db33",
-      "member": "Nvt.Core.Avalonia.Tests.Threading.UiThreadTests.TryGetRunningDispatcherReturnsRegisteredUiDispatcher()",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "P:Avalonia.Threading.Dispatcher.UIThread",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Threading/UiThreadTests.cs"
-    },
-    {
-      "rule": "RS0030",
       "syntaxHash": "fde31fb342328f7fbef5ac41079abc376ceac6baab1c13da990426d4d2d88b14",
       "member": "Nvt.Core.Avalonia.Tests.Threading.UiThreadTests.TryGetRunningDispatcherWhenGlobalSlotIsEmptyUsesRegisteredDispatcher()",
       "count": 1,
       "project": "Nvt.Core.Avalonia.Tests",
       "owner": "NVT CORE",
       "symbol": "F:System.Reflection.BindingFlags.NonPublic",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Threading/UiThreadTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "c81479aacdeac4e155ffb4a148616edec1099939c2d2e6f02dfce9b430e9db33",
-      "member": "Nvt.Core.Avalonia.Tests.Threading.UiThreadTests.TryGetRunningDispatcherWhenGlobalSlotIsEmptyUsesRegisteredDispatcher()",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "P:Avalonia.Threading.Dispatcher.UIThread",
       "path": "tests/Nvt.Core.Avalonia.Tests/Threading/UiThreadTests.cs"
     },
     {
@@ -8622,16 +8002,6 @@
       "owner": "NVT CORE",
       "symbol": "M:System.Environment.GetEnvironmentVariable(System.String)",
       "path": "tests/Nvt.Core.Avalonia.Tests/Toggle/ToggleStylesRenderer.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "92a520b72daebdb8e0484d9cf79de9eb58a108bca1082c1f3232c9d1e5f53dc4",
-      "member": "Nvt.Core.Avalonia.Tests.Toggle.ToggleTestHost.Flush(Window)",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "P:Avalonia.Threading.Dispatcher.UIThread",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Toggle/ToggleTestHost.cs"
     },
     {
       "rule": "RS0030",

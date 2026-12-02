@@ -1,8 +1,8 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
 using Avalonia.Headless.XUnit;
-using Avalonia.Threading;
 using Nvt.Core.Avalonia.Progress;
+using Nvt.Core.Avalonia.Threading;
 using Xunit;
 
 namespace Nvt.Core.Avalonia.Tests.Progress;
@@ -14,16 +14,17 @@ public sealed class UiProgressTests
     [AvaloniaFact]
     public void BackgroundReportsPostToTheUiThreadInOrder()
     {
+        var dispatcher = UiThread.RegisterCurrentDispatcher();
         var received = new List<int>();
         bool backgroundHasAccess = true;
         var reporter = new UiProgress<int>(value =>
         {
-            Assert.True(Dispatcher.UIThread.CheckAccess());
+            Assert.True(dispatcher.CheckAccess());
             received.Add(value);
         });
         var background = new Thread(() =>
         {
-            backgroundHasAccess = Dispatcher.UIThread.CheckAccess();
+            backgroundHasAccess = dispatcher.CheckAccess();
             for (int value = 0; value < 20; value++)
             {
                 reporter.Report(value);
@@ -34,7 +35,7 @@ public sealed class UiProgressTests
 
         Assert.False(backgroundHasAccess);
         Assert.Empty(received);
-        Dispatcher.UIThread.RunJobs();
+        dispatcher.RunJobs();
         Assert.Equal(Enumerable.Range(0, 20), received);
     }
 
@@ -42,6 +43,7 @@ public sealed class UiProgressTests
     [AvaloniaFact]
     public void UiReportRunsInlineBeforeAnAlreadyQueuedReport()
     {
+        var dispatcher = UiThread.RegisterCurrentDispatcher();
         var received = new List<int>();
         var reporter = new UiProgress<int>(received.Add);
         var background = new Thread(() => reporter.Report(1));
@@ -52,7 +54,7 @@ public sealed class UiProgressTests
         Assert.Equal([2], received);
         reporter.Report(3);
         Assert.Equal([2, 3], received);
-        Dispatcher.UIThread.RunJobs();
+        dispatcher.RunJobs();
         Assert.Equal([2, 3, 1], received);
     }
 

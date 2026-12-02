@@ -1,6 +1,5 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
-using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Animation;
 using Avalonia.Controls;
@@ -11,7 +10,6 @@ using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Xunit;
 
@@ -44,6 +42,7 @@ internal static class ToggleTestHost
             FontFamily = new FontFamily("avares://Avalonia.Fonts.Inter/Assets#Inter"),
             FontSize = 13,
         };
+        UiTestDispatcher.Capture(host);
         host.Styles.Add(new FluentTheme());
         Include(host, "avares://Nvt.Core.Avalonia/Theme/ButtonStyles.axaml");
         Include(host, "avares://Nvt.Core.Avalonia/Theme/ScrollStyles.axaml");
@@ -74,7 +73,7 @@ internal static class ToggleTestHost
 
     internal static void Flush(Window host)
     {
-        Dispatcher.UIThread.RunJobs();
+        UiTestDispatcher.Capture(host).RunJobs();
         host.UpdateLayout();
     }
 

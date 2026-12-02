@@ -5,7 +5,6 @@ using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Xunit;
 
@@ -22,6 +21,7 @@ internal static class ToolTipTestHost
             RequestedThemeVariant = dark ? ThemeVariant.Dark : ThemeVariant.Light,
             FontFamily = new FontFamily("avares://Avalonia.Fonts.Inter/Assets#Inter"), FontSize = 13,
         };
+        UiTestDispatcher.Capture(window);
         window.Styles.Add(new FluentTheme());
         if (styles)
         {
@@ -33,7 +33,7 @@ internal static class ToolTipTestHost
 
     internal static void Flush(Window window)
     {
-        Dispatcher.UIThread.RunJobs();
+        UiTestDispatcher.Capture(window).RunJobs();
         window.UpdateLayout();
     }
 

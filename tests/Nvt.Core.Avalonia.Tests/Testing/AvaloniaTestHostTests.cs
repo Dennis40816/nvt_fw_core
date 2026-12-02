@@ -5,9 +5,9 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
-using Avalonia.Threading;
 using Nvt.Core.Avalonia.Testing;
 using Nvt.Core.Avalonia.Tests.Theme;
+using Nvt.Core.Avalonia.Threading;
 using Xunit;
 
 namespace Nvt.Core.Avalonia.Tests.Testing;
@@ -29,7 +29,8 @@ public sealed class AvaloniaTestHostTests
     [AvaloniaFact]
     public void ApplicationStartsOnTheUiThreadWithThemeResources()
     {
-        Assert.True(Dispatcher.UIThread.CheckAccess());
+        var dispatcher = UiThread.RegisterCurrentDispatcher();
+        Assert.True(dispatcher.CheckAccess());
         var application = Assert.IsType<ThemeTestApplication>(Application.Current);
         Assert.Null(application.ApplicationLifetime);
         Assert.Empty(application.Styles);
@@ -40,13 +41,14 @@ public sealed class AvaloniaTestHostTests
     [AvaloniaFact]
     public async Task DispatcherReturnsToTheTestUiThread()
     {
+        var dispatcher = UiThread.RegisterCurrentDispatcher();
         int uiThread = Environment.CurrentManagedThreadId;
         int dispatchedThread = await Task.Run(async () =>
-            await Dispatcher.UIThread.InvokeAsync(() => Environment.CurrentManagedThreadId),
+            await dispatcher.InvokeAsync(() => Environment.CurrentManagedThreadId),
             TestContext.Current.CancellationToken);
 
         Assert.Equal(uiThread, dispatchedThread);
-        Assert.True(Dispatcher.UIThread.CheckAccess());
+        Assert.True(dispatcher.CheckAccess());
     }
 
     /// <summary>Shows, lays out and closes a synthetic window on the headless platform.</summary>

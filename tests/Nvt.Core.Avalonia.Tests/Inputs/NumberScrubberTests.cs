@@ -10,7 +10,6 @@ using Avalonia.Data;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Markup.Xaml.Styling;
-using Avalonia.Threading;
 using Nvt.Core.Avalonia.Inputs;
 using Xunit;
 
@@ -19,6 +18,9 @@ namespace Nvt.Core.Avalonia.Tests.Inputs;
 /// <summary>Characterizes NumberScrubber using synthetic values and routed input.</summary>
 public sealed partial class NumberScrubberTests
 {
+    /// <summary>Captures the dispatcher on the headless runner before test helpers use it.</summary>
+    public NumberScrubberTests() => UiTestDispatcher.Capture(TestContext.Current.Test!);
+
     /// <summary>The CLR property, styled identifier, accessors and registered large-step property are removed together.</summary>
     [AvaloniaFact]
     public void LargeStepMembersAreAbsent()
@@ -263,7 +265,7 @@ public sealed partial class NumberScrubberTests
     private static Border Root(NumberScrubber control) => control.FindControl<Border>("RootBorder")!;
     private static Border Area(NumberScrubber control) => control.FindControl<Border>("ScrubArea")!;
     private static decimal Parse(string value) => decimal.Parse(value, CultureInfo.InvariantCulture);
-    private static void Drain() => Dispatcher.UIThread.RunJobs();
+    private static void Drain() => UiTestDispatcher.Capture(TestContext.Current.Test!).RunJobs();
     private static void FocusInput(TextBox input) =>
         input.RaiseEvent(new FocusChangedEventArgs(InputElement.GotFocusEvent));
     private static void Type(TextBox input, string text)

@@ -2,8 +2,8 @@
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
-using Avalonia.Threading;
 using Nvt.Core.Avalonia.Focus;
+using Nvt.Core.Avalonia.Threading;
 using Xunit;
 
 namespace Nvt.Core.Avalonia.Tests.Focus;
@@ -26,6 +26,7 @@ public sealed class FocusOnRevealBehaviorTests
     [AvaloniaFact]
     public void AttachmentQueuesKeyboardFocusWithTabNavigation()
     {
+        var dispatcher = UiThread.RegisterCurrentDispatcher();
         var target = new Grid { Focusable = true };
         NavigationMethod? navigation = null;
         target.GotFocus += (_, e) => navigation = e.NavigationMethod;
@@ -36,7 +37,7 @@ public sealed class FocusOnRevealBehaviorTests
             window.Show();
             window.Content = target;
             Assert.False(target.IsFocused);
-            Dispatcher.UIThread.RunJobs();
+            dispatcher.RunJobs();
 
             Assert.Same(target, window.FocusManager?.GetFocusedElement());
             Assert.Equal(NavigationMethod.Tab, navigation);
@@ -54,6 +55,7 @@ public sealed class FocusOnRevealBehaviorTests
     public void QueuedFocusChecksCurrentVisibilityEnabledStateAndFocusability(
         bool visible, bool enabled, bool focusable, bool expectedFocus)
     {
+        var dispatcher = UiThread.RegisterCurrentDispatcher();
         var target = new Grid { Focusable = true };
         FocusOnRevealBehavior.SetIsEnabled(target, true);
         var window = new Window();
@@ -64,7 +66,7 @@ public sealed class FocusOnRevealBehaviorTests
             target.IsVisible = visible;
             target.IsEnabled = enabled;
             target.Focusable = focusable;
-            Dispatcher.UIThread.RunJobs();
+            dispatcher.RunJobs();
             Assert.Equal(expectedFocus, target.IsFocused);
         }
         finally { window.Close(); }
@@ -76,6 +78,7 @@ public sealed class FocusOnRevealBehaviorTests
     [InlineData(true, false)]
     public void QueuedFocusChecksEffectiveAncestorAvailability(bool visible, bool enabled)
     {
+        var dispatcher = UiThread.RegisterCurrentDispatcher();
         var target = new Grid { Focusable = true };
         FocusOnRevealBehavior.SetIsEnabled(target, true);
         var parent = new Border { Child = target, IsVisible = visible, IsEnabled = enabled };
@@ -83,7 +86,7 @@ public sealed class FocusOnRevealBehaviorTests
         try
         {
             window.Show();
-            Dispatcher.UIThread.RunJobs();
+            dispatcher.RunJobs();
             Assert.False(target.IsFocused);
         }
         finally { window.Close(); }
@@ -93,6 +96,7 @@ public sealed class FocusOnRevealBehaviorTests
     [AvaloniaFact]
     public void VisibilityRevealQueuesFocus()
     {
+        var dispatcher = UiThread.RegisterCurrentDispatcher();
         var target = new Grid { Focusable = true, IsVisible = false };
         var other = new Grid { Focusable = true };
         FocusOnRevealBehavior.SetIsEnabled(target, true);
@@ -100,16 +104,16 @@ public sealed class FocusOnRevealBehaviorTests
         try
         {
             window.Show();
-            Dispatcher.UIThread.RunJobs();
+            dispatcher.RunJobs();
             Assert.True(other.Focus());
             target.IsVisible = true;
             Assert.Same(other, window.FocusManager?.GetFocusedElement());
-            Dispatcher.UIThread.RunJobs();
+            dispatcher.RunJobs();
             Assert.Same(target, window.FocusManager?.GetFocusedElement());
 
             Assert.True(other.Focus());
             target.Width = 100;
-            Dispatcher.UIThread.RunJobs();
+            dispatcher.RunJobs();
             Assert.Same(other, window.FocusManager?.GetFocusedElement());
         }
         finally { window.Close(); }
@@ -119,6 +123,7 @@ public sealed class FocusOnRevealBehaviorTests
     [AvaloniaFact]
     public void EnableWaitsForRevealAndDisableCancelsQueuedFocus()
     {
+        var dispatcher = UiThread.RegisterCurrentDispatcher();
         var target = new Grid { Focusable = true };
         var other = new Grid { Focusable = true };
         var window = new Window { Content = new StackPanel { Children = { other, target } } };
@@ -127,23 +132,23 @@ public sealed class FocusOnRevealBehaviorTests
             window.Show();
             Assert.True(other.Focus());
             FocusOnRevealBehavior.SetIsEnabled(target, true);
-            Dispatcher.UIThread.RunJobs();
+            dispatcher.RunJobs();
             Assert.Same(other, window.FocusManager?.GetFocusedElement());
 
             target.IsVisible = false;
             target.IsVisible = true;
             FocusOnRevealBehavior.SetIsEnabled(target, false);
-            Dispatcher.UIThread.RunJobs();
+            dispatcher.RunJobs();
             Assert.Same(other, window.FocusManager?.GetFocusedElement());
             target.IsVisible = false;
             target.IsVisible = true;
-            Dispatcher.UIThread.RunJobs();
+            dispatcher.RunJobs();
             Assert.Same(other, window.FocusManager?.GetFocusedElement());
 
             FocusOnRevealBehavior.SetIsEnabled(target, true);
             target.IsVisible = false;
             target.IsVisible = true;
-            Dispatcher.UIThread.RunJobs();
+            dispatcher.RunJobs();
             Assert.Same(target, window.FocusManager?.GetFocusedElement());
         }
         finally { window.Close(); }
@@ -153,6 +158,7 @@ public sealed class FocusOnRevealBehaviorTests
     [AvaloniaFact]
     public void AncestorRevealWaitsForTargetReattachment()
     {
+        var dispatcher = UiThread.RegisterCurrentDispatcher();
         var target = new Grid { Focusable = true };
         var other = new Grid { Focusable = true };
         var parent = new Border { Child = target, IsVisible = false };
@@ -161,15 +167,15 @@ public sealed class FocusOnRevealBehaviorTests
         try
         {
             window.Show();
-            Dispatcher.UIThread.RunJobs();
+            dispatcher.RunJobs();
             Assert.True(other.Focus());
             parent.IsVisible = true;
-            Dispatcher.UIThread.RunJobs();
+            dispatcher.RunJobs();
             Assert.Same(other, window.FocusManager?.GetFocusedElement());
 
             parent.Child = null;
             parent.Child = target;
-            Dispatcher.UIThread.RunJobs();
+            dispatcher.RunJobs();
             Assert.Same(target, window.FocusManager?.GetFocusedElement());
         }
         finally { window.Close(); }

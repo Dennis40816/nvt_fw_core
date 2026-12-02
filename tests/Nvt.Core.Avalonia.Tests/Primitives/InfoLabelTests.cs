@@ -7,7 +7,6 @@ using Avalonia.Layout;
 using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Media;
 using Avalonia.Styling;
-using Avalonia.Threading;
 using Nvt.Core.Avalonia.Primitives;
 using Xunit;
 
@@ -46,10 +45,10 @@ public sealed class InfoLabelTests
             Assert.Same(expected, text.Foreground);
             Assert.Equal("First tip", ToolTip.GetTip(label));
             label.Text = "Updated label";
-            Dispatcher.UIThread.RunJobs();
+            UiTestDispatcher.Capture(host).RunJobs();
             Assert.Equal("Updated label", text.Text);
             label.Text = string.Empty;
-            Dispatcher.UIThread.RunJobs();
+            UiTestDispatcher.Capture(host).RunJobs();
             Assert.Equal(string.Empty, text.Text);
 
             var foreground = new SolidColorBrush(Colors.Red);
@@ -168,7 +167,7 @@ public sealed class InfoLabelTests
         try
         {
             label.Tip = blankTip;
-            Dispatcher.UIThread.RunJobs();
+            UiTestDispatcher.Capture(host).RunJobs();
             Assert.Equal(blankTip, ToolTip.GetTip(label));
             Assert.Equal("Applied tip", ToolTip.GetTip(parent));
         }
@@ -207,7 +206,7 @@ public sealed class InfoLabelTests
             Assert.Equal("Applied tip", ToolTip.GetTip(first));
             first.Child = null;
             second.Child = label;
-            Dispatcher.UIThread.RunJobs();
+            UiTestDispatcher.Capture(host).RunJobs();
             Assert.Equal("Applied tip", ToolTip.GetTip(second));
             Assert.Equal("Applied tip", ToolTip.GetTip(first));
         }
@@ -224,9 +223,10 @@ public sealed class InfoLabelTests
             Height = 200,
             RequestedThemeVariant = dark ? ThemeVariant.Dark : ThemeVariant.Light,
         };
+        UiTestDispatcher.Capture(host);
         host.Styles.Add(new StyleInclude(uri) { Source = uri });
         host.Show();
-        Dispatcher.UIThread.RunJobs();
+        UiTestDispatcher.Capture(host).RunJobs();
         return host;
     }
 }

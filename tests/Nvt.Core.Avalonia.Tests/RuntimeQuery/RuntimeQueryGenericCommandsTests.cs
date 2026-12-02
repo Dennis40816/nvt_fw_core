@@ -3,9 +3,9 @@
 using System.Text.Json;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
-using Avalonia.Threading;
 using Nvt.Core.Avalonia.RuntimeQuery;
 using Nvt.Core.RuntimeQuery;
+using Nvt.Core.Avalonia.Threading;
 using Xunit;
 
 namespace Nvt.Core.Avalonia.Tests.RuntimeQuery;
@@ -91,13 +91,14 @@ public sealed partial class RuntimeQueryGenericCommandsTests
     [AvaloniaFact]
     public async Task FocusRestoresAndActivatesMainWindow()
     {
+        var dispatcher = UiThread.RegisterCurrentDispatcher();
         var window = new Window { Width = 160, Height = 96 };
         var other = new Window { Width = 160, Height = 96 };
         try
         {
             window.Show();
             other.Show();
-            Dispatcher.UIThread.RunJobs();
+            dispatcher.RunJobs();
             window.WindowState = WindowState.Minimized;
             var activations = 0;
             window.Activated += (_, _) =>
@@ -107,7 +108,7 @@ public sealed partial class RuntimeQueryGenericCommandsTests
             };
             AssertSuccess(await Router(Options(window)).RouteAsync("focus", null, TestContext.Current.CancellationToken), """{"focused":true}""");
             Assert.Equal(WindowState.Normal, window.WindowState);
-            Dispatcher.UIThread.RunJobs();
+            dispatcher.RunJobs();
             Assert.True(window.IsActive);
             Assert.Equal(1, activations);
         }

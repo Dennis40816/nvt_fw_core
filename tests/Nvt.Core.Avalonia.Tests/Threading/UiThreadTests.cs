@@ -15,7 +15,7 @@ public sealed class UiThreadTests
     [AvaloniaFact]
     public void TryGetRunningDispatcherWhenGlobalSlotIsEmptyUsesRegisteredDispatcher()
     {
-        var dispatcher = Dispatcher.UIThread;
+        var dispatcher = UiThread.RegisterCurrentDispatcher();
         UiThread.RegisterRunningDispatcher(dispatcher);
         var dispatcherField = typeof(Dispatcher).GetField("s_uiThread", BindingFlags.NonPublic | BindingFlags.Static);
         Assert.NotNull(dispatcherField);
@@ -53,7 +53,7 @@ public sealed class UiThreadTests
     [AvaloniaFact]
     public async Task RunningDispatcherSchedulesWorkFromBackgroundThread()
     {
-        var dispatcher = Dispatcher.UIThread;
+        var dispatcher = UiThread.RegisterCurrentDispatcher();
         UiThread.RegisterRunningDispatcher(dispatcher);
         Assert.True(dispatcher.SupportsRunLoops);
         Assert.Null(typeof(UiThread).GetMethod("IsUiThreadThatRunsALoop"));
@@ -76,7 +76,7 @@ public sealed class UiThreadTests
     [AvaloniaFact]
     public void RegisterRunningDispatcherRejectsNull()
     {
-        var dispatcher = Dispatcher.UIThread;
+        var dispatcher = UiThread.RegisterCurrentDispatcher();
         UiThread.RegisterRunningDispatcher(dispatcher);
         try
         {
@@ -95,7 +95,7 @@ public sealed class UiThreadTests
     [AvaloniaFact]
     public void TryGetRunningDispatcherReturnsRegisteredUiDispatcher()
     {
-        var dispatcher = Dispatcher.UIThread;
+        var dispatcher = UiThread.RegisterCurrentDispatcher();
         UiThread.RegisterRunningDispatcher(dispatcher);
         try
         {
@@ -115,7 +115,7 @@ public sealed class UiThreadTests
     [AvaloniaFact]
     public void IsCurrentReturnsDispatcherAndApplicationOnUiThread()
     {
-        var dispatcher = Dispatcher.UIThread;
+        var dispatcher = UiThread.RegisterCurrentDispatcher();
         UiThread.RegisterRunningDispatcher(dispatcher);
         try
         {
@@ -134,7 +134,7 @@ public sealed class UiThreadTests
     [AvaloniaFact]
     public async Task IsCurrentKeepsTheDispatcherOnBackgroundThread()
     {
-        var dispatcher = Dispatcher.UIThread;
+        var dispatcher = UiThread.RegisterCurrentDispatcher();
         UiThread.RegisterRunningDispatcher(dispatcher);
         try
         {
