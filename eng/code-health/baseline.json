@@ -1455,26 +1455,6 @@
     },
     {
       "rule": "suppressions",
-      "syntaxHash": "990fd67b44ae6cff34232e059ef60540aa41561e81839f14785f8108f38635a9",
-      "member": "Nvt.Core.Tests.Launcher.Transport.InheritedPipeApplicationReadySignalTests.DuplicateApplicationReadyClientHandle(AnonymousPipeServerStream)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "pragma:directive",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/InheritedPipeApplicationReadySignalTests.HandleContainment.cs"
-    },
-    {
-      "rule": "suppressions",
-      "syntaxHash": "990fd67b44ae6cff34232e059ef60540aa41561e81839f14785f8108f38635a9",
-      "member": "Nvt.Core.Tests.Launcher.Transport.InheritedPipeApplicationReadySignalTests.DuplicateApplicationReadyClientHandle(AnonymousPipeServerStream)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "pragma:CA2000",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/InheritedPipeApplicationReadySignalTests.HandleContainment.cs"
-    },
-    {
-      "rule": "suppressions",
       "syntaxHash": "9f632ca5fcd0a22fd894611a6d809e2948f2e17c9a02aa534bf02a4ae894881a",
       "member": "Nvt.Core.Tests.Launcher.Transport.LinkedBootstrapTests.StartFailure(LinkedProbeWorkspace,string,string,out Process)",
       "count": 1,
@@ -2326,16 +2306,6 @@
     {
       "rule": "nativeImportDuplicates",
       "syntaxHash": "c8db586175e0da7334119a45c34efbccd9d556251c0a0c4f3772ef6aed9ef0b2",
-      "member": "Nvt.Core.Tests.Launcher.Transport.InheritedPipeApplicationReadySignalTests.DuplicateApplicationReadyHandle(IntPtr,IntPtr,IntPtr,out SafeFileHandle,uint,bool,uint)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "kernel32.dll|DuplicateHandle",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/InheritedPipeApplicationReadySignalTests.HandleContainment.cs"
-    },
-    {
-      "rule": "nativeImportDuplicates",
-      "syntaxHash": "c8db586175e0da7334119a45c34efbccd9d556251c0a0c4f3772ef6aed9ef0b2",
       "member": "Nvt.Core.Tests.Launcher.Transport.WindowsPipeHandles.DuplicateHandle(IntPtr,IntPtr,IntPtr,out SafeFileHandle,uint,bool,uint)",
       "count": 1,
       "project": "Nvt.Core.Tests",
@@ -2372,16 +2342,6 @@
       "owner": "NVT CORE",
       "symbol": "kernel32.dll|GetCurrentProcess",
       "path": "src/Nvt.Core/Processes/WindowsContainedProcessStarter.cs"
-    },
-    {
-      "rule": "nativeImportDuplicates",
-      "syntaxHash": "12047fdbab41a64a0ebd5663f293356cac7f17744d43f8b55ff57c9bc5e7c374",
-      "member": "Nvt.Core.Tests.Launcher.Transport.InheritedPipeApplicationReadySignalTests.GetApplicationReadyCurrentProcess()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "kernel32.dll|GetCurrentProcess",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/InheritedPipeApplicationReadySignalTests.HandleContainment.cs"
     },
     {
       "rule": "nativeImportDuplicates",
@@ -2702,16 +2662,6 @@
       "owner": "NVT CORE",
       "symbol": "kernel32.dll|GetHandleInformation",
       "path": "tests/Nvt.Core.LinkedProbe/Launcher/LauncherRuntimeMode.cs"
-    },
-    {
-      "rule": "nativeImportDuplicates",
-      "syntaxHash": "f6fac422be1f8faa61d3a85e904572a4da8997d1d3ad69b4c69a08eeb40e83cc",
-      "member": "Nvt.Core.Tests.Launcher.Transport.InheritedPipeApplicationReadySignalTests.GetApplicationReadyHandleInformation(IntPtr,out uint)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "kernel32.dll|GetHandleInformation",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/InheritedPipeApplicationReadySignalTests.HandleContainment.cs"
     },
     {
       "rule": "nativeImportDuplicates",
@@ -23362,36 +23312,6 @@
       "owner": "NVT CORE",
       "symbol": "attribute:CA2000",
       "path": "tests/Nvt.Core.Tests/Launcher/Transport/ImmutableBootstrapProcessLaunchTests.cs"
-    },
-    {
-      "rule": "suppressionScopes",
-      "syntaxHash": "3f94350557362a4ee5bfaed07b2fcb0d723cf064b1ac0adfb71758dbefe6374b",
-      "member": "Nvt.Core.Tests.Launcher.Transport.InheritedPipeApplicationReadySignalTests.DuplicateApplicationReadyClientHandle(AnonymousPipeServerStream)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "pragma:CA2000",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/InheritedPipeApplicationReadySignalTests.HandleContainment.cs"
-    },
-    {
-      "rule": "suppressionScopes",
-      "syntaxHash": "816d2cacd39f021e3560732f6f6da0ea11100cf7eca8a7f959fe759ae2b45e4b",
-      "member": "Nvt.Core.Tests.Launcher.Transport.InheritedPipeApplicationReadySignalTests.DuplicateApplicationReadyClientHandle(AnonymousPipeServerStream)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "pragma:CA2000",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/InheritedPipeApplicationReadySignalTests.HandleContainment.cs"
-    },
-    {
-      "rule": "suppressionScopes",
-      "syntaxHash": "ad83d91ed22035d6ccb456505c8f6210e7f83182ca4724d40eceb1b42c951018",
-      "member": "Nvt.Core.Tests.Launcher.Transport.InheritedPipeApplicationReadySignalTests.DuplicateApplicationReadyClientHandle(AnonymousPipeServerStream)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "pragma:CA2000",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/InheritedPipeApplicationReadySignalTests.HandleContainment.cs"
     },
     {
       "rule": "suppressionScopes",
