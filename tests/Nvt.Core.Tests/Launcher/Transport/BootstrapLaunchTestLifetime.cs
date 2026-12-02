@@ -34,13 +34,20 @@ internal sealed class BootstrapLaunchTestLifetime(IManagedProcessTermination? ob
     {
         try
         {
-            await SignalWait.WaitAsync(Task.WhenAll(_launches.Select(BeginCleanupAsync)),
-                $"bootstrap cleanup before deleting workspace {Workspace.RootPath}");
-            if (_observationFailures.Count != 0)
+            Exception?[] cleanupFailures = await Task.WhenAll(_launches.Select(launch =>
+                Record.ExceptionAsync(async () => await SignalWait.WaitAsync(BeginCleanupAsync(launch),
+                    $"bootstrap cleanup before deleting workspace {Workspace.RootPath}",
+                    cancellationToken: TestContext.Current.CancellationToken)).AsTask()));
+            List<Exception> failures = [.. _observationFailures, .. cleanupFailures.OfType<Exception>()];
+            foreach (Process observer in _observers)
             {
-                throw new AggregateException($"Process observation failed; retained workspace: {Workspace.RootPath}", _observationFailures);
+                Exception? failure = await Record.ExceptionAsync(() => ConfirmExitAsync(observer));
+                if (failure is not null) { failures.Add(failure); }
             }
-            await Task.WhenAll(_observers.Select(ConfirmExitAsync));
+            if (failures.Count != 0)
+            {
+                throw new AggregateException($"Bootstrap cleanup failed; retained workspace: {Workspace.RootPath}", failures);
+            }
             await Workspace.DisposeAsync();
         }
         finally

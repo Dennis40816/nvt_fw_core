@@ -617,14 +617,24 @@ public sealed class ImmutableBootstrapProcessLaunchTests : IAsyncLifetime
         Process process = _lifetime.StartSilentProbe(Workspace.RootPath);
         using var pipe = new AnonymousPipeServerStream(PipeDirection.In, HandleInheritability.None);
         var termination = new BootstrapLaunchTestLifetime.ControlledTermination();
-        _ = _lifetime.CreateBootstrapLaunch(process, pipe, Workspace.RootPath, termination);
+        ImmutableBootstrapProcessLaunch launch = _lifetime.CreateBootstrapLaunch(process, pipe, Workspace.RootPath, termination);
         using Process observer = Process.GetProcessById(process.Id);
         _ = observer.SafeHandle;
         var original = new IOException("Injected early write failure.");
         Task<Exception?> outcome = Record.ExceptionAsync(async () =>
         {
             try { await (failBody ? Task.FromException(original) : Task.CompletedTask); }
-            finally { await DisposeAsync(); }
+            finally
+            {
+                try
+                {
+                    launch.Dispose();
+                    await SignalWait.WaitAsync(launch.CleanupCompletion, "product cleanup before workspace teardown",
+                        cancellationToken: TestContext.Current.CancellationToken);
+                    Assert.True(observer.HasExited);
+                }
+                finally { await DisposeAsync(); }
+            }
         }).AsTask();
         try
         {
@@ -650,34 +660,54 @@ public sealed class ImmutableBootstrapProcessLaunchTests : IAsyncLifetime
         RequireWindows();
         var unconfirmed = new BootstrapLaunchTestLifetime.UnconfirmedTermination();
         var lifetime = new BootstrapLaunchTestLifetime(unconfirmed);
-        Process process = lifetime.StartSilentProbe(lifetime.Workspace.RootPath);
-        using Process observer = Process.GetProcessById(process.Id);
-        _ = observer.SafeHandle;
-        using var pipe = new AnonymousPipeServerStream(PipeDirection.In, HandleInheritability.None);
-        ImmutableBootstrapProcessLaunch launch = lifetime.CreateBootstrapLaunch(process, pipe, lifetime.Workspace.RootPath, unconfirmed);
+        Process? process = null;
+        Process? observer = null;
+        ImmutableBootstrapProcessLaunch? launch = null;
+        Exception? expectedFailure = null;
         try
         {
+            process = lifetime.StartSilentProbe(lifetime.Workspace.RootPath);
+            observer = Process.GetProcessById(process.Id);
+            _ = observer.SafeHandle;
+            using var pipe = new AnonymousPipeServerStream(PipeDirection.In, HandleInheritability.None);
+            launch = lifetime.CreateBootstrapLaunch(process, pipe, lifetime.Workspace.RootPath, unconfirmed);
             launch.Dispose();
             await SignalWait.WaitAsync(launch.CleanupCompletion, "unconfirmed bootstrap cleanup",
                 cancellationToken: TestContext.Current.CancellationToken);
             Assert.False(observer.HasExited);
 
-            Exception? failure = await Record.ExceptionAsync(async () => await lifetime.DisposeAsync());
+            expectedFailure = await Record.ExceptionAsync(async () => await lifetime.DisposeAsync());
 
-            Assert.NotNull(failure);
-            Assert.Contains(lifetime.Workspace.RootPath, failure.Message, StringComparison.Ordinal);
+            Assert.NotNull(expectedFailure);
+            Assert.Contains(lifetime.Workspace.RootPath, expectedFailure.Message, StringComparison.Ordinal);
             Assert.False(observer.HasExited);
             Assert.True(Directory.Exists(lifetime.Workspace.RootPath));
         }
         finally
         {
-            Task<ManagedProcessTerminationResult> termination = Task.Run(() => ManagedProcessTermination.Instance.ConfirmExited(observer));
-            await SignalWait.WaitAsync(termination, "retained workspace test process exit",
-                cancellationToken: TestContext.Current.CancellationToken);
-            Assert.True((await termination).IsExitConfirmed);
-            launch.Dispose();
-            await SignalWait.WaitAsync(launch.CleanupCompletion, "retained workspace test lease release",
-                cancellationToken: TestContext.Current.CancellationToken);
+            try
+            {
+                Process? remaining = launch is null ? process : observer;
+                if (remaining is not null)
+                {
+                    Task<ManagedProcessTerminationResult> termination = Task.Run(
+                        () => ManagedProcessTermination.Instance.ConfirmExited(remaining), TestContext.Current.CancellationToken);
+                    await SignalWait.WaitAsync(termination, "retained workspace test process exit",
+                        cancellationToken: TestContext.Current.CancellationToken);
+                    Assert.True((await termination).IsExitConfirmed);
+                }
+            }
+            finally
+            {
+                Exception? failure = await Record.ExceptionAsync(async () => await lifetime.DisposeAsync());
+                observer?.Dispose();
+                Assert.Same(expectedFailure, failure);
+            }
+            if (launch is not null)
+            {
+                await SignalWait.WaitAsync(launch.CleanupCompletion, "retained workspace test lease release",
+                    cancellationToken: TestContext.Current.CancellationToken);
+            }
             await lifetime.Workspace.DisposeAsync();
         }
     }
