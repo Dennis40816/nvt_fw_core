@@ -1,7 +1,6 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
 using System.Diagnostics;
-using System.Globalization;
 using System.IO.Pipes;
 using System.Text;
 using Nvt.Core.Launcher.Coordination;
@@ -74,7 +73,7 @@ public sealed class ManagedProcessLifetimeLeaseTests
         int childId = 0;
         try
         {
-            childId = await ReadMarkerAsync(marker);
+            childId = await ProcessMarkerWaiter.WaitAsync(marker, TestContext.Current.CancellationToken);
             Assert.True(IsRunning(root.Id));
             Assert.True(IsRunning(childId));
             Assert.Equal(ManagedProcessLifetimeStatus.Active, ManagedProcessLifetimeLease.GetStatus(
@@ -100,7 +99,7 @@ public sealed class ManagedProcessLifetimeLeaseTests
         int childId = 0;
         try
         {
-            childId = await ReadMarkerAsync(marker);
+            childId = await ProcessMarkerWaiter.WaitAsync(marker, TestContext.Current.CancellationToken);
             using var deadline = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
             deadline.CancelAfter(TimeSpan.FromSeconds(5));
             await root.WaitForExitAsync(deadline.Token);
@@ -211,25 +210,6 @@ public sealed class ManagedProcessLifetimeLeaseTests
         return ProcessLaunchGate.StartContained(info,
             new[] { new ProcessInheritedHandle(TransportFixture.Names.LifetimeHandle, lifetime.InheritedHandleValue) },
             static () => true) ?? throw new InvalidOperationException("The contained tree probe did not start.");
-    }
-
-    private static async Task<int> ReadMarkerAsync(string marker)
-    {
-        long startTimestamp = TimeProvider.System.GetTimestamp();
-        while (TimeProvider.System.GetElapsedTime(startTimestamp) < TimeSpan.FromMilliseconds(5_000))
-        {
-            try
-            {
-                if (File.Exists(marker) && int.TryParse(await File.ReadAllTextAsync(marker,
-                    TestContext.Current.CancellationToken), NumberStyles.None, CultureInfo.InvariantCulture, out int id))
-                {
-                    return id;
-                }
-            }
-            catch (IOException) { }
-            await Task.Delay(10, TestContext.Current.CancellationToken);
-        }
-        throw new InvalidOperationException("Process marker was not readable before its deadline.");
     }
 
     private static bool IsRunning(int id)
