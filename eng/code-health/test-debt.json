@@ -1084,16 +1084,6 @@
       "path": "tests/Nvt.Core.Tests/Processes/ProcessLaunchGateTests.cs"
     },
     {
-      "symbol": "ReadAllLinesAsync",
-      "syntaxHash": "2c8fbf530ac4c34de73172e96968d1cc24795f113cae0c42f40edb5ae7946f5c",
-      "member": "Nvt.Core.Tests.Processes.ProcessLaunchGateTests.ContainedStartPreservesUnicodeArgumentsAndEnvironment()",
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "count": 1,
-      "rule": "sourceTextReadsInTests",
-      "path": "tests/Nvt.Core.Tests/Processes/ProcessLaunchGateTests.cs"
-    },
-    {
       "symbol": "ReadAllTextAsync",
       "syntaxHash": "0a1ef7fc60aeb0e9f51f58d7e06b9ae841f20f7620676d96d95b9ed423f1a5b1",
       "member": "Nvt.Core.Tests.Processes.ProcessLaunchGateTests.InvalidAllowlistHandleStartsNoChildAndDoesNotPoisonNextLaunch()",
@@ -1196,16 +1186,6 @@
     {
       "symbol": "Path.GetTempPath",
       "syntaxHash": "15972ffd0281f42a70b858ebd4b9b60671db7a9de50925492572bf0bb8b91a6f",
-      "member": "Nvt.Core.Tests.Files.TestWorkspace..ctor()",
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "count": 1,
-      "rule": "tempPathInTests",
-      "path": "tests/Nvt.Core.Tests/Files/TestWorkspace.cs"
-    },
-    {
-      "symbol": "Path.GetTempPath",
-      "syntaxHash": "15972ffd0281f42a70b858ebd4b9b60671db7a9de50925492572bf0bb8b91a6f",
       "member": "Nvt.Core.Tests.IO.AtomicOutputTests.fields:directory",
       "project": "Nvt.Core.Tests",
       "owner": "NVT CORE",
@@ -1222,16 +1202,6 @@
       "count": 1,
       "rule": "tempPathInTests",
       "path": "tests/Nvt.Core.Tests/IO/AtomicOutputWriteBytesTests.cs"
-    },
-    {
-      "symbol": "Path.GetTempPath",
-      "syntaxHash": "15972ffd0281f42a70b858ebd4b9b60671db7a9de50925492572bf0bb8b91a6f",
-      "member": "Nvt.Core.Tests.Launcher.Activation.ActivationFixture.fields:Root",
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "count": 1,
-      "rule": "tempPathInTests",
-      "path": "tests/Nvt.Core.Tests/Launcher/Activation/ActivationFixture.cs"
     },
     {
       "symbol": "Path.GetTempPath",
@@ -1376,26 +1346,6 @@
     {
       "symbol": "Path.GetTempPath",
       "syntaxHash": "15972ffd0281f42a70b858ebd4b9b60671db7a9de50925492572bf0bb8b91a6f",
-      "member": "Nvt.Core.Tests.Startup.TestWorkspace.Dispose()",
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "count": 1,
-      "rule": "tempPathInTests",
-      "path": "tests/Nvt.Core.Tests/Startup/TestWorkspace.cs"
-    },
-    {
-      "symbol": "Directory.CreateTempSubdirectory",
-      "syntaxHash": "01cdeec560187a84e54d709dac9b6bebc639ee73ad2860e4a770dad631e33e26",
-      "member": "Nvt.Core.Tests.Startup.TestWorkspace.fields:_rootPath",
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "count": 1,
-      "rule": "tempPathInTests",
-      "path": "tests/Nvt.Core.Tests/Startup/TestWorkspace.cs"
-    },
-    {
-      "symbol": "Path.GetTempPath",
-      "syntaxHash": "15972ffd0281f42a70b858ebd4b9b60671db7a9de50925492572bf0bb8b91a6f",
       "member": "Nvt.Core.TestSupport.Tests.TestWorkspaceTests.CreateUsesUniqueShortRoots()",
       "project": "Nvt.Core.TestSupport.Tests",
       "owner": "NVT CORE",
@@ -1492,16 +1442,6 @@
       "count": 2,
       "rule": "timeWaitsInTests",
       "path": "tests/Nvt.Core.TestProbe/ReadyModes.cs"
-    },
-    {
-      "symbol": "Thread.Sleep",
-      "syntaxHash": "cab0bcf7b5ab36b593ac1ae33b799526edefde602c62a1ff7f244e960f02d966",
-      "member": "Nvt.Core.Tests.Files.TestWorkspace.Dispose()",
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "count": 1,
-      "rule": "timeWaitsInTests",
-      "path": "tests/Nvt.Core.Tests/Files/TestWorkspace.cs"
     },
     {
       "symbol": "Task.Delay",
@@ -1792,16 +1732,6 @@
       "count": 1,
       "rule": "timeWaitsInTests",
       "path": "tests/Nvt.Core.Tests/RuntimeQuery/RuntimeQueryPerWindowTests.cs"
-    },
-    {
-      "symbol": "Thread.Sleep",
-      "syntaxHash": "cbc9c1c4ae1fae5b9c607480d642cfb6a87fee8b914977ef08fc610c7f338e70",
-      "member": "Nvt.Core.Tests.Startup.TestWorkspace.Dispose()",
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "count": 1,
-      "rule": "timeWaitsInTests",
-      "path": "tests/Nvt.Core.Tests/Startup/TestWorkspace.cs"
     },
     {
       "symbol": "Task.Delay",
