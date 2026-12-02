@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
+using Nvt.Core.Hosting;
 using Nvt.Core.Launcher.Contracts;
 using Nvt.Core.Launcher.Coordination;
 
@@ -37,18 +38,18 @@ public sealed class InheritedManagedProcessLifetime
     /// <summary>Reports whether any lifetime field advertises a managed parent context.</summary>
     public bool IsContextAdvertised()
     {
-        return Environment.GetEnvironmentVariable(_protocol.Names.LifetimeContext) is not null ||
-               Environment.GetEnvironmentVariable(_protocol.Names.LifetimeHandle) is not null ||
-               Environment.GetEnvironmentVariable(_protocol.Names.LifetimeJob) is not null ||
-               Environment.GetEnvironmentVariable(_protocol.Names.LifetimeStatePath) is not null ||
-               Environment.GetEnvironmentVariable(_protocol.Names.LifetimeKind) is not null;
+        return HostEnvironment.ReadProcessVariable(_protocol.Names.LifetimeContext) is not null ||
+               HostEnvironment.ReadProcessVariable(_protocol.Names.LifetimeHandle) is not null ||
+               HostEnvironment.ReadProcessVariable(_protocol.Names.LifetimeJob) is not null ||
+               HostEnvironment.ReadProcessVariable(_protocol.Names.LifetimeStatePath) is not null ||
+               HostEnvironment.ReadProcessVariable(_protocol.Names.LifetimeKind) is not null;
     }
 
     /// <summary>Reports whether the application READY channel advertises managed startup.</summary>
     public bool IsApplicationReadyContextAdvertised()
     {
-        return Environment.GetEnvironmentVariable(_protocol.Names.ApplicationReadyHandle) is not null ||
-               Environment.GetEnvironmentVariable(_protocol.Names.ExpectedApplicationVersion) is not null;
+        return HostEnvironment.ReadProcessVariable(_protocol.Names.ApplicationReadyHandle) is not null ||
+               HostEnvironment.ReadProcessVariable(_protocol.Names.ExpectedApplicationVersion) is not null;
     }
 
     /// <summary>Consumes all lifetime fields, clears handle inheritance, and validates the exact state path and role before joining the Job.</summary>

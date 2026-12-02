@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO.Pipes;
 using System.Text;
 using Microsoft.Win32.SafeHandles;
+using Nvt.Core.Hosting;
 using Nvt.Core.Launcher.Contracts;
 using Nvt.Core.Launcher.Coordination;
 using Nvt.Core.Processes;
@@ -22,8 +23,8 @@ public sealed class InheritedPipeApplicationReadySignal : IApplicationReadySigna
     public InheritedPipeApplicationReadySignal(LauncherProtocolNames protocolNames)
     {
         ArgumentNullException.ThrowIfNull(protocolNames);
-        string? handle = Environment.GetEnvironmentVariable(protocolNames.ApplicationReadyHandle);
-        string? expected = Environment.GetEnvironmentVariable(protocolNames.ExpectedApplicationVersion);
+        string? handle = HostEnvironment.ReadProcessVariable(protocolNames.ApplicationReadyHandle);
+        string? expected = HostEnvironment.ReadProcessVariable(protocolNames.ExpectedApplicationVersion);
         Environment.SetEnvironmentVariable(protocolNames.ApplicationReadyHandle, null);
         Environment.SetEnvironmentVariable(protocolNames.ExpectedApplicationVersion, null);
         if (handle is null && expected is null)

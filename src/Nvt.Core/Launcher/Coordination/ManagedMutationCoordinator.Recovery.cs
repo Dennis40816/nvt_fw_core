@@ -2,7 +2,6 @@
 
 using Nvt.Core.Launcher.Activation;
 using Nvt.Core.Launcher.Contracts;
-using Nvt.Core.Launcher.Persistence;
 
 namespace Nvt.Core.Launcher.Coordination;
 

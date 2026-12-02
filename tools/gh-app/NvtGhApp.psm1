@@ -1260,10 +1260,12 @@ function New-GhAppPullRequest {
     [CmdletBinding()]
     param([Parameter(Mandatory)][string]$Head, [Parameter(Mandatory)][string]$Title,
         [Parameter(Mandatory)][string]$BodyFile, [string]$Base = 'main', [switch]$Draft,
-        [Alias('Repo')][string]$Repository, [switch]$CloseOnWrongAuthor, [string]$LedgerPath, [string]$Worktree)
+        [Alias('Repo')][string]$Repository, [switch]$CloseOnWrongAuthor, [string]$LedgerPath, [string]$Worktree,
+        [switch]$RequestOwnerReview)
     $context = Get-GhAppContext $Repository
     Assert-GhAppBranch $Head
     Assert-GhAppBranch $Base
+    if ($Draft -and $RequestOwnerReview) { throw 'A draft is never registered for owner review. Use Set-GhAppPullRequestReady when it is ready.' }
     $created = Invoke-GhAppApi $context POST 'pulls' @{ head = $Head; base = $Base; title = $Title;
         body = (Read-GhAppBody $BodyFile); draft = [bool]$Draft } -AsApp
     $pr = Invoke-GhAppApi $context GET "pulls/$($created.number)"
@@ -1276,9 +1278,10 @@ function New-GhAppPullRequest {
         }
         throw "PR author does not match botLogin. Inspect $url"
     }
-    # A draft is not sent to the owner. A pull request that opens ready is registered at once.
+    # Opening a pull request does not register it. Only -RequestOwnerReview registers a ready pull request, at once.
+    # A draft is never registered.
     $request = $null
-    if (-not $Draft) {
+    if ($RequestOwnerReview) {
         $arguments = @{ Number = [int]$created.number; Repository = $Repository }
         if ($LedgerPath) { $arguments.LedgerPath = $LedgerPath }
         if ($Worktree) { $arguments.Worktree = $Worktree }
