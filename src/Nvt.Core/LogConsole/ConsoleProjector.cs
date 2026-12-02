@@ -104,20 +104,12 @@ public static class ConsoleProjector
         }
         return new ConsoleProjection
         {
-            Version = snapshot.Version,
-            Generation = snapshot.Generation,
-            LastSequence = snapshot.LastSequence,
-            CapturedAt = snapshot.CapturedAt,
-            TimeBase = timeBase,
-            Rows = leased.ToImmutableArray(),
-            LevelCounts = levels.ToImmutableDictionary(),
-            SourceCounts = sources.ToImmutableDictionary(StringComparer.Ordinal),
+            Version = snapshot.Version, Generation = snapshot.Generation, LastSequence = snapshot.LastSequence,
+            CapturedAt = snapshot.CapturedAt, TimeBase = timeBase, Rows = leased.ToImmutableArray(),
+            LevelCounts = levels.ToImmutableDictionary(), SourceCounts = sources.ToImmutableDictionary(StringComparer.Ordinal),
             Sources = catalog.ToImmutable(),
-            RetainedMembership = membership.ToImmutable(),
-            EventCount = snapshot.EventCount,
-            NewSincePauseCount = newEvents,
-            EvictedCount = snapshot.EvictedCount,
-            Deduplicate = filter.Deduplicate,
+            RetainedMembership = membership.ToImmutable(), EventCount = snapshot.EventCount,
+            NewSincePauseCount = newEvents, EvictedCount = snapshot.EvictedCount, Deduplicate = filter.Deduplicate,
             ResolvedAnchorId = anchor,
         };
     }
