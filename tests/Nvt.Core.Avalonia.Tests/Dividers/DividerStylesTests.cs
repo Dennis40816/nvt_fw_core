@@ -67,7 +67,6 @@ public sealed class DividerStylesTests(ITestOutputHelper output)
                             Assert.Equal(new Thickness(1), expander.BorderThickness);
                             Assert.Null(header.FocusAdorner);
                             Assert.Equal(new CornerRadius(square ? 6 : 999), header.CornerRadius);
-                            Assert.Equal(expanded, Part<Border>(expander, "ExpanderContent").IsVisible);
                             Border divider = Part<Border>(expander, "ExpanderContent");
                             Assert.Equal(expanded, divider.IsVisible);
                             Assert.Equal(direction == ExpandDirection.Up ? new Thickness(0, 0, 0, 1) : new Thickness(0, 1, 0, 0), divider.BorderThickness);
