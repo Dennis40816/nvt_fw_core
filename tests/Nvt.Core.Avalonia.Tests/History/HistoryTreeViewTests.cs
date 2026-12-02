@@ -53,11 +53,66 @@ public sealed class HistoryTreeViewTests
             Assert.False(rows[1].IsExpanded);
             Assert.True(Details(rows[0]).IsEffectivelyVisible);
             Assert.Equal("Details A", Details(rows[0]).Text);
+            rows[1].IsExpanded = true;
+            host.UpdateLayout();
+            Assert.True(rows[0].IsExpanded);
             host.MouseDown(point, MouseButton.Left);
             host.MouseUp(point, MouseButton.Left);
             host.UpdateLayout();
             Assert.False(rows[0].IsExpanded);
+            Assert.True(rows[1].IsExpanded);
             Assert.False(Details(rows[0]).IsEffectivelyVisible);
+        }
+        finally { host.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void KeyboardFocusRingStaysInsideTheHeader()
+    {
+        var tree = CreateTree();
+        Window host = Show(tree);
+        try
+        {
+            ToggleButton header = Header(Expanders(tree)[0]);
+            Assert.True(header.Focus(NavigationMethod.Tab));
+            host.UpdateLayout();
+
+            Border ring = Assert.Single(header.GetVisualDescendants().OfType<Border>(), control => control.Name == "ExpanderFocusRing");
+            Assert.True(ring.IsVisible);
+            Assert.Equal(new Rect(header.Bounds.Size).Deflate(ring.Margin), ring.Bounds);
+            Assert.True(ring.Margin.Left > 0 && ring.Margin.Top > 0 && ring.Margin.Right > 0 && ring.Margin.Bottom > 0);
+        }
+        finally { host.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void AJoiningLineLeavesAGapWhereItCrossesAnotherBranch()
+    {
+        var tree = new HistoryTreeView
+        {
+            Entries =
+            [
+                new("a", "inner", "A", "", null), new("b", "root", "B", "", null), new("c", "inner", "C", "", null),
+                new("inner", "root", "Inner", "", null), new("root", null, "Root", "", null),
+            ],
+        };
+        Window host = Show(tree);
+        try
+        {
+            HistoryLines[] lines = Lines(tree);
+            double lane = lines[0].LaneWidth;
+            double crossing = lane * 1.5;
+            double gap = lines[0].LineThickness * 1.5;
+            Rect[] painted = Paint(lines[3]).Select(drawing => drawing.Geometry!.Bounds).ToArray();
+            Rect[] flat = painted.Where(bounds => bounds.Height == 0).ToArray();
+            Rect joining = Assert.Single(painted, bounds => bounds.Width == 0 && bounds.X == lane * 2.5);
+
+            Assert.Equal([lane * 0.5, crossing + gap], flat.Select(bounds => bounds.Left));
+            Assert.Equal([crossing - gap, lane * 2.5], flat.Select(bounds => bounds.Right));
+            Assert.Equal(0, joining.Top);
+            Assert.Equal(flat[1].Top, joining.Bottom);
+            Assert.Contains(Paint(lines[2]).Select(drawing => drawing.Geometry!.Bounds),
+                bounds => bounds.Width == 0 && bounds.X == joining.X && bounds.Bottom == lines[2].Bounds.Height);
         }
         finally { host.Close(); }
     }
@@ -144,7 +199,8 @@ public sealed class HistoryTreeViewTests
         Window host = Show(tree);
         try
         {
-            tree.Entries = [new("replacement", "cut", "Replacement", "New meta", "New details")];
+            Expanders(tree)[0].IsExpanded = true;
+            tree.Entries = [new("a", "cut", "Replacement", "New meta", "New details")];
             host.UpdateLayout();
 
             Expander row = Assert.Single(Expanders(tree));

@@ -19,7 +19,7 @@ Empty or duplicate identifiers, self parents and newer parents throw `ArgumentEx
 Empty parent identifiers and null nodes are also rejected.
 
 Load Theme tokens and font roles as described in [Theme](Theme.md).
-Load these optional styles after Fluent:
+The view requires these two styles after Fluent. Without them the lines have no size:
 
 ```xml
 <StyleInclude Source="avares://Nvt.Core.Avalonia/Theme/ExpanderStyles.axaml" />
@@ -38,13 +38,14 @@ var tree = new HistoryTreeView
     CurrentLabel = labels.Current,
     DetailsTemplate = detailsTemplate,
 };
-var scroll = new ScrollViewer { Content = tree };
+var scroll = new ScrollViewer { Content = tree, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto };
 ```
 
 `HistoryTreeView` and `HistoryEntry` are in `Nvt.Core.Avalonia.History`.
 The details template receives the entry's `Details` object.
 Click a header, or press Enter or Space while it is focused, to toggle that row.
 Rows open independently. Connections span the full expanded row height.
+A line that joins a node leaves a gap where it crosses a branch that does not end there.
 The current entry has a filled node. Other nodes have hollow outlines.
 Each row's accessible name contains its title. The current row also includes `CurrentLabel`.
 There is no built-in UI language text. Supply a nonempty localized `CurrentLabel` when setting `CurrentId`.
@@ -58,7 +59,8 @@ Persist, filter and load records in the host.
 Use the Theme surface under the control. Lines and both node shapes use `NfcTextSecondaryBrush`.
 The existing palette contrast table checks those roles at 3:1 in both themes.
 Sizes use `Nvt.History.LaneWidth`, `Nvt.History.NodeSize` and `Nvt.History.LineThickness`.
-Header height and focus treatment come from the shared Expander theme.
+Header height comes from the shared Expander theme.
+The keyboard focus ring sits inside the header, because rows touch each other.
 
 ## State and limits
 
@@ -68,5 +70,8 @@ Replacing entries closes all rows. Changing the current id, label or template pr
 The entries and current id are the facts. Row layout and node appearance are derived.
 Each Expander owns its open state until the rows are replaced. No second expansion store is kept.
 
-Only one parent is supported. There are no merges, virtualization, search, selection, dragging,
-animations or branch colors. This module defines no product schema or storage format.
+Only one parent is supported. There are no merges, virtualization, search, selection, dragging
+or branch colors. The history lines do not animate; each row keeps the shared Expander transitions.
+Every open branch takes one lane of `Nvt.History.LaneWidth`, and the view does not limit lanes.
+A history with many branches needs horizontal scrolling in the host.
+This module defines no product schema or storage format.

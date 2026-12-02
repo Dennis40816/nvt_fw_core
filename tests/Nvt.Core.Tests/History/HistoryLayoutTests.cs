@@ -53,6 +53,33 @@ public sealed class HistoryLayoutTests
     }
 
     [Fact]
+    public void EachCutOffParentKeepsItsOwnLane()
+    {
+        var rows = HistoryLayout.Create([new("a", "first"), new("b", "second"), new("c")]);
+
+        Assert.Collection(rows,
+            row => AssertRow(row, 0, false, true, [], []),
+            row => AssertRow(row, 1, false, true, [0], []),
+            row => AssertRow(row, 2, false, false, [0, 1], []));
+    }
+
+    [Fact]
+    public void SeparateRootsReuseTheFreedLane()
+    {
+        var rows = HistoryLayout.Create([new("a", "first"), new("first"), new("b", "second"), new("second")]);
+
+        Assert.Collection(rows,
+            row => AssertRow(row, 0, false, true, [], []),
+            row => AssertRow(row, 0, true, false, [], []),
+            row => AssertRow(row, 0, false, true, [], []),
+            row => AssertRow(row, 0, true, false, [], []));
+    }
+
+    [Fact]
+    public void SingleRecordHasNoConnections() =>
+        AssertRow(Assert.Single(HistoryLayout.Create([new("a")])), 0, false, false, [], []);
+
+    [Fact]
     public void EmptyHistoryHasNoRows() => Assert.Empty(HistoryLayout.Create([]));
 
     [Theory]

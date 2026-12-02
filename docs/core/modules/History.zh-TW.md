@@ -19,7 +19,7 @@ PassingLanes 貫穿整列。JoiningLanes 從列頂的子分支連入節點。
 空白父識別碼與 null 節點也會被拒絕。
 
 依照 [Theme](Theme.zh-TW.md) 載入 Theme tokens 與字型角色。
-在 Fluent 之後載入選用樣式：
+控制項需要在 Fluent 之後載入下面兩份樣式。缺少時線段沒有尺寸：
 
 ```xml
 <StyleInclude Source="avares://Nvt.Core.Avalonia/Theme/ExpanderStyles.axaml" />
@@ -31,6 +31,7 @@ PassingLanes 貫穿整列。JoiningLanes 從列頂的子分支連入節點。
 Details 範本收到每筆紀錄的 `Details` 物件。
 點擊標頭，或在標頭取得焦點時按 Enter 或空白鍵，可展開及收合。
 各列互不影響。線段貫穿展開後的完整列高。
+匯入節點的橫線跨過不在該節點結束的分支時，會留一段缺口。
 目前生效的節點為實心，其他節點為空心外框。
 每列的無障礙名稱包含標題。目前節點另包含 `CurrentLabel`。
 Core 不內建介面文字。設定 `CurrentId` 時，請提供非空白的在地化 `CurrentLabel`。
@@ -44,7 +45,8 @@ Core 不內建介面文字。設定 `CurrentId` 時，請提供非空白的在�
 控制項使用 Theme surface。線與兩種節點都使用 `NfcTextSecondaryBrush`。
 既有色盤對比表會驗證明暗主題至少達到 3:1。
 尺寸使用 `Nvt.History.LaneWidth`、`Nvt.History.NodeSize` 與 `Nvt.History.LineThickness`。
-標頭高度與焦點環沿用共用 Expander 主題。
+標頭高度沿用共用 Expander 主題。
+各列彼此相接，所以鍵盤焦點環畫在標頭內側。
 
 ## 狀態與限制
 
@@ -54,5 +56,8 @@ Core 不內建介面文字。設定 `CurrentId` 時，請提供非空白的在�
 Entries 與目前識別碼是原始事實。列版面與節點外觀由它們推導。
 每個 Expander 持有自己的展開狀態，直到列被替換。不另存第二份展開狀態。
 
-每個節點只支援一個父節點。不提供合併、虛擬化、搜尋、選取、拖曳、動畫或分支配色。
+每個節點只支援一個父節點。不提供合併、虛擬化、搜尋、選取、拖曳或分支配色。
+歷史線沒有動畫；各列沿用共用 Expander 的轉場。
+每條尚未結束的分支占一個 `Nvt.History.LaneWidth` 寬的欄，控制項不限制欄數。
+分支很多的歷史需要由宿主提供水平捲動。
 此模組不定義產品資料結構或儲存格式。
