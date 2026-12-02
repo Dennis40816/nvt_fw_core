@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
+using Nvt.Core.TestSupport;
 using System.Collections.Concurrent;
 using System.IO.Pipes;
 using System.Text;
@@ -70,7 +71,7 @@ public sealed class RuntimeQueryIpcCancellationTests
                 entered.SetResult();
                 try
                 {
-                    await Task.Delay(Timeout.Infinite, token);
+                    await new SignalWait("IPC handler cancellation").WaitAsync(token);
                 }
                 finally
                 {
@@ -158,7 +159,7 @@ public sealed class RuntimeQueryIpcCancellationTests
             }, async (_, _, token) =>
             {
                 entered.SetResult();
-                await Task.Delay(Timeout.Infinite, token);
+                await new SignalWait("IPC handler cancellation").WaitAsync(token);
                 return RuntimeQueryResponseEnvelope.Success(null);
             });
         await using var client = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous);

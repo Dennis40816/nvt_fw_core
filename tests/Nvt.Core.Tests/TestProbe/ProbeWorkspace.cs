@@ -3,6 +3,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Text;
+using Nvt.Core.TestSupport;
 using Xunit;
 
 namespace Nvt.Core.Tests.TestProbe;
@@ -12,7 +13,8 @@ internal sealed class ProbeWorkspace : IAsyncDisposable
     internal static readonly TimeSpan Bound = TimeSpan.FromSeconds(5);
     private readonly List<Process> _processes = [];
     private readonly HashSet<string> _pidMarkers = new(StringComparer.Ordinal);
-    internal string Root { get; } = Directory.CreateTempSubdirectory("core-probe-").FullName;
+    private readonly Nvt.Core.TestSupport.TestWorkspace _workspace = Nvt.Core.TestSupport.TestWorkspace.Create();
+    internal string Root => _workspace.RootPath;
     internal string Executable { get; private set; } = Path.Combine(AppContext.BaseDirectory, "probe",
         OperatingSystem.IsWindows() ? "Nvt.Core.TestProbe.exe" : "Nvt.Core.TestProbe");
 
@@ -67,7 +69,7 @@ internal sealed class ProbeWorkspace : IAsyncDisposable
         }
         string copied = Path.Combine(target, Path.GetFileName(Executable));
         Executable = Path.Combine(target, OperatingSystem.IsWindows() ? "worker helper.exe" : "worker helper");
-        File.Move(copied, Executable);
+        TestFiles.Move(copied, Executable);
     }
 
     internal static async Task ExitAsync(Process process, int expected, int seconds = 5)
@@ -92,12 +94,12 @@ internal sealed class ProbeWorkspace : IAsyncDisposable
 
     internal static async Task<string> MarkerAsync(string path)
     {
-        long deadline = Environment.TickCount64 + 5_000;
-        while (Environment.TickCount64 < deadline)
+        long started = TimeProvider.System.GetTimestamp();
+        while (TimeProvider.System.GetElapsedTime(started) < TimeSpan.FromSeconds(5))
         {
             try
             {
-                string text = await File.ReadAllTextAsync(path, TestContext.Current.CancellationToken);
+                string text = await TestFiles.ReadAllTextAsync(path, TestContext.Current.CancellationToken);
                 if (text.Length != 0)
                 {
                     return text;
@@ -122,7 +124,7 @@ internal sealed class ProbeWorkspace : IAsyncDisposable
     }
 
     internal static async Task FileAsync(string path, string expected) =>
-        Assert.Equal(Encoding.UTF8.GetBytes(expected), await File.ReadAllBytesAsync(path, TestContext.Current.CancellationToken));
+        Assert.Equal(Encoding.UTF8.GetBytes(expected), await TestFiles.ReadAllBytesAsync(path, TestContext.Current.CancellationToken));
 
     internal static async Task KillAsync(Process process)
     {
@@ -179,24 +181,7 @@ internal sealed class ProbeWorkspace : IAsyncDisposable
         {
             process.Dispose();
         }
-        string resolved = Path.GetFullPath(Root);
-        string temp = Path.TrimEndingDirectorySeparator(Path.GetFullPath(Path.GetTempPath())) + Path.DirectorySeparatorChar;
-        if (!resolved.StartsWith(temp, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
-        {
-            throw new InvalidOperationException("The test folder must remain inside the temporary directory.");
-        }
-        for (int attempt = 0; ; attempt++)
-        {
-            try
-            {
-                Directory.Delete(resolved, recursive: true);
-                break;
-            }
-            catch (Exception error) when (attempt < 4 && error is IOException or UnauthorizedAccessException)
-            {
-                await Task.Delay(25, CancellationToken.None);
-            }
-        }
+        await _workspace.DisposeAsync();
         if (errors.Count != 0)
         {
             throw new AggregateException("Probe cleanup failed.", errors);

@@ -344,15 +344,15 @@ public sealed class SystemExternalProcessRunnerTests
         CancellationToken cancellationToken)
     {
         TestProcessIdentity parent = await parentReady.WaitAsync(ProcessProbe.FixtureBound, cancellationToken);
-        var clock = Stopwatch.StartNew();
+        long clock = TimeProvider.System.GetTimestamp();
         string? childText = null;
-        while (clock.Elapsed < ProcessProbe.FixtureBound)
+        while (TimeProvider.System.GetElapsedTime(clock) < ProcessProbe.FixtureBound)
         {
             if (File.Exists(marker))
             {
                 try
                 {
-                    childText = await File.ReadAllTextAsync(marker, cancellationToken);
+                    childText = await TestFiles.ReadAllTextAsync(marker, cancellationToken);
                     if (int.TryParse(childText, NumberStyles.None, CultureInfo.InvariantCulture, out int childId) && childId > 0)
                     {
                         return (parent, CaptureProcessIdentity(childId));
