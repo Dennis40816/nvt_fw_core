@@ -24,7 +24,7 @@ public sealed partial class InheritedPipeApplicationReadySignalTests
         }
         ManagedAppVersion version = ManagedAppVersion.Parse("1.2.3");
         using var pipe = new AnonymousPipeServerStream(PipeDirection.In, HandleInheritability.Inheritable);
-        string inheritedDuplicate = DuplicateApplicationReadyClientHandle(pipe);
+        string inheritedDuplicate = WindowsPipeHandles.DuplicateClient(pipe);
         string? priorHandle = HostEnvironment.GetVariable(
             TransportFixture.Names.ApplicationReadyHandle);
         string? priorVersion = HostEnvironment.GetVariable(
@@ -78,7 +78,7 @@ public sealed partial class InheritedPipeApplicationReadySignalTests
         using var pipe = new AnonymousPipeServerStream(
             PipeDirection.In,
             HandleInheritability.Inheritable);
-        string inheritedDuplicate = DuplicateApplicationReadyClientHandle(pipe);
+        string inheritedDuplicate = WindowsPipeHandles.DuplicateClient(pipe);
         string? priorHandle = HostEnvironment.GetVariable(
             TransportFixture.Names.ApplicationReadyHandle);
         string? priorVersion = HostEnvironment.GetVariable(
