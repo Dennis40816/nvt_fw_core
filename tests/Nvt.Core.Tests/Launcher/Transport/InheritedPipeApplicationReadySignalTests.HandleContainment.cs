@@ -27,18 +27,10 @@ public sealed partial class InheritedPipeApplicationReadySignalTests
             PipeDirection.In,
             HandleInheritability.Inheritable);
         string inheritedDuplicate = WindowsPipeHandles.DuplicateClient(pipe);
-        string? priorHandle = HostEnvironment.GetVariable(
-            TransportFixture.Names.ApplicationReadyHandle);
-        string? priorVersion = HostEnvironment.GetVariable(
-            TransportFixture.Names.ExpectedApplicationVersion);
-        try
+        using (var environment = new ProtocolEnvironmentScope(
+            (TransportFixture.Names.ApplicationReadyHandle, inheritedDuplicate),
+            (TransportFixture.Names.ExpectedApplicationVersion, expectedVersion)))
         {
-            Environment.SetEnvironmentVariable(
-                TransportFixture.Names.ApplicationReadyHandle,
-                inheritedDuplicate);
-            Environment.SetEnvironmentVariable(
-                TransportFixture.Names.ExpectedApplicationVersion,
-                expectedVersion);
 
             using var signal = new InheritedPipeApplicationReadySignal(TransportFixture.Names);
             ApplicationReadySignalOutcome outcome = await signal.ReportReadyAsync(
@@ -57,15 +49,6 @@ public sealed partial class InheritedPipeApplicationReadySignalTests
             Assert.Null(HostEnvironment.GetVariable(
                 TransportFixture.Names.ExpectedApplicationVersion));
         }
-        finally
-        {
-            Environment.SetEnvironmentVariable(
-                TransportFixture.Names.ApplicationReadyHandle,
-                priorHandle);
-            Environment.SetEnvironmentVariable(
-                TransportFixture.Names.ExpectedApplicationVersion,
-                priorVersion);
-        }
     }
 
     /// <summary>Desktop capture clears inheritance before any later child can start.</summary>
@@ -80,18 +63,10 @@ public sealed partial class InheritedPipeApplicationReadySignalTests
             PipeDirection.In,
             HandleInheritability.Inheritable);
         string handle = WindowsPipeHandles.DuplicateClient(pipe);
-        string? priorHandle = HostEnvironment.GetVariable(
-            TransportFixture.Names.ApplicationReadyHandle);
-        string? priorVersion = HostEnvironment.GetVariable(
-            TransportFixture.Names.ExpectedApplicationVersion);
-        try
+        using (var environment = new ProtocolEnvironmentScope(
+            (TransportFixture.Names.ApplicationReadyHandle, handle),
+            (TransportFixture.Names.ExpectedApplicationVersion, "1.2.3")))
         {
-            Environment.SetEnvironmentVariable(
-                TransportFixture.Names.ApplicationReadyHandle,
-                handle);
-            Environment.SetEnvironmentVariable(
-                TransportFixture.Names.ExpectedApplicationVersion,
-                "1.2.3");
 
             using var signal = new InheritedPipeApplicationReadySignal(TransportFixture.Names);
             uint flags = WindowsPipeHandles.Flags(handle);
@@ -106,15 +81,6 @@ public sealed partial class InheritedPipeApplicationReadySignalTests
             Assert.Equal(
                 "READY:1.2.3",
                 await reader.ReadLineAsync(TestContext.Current.CancellationToken));
-        }
-        finally
-        {
-            Environment.SetEnvironmentVariable(
-                TransportFixture.Names.ApplicationReadyHandle,
-                priorHandle);
-            Environment.SetEnvironmentVariable(
-                TransportFixture.Names.ExpectedApplicationVersion,
-                priorVersion);
         }
     }
 }

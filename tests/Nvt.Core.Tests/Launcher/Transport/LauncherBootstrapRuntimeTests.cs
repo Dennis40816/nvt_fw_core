@@ -42,7 +42,7 @@ public sealed class LauncherBootstrapRuntimeTests
     {
         using var workspace = TestWorkspace.Create();
         using var environment = EmptyContext();
-        Environment.SetEnvironmentVariable(TransportFixture.Names.BootstrapIdentity, SerializedIdentity());
+        environment.Set(TransportFixture.Names.BootstrapIdentity, SerializedIdentity());
         var trace = new TraceLog();
         var runtime = Runtime((root, state) =>
         {
@@ -67,8 +67,8 @@ public sealed class LauncherBootstrapRuntimeTests
         using var environment = EmptyContext();
         string key = field == 0 ? TransportFixture.Names.LifetimeContext : field == 1
             ? TransportFixture.Names.BootstrapStartContext : TransportFixture.Names.BootstrapAdmissionHandle;
-        Environment.SetEnvironmentVariable(key, "v1");
-        Environment.SetEnvironmentVariable(TransportFixture.Names.BootstrapIdentity, SerializedIdentity());
+        environment.Set(key, "v1");
+        environment.Set(TransportFixture.Names.BootstrapIdentity, SerializedIdentity());
         var runtime = Runtime(static (_, _) => throw new InvalidOperationException("Managed state must not be accessed."));
         Assert.Equal(22, await runtime.RunEntryAsync(string.Empty, workspace.GetPath("state.json"), TestContext.Current.CancellationToken));
         Assert.All(ContextKeys, static name => Assert.Null(HostEnvironment.GetVariable(name)));
@@ -88,12 +88,12 @@ public sealed class LauncherBootstrapRuntimeTests
         using var admission = new AnonymousPipeServerStream(PipeDirection.In, HandleInheritability.None);
         string startHandle = DuplicateStart(start);
         string admissionHandle = WindowsPipeHandles.DuplicateClient(admission);
-        Environment.SetEnvironmentVariable(TransportFixture.Names.LifetimeContext, "v1");
-        Environment.SetEnvironmentVariable(TransportFixture.Names.BootstrapStartContext, "v1");
-        Environment.SetEnvironmentVariable(TransportFixture.Names.BootstrapStartHandle, startHandle);
-        Environment.SetEnvironmentVariable(TransportFixture.Names.BootstrapAdmissionHandle, admissionHandle);
+        environment.Set(TransportFixture.Names.LifetimeContext, "v1");
+        environment.Set(TransportFixture.Names.BootstrapStartContext, "v1");
+        environment.Set(TransportFixture.Names.BootstrapStartHandle, startHandle);
+        environment.Set(TransportFixture.Names.BootstrapAdmissionHandle, admissionHandle);
         string? serialized = identity == "valid" ? SerializedIdentity() : identity;
-        Environment.SetEnvironmentVariable(TransportFixture.Names.BootstrapIdentity, serialized);
+        environment.Set(TransportFixture.Names.BootstrapIdentity, serialized);
         var trace = new TraceLog();
         var hooks = new LauncherBootstrapRuntimeHooks((state, kind, advertised) =>
         {
@@ -103,7 +103,7 @@ public sealed class LauncherBootstrapRuntimeTests
             Assert.Equal(serialized, HostEnvironment.GetVariable(TransportFixture.Names.BootstrapIdentity));
             Assert.Equal(startHandle, HostEnvironment.GetVariable(TransportFixture.Names.BootstrapStartHandle));
             trace.Add("lifetime");
-            Environment.SetEnvironmentVariable(TransportFixture.Names.LifetimeContext, null);
+            environment.Set(TransportFixture.Names.LifetimeContext, null);
             return InheritedManagedProcessLifetimeCapture.Create(new ActionDisposable(() => trace.Add("lease.dispose")),
                 new ActionDisposable(() => trace.Add("job.dispose")));
         });
@@ -138,9 +138,9 @@ public sealed class LauncherBootstrapRuntimeTests
         using var environment = EmptyContext();
         using var start = new AnonymousPipeServerStream(PipeDirection.Out, HandleInheritability.None);
         using var admission = new AnonymousPipeServerStream(PipeDirection.In, HandleInheritability.None);
-        Environment.SetEnvironmentVariable(TransportFixture.Names.BootstrapStartContext, "v1");
-        Environment.SetEnvironmentVariable(TransportFixture.Names.BootstrapStartHandle, WindowsPipeHandles.DuplicateClient(start));
-        Environment.SetEnvironmentVariable(TransportFixture.Names.BootstrapAdmissionHandle, WindowsPipeHandles.DuplicateClient(admission));
+        environment.Set(TransportFixture.Names.BootstrapStartContext, "v1");
+        environment.Set(TransportFixture.Names.BootstrapStartHandle, WindowsPipeHandles.DuplicateClient(start));
+        environment.Set(TransportFixture.Names.BootstrapAdmissionHandle, WindowsPipeHandles.DuplicateClient(admission));
         var hooks = new LauncherBootstrapRuntimeHooks(static (_, _, _) =>
             InheritedManagedProcessLifetimeCapture.Create(new ActionDisposable(static () => { }), new ActionDisposable(static () => { })));
         var runtime = Runtime(static (_, _) => throw new InvalidOperationException("Managed state must not be accessed."), hooks);
@@ -213,8 +213,8 @@ public sealed class LauncherBootstrapRuntimeTests
         using var environment = EmptyContext();
         using var pipe = new AnonymousPipeServerStream(PipeDirection.In, HandleInheritability.None);
         string handle = WindowsPipeHandles.DuplicateClient(pipe);
-        Environment.SetEnvironmentVariable(TransportFixture.Names.LauncherReadyHandle, handle);
-        Environment.SetEnvironmentVariable(TransportFixture.Names.ExpectedLauncherReady, expected);
+        environment.Set(TransportFixture.Names.LauncherReadyHandle, handle);
+        environment.Set(TransportFixture.Names.ExpectedLauncherReady, expected);
         var runtime = Runtime(static (_, _) => throw new InvalidOperationException("State must not be accessed."));
         using LauncherReadyInheritance context = runtime.CaptureNestedReadyContext();
         Assert.Equal(LauncherReadyInheritanceOutcome.InvalidInheritedContext, context.Outcome);
@@ -248,8 +248,8 @@ public sealed class LauncherBootstrapRuntimeTests
         });
         using var pipe = new AnonymousPipeServerStream(PipeDirection.In, HandleInheritability.None);
         string handle = WindowsPipeHandles.DuplicateClient(pipe);
-        Environment.SetEnvironmentVariable(TransportFixture.Names.LauncherReadyHandle, handle);
-        Environment.SetEnvironmentVariable(TransportFixture.Names.ExpectedLauncherReady, LauncherReadyProtocol.CreateExpectedPrefix(expected));
+        environment.Set(TransportFixture.Names.LauncherReadyHandle, handle);
+        environment.Set(TransportFixture.Names.ExpectedLauncherReady, LauncherReadyProtocol.CreateExpectedPrefix(expected));
         using LauncherReadyInheritance context = runtime.CaptureNestedReadyContext();
         pipe.DisposeLocalCopyOfClientHandle();
         Assert.Equal(LauncherReadyInheritanceOutcome.Inherited, context.Outcome);
@@ -296,8 +296,8 @@ public sealed class LauncherBootstrapRuntimeTests
             ? new(null, LauncherBootstrapStateLoadIssue.Invalid) : new(journal, LauncherBootstrapStateLoadIssue.None), trace)));
         using var pipe = new AnonymousPipeServerStream(PipeDirection.In, HandleInheritability.None);
         string handle = WindowsPipeHandles.DuplicateClient(pipe);
-        Environment.SetEnvironmentVariable(TransportFixture.Names.LauncherReadyHandle, handle);
-        Environment.SetEnvironmentVariable(TransportFixture.Names.ExpectedLauncherReady, LauncherReadyProtocol.CreateExpectedPrefix(TransportFixture.Launcher()));
+        environment.Set(TransportFixture.Names.LauncherReadyHandle, handle);
+        environment.Set(TransportFixture.Names.ExpectedLauncherReady, LauncherReadyProtocol.CreateExpectedPrefix(TransportFixture.Launcher()));
         using LauncherReadyInheritance context = runtime.CaptureNestedReadyContext();
         pipe.DisposeLocalCopyOfClientHandle();
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
