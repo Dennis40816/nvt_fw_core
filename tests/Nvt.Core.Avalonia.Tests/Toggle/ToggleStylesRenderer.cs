@@ -12,6 +12,7 @@ using Avalonia.Automation;
 using Avalonia.Controls.Shapes;
 using Avalonia.Media;
 using Avalonia.VisualTree;
+using Nvt.Core.Hosting;
 using Nvt.Core.Avalonia.Theme;
 using IconPath = Avalonia.Controls.Shapes.Path;
 using Xunit;
@@ -26,7 +27,7 @@ public sealed partial class ToggleStylesRenderer(ITestOutputHelper output)
     [AvaloniaFact]
     public void RenderShippedStylesOrCheckLayout()
     {
-        string? destination = Environment.GetEnvironmentVariable("NVT_TOGGLE_IMAGES_DIR");
+        string? destination = HostEnvironment.GetVariable("NVT_TOGGLE_IMAGES_DIR");
         if (!string.IsNullOrWhiteSpace(destination)) Directory.CreateDirectory(destination);
         foreach (bool dark in new[] { false, true })
         {

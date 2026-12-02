@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
 using System.IO.Pipes;
+using Nvt.Core.Hosting;
 using Nvt.Core.Launcher.Contracts;
 using Nvt.Core.Launcher.Coordination;
 using Nvt.Core.Launcher.Transport;
@@ -24,9 +25,9 @@ public sealed partial class InheritedPipeApplicationReadySignalTests
         ManagedAppVersion version = ManagedAppVersion.Parse("1.2.3");
         using var pipe = new AnonymousPipeServerStream(PipeDirection.In, HandleInheritability.Inheritable);
         string inheritedDuplicate = DuplicateApplicationReadyClientHandle(pipe);
-        string? priorHandle = Environment.GetEnvironmentVariable(
+        string? priorHandle = HostEnvironment.GetVariable(
             TransportFixture.Names.ApplicationReadyHandle);
-        string? priorVersion = Environment.GetEnvironmentVariable(
+        string? priorVersion = HostEnvironment.GetVariable(
             TransportFixture.Names.ExpectedApplicationVersion);
         try
         {
@@ -50,9 +51,9 @@ public sealed partial class InheritedPipeApplicationReadySignalTests
             Assert.Equal(ApplicationReadySignalOutcome.Reported, first);
             Assert.Equal("READY:1.2.3", message);
             Assert.Equal(ApplicationReadySignalOutcome.NotInherited, second);
-            Assert.Null(Environment.GetEnvironmentVariable(
+            Assert.Null(HostEnvironment.GetVariable(
                 TransportFixture.Names.ApplicationReadyHandle));
-            Assert.Null(Environment.GetEnvironmentVariable(
+            Assert.Null(HostEnvironment.GetVariable(
                 TransportFixture.Names.ExpectedApplicationVersion));
         }
         finally
@@ -78,9 +79,9 @@ public sealed partial class InheritedPipeApplicationReadySignalTests
             PipeDirection.In,
             HandleInheritability.Inheritable);
         string inheritedDuplicate = DuplicateApplicationReadyClientHandle(pipe);
-        string? priorHandle = Environment.GetEnvironmentVariable(
+        string? priorHandle = HostEnvironment.GetVariable(
             TransportFixture.Names.ApplicationReadyHandle);
-        string? priorVersion = Environment.GetEnvironmentVariable(
+        string? priorVersion = HostEnvironment.GetVariable(
             TransportFixture.Names.ExpectedApplicationVersion);
         try
         {
@@ -104,9 +105,9 @@ public sealed partial class InheritedPipeApplicationReadySignalTests
 
             Assert.Equal(ApplicationReadySignalOutcome.InvalidInheritedContext, result);
             Assert.Empty(discardedReady);
-            Assert.Null(Environment.GetEnvironmentVariable(
+            Assert.Null(HostEnvironment.GetVariable(
                 TransportFixture.Names.ApplicationReadyHandle));
-            Assert.Null(Environment.GetEnvironmentVariable(
+            Assert.Null(HostEnvironment.GetVariable(
                 TransportFixture.Names.ExpectedApplicationVersion));
         }
         finally
@@ -125,9 +126,9 @@ public sealed partial class InheritedPipeApplicationReadySignalTests
     public async Task ApplicationReadySignalRejectsInvalidInheritedHandle()
     {
         ManagedAppVersion version = ManagedAppVersion.Parse("1.2.3");
-        string? priorHandle = Environment.GetEnvironmentVariable(
+        string? priorHandle = HostEnvironment.GetVariable(
             TransportFixture.Names.ApplicationReadyHandle);
-        string? priorVersion = Environment.GetEnvironmentVariable(
+        string? priorVersion = HostEnvironment.GetVariable(
             TransportFixture.Names.ExpectedApplicationVersion);
         try
         {
@@ -145,9 +146,9 @@ public sealed partial class InheritedPipeApplicationReadySignalTests
 
             Assert.NotEqual(ApplicationReadySignalOutcome.Reported, result);
             Assert.NotEqual(ApplicationReadySignalOutcome.NotInherited, result);
-            Assert.Null(Environment.GetEnvironmentVariable(
+            Assert.Null(HostEnvironment.GetVariable(
                 TransportFixture.Names.ApplicationReadyHandle));
-            Assert.Null(Environment.GetEnvironmentVariable(
+            Assert.Null(HostEnvironment.GetVariable(
                 TransportFixture.Names.ExpectedApplicationVersion));
         }
         finally
@@ -165,9 +166,9 @@ public sealed partial class InheritedPipeApplicationReadySignalTests
     [Fact]
     public async Task ApplicationReadySignalDistinguishesUnmanagedAndPartialInheritance()
     {
-        string? priorHandle = Environment.GetEnvironmentVariable(
+        string? priorHandle = HostEnvironment.GetVariable(
             TransportFixture.Names.ApplicationReadyHandle);
-        string? priorVersion = Environment.GetEnvironmentVariable(
+        string? priorVersion = HostEnvironment.GetVariable(
             TransportFixture.Names.ExpectedApplicationVersion);
         try
         {

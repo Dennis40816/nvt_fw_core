@@ -11,6 +11,7 @@ using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
+using Nvt.Core.Hosting;
 using Nvt.Core.Avalonia.Theme;
 using Xunit;
 using static Nvt.Core.Avalonia.Tests.Choice.ChoiceTestHost;
@@ -24,7 +25,7 @@ public sealed partial class ChoiceStylesRenderer(ITestOutputHelper output)
     [AvaloniaFact]
     public void RenderAllStatesAndFluentComparisonOrCheckLayout()
     {
-        string? destination = Environment.GetEnvironmentVariable("NVT_CHOICE_IMAGES_DIR");
+        string? destination = HostEnvironment.GetVariable("NVT_CHOICE_IMAGES_DIR");
         if (!string.IsNullOrWhiteSpace(destination)) Directory.CreateDirectory(destination);
         Render(BuildSheet(false, false), "choice-light.png", false, false, true, 1320);
         Render(BuildSheet(true, false), "choice-dark.png", true, false, true, 1320);

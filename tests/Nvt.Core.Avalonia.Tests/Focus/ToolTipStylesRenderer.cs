@@ -9,6 +9,7 @@ using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
+using Nvt.Core.Hosting;
 using Nvt.Core.Avalonia.Focus;
 using Nvt.Core.Avalonia.Theme;
 using Xunit;
@@ -28,7 +29,7 @@ public sealed class ToolTipStylesRenderer
     [AvaloniaFact]
     public void RenderTooltipsOrCheckLayout()
     {
-        string? destination = Environment.GetEnvironmentVariable("NVT_TOOLTIP_IMAGES_DIR");
+        string? destination = HostEnvironment.GetVariable("NVT_TOOLTIP_IMAGES_DIR");
         if (!string.IsNullOrWhiteSpace(destination)) Directory.CreateDirectory(destination);
         ToolTipTextWrapping.Register();
         try

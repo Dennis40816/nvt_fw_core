@@ -1,5 +1,7 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
+using Nvt.Core.Hosting;
+
 namespace Nvt.Core.Tests.Launcher.Transport;
 
 /// <summary>Restores process environment after a test in the shared serial process collection.</summary>
@@ -10,7 +12,7 @@ internal sealed class ProtocolEnvironmentScope : IDisposable
     internal ProtocolEnvironmentScope(params (string Key, string? Value)[] values)
     {
         _originals = values.Select(static value =>
-            (value.Key, Environment.GetEnvironmentVariable(value.Key))).ToArray();
+            (value.Key, HostEnvironment.GetVariable(value.Key))).ToArray();
         foreach ((string key, string? value) in values)
         {
             Environment.SetEnvironmentVariable(key, value);

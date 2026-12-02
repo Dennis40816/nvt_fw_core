@@ -13,6 +13,7 @@ using Avalonia.Media.TextFormatting;
 using Avalonia.Platform;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
+using Nvt.Core.Hosting;
 using Nvt.Core.Avalonia.ReportList;
 using Xunit;
 
@@ -151,7 +152,7 @@ public sealed class ReportPagerCoreThemeGeometryTests(ITestOutputHelper output)
 
     private void CaptureTypographyFrame(PagerTemplateTestHost host, bool windowed, string stage)
     {
-        string? destination = Environment.GetEnvironmentVariable("NVT_PAGER_IMAGES_DIR");
+        string? destination = HostEnvironment.GetVariable("NVT_PAGER_IMAGES_DIR");
         if (string.IsNullOrWhiteSpace(destination)) return;
         Directory.CreateDirectory(destination);
         using var frame = host.Window.CaptureRenderedFrame();

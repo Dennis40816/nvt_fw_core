@@ -4665,16 +4665,6 @@
     },
     {
       "rule": "FORMAT:IDE0005",
-      "syntaxHash": "71d22828d7ce268fd985aa60909995d42fa657dede2d5cccaee807417d650c94",
-      "member": "<global>",
-      "count": 3,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE0005",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Theme/RedesignSheets.cs"
-    },
-    {
-      "rule": "FORMAT:IDE0005",
       "syntaxHash": "8553bcf87f631fcc058db1c1a673459f4e77676b337ea964c966c0b3c7e6b87f",
       "member": "<global>",
       "count": 3,
@@ -7665,16 +7655,6 @@
     },
     {
       "rule": "RS0030",
-      "syntaxHash": "d4da4ec81bc9c400251dc986ff2a511b5f741959b864bd4e1b5f33e919bcb226",
-      "member": "Nvt.Core.Avalonia.Tests.Choice.ChoiceStylesRenderer.RenderAllStatesAndFluentComparisonOrCheckLayout()",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.Environment.GetEnvironmentVariable(System.String)",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Choice/ChoiceStylesRenderer.cs"
-    },
-    {
-      "rule": "RS0030",
       "syntaxHash": "6a880aa8d6873503da499a21f2140c39ce4697924262d74543a53ca4365767af",
       "member": "Nvt.Core.Avalonia.Tests.Dividers.DividerSnapshotClock.fields:Access",
       "count": 1,
@@ -7682,46 +7662,6 @@
       "owner": "NVT CORE",
       "symbol": "F:System.Reflection.BindingFlags.NonPublic",
       "path": "tests/Nvt.Core.Avalonia.Tests/Dividers/DividerSnapshotClock.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "0cdc42a9cec63ff6bc465af8aeb3000d6f82a2f88c43319298005899f496a5ee",
-      "member": "Nvt.Core.Avalonia.Tests.Dividers.DividerStylesRenderer.RenderStateSheetsOrCheckLayout()",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.Environment.GetEnvironmentVariable(System.String)",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Dividers/DividerStylesRenderer.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "579a6d0367f15a4bc85095c9562e8146ddbe485791e6813501ab0788203771b3",
-      "member": "Nvt.Core.Avalonia.Tests.Focus.ToolTipStylesRenderer.RenderTooltipsOrCheckLayout()",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.Environment.GetEnvironmentVariable(System.String)",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Focus/ToolTipStylesRenderer.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "b426ee98cab033585bce7ab3b03277d96488edca88d9dd162500bb934496f31e",
-      "member": "Nvt.Core.Avalonia.Tests.Forms.FormSheets.Render(string,string,Func<Control>,ITestOutputHelper,bool,bool)",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.Environment.GetEnvironmentVariable(System.String)",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Forms/FormSheets.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "a55e0ab117f68d0b62344db498aa955bffe46d9a33df73f8b85bcbfa39300db7",
-      "member": "Nvt.Core.Avalonia.Tests.ListMenu.ListMenuStylesRenderer.RenderStateSheetsAndFluentComparison()",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.Environment.GetEnvironmentVariable(System.String)",
-      "path": "tests/Nvt.Core.Avalonia.Tests/ListMenu/ListMenuStylesRenderer.cs"
     },
     {
       "rule": "RS0030",
@@ -7752,16 +7692,6 @@
       "owner": "NVT CORE",
       "symbol": "F:System.Reflection.BindingFlags.NonPublic",
       "path": "tests/Nvt.Core.Avalonia.Tests/MessageCenter/PresentationTestValues.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "a3a68a1d6196a801880b6222403c817403f005cabe4398de305470ddb8b53133",
-      "member": "Nvt.Core.Avalonia.Tests.ReportList.ReportPagerCoreThemeGeometryTests.CaptureTypographyFrame(PagerTemplateTestHost,bool,string)",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.Environment.GetEnvironmentVariable(System.String)",
-      "path": "tests/Nvt.Core.Avalonia.Tests/ReportList/ReportPagerCoreThemeGeometryTests.cs"
     },
     {
       "rule": "RS0030",
@@ -7935,16 +7865,6 @@
     },
     {
       "rule": "RS0030",
-      "syntaxHash": "a9578b9ca6da06bb070db4777fe064f18d6d924445c14a3c081642d8755cb292",
-      "member": "Nvt.Core.Avalonia.Tests.Theme.RedesignSheets.Render(string,string,string,Func<Control>,Action<Control>,ITestOutputHelper,bool)",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.Environment.GetEnvironmentVariable(System.String)",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Theme/RedesignSheets.cs"
-    },
-    {
-      "rule": "RS0030",
       "syntaxHash": "1a5522b1be35f9e69bd4127ee264f42661fe9d532db0edc6a2c86080b812ce65",
       "member": "Nvt.Core.Avalonia.Tests.Theme.UiResourceResolverTests.ApplicationStepNeedsARegisteredDispatcher(string)",
       "count": 1,
@@ -7982,26 +7902,6 @@
       "owner": "NVT CORE",
       "symbol": "F:System.Reflection.BindingFlags.NonPublic",
       "path": "tests/Nvt.Core.Avalonia.Tests/Threading/UiThreadTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "e80b5e4739fb2a8d00b57e7cde008c9fd6a2ccd2fd0a50918ece2bbce81922ea",
-      "member": "Nvt.Core.Avalonia.Tests.Toggle.ToggleSoftRenderer.RenderSoftStylesOrCheckLayout()",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.Environment.GetEnvironmentVariable(System.String)",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Toggle/ToggleSoftRenderer.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "e80b5e4739fb2a8d00b57e7cde008c9fd6a2ccd2fd0a50918ece2bbce81922ea",
-      "member": "Nvt.Core.Avalonia.Tests.Toggle.ToggleStylesRenderer.RenderShippedStylesOrCheckLayout()",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.Environment.GetEnvironmentVariable(System.String)",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Toggle/ToggleStylesRenderer.cs"
     },
     {
       "rule": "RS0030",
@@ -8552,16 +8452,6 @@
       "owner": "NVT CORE",
       "symbol": "M:System.Threading.Tasks.Task.Delay(System.TimeSpan)",
       "path": "tests/Nvt.Core.TestProbe/ReadyModes.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "edf28b5f5bfdefc753bba90dffd268599badba40a7bd3676be9ddc73b51af2c6",
-      "member": "Nvt.Core.Tests.Files.BoundedFileReaderStorageBoundaryTests.ReadAndHashAsyncEnforcesCaptureStorageBoundary(int)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.Environment.GetEnvironmentVariable(System.String)",
-      "path": "tests/Nvt.Core.Tests/Files/BoundedFileReaderStorageBoundaryTests.cs"
     },
     {
       "rule": "RS0030",
@@ -9985,56 +9875,6 @@
     },
     {
       "rule": "RS0030",
-      "syntaxHash": "2cebafa6ef7c2ae80d59143640f58d2f0b5883f04e5c777010c57f8740881623",
-      "member": "Nvt.Core.Tests.Launcher.Transport.BootstrapStartupProtocolTests.AssertStartEnvironmentCleared()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.Environment.GetEnvironmentVariable(System.String)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/BootstrapStartupProtocolTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "2dddcba61a3e280016207ac07f9d3d5798b3536cb32ad55fd2221653b654b6b5",
-      "member": "Nvt.Core.Tests.Launcher.Transport.BootstrapStartupProtocolTests.AssertStartEnvironmentCleared()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.Environment.GetEnvironmentVariable(System.String)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/BootstrapStartupProtocolTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "c074035656d29fea5b9d0bff826b1a32c786229eee14a0ab4b2772cb47abbd14",
-      "member": "Nvt.Core.Tests.Launcher.Transport.BootstrapStartupProtocolTests.BootstrapAdmissionRejectsMalformedInheritance(string)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.Environment.GetEnvironmentVariable(System.String)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/BootstrapStartupProtocolTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "c074035656d29fea5b9d0bff826b1a32c786229eee14a0ab4b2772cb47abbd14",
-      "member": "Nvt.Core.Tests.Launcher.Transport.BootstrapStartupProtocolTests.BootstrapAdmissionUnsetEnvironmentValueIsAbsent()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.Environment.GetEnvironmentVariable(System.String)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/BootstrapStartupProtocolTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "c074035656d29fea5b9d0bff826b1a32c786229eee14a0ab4b2772cb47abbd14",
-      "member": "Nvt.Core.Tests.Launcher.Transport.BootstrapStartupProtocolTests.BootstrapAdmissionWritesExactBytesOnce()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.Environment.GetEnvironmentVariable(System.String)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/BootstrapStartupProtocolTests.cs"
-    },
-    {
-      "rule": "RS0030",
       "syntaxHash": "09e75e5929a5f435cd79ee3a66eb8261ffa6a7accda196f42845c417d8128912",
       "member": "Nvt.Core.Tests.Launcher.Transport.ImmutableBootstrapProcessLaunchTests.BootstrapAdmissionSlowCleanupReturnsTypedUncertaintyWithinTotalDeadline()",
       "count": 1,
@@ -10225,26 +10065,6 @@
     },
     {
       "rule": "RS0030",
-      "syntaxHash": "101bcafdb8421ca8ec013fc219dd89371947b2a2eea95003e40586817c10c173",
-      "member": "Nvt.Core.Tests.Launcher.Transport.InheritedManagedProcessLifetimeTests.AssertConsumed()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.Environment.GetEnvironmentVariable(System.String)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/InheritedManagedProcessLifetimeTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "970189a63fa058f87908d843baa13df7350935daf58d0d8df49bd62cf2d4089c",
-      "member": "Nvt.Core.Tests.Launcher.Transport.InheritedManagedProcessLifetimeTests.EitherReadyFieldAdvertisesManagedApplicationStartup(int)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.Environment.GetEnvironmentVariable(System.String)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/InheritedManagedProcessLifetimeTests.cs"
-    },
-    {
-      "rule": "RS0030",
       "syntaxHash": "dd788e26f2c0aa928154779a24610bf07419516fe829a6b0a4ed2be47b596f68",
       "member": "Nvt.Core.Tests.Launcher.Transport.InheritedManagedProcessLifetimeTests.EitherReadyFieldAdvertisesManagedApplicationStartup(int)",
       "count": 1,
@@ -10282,46 +10102,6 @@
       "owner": "NVT CORE",
       "symbol": "M:System.Environment.SetEnvironmentVariable(System.String,System.String)",
       "path": "tests/Nvt.Core.Tests/Launcher/Transport/InheritedManagedProcessLifetimeTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "2eac11a8216ad2684beb6dd7af24cc7425433f6214f0a03d52439390a491f590",
-      "member": "Nvt.Core.Tests.Launcher.Transport.InheritedPipeApplicationReadySignalTests.ApplicationReadyCaptureClosesHandleWhenExpectedVersionIsInvalid(string?)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.Environment.GetEnvironmentVariable(System.String)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/InheritedPipeApplicationReadySignalTests.HandleContainment.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "a441745a7fc1dd25d5efb2513d2ceabb87a1d233dbf0561de0474d06dd032f9b",
-      "member": "Nvt.Core.Tests.Launcher.Transport.InheritedPipeApplicationReadySignalTests.ApplicationReadyCaptureClosesHandleWhenExpectedVersionIsInvalid(string?)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.Environment.GetEnvironmentVariable(System.String)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/InheritedPipeApplicationReadySignalTests.HandleContainment.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "aaee4606a559bd75020f42ec6636bfed0008cf6ba57fa4df1b6a595c9c7f0171",
-      "member": "Nvt.Core.Tests.Launcher.Transport.InheritedPipeApplicationReadySignalTests.ApplicationReadyCaptureClosesHandleWhenExpectedVersionIsInvalid(string?)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.Environment.GetEnvironmentVariable(System.String)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/InheritedPipeApplicationReadySignalTests.HandleContainment.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "d371e37677c0f22432b70a6134e350e30f3e07d96699b6f61518393e887d5faa",
-      "member": "Nvt.Core.Tests.Launcher.Transport.InheritedPipeApplicationReadySignalTests.ApplicationReadyCaptureClosesHandleWhenExpectedVersionIsInvalid(string?)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.Environment.GetEnvironmentVariable(System.String)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/InheritedPipeApplicationReadySignalTests.HandleContainment.cs"
     },
     {
       "rule": "RS0030",
@@ -10365,26 +10145,6 @@
     },
     {
       "rule": "RS0030",
-      "syntaxHash": "a441745a7fc1dd25d5efb2513d2ceabb87a1d233dbf0561de0474d06dd032f9b",
-      "member": "Nvt.Core.Tests.Launcher.Transport.InheritedPipeApplicationReadySignalTests.ApplicationReadyHandleIsNonInheritableImmediatelyAfterCapture()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.Environment.GetEnvironmentVariable(System.String)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/InheritedPipeApplicationReadySignalTests.HandleContainment.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "aaee4606a559bd75020f42ec6636bfed0008cf6ba57fa4df1b6a595c9c7f0171",
-      "member": "Nvt.Core.Tests.Launcher.Transport.InheritedPipeApplicationReadySignalTests.ApplicationReadyHandleIsNonInheritableImmediatelyAfterCapture()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.Environment.GetEnvironmentVariable(System.String)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/InheritedPipeApplicationReadySignalTests.HandleContainment.cs"
-    },
-    {
-      "rule": "RS0030",
       "syntaxHash": "06b8034f08deec32612313293cf91ea0d098aed7fc557f95e87b32930a605fd1",
       "member": "Nvt.Core.Tests.Launcher.Transport.InheritedPipeApplicationReadySignalTests.ApplicationReadyHandleIsNonInheritableImmediatelyAfterCapture()",
       "count": 1,
@@ -10422,26 +10182,6 @@
       "owner": "NVT CORE",
       "symbol": "M:System.Environment.SetEnvironmentVariable(System.String,System.String)",
       "path": "tests/Nvt.Core.Tests/Launcher/Transport/InheritedPipeApplicationReadySignalTests.HandleContainment.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "a441745a7fc1dd25d5efb2513d2ceabb87a1d233dbf0561de0474d06dd032f9b",
-      "member": "Nvt.Core.Tests.Launcher.Transport.InheritedPipeApplicationReadySignalTests.ApplicationReadySignalDistinguishesUnmanagedAndPartialInheritance()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.Environment.GetEnvironmentVariable(System.String)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/InheritedPipeApplicationReadySignalTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "aaee4606a559bd75020f42ec6636bfed0008cf6ba57fa4df1b6a595c9c7f0171",
-      "member": "Nvt.Core.Tests.Launcher.Transport.InheritedPipeApplicationReadySignalTests.ApplicationReadySignalDistinguishesUnmanagedAndPartialInheritance()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.Environment.GetEnvironmentVariable(System.String)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/InheritedPipeApplicationReadySignalTests.cs"
     },
     {
       "rule": "RS0030",
@@ -10495,46 +10235,6 @@
     },
     {
       "rule": "RS0030",
-      "syntaxHash": "2eac11a8216ad2684beb6dd7af24cc7425433f6214f0a03d52439390a491f590",
-      "member": "Nvt.Core.Tests.Launcher.Transport.InheritedPipeApplicationReadySignalTests.ApplicationReadySignalIsVersionBoundAndOneUse()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.Environment.GetEnvironmentVariable(System.String)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/InheritedPipeApplicationReadySignalTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "a441745a7fc1dd25d5efb2513d2ceabb87a1d233dbf0561de0474d06dd032f9b",
-      "member": "Nvt.Core.Tests.Launcher.Transport.InheritedPipeApplicationReadySignalTests.ApplicationReadySignalIsVersionBoundAndOneUse()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.Environment.GetEnvironmentVariable(System.String)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/InheritedPipeApplicationReadySignalTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "aaee4606a559bd75020f42ec6636bfed0008cf6ba57fa4df1b6a595c9c7f0171",
-      "member": "Nvt.Core.Tests.Launcher.Transport.InheritedPipeApplicationReadySignalTests.ApplicationReadySignalIsVersionBoundAndOneUse()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.Environment.GetEnvironmentVariable(System.String)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/InheritedPipeApplicationReadySignalTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "d371e37677c0f22432b70a6134e350e30f3e07d96699b6f61518393e887d5faa",
-      "member": "Nvt.Core.Tests.Launcher.Transport.InheritedPipeApplicationReadySignalTests.ApplicationReadySignalIsVersionBoundAndOneUse()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.Environment.GetEnvironmentVariable(System.String)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/InheritedPipeApplicationReadySignalTests.cs"
-    },
-    {
-      "rule": "RS0030",
       "syntaxHash": "466f17216c0659db64afa57de2ae2e0e508c23d0bc0192767275e3c18098d863",
       "member": "Nvt.Core.Tests.Launcher.Transport.InheritedPipeApplicationReadySignalTests.ApplicationReadySignalIsVersionBoundAndOneUse()",
       "count": 1,
@@ -10571,46 +10271,6 @@
       "project": "Nvt.Core.Tests",
       "owner": "NVT CORE",
       "symbol": "M:System.Environment.SetEnvironmentVariable(System.String,System.String)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/InheritedPipeApplicationReadySignalTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "2eac11a8216ad2684beb6dd7af24cc7425433f6214f0a03d52439390a491f590",
-      "member": "Nvt.Core.Tests.Launcher.Transport.InheritedPipeApplicationReadySignalTests.ApplicationReadySignalRejectsInvalidInheritedHandle()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.Environment.GetEnvironmentVariable(System.String)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/InheritedPipeApplicationReadySignalTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "a441745a7fc1dd25d5efb2513d2ceabb87a1d233dbf0561de0474d06dd032f9b",
-      "member": "Nvt.Core.Tests.Launcher.Transport.InheritedPipeApplicationReadySignalTests.ApplicationReadySignalRejectsInvalidInheritedHandle()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.Environment.GetEnvironmentVariable(System.String)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/InheritedPipeApplicationReadySignalTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "aaee4606a559bd75020f42ec6636bfed0008cf6ba57fa4df1b6a595c9c7f0171",
-      "member": "Nvt.Core.Tests.Launcher.Transport.InheritedPipeApplicationReadySignalTests.ApplicationReadySignalRejectsInvalidInheritedHandle()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.Environment.GetEnvironmentVariable(System.String)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/InheritedPipeApplicationReadySignalTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "d371e37677c0f22432b70a6134e350e30f3e07d96699b6f61518393e887d5faa",
-      "member": "Nvt.Core.Tests.Launcher.Transport.InheritedPipeApplicationReadySignalTests.ApplicationReadySignalRejectsInvalidInheritedHandle()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.Environment.GetEnvironmentVariable(System.String)",
       "path": "tests/Nvt.Core.Tests/Launcher/Transport/InheritedPipeApplicationReadySignalTests.cs"
     },
     {
@@ -10655,46 +10315,6 @@
     },
     {
       "rule": "RS0030",
-      "syntaxHash": "2eac11a8216ad2684beb6dd7af24cc7425433f6214f0a03d52439390a491f590",
-      "member": "Nvt.Core.Tests.Launcher.Transport.InheritedPipeApplicationReadySignalTests.ApplicationReadySignalRejectsWrongExpectedVersion()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.Environment.GetEnvironmentVariable(System.String)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/InheritedPipeApplicationReadySignalTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "a441745a7fc1dd25d5efb2513d2ceabb87a1d233dbf0561de0474d06dd032f9b",
-      "member": "Nvt.Core.Tests.Launcher.Transport.InheritedPipeApplicationReadySignalTests.ApplicationReadySignalRejectsWrongExpectedVersion()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.Environment.GetEnvironmentVariable(System.String)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/InheritedPipeApplicationReadySignalTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "aaee4606a559bd75020f42ec6636bfed0008cf6ba57fa4df1b6a595c9c7f0171",
-      "member": "Nvt.Core.Tests.Launcher.Transport.InheritedPipeApplicationReadySignalTests.ApplicationReadySignalRejectsWrongExpectedVersion()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.Environment.GetEnvironmentVariable(System.String)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/InheritedPipeApplicationReadySignalTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "d371e37677c0f22432b70a6134e350e30f3e07d96699b6f61518393e887d5faa",
-      "member": "Nvt.Core.Tests.Launcher.Transport.InheritedPipeApplicationReadySignalTests.ApplicationReadySignalRejectsWrongExpectedVersion()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.Environment.GetEnvironmentVariable(System.String)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/InheritedPipeApplicationReadySignalTests.cs"
-    },
-    {
-      "rule": "RS0030",
       "syntaxHash": "466f17216c0659db64afa57de2ae2e0e508c23d0bc0192767275e3c18098d863",
       "member": "Nvt.Core.Tests.Launcher.Transport.InheritedPipeApplicationReadySignalTests.ApplicationReadySignalRejectsWrongExpectedVersion()",
       "count": 1,
@@ -10732,36 +10352,6 @@
       "owner": "NVT CORE",
       "symbol": "M:System.Environment.SetEnvironmentVariable(System.String,System.String)",
       "path": "tests/Nvt.Core.Tests/Launcher/Transport/InheritedPipeApplicationReadySignalTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "573f58cb18dc43df79055fb098d36012ca17e88ed1cc9a21c33cdd4c841c79c5",
-      "member": "Nvt.Core.Tests.Launcher.Transport.LauncherBootstrapRuntimeTests.IdentityIsClearedAfterLifetimeCaptureAndBeforeAuthorizedComposition(string?)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.Environment.GetEnvironmentVariable(System.String)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/LauncherBootstrapRuntimeTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "61827d1b80dfdee67bb5d5551e65311dc8c9c12f1446ca698d8f254430e3d206",
-      "member": "Nvt.Core.Tests.Launcher.Transport.LauncherBootstrapRuntimeTests.IdentityIsClearedAfterLifetimeCaptureAndBeforeAuthorizedComposition(string?)",
-      "count": 2,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.Environment.GetEnvironmentVariable(System.String)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/LauncherBootstrapRuntimeTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "e03c29957804a16b2b62cb19869f3a7ab63c408e4e47a8ac630c4754b3f615b2",
-      "member": "Nvt.Core.Tests.Launcher.Transport.LauncherBootstrapRuntimeTests.IdentityIsClearedAfterLifetimeCaptureAndBeforeAuthorizedComposition(string?)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.Environment.GetEnvironmentVariable(System.String)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/LauncherBootstrapRuntimeTests.cs"
     },
     {
       "rule": "RS0030",
@@ -10845,42 +10435,12 @@
     },
     {
       "rule": "RS0030",
-      "syntaxHash": "61827d1b80dfdee67bb5d5551e65311dc8c9c12f1446ca698d8f254430e3d206",
-      "member": "Nvt.Core.Tests.Launcher.Transport.LauncherBootstrapRuntimeTests.LegacyBootstrapClearsAmbientIdentityBeforeManagedStateAccess()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.Environment.GetEnvironmentVariable(System.String)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/LauncherBootstrapRuntimeTests.cs"
-    },
-    {
-      "rule": "RS0030",
       "syntaxHash": "19aecebde3b711fde16e912b65343d5657d30bed25bd85ddea73a953966e9ae3",
       "member": "Nvt.Core.Tests.Launcher.Transport.LauncherBootstrapRuntimeTests.LegacyBootstrapClearsAmbientIdentityBeforeManagedStateAccess()",
       "count": 1,
       "project": "Nvt.Core.Tests",
       "owner": "NVT CORE",
       "symbol": "M:System.Environment.SetEnvironmentVariable(System.String,System.String)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/LauncherBootstrapRuntimeTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "4196199c3b4c8d02335aaa5e083d7a58ee440419f13a41b2cb1c3039b6a2bbb1",
-      "member": "Nvt.Core.Tests.Launcher.Transport.LauncherBootstrapRuntimeTests.MalformedNestedReadyContextClosesHandle(string?)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.Environment.GetEnvironmentVariable(System.String)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/LauncherBootstrapRuntimeTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "a75c1fb41742fe7380b7c0075181dfe4b11670feb1db4613c64a7e4a64d8e9d2",
-      "member": "Nvt.Core.Tests.Launcher.Transport.LauncherBootstrapRuntimeTests.MalformedNestedReadyContextClosesHandle(string?)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.Environment.GetEnvironmentVariable(System.String)",
       "path": "tests/Nvt.Core.Tests/Launcher/Transport/LauncherBootstrapRuntimeTests.cs"
     },
     {
@@ -10905,16 +10465,6 @@
     },
     {
       "rule": "RS0030",
-      "syntaxHash": "9cdaacdb7ad5de77bd0244389ed2bdc8549125ef7823464e6af3bfd70cf46e3d",
-      "member": "Nvt.Core.Tests.Launcher.Transport.LauncherBootstrapRuntimeTests.PartialStartupReturnsInvalidContextWithoutManagedStateAccess(int)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.Environment.GetEnvironmentVariable(System.String)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/LauncherBootstrapRuntimeTests.cs"
-    },
-    {
-      "rule": "RS0030",
       "syntaxHash": "0127106f26e4a8ece6d59e89199bbcb862ccdc11aa6aa09057bf196632e4b828",
       "member": "Nvt.Core.Tests.Launcher.Transport.LauncherBootstrapRuntimeTests.PartialStartupReturnsInvalidContextWithoutManagedStateAccess(int)",
       "count": 1,
@@ -10931,26 +10481,6 @@
       "project": "Nvt.Core.Tests",
       "owner": "NVT CORE",
       "symbol": "M:System.Environment.SetEnvironmentVariable(System.String,System.String)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/LauncherBootstrapRuntimeTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "4196199c3b4c8d02335aaa5e083d7a58ee440419f13a41b2cb1c3039b6a2bbb1",
-      "member": "Nvt.Core.Tests.Launcher.Transport.LauncherBootstrapRuntimeTests.SnapshotQualifiedNestedReadyHasExactBytesAndOneUse(string)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.Environment.GetEnvironmentVariable(System.String)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/LauncherBootstrapRuntimeTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "a75c1fb41742fe7380b7c0075181dfe4b11670feb1db4613c64a7e4a64d8e9d2",
-      "member": "Nvt.Core.Tests.Launcher.Transport.LauncherBootstrapRuntimeTests.SnapshotQualifiedNestedReadyHasExactBytesAndOneUse(string)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.Environment.GetEnvironmentVariable(System.String)",
       "path": "tests/Nvt.Core.Tests/Launcher/Transport/LauncherBootstrapRuntimeTests.cs"
     },
     {
@@ -11282,16 +10812,6 @@
       "owner": "NVT CORE",
       "symbol": "M:System.Threading.Tasks.Task.Delay(System.TimeSpan,System.Threading.CancellationToken)",
       "path": "tests/Nvt.Core.Tests/Launcher/Transport/ManagedStartDeadlineTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "8825511ff910f401d9b5bf93e6d015050741d47bb19fbe73b0e894f6aaf83f2a",
-      "member": "Nvt.Core.Tests.Launcher.Transport.ProtocolEnvironmentScope..ctor(params (string Key, string? Value)[])",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.Environment.GetEnvironmentVariable(System.String)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/ProtocolEnvironmentScope.cs"
     },
     {
       "rule": "RS0030",
@@ -11912,16 +11432,6 @@
       "owner": "NVT CORE",
       "symbol": "F:System.Reflection.BindingFlags.NonPublic",
       "path": "tests/Nvt.Core.Tests/LogConsole/ConsoleLinkTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "b8fa5354c56922c12279e46e09ad3b0e3c8e828f3f3fcf509b52e4318ac07cb7",
-      "member": "Nvt.Core.Tests.LogConsole.ConsolePerformanceTests.Enabled",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.Environment.GetEnvironmentVariable(System.String)",
-      "path": "tests/Nvt.Core.Tests/LogConsole/ConsolePerformanceTests.cs"
     },
     {
       "rule": "RS0030",
