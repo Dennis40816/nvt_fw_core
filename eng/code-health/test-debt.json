@@ -854,26 +854,6 @@
       "path": "tests/Nvt.Core.Tests/Launcher/Transport/AnonymousPipeManagedLauncherProcessTests.cs"
     },
     {
-      "symbol": "ReadAllTextAsync",
-      "syntaxHash": "a442f0407a668342653e30faaf72bd78596654d619bbf0430080c8138ee0c9de",
-      "member": "Nvt.Core.Tests.Launcher.Transport.AnonymousPipeManagedLauncherProcessTests.ReadProcessMarkerAsync(string)",
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "count": 1,
-      "rule": "sourceTextReadsInTests",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/AnonymousPipeManagedLauncherProcessTests.cs"
-    },
-    {
-      "symbol": "ReadAllTextAsync",
-      "syntaxHash": "a442f0407a668342653e30faaf72bd78596654d619bbf0430080c8138ee0c9de",
-      "member": "Nvt.Core.Tests.Launcher.Transport.ImmutableBootstrapProcessLaunchTests.WaitForProcessMarkerAsync(string)",
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "count": 1,
-      "rule": "sourceTextReadsInTests",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/ImmutableBootstrapProcessLaunchTests.cs"
-    },
-    {
       "symbol": "ReadAllLinesAsync",
       "syntaxHash": "0b332968ccc152e4458edc4a3265c62205852809c2123803f9941a5f58cb1eae",
       "member": "Nvt.Core.Tests.Launcher.Transport.LinkedBootstrapTests.AssertRuntimeAsync(string?,bool)",
@@ -997,16 +977,6 @@
       "symbol": "ReadAllTextAsync",
       "syntaxHash": "a442f0407a668342653e30faaf72bd78596654d619bbf0430080c8138ee0c9de",
       "member": "Nvt.Core.Tests.Launcher.Transport.ManagedProcessLifetimeLeaseTests.LifetimeLaunchDeniesAmbientInheritablePipe()",
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "count": 1,
-      "rule": "sourceTextReadsInTests",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/ManagedProcessLifetimeLeaseTests.cs"
-    },
-    {
-      "symbol": "ReadAllTextAsync",
-      "syntaxHash": "a442f0407a668342653e30faaf72bd78596654d619bbf0430080c8138ee0c9de",
-      "member": "Nvt.Core.Tests.Launcher.Transport.ManagedProcessLifetimeLeaseTests.ReadMarkerAsync(string)",
       "project": "Nvt.Core.Tests",
       "owner": "NVT CORE",
       "count": 1,
@@ -1544,16 +1514,6 @@
       "path": "tests/Nvt.Core.Tests/Launcher/Transport/AnonymousPipeManagedLauncherProcessTests.cs"
     },
     {
-      "symbol": "Task.Delay",
-      "syntaxHash": "7ad4f9997883da8a34012a3a82ce4b60e5768f5fffa8203a26921027becb6fcb",
-      "member": "Nvt.Core.Tests.Launcher.Transport.AnonymousPipeManagedLauncherProcessTests.ReadProcessMarkerAsync(string)",
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "count": 1,
-      "rule": "timeWaitsInTests",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/AnonymousPipeManagedLauncherProcessTests.cs"
-    },
-    {
       "symbol": "Thread.Sleep",
       "syntaxHash": "ae9c52fcf1f087bd5373026c4c1329bd383c508f367707db6a5efa4c31020716",
       "member": "Nvt.Core.Tests.Launcher.Transport.ImmutableBootstrapProcessLaunchTests.SlowThenRealTermination.ConfirmExited(Process)",
@@ -1585,16 +1545,6 @@
     },
     {
       "symbol": "Task.Delay",
-      "syntaxHash": "7ad4f9997883da8a34012a3a82ce4b60e5768f5fffa8203a26921027becb6fcb",
-      "member": "Nvt.Core.Tests.Launcher.Transport.ImmutableBootstrapProcessLaunchTests.WaitForProcessMarkerAsync(string)",
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "count": 1,
-      "rule": "timeWaitsInTests",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/ImmutableBootstrapProcessLaunchTests.cs"
-    },
-    {
-      "symbol": "Task.Delay",
       "syntaxHash": "2c74ef063771d6ef34f1c5de4799083a585bb927bbdd447103f2aea5eb0e0539",
       "member": "Nvt.Core.Tests.Launcher.Transport.LinkedBootstrapTests.BootstrapPipeEofBeforeDelayedExitPreservesStateUnavailable()",
       "project": "Nvt.Core.Tests",
@@ -1612,16 +1562,6 @@
       "count": 1,
       "rule": "timeWaitsInTests",
       "path": "tests/Nvt.Core.Tests/Launcher/Transport/LinkedLauncherProbe.cs"
-    },
-    {
-      "symbol": "Task.Delay",
-      "syntaxHash": "7ad4f9997883da8a34012a3a82ce4b60e5768f5fffa8203a26921027becb6fcb",
-      "member": "Nvt.Core.Tests.Launcher.Transport.ManagedProcessLifetimeLeaseTests.ReadMarkerAsync(string)",
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "count": 1,
-      "rule": "timeWaitsInTests",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/ManagedProcessLifetimeLeaseTests.cs"
     },
     {
       "symbol": "Task.Delay",
