@@ -37,7 +37,7 @@ public sealed class MessageCenterRefreshCoordinator
         if (_activeRefresh is { IsCompleted: false } active)
         {
             return reloadSources && !_activeRefreshReloadsSources
-                ? RefreshAfterActiveAsync(active, cancellationToken)
+                ? RefreshAfterCurrentAsync(reloadSources: true, cancellationToken)
                 : active.WaitAsync(cancellationToken);
         }
 
@@ -75,24 +75,6 @@ public sealed class MessageCenterRefreshCoordinator
         }
 
         await RefreshAsync(reloadSources, cancellationToken);
-    }
-
-    private async Task RefreshAfterActiveAsync(Task active, CancellationToken cancellationToken)
-    {
-        try
-        {
-            await active.WaitAsync(cancellationToken);
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (Exception)
-        {
-            // The stronger request still owns a fresh full attempt.
-        }
-
-        await RefreshAsync(reloadSources: true, cancellationToken);
     }
 
     private async Task ObserveRefreshCompletionAsync(Task refresh)

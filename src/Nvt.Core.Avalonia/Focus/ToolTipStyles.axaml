@@ -1,6 +1,6 @@
 <!-- // Copyright (c) 2026 Dennis Liu. All rights reserved. -->
 <Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:focus="clr-namespace:Nvt.Core.Avalonia.Focus">
+        xmlns:theme="clr-namespace:Nvt.Core.Avalonia.Theme">
   <Styles.Resources>
     <ResourceDictionary>
       <ResourceDictionary.ThemeDictionaries>
@@ -20,7 +20,7 @@
       <Thickness x:Key="Nvt.ToolTip.Padding">8,4</Thickness>
       <Thickness x:Key="Nvt.ToolTip.BorderThickness">1</Thickness>
       <x:Double x:Key="Nvt.ToolTip.MaxWidth">320</x:Double>
-      <focus:ToolTipCornerRadiusConverter x:Key="ToolTipCornerRadiusConverter" />
+      <theme:MenuCornerRadiusConverter x:Key="ToolTipCornerRadiusConverter" />
     </ResourceDictionary>
   </Styles.Resources>
   <Style Selector="ToolTip">
