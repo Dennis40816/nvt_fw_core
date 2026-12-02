@@ -1263,6 +1263,8 @@ public static class HealthSyntaxHost
             var compilation = CSharpCompilation.Create("Health_" + group.Key, group.Select(u => u.Tree).Append(implicitUsings), references, new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, allowUnsafe:true));
             foreach (var u in group) u.Model = compilation.GetSemanticModel(u.Tree, ignoreAccessibility:true);
         }
+        // The TestFiles read rule below trusts the name TestFiles only while no file outside the shared helper project declares a type of that name.
+        bool localTestFiles = units.Any(x => !OwnsSharedHelpers(x.Path, x.Project) && x.Tree.GetRoot().DescendantNodes().OfType<BaseTypeDeclarationSyntax>().Any(t => t.Identifier.ValueText == "TestFiles"));
         foreach (var u in units)
         {
             var syntax = u.Tree.GetRoot();
@@ -1374,7 +1376,17 @@ public static class HealthSyntaxHost
                     if ((receiver=="Path" && (name=="GetTempPath" || name=="GetTempFileName")) || (receiver=="Directory" && name=="CreateTempSubdirectory"))
                         Find("tempPathInTests",c,receiver + "." + name,null,true,"A temporary path outside TestWorkspace.");
                     if (!sanctionedReader && new[]{"ReadText","ReadAllText","ReadAllTextAsync","ReadAllLines","ReadAllLinesAsync","OpenText"}.Contains(name))
-                        Find("sourceTextReadsInTests",c,name,null,true,"A text read in a test outside the Architecture projects; source-text tests belong in one reader.");
+                    {
+                        // A read through the shared TestFiles helper is the same read as the File read it replaces, so a call that
+                        // moves to the helper keeps its fingerprint. The tests of the helper itself read through it by design.
+                        var helperReceiver = !localTestFiles && c.Expression is MemberAccessExpressionSyntax readAccess
+                            && (readAccess.Expression.ToString() == "TestFiles" || readAccess.Expression.ToString() == "Nvt.Core.TestSupport.TestFiles") ? readAccess.Expression : null;
+                        string[] readParts = u.Path.Replace('\\', '/').Split('/');
+                        if (helperReceiver != null && (u.Project.EndsWith(".TestSupport.Tests",StringComparison.OrdinalIgnoreCase)
+                            || (readParts.Length > 2 && readParts[0] == "tests" && readParts[1].EndsWith(".TestSupport.Tests",StringComparison.OrdinalIgnoreCase)))) continue;
+                        string readFingerprint = helperReceiver == null ? null : Normal(c.ReplaceNode(helperReceiver,SyntaxFactory.IdentifierName("File")));
+                        Find("sourceTextReadsInTests",c,name,readFingerprint,true,"A text read in a test outside the Architecture projects; source-text tests belong in one reader.");
+                    }
                     if (name=="UseHeadless" || (receiver=="HeadlessUnitTestSession" && (name=="StartNew" || name=="GetOrStartForAssembly")))
                         Find("headlessSessionSetups",c,(receiver.Length==0 ? "" : receiver + ".") + name,null,true,"A headless session setup; use the one fixture of the test assembly.");
                     if (receiver=="Process" && name=="Start")

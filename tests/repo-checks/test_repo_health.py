@@ -1149,6 +1149,62 @@ class Sample {
         self.write("tests/Fixture.Tests/ArchitectureRules.cs", 'class R { void M() { System.IO.File.ReadAllText("x"); } }\n')
         self.assertEqual(0, self.measure()["summary"]["sourceTextReadsInTests"])
 
+    def source_reads(self) -> list:
+        return sorted((f["member"], f["symbol"], f["syntaxHash"], f["count"])
+                      for f in self.measure()["findings"] if f["rule"] == "sourceTextReadsInTests")
+
+    @staticmethod
+    def read_sample(receiver: str) -> str:
+        return ("class One { void M(string path, System.Threading.CancellationToken token) "
+                "{ var a = %s.ReadAllText(path); var b = %s.ReadAllLinesAsync(path, token); } }\n" % (receiver, receiver))
+
+    def test_a_read_moved_to_testfiles_keeps_its_fingerprint(self) -> None:
+        self.write("tests/Fixture.Tests/One.cs", self.read_sample("File"))
+        before = self.source_reads()
+        self.write("tests/Fixture.Tests/One.cs", self.read_sample("TestFiles"))
+        self.assertEqual(2, len(before))
+        self.assertEqual(before, self.source_reads())
+        self.write("tests/Fixture.Tests/One.cs", self.read_sample("Nvt.Core.TestSupport.TestFiles"))
+        self.assertEqual(before, self.source_reads())
+
+    def test_a_new_testfiles_read_still_adds_a_finding(self) -> None:
+        self.write("tests/Fixture.Tests/One.cs", self.read_sample("TestFiles"))
+        self.assertEqual(2, self.measure()["summary"]["sourceTextReadsInTests"])
+        self.write("tests/Fixture.Tests/Two.cs", self.read_sample("TestFiles").replace("One", "Two"))
+        self.assertEqual(4, self.measure()["summary"]["sourceTextReadsInTests"])
+
+    def test_a_testfiles_read_differs_from_another_receiver(self) -> None:
+        self.write("tests/Fixture.Tests/One.cs", self.read_sample("File"))
+        before = self.source_reads()
+        self.write("tests/Fixture.Tests/One.cs", self.read_sample("Reader"))
+        self.assertNotEqual(before, self.source_reads())
+
+    def test_a_local_testfiles_class_or_another_namespace_does_not_use_the_helper_rule(self) -> None:
+        local = "class TestFiles { public static string ReadAllText(string p) => p; }\n"
+        self.write("tests/Nvt.Core.TestSupport.Tests/Local.cs", local + "class C { void M() { TestFiles.ReadAllText(\"x\"); } }\n")
+        self.assertEqual(1, self.measure()["summary"]["sourceTextReadsInTests"])
+        self.write("tests/Fixture.Tests/Other.cs", self.read_sample("Other.TestFiles"))
+        self.assertEqual(3, self.measure()["summary"]["sourceTextReadsInTests"])
+        self.write("tests/Fixture.Tests/Other.cs", local + self.read_sample("TestFiles").replace("One", "Other"))
+        self.assertEqual(3, self.measure()["summary"]["sourceTextReadsInTests"])
+
+    def test_a_testsupport_tests_folder_below_a_test_project_is_not_exempt(self) -> None:
+        self.write("tests/Fixture.Tests/Extra.TestSupport.Tests/One.cs", self.read_sample("TestFiles"))
+        self.assertEqual(2, self.measure()["summary"]["sourceTextReadsInTests"])
+
+    def test_repeated_and_mixed_reads_in_one_member_keep_their_count(self) -> None:
+        self.write("tests/Fixture.Tests/One.cs", "class One { void M(string p) { File.ReadAllText(p); File.ReadAllText(p); } }\n")
+        before = self.source_reads()
+        self.write("tests/Fixture.Tests/One.cs", "class One { void M(string p) { TestFiles.ReadAllText(p); File.ReadAllText(p); } }\n")
+        self.assertEqual(before, self.source_reads())
+        self.assertEqual(2, before[0][3])
+
+    def test_the_tests_of_the_testfiles_helper_may_call_it(self) -> None:
+        self.write("tests/Nvt.Core.TestSupport.Tests/One.cs", self.read_sample("TestFiles"))
+        self.assertEqual(0, self.measure()["summary"]["sourceTextReadsInTests"])
+        self.write("tests/Nvt.Core.TestSupport.Tests/One.cs", self.read_sample("File"))
+        self.assertEqual(2, self.measure()["summary"]["sourceTextReadsInTests"])
+
     def test_assembly_attribute_counts_as_a_headless_setup(self) -> None:
         self.write("tests/Fixture.Tests/One.cs", "using System;\n[assembly: AvaloniaTestApplication(typeof(One))]\nclass One {}\n")
         self.assertEqual(1, self.measure()["summary"]["headlessSessionSetups"])
