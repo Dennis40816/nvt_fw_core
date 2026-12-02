@@ -32,6 +32,7 @@ public sealed class ChildProcessFixture : IDisposable, IAsyncDisposable
     private readonly TimeProvider _clock;
     private readonly int _maxOutputCharacters;
     private ITimer? _watchdogTimer;
+    private string _disposalDiagnostics = "Disposal has not completed.";
     private int _processId;
     private bool _exitedAtDispose;
     private bool _truncated;
@@ -112,6 +113,8 @@ public sealed class ChildProcessFixture : IDisposable, IAsyncDisposable
         }
         return fixture;
     }
+
+    internal string DisposalDiagnostics => _disposalDiagnostics;
 
     /// <summary>Gets the process id. It stays available after disposal.</summary>
     public int ProcessId => _processId;
@@ -232,6 +235,7 @@ public sealed class ChildProcessFixture : IDisposable, IAsyncDisposable
     /// <summary>Ends the process tree that is still reachable from the root, waits a bounded time for the root to exit, and releases the process handle.</summary>
     public void Dispose()
     {
+        var diagnostics = new StringBuilder();
         lock (_gate)
         {
             if (_disposed)
@@ -240,19 +244,40 @@ public sealed class ChildProcessFixture : IDisposable, IAsyncDisposable
             }
             _disposed = true;
             _watchdogTimer?.Dispose();
-            KillTreeCore();
+            KillTreeCore(diagnostics);
         }
 
+        bool? waitResult = null;
+        InvalidOperationException? waitException = null;
+        long waitStarted = _clock.GetTimestamp();
         try
         {
             _exitedAtDispose = _process.WaitForExit(_disposeExitWait);
+            waitResult = _exitedAtDispose;
         }
-        catch (InvalidOperationException)
+        catch (InvalidOperationException exception)
         {
             // The process never started.
+            waitException = exception;
         }
         finally
         {
+            _ = diagnostics.AppendLine($"WaitForExitElapsed={_clock.GetElapsedTime(waitStarted)}; WaitForExitResult={waitResult?.ToString() ?? "not returned"}");
+            if (waitException is not null)
+            {
+                _ = diagnostics.AppendLine($"WaitForExitException={waitException}");
+                AppendNativeErrorCodes(diagnostics, waitException);
+            }
+            try
+            {
+                _ = diagnostics.AppendLine($"HasExitedBeforeHandleRelease={_process.HasExited}");
+            }
+            catch (Exception exception) when (exception is InvalidOperationException or Win32Exception)
+            {
+                _ = diagnostics.AppendLine($"HasExitedBeforeHandleRelease=unknown; HasExitedException={exception}");
+                AppendNativeErrorCodes(diagnostics, exception);
+            }
+            _disposalDiagnostics = diagnostics.ToString();
             _process.Dispose();
             FailWaiters();
         }
@@ -266,26 +291,62 @@ public sealed class ChildProcessFixture : IDisposable, IAsyncDisposable
     }
 
     // Guard: callers hold _gate.
-    private void KillTreeCore()
+    private void KillTreeCore(StringBuilder? diagnostics = null)
     {
+        bool killCalled = false;
+        bool killSucceeded = false;
+        Exception? killException = null;
         try
         {
             if (!_process.HasExited)
             {
+                killCalled = true;
                 _process.Kill(entireProcessTree: true);
+                killSucceeded = true;
             }
         }
-        catch (InvalidOperationException)
+        catch (InvalidOperationException exception)
         {
             // The process exited or was never started.
+            killException = exception;
         }
-        catch (Win32Exception)
+        catch (Win32Exception exception)
         {
             // The process is already ending.
+            killException = exception;
         }
-        catch (AggregateException)
+        catch (AggregateException exception)
         {
             // Some processes of the tree could not be ended. Disposal still releases the handle.
+            killException = exception;
+        }
+        if (diagnostics is not null)
+        {
+            _ = diagnostics.AppendLine($"KillCalled={killCalled}; KillSucceeded={killSucceeded}");
+            if (killException is not null)
+            {
+                _ = diagnostics.AppendLine($"KillException={killException}");
+                AppendNativeErrorCodes(diagnostics, killException);
+            }
+        }
+    }
+
+    private static void AppendNativeErrorCodes(StringBuilder diagnostics, Exception exception)
+    {
+        if (exception is Win32Exception nativeException)
+        {
+            _ = diagnostics.AppendLine($"NativeErrorCode={nativeException.NativeErrorCode}");
+        }
+        if (exception is AggregateException aggregateException)
+        {
+            foreach (Exception inner in aggregateException.InnerExceptions)
+            {
+                AppendNativeErrorCodes(diagnostics, inner);
+            }
+        }
+        else if (exception.InnerException is { } innerException)
+        {
+            AppendNativeErrorCodes(diagnostics, innerException);
         }
     }
 
