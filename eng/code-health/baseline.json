@@ -9075,26 +9075,6 @@
     },
     {
       "rule": "RS0030",
-      "syntaxHash": "0fd3408131b9d2e3dc1e89b534b774f9fba24b060c96313f7daa8410fc10efe7",
-      "member": "Nvt.Core.Tests.Launcher.Transport.AnonymousPipeManagedLauncherProcessTests.ReadProcessMarkerAsync(string)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.IO.File.ReadAllTextAsync(System.String,System.Threading.CancellationToken)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/AnonymousPipeManagedLauncherProcessTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "186bfd9b7f9309458b29f129e03faad28176e0cfe83359932dd4b6844896a92b",
-      "member": "Nvt.Core.Tests.Launcher.Transport.AnonymousPipeManagedLauncherProcessTests.ReadProcessMarkerAsync(string)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.Threading.Tasks.Task.Delay(System.Int32,System.Threading.CancellationToken)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/AnonymousPipeManagedLauncherProcessTests.cs"
-    },
-    {
-      "rule": "RS0030",
       "syntaxHash": "09e75e5929a5f435cd79ee3a66eb8261ffa6a7accda196f42845c417d8128912",
       "member": "Nvt.Core.Tests.Launcher.Transport.ImmutableBootstrapProcessLaunchTests.BootstrapAdmissionSlowCleanupReturnsTypedUncertaintyWithinTotalDeadline()",
       "count": 1,
@@ -9197,26 +9177,6 @@
       "rule": "RS0030",
       "syntaxHash": "19ea8859ee08cc8e63122013d7093579e6a91104ebf919bc336a3f44adbcca85",
       "member": "Nvt.Core.Tests.Launcher.Transport.ImmutableBootstrapProcessLaunchTests.WaitForProcessExitAsync(int)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.Threading.Tasks.Task.Delay(System.Int32,System.Threading.CancellationToken)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/ImmutableBootstrapProcessLaunchTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "0fd3408131b9d2e3dc1e89b534b774f9fba24b060c96313f7daa8410fc10efe7",
-      "member": "Nvt.Core.Tests.Launcher.Transport.ImmutableBootstrapProcessLaunchTests.WaitForProcessMarkerAsync(string)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.IO.File.ReadAllTextAsync(System.String,System.Threading.CancellationToken)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/ImmutableBootstrapProcessLaunchTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "186bfd9b7f9309458b29f129e03faad28176e0cfe83359932dd4b6844896a92b",
-      "member": "Nvt.Core.Tests.Launcher.Transport.ImmutableBootstrapProcessLaunchTests.WaitForProcessMarkerAsync(string)",
       "count": 1,
       "project": "Nvt.Core.Tests",
       "owner": "NVT CORE",
@@ -9821,26 +9781,6 @@
       "project": "Nvt.Core.Tests",
       "owner": "NVT CORE",
       "symbol": "M:System.IO.File.ReadAllTextAsync(System.String,System.Threading.CancellationToken)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/ManagedProcessLifetimeLeaseTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "0fd3408131b9d2e3dc1e89b534b774f9fba24b060c96313f7daa8410fc10efe7",
-      "member": "Nvt.Core.Tests.Launcher.Transport.ManagedProcessLifetimeLeaseTests.ReadMarkerAsync(string)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.IO.File.ReadAllTextAsync(System.String,System.Threading.CancellationToken)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/ManagedProcessLifetimeLeaseTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "186bfd9b7f9309458b29f129e03faad28176e0cfe83359932dd4b6844896a92b",
-      "member": "Nvt.Core.Tests.Launcher.Transport.ManagedProcessLifetimeLeaseTests.ReadMarkerAsync(string)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.Threading.Tasks.Task.Delay(System.Int32,System.Threading.CancellationToken)",
       "path": "tests/Nvt.Core.Tests/Launcher/Transport/ManagedProcessLifetimeLeaseTests.cs"
     },
     {
