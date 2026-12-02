@@ -140,7 +140,7 @@ public sealed class AtomicOutputTests : IDisposable
             await File.WriteAllTextAsync(path, "original");
         }
         using var cancellation = new CancellationTokenSource();
-        await cancellation.CancelAsync();
+        cancellation.Cancel();
         var calls = 0;
 
         var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => AtomicOutput.WriteAsync(
