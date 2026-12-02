@@ -139,9 +139,11 @@ Push-GhAppBranch -Worktree . -LocalBase '<LOCAL_BASE_SHA>' `
 作者不等於 `botLogin` 時，它會傳回含完整 PR URL 的錯誤。PR 預設保持開啟。
 加上 `-CloseOnWrongAuthor` 時，作者不符會先透過 App 關閉 PR，再拋出錯誤。
 `-Base` 預設為 `main`。`-Draft` 建立草稿。Head 與 base 都必須是設定儲存庫中的分支。
-沒有加 `-Draft` 的 PR 一開出來就是 ready，函式會立刻登記 owner 審查請求，作法和 `Request-GhAppOwnerReview` 相同。
-傳回物件的 `ReviewRequest` 屬性是記錄的 entry；草稿是 `$null`。草稿一律不登記。
-`-LedgerPath` 指定 ledger；`-Worktree` 會加上 `Request-GhAppOwnerReview` 一節說明的 patch-id。
+開 PR 本身不會登記 owner 審查請求。
+加上 `-RequestOwnerReview` 時，一開出來就是 ready 的 PR 會立刻登記，作法和 `Request-GhAppOwnerReview` 相同。
+傳回物件的 `ReviewRequest` 屬性是記錄的 entry；沒有登記時是 `$null`。
+草稿一律不登記。`-Draft` 加 `-RequestOwnerReview` 會在任何寫入之前停止；草稿請用 `Set-GhAppPullRequestReady`。
+`-LedgerPath` 指定 ledger；`-Worktree` 會加上 `Request-GhAppOwnerReview` 一節說明的 patch-id。兩者只在加 `-RequestOwnerReview` 時有作用。
 
 ```powershell
 New-GhAppPullRequest -Head 'feature/example' -Title 'Add shared behavior' `

@@ -165,10 +165,11 @@ The function leaves that PR open for inspection by default.
 `-CloseOnWrongAuthor` closes it through the App before throwing when the author does not match.
 `-Base` defaults to `main`, and `-Draft` creates a draft.
 Head and base names must identify branches in the configured repository.
-A PR that opens ready (without `-Draft`) is registered for owner review at once, as `Request-GhAppOwnerReview` does.
-The returned object has a `ReviewRequest` property with the recorded entry, or `$null` for a draft.
-A draft is never registered.
-`-LedgerPath` selects the ledger, and `-Worktree` adds the patch-id described under `Request-GhAppOwnerReview`.
+Opening a PR does not register it for owner review.
+`-RequestOwnerReview` registers a PR that opens ready, at once, as `Request-GhAppOwnerReview` does.
+The returned object has a `ReviewRequest` property with the recorded entry. It is `$null` when the PR is not registered.
+A draft is never registered, and `-Draft` with `-RequestOwnerReview` stops before any write. Use `Set-GhAppPullRequestReady` for a draft.
+`-LedgerPath` selects the ledger, and `-Worktree` adds the patch-id described under `Request-GhAppOwnerReview`. Both apply only with `-RequestOwnerReview`.
 
 ```powershell
 New-GhAppPullRequest -Head 'feature/example' -Title 'Add shared behavior' `
