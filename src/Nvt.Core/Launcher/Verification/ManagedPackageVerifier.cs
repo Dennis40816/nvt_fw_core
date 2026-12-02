@@ -16,8 +16,8 @@ internal sealed class ManagedPackageVerifier
     internal const string ChecksumFileName = "SHA256SUMS.txt";
     internal const string AdmissionFileName = ".managed-admission.v1.json";
 
-    private readonly ProductDescriptor descriptor;
-    private readonly IProductPackagePolicy productPolicy;
+    private readonly ProductDescriptor _descriptor;
+    private readonly IProductPackagePolicy _productPolicy;
     private readonly PackageVerificationLimits limits;
     private readonly Action<long, long>? _packageReadProgress;
     private readonly Action<long, long>? _verificationProgress;
@@ -44,16 +44,16 @@ internal sealed class ManagedPackageVerifier
         ArgumentOutOfRangeException.ThrowIfGreaterThan(limits.MaximumExecutableBytes,
             ManagedImmutableBootstrapIdentity.MaximumExecutableBytes, nameof(limits.MaximumExecutableBytes));
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limits.MaximumInstalledDirectories, nameof(limits.MaximumInstalledDirectories));
-        this.descriptor = descriptor;
-        this.productPolicy = productPolicy;
+        _descriptor = descriptor;
+        _productPolicy = productPolicy;
         this.limits = limits;
     }
 
     private ManagedPackageVerifier(ManagedPackageVerifier source, Action<long, long>? packageReadProgress,
         Action<long, long>? verificationProgress)
     {
-        descriptor = source.descriptor;
-        productPolicy = source.productPolicy;
+        _descriptor = source._descriptor;
+        _productPolicy = source._productPolicy;
         limits = source.limits;
         _packageReadProgress = packageReadProgress;
         _verificationProgress = verificationProgress;
@@ -168,7 +168,7 @@ internal sealed class ManagedPackageVerifier
             return Failure(ManagedVersionInstallIssue.InvalidPayload);
         }
         // Preserve the source's document-before-policy order and pass exact bytes.
-        if (!productPolicy.TryReadManifest(manifestBytes, candidate.Version,
+        if (!_productPolicy.TryReadManifest(manifestBytes, candidate.Version,
                 Array.AsReadOnly(entries.Keys.ToArray()), out PackageManifest? projected) ||
             !TryNormalizeManifest(projected, candidate, entries, out PackageManifest? manifest,
                 out ManagedLauncherIdentity? launcher))
@@ -205,7 +205,7 @@ internal sealed class ManagedPackageVerifier
             return null;
         }
 
-        string prefix = descriptor.GetArchiveRootName(candidate.Version) + "/";
+        string prefix = _descriptor.GetArchiveRootName(candidate.Version) + "/";
         var entries = new Dictionary<string, ZipArchiveEntry>(StringComparer.OrdinalIgnoreCase);
         var directories = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         long expandedBytes = 0;
@@ -315,8 +315,8 @@ internal sealed class ManagedPackageVerifier
         manifest = null;
         launcher = null;
         if (projected is null || projected.Files is null ||
-            !string.Equals(projected.ProductId, descriptor.ProductId, StringComparison.Ordinal) ||
-            !string.Equals(projected.RuntimeIdentifier, descriptor.RuntimeIdentifier, StringComparison.Ordinal) ||
+            !string.Equals(projected.ProductId, _descriptor.ProductId, StringComparison.Ordinal) ||
+            !string.Equals(projected.RuntimeIdentifier, _descriptor.RuntimeIdentifier, StringComparison.Ordinal) ||
             projected.Version != candidate.Version || projected.Files.Count < 0 ||
             projected.Files.Count > limits.MaximumArchiveEntries - 2)
         {
@@ -336,7 +336,7 @@ internal sealed class ManagedPackageVerifier
         {
             try
             {
-                launcher = ManagedLauncherIdentity.Create(descriptor, limits.MaximumExecutableBytes,
+                launcher = ManagedLauncherIdentity.Create(_descriptor, limits.MaximumExecutableBytes,
                     candidate.Version, candidate.Identity, candidate.ReleaseManifestSha256,
                     declaration.LauncherVersion, declaration.ProtocolVersion, declaration.ExecutableRelativePath,
                     declaration.Size, declaration.Sha256);
@@ -388,7 +388,7 @@ internal sealed class ManagedPackageVerifier
         {
             return false;
         }
-        if (text.Contains('\r') && !text.Contains("\r\n", StringComparison.Ordinal))
+        if (text.Contains('\r', StringComparison.Ordinal) && !text.Contains("\r\n", StringComparison.Ordinal))
         {
             return false;
         }
@@ -412,7 +412,7 @@ internal sealed class ManagedPackageVerifier
             actual.TryGetValue(pair.Key, out string? hash) && string.Equals(hash, pair.Value, StringComparison.Ordinal));
     }
 
-    private bool IsSafePath(string? path) => ContractValidation.IsSafeRelativePath(path) && productPolicy.IsSafeRelativePayloadPath(path!);
+    private bool IsSafePath(string? path) => ContractValidation.IsSafeRelativePath(path) && _productPolicy.IsSafeRelativePayloadPath(path!);
 
     private static bool IsLink(ZipArchiveEntry entry) =>
         ((entry.ExternalAttributes >> 16) & 0xF000) == 0xA000 ||
