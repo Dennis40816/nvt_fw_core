@@ -122,7 +122,7 @@ public sealed class LinkedLifetimeCaptureTests
             Assert.Equal(ManagedProcessLifetimeStatus.Active, ManagedProcessLifetimeLease.GetStatus(LinkedLauncherProbe.Protocol, state, kind));
             Assert.Throws<IOException>(() => { using var blocked = new FileStream(state + suffix, FileMode.Open, FileAccess.ReadWrite, FileShare.None); });
             await TestFiles.WriteAllTextAsync(marker + ".release", "dispose", TestContext.Current.CancellationToken);
-            _ = await LinkedLauncherProbe.MarkerAsync(marker + ".disposed");
+            Assert.Equal("False", await LinkedLauncherProbe.MarkerAsync(marker + ".disposed"));
             Assert.False(child.HasExited);
             using (var released = new FileStream(state + suffix, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
             {

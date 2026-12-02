@@ -119,9 +119,9 @@ public sealed class LinkedBootstrapTests
         finally { LinkedLauncherProbe.Stop(child); }
     }
 
-    /// <summary>A missing release file produces the frozen five-second handshake timeout after successful Bootstrap capture.</summary>
+    /// <summary>A missing release file returns the handshake timeout under the child-specific watchdog budget.</summary>
     [Fact]
-    public async Task BootstrapDelayedExitRequiresReleaseWithinFiveSeconds()
+    public async Task BootstrapDelayedExitWithoutReleaseReturnsHandshakeTimeout()
     {
         LinkedLauncherProbe.RequireWindows();
         await using var workspace = new LinkedProbeWorkspace();
@@ -129,13 +129,13 @@ public sealed class LinkedBootstrapTests
         string marker = workspace.PathFor("exit.txt");
         using ManagedProcessLifetimeLease lifetime = LinkedLauncherProbe.Acquire(state, ManagedProcessLifetimeKind.Bootstrap);
         ProcessStartInfo info = LinkedLauncherProbe.Create(workspace, "bootstrap-eof-before-exit-18", state, marker);
+        info.Environment["NVT_LINKED_PROBE_WAIT_SECONDS"] = "1";
         lifetime.ApplyInheritedContext(info);
         using Process child = LinkedLauncherProbe.Start(info, [new(TransportFixture.Names.LifetimeHandle, lifetime.InheritedHandleValue)]);
         try
         {
             Assert.Equal(child.Id.ToString(CultureInfo.InvariantCulture), await LinkedLauncherProbe.MarkerAsync(marker));
-            await child.WaitForExitAsync(TestContext.Current.CancellationToken).WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
-            Assert.Equal(25, child.ExitCode);
+            await LinkedProbeWorkspace.ExitAsync(child, 25);
         }
         finally { LinkedLauncherProbe.Stop(child); }
     }
@@ -184,9 +184,15 @@ public sealed class LinkedBootstrapTests
             Assert.False(File.Exists(marker));
             await gate.WriteAsync(authorize ? "START\n"u8.ToArray() : "STOP\n"u8.ToArray(), TestContext.Current.CancellationToken);
             await gate.FlushAsync(TestContext.Current.CancellationToken);
-            _ = await LinkedLauncherProbe.MarkerAsync(marker + ".completed");
-            await WindowsPipeHandles.AssertReaderReleasedAsync(gate);
-            await WindowsPipeHandles.AssertWriterReleasedAsync(admission);
+            Assert.Equal(string.Join(Environment.NewLine, "closed", "closed"), await LinkedLauncherProbe.MarkerAsync(marker + ".completed"));
+            IOException error = await Assert.ThrowsAsync<IOException>(async () =>
+                await SignalWait.WaitAsync(gate.WriteAsync(new byte[1], TestContext.Current.CancellationToken).AsTask(),
+                    "START reader release", ProbeCompletion.WaitBudget, cancellationToken: TestContext.Current.CancellationToken));
+            // ERROR_BROKEN_PIPE and ERROR_NO_DATA both mean that the original reader is gone.
+            Assert.True((error.HResult & 0xffff) is 109 or 232, error.Message);
+            Task<int> eof = admission.ReadAsync(new byte[1], TestContext.Current.CancellationToken).AsTask();
+            await SignalWait.WaitAsync(eof, "admission EOF", ProbeCompletion.WaitBudget, cancellationToken: TestContext.Current.CancellationToken);
+            Assert.Equal(0, await eof);
             Assert.False(child.HasExited);
             await TestFiles.WriteAllTextAsync(marker + ".release", "exit", TestContext.Current.CancellationToken);
             await LinkedProbeWorkspace.ExitAsync(child, authorize ? 10 : 23);

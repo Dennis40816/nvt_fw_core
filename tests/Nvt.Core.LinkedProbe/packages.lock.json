@@ -16,6 +16,12 @@
       },
       "nvt.core": {
         "type": "Project"
+      },
+      "nvt.core.testsupport": {
+        "type": "Project",
+        "dependencies": {
+          "Nvt.Core": "[0.9.11, )"
+        }
       }
     }
   }

@@ -6,6 +6,7 @@ using Nvt.Core.Launcher.Activation;
 using Nvt.Core.Launcher.Contracts;
 using Nvt.Core.Launcher.Persistence;
 using Nvt.Core.Launcher.Transport;
+using Nvt.Core.TestSupport;
 
 namespace Nvt.Core.LinkedProbe.Launcher;
 
@@ -32,6 +33,8 @@ internal static class LauncherRuntimeMode
                 return new(new StateStore(marker), new StateStore(marker),
                     new UnusedLauncherStore(), unused, unused);
             });
+        using var startObject = WindowsPipeHandles.Retain(startHandle!);
+        using var admissionObject = WindowsPipeHandles.Retain(admissionHandle!);
         Task<int> entry = runtime.RunEntryAsync(root, state, context.CancellationToken).AsTask();
         // RunEntryAsync synchronously captures real lifetime, START, admission, and identity
         // before its first incomplete await. These observations use the production capture path.
@@ -48,8 +51,15 @@ internal static class LauncherRuntimeMode
                 Environment.GetEnvironmentVariable(context.ProtocolNames.BootstrapAdmissionHandle) ?? "<null>"],
             context.CancellationToken).ConfigureAwait(false);
         int exit = await entry.ConfigureAwait(false);
-        // Stay alive until the parent observes both original pipe endpoints being released.
-        await ProbeCompletion.SignalAsync(marker + ".completed", context.CancellationToken).ConfigureAwait(false);
+        // Capture both identities immediately on return, before releasing references or writing evidence.
+        bool startOpen = WindowsPipeHandles.IsSameObject(startHandle!, startObject);
+        bool admissionOpen = WindowsPipeHandles.IsSameObject(admissionHandle!, admissionObject);
+        startObject.Dispose();
+        admissionObject.Dispose();
+        // Stay alive until the parent verifies the snapshot and both original pipe endpoints.
+        await ProbeCompletion.SignalAsync(marker + ".completed",
+            string.Join(Environment.NewLine, startOpen ? "open" : "closed", admissionOpen ? "open" : "closed"),
+            context.CancellationToken).ConfigureAwait(false);
         return await LauncherModes.WaitForFileAsync(marker + ".release", context.CancellationToken).ConfigureAwait(false)
             ? exit : ProbeExitCodes.HandshakeTimedOut;
     }

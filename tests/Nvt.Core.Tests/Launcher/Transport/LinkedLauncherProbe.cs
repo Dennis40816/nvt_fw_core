@@ -55,7 +55,7 @@ internal static class LinkedLauncherProbe
     internal static async Task<string> MarkerAsync(string path)
     {
         long started = TimeProvider.System.GetTimestamp();
-        while (TimeProvider.System.GetElapsedTime(started) < TimeSpan.FromSeconds(5))
+        while (TimeProvider.System.GetElapsedTime(started) < ProbeCompletion.WaitBudget)
         {
             try
             {
@@ -73,7 +73,14 @@ internal static class LinkedLauncherProbe
 
     internal static void Stop(Process process)
     {
-        if (!process.HasExited) { process.Kill(entireProcessTree: true); Assert.True(process.WaitForExit(5_000)); }
+        if (!process.HasExited)
+        {
+            process.Kill(entireProcessTree: true);
+            if (!process.WaitForExit((int)ProbeCompletion.WaitBudget.TotalMilliseconds))
+            {
+                throw new TimeoutException("Watchdog: linked probe cleanup did not complete.");
+            }
+        }
     }
 
     internal static void RequireWindows()

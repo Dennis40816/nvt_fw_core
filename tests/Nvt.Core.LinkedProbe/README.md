@@ -1,7 +1,7 @@
 # Core-linked test probe
 
 The linked probe runs Core code inside a test-only child process.
-It references `src/Nvt.Core` and never ships or packs.
+It references `src/Nvt.Core` and `tests/Nvt.Core.TestSupport` and never ships or packs.
 It uses a framework-dependent .NET 8 apphost with no package references.
 It runs from any folder under any executable name.
 
@@ -42,6 +42,9 @@ Missing required inputs write one standard-error line naming the input and exit 
 The child creates no folders.
 Marker files use UTF-8 without a byte order mark.
 Their lines use the platform newline.
+Launcher marker, pipe-observation, release, and exit waits share a five-minute watchdog.
+Set `NVT_LINKED_PROBE_WAIT_SECONDS` to an integer from 1 through 86400 to adjust it in both parent and child.
+The watchdog only prevents hangs; handle-release assertions use identities captured immediately after the call returns.
 
 ## Exit codes
 
@@ -73,9 +76,9 @@ The dispatcher joins no Job.
 | `identity-context-child` | `marker`, optional `state-path`, inherited lifetime/identity context | Captures lifetime and calls Core `CaptureAndClear` only after Captured. Writes outcome, identity before/after, file name, length and SHA-256 as six lines (`<null>` for absent values). | 0, including failed capture |
 | `launcher-identity-observation` | `state-path`, `marker`, inherited Launcher lifetime/READY/identity context | After Core capture and identity clearing, writes the six identity lines and emits the frozen synthetic launcher READY bytes through a BCL pipe. | 0; 24 on capture failure |
 | `bootstrap-exit-22` | `state-path`, `marker`, inherited Bootstrap lifetime | Captures Core lifetime, writes its PID, then encodes InvalidInheritedContext with the Core codec. | 22; 24 on capture failure |
-| `bootstrap-eof-before-exit-18` | `state-path`, `marker`, inherited Bootstrap lifetime | Captures Core lifetime, writes its PID and waits up to five seconds for `<marker>.release`. | Core StateUnavailable (18); 25 on timeout; 24 on capture failure |
-| `lifetime-capture` | `marker`, optional `state-path` and `pause=dispose`, inherited lifetime | Chooses Application when expected application version is set, otherwise Bootstrap when the lifetime role says Bootstrap, otherwise Launcher. Capture is required for a state path or either expected READY value. Writes the Core outcome. The disposal handshake writes `.context` (inheritance flag and five cleared variables), waits up to five seconds for `.release`, disposes capture, writes handle openness to `.disposed`, then waits up to five seconds for `.exit`. | 0 after Captured; 24 otherwise; 25 on handshake timeout |
-| `bootstrap-runtime` | `state-path`, `marker`, inherited Bootstrap START/admission/lifetime context | Calls the public Core runtime with synthetic fail-closed services. Writes `.waiting` after real capture; state composition is blocked until START. Writes composition/load events and `.completed`, then waits for `.release` while the parent verifies START broken pipe and admission EOF. | Core InvalidState (10), StartNotAuthorized (23), or InvalidInheritedContext (22) |
+| `bootstrap-eof-before-exit-18` | `state-path`, `marker`, inherited Bootstrap lifetime | Captures Core lifetime, writes its PID and waits for `<marker>.release` under the shared watchdog. | Core StateUnavailable (18); 25 on timeout; 24 on capture failure |
+| `lifetime-capture` | `marker`, optional `state-path` and `pause=dispose`, inherited lifetime | Chooses Application when expected application version is set, otherwise Bootstrap when the lifetime role says Bootstrap, otherwise Launcher. Capture is required for a state path or either expected READY value. Writes the Core outcome. The disposal handshake writes `.context` (inheritance flag and five cleared variables), waits for `.release`, disposes capture, immediately compares the inherited handle with a retained reference to its original kernel object, and writes that Boolean to `.disposed` (`False` means released at return). It releases the reference before writing, then waits for `.exit`; both waits use the shared watchdog. | 0 after Captured; 24 otherwise; 25 on handshake timeout |
+| `bootstrap-runtime` | `state-path`, `marker`, inherited Bootstrap START/admission/lifetime context | Calls the public Core runtime with synthetic fail-closed services. Writes `.waiting` after real capture; state composition is blocked until START. Writes composition/load events, immediately compares START and admission identities when the runtime returns, releases retained references, and writes two lines to `.completed` (`closed` or `open`, START first). It then waits for `.release` under the shared watchdog while the parent verifies the snapshot, START broken pipe, and admission EOF. | Core InvalidState (10), StartNotAuthorized (23), or InvalidInheritedContext (22); 25 on release handshake timeout |
 | `setup-materializer` | `state-path` = existing fixture parent, `boundary`, `marker`, `pause` = owning test assembly path | Loads the fixed `RecoveryHardStopChild.RunSetupAsync` entry point to reuse the setup fixture and synthetic codecs. Runs the real materializer; the two application-state boundaries use the real seed bootstrapper and atomic state writer through the existing store port. | Parent hard stop; 64 for missing inputs; failure if the operation returns before its gate |
 | `recovery-executor` | `state-path` = serialized scenario path, `boundary` = `before:n` or `after:n` (1-based deletion count), `marker`, `pause` = owning test assembly path | Loads the fixed `RecoveryHardStopChild.RunExecutorAsync` entry point. Reloads synthetic marker/state bytes, constructs fresh execution evidence, acquires the real writer lease, and blocks in the selected internal `BeforeDelete(n)` or `AfterDelete(n)` hook. | Parent hard stop; 64 for missing inputs; failure if the operation returns before its gate |
 

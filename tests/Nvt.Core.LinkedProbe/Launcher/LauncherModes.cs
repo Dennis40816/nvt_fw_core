@@ -9,6 +9,7 @@ using Nvt.Core.Launcher.Contracts;
 using Nvt.Core.Launcher.Coordination;
 using Nvt.Core.Launcher.Transport;
 using Nvt.Core.Processes;
+using Nvt.Core.TestSupport;
 
 namespace Nvt.Core.LinkedProbe.Launcher;
 
@@ -127,8 +128,11 @@ internal static class LauncherModes
                         Environment.GetEnvironmentVariable(names.LifetimeStatePath) ?? "<null>",
                         Environment.GetEnvironmentVariable(names.LifetimeKind) ?? "<null>"], context.CancellationToken).ConfigureAwait(false);
                 if (!await WaitForFileAsync(marker + ".release", context.CancellationToken).ConfigureAwait(false)) { return ProbeExitCodes.HandshakeTimedOut; }
+                using var original = WindowsPipeHandles.Retain(inheritedHandle!);
                 capture.Dispose();
-                await ProbeCompletion.SignalAsync(marker + ".disposed", context.CancellationToken).ConfigureAwait(false);
+                bool stillOwned = WindowsPipeHandles.IsSameObject(inheritedHandle!, original);
+                original.Dispose();
+                await ProbeCompletion.SignalAsync(marker + ".disposed", stillOwned.ToString(), context.CancellationToken).ConfigureAwait(false);
                 if (!await WaitForFileAsync(marker + ".exit", context.CancellationToken).ConfigureAwait(false)) { return ProbeExitCodes.HandshakeTimedOut; }
             }
         }
@@ -199,7 +203,7 @@ internal static class LauncherModes
     internal static async Task<bool> WaitForFileAsync(string path, CancellationToken cancellationToken)
     {
         long startTimestamp = TimeProvider.System.GetTimestamp();
-        while (!File.Exists(path) && TimeProvider.System.GetElapsedTime(startTimestamp) < TimeSpan.FromMilliseconds(5_000))
+        while (!File.Exists(path) && TimeProvider.System.GetElapsedTime(startTimestamp) < ProbeCompletion.WaitBudget)
         {
             await Task.Delay(10, cancellationToken).ConfigureAwait(false);
         }

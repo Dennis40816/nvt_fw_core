@@ -4,6 +4,7 @@ using System.IO.Pipes;
 using System.Text;
 using Nvt.Core.Hosting;
 using Nvt.Core.Launcher.Transport;
+using Nvt.Core.TestSupport;
 using Nvt.Core.Tests.Processes;
 using Xunit;
 
