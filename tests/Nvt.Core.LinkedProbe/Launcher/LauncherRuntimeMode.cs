@@ -48,9 +48,10 @@ internal static class LauncherRuntimeMode
                 Environment.GetEnvironmentVariable(context.ProtocolNames.BootstrapAdmissionHandle) ?? "<null>"],
             context.CancellationToken).ConfigureAwait(false);
         int exit = await entry.ConfigureAwait(false);
-        await File.WriteAllLinesAsync(marker + ".closed", [Flags(startHandle), Flags(admissionHandle)],
-            context.CancellationToken).ConfigureAwait(false);
-        return exit;
+        // Stay alive until the parent observes both original pipe endpoints being released.
+        await ProbeCompletion.SignalAsync(marker + ".completed", context.CancellationToken).ConfigureAwait(false);
+        return await LauncherModes.WaitForFileAsync(marker + ".release", context.CancellationToken).ConfigureAwait(false)
+            ? exit : ProbeExitCodes.HandshakeTimedOut;
     }
 
     private static string Flags(string? raw) => raw is not null &&
