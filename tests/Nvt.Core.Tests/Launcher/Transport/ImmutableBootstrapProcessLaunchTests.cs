@@ -614,43 +614,35 @@ public sealed class ImmutableBootstrapProcessLaunchTests : IAsyncLifetime
     public async Task WorkspaceDeletionWaitsForBackgroundCleanup(bool failBody)
     {
         RequireWindows();
-        Process process = _lifetime.StartSilentProbe(Workspace.RootPath);
+        await using var lifetime = new BootstrapLaunchTestLifetime(new ExitedBeforeRescueTermination());
+        TestWorkspace workspace = lifetime.Workspace;
+        Process process = lifetime.StartSilentProbe(workspace.RootPath);
         using var pipe = new AnonymousPipeServerStream(PipeDirection.In, HandleInheritability.None);
         var termination = new BootstrapLaunchTestLifetime.ControlledTermination();
-        ImmutableBootstrapProcessLaunch launch = _lifetime.CreateBootstrapLaunch(process, pipe, Workspace.RootPath, termination);
+        _ = lifetime.CreateBootstrapLaunch(process, pipe, workspace.RootPath, termination);
         using Process observer = Process.GetProcessById(process.Id);
         _ = observer.SafeHandle;
         var original = new IOException("Injected early write failure.");
         Task<Exception?> outcome = Record.ExceptionAsync(async () =>
         {
             try { await (failBody ? Task.FromException(original) : Task.CompletedTask); }
-            finally
-            {
-                try
-                {
-                    launch.Dispose();
-                    await SignalWait.WaitAsync(launch.CleanupCompletion, "product cleanup before workspace teardown",
-                        cancellationToken: TestContext.Current.CancellationToken);
-                    Assert.True(observer.HasExited);
-                }
-                finally { await DisposeAsync(); }
-            }
+            finally { await lifetime.DisposeAsync(); }
         }).AsTask();
         try
         {
             await termination.Entered.WaitAsync(TestContext.Current.CancellationToken);
             Assert.False(outcome.IsCompleted);
             Assert.False(observer.HasExited);
-            Assert.True(Directory.Exists(Workspace.RootPath));
+            Assert.True(Directory.Exists(workspace.RootPath));
             Assert.Equal(ManagedProcessLifetimeStatus.Active,
-                ManagedProcessLifetimeLease.GetStatus(Protocol, Workspace.GetPath("state.json"), ManagedProcessLifetimeKind.Bootstrap));
+                ManagedProcessLifetimeLease.GetStatus(Protocol, workspace.GetPath("state.json"), ManagedProcessLifetimeKind.Bootstrap));
         }
         finally { termination.Release.Set(); }
         await SignalWait.WaitAsync(outcome, "workspace deletion after bootstrap cleanup",
             cancellationToken: TestContext.Current.CancellationToken);
         Assert.Same(failBody ? original : null, await outcome);
         Assert.True(observer.HasExited);
-        Assert.False(Directory.Exists(Workspace.RootPath));
+        Assert.False(Directory.Exists(workspace.RootPath));
     }
 
     /// <summary>Cleanup completion alone cannot authorize deletion when the independent observer still sees a live root.</summary>
@@ -664,7 +656,8 @@ public sealed class ImmutableBootstrapProcessLaunchTests : IAsyncLifetime
         Process? observer = null;
         ImmutableBootstrapProcessLaunch? launch = null;
         Exception? expectedFailure = null;
-        try
+        List<Exception> failures = [];
+        Exception? bodyFailure = await Record.ExceptionAsync(async () =>
         {
             process = lifetime.StartSilentProbe(lifetime.Workspace.RootPath);
             observer = Process.GetProcessById(process.Id);
@@ -682,33 +675,40 @@ public sealed class ImmutableBootstrapProcessLaunchTests : IAsyncLifetime
             Assert.Contains(lifetime.Workspace.RootPath, expectedFailure.Message, StringComparison.Ordinal);
             Assert.False(observer.HasExited);
             Assert.True(Directory.Exists(lifetime.Workspace.RootPath));
-        }
-        finally
+        });
+        if (bodyFailure is not null) { failures.Add(bodyFailure); }
+        Exception? teardownFailure = await Record.ExceptionAsync(async () =>
         {
-            try
+            Process? remaining = launch is null ? process : observer;
+            if (remaining is not null)
             {
-                Process? remaining = launch is null ? process : observer;
-                if (remaining is not null)
-                {
-                    Task<ManagedProcessTerminationResult> termination = Task.Run(
-                        () => ManagedProcessTermination.Instance.ConfirmExited(remaining), TestContext.Current.CancellationToken);
-                    await SignalWait.WaitAsync(termination, "retained workspace test process exit",
-                        cancellationToken: TestContext.Current.CancellationToken);
-                    Assert.True((await termination).IsExitConfirmed);
-                }
+                // Rescue must finish before handles close, even when the test has been cancelled.
+                Task<ManagedProcessTerminationResult> termination = Task.Run(
+                    () => ManagedProcessTermination.Instance.ConfirmExited(remaining), CancellationToken.None);
+                await SignalWait.WaitAsync(termination, "retained workspace test process exit",
+                    cancellationToken: CancellationToken.None);
+                Assert.True((await termination).IsExitConfirmed);
             }
-            finally
-            {
-                Exception? failure = await Record.ExceptionAsync(async () => await lifetime.DisposeAsync());
-                observer?.Dispose();
-                Assert.Same(expectedFailure, failure);
-            }
-            if (launch is not null)
-            {
-                await SignalWait.WaitAsync(launch.CleanupCompletion, "retained workspace test lease release",
-                    cancellationToken: TestContext.Current.CancellationToken);
-            }
-            await lifetime.Workspace.DisposeAsync();
+            Exception? failure = await Record.ExceptionAsync(async () => await lifetime.DisposeAsync());
+            observer?.Dispose();
+            if (expectedFailure is not null) { Assert.Same(expectedFailure, failure); }
+            else if (failure is not null) { failures.Add(failure); }
+            if (launch is null || launch.CleanupCompletion.IsCompleted) { await lifetime.Workspace.DisposeAsync(); }
+        });
+        if (teardownFailure is not null) { failures.Add(teardownFailure); }
+        if (failures.Count != 0)
+        {
+            throw new AggregateException(failures);
+        }
+    }
+
+    private sealed class ExitedBeforeRescueTermination : IManagedProcessTermination
+    {
+        public ManagedProcessTerminationResult ConfirmExited(Process process)
+        {
+            try { Assert.True(process.HasExited, "Product cleanup must exit before helper rescue."); }
+            finally { _ = ManagedProcessTermination.Instance.ConfirmExited(process); }
+            return new(true, process.ExitCode);
         }
     }
 

@@ -109,6 +109,8 @@ internal sealed class BootstrapLaunchTestLifetime(IManagedProcessTermination? ob
                 _observationFailures.Add(recheck);
             }
             _observationFailures.Add(exception);
+            // Tracking failed before ownership could transfer to a launch; rescue the original receipt.
+            _observers.Add(process);
             throw;
         }
         return process;
