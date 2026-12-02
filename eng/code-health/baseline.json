@@ -4695,16 +4695,6 @@
     },
     {
       "rule": "FORMAT:IDE0005",
-      "syntaxHash": "57247fa8a2e25c8b79433a03e5d0bfa1b87516aa5a5ee4362ad7cf9a5fd31713",
-      "member": "<global>",
-      "count": 3,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE0005",
-      "path": "tests/Nvt.Core.Tests/Launcher/Coordination/ManagedMutationCoordinatorTests.Transaction.cs"
-    },
-    {
-      "rule": "FORMAT:IDE0005",
       "syntaxHash": "5b8160478299a403ac0026c645fdbeebbc8fd9896e8d3c3f7d59bb7ca26213c4",
       "member": "<global>",
       "count": 3,
@@ -4752,16 +4742,6 @@
       "owner": "NVT CORE",
       "symbol": "IDE0005",
       "path": "tests/Nvt.Core.Tests/Launcher/Coordination/LauncherBootstrapCoordinatorTests.cs"
-    },
-    {
-      "rule": "FORMAT:IDE0005",
-      "syntaxHash": "b5394dc4b6dc425d458cfec9ab870dabe03ade988e301fdf9e21ec77c51f90f7",
-      "member": "<global>",
-      "count": 3,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE0005",
-      "path": "tests/Nvt.Core.Tests/Launcher/Coordination/ManagedMutationCoordinatorTests.DeleteRecoveryTransaction.cs"
     },
     {
       "rule": "FORMAT:IDE0005",
