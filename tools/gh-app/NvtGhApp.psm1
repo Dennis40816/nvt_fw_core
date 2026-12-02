@@ -1989,9 +1989,24 @@ function Remove-GhAppMergedBranch {
     Remove-GhAppBranchAfterMerge $context $Number $pr $head $LogPath $BranchPrefix
 }
 
+# A PR number must be an integer value or a plain decimal string. PowerShell would also convert a [char] to its code point
+# ([char]'f' is 102), and a double or a bool, so [int] binding alone lets a malformed array name another PR.
+function ConvertTo-GhAppPullRequestNumber {
+    param([AllowNull()]$Value)
+    $number = $null
+    if ($Value -is [int] -or $Value -is [long]) { $number = [long]$Value }
+    # \A and \z, not ^ and $: $ also matches before a final line feed, and [long] then accepts "7`n".
+    elseif ($Value -is [string] -and $Value -cmatch '\A[0-9]{1,10}\z') { $number = [long]$Value }
+    if ($null -eq $number -or $number -lt 1 -or $number -gt 2147483647) {
+        $shown = $(if ($null -eq $Value) { 'null' } else { "$($Value.GetType().Name) '$(([string]$Value).Substring(0, [Math]::Min(20, ([string]$Value).Length)))'" })
+        throw "A PR number must be a positive integer. Got: $shown."
+    }
+    [int]$number
+}
+
 function Merge-GhAppApprovedPullRequest {
     [CmdletBinding()]
-    param([Parameter(Mandatory)][ValidateRange(1, 2147483647)][int[]]$Numbers,
+    param([Parameter(Mandatory)][object[]]$Numbers,
         [Parameter(Mandatory)][string]$Worktree, [Parameter(Mandatory)][Alias('Log')][string]$LogPath,
         [string]$LedgerPath, [ValidateRange(1, 3600)][int]$TimeoutSeconds = 1200,
         [ValidateRange(1, 60)][int]$PollSeconds = 15, [string]$DeleteBranchPrefix, [Alias('Repo')][string]$Repository)
@@ -1999,8 +2014,18 @@ function Merge-GhAppApprovedPullRequest {
     if ($PSBoundParameters.ContainsKey('DeleteBranchPrefix') -and [string]::IsNullOrWhiteSpace($DeleteBranchPrefix)) {
         throw 'DeleteBranchPrefix must be nonempty when given.'
     }
+    $Numbers = @($Numbers | ForEach-Object { ConvertTo-GhAppPullRequestNumber $_ })
     $LedgerPath = Get-GhAppLedgerPath $context $LedgerPath
     $LogPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($LogPath)
+    # Every number must be in the review ledger of this repository before any PR is read or merged, so a wrong number
+    # stops the whole batch and no earlier PR in it is merged first.
+    foreach ($number in $Numbers) {
+        if (-not (Test-GhAppReviewRequested $context $number $LedgerPath)) {
+            $message = "#$number stop: no review ledger entry for $($context.owner)/$($context.repo); nothing was merged."
+            Write-GhAppMergeLog $LogPath "#$number error: $message"
+            throw $message
+        }
+    }
     foreach ($number in $Numbers) {
         $lock = $null
         try {
@@ -2090,9 +2115,10 @@ function Get-GhAppUnresolvedThreadCount {
 # line to tier-b-merges.jsonl next to the review ledger.
 function Merge-GhAppTierBPullRequest {
     [CmdletBinding()]
-    param([Parameter(Mandatory)][ValidateRange(1, 2147483647)][int]$Number,
+    param([Parameter(Mandatory)][object]$Number,
         [Parameter(Mandatory)][string]$ExpectedHeadSha, [Parameter(Mandatory)][Alias('Log')][string]$LogPath,
         [string]$LedgerPath, [string]$ReviewRecordPattern, [string]$DeleteBranchPrefix, [Alias('Repo')][string]$Repository)
+    $Number = ConvertTo-GhAppPullRequestNumber $Number
     $context = Get-GhAppContext $Repository
     $head = Assert-GhAppSha 'ExpectedHeadSha' $ExpectedHeadSha
     Assert-GhAppReviewRecordPattern $ReviewRecordPattern

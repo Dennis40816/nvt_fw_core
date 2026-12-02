@@ -442,6 +442,8 @@ Set-GhAppPullRequestBase -Number 7 -NewBase main -ExpectedHeadSha '<HEAD_SHA>' -
 ## Merge-GhAppApprovedPullRequest
 
 This function processes PR numbers in the caller's order.
+Every number must be a positive integer, given as an integer or as a decimal string. A `[char]` such as `'f'` (which PowerShell would convert to 102), a double, a bool, `0` or a negative number stops the call before any request.
+Every number must also have an entry in the review ledger of this repository. If one has none, the call stops before it reads or merges any PR of the batch.
 It skips closed or merged PRs.
 It stops the batch at the first unsafe operation or failed request.
 
@@ -550,6 +552,7 @@ Merge-GhAppApprovedPullRequest -Numbers 7,8 -Worktree . -LogPath .\merge.log -De
 ## Merge-GhAppTierBPullRequest
 
 This function merges one tier B pull request. The owner does not approve a tier B pull request, so the tool proves every condition itself and refuses when one fails.
+`-Number` must be a positive integer, given as an integer or as a decimal string. Any other value, such as a `[char]`, stops the call before any request.
 It needs no review request and no owner approval. It reads the PR, its reviews, its workflow runs, its files and its review threads.
 
 The tool refuses unless all of these hold:

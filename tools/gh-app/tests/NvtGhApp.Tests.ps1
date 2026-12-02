@@ -1871,6 +1871,43 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
             @(Get-Calls).Count | Should Be 22
             Assert-NoToken $log
         }
+        foreach ($bad in @(
+            @{ Value = 'f'; Shown = "String 'f'" }, @{ Value = [char]'f'; Shown = "Char 'f'" }, @{ Value = 0; Shown = "Int32 '0'" },
+            @{ Value = '0'; Shown = "String '0'" }, @{ Value = -5; Shown = "Int32 '-5'" }, @{ Value = 'abc12'; Shown = "String 'abc12'" },
+            @{ Value = '7x'; Shown = "String '7x'" }, @{ Value = 7.5; Shown = "Double '7.5'" }, @{ Value = $true; Shown = "Boolean 'True'" },
+            @{ Value = '99999999999'; Shown = "String '99999999999'" }, @{ Value = "8`n"; Shown = "String '8`n'" },
+            @{ Value = ' 8'; Shown = "String ' 8'" }, @{ Value = '+8'; Shown = "String '+8'" }
+        )) {
+            It "rejects the PR number $($bad.Shown) before any call, and merges nothing from the same batch" {
+                Get-Message { Merge-GhAppApprovedPullRequest -Numbers @(7, $bad.Value) -Worktree $script:GitRoot -LogPath $script:LogFile -PollSeconds 1 } |
+                    Should Be "A PR number must be a positive integer. Got: $($bad.Shown)."
+                @(Get-Calls).Count | Should Be 0
+                [IO.File]::Exists($script:LogFile) | Should Be $false
+            }
+        }
+        It 'rejects a null element in the PR numbers before any call' {
+            Get-Message { Merge-GhAppApprovedPullRequest -Numbers @(7, $null) -Worktree $script:GitRoot -LogPath $script:LogFile -PollSeconds 1 } |
+                Should Not Be 'NO ERROR'
+            @(Get-Calls).Count | Should Be 0
+        }
+        It 'accepts an integer and a decimal string as PR numbers' {
+            Set-Responses @((New-MergeSteps 7) + (New-MergeSteps 8))
+            $results = @(Merge-GhAppApprovedPullRequest -Numbers @(7, '8') -Worktree $script:GitRoot -LogPath $script:LogFile -PollSeconds 1 -DeleteBranchPrefix 'test/')
+            @($results | ForEach-Object { $_.Number }) -join ',' | Should Be '7,8'
+        }
+        It 'refuses a PR number that is not in the review ledger before it reads or merges any PR' {
+            Get-Message { Merge-GhAppApprovedPullRequest -Numbers @(7, 9) -Worktree $script:GitRoot -LogPath $script:LogFile -PollSeconds 1 } |
+                Should Be "#9 stop: no review ledger entry for $script:RepositoryName; nothing was merged."
+            @(Get-Calls).Count | Should Be 0
+            [IO.File]::ReadAllText($script:LogFile) | Should Match '#9 error: #9 stop: no review ledger entry'
+            [IO.File]::ReadAllText($script:LogFile) | Should Not Match '#7 start'
+        }
+        It 'does not count a ledger entry of another repository' {
+            Add-LedgerFixture 9 -Repo 'other-repo'
+            Get-Message { Merge-GhAppApprovedPullRequest -Numbers @(9) -Worktree $script:GitRoot -LogPath $script:LogFile -PollSeconds 1 } |
+                Should Be "#9 stop: no review ledger entry for $script:RepositoryName; nothing was merged."
+            @(Get-Calls).Count | Should Be 0
+        }
         It 'skips a PR that is already closed' {
             Set-Responses @((New-PrStep -Pr (New-Pr -State CLOSED)))
             Invoke-MergeFixture
@@ -2165,7 +2202,7 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
             Set-Responses @((New-PrStep -Pr (New-Pr -Head $script:CleanMerge)),
                 (New-ReviewStep -Reviews @((New-Review -Head $script:CleanMerge))))
             Get-Message { Invoke-ReviewMergeFixture } | Should Match 'no review ledger entry'
-            @(Get-Calls).Count | Should Be 1
+            @(Get-Calls).Count | Should Be 0
             [IO.File]::Exists($env:NVT_GHAPP_HELPER_CALLS) | Should Be $false
         }
         It 'ignores entries for other repositories and PRs' {
@@ -2174,21 +2211,21 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
             Add-LedgerFixture -Number 8
             Set-Responses @((New-PrStep))
             Get-Message { Invoke-ReviewMergeFixture } | Should Match 'no review ledger entry'
-            @(Get-Calls).Count | Should Be 1
+            @(Get-Calls).Count | Should Be 0
         }
         It 'refuses to merge when the ledger cannot be opened, and does not call it a missing entry' {
             [void][IO.Directory]::CreateDirectory($script:LedgerFile)
             try {
                 Set-Responses @((New-PrStep))
                 Get-Message { Invoke-ReviewMergeFixture } | Should Match 'The review ledger contains an invalid entry or could not be read\.'
-                @(Get-Calls).Count | Should Be 1
+                @(Get-Calls).Count | Should Be 0
             } finally { [IO.Directory]::Delete($script:LedgerFile) }
         }
         It 'treats an empty ledger as no entry when it merges' {
             [IO.File]::WriteAllText($script:LedgerFile, '')
             Set-Responses @((New-PrStep))
             Get-Message { Invoke-ReviewMergeFixture } | Should Match 'no review ledger entry'
-            @(Get-Calls).Count | Should Be 1
+            @(Get-Calls).Count | Should Be 0
         }
         It 'uses the latest appended entry even when its timestamp is earlier' {
             Add-LedgerFixture -Head $script:NonMerge -RequestedAt '2026-01-01T01:00:00Z'
@@ -2377,7 +2414,7 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
             Mock Get-GhAppReviewRequest {
                 $script:LedgerReads++
                 [pscustomobject]@{ Head = $script:ReviewedSha; Base = 'main'; RequestedAt = [DateTimeOffset]$(
-                    if ($script:LedgerReads -eq 1) { '2025-12-31T23:00:00Z' } else { '2026-01-01T01:00:00Z' }) }
+                    if ($script:LedgerReads -le 2) { '2025-12-31T23:00:00Z' } else { '2026-01-01T01:00:00Z' }) }
             }
             Set-Responses @(New-ReviewMergeSteps)
             Get-Message { Invoke-ReviewMergeFixture } | Should Match 'no owner approval after review request'
@@ -3444,7 +3481,7 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
         It 'stops a merge when no review request is on file, even with a renamed base' {
             Set-Responses @((New-PrStep -Pr (New-Pr -Head $script:ReviewedSha -BaseHead $script:BaseUpdateCommits[0] -BaseName release)))
             Get-Message { Invoke-ReviewMergeFixture } | Should Match 'no review ledger entry'
-            @(Get-Calls).Count | Should Be 1
+            @(Get-Calls).Count | Should Be 0
         }
         It 'accepts a renamed base when the request has the same patch-id, without a new registration' {
             Add-LedgerFixture -Head $script:ReviewedSha -PatchId $script:PatchId
@@ -4435,6 +4472,21 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
             Get-Message { Merge-GhAppTierBPullRequest -Number 7 -ExpectedHeadSha $script:HeadSha -LogPath $script:LogFile -DeleteBranchPrefix ' ' } |
                 Should Be 'DeleteBranchPrefix must be nonempty when given.'
             @(Get-Calls).Count | Should Be 0
+        }
+        foreach ($bad in @(
+            @{ Value = 'f'; Shown = "String 'f'" }, @{ Value = [char]'f'; Shown = "Char 'f'" }, @{ Value = 0; Shown = "Int32 '0'" },
+            @{ Value = 'abc'; Shown = "String 'abc'" }, @{ Value = -1; Shown = "Int32 '-1'" }, @{ Value = 7.5; Shown = "Double '7.5'" },
+            @{ Value = "7`n"; Shown = "String '7`n'" }
+        )) {
+            It "rejects the PR number $($bad.Shown) before any call" {
+                Get-Message { Merge-GhAppTierBPullRequest -Number $bad.Value -ExpectedHeadSha $script:HeadSha -LogPath $script:LogFile } |
+                    Should Be "A PR number must be a positive integer. Got: $($bad.Shown)."
+                @(Get-Calls).Count | Should Be 0
+                [IO.File]::Exists($script:LogFile) | Should Be $false
+            }
+        }
+        It 'accepts a decimal string as the PR number' {
+            Get-Message { Merge-GhAppTierBPullRequest -Number '7' -ExpectedHeadSha 'abc123' -LogPath $script:LogFile } | Should Match 'ExpectedHeadSha'
         }
         It 'rejects a head that is not a full SHA before any call' {
             Get-Message { Merge-GhAppTierBPullRequest -Number 7 -ExpectedHeadSha 'abc123' -LogPath $script:LogFile } | Should Match 'ExpectedHeadSha'
