@@ -1606,6 +1606,22 @@ function Measure-Syntax {
     $m['extensions'] = @{ scope = 'syntax only; use Verify with Solution for enforcement'; diagnosticFingerprints = 'SDK Roslyn diagnostic-syntax-v1'; projectCoverage = 'evaluated Compile ownership during enforcement' }
     return $m
 }
+function Invoke-DupRatchet([switch]$Update) {
+    $relative = 'eng/code-health/dup-baseline.json'
+    $path = Join-Path $Root $relative
+    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
+        if (-not $script:AllowedCommit -or -not (& git -C $Root ls-tree --name-only $script:AllowedCommit -- $relative)) { return 0 }
+        Write-Host "$relative was removed; a repository that has the duplicate-code baseline keeps it."
+        return 1
+    }
+    $arguments = @('-I', '-B', '-X', 'utf8', (Join-Path $PSScriptRoot 'dup_ratchet.py'), '--repo', $Repo, '--root', $Root, '--baseline', $path)
+    if ($script:AllowedCommit) { $arguments += @('--base-ref', $script:AllowedCommit) }
+    if ($Update) { $arguments += '--update' }
+    & python @arguments | ForEach-Object { Write-Host $_ }
+    if ($LASTEXITCODE -notin @(0, 1)) { throw "Duplicate-code ratchet exited $LASTEXITCODE" }
+    return $LASTEXITCODE
+}
+
 function Get-Hash([string]$Text) {
     # Identity hashes ignore line endings: a CRLF and an LF checkout of the same source must agree.
     $normalized = $Text.Replace("`r`n", "`n").Replace("`r", "`n")
@@ -1717,6 +1733,9 @@ try {
             }
             Compare-Debt $baseline $measurement 'values' ($Mode -eq 'Verify')
             Compare-TestDebtMeasurement $testDebt $measurement ($Mode -eq 'Verify')
+            if ($Mode -eq 'Verify' -or ($Mode -eq 'LowerBaseline' -and $script:Failures -eq 0)) {
+                if ((Invoke-DupRatchet -Update:($Mode -eq 'LowerBaseline')) -ne 0) { $script:Failures++ }
+            }
             if ($script:Failures -gt 0) { $exitCode = 1 }
             elseif ($Mode -eq 'LowerBaseline') {
                 $matches = Match-Entities $baseline.entities $measurement.entities

@@ -145,6 +145,13 @@ This section gives the workflow steps and the rules that three applications foun
 | `.gitattributes` line for the checker | Not needed. | Needed (see above). |
 | Pin synchronization | Lock, copies in `eng/core-health/` and ledgers only. | The same, plus the checker copy and the schema file. `Adopt` refuses the schema path, so a synchronization that needs `Adopt` cannot use way B. |
 
+A way B application that enables the optional duplicate-code ratchet must also copy
+`tools/repo-checks/dup_ratchet.py` next to its checker from the same approved Core commit.
+Way A already has it in `.core`. Both ways need Python 3.10 or later on PATH and their own
+`eng/code-health/dup-baseline.json`; see [enrollment and operation](../repo-health.md#duplicate-code-ratchet).
+Without that baseline, neither the companion nor Python is needed for this step.
+The six files in `copyFiles` and the schema are unchanged.
+
 The checker reads its schema from `csharp/schema.json` next to the script.
 When that file is missing, it reads `schema.json` next to the script.
 An application copy has no `csharp` directory, so it uses the second file.
