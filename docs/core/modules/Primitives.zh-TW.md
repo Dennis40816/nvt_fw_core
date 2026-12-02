@@ -104,8 +104,6 @@ UI 測試保留 `PropertiesHaveFrozenDefaults`、`ZeroSizeAndCollapsedChildrenKe
 
 `ItemSpacingChangedDuringChildArrangeSettlesToUpdatedRectangles` 讓第一個子項目在 `ArrangeOverride` 將 `ItemSpacing` 從 5 改為 10，並以 `UpdateLayout()` 完成後續版面配置，不使用 sleeps。在寬度 70、列間距 7、三個 `20x10` 子項目下，固定最終矩形為 `(0,0,20,10), (0,17,20,10), (30,17,20,10)`，期望尺寸為 `50x27`。
 
-本次重構僅透過閱讀原始碼、API 宣告及分析器設定進行核對，未在 sandbox 建置或執行測試。主機驗證須執行 Core Layout 與 Avalonia Primitives 兩組測試。
-
 還原套件後執行：
 
 ```powershell

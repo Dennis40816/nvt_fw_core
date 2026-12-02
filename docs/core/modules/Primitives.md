@@ -104,8 +104,6 @@ The UI suite retains `PropertiesHaveFrozenDefaults`, `ZeroSizeAndCollapsedChildr
 
 `ItemSpacingChangedDuringChildArrangeSettlesToUpdatedRectangles` changes `ItemSpacing` from 5 to 10 inside the first child's `ArrangeOverride` and uses `UpdateLayout()` to settle subsequent layout without sleeps. For width 70, line spacing 7 and three `20x10` children, it pins final rectangles `(0,0,20,10), (0,17,20,10), (30,17,20,10)` and desired size `50x27`.
 
-For this refactor, validation was limited to reading source, API declarations and analyzer configuration; no build or tests were run in the sandbox. Host validation must run both the Core Layout tests and the Avalonia Primitives tests.
-
 Run after restore:
 
 ```powershell
