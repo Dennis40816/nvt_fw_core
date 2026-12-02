@@ -38,6 +38,18 @@ internal sealed class ImmutableBootstrapProcessLaunch : IImmutableBootstrapLaunc
 
     private Process? StartedProcess => _authority.StartTask.IsCompletedSuccessfully ? _authority.StartTask.Result : null;
 
+    // Observe after Dispose: completion includes the finally block that releases the lifetime lease.
+    internal Task CleanupCompletion
+    {
+        get
+        {
+            lock (_cleanupSync)
+            {
+                return _cleanupTask ?? Task.CompletedTask;
+            }
+        }
+    }
+
     public void Dispose()
     {
         if (Volatile.Read(ref _state) != (int)LaunchPhase.Completed)
