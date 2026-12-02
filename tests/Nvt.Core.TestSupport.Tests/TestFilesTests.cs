@@ -53,6 +53,59 @@ public sealed class TestFilesTests
         Assert.NotNull(canceled);
     }
 
+    /// <summary>Both text readers detect Unicode BOMs and preserve non-ASCII content and line endings.</summary>
+    [Theory]
+    [InlineData("utf8", false)]
+    [InlineData("utf8", true)]
+    [InlineData("utf16le", true)]
+    [InlineData("utf16be", true)]
+    [InlineData("utf32", true)]
+    public async Task ReadAllTextDetectsEncodingAsync(string encodingName, bool bom)
+    {
+        using var workspace = TestWorkspace.Create();
+        string path = workspace.GetPath("text.txt");
+        const string Text = "fixture \u2713\r\nnext\n";
+        Encoding encoding = encodingName switch
+        {
+            "utf16le" => Encoding.Unicode,
+            "utf16be" => Encoding.BigEndianUnicode,
+            "utf32" => Encoding.UTF32,
+            _ => new UTF8Encoding(bom),
+        };
+        TestFiles.WriteAllBytes(path, [.. encoding.GetPreamble(), .. encoding.GetBytes(Text)]);
+
+        Assert.Equal(Text, TestFiles.ReadAllText(path));
+        Assert.Equal(Text, await TestFiles.ReadAllTextAsync(path, TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>Malformed UTF-8 uses replacement characters, matching the default file text reader.</summary>
+    [Fact]
+    public async Task ReadAllTextReplacesInvalidUtf8Async()
+    {
+        using var workspace = TestWorkspace.Create();
+        string path = workspace.GetPath("invalid.txt");
+        TestFiles.WriteAllBytes(path, [0xC3, 0x28]);
+
+        Assert.Equal("\uFFFD(", TestFiles.ReadAllText(path));
+        Assert.Equal("\uFFFD(", await TestFiles.ReadAllTextAsync(path, TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>A canceled read completes before attempting to open a missing fixture.</summary>
+    [Fact]
+    public async Task ReadAllTextAsyncCancelsBeforeOpeningAsync()
+    {
+        using var workspace = TestWorkspace.Create();
+        string path = workspace.GetPath("missing.txt");
+        using var cancellation = new CancellationTokenSource();
+        await cancellation.CancelAsync();
+
+        OperationCanceledException? canceled = null;
+        try { _ = await TestFiles.ReadAllTextAsync(path, cancellation.Token); } catch (OperationCanceledException thrown) { canceled = thrown; }
+
+        Assert.NotNull(canceled);
+        Assert.False(File.Exists(path));
+    }
+
     /// <summary>An empty path is rejected.</summary>
     [Fact]
     public void EmptyPathIsRejected()

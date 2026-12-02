@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
 using Nvt.Core.Files.Windows;
+using Nvt.Core.TestSupport;
 using Xunit;
 
 namespace Nvt.Core.Tests.Files.Windows;
@@ -51,7 +52,7 @@ public sealed class WindowsStablePromotionAcquisitionTests
         }
         Assert.Null(acquired.Custody);
         Assert.Equal(WindowsStableCustodyIssue.Unavailable, acquired.Issue);
-        File.WriteAllBytes(payload, [9]);
+        TestFiles.WriteAllBytes(payload, [9], FileShare.Read);
         Directory.Move(root, root + ".released");
     }
 
@@ -130,7 +131,7 @@ public sealed class WindowsStablePromotionAcquisitionTests
             Assert.Throws<OverflowException>(() =>
                 WindowsStablePathCustody.TryAcquireImmutableTree(root, limits, TestContext.Current.CancellationToken));
         }
-        File.WriteAllBytes(payload, [2]);
+        TestFiles.WriteAllBytes(payload, [2], FileShare.Read);
         Directory.Move(root, root + ".released");
     }
 

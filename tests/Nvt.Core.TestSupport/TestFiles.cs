@@ -58,6 +58,30 @@ public static class TestFiles
         return bytes.ToArray();
     }
 
+    /// <summary>Reads the complete fixture text as UTF-8, detecting a BOM.</summary>
+    /// <param name="path">The file path.</param>
+    /// <returns>The file content.</returns>
+    internal static string ReadAllText(string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        using var reader = new StreamReader(path, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+        return reader.ReadToEnd();
+    }
+
+    /// <summary>Reads the complete fixture text asynchronously as UTF-8, detecting a BOM.</summary>
+    /// <param name="path">The file path.</param>
+    /// <param name="cancellationToken">Cancels the read, including before opening the file.</param>
+    /// <returns>The file content.</returns>
+    internal static async Task<string> ReadAllTextAsync(string path, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        cancellationToken.ThrowIfCancellationRequested();
+        await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read,
+            bufferSize: 4096, FileOptions.Asynchronous | FileOptions.SequentialScan);
+        using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+        return await reader.ReadToEndAsync(cancellationToken).ConfigureAwait(false);
+    }
+
     /// <summary>Creates or replaces a fixture asynchronously, allowing concurrent readers.</summary>
     /// <param name="path">The file path. The parent folder must exist.</param>
     /// <param name="bytes">The content.</param>

@@ -38,6 +38,10 @@ internal static class ProcessProbe
         return path;
     }
 
+    // A surviving child must use the OS temporary directory without holding the owned workspace open.
+    internal static string DetachedWorkingDirectory(TestWorkspace workspace) =>
+        Directory.GetParent(workspace.RootPath)!.FullName;
+
     internal static string CopyAndRename(TestWorkspace workspace, string name)
     {
         string source = Path.GetDirectoryName(Executable)!;
@@ -52,7 +56,7 @@ internal static class ProcessProbe
             File.Copy(file, Path.Combine(target, Path.GetRelativePath(source, file)));
         }
         string renamed = Path.Combine(target, name + (OperatingSystem.IsWindows() ? ".exe" : ""));
-        File.Move(Path.Combine(target, Path.GetFileName(Executable)), renamed);
+        TestFiles.Move(Path.Combine(target, Path.GetFileName(Executable)), renamed);
         return renamed;
     }
 }

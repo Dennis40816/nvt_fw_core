@@ -113,7 +113,7 @@ public sealed class ManagedStartDeadlineTests
         {
             Assert.True(deadline.TryBeginCreation());
             entered.SetResult();
-            await Task.Delay(Timeout.InfiniteTimeSpan, caller.Token);
+            await new SignalWait("worker cancellation").WaitAsync(caller.Token);
             return new(ManagedProcessStartOutcome.Ready, null);
         },
         static () => new(ManagedProcessStartOutcome.TerminationUnconfirmed, null),
