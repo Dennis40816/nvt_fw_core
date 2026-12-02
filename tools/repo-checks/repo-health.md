@@ -334,6 +334,50 @@ repository root.
 Adopt runs after the build and format stages. A failure of those stages stops it first. New analyzer
 warning IDs without a ledger entry and format findings cannot be adopted with it.
 
+### Duplicate-code ratchet
+
+When `eng/code-health/dup-baseline.json` exists, Verify also runs `dup_ratchet.py`
+next to the checker, using Python 3.10 or later on PATH. No workflow change is needed in Core.
+It finds exact C# token runs of at least 75 tokens under `src/`, ignoring comments and using
+directives. It excludes `bin`, `obj`, `.g.cs`, `.g.i.cs` and `.designer.cs`; tracked and
+untracked non-ignored source files both count. Every copy counts, and overlapping groups
+count each token once per file.
+
+- Above the total baseline: Verify fails and prints the growing files and line ranges.
+- Below it: Verify fails and asks for `-Mode LowerBaseline` in the same change.
+- With `-BaseRef`, the working baseline cannot exceed the merge-base baseline. A missing
+  baseline at that ref permits first introduction. Without `-BaseRef`, HEAD is the ceiling.
+- LowerBaseline writes a lower total and never raises it. It runs this step only after the
+  other health checks pass. Include `eng/code-health/dup-baseline.json` with the code change.
+- Without the file, the checker skips this step and needs no Python for it. When the file exists at
+  the base ref, removing it fails Verify.
+
+This is a total-only ratchet: removing an old copy can offset a new one. Differently written
+implementations and non-C# code are outside its scope. The `files` map provides diagnostics,
+not separate ceilings. The JSON keeps the source tool's `config` and `repos` format.
+
+An application enables it by seeding its own baseline once, then including it in the change:
+
+```powershell
+python -B tools/repo-checks/dup_ratchet.py --repo nfc --root . --update
+```
+
+Replace `nfc` with the application's repo key. For a checker in `.core`, run
+`.core/tools/repo-checks/dup_ratchet.py` with the same arguments from the application root.
+A local checker copy also needs `dup_ratchet.py` next to `repo-health.ps1`. Synchronize both
+from the same approved Core commit. Keep the existing lock/pin synchronization rules.
+The six policy bundle files and schema are unchanged.
+
+To run only this Verify step without building a solution, from the repository root:
+
+```powershell
+. ./tools/repo-checks/repo-health.ps1 -FunctionsOnly
+$Root = (Get-Location).Path
+$Repo = 'core'
+$script:AllowedCommit = 'origin/main'
+if ((Invoke-DupRatchet) -ne 0) { throw 'Duplicate-code ratchet failed' }
+```
+
 ### Test-duplication ledger
 
 The seven test rules above (`timeWaitsInTests` to `sameNameFakes`) answer to the testing
