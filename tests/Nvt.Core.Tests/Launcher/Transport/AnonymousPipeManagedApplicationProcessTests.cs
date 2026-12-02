@@ -3,7 +3,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
-using Nvt.Core.Launcher.Contracts;
 using Nvt.Core.Launcher.Coordination;
 using Nvt.Core.Launcher.Transport;
 using Nvt.Core.TestSupport;
@@ -16,21 +15,19 @@ namespace Nvt.Core.Tests.Launcher.Transport;
 [Collection(ProcessSerialCollection.Name)]
 public sealed class AnonymousPipeManagedApplicationProcessTests
 {
-    private const string JobNamePrefix = @"Local\CoreFixture.ManagedTree";
-
     /// <summary>A busy application lease stays unconfirmed when the deadline fires during acquisition.</summary>
     [Fact]
     public async Task BusyApplicationLeaseAtDeadlineIsTerminationUnconfirmedAsync()
     {
-        RequireWindows();
+        LinkedLauncherProbe.RequireWindows();
         using var workspace = TestWorkspace.Create();
         string statePath = workspace.GetPath("state/version-manager.v1.json");
-        var protocol = new ManagedLifetimeProtocol(TransportFixture.Names, JobNamePrefix);
+        ManagedLifetimeProtocol protocol = LinkedLauncherProbe.Protocol;
         using ManagedProcessLifetimeLease? held = ManagedProcessLifetimeLease.TryAcquire(
             protocol, statePath, ManagedProcessLifetimeKind.Application);
         Assert.NotNull(held);
         using var expiry = new CancellationTokenSource();
-        using var executableLease = new ProbeLease(workspace.GetPath("must-not-start.exe"), workspace.RootPath, true);
+        using var executableLease = new TransportFixture.ExecutableLease(workspace.GetPath("must-not-start.exe"), workspace.RootPath);
         bool validationReached = false;
         var hooks = new ManagedProcessStartHooks(
             BeforeStartValidation: _ => validationReached = true,
@@ -38,7 +35,7 @@ public sealed class AnonymousPipeManagedApplicationProcessTests
             AfterLifetimeAcquisition: expiry.Cancel);
         var adapter = new AnonymousPipeManagedApplicationProcess(
             TransportFixture.Descriptor, TransportFixture.ApplicationReadyCharacters, statePath,
-            JobNamePrefix, ManagedProcessTermination.Instance, hooks);
+            LinkedLauncherProbe.Protocol.JobNamePrefix, ManagedProcessTermination.Instance, hooks);
 
         ManagedProcessStartResult result = await adapter.StartUntilReadyAsync(
             workspace.RootPath, TransportFixture.Version, executableLease, TimeSpan.FromDays(1),
@@ -53,7 +50,7 @@ public sealed class AnonymousPipeManagedApplicationProcessTests
     [Fact]
     public async Task ExactReadySignalSucceeds()
     {
-        RequireWindows();
+        LinkedLauncherProbe.RequireWindows();
         using var fixture = ApplicationProbe.Create();
         fixture.RequireLifetimeCustodyCapability();
         ManagedProcessStartResult result = await fixture.RunAsync("ready", cancellationToken: TestContext.Current.CancellationToken);
@@ -65,7 +62,7 @@ public sealed class AnonymousPipeManagedApplicationProcessTests
     [Fact]
     public async Task InvalidUtf8ReadySignalIsRejected()
     {
-        RequireWindows();
+        LinkedLauncherProbe.RequireWindows();
         using var fixture = ApplicationProbe.Create();
         ManagedProcessStartResult result = await fixture.RunAsync("invalid-utf8", cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(ManagedProcessStartOutcome.InvalidReadySignal, result.Outcome);
@@ -75,7 +72,7 @@ public sealed class AnonymousPipeManagedApplicationProcessTests
     [Fact]
     public async Task OversizedReadySignalIsRejected()
     {
-        RequireWindows();
+        LinkedLauncherProbe.RequireWindows();
         using var fixture = ApplicationProbe.Create();
         fixture.RequireLifetimeCustodyCapability();
         ManagedProcessStartResult result = await fixture.RunAsync("oversized", cancellationToken: TestContext.Current.CancellationToken);
@@ -91,7 +88,7 @@ public sealed class AnonymousPipeManagedApplicationProcessTests
     [InlineData("exit", 0, ManagedProcessStartOutcome.ExitedBeforeReady)]
     public async Task ReadyIdentityAndPartialEofAreExact(string mode, int drop, ManagedProcessStartOutcome expected)
     {
-        RequireWindows();
+        LinkedLauncherProbe.RequireWindows();
         using var fixture = ApplicationProbe.Create();
         using var environment = new ProtocolEnvironmentScope(
             ("CORE_TEST_PROBE_PARTIAL_DROP", drop.ToString(CultureInfo.InvariantCulture)),
@@ -111,7 +108,7 @@ public sealed class AnonymousPipeManagedApplicationProcessTests
     [InlineData(129)]
     public async Task ReadyLineBoundaryCannotAuthenticateOversizedIdentity(int characters)
     {
-        RequireWindows();
+        LinkedLauncherProbe.RequireWindows();
         using var fixture = ApplicationProbe.Create();
         using var environment = new ProtocolEnvironmentScope(
             ("CORE_TEST_PROBE_OVERSIZE_CHARS", characters.ToString(CultureInfo.InvariantCulture)));
@@ -123,7 +120,7 @@ public sealed class AnonymousPipeManagedApplicationProcessTests
     [Fact]
     public async Task InvalidatedTreeLeaseFailsBeforeApplicationProcessStart()
     {
-        RequireWindows();
+        LinkedLauncherProbe.RequireWindows();
         using var fixture = ApplicationProbe.Create();
         bool created = false;
         var hooks = new ManagedProcessStartHooks(AfterProcessCreation: () => created = true);
@@ -137,7 +134,7 @@ public sealed class AnonymousPipeManagedApplicationProcessTests
     [Fact]
     public async Task PostCreateFailureTerminatesActualChild()
     {
-        RequireWindows();
+        LinkedLauncherProbe.RequireWindows();
         using var fixture = ApplicationProbe.Create();
         var hooks = new ManagedProcessStartHooks(AfterProcessCreation: static () =>
             throw new InvalidOperationException("Injected post-create failure."));
@@ -150,7 +147,7 @@ public sealed class AnonymousPipeManagedApplicationProcessTests
     [Fact]
     public async Task ExactCustomStatePathReachesManagedApplication()
     {
-        RequireWindows();
+        LinkedLauncherProbe.RequireWindows();
         using var fixture = ApplicationProbe.Create();
         string arguments = fixture.PathFor("arguments.txt");
         using var environment = new ProtocolEnvironmentScope(("CORE_TEST_PROBE_ARGS_PATH", arguments));
@@ -158,14 +155,14 @@ public sealed class AnonymousPipeManagedApplicationProcessTests
         Assert.Equal(ManagedProcessStartOutcome.Ready, result.Outcome);
         Assert.Equal(
             new[] { "--managed-root", Path.GetFullPath(fixture.Root), "--state-path", Path.GetFullPath(fixture.StatePath) },
-            await File.ReadAllLinesAsync(arguments, TestContext.Current.CancellationToken));
+            await TestFiles.ReadLinesAsync(arguments, TestContext.Current.CancellationToken));
     }
 
     /// <summary>Expiry triggered after actual creation cleans the Job before returning a timeout.</summary>
     [Fact]
     public async Task ReadyTimeoutFailsBoundedly()
     {
-        RequireWindows();
+        LinkedLauncherProbe.RequireWindows();
         using var fixture = ApplicationProbe.Create();
         using var expiry = new CancellationTokenSource();
         var hooks = new ManagedProcessStartHooks(AfterProcessCreation: expiry.Cancel, DeadlineSignal: expiry.Token);
@@ -178,7 +175,7 @@ public sealed class AnonymousPipeManagedApplicationProcessTests
     [Fact]
     public async Task CallerCancellationPropagatesAfterCreation()
     {
-        RequireWindows();
+        LinkedLauncherProbe.RequireWindows();
         using var fixture = ApplicationProbe.Create();
         using var caller = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         var hooks = new ManagedProcessStartHooks(AfterProcessCreation: caller.Cancel);
@@ -190,7 +187,7 @@ public sealed class AnonymousPipeManagedApplicationProcessTests
     [Fact]
     public async Task CallerCancellationBeforeLifetimeAcquisitionStartsNoChild()
     {
-        RequireWindows();
+        LinkedLauncherProbe.RequireWindows();
         using var fixture = ApplicationProbe.Create();
         using var caller = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         caller.Cancel();
@@ -205,7 +202,7 @@ public sealed class AnonymousPipeManagedApplicationProcessTests
     [Fact]
     public async Task ExpiryDuringFinalValidationPreventsCreation()
     {
-        RequireWindows();
+        LinkedLauncherProbe.RequireWindows();
         using var fixture = ApplicationProbe.Create();
         using var expiry = new CancellationTokenSource();
         bool created = false;
@@ -222,7 +219,7 @@ public sealed class AnonymousPipeManagedApplicationProcessTests
     [Fact]
     public async Task KillFailureReturnsUnconfirmedTermination()
     {
-        RequireWindows();
+        LinkedLauncherProbe.RequireWindows();
         using var fixture = ApplicationProbe.Create();
         using var expiry = new CancellationTokenSource();
         var hooks = new ManagedProcessStartHooks(AfterProcessCreation: expiry.Cancel, DeadlineSignal: expiry.Token);
@@ -238,9 +235,10 @@ public sealed class AnonymousPipeManagedApplicationProcessTests
     [InlineData(0)]
     public void NonpositiveReadyCeilingIsRejected(int maximum)
     {
+        using var workspace = TestWorkspace.Create();
         ArgumentOutOfRangeException exception = Assert.Throws<ArgumentOutOfRangeException>(() =>
             new AnonymousPipeManagedApplicationProcess(TransportFixture.Descriptor, maximum,
-                Path.Combine(Path.GetTempPath(), "unused-state.json"), JobNamePrefix));
+                workspace.GetPath("unused-state.json"), LinkedLauncherProbe.Protocol.JobNamePrefix));
         Assert.Equal("maximumReadyLineCharacters", exception.ParamName);
     }
 
@@ -252,8 +250,9 @@ public sealed class AnonymousPipeManagedApplicationProcessTests
     [InlineData(129)]
     public void ExplicitReadyCeilingIsAccepted(int maximum)
     {
+        using var workspace = TestWorkspace.Create();
         _ = new AnonymousPipeManagedApplicationProcess(TransportFixture.Descriptor, maximum,
-            Path.Combine(Path.GetTempPath(), "unused-state.json"), JobNamePrefix);
+            workspace.GetPath("unused-state.json"), LinkedLauncherProbe.Protocol.JobNamePrefix);
     }
 
     /// <summary>The supervised start rejects zero and negative physical budgets before a lifetime can be acquired.</summary>
@@ -262,18 +261,19 @@ public sealed class AnonymousPipeManagedApplicationProcessTests
     [InlineData(0)]
     public async Task NonpositiveReadyDeadlineIsRejected(long ticks)
     {
-        using var lease = new ProbeLease("unused.exe", Path.GetTempPath(), true);
-        var process = new AnonymousPipeManagedApplicationProcess(TransportFixture.Descriptor, 128,
-            Path.Combine(Path.GetTempPath(), "unused-state.json"), JobNamePrefix);
+        using var workspace = TestWorkspace.Create();
+        using var lease = new TransportFixture.ExecutableLease("unused.exe", workspace.RootPath);
+        var process = new AnonymousPipeManagedApplicationProcess(TransportFixture.Descriptor, TransportFixture.ApplicationReadyCharacters,
+            workspace.GetPath("unused-state.json"), LinkedLauncherProbe.Protocol.JobNamePrefix);
         ArgumentOutOfRangeException exception = await Assert.ThrowsAsync<ArgumentOutOfRangeException>(async () =>
-            await process.StartUntilReadyAsync(Path.GetTempPath(), TransportFixture.Version, lease,
+            await process.StartUntilReadyAsync(workspace.RootPath, TransportFixture.Version, lease,
                 TimeSpan.FromTicks(ticks), TestContext.Current.CancellationToken));
         Assert.Equal("readyDeadline", exception.ParamName);
     }
 
     private static async Task WaitForApplicationLifetimeExitAsync(string statePath)
     {
-        var protocol = new ManagedLifetimeProtocol(TransportFixture.Names, JobNamePrefix);
+        ManagedLifetimeProtocol protocol = LinkedLauncherProbe.Protocol;
         long startTimestamp = TimeProvider.System.GetTimestamp();
         ManagedProcessLifetimeStatus status;
         while ((status = ManagedProcessLifetimeLease.GetStatus(protocol, statePath,
@@ -285,20 +285,7 @@ public sealed class AnonymousPipeManagedApplicationProcessTests
         Assert.Equal(ManagedProcessLifetimeStatus.Exited, status);
     }
 
-    private static void RequireWindows()
-    {
-        if (!OperatingSystem.IsWindows())
-        {
-            Assert.Skip("This test requires Windows contained creation and Job supervision.");
-        }
-    }
 
-    private sealed record ProbeLease(string ExecutablePath, string WorkingDirectory, bool IsValidForStart)
-        : IManagedExecutableLaunchLease
-    {
-        public bool TryValidateForStart() => IsValidForStart;
-        public void Dispose() { }
-    }
 
     private sealed class ApplicationProbe : IDisposable
     {
@@ -328,7 +315,7 @@ public sealed class AnonymousPipeManagedApplicationProcessTests
             CancellationToken cancellationToken = default)
         {
             using var environment = new ProtocolEnvironmentScope(("CORE_TEST_PROBE_MODE", mode));
-            using var lease = new ProbeLease(_files.Executable, Path.GetDirectoryName(_files.Executable)!, validForStart);
+            using var lease = new TransportFixture.ExecutableLease(_files.Executable, Path.GetDirectoryName(_files.Executable)!, validForStart);
             ManagedProcessStartHooks effective = (hooks ?? new()) with
             {
                 BeforeStartValidation = info =>
@@ -337,8 +324,8 @@ public sealed class AnonymousPipeManagedApplicationProcessTests
                     hooks?.BeforeStartValidation?.Invoke(info);
                 },
             };
-            var process = new AnonymousPipeManagedApplicationProcess(TransportFixture.Descriptor, 128,
-                StatePath, JobNamePrefix, termination ?? ManagedProcessTermination.Instance, effective);
+            var process = new AnonymousPipeManagedApplicationProcess(TransportFixture.Descriptor, TransportFixture.ApplicationReadyCharacters,
+                StatePath, LinkedLauncherProbe.Protocol.JobNamePrefix, termination ?? ManagedProcessTermination.Instance, effective);
             return await process.StartUntilReadyAsync(Root, TransportFixture.Version, lease,
                 TimeSpan.FromSeconds(5), cancellationToken == default
                     ? TestContext.Current.CancellationToken : cancellationToken);

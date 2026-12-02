@@ -17,21 +17,19 @@ namespace Nvt.Core.Tests.Launcher.Transport;
 [Collection(ProcessSerialCollection.Name)]
 public sealed class AnonymousPipeManagedLauncherProcessTests
 {
-    private const string JobNamePrefix = @"Local\CoreFixture.ManagedTree";
-
     /// <summary>A busy Launcher lease stays unconfirmed when the deadline fires during acquisition.</summary>
     [Fact]
     public async Task BusyLauncherLeaseAtDeadlineIsTerminationUnconfirmedAsync()
     {
-        RequireWindows();
+        LinkedLauncherProbe.RequireWindows();
         using var workspace = TestWorkspace.Create();
         string statePath = workspace.GetPath("state/version-manager.v1.json");
-        var protocol = new ManagedLifetimeProtocol(TransportFixture.Names, JobNamePrefix);
+        ManagedLifetimeProtocol protocol = LinkedLauncherProbe.Protocol;
         using ManagedProcessLifetimeLease? held = ManagedProcessLifetimeLease.TryAcquire(
             protocol, statePath, ManagedProcessLifetimeKind.Launcher);
         Assert.NotNull(held);
         using var expiry = new CancellationTokenSource();
-        using var executableLease = new ProbeLease(workspace.GetPath("must-not-start.exe"), workspace.RootPath);
+        using var executableLease = new TransportFixture.ExecutableLease(workspace.GetPath("must-not-start.exe"), workspace.RootPath);
         using var environment = new ProtocolEnvironmentScope((TransportFixture.Names.BootstrapAdmissionHandle, null));
         using BootstrapAdmissionSignal admission = BootstrapAdmissionSignal.Capture(TransportFixture.Names);
         bool validationReached = false;
@@ -54,7 +52,7 @@ public sealed class AnonymousPipeManagedLauncherProcessTests
     [Fact]
     public async Task ExactReadyCarriesCustomStatePathToCandidate()
     {
-        RequireWindows();
+        LinkedLauncherProbe.RequireWindows();
         using var workspace = TestWorkspace.Create();
         string executable = ProcessProbe.CopyAndRename(workspace, "Fixture.Launcher");
         string statePath = workspace.GetPath("state/custom state.json");
@@ -77,7 +75,7 @@ public sealed class AnonymousPipeManagedLauncherProcessTests
     [Fact]
     public async Task AcceptedOuterReadyKeepsChildAndGrandchildAlive()
     {
-        RequireWindows();
+        LinkedLauncherProbe.RequireWindows();
         using var workspace = TestWorkspace.Create();
         string executable = ProcessProbe.CopyAndRename(workspace, "Fixture.Launcher");
         string marker = workspace.GetPath("accepted-tree");
@@ -122,7 +120,7 @@ public sealed class AnonymousPipeManagedLauncherProcessTests
     public async Task ExactReadyWireAndFrozenFailureMappingArePreserved(
         string mode, int drop, LauncherProcessStartOutcome expected)
     {
-        RequireWindows();
+        LinkedLauncherProbe.RequireWindows();
         using var workspace = TestWorkspace.Create();
         string executable = ProcessProbe.CopyAndRename(workspace, "Fixture.Launcher");
         using var environment = ProbeEnvironment(mode);
@@ -144,7 +142,7 @@ public sealed class AnonymousPipeManagedLauncherProcessTests
     [InlineData(4097)]
     public async Task LauncherReadyCharacterBoundaryIsExact(int characters)
     {
-        RequireWindows();
+        LinkedLauncherProbe.RequireWindows();
         using var workspace = TestWorkspace.Create();
         string executable = ProcessProbe.CopyAndRename(workspace, "Fixture.Launcher");
         using var environment = ProbeEnvironment("oversized");
@@ -165,7 +163,7 @@ public sealed class AnonymousPipeManagedLauncherProcessTests
     [InlineData(true)]
     public async Task ManagedLauncherPropagatesOnlyExplicitBootstrapIdentity(bool explicitIdentity)
     {
-        RequireWindows();
+        LinkedLauncherProbe.RequireWindows();
         ManagedImmutableBootstrapIdentity identity = ManagedImmutableBootstrapIdentity.Create(
             TransportFixture.Descriptor, TransportFixture.Descriptor.BootstrapExecutableFileName, 67890, new string('b', 64));
         string[] observation = await ObserveIdentityAsync(explicitIdentity ? identity : null, "1|forged");
@@ -181,7 +179,7 @@ public sealed class AnonymousPipeManagedLauncherProcessTests
     [Fact]
     public async Task ManagedLauncherDoesNotLaunderAmbientBootstrapIdentity()
     {
-        RequireWindows();
+        LinkedLauncherProbe.RequireWindows();
         string[] observation = await ObserveIdentityAsync(null,
             $"1|{TransportFixture.Descriptor.BootstrapExecutableFileName}|12345|{new string('a', 64)}");
         Assert.Equal("Captured", observation[0]);
@@ -194,7 +192,7 @@ public sealed class AnonymousPipeManagedLauncherProcessTests
     [Fact]
     public async Task ManagedLauncherClearsMalformedIdentityAndStillReachesReady()
     {
-        RequireWindows();
+        LinkedLauncherProbe.RequireWindows();
         string[] observation = await ObserveIdentityAsync(null, "1|malformed");
         Assert.Equal("Captured", observation[0]);
         Assert.Equal("<null>", observation[1]);
@@ -215,7 +213,7 @@ public sealed class AnonymousPipeManagedLauncherProcessTests
         LauncherProcessStartResult result = await process.StartUntilReadyAsync(workspace.Root, workspace.PathFor("state.json"),
             TransportFixture.Launcher(), lease, TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
         Assert.Equal(LauncherProcessStartOutcome.Ready, result.Outcome);
-        string[] observation = await File.ReadAllLinesAsync(marker, TestContext.Current.CancellationToken);
+        string[] observation = await TestFiles.ReadLinesAsync(marker, TestContext.Current.CancellationToken);
         Assert.Equal(6, observation.Length);
         return observation;
     }
@@ -224,7 +222,7 @@ public sealed class AnonymousPipeManagedLauncherProcessTests
     [Fact]
     public async Task CandidateReadyTimeoutThenLkgReadyDoesNotReemitAdmission()
     {
-        RequireWindows();
+        LinkedLauncherProbe.RequireWindows();
         using var workspace = TestWorkspace.Create();
         string executable = ProcessProbe.CopyAndRename(workspace, "Fixture.Launcher");
         using var pipe = new AnonymousPipeServerStream(PipeDirection.In, HandleInheritability.Inheritable);
@@ -260,7 +258,7 @@ public sealed class AnonymousPipeManagedLauncherProcessTests
     [Fact]
     public async Task NestedUnconfirmedTerminationExitRemainsTyped()
     {
-        RequireWindows();
+        LinkedLauncherProbe.RequireWindows();
         using var workspace = TestWorkspace.Create();
         string executable = ProcessProbe.CopyAndRename(workspace, "Fixture.Launcher");
         using var environment = ProbeEnvironment("exit");
@@ -284,7 +282,7 @@ public sealed class AnonymousPipeManagedLauncherProcessTests
     public void NonpositiveCeilingsAreRejected(int ready, int identity, string parameter)
     {
         ArgumentOutOfRangeException exception = Assert.Throws<ArgumentOutOfRangeException>(() =>
-            new AnonymousPipeManagedLauncherProcess(TransportFixture.Descriptor, ready, identity, JobNamePrefix));
+            new AnonymousPipeManagedLauncherProcess(TransportFixture.Descriptor, ready, identity, LinkedLauncherProbe.Protocol.JobNamePrefix));
         Assert.Equal(parameter, exception.ParamName);
     }
 
@@ -297,7 +295,7 @@ public sealed class AnonymousPipeManagedLauncherProcessTests
     public void PositiveExplicitCeilingsAreAccepted(int ready, int identity)
     {
         using var environment = new ProtocolEnvironmentScope((TransportFixture.Names.BootstrapAdmissionHandle, null));
-        using var process = new AnonymousPipeManagedLauncherProcess(TransportFixture.Descriptor, ready, identity, JobNamePrefix);
+        using var process = new AnonymousPipeManagedLauncherProcess(TransportFixture.Descriptor, ready, identity, LinkedLauncherProbe.Protocol.JobNamePrefix);
         Assert.NotNull(process);
     }
 
@@ -312,7 +310,8 @@ public sealed class AnonymousPipeManagedLauncherProcessTests
                 hooks?.BeforeStartValidation?.Invoke(info);
             },
         };
-        return new(TransportFixture.Descriptor, 4096, 128, JobNamePrefix,
+        return new(TransportFixture.Descriptor, TransportFixture.LauncherReadyCharacters,
+            TransportFixture.BootstrapIdentityCharacters, LinkedLauncherProbe.Protocol.JobNamePrefix,
             ManagedProcessTermination.Instance, admission, effective, identity);
     }
 
@@ -323,7 +322,7 @@ public sealed class AnonymousPipeManagedLauncherProcessTests
             ("CORE_TEST_PROBE_APP_MANIFEST", new string('a', 64)), ("CORE_TEST_PROBE_ARGS_PATH", arguments),
             ("CORE_TEST_PROBE_TREE_MARKER", treeMarker), ("CORE_TEST_PROBE_IDENTITY_MARKER", identityMarker));
 
-    private static ProbeLease Lease(string executable) => new(executable, Path.GetDirectoryName(executable)!);
+    private static TransportFixture.ExecutableLease Lease(string executable) => new(executable, Path.GetDirectoryName(executable)!);
 
     private static bool IsRunning(int processId)
     {
@@ -342,14 +341,5 @@ public sealed class AnonymousPipeManagedLauncherProcessTests
         catch (ArgumentException) { }
     }
 
-    private static void RequireWindows()
-    {
-        if (!OperatingSystem.IsWindows()) { Assert.Skip("This test requires Windows contained creation and Job supervision."); }
-    }
 
-    private sealed record ProbeLease(string ExecutablePath, string WorkingDirectory) : IManagedExecutableLaunchLease
-    {
-        public bool TryValidateForStart() => true;
-        public void Dispose() { }
-    }
 }

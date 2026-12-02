@@ -55,9 +55,7 @@ public sealed class ManagedStartDeadlineBoundaryTests
             await entered.Task.WaitAsync(TestContext.Current.CancellationToken);
             await caller.CancelAsync();
             TimeSpan cleanup = 2 * ManagedProcessTermination.DefaultWaitTimeout;
-            await time.WhenPendingAsync(1, cleanup, TestContext.Current.CancellationToken)
-                .WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
-            Assert.False(result.IsCompleted);
+            await TransportFixture.WaitForStartCleanupAsync(result, time);
             time.Advance(cleanup);
             await TransportFixture.AssertCancelledAsync(result);
             Assert.False(exited.Task.IsCompleted);

@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
 using Nvt.Core.Launcher.Contracts;
+using Nvt.Core.Launcher.Transport;
 using Nvt.Core.TestSupport;
 using Xunit;
 
@@ -28,19 +29,31 @@ internal static class TransportFixture
 
     internal static async Task AssertCancelledAsync(Task task)
     {
-        var completed = new SignalWait("cancelled managed start");
-        _ = task.ContinueWith(
-            static (finished, state) =>
-            {
-                _ = finished.Exception;
-                _ = ((SignalWait)state!).Set();
-            },
-            completed,
+        // Observe the worker on the default scheduler without joining its synchronization context.
+        Task completed = task.ContinueWith(
+            static finished => { _ = finished.Exception; },
             CancellationToken.None,
             TaskContinuationOptions.ExecuteSynchronously,
             TaskScheduler.Default);
-        await completed.WaitAsync(TestContext.Current.CancellationToken);
+        await SignalWait.WaitAsync(completed, "cancelled managed start",
+            cancellationToken: TestContext.Current.CancellationToken);
         Assert.True(task.IsCanceled, "The managed start must preserve caller cancellation.");
+    }
+
+    internal static async Task WaitForStartCleanupAsync(Task start, ManualTimeProvider time)
+    {
+        Task pending = time.WhenPendingAsync(1, 2 * ManagedProcessTermination.DefaultWaitTimeout,
+            TestContext.Current.CancellationToken);
+        await SignalWait.WaitAsync(pending, "managed start cleanup timer",
+            cancellationToken: TestContext.Current.CancellationToken);
+        Assert.False(start.IsCompleted);
+    }
+
+    internal sealed record ExecutableLease(string ExecutablePath, string WorkingDirectory, bool IsValidForStart = true)
+        : IManagedExecutableLaunchLease
+    {
+        public bool TryValidateForStart() => IsValidForStart;
+        public void Dispose() { }
     }
 
     internal static ManagedLauncherIdentity Launcher() =>

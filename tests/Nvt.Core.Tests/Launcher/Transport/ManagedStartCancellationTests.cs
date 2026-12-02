@@ -46,7 +46,7 @@ public sealed class ManagedStartCancellationTests
         {
             await entered.Task.WaitAsync(TestContext.Current.CancellationToken);
             await caller.CancelAsync();
-            await WaitForCleanupAsync(start, time);
+            await TransportFixture.WaitForStartCleanupAsync(start, time);
             Assert.False(await lease.WaitAsync(0, TestContext.Current.CancellationToken));
             _ = release.Set();
 
@@ -83,7 +83,7 @@ public sealed class ManagedStartCancellationTests
         {
             await entered.Task.WaitAsync(TestContext.Current.CancellationToken);
             await caller.CancelAsync();
-            await WaitForCleanupAsync(start, time);
+            await TransportFixture.WaitForStartCleanupAsync(start, time);
             time.Advance(2 * ManagedProcessTermination.DefaultWaitTimeout);
 
             await TransportFixture.AssertCancelledAsync(start);
@@ -124,7 +124,7 @@ public sealed class ManagedStartCancellationTests
         {
             await entered.Task.WaitAsync(TestContext.Current.CancellationToken);
             await (callerCancellation ? caller : expiry).CancelAsync();
-            await WaitForCleanupAsync(start, time);
+            await TransportFixture.WaitForStartCleanupAsync(start, time);
             time.Advance(ManagedProcessTermination.DefaultWaitTimeout);
             Assert.False(start.IsCompleted);
             time.Advance(ManagedProcessTermination.DefaultWaitTimeout);
@@ -169,7 +169,7 @@ public sealed class ManagedStartCancellationTests
         {
             await entered.Task.WaitAsync(TestContext.Current.CancellationToken);
             await (callerCancellation ? caller : expiry).CancelAsync();
-            await WaitForCleanupAsync(start, time);
+            await TransportFixture.WaitForStartCleanupAsync(start, time);
             time.Advance(ManagedProcessTermination.DefaultWaitTimeout);
             _ = release.Set();
 
@@ -184,12 +184,4 @@ public sealed class ManagedStartCancellationTests
         }
     }
 
-    private static async Task WaitForCleanupAsync(Task start, ManualTimeProvider time)
-    {
-        Task pending = time.WhenPendingAsync(1, 2 * ManagedProcessTermination.DefaultWaitTimeout,
-            TestContext.Current.CancellationToken);
-        _ = await Task.WhenAny(start, pending).WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
-        Assert.False(start.IsCompleted);
-        await pending.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
-    }
 }
