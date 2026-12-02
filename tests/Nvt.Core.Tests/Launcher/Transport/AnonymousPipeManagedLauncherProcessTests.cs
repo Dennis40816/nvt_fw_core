@@ -66,8 +66,8 @@ public sealed class AnonymousPipeManagedLauncherProcessTests
                 childId = await ReadProcessMarkerAsync(marker + ".child");
                 Assert.Equal(LauncherProcessStartOutcome.Ready, result.Outcome);
             }
-            long exitDeadline = Environment.TickCount64 + 5_000;
-            while (IsRunning(rootId) && Environment.TickCount64 < exitDeadline)
+            long startTimestamp = TimeProvider.System.GetTimestamp();
+            while (IsRunning(rootId) && TimeProvider.System.GetElapsedTime(startTimestamp) < TimeSpan.FromMilliseconds(5_000))
             {
                 await Task.Delay(10, TestContext.Current.CancellationToken);
             }
@@ -296,8 +296,8 @@ public sealed class AnonymousPipeManagedLauncherProcessTests
 
     private static async Task<int> ReadProcessMarkerAsync(string marker)
     {
-        long deadline = Environment.TickCount64 + 5_000;
-        while (Environment.TickCount64 < deadline)
+        long startTimestamp = TimeProvider.System.GetTimestamp();
+        while (TimeProvider.System.GetElapsedTime(startTimestamp) < TimeSpan.FromMilliseconds(5_000))
         {
             try
             {

@@ -215,8 +215,8 @@ public sealed class ManagedProcessLifetimeLeaseTests
 
     private static async Task<int> ReadMarkerAsync(string marker)
     {
-        long deadline = Environment.TickCount64 + 5_000;
-        while (Environment.TickCount64 < deadline)
+        long startTimestamp = TimeProvider.System.GetTimestamp();
+        while (TimeProvider.System.GetElapsedTime(startTimestamp) < TimeSpan.FromMilliseconds(5_000))
         {
             try
             {

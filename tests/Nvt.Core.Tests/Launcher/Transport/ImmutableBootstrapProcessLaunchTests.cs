@@ -549,8 +549,8 @@ public sealed class ImmutableBootstrapProcessLaunchTests
 
     private static async Task WaitForProcessExitAsync(int processId)
     {
-        long deadline = Environment.TickCount64 + 2_000;
-        while (IsRunning(processId) && Environment.TickCount64 < deadline)
+        long startTimestamp = TimeProvider.System.GetTimestamp();
+        while (IsRunning(processId) && TimeProvider.System.GetElapsedTime(startTimestamp) < TimeSpan.FromMilliseconds(2_000))
         {
             await Task.Delay(25, TestContext.Current.CancellationToken);
         }
@@ -559,9 +559,9 @@ public sealed class ImmutableBootstrapProcessLaunchTests
 
     private static async Task WaitForBootstrapLifetimeExitAsync(string state)
     {
-        long deadline = Environment.TickCount64 + 2_000;
+        long startTimestamp = TimeProvider.System.GetTimestamp();
         while (ManagedProcessLifetimeLease.GetStatus(Protocol, state, ManagedProcessLifetimeKind.Bootstrap) != ManagedProcessLifetimeStatus.Exited &&
-            Environment.TickCount64 < deadline)
+            TimeProvider.System.GetElapsedTime(startTimestamp) < TimeSpan.FromMilliseconds(2_000))
         {
             await Task.Delay(25, TestContext.Current.CancellationToken);
         }
@@ -645,8 +645,8 @@ public sealed class ImmutableBootstrapProcessLaunchTests
 
     private static async Task<int> WaitForProcessMarkerAsync(string marker)
     {
-        long deadline = Environment.TickCount64 + 5_000;
-        while (Environment.TickCount64 < deadline)
+        long startTimestamp = TimeProvider.System.GetTimestamp();
+        while (TimeProvider.System.GetElapsedTime(startTimestamp) < TimeSpan.FromMilliseconds(5_000))
         {
             try
             {
