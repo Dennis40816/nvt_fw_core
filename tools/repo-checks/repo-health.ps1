@@ -435,7 +435,10 @@ function Test-BundleDrift {
     $lockPath = Join-Path $Root 'eng/core-health.lock.json'
     $lock = Read-HealthDocument ([IO.File]::ReadAllText($lockPath)) 'core-health.lock'
     $isCore = ($Repo -eq 'core')
-    if ($isCore -and -not $lock.files.ContainsKey('repo-health.ps1')) { throw 'Core lock must include repo-health.ps1' }
+    $verifiedFiles = @('repo-health.ps1', 'dup_ratchet.py')
+    foreach ($name in $verifiedFiles) {
+        if ($isCore -and -not $lock.files.ContainsKey($name)) { throw "Core lock must include $name" }
+    }
     $trusted = $null
     # An application's pull request cannot replace the trusted pin, unless -CoreRoot proves the new pin (see below).
     # Core is the source of the bundle, so its pull request may change a bundle file and may move its own pin (see below).
@@ -452,9 +455,11 @@ function Test-BundleDrift {
         $trusted = Read-HealthDocument (Invoke-Checked 'git' @('show', 'HEAD:eng/core-health.lock.json')) 'core-health.lock'
         if (-not $isCore -and -not $CoreRoot -and $lock.coreCommit -cne $trusted.coreCommit) { throw 'HC_DRIFT eng/core-health.lock.json:1 pin differs from committed pin' }
     }
-    # An old lock may lack the checker entry, but a lock that has it keeps it: dropping it would skip the check.
-    if (-not $isCore -and $null -ne $trusted -and $trusted.files.ContainsKey('repo-health.ps1') -and -not $lock.files.ContainsKey('repo-health.ps1')) {
-        throw 'HC_DRIFT eng/core-health.lock.json:1 the repo-health.ps1 entry was removed from the lock; integrate the reviewed synchronization separately'
+    # An old application lock may lack verified entries, but a lock that has one keeps it.
+    foreach ($name in $verifiedFiles) {
+        if (-not $isCore -and $null -ne $trusted -and $trusted.files.ContainsKey($name) -and -not $lock.files.ContainsKey($name)) {
+            throw "HC_DRIFT eng/core-health.lock.json:1 the $name entry was removed from the lock; integrate the reviewed synchronization separately"
+        }
     }
     # Core may leave the pin behind its tree, because a bundle change cannot name its own commit. The pin is always a
     # commit of this history (a full clone is required). A moved pin is not older than the pin it replaces, and its
@@ -474,31 +479,33 @@ function Test-BundleDrift {
     }
     $canonicalRoot = if ($CoreRoot) { [IO.Path]::GetFullPath($CoreRoot) } else { $Root }
     foreach ($name in $lock.files.Keys) {
-        $isChecker = ($name -ceq 'repo-health.ps1')
-        $canonicalPath = if ($isChecker) { 'tools/repo-checks/repo-health.ps1' } else { "tools/repo-checks/csharp/$name" }
-        $path = if ($isChecker) {
-            if ($isCore) { Join-Path $Root $canonicalPath } else { $PSCommandPath }
+        $isVerified = ($name -cin $verifiedFiles)
+        $canonicalPath = if ($isVerified) { "tools/repo-checks/$name" } else { "tools/repo-checks/csharp/$name" }
+        $runningPath = if ($isVerified -and $PSCommandPath) { Join-Path $PSScriptRoot $name } else { $null }
+        if ($name -ceq 'repo-health.ps1') { $runningPath = $PSCommandPath }
+        $path = if ($isVerified) {
+            if ($isCore) { Join-Path $Root $canonicalPath } else { $runningPath }
         } else { Join-Path $Root "eng/core-health/$name" }
-        if ($isChecker -and (-not $path -or -not (Test-Path -LiteralPath $path -PathType Leaf))) { throw "Missing repo-health.ps1 script path: $path" }
+        if ($isVerified -and (-not $path -or -not (Test-Path -LiteralPath $path -PathType Leaf))) { throw "Missing $name script path: $path" }
         $bytes = [IO.File]::ReadAllBytes($path)
         if ($bytes -contains 13 -or ($bytes.Length -ge 3 -and $bytes[0] -eq 239 -and $bytes[1] -eq 187 -and $bytes[2] -eq 191)) {
-            if ($isChecker) { throw 'repo-health.ps1 must use LF line endings and UTF-8 without a BOM.' }
+            if ($isVerified) { throw "$name must use LF line endings and UTF-8 without a BOM." }
             throw "HC_DRIFT $path`:1 LF/UTF-8 required"
         }
         $hash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes)).ToLowerInvariant()
-        $driftPath = if ($isChecker) { 'eng/core-health.lock.json' } else { $path }
+        $driftPath = if ($isVerified) { 'eng/core-health.lock.json' } else { $path }
         if ($hash -cne $lock.files[$name]) { throw "HC_DRIFT $driftPath`:1 $name SHA-256 differs from lock" }
-        if ($isChecker -and $isCore) {
-            # Core compares the tree script with the lock. The script that runs must be the same bytes.
-            if (-not $PSCommandPath) { throw 'repo-health.ps1 must run from its script file' }
-            $runningHash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([IO.File]::ReadAllBytes($PSCommandPath))).ToLowerInvariant()
-            if ($runningHash -cne $hash) { throw "HC_DRIFT $PSCommandPath`:1 the running repo-health.ps1 differs from $canonicalPath of this tree" }
+        if ($isVerified -and $isCore) {
+            # Core compares each verified tree file with the lock and the file beside the running checker.
+            if (-not $runningPath -or -not (Test-Path -LiteralPath $runningPath -PathType Leaf)) { throw "Missing $name script path: $runningPath" }
+            $runningHash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([IO.File]::ReadAllBytes($runningPath))).ToLowerInvariant()
+            if ($runningHash -cne $hash) { throw "HC_DRIFT $runningPath`:1 the running $name differs from $canonicalPath of this tree" }
         }
         # Git blob identity is computed over raw bytes, without autocrlf filters.
         $local = (Invoke-Checked 'git' @('hash-object', '--no-filters', $path)).Trim()
         if ($isCore) {
             # Core is the source of the bundle: the copy, the canonical file and the lock are the same bytes.
-            $working = if ($isChecker) { $local } else { (Invoke-Checked 'git' @('hash-object', '--no-filters', (Join-Path $Root $canonicalPath))).Trim() }
+            $working = if ($isVerified) { $local } else { (Invoke-Checked 'git' @('hash-object', '--no-filters', (Join-Path $Root $canonicalPath))).Trim() }
             if ($working -cne $local) { throw "HC_DRIFT $path`:1 differs from the canonical file ($canonicalPath)" }
             if ($pinMoved) {
                 $pinned = (Invoke-Checked 'git' @('-C', $Root, 'rev-parse', "$($lock.coreCommit):$canonicalPath")).Trim()
@@ -1613,6 +1620,10 @@ function Invoke-DupRatchet([switch]$Update) {
         if (-not $script:AllowedCommit -or -not (& git -C $Root ls-tree --name-only $script:AllowedCommit -- $relative)) { return 0 }
         Write-Host "$relative was removed; a repository that has the duplicate-code baseline keeps it."
         return 1
+    }
+    $lock = Read-HealthDocument ([IO.File]::ReadAllText((Join-Path $Root 'eng/core-health.lock.json'))) 'core-health.lock'
+    if (-not $lock.files.ContainsKey('dup_ratchet.py')) {
+        throw 'HC_DRIFT eng/core-health.lock.json:1 dup-baseline.json requires a dup_ratchet.py lock entry; synchronize the approved Core pin and helper before running the ratchet'
     }
     $arguments = @('-I', '-B', '-X', 'utf8', (Join-Path $PSScriptRoot 'dup_ratchet.py'), '--repo', $Repo, '--root', $Root, '--baseline', $path)
     if ($script:AllowedCommit) { $arguments += @('--base-ref', $script:AllowedCommit) }

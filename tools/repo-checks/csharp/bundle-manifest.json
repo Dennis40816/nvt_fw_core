@@ -9,7 +9,8 @@
     "schema.json"
   ],
   "verifiedFiles": [
-    "repo-health.ps1"
+    "repo-health.ps1",
+    "dup_ratchet.py"
   ],
   "files": [
     {
@@ -39,13 +40,18 @@
     },
     {
       "path": "schema.json",
-      "sha256": "2b811968ef8881056b20f87f622afc15d4204b588c1d06e8dd149600daa713ec",
-      "byteLength": 9997
+      "sha256": "0095e6b398c1eab4323decbb2517eeaa57f78a622eec9c8ffd90a54941732ea6",
+      "byteLength": 10118
     },
     {
       "path": "repo-health.ps1",
-      "sha256": "62a156e86e57dc2eeb77bd02859ba449c087e162549bc8e3cbecedc7d1c16343",
-      "byteLength": 145257
+      "sha256": "91ad14438f7f511c4d8cc2f6c70f4918a5e17a0c53d8f61d12552312071b095e",
+      "byteLength": 145916
+    },
+    {
+      "path": "dup_ratchet.py",
+      "sha256": "531996d8cf8405f49d182a16e210a60ca7cb560c95c74cbd7fbc8d1c2e0e64da",
+      "byteLength": 12030
     }
   ]
 }

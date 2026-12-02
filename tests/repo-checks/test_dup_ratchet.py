@@ -160,6 +160,7 @@ class Ratchet(unittest.TestCase):
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
 
     def run_health_step(self, *, update=False, base='HEAD'):
+        self.write('eng/core-health.lock.json', (ROOT / 'eng/core-health.lock.json').read_text(encoding='utf-8'))
         checker = CHECKER.as_posix().replace("'", "''")
         root = self.root.as_posix().replace("'", "''")
         command = f". '{checker}' -FunctionsOnly; $Root = '{root}'; $Repo = 'demo'; $script:AllowedCommit = '{base}'; exit (Invoke-DupRatchet" + (' -Update' if update else '') + ')'
