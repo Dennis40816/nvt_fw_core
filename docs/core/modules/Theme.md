@@ -817,6 +817,7 @@ Adopters: none yet.
 `ListStyles.axaml` gives `ListBoxItem` and `ComboBoxItem` one shared look.
 The ListBox host has no background, border, or padding. The app supplies its surrounding surface.
 Rows have a 32 DIP minimum height and padding 10,5.
+`FormStyles.axaml` limits every ComboBox drop-down to `Nvt.ComboBox.DropDownMaxHeight`, ten standard rows. A longer list scrolls.
 Add `compact` to a ListBox or individual item for a 24 DIP row with padding 10,0.
 The ComboBox box keeps its existing theme and template.
 
@@ -845,6 +846,7 @@ Override the `Nvt.List.Selected*` resources together to replace the selected pal
 | `Nvt.List.SelectedLabelBrush` | `#113D9D`, `Nvt.Controls.SelectedForegroundBrush` | `#BEDAFB`, `Nvt.Controls.SelectedForegroundBrush` |
 | `Nvt.List.TransparentBrush` | `#00FFFFFF`, `Nvt.Toggle.TransparentBrush` | Same |
 | `Nvt.List.CompactHeight` | 24 | 24 |
+| `Nvt.ComboBox.DropDownMaxHeight` | 330 | 330 |
 
 Items use `Nvt.Shape.ControlCornerRadius`: Pill 999 and Square 6.
 The marker uses `Nvt.Shape.RoundCornerRadius`.

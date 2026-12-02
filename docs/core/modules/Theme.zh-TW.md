@@ -817,6 +817,7 @@ NFH 採用時會改變的地方：
 `ListStyles.axaml` 讓 `ListBoxItem` 與 `ComboBoxItem` 共用外觀。
 ListBox 容器沒有背景、框線與 padding，由應用程式提供周圍表面。
 項目最小高度為 32 DIP，padding 為 10,5。
+`FormStyles.axaml` 把每個 ComboBox 下拉清單的高度限制在 `Nvt.ComboBox.DropDownMaxHeight`，也就是十列一般高度的項目。更長的清單改為捲動。
 在 ListBox 或個別項目加上 `compact`，即可使用高度 24 DIP、padding 10,0 的密集項目。
 ComboBox 本體保留原有主題與範本。
 
@@ -845,6 +846,7 @@ List 別名與 Choice 列、`toggleSoft` 共用已調整的 `Nvt.Controls.Select
 | `Nvt.List.SelectedLabelBrush` | `#113D9D`, `Nvt.Controls.SelectedForegroundBrush` | `#BEDAFB`, `Nvt.Controls.SelectedForegroundBrush` |
 | `Nvt.List.TransparentBrush` | `#00FFFFFF`，`Nvt.Toggle.TransparentBrush` | 相同 |
 | `Nvt.List.CompactHeight` | 24 | 24 |
+| `Nvt.ComboBox.DropDownMaxHeight` | 330 | 330 |
 
 項目使用 `Nvt.Shape.ControlCornerRadius`：Pill 為 999，Square 為 6。
 標記使用 `Nvt.Shape.RoundCornerRadius`。
