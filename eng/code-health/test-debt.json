@@ -855,16 +855,6 @@
     },
     {
       "symbol": "ReadAllLinesAsync",
-      "syntaxHash": "0b332968ccc152e4458edc4a3265c62205852809c2123803f9941a5f58cb1eae",
-      "member": "Nvt.Core.Tests.Launcher.Transport.LinkedBootstrapTests.AssertRuntimeAsync(string?,bool)",
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "count": 1,
-      "rule": "sourceTextReadsInTests",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/LinkedBootstrapTests.cs"
-    },
-    {
-      "symbol": "ReadAllLinesAsync",
       "syntaxHash": "21da53573fe6f9dad1b0c1f000b51e73191630241150f25070da681612e94d75",
       "member": "Nvt.Core.Tests.Launcher.Transport.LinkedBootstrapTests.AssertRuntimeAsync(string?,bool)",
       "project": "Nvt.Core.Tests",
