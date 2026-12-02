@@ -7,7 +7,7 @@ namespace Nvt.Core.LogConsole;
 /// <summary>A bounded scan cache. Synchronize is the sole invalidation point.</summary>
 public sealed class ConsoleLinkCache
 {
-    private readonly object _cacheGate = new();
+    private readonly Lock _cacheGate = new();
     private readonly int _maxEntries;
     private readonly int _maxSpans;
     private readonly long _maxTargetCharacters;

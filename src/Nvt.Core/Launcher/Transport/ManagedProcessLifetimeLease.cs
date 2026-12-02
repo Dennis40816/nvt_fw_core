@@ -9,6 +9,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Microsoft.Win32.SafeHandles;
 using Nvt.Core.Files.Windows;
+using Nvt.Core.Hosting;
 using Nvt.Core.Launcher.Coordination;
 using Nvt.Core.Launcher.Persistence;
 
@@ -427,7 +428,7 @@ internal sealed partial class ManagedProcessLifetimeLease : IDisposable
 
     private static string? TakeEnvironment(string key)
     {
-        string? value = Environment.GetEnvironmentVariable(key);
+        string? value = HostEnvironment.ReadProcessVariable(key);
         Environment.SetEnvironmentVariable(key, null);
         return value;
     }
