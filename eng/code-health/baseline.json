@@ -3115,16 +3115,6 @@
     },
     {
       "rule": "suppressions",
-      "syntaxHash": "f8022fc97315a3d53af1ce15a7e1918ce29940c0963337a4fea4d45ad91d8343",
-      "member": "MSBuild",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "WarningsNotAsErrors:IDE0060",
-      "path": "tests/Nvt.Core.Tests/Nvt.Core.Tests.csproj"
-    },
-    {
-      "rule": "suppressions",
       "syntaxHash": "c7c0ce178aea3d14f1838e12bab4b081985ba7bb3ad6443f4abd4c3c3fd0f1fa",
       "member": "MSBuild",
       "count": 1,
@@ -3802,16 +3792,6 @@
       "owner": "NVT CORE",
       "symbol": "CA2000",
       "path": "tests/Nvt.Core.Tests/Launcher/Transport/LinkedBootstrapTests.cs"
-    },
-    {
-      "rule": "CA2000",
-      "syntaxHash": "52a95d277ec6af3e4874dd866d0ad90cbfa05a31d4192647be389116cec89a74",
-      "member": "Nvt.Core.Tests.Launcher.Transport.ManagedProcessLifetimeLeaseTests.ExactLifetimeLeaseIsExclusiveAndNonInheritable()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "CA2000",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/ManagedProcessLifetimeLeaseTests.cs"
     },
     {
       "rule": "CA2000",
@@ -4715,16 +4695,6 @@
     },
     {
       "rule": "FORMAT:IDE0005",
-      "syntaxHash": "57247fa8a2e25c8b79433a03e5d0bfa1b87516aa5a5ee4362ad7cf9a5fd31713",
-      "member": "<global>",
-      "count": 3,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE0005",
-      "path": "tests/Nvt.Core.Tests/Launcher/Coordination/ManagedMutationCoordinatorTests.Transaction.cs"
-    },
-    {
-      "rule": "FORMAT:IDE0005",
       "syntaxHash": "5b8160478299a403ac0026c645fdbeebbc8fd9896e8d3c3f7d59bb7ca26213c4",
       "member": "<global>",
       "count": 3,
@@ -4772,16 +4742,6 @@
       "owner": "NVT CORE",
       "symbol": "IDE0005",
       "path": "tests/Nvt.Core.Tests/Launcher/Coordination/LauncherBootstrapCoordinatorTests.cs"
-    },
-    {
-      "rule": "FORMAT:IDE0005",
-      "syntaxHash": "b5394dc4b6dc425d458cfec9ab870dabe03ade988e301fdf9e21ec77c51f90f7",
-      "member": "<global>",
-      "count": 3,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE0005",
-      "path": "tests/Nvt.Core.Tests/Launcher/Coordination/ManagedMutationCoordinatorTests.DeleteRecoveryTransaction.cs"
     },
     {
       "rule": "FORMAT:IDE0005",
@@ -6374,16 +6334,6 @@
       "path": "src/Nvt.Core/Threading/UiEventRunner.cs"
     },
     {
-      "rule": "IDE0060",
-      "syntaxHash": "15f71c44982f90306da04cc2bc615cd0af0d3face328299bd763cd454fccf7bd",
-      "member": "Nvt.Core.Tests.Launcher.Coordination.ManagedMutationTestFactory.Create(ManagedAppVersion,string,CoordinationStateStore,ManagedMutationTestSupport.IBoundPackageSelection,IManagedVersionRepository,ILauncherMutationFence?)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE0060",
-      "path": "tests/Nvt.Core.Tests/Launcher/Coordination/ManagedMutationTestSupport.cs"
-    },
-    {
       "rule": "IDE0330",
       "syntaxHash": "4f667dad9d642834dfc41ed083dd219d3ec1dc7fed518c924c4a33050a957749",
       "member": "Nvt.Core.Launcher.Transport.ImmutableBootstrapProcessLaunch.fields:_cleanupSync",
@@ -6762,16 +6712,6 @@
       "owner": "NVT CORE",
       "symbol": "IDE1006",
       "path": "tests/Nvt.Core.Tests/Launcher/Persistence/StatePublicationTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "8d936969d1395737752ce23fdc822c4c066724c97b4177e47419238f722097da",
-      "member": "Nvt.Core.Tests.Launcher.Transport.InheritedManagedProcessLifetimeTests.fields:LifetimeKeys",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/InheritedManagedProcessLifetimeTests.cs"
     },
     {
       "rule": "IDE1006",

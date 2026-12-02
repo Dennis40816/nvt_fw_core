@@ -16,7 +16,7 @@ public sealed class InheritedManagedProcessLifetimeTests
 {
     private static ManagedLifetimeProtocol Protocol { get; } =
         new(TransportFixture.Names, @"Local\CoreFixture.ManagedTree");
-    private static readonly string[] LifetimeKeys =
+    private static string[] LifetimeKeys { get; } =
     [
         TransportFixture.Names.LifetimeContext, TransportFixture.Names.LifetimeHandle,
         TransportFixture.Names.LifetimeJob, TransportFixture.Names.LifetimeStatePath,
