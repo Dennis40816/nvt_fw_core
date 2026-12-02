@@ -197,7 +197,7 @@ public sealed partial class ManagedMutationCoordinatorTests
     }
 
     private static ManagedMutationCoordinator Create(CoordinationStateStore store, IManagedVersionRepository repository, ILauncherMutationFence? fence = null)
-        => ManagedMutationTestFactory.Create(ManagedAppVersion.Parse("0.10.5"), "managed-root", store,
+        => ManagedMutationTestFactory.Create("managed-root", store,
             new FixedPackageSelection(Catalog("0.10.6")), repository, fence);
     private static ManagedLauncherIdentity LauncherIdentity(ManagedVersionAdmission a) => ManagedLauncherIdentity.Create(
         CoordinationFixture.Product, 200_000_000, a.Version, a.AdmissionIdentity, a.ReleaseManifestSha256, a.Version, 1,

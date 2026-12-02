@@ -27,7 +27,6 @@ public sealed partial class ManagedMutationCoordinatorTests
         using var stateStore = new FailingStateStore(initial, failOnSave: 2);
         var repository = new TransactionRepository(initial.Admissions);
         using (ManagedMutationCoordinator first = ManagedMutationTestFactory.Create(
-            ManagedAppVersion.Parse("0.10.5"),
             "managed-root",
             stateStore,
             new FixedPackageSelection(Catalog("0.10.6")),
@@ -42,7 +41,6 @@ public sealed partial class ManagedMutationCoordinatorTests
         }
 
         using ManagedMutationCoordinator restarted = ManagedMutationTestFactory.Create(
-            ManagedAppVersion.Parse("0.10.5"),
             "managed-root",
             stateStore,
             new FixedPackageSelection(Catalog("0.10.6")),
@@ -68,7 +66,6 @@ public sealed partial class ManagedMutationCoordinatorTests
         using var stateStore = new FailingStateStore(initial, failOnSave: 2);
         var repository = new TransactionRepository(initial.Admissions);
         using (ManagedMutationCoordinator first = ManagedMutationTestFactory.Create(
-            ManagedAppVersion.Parse("0.10.5"),
             "managed-root",
             stateStore,
             new FixedPackageSelection(Catalog("0.10.6")),
@@ -85,7 +82,6 @@ public sealed partial class ManagedMutationCoordinatorTests
         }
 
         using ManagedMutationCoordinator restarted = ManagedMutationTestFactory.Create(
-            ManagedAppVersion.Parse("0.10.5"),
             "managed-root",
             stateStore,
             new FixedPackageSelection(Catalog("0.10.6")),
@@ -116,7 +112,6 @@ public sealed partial class ManagedMutationCoordinatorTests
         using var stateStore = new FailingStateStore(initial, failOnSave: 2);
         var repository = new TransactionRepository(initial.Admissions);
         using (ManagedMutationCoordinator first = ManagedMutationTestFactory.Create(
-            ManagedAppVersion.Parse("0.10.5"),
             "managed-root",
             stateStore,
             new FixedPackageSelection(Catalog("0.10.6")),
@@ -131,7 +126,6 @@ public sealed partial class ManagedMutationCoordinatorTests
         }
 
         using ManagedMutationCoordinator restarted = ManagedMutationTestFactory.Create(
-            ManagedAppVersion.Parse("0.10.5"),
             "managed-root",
             stateStore,
             new FixedPackageSelection(Catalog("0.10.6")),
@@ -157,7 +151,6 @@ public sealed partial class ManagedMutationCoordinatorTests
         var repository = new TransactionRepository(initial.Admissions, unadmittedVersion: "0.10.4");
         using var stateStore = new MemoryStateStore(initial);
         using ManagedMutationCoordinator experience = ManagedMutationTestFactory.Create(
-            ManagedAppVersion.Parse("0.10.5"),
             "managed-root",
             stateStore,
             new FixedPackageSelection(Catalog("0.10.6")),
@@ -185,7 +178,6 @@ public sealed partial class ManagedMutationCoordinatorTests
             [.. initial.Admissions, Admission("0.10.6")]);
         using var stateStore = new MemoryStateStore(initial);
         using ManagedMutationCoordinator experience = ManagedMutationTestFactory.Create(
-            ManagedAppVersion.Parse("0.10.5"),
             "managed-root",
             stateStore,
             new FixedPackageSelection(Catalog("0.10.6")),
@@ -212,7 +204,6 @@ public sealed partial class ManagedMutationCoordinatorTests
         using var stateStore = new FailingStateStore(initial, failOnSave: 1);
         var repository = new TransactionRepository(initial.Admissions);
         using ManagedMutationCoordinator experience = ManagedMutationTestFactory.Create(
-            ManagedAppVersion.Parse("0.10.5"),
             "managed-root",
             stateStore,
             new FixedPackageSelection(Catalog("0.10.6")),
@@ -239,7 +230,6 @@ public sealed partial class ManagedMutationCoordinatorTests
         using var stateStore = new MemoryStateStore(initial);
         var repository = new TransactionRepository(initial.Admissions);
         using ManagedMutationCoordinator experience = ManagedMutationTestFactory.Create(
-            ManagedAppVersion.Parse("0.10.5"),
             "managed-root",
             stateStore,
             new FixedPackageSelection(Catalog("0.10.6")),
@@ -274,7 +264,6 @@ public sealed partial class ManagedMutationCoordinatorTests
         var repository = new TransactionRepository(initial.Admissions);
         var source = new MutablePackageSelection(Catalog("0.10.6"));
         using ManagedMutationCoordinator experience = ManagedMutationTestFactory.Create(
-            ManagedAppVersion.Parse("0.10.5"),
             "managed-root",
             stateStore,
             source,
@@ -310,7 +299,6 @@ public sealed partial class ManagedMutationCoordinatorTests
         using var stateStore = new MemoryStateStore(initial);
         var repository = new TransactionRepository(initial.Admissions);
         using ManagedMutationCoordinator experience = ManagedMutationTestFactory.Create(
-            ManagedAppVersion.Parse("0.10.5"),
             "managed-root",
             stateStore,
             new FixedPackageSelection(catalog),
@@ -339,7 +327,6 @@ public sealed partial class ManagedMutationCoordinatorTests
         using var stateStore = new MemoryStateStore(initial);
         var repository = new TransactionRepository(initial.Admissions);
         using ManagedMutationCoordinator experience = ManagedMutationTestFactory.Create(
-            ManagedAppVersion.Parse("0.10.5"),
             "managed-root",
             stateStore,
             new FixedPackageSelection(Catalog("0.10.5")),
@@ -370,7 +357,6 @@ public sealed partial class ManagedMutationCoordinatorTests
         using var stateStore = new MemoryStateStore(prepared);
         var repository = new TransactionRepository(initial.Admissions);
         using ManagedMutationCoordinator restarted = ManagedMutationTestFactory.Create(
-            ManagedAppVersion.Parse("0.10.5"),
             "managed-root",
             stateStore,
             new FixedPackageSelection(Catalog("0.10.6")),
@@ -399,7 +385,6 @@ public sealed partial class ManagedMutationCoordinatorTests
             InstallIssue = ManagedVersionInstallIssue.PromotionFailed,
         };
         using (ManagedMutationCoordinator first = ManagedMutationTestFactory.Create(
-            ManagedAppVersion.Parse("0.10.5"),
             "managed-root",
             stateStore,
             new FixedPackageSelection(Catalog("0.10.6")),
@@ -416,7 +401,6 @@ public sealed partial class ManagedMutationCoordinatorTests
         }
 
         using ManagedMutationCoordinator restarted = ManagedMutationTestFactory.Create(
-            ManagedAppVersion.Parse("0.10.5"),
             "managed-root",
             stateStore,
             new FixedPackageSelection(Catalog("0.10.6")),
@@ -443,7 +427,6 @@ public sealed partial class ManagedMutationCoordinatorTests
         using var stateStore = new FailingStateStore(prepared, failOnSave: 1);
         var repository = new TransactionRepository([.. initial.Admissions, pending]);
         using (ManagedMutationCoordinator firstRestart = ManagedMutationTestFactory.Create(
-            ManagedAppVersion.Parse("0.10.5"),
             "managed-root",
             stateStore,
             new FixedPackageSelection(Catalog("0.10.6")),
@@ -456,7 +439,6 @@ public sealed partial class ManagedMutationCoordinatorTests
         }
 
         using ManagedMutationCoordinator secondRestart = ManagedMutationTestFactory.Create(
-            ManagedAppVersion.Parse("0.10.5"),
             "managed-root",
             stateStore,
             new FixedPackageSelection(Catalog("0.10.6")),
@@ -486,7 +468,6 @@ public sealed partial class ManagedMutationCoordinatorTests
         using var stateStore = new MemoryStateStore(prepared);
         var repository = new TransactionRepository([.. initial.Admissions, observed]);
         using ManagedMutationCoordinator restarted = ManagedMutationTestFactory.Create(
-            ManagedAppVersion.Parse("0.10.5"),
             "managed-root",
             stateStore,
             new FixedPackageSelection(Catalog("0.10.6")),
@@ -512,7 +493,6 @@ public sealed partial class ManagedMutationCoordinatorTests
         using var stateStore = new FailingStateStore(initial, failOnSave: 1);
         var repository = new TransactionRepository(initial.Admissions);
         using ManagedMutationCoordinator experience = ManagedMutationTestFactory.Create(
-            ManagedAppVersion.Parse("0.10.5"),
             "managed-root",
             stateStore,
             new FixedPackageSelection(Catalog("0.10.6")),
@@ -542,7 +522,6 @@ public sealed partial class ManagedMutationCoordinatorTests
             DeleteIssue = ManagedVersionDeleteIssue.NotInstalled,
         };
         using ManagedMutationCoordinator experience = ManagedMutationTestFactory.Create(
-            ManagedAppVersion.Parse("0.10.5"),
             "managed-root",
             stateStore,
             new FixedPackageSelection(Catalog("0.10.6")),
@@ -575,7 +554,6 @@ public sealed partial class ManagedMutationCoordinatorTests
             DeleteIssue = ManagedVersionDeleteIssue.NotInstalled,
         };
         using (ManagedMutationCoordinator first = ManagedMutationTestFactory.Create(
-                   ManagedAppVersion.Parse("0.10.5"),
                    "managed-root",
                    stateStore,
                    new FixedPackageSelection(Catalog("0.10.6")),
@@ -590,7 +568,6 @@ public sealed partial class ManagedMutationCoordinatorTests
         }
 
         using ManagedMutationCoordinator restarted = ManagedMutationTestFactory.Create(
-            ManagedAppVersion.Parse("0.10.5"),
             "managed-root",
             stateStore,
             new FixedPackageSelection(Catalog("0.10.6")),

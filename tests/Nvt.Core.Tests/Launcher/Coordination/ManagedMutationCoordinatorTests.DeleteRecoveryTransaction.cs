@@ -27,7 +27,6 @@ public sealed partial class ManagedMutationCoordinatorTests
         using var stateStore = new MemoryStateStore(prepared);
         var repository = new TransactionRepository(initial.Admissions);
         using ManagedMutationCoordinator restarted = ManagedMutationTestFactory.Create(
-            ManagedAppVersion.Parse("0.10.5"),
             "managed-root",
             stateStore,
             new FixedPackageSelection(Catalog("0.10.6")),
@@ -56,7 +55,6 @@ public sealed partial class ManagedMutationCoordinatorTests
             DeleteIssue = ManagedVersionDeleteIssue.DeleteFailed,
         };
         using (ManagedMutationCoordinator first = ManagedMutationTestFactory.Create(
-            ManagedAppVersion.Parse("0.10.5"),
             "managed-root",
             stateStore,
             new FixedPackageSelection(Catalog("0.10.6")),
@@ -73,7 +71,6 @@ public sealed partial class ManagedMutationCoordinatorTests
 
         repository.DeleteIssue = ManagedVersionDeleteIssue.None;
         using ManagedMutationCoordinator restarted = ManagedMutationTestFactory.Create(
-            ManagedAppVersion.Parse("0.10.5"),
             "managed-root",
             stateStore,
             new FixedPackageSelection(Catalog("0.10.6")),
@@ -103,7 +100,6 @@ public sealed partial class ManagedMutationCoordinatorTests
         var repository = new TransactionRepository(
             initial.Admissions.Where(item => item.Version != pending.Version));
         using (ManagedMutationCoordinator firstRestart = ManagedMutationTestFactory.Create(
-            ManagedAppVersion.Parse("0.10.5"),
             "managed-root",
             stateStore,
             new FixedPackageSelection(Catalog("0.10.6")),
@@ -115,7 +111,6 @@ public sealed partial class ManagedMutationCoordinatorTests
         }
 
         using ManagedMutationCoordinator secondRestart = ManagedMutationTestFactory.Create(
-            ManagedAppVersion.Parse("0.10.5"),
             "managed-root",
             stateStore,
             new FixedPackageSelection(Catalog("0.10.6")),
@@ -146,7 +141,6 @@ public sealed partial class ManagedMutationCoordinatorTests
             DeleteIssue = ManagedVersionDeleteIssue.DeleteFailed,
         };
         using ManagedMutationCoordinator restarted = ManagedMutationTestFactory.Create(
-            ManagedAppVersion.Parse("0.10.5"),
             "managed-root",
             stateStore,
             new FixedPackageSelection(Catalog("0.10.6")),
