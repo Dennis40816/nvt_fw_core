@@ -1,10 +1,8 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
-#pragma warning disable CS1591 // Test fixtures are not part of the library API.
-
-using System.Diagnostics;
 using System.IO.Pipes;
 using System.Text;
+using Nvt.Core.Tests.Launcher.Transport;
 using Xunit;
 
 namespace Nvt.Core.Tests.TestProbe;
@@ -52,15 +50,14 @@ public sealed class ProbeInputTests
     public async Task EnvironmentInputsPreserveUnicodeAndArgumentInputsWin()
     {
         string[] keys = ["CORE_TEST_PROBE_MODE", "CORE_TEST_PROBE_MARKER", "CORE_TEST_PROBE_TEXT"];
-        string?[] previous = keys.Select(Environment.GetEnvironmentVariable).ToArray();
         await using var workspace = new ProbeWorkspace();
         string marker = workspace.PathFor("arguments.txt");
         string[] payload = ["first value", "quote\"inside", "trailing\\", "", "--unknown", "value"];
-        try
+        using (var environment = new ProtocolEnvironmentScope(
+            (keys[0], "arguments-environment"),
+            (keys[1], workspace.PathFor("unused.txt")),
+            (keys[2], "\u74B0\u5883 \u503C \u2713")))
         {
-            Environment.SetEnvironmentVariable(keys[0], "arguments-environment");
-            Environment.SetEnvironmentVariable(keys[1], workspace.PathFor("unused.txt"));
-            Environment.SetEnvironmentVariable(keys[2], "\u74B0\u5883 \u503C \u2713");
             var process = workspace.Start(["--marker", marker, .. payload], info =>
             {
                 foreach (string key in keys)
@@ -81,13 +78,6 @@ public sealed class ProbeInputTests
                 info.Environment["CORE_TEST_PROBE_EXIT_CODE"] = "3";
             });
             await ProbeWorkspace.ExitAsync(overrideProcess, 9);
-        }
-        finally
-        {
-            for (int index = 0; index < keys.Length; index++)
-            {
-                Environment.SetEnvironmentVariable(keys[index], previous[index]);
-            }
         }
     }
 
