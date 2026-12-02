@@ -370,10 +370,10 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
     }
     private static async Task SpinUntilAsync(Func<bool> condition, TimeSpan timeout)
     {
-        long startTimestamp = TimeProvider.System.GetTimestamp();
+        var clock = Stopwatch.StartNew();
         while (!condition())
         {
-            Assert.True(TimeProvider.System.GetElapsedTime(startTimestamp) < timeout, "The concurrent budget burst did not settle in time.");
+            Assert.True(clock.Elapsed < timeout, "The concurrent budget burst did not settle in time.");
             await Task.Delay(20, TestToken);
         }
     }

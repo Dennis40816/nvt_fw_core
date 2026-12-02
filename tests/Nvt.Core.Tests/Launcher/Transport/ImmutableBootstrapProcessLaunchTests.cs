@@ -454,12 +454,12 @@ public sealed class ImmutableBootstrapProcessLaunchTests
             ManagedProcessTermination.Instance, TimeSpan.FromMilliseconds(500));
         try
         {
-            long startTimestamp = TimeProvider.System.GetTimestamp();
+            var timer = Stopwatch.StartNew();
             ImmutableBootstrapAdmissionResult result = await launch.WaitForAdmissionAsync(
                 new ImmutableBootstrapWaitBudget(TimeSpan.Zero, TimeSpan.Zero), TestContext.Current.CancellationToken);
             Assert.Equal(ImmutableBootstrapAdmissionOutcome.TerminationUnconfirmed, result.Outcome);
             Assert.True(result.HasValidShape);
-            Assert.InRange(TimeProvider.System.GetElapsedTime(startTimestamp), TimeSpan.Zero, TimeSpan.FromSeconds(1));
+            Assert.InRange(timer.Elapsed, TimeSpan.Zero, TimeSpan.FromSeconds(1));
             using Process process = StartSilentProbe(workspace.RootPath);
             using Process observer = Process.GetProcessById(process.Id);
             creation.SetResult(process);
@@ -496,13 +496,13 @@ public sealed class ImmutableBootstrapProcessLaunchTests
         var budget = new ImmutableBootstrapWaitBudget(operationBudget, operationBudget + TimeSpan.FromMilliseconds(500));
         using var operationCutoff = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         operationCutoff.CancelAfter(operationBudget);
-        long startTimestamp = TimeProvider.System.GetTimestamp();
+        var stopwatch = Stopwatch.StartNew();
         try
         {
             ImmutableBootstrapAdmissionResult result = await launch.WaitForAdmissionAsync(budget, operationCutoff.Token);
-            TimeSpan elapsed = TimeProvider.System.GetElapsedTime(startTimestamp);
+            stopwatch.Stop();
             Assert.Equal(ImmutableBootstrapAdmissionOutcome.TerminationUnconfirmed, result.Outcome);
-            Assert.InRange(elapsed, TimeSpan.FromMilliseconds(1800), TimeSpan.FromMilliseconds(3000));
+            Assert.InRange(stopwatch.Elapsed, TimeSpan.FromMilliseconds(1800), TimeSpan.FromMilliseconds(3000));
             Assert.Equal(ImmutableBootstrapExitIssue.TerminationUnconfirmed, result.ExitIssue);
             Assert.True(result.HasValidShape);
             await WaitForProcessExitAsync(processId);
@@ -531,14 +531,14 @@ public sealed class ImmutableBootstrapProcessLaunchTests
         var budget = new ImmutableBootstrapWaitBudget(TimeSpan.FromMilliseconds(100), TimeSpan.FromMilliseconds(600));
         using var operationCutoff = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         operationCutoff.CancelAfter(budget.RemainingOperation);
-        long startTimestamp = TimeProvider.System.GetTimestamp();
+        var stopwatch = Stopwatch.StartNew();
         try
         {
             ImmutableBootstrapCompletionResult result = await launch.WaitForCompletionAsync(budget, operationCutoff.Token);
-            TimeSpan elapsed = TimeProvider.System.GetElapsedTime(startTimestamp);
+            stopwatch.Stop();
             Assert.Equal(ImmutableBootstrapAdmissionOutcome.Admitted, admission.Outcome);
             Assert.Equal(ImmutableBootstrapCompletionOutcome.TerminationUnconfirmed, result.Outcome);
-            Assert.InRange(elapsed, TimeSpan.FromMilliseconds(500), TimeSpan.FromMilliseconds(1500));
+            Assert.InRange(stopwatch.Elapsed, TimeSpan.FromMilliseconds(500), TimeSpan.FromMilliseconds(1500));
             Assert.Equal(ImmutableBootstrapExitIssue.TerminationUnconfirmed, result.ExitIssue);
             Assert.True(result.HasValidShape);
             await WaitForProcessExitAsync(processId);
