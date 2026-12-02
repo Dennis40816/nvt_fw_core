@@ -224,7 +224,8 @@ public sealed partial class RuntimeQueryGenericCommandsTests
             {
                 calls.Add("request");
                 return (RuntimeQueryExitResult)value;
-            } : null,
+            }
+            : null,
             Close = () => closes++
         };
         var router = Router(options);

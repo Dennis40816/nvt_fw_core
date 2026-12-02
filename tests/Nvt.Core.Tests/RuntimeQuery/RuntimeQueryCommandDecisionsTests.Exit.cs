@@ -97,7 +97,8 @@ public sealed partial class RuntimeQueryCommandDecisionsTests
                 calls.Add("request");
                 Assert.True(confirmed);
                 return decision;
-            } : null,
+            }
+        : null,
             Args("confirm", "true"));
 
         Assert.Equal(expectedClose, shouldClose);

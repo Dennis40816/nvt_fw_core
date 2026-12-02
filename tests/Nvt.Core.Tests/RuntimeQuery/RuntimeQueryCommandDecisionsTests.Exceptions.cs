@@ -49,7 +49,8 @@ public sealed partial class RuntimeQueryCommandDecisionsTests
             {
                 calls.Add("request");
                 return (RuntimeQueryCommandDecision)value;
-            } : null, null));
+            }
+        : null, null));
 
         Assert.Equal("The tool returned an unknown exit result.", exception.Message);
         Assert.Equal(useRequest ? "request" : "legacy", Assert.Single(calls));
@@ -151,7 +152,8 @@ public sealed partial class RuntimeQueryCommandDecisionsTests
             {
                 calls.Add("request");
                 throw expected;
-            } : null, null));
+            }
+        : null, null));
 
         Assert.Same(expected, exception);
         Assert.Equal(useRequest ? "request" : "legacy", Assert.Single(calls));
