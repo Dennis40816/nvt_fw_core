@@ -425,8 +425,11 @@ public sealed class StableLauncherHandoffTests
         {
             if (File.Exists(marker))
             {
-                try { _ = int.TryParse(await File.ReadAllTextAsync(marker, TestContext.Current.CancellationToken),
-                    System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out childId); }
+                try
+                {
+                    _ = int.TryParse(await File.ReadAllTextAsync(marker, TestContext.Current.CancellationToken),
+                    System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out childId);
+                }
                 catch (IOException) { }
             }
             if (childId == 0) { await Task.Delay(10, TestContext.Current.CancellationToken); }

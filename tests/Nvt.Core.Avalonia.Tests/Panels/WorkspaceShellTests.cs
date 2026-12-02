@@ -44,9 +44,14 @@ public sealed class WorkspaceShellTests
         var footer = new TextBlock { Text = "Footer" };
         var shell = new WorkspaceShell
         {
-            Title = "Workspace title", Subtitle = "Workspace subtitle", HeaderRight = headerRight,
-            SummaryContent = summary, ToolbarContent = toolbar, LeftContent = left,
-            RightContent = right, FooterContent = footer,
+            Title = "Workspace title",
+            Subtitle = "Workspace subtitle",
+            HeaderRight = headerRight,
+            SummaryContent = summary,
+            ToolbarContent = toolbar,
+            LeftContent = left,
+            RightContent = right,
+            FooterContent = footer,
         };
         Window host = PanelsTestHost.Create(shell);
         try
