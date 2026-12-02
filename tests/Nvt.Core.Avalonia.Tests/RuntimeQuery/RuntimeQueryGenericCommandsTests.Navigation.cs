@@ -3,6 +3,7 @@
 using Avalonia.Headless.XUnit;
 using Nvt.Core.Avalonia.RuntimeQuery;
 using Nvt.Core.Avalonia.Threading;
+using Nvt.Core.RuntimeQuery;
 using Xunit;
 
 namespace Nvt.Core.Avalonia.Tests.RuntimeQuery;
@@ -79,6 +80,21 @@ public sealed partial class RuntimeQueryGenericCommandsTests
         AssertFailure(await Router(Options(navigation: navigation)).RouteAsync("page", Arg("name", name!), TestContext.Current.CancellationToken),
             "INVALID_ARGUMENTS", "Argument '--name' requires a page name.");
         Assert.Equal(0, navigation.SwitchCalls);
+    }
+
+    /// <summary>The adapter casts both tool enums by number, so their members must stay aligned with Core.</summary>
+    [Fact]
+    public void ToolDecisionValuesMatchCore()
+    {
+        Assert.Equal((int)RuntimeQueryCommandDecision.Accepted, (int)RuntimeQueryPageResult.Switched);
+        Assert.Equal((int)RuntimeQueryCommandDecision.NeedsConfirmation, (int)RuntimeQueryPageResult.NeedsConfirmation);
+        Assert.Equal((int)RuntimeQueryCommandDecision.Rejected, (int)RuntimeQueryPageResult.Rejected);
+        Assert.Equal((int)RuntimeQueryCommandDecision.Accepted, (int)RuntimeQueryExitResult.Closing);
+        Assert.Equal((int)RuntimeQueryCommandDecision.NeedsConfirmation, (int)RuntimeQueryExitResult.NeedsConfirmation);
+        Assert.Equal((int)RuntimeQueryCommandDecision.Rejected, (int)RuntimeQueryExitResult.Rejected);
+        Assert.Equal(3, Enum.GetValues<RuntimeQueryPageResult>().Length);
+        Assert.Equal(3, Enum.GetValues<RuntimeQueryExitResult>().Length);
+        Assert.Equal(3, Enum.GetValues<RuntimeQueryCommandDecision>().Length);
     }
 
     /// <summary>The page adapter preserves unknown tool enum values for Core to reject.</summary>

@@ -33,7 +33,7 @@ public sealed partial class RuntimeQueryCommandDecisionsTests
         pages.Add("later");
 
         AssertSuccess(response, """{"pages":["zeta","alpha"],"currentPage":"zeta"}""");
-        Assert.Equal(new[] { "pages", "current" }, events);
+        Assert.Equal(["pages", "current"], events);
     }
 
     /// <summary>Accepted switches read the tool's resulting page, including a current-page request.</summary>
@@ -48,7 +48,7 @@ public sealed partial class RuntimeQueryCommandDecisionsTests
             () =>
             {
                 events.Add("pages");
-                return new[] { "zeta", "alpha", "true" };
+                return ["zeta", "alpha", "true"];
             },
             () =>
             {
@@ -62,7 +62,7 @@ public sealed partial class RuntimeQueryCommandDecisionsTests
             }, Args("name", name));
 
         AssertSuccess(response, """{"currentPage":"tool-current"}""");
-        Assert.Equal(new[] { "pages", name, "current" }, events);
+        Assert.Equal(["pages", name, "current"], events);
     }
 
     /// <summary>Rejected decisions do not read the current page.</summary>
@@ -76,7 +76,7 @@ public sealed partial class RuntimeQueryCommandDecisionsTests
             () =>
             {
                 events.Add("pages");
-                return new[] { "zeta", "alpha" };
+                return ["zeta", "alpha"];
             },
             () => throw new InvalidOperationException("A failed switch must not read the current page."),
             name =>
@@ -86,7 +86,7 @@ public sealed partial class RuntimeQueryCommandDecisionsTests
             }, Args("name", "alpha"));
 
         AssertFailure(response, code, message);
-        Assert.Equal(new[] { "pages", "alpha" }, events);
+        Assert.Equal(["pages", "alpha"], events);
     }
 
     /// <summary>Null and blank names fail before any navigation provider runs.</summary>
@@ -114,7 +114,7 @@ public sealed partial class RuntimeQueryCommandDecisionsTests
     {
         var reads = 0;
         var response = RuntimeQueryCommandDecisions.Page(
-            () => ++reads == 1 ? new[] { "zeta", "alpha" } : new[] { "second", "list" },
+            () => ++reads == 1 ? ["zeta", "alpha"] : ["second", "list"],
             () => throw new InvalidOperationException("Unknown names must not read the current page."),
             _ => throw new InvalidOperationException("Unknown names must not switch."), Args("name", name));
 
@@ -133,7 +133,7 @@ public sealed partial class RuntimeQueryCommandDecisionsTests
             ["NAME"] = "alpha"
         };
         var switches = 0;
-        var response = RuntimeQueryCommandDecisions.Page(() => new[] { "alpha" }, () => "alpha",
+        var response = RuntimeQueryCommandDecisions.Page(() => ["alpha"], () => "alpha",
             _ =>
             {
                 switches++;

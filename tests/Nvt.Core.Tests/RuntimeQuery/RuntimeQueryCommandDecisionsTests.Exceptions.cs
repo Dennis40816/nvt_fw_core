@@ -16,7 +16,7 @@ public sealed partial class RuntimeQueryCommandDecisionsTests
     {
         var calls = 0;
         var exception = Assert.Throws<InvalidOperationException>(() => RuntimeQueryCommandDecisions.Page(
-            () => new[] { "alpha" },
+            () => ["alpha"],
             () => throw new InvalidOperationException("Unknown decisions must not read the current page."),
             _ =>
             {
@@ -75,7 +75,7 @@ public sealed partial class RuntimeQueryCommandDecisionsTests
         var expected = new InvalidOperationException("second page read failed");
         var reads = 0;
         var exception = Assert.Throws<InvalidOperationException>(() => RuntimeQueryCommandDecisions.Page(
-            () => ++reads == 1 ? new[] { "alpha" } : throw expected,
+            () => ++reads == 1 ? ["alpha"] : throw expected,
             () => throw new InvalidOperationException("An unknown name must not read the current page."),
             _ => throw new InvalidOperationException("An unknown name must not switch."), Args("name", "missing")));
 
@@ -90,7 +90,7 @@ public sealed partial class RuntimeQueryCommandDecisionsTests
         var expected = new InvalidOperationException("switch failed");
         var calls = 0;
         var exception = Assert.Throws<InvalidOperationException>(() => RuntimeQueryCommandDecisions.Page(
-            () => new[] { "alpha" },
+            () => ["alpha"],
             () => throw new InvalidOperationException("A failed switch must stop current-page lookup."),
             _ =>
             {
@@ -114,7 +114,7 @@ public sealed partial class RuntimeQueryCommandDecisionsTests
             () =>
             {
                 events.Add("pages");
-                return new[] { "alpha" };
+                return ["alpha"];
             },
             () =>
             {
@@ -129,7 +129,8 @@ public sealed partial class RuntimeQueryCommandDecisionsTests
             switchPage ? Args("name", "alpha") : null));
 
         Assert.Same(expected, exception);
-        Assert.Equal(switchPage ? new[] { "pages", "switch", "current" } : new[] { "pages", "current" }, events);
+        string[] order = switchPage ? ["pages", "switch", "current"] : ["pages", "current"];
+        Assert.Equal(order, events);
     }
 
     /// <summary>Exit delegate exceptions escape unchanged after one call.</summary>
