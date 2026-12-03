@@ -113,7 +113,7 @@ public sealed class StableLauncherHandoffTests
             static _ => throw new InvalidOperationException("Injected start failure."));
         ImmutableBootstrapStartResult start = await handoff.StartAsync(workspace.RootPath, Identity(), lease, TestContext.Current.CancellationToken);
         Assert.True(start.IsStarted);
-        using IImmutableBootstrapLaunch launch = Assert.IsAssignableFrom<IImmutableBootstrapLaunch>(start.Launch);
+        await using var launch = new BootstrapLaunchTestScope(Assert.IsType<ImmutableBootstrapProcessLaunch>(start.Launch));
         ImmutableBootstrapAdmissionResult result = await launch.WaitForAdmissionAsync(
             new ImmutableBootstrapWaitBudget(TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(5_500)), TestContext.Current.CancellationToken);
         Assert.Equal(ImmutableBootstrapAdmissionOutcome.LaunchFailed, result.Outcome);
@@ -134,23 +134,17 @@ public sealed class StableLauncherHandoffTests
         ImmutableBootstrapStartResult start = await Create(workspace.RootPath, state)
             .StartAsync(workspace.RootPath, Identity(), lease, TestContext.Current.CancellationToken);
         Assert.True(start.IsStarted);
-        using IImmutableBootstrapLaunch launch = Assert.IsAssignableFrom<IImmutableBootstrapLaunch>(start.Launch);
+        await using var launch = new BootstrapLaunchTestScope(Assert.IsType<ImmutableBootstrapProcessLaunch>(start.Launch));
         InvalidDataException exception = await Assert.ThrowsAsync<InvalidDataException>(async () =>
             await launch.WaitForAdmissionAsync(new ImmutableBootstrapWaitBudget(TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(5_500)),
                 TestContext.Current.CancellationToken));
         Assert.Equal("Bootstrap tree changed after executable verification.", exception.Message);
         Assert.Equal(1, lease.DisposeCount);
-        launch.Dispose();
-        // The frozen Dispose starts background cleanup; wait for exclusive reacquisition before deleting the fixture.
-        var protocol = new ManagedLifetimeProtocol(TransportFixture.Names, JobNamePrefix);
-        long startTimestamp = TimeProvider.System.GetTimestamp();
-        ManagedProcessLifetimeLease? released;
-        while ((released = ManagedProcessLifetimeLease.TryAcquire(protocol, state,
-                   Nvt.Core.Launcher.Coordination.ManagedProcessLifetimeKind.Bootstrap)) is null && TimeProvider.System.GetElapsedTime(startTimestamp) < TimeSpan.FromMilliseconds(5_000))
-        {
-            await Task.Delay(25, TestContext.Current.CancellationToken);
-        }
-        using (released) { Assert.NotNull(released); }
+        _ = await Assert.ThrowsAsync<InvalidDataException>(() => launch.DisposeAsync().AsTask());
+        using ManagedProcessLifetimeLease? released = ManagedProcessLifetimeLease.TryAcquire(
+            new ManagedLifetimeProtocol(TransportFixture.Names, JobNamePrefix), state,
+            Nvt.Core.Launcher.Coordination.ManagedProcessLifetimeKind.Bootstrap);
+        Assert.NotNull(released);
     }
 
     /// <summary>A concurrent Bootstrap lifetime is reported as typed contention and consumes the incoming lease.</summary>
@@ -418,23 +412,11 @@ public sealed class StableLauncherHandoffTests
             root, Measure(executable), lease, TestContext.Current.CancellationToken);
         Assert.True(start.IsStarted);
         Assert.True(start.HasValidShape);
-        using IImmutableBootstrapLaunch launch = Assert.IsAssignableFrom<IImmutableBootstrapLaunch>(start.Launch);
-        long startTimestamp = TimeProvider.System.GetTimestamp();
-        int childId = 0;
-        while (TimeProvider.System.GetElapsedTime(startTimestamp) < TimeSpan.FromSeconds(5) && childId == 0)
-        {
-            if (File.Exists(marker))
-            {
-                try { _ = int.TryParse(await File.ReadAllTextAsync(marker, TestContext.Current.CancellationToken),
-                    System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out childId); }
-                catch (IOException) { }
-            }
-            if (childId == 0) { await Task.Delay(10, TestContext.Current.CancellationToken); }
-        }
-        Assert.NotEqual(0, childId);
+        await using var launch = new BootstrapLaunchTestScope(Assert.IsType<ImmutableBootstrapProcessLaunch>(start.Launch));
+        int childId = await ProcessMarkerWaiter.WaitAsync(marker, TestContext.Current.CancellationToken);
         using Process child = Process.GetProcessById(childId);
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        cancellation.Cancel();
+        await cancellation.CancelAsync();
         ImmutableBootstrapAdmissionResult admission = await launch.WaitForAdmissionAsync(
             new ImmutableBootstrapWaitBudget(TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(5_500)), cancellation.Token);
         Assert.Equal(ImmutableBootstrapAdmissionOutcome.HealthUnavailable, admission.Outcome);
@@ -474,7 +456,8 @@ public sealed class StableLauncherHandoffTests
         long maximumExecutableBytes = 200_000_000, int maximumIdentityCharacters = 128, TimeSpan? maximumCleanupObservation = null) =>
         new(TransportFixture.Descriptor, maximumExecutableBytes, maximumIdentityCharacters, JobNamePrefix,
             root, state, maximumCleanupObservation ?? TimeSpan.FromMilliseconds(500), ManagedProcessTermination.Instance,
-            beforeProcessStart, afterExecutableAcquired, identity, validateLauncherForStart, hasExited, getExitCode);
+            beforeProcessStart, afterExecutableAcquired, identity, validateLauncherForStart, hasExited, getExitCode,
+            new ManualTimeProvider(DateTimeOffset.UnixEpoch));
     private static ManagedImmutableBootstrapIdentity Identity(long length = 1) =>
         ManagedImmutableBootstrapIdentity.Create(TransportFixture.Descriptor, TransportFixture.Descriptor.BootstrapExecutableFileName, length, new string('a', 64));
     private static ManagedImmutableBootstrapIdentity Measure(string executable)

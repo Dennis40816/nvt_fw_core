@@ -13,6 +13,7 @@ internal sealed class ImmutableBootstrapProcessLaunch : IImmutableBootstrapLaunc
     internal static readonly TimeSpan MaximumCleanupObservationBudget = TimeSpan.FromMilliseconds(500);
     private static readonly TimeSpan BackgroundCleanupBudget = TimeSpan.FromSeconds(5);
     private readonly LaunchAuthority _authority;
+    private readonly TimeProvider _cleanupObservationClock;
     private readonly object _cleanupSync = new();
     // Guard: _cleanupSync owns creation of the single background cleanup task.
     private Task<bool>? _cleanupTask;
@@ -24,7 +25,8 @@ internal sealed class ImmutableBootstrapProcessLaunch : IImmutableBootstrapLaunc
     internal ImmutableBootstrapProcessLaunch(
         Task<Process?> startTask, AnonymousPipeServerStream admissionPipe,
         BootstrapStartAuthorization startGate, ManagedProcessLifetimeLease lifetime,
-        IManagedProcessTermination termination, TimeSpan maximumCleanupObservation)
+        IManagedProcessTermination termination, TimeSpan maximumCleanupObservation,
+        TimeProvider? cleanupObservationClock = null)
     {
         ArgumentNullException.ThrowIfNull(startTask);
         ArgumentNullException.ThrowIfNull(admissionPipe);
@@ -33,10 +35,17 @@ internal sealed class ImmutableBootstrapProcessLaunch : IImmutableBootstrapLaunc
         ArgumentNullException.ThrowIfNull(termination);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(maximumCleanupObservation, TimeSpan.Zero);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(maximumCleanupObservation, MaximumCleanupObservationBudget);
+        _cleanupObservationClock = cleanupObservationClock ?? TimeProvider.System;
         _authority = new(startTask, admissionPipe, startGate, lifetime, termination, maximumCleanupObservation);
     }
 
     private Process? StartedProcess => _authority.StartTask.IsCompletedSuccessfully ? _authority.StartTask.Result : null;
+
+    // Called after Dispose so a pending launch has already started its cleanup task.
+    internal Task WaitForCleanupAsync()
+    {
+        lock (_cleanupSync) { return _cleanupTask ?? Task.CompletedTask; }
+    }
 
     public void Dispose()
     {
@@ -314,7 +323,7 @@ internal sealed class ImmutableBootstrapProcessLaunch : IImmutableBootstrapLaunc
         }
         try
         {
-            return await cleanup.WaitAsync(observation).ConfigureAwait(false);
+            return await cleanup.WaitAsync(observation, _cleanupObservationClock).ConfigureAwait(false);
         }
         catch (TimeoutException)
         {
