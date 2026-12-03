@@ -55,13 +55,15 @@ internal sealed class PopupSurfaceTestHost : IDisposable
         if (aliases) AddResources(app.Resources, "PopupSurfaceTokens");
         Combo = new ComboBox
         {
-            Width = 280, HorizontalAlignment = HorizontalAlignment.Left,
+            Width = 280,
+            HorizontalAlignment = HorizontalAlignment.Left,
             ItemsSource = new[] { "Option alpha", "Option beta (selected)", "Option gamma (hovered)", "Option delta" },
             SelectedIndex = 1,
         };
         Window = Create(new StackPanel
         {
-            Margin = new Thickness(48), Spacing = 20,
+            Margin = new Thickness(48),
+            Spacing = 20,
             Children = { new TextBlock { Text = $"Application surface / {kind}", FontSize = 20 },
                 kind == "combobox" ? Combo : _target },
         }, dark, core: false, width: 560, height: 360);
@@ -103,10 +105,14 @@ internal sealed class PopupSurfaceTestHost : IDisposable
         {
             _flyout = _kind == "menuflyout"
                 ? new MenuFlyout { Items = { _menuItem, new MenuItem { Header = "View details" } } }
-                : new Flyout { Content = new StackPanel
+                : new Flyout
                 {
-                    Spacing = 12, Children = { _flyoutText, new TextBlock { Text = "Synthetic English content for surface review." } },
-                } };
+                    Content = new StackPanel
+                    {
+                        Spacing = 12,
+                        Children = { _flyoutText, new TextBlock { Text = "Synthetic English content for surface review." } },
+                    }
+                };
             _target.Flyout = _flyout;
             _flyout.ShowAt(_target);
             Flush(Window);
