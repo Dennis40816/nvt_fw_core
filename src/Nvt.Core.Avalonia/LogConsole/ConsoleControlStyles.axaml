@@ -69,8 +69,8 @@
     <Setter Property="BorderBrush" Value="Transparent"/>
     <Setter Property="Foreground" Value="{DynamicResource NfcTextBrush}"/>
   </Style>
-  <!-- A disabled console action stays a plain dimmed glyph; the shared disabled fill and ring would read as a different button. -->
-  <Style Selector="Button.consoleAction.actionGhost:disabled">
+  <!-- Floating console actions skip the tone states, so their disabled glyph is kept plain here. -->
+  <Style Selector="Button.consoleAction.actionGhost.floating:disabled">
     <Setter Property="Background" Value="Transparent"/>
     <Setter Property="BorderBrush" Value="Transparent"/>
   </Style>

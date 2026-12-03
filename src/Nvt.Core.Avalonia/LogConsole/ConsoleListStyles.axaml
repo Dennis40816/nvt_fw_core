@@ -30,7 +30,7 @@
                        FontFamily="{DynamicResource Nvt.Font.Caption.Family}"
                        FontSize="{DynamicResource Nvt.Font.Caption.Size}" FontWeight="{DynamicResource Nvt.Font.Caption.Weight}"/>
           </Border>
-          <console:ConsoleJumpButton Grid.Row="1" Name="PART_Jump" Classes="actionPrimary" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+          <console:ConsoleJumpButton Grid.Row="1" Name="PART_Jump" Classes="actionPrimary floating" HorizontalAlignment="Right" VerticalAlignment="Bottom"
                   Margin="{DynamicResource Nvt.Console.List.JumpMargin}" Height="{DynamicResource NfcControlHeight}" IsVisible="False"
                   FontFamily="{DynamicResource Nvt.Font.Body.Family}"
                   FontSize="{DynamicResource Nvt.Font.Body.Size}" FontWeight="{DynamicResource Nvt.Font.Body.Weight}"/>

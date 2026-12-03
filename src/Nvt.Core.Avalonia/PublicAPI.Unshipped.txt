@@ -1,4 +1,9 @@
 #nullable enable
+Nvt.Core.Avalonia.Dialogs.ConfirmDialog.DefaultButton.get -> Nvt.Core.Avalonia.Dialogs.ConfirmDialogButton
+Nvt.Core.Avalonia.Dialogs.ConfirmDialog.DefaultButton.set -> void
+Nvt.Core.Avalonia.Dialogs.ConfirmDialogButton
+Nvt.Core.Avalonia.Dialogs.ConfirmDialogButton.Cancel = 1 -> Nvt.Core.Avalonia.Dialogs.ConfirmDialogButton
+Nvt.Core.Avalonia.Dialogs.ConfirmDialogButton.Confirm = 0 -> Nvt.Core.Avalonia.Dialogs.ConfirmDialogButton
 Nvt.Core.Avalonia.Panels.CollapsiblePanel.UseGhostHeader.get -> bool
 Nvt.Core.Avalonia.Panels.CollapsiblePanel.UseGhostHeader.set -> void
 const Nvt.Core.Avalonia.Icons.NvtIcons.DarkMode = "" -> string!
@@ -7,3 +12,12 @@ const Nvt.Core.Avalonia.Icons.NvtIcons.Link = "" -> string!
 const Nvt.Core.Avalonia.Icons.NvtIcons.LinkOff = "" -> string!
 static Nvt.Core.Avalonia.Threading.UiThread.RegisterCurrentDispatcher() -> Avalonia.Threading.Dispatcher!
 static readonly Nvt.Core.Avalonia.Panels.CollapsiblePanel.UseGhostHeaderProperty -> Avalonia.StyledProperty<bool>!
+Nvt.Core.Avalonia.Theme.ButtonTone
+Nvt.Core.Avalonia.Theme.ButtonToneKind
+Nvt.Core.Avalonia.Theme.ButtonToneKind.Accent = 1 -> Nvt.Core.Avalonia.Theme.ButtonToneKind
+Nvt.Core.Avalonia.Theme.ButtonToneKind.Danger = 2 -> Nvt.Core.Avalonia.Theme.ButtonToneKind
+Nvt.Core.Avalonia.Theme.ButtonToneKind.Default = 0 -> Nvt.Core.Avalonia.Theme.ButtonToneKind
+Nvt.Core.Avalonia.Theme.ButtonToneKind.Neutral = 3 -> Nvt.Core.Avalonia.Theme.ButtonToneKind
+static Nvt.Core.Avalonia.Theme.ButtonTone.GetTone(Avalonia.Controls.Button! button) -> Nvt.Core.Avalonia.Theme.ButtonToneKind
+static Nvt.Core.Avalonia.Theme.ButtonTone.SetTone(Avalonia.Controls.Button! button, Nvt.Core.Avalonia.Theme.ButtonToneKind value) -> void
+static readonly Nvt.Core.Avalonia.Theme.ButtonTone.ToneProperty -> Avalonia.AttachedProperty<Nvt.Core.Avalonia.Theme.ButtonToneKind>!
