@@ -60,6 +60,27 @@ public sealed class InheritedManagedProcessLifetime
     {
         return ManagedProcessLifetimeLease.CaptureInherited(_protocol, statePath, kind, managedContextAdvertised);
     }
+
+    /// <summary>Reads the immutable Bootstrap identity inherited by this process and removes its environment variable.</summary>
+    /// <remarks>
+    /// The method does not check the lifetime capture. A managed application calls it at process entry, and only after
+    /// <see cref="Capture"/> reports <see cref="InheritedManagedProcessLifetimeOutcome.Captured"/>.
+    /// Only the descriptor's Bootstrap identity variable is removed. It is removed even when its value is rejected.
+    /// A later call therefore returns null.
+    /// </remarks>
+    /// <param name="descriptor">Product-supplied Bootstrap filename and protocol names.</param>
+    /// <param name="maximumBootstrapIdentityCharacters">Positive serialized Bootstrap identity ceiling.</param>
+    /// <returns>The inherited identity, or null when it is absent, invalid, oversized or cannot be read and removed.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="descriptor"/> is null.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="maximumBootstrapIdentityCharacters"/> is not positive.</exception>
+    public static ManagedImmutableBootstrapIdentity? CaptureAndClearBootstrapIdentity(
+        ProductDescriptor descriptor,
+        int maximumBootstrapIdentityCharacters)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumBootstrapIdentityCharacters);
+        return new InheritedManagedBootstrapIdentityContext(descriptor, maximumBootstrapIdentityCharacters)
+            .CaptureAndClear();
+    }
 }
 
 internal sealed class InheritedManagedProcessLifetimeCapture : IInheritedManagedProcessLifetimeCapture
