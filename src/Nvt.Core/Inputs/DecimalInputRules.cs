@@ -75,10 +75,19 @@ public static class DecimalInputRules
     /// </remarks>
     public static decimal? ApplyDrag(decimal startValue, double deltaPixels, double pixelsPerStep,
         decimal step, bool snapToStep, decimal minimum, decimal maximum)
+        => ApplyDrag(startValue, deltaPixels, pixelsPerStep, step, snapToStep, false, minimum, maximum);
+
+    /// <summary>Applies drag distance, optionally rounding only drag step counts to whole steps.</summary>
+    /// <remarks>
+    /// Step counts round away from zero at midpoints when either rounding flag is true.
+    /// The start value is not snapped. Bounds, no-op and overflow rules match the original overload.
+    /// </remarks>
+    public static decimal? ApplyDrag(decimal startValue, double deltaPixels, double pixelsPerStep,
+        decimal step, bool snapToStep, bool wholeDragSteps, decimal minimum, decimal maximum)
     {
         var stepPixels = Math.Max(1.0, pixelsPerStep);
         var steps = (decimal)(deltaPixels / stepPixels);
-        var delta = CalculateDelta(steps, step, snapToStep);
+        var delta = CalculateDelta(steps, step, snapToStep || wholeDragSteps);
         if (delta is null)
         {
             return null;

@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Data;
 using Nvt.Core.Inputs;
 
@@ -39,6 +40,10 @@ public sealed partial class NumberScrubber
     /// <summary>Identifies the <see cref="SnapToStep"/> styled property.</summary>
     public static readonly StyledProperty<bool> SnapToStepProperty =
         AvaloniaProperty.Register<NumberScrubber, bool>(nameof(SnapToStep), true);
+
+    /// <summary>Identifies the <see cref="WholeDragSteps"/> styled property.</summary>
+    public static readonly StyledProperty<bool> WholeDragStepsProperty =
+        AvaloniaProperty.Register<NumberScrubber, bool>(nameof(WholeDragSteps), false);
 
     /// <summary>Identifies the <see cref="ScrubPixelsPerStep"/> styled property.</summary>
     public static readonly StyledProperty<double> ScrubPixelsPerStepProperty =
@@ -103,6 +108,13 @@ public sealed partial class NumberScrubber
         set => SetValue(SnapToStepProperty, value);
     }
 
+    /// <summary>Gets or sets whether dragging rounds step counts, independently of text and wheel snapping.</summary>
+    public bool WholeDragSteps
+    {
+        get => GetValue(WholeDragStepsProperty);
+        set => SetValue(WholeDragStepsProperty, value);
+    }
+
     /// <summary>Gets or sets the vertical pixel distance per drag step, with an effective minimum of one.</summary>
     public double ScrubPixelsPerStep
     {
@@ -139,6 +151,12 @@ public sealed partial class NumberScrubber
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
+
+        if (change.Property == AutomationProperties.NameProperty)
+        {
+            UpdateAccessibleName();
+            return;
+        }
 
         if (change.Property == ValueProperty)
         {

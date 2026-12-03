@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -31,9 +32,18 @@ public sealed partial class NumberScrubber
         _scrubArea.PointerReleased += OnScrubAreaPointerReleased;
         _scrubArea.PointerCaptureLost += OnScrubAreaPointerCaptureLost;
 
+        UpdateAccessibleName();
         UpdateReadOnlyState();
         UpdateScrubHint();
         UpdateTextFromValue(force: true);
+    }
+
+    private void UpdateAccessibleName()
+    {
+        if (_inputBox is not null)
+        {
+            AutomationProperties.SetName(_inputBox, AutomationProperties.GetName(this));
+        }
     }
 
     private void UpdateScrubHint()

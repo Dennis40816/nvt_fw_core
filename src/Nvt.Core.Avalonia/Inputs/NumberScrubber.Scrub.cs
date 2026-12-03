@@ -37,7 +37,7 @@ public sealed partial class NumberScrubber
         var current = e.GetPosition(this);
         var deltaPixels = session.StartPoint.Y - current.Y;
         if (DecimalInputRules.ApplyDrag(session.StartValue, deltaPixels, ScrubPixelsPerStep,
-            SmallChange, SnapToStep, Minimum, Maximum) is { } value)
+            SmallChange, SnapToStep, WholeDragSteps, Minimum, Maximum) is { } value)
         {
             SetCurrentValue(ValueProperty, value);
             UpdateTextFromValue(force: true);

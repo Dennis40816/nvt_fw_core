@@ -1,4 +1,6 @@
 #nullable enable
+Nvt.Core.Avalonia.Inputs.NumberScrubber.WholeDragSteps.get -> bool
+Nvt.Core.Avalonia.Inputs.NumberScrubber.WholeDragSteps.set -> void
 Nvt.Core.Avalonia.Panels.CollapsiblePanel.UseGhostHeader.get -> bool
 Nvt.Core.Avalonia.Panels.CollapsiblePanel.UseGhostHeader.set -> void
 const Nvt.Core.Avalonia.Icons.NvtIcons.DarkMode = "" -> string!
@@ -6,4 +8,5 @@ const Nvt.Core.Avalonia.Icons.NvtIcons.LightMode = "" -> string!
 const Nvt.Core.Avalonia.Icons.NvtIcons.Link = "" -> string!
 const Nvt.Core.Avalonia.Icons.NvtIcons.LinkOff = "" -> string!
 static Nvt.Core.Avalonia.Threading.UiThread.RegisterCurrentDispatcher() -> Avalonia.Threading.Dispatcher!
+static readonly Nvt.Core.Avalonia.Inputs.NumberScrubber.WholeDragStepsProperty -> Avalonia.StyledProperty<bool>!
 static readonly Nvt.Core.Avalonia.Panels.CollapsiblePanel.UseGhostHeaderProperty -> Avalonia.StyledProperty<bool>!

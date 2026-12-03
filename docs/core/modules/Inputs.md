@@ -7,7 +7,7 @@
 ## Public API and use
 
 `LargeChange` and `LargeChangeProperty` are removed because they never affected input behavior.
-The eleven supported styled properties keep their types and defaults.
+The existing styled properties keep their types and defaults; the two adoption options below default to false.
 `Value` keeps `BindingMode.TwoWay`. The other properties keep their default binding metadata.
 
 | Property | Type | Default | Behavior |
@@ -19,6 +19,7 @@ The eleven supported styled properties keep their types and defaults.
 | `FormatString` | `string` | `"0.###"` | Invariant-culture display format; empty or whitespace uses invariant default formatting. |
 | `RequireAltForWheel` | `bool` | `true` | Requires Alt for wheel adjustment. |
 | `SnapToStep` | `bool` | `true` | Rounds text values to a multiple of `SmallChange`, and wheel/drag step counts to integers, away from zero at midpoints. |
+| `WholeDragSteps` | `bool` | `false` | Rounds only drag step counts independently of text/wheel snapping. |
 | `ScrubPixelsPerStep` | `double` | `6.0` | Vertical pixels per drag step, with an effective minimum of 1. |
 | `IsReadOnly` | `bool` | `false` | Makes the text box read-only, disables drag-area hit testing and rejects wheel input/new drags. |
 | `IsMixed` | `bool` | `false` | Displays `*`; focus clears text without changing the value or this flag. |
@@ -113,6 +114,17 @@ Pure xUnit cases now live in `tests/Nvt.Core.Tests/Inputs/DecimalInputRulesTests
 
 The changed UI boundary test fixes its existing `FORMAT:WHITESPACE` finding (`cee42239...`) by putting initializer assignments on separate lines. The other three NumberScrubber baseline members keep their statements unchanged. No file under `eng/code-health/` is changed.
 
+## NFH adoption gaps (d5b5d131)
+
+Source record: `Dennis40816/nvt-freeform-helper`, full commit `d5b5d131bb8b9a6d6aee37294c1c26226884b7c1`. Compared all six `src/FreeformHelper.UI/Controls/NumberScrubber*` files, `tests/FreeformHelper.Tests/UI/Controls/NumberScrubberEntryTests.cs`, `NumberScrubberInitContractTests.cs`, and `tests/FreeformHelper.Tests/UI/Views/SettingsNumberScrubberInitializationRegressionTests.cs`; searched the frozen views for usage, names, help text and large steps.
+
+- `AutomationProperties.Name` now forwards to the focusable `InputBox`, including initial, bound, changed and cleared values. `ScrubArea` is not focusable. NFH neither forwards nor sets `AutomationProperties.HelpText`, so no help-text contract is added.
+- `WholeDragSteps` (`bool`, default `false`, with `WholeDragStepsProperty`) opts into NFH drag rounding: round the distance-derived step count when `SnapToStep || WholeDragSteps`, with midpoints away from zero; add the delta to the unsnapped drag origin, then clamp. With `SnapToStep=false`, text and wheel input keep fractional precision. AA width/height in `SettingsGeneralSectionView.axaml` use this combination with step `0.01` and format `0.####`.
+- No missing-part option is added. `RootBorder`, `ScrubArea` and `InputBox` are declared in the control's own compiled XAML, so a host cannot remove them. NFH's constructor check guards its own copy of that XAML.
+- The existing seven-argument `DecimalInputRules.ApplyDrag` remains unchanged for callers. A new overload inserts `bool wholeDragSteps` after `snapToStep`; both overloads share the existing delta calculation. No second rounding implementation is introduced or removed in Core; NFH's duplicate can be removed during adoption.
+
+Remaining adoption work: remove the unused `LargeChange="180"` in `LeftDxfPanel.axaml` and `LargeChange="10"` in `WorkflowSteps/RightWorkflowStep4View.axaml`. Set the existing `ScrubHint` for NFH's product tooltip, preserve host context styles and update control namespaces/type checks. No further behavioral blocker was found. Core can replace the six control files (520 frozen source lines); the two generic control test files (321 + 69 lines) can be retired after adopting Core's coverage. Keep the 65-line settings initialization regression and the product AA drag test in NFH, retargeted to Core. These host tests and visual adoption evidence remain NFH's responsibility.
+
 ## Internal state
 
 One nullable `ScrubSession` stores the drag's start point and start value. Release and capture loss clear the session.
@@ -125,7 +137,7 @@ Routed focus events control this flag. Deriving it from `IsFocused` would change
 
 ## Frozen provenance
 
-Parent repository: `Dennis40816/nvt-freeform-helper`; ref: `1.3.x`; full commit: `e01e07a361b8dc264a06b3741f40274feeeace2d`. The source uses Avalonia 11.3.12 and xUnit 2; Core uses Avalonia 12.1.1 and xUnit v3. All source reads were from this commit.
+Parent repository: `Dennis40816/nvt-freeform-helper`; ref: `1.3.x`; full commit: `e01e07a361b8dc264a06b3741f40274feeeace2d`. The source uses Avalonia 11.3.12 and xUnit 2; Core uses Avalonia 12.1.1 and xUnit v3. The original extraction reads were from this commit; the adoption-gap comparison above uses its own frozen source record.
 
 Extracted files:
 

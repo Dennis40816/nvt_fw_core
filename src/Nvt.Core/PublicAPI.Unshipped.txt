@@ -682,6 +682,7 @@ static Nvt.Core.Hosting.HostEnvironment.GetVariable(string! name) -> string?
 static Nvt.Core.Hosting.KnownFolders.GetLocalApplicationData() -> string!
 static Nvt.Core.IO.AtomicOutput.MoveAsync(string! source, string! target, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 Nvt.Core.Inputs.DecimalInputRules
+static Nvt.Core.Inputs.DecimalInputRules.ApplyDrag(decimal startValue, double deltaPixels, double pixelsPerStep, decimal step, bool snapToStep, bool wholeDragSteps, decimal minimum, decimal maximum) -> decimal?
 static Nvt.Core.Inputs.DecimalInputRules.ApplyDrag(decimal startValue, double deltaPixels, double pixelsPerStep, decimal step, bool snapToStep, decimal minimum, decimal maximum) -> decimal?
 static Nvt.Core.Inputs.DecimalInputRules.ApplySteps(decimal startValue, decimal steps, decimal step, bool snapToStep, decimal minimum, decimal maximum) -> decimal?
 static Nvt.Core.Inputs.DecimalInputRules.Clamp(decimal value, decimal minimum, decimal maximum) -> decimal

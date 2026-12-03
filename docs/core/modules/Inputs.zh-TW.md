@@ -7,7 +7,7 @@
 ## 公開 API 與使用方式
 
 `LargeChange` 與 `LargeChangeProperty` 已移除，因為它們從未影響輸入行為。
-目前支援的十一個樣式屬性保留型別與預設值。
+既有樣式屬性保留型別與預設值；下方兩個採用選項預設皆為 false。
 `Value` 保留 `BindingMode.TwoWay`。其他屬性保留原有的預設繫結中繼資料。
 
 | 屬性 | 型別 | 預設值 | 行為 |
@@ -19,6 +19,7 @@
 | `FormatString` | `string` | `"0.###"` | 使用不變文化的顯示格式；空字串或純空白使用不變文化的預設格式。 |
 | `RequireAltForWheel` | `bool` | `true` | 滾輪調整是否需要 Alt。 |
 | `SnapToStep` | `bool` | `true` | 將文字數值取整到 `SmallChange` 的倍數，滾輪／拖曳步數取整為整數，中點皆向遠離零的方向取整。 |
+| `WholeDragSteps` | `bool` | `false` | 獨立於文字／滾輪吸附，僅將拖曳步數取整。 |
 | `ScrubPixelsPerStep` | `double` | `6.0` | 每個拖曳步長所需的垂直像素，有效最小值為 1。 |
 | `IsReadOnly` | `bool` | `false` | 文字框設為唯讀、停用拖曳區域命中測試，並拒絕滾輪及開始新拖曳。 |
 | `IsMixed` | `bool` | `false` | 顯示 `*`；取得焦點時清空文字，不改變數值或此旗標。 |
@@ -113,6 +114,17 @@ XAML 可以初始化有效的有限範圍：
 
 變更的 UI 邊界測試將初始化賦值分行，修正既有的 `FORMAT:WHITESPACE` finding（`cee42239...`）。另外三個 NumberScrubber baseline 成員的陳述式保持不變。未修改 `eng/code-health/` 下任何檔案。
 
+## NFH 採用缺口（d5b5d131）
+
+來源紀錄：`Dennis40816/nvt-freeform-helper`，完整提交 `d5b5d131bb8b9a6d6aee37294c1c26226884b7c1`。已比較 `src/FreeformHelper.UI/Controls/NumberScrubber*` 全部六個檔案、`tests/FreeformHelper.Tests/UI/Controls/NumberScrubberEntryTests.cs`、`NumberScrubberInitContractTests.cs` 與 `tests/FreeformHelper.Tests/UI/Views/SettingsNumberScrubberInitializationRegressionTests.cs`；並搜尋凍結版本 views 的使用方式、名稱、輔助文字與大步進設定。
+
+- `AutomationProperties.Name` 現在轉送至可取得焦點的 `InputBox`，包含初始值、繫結、變更與清除。`ScrubArea` 無法取得焦點。NFH 未轉送或設定 `AutomationProperties.HelpText`，因此不新增輔助文字契約。
+- `WholeDragSteps`（`bool`，預設 `false`，含 `WholeDragStepsProperty`）選用 NFH 拖曳取整規則：當 `SnapToStep || WholeDragSteps` 時，將距離換算的步數取整，中點遠離零；將差值加至未吸附的拖曳起始值，再限制範圍。`SnapToStep=false` 時，文字與滾輪仍保留小數精度。`SettingsGeneralSectionView.axaml` 的 AA 寬高使用此組合，步長為 `0.01`、格式為 `0.####`。
+- 不新增缺少 part 的選項。`RootBorder`、`ScrubArea`、`InputBox` 宣告在控制項自己的編譯 XAML，主機無法移除。NFH 建構子裡的檢查只保護它自己那份 XAML。
+- 既有七參數 `DecimalInputRules.ApplyDrag` 對呼叫端維持不變。新增多載在 `snapToStep` 後插入 `bool wholeDragSteps`；兩個多載共用既有差值計算。Core 未新增或移除第二份取整實作；NFH 採用時可刪除其重複實作。
+
+其餘採用工作：刪除 `LeftDxfPanel.axaml` 未生效的 `LargeChange="180"` 與 `WorkflowSteps/RightWorkflowStep4View.axaml` 的 `LargeChange="10"`。使用既有 `ScrubHint` 設定 NFH 產品提示、保留主機情境樣式並更新控制項命名空間與型別檢查。未發現其他行為阻礙。Core 可取代六個控制項檔案（凍結來源共 520 行）；兩個通用控制項測試檔（321 + 69 行）可在採用 Core 測試涵蓋後移除。65 行的設定初始化回歸測試與產品 AA 拖曳測試應留在 NFH，改用 Core 型別。主機測試及視覺採用證據仍由 NFH 負責。
+
 ## 內部狀態
 
 可為 null 的 `ScrubSession` 保存拖曳起始座標與起始數值。放開或失去指標擷取時清除該工作階段。
@@ -125,7 +137,7 @@ XAML 可以初始化有效的有限範圍：
 
 ## 凍結來源
 
-父儲存庫：`Dennis40816/nvt-freeform-helper`；參照：`1.3.x`；完整提交：`e01e07a361b8dc264a06b3741f40274feeeace2d`。來源使用 Avalonia 11.3.12 與 xUnit 2；Core 使用 Avalonia 12.1.1 與 xUnit v3。所有來源讀取都取自此提交。
+父儲存庫：`Dennis40816/nvt-freeform-helper`；參照：`1.3.x`；完整提交：`e01e07a361b8dc264a06b3741f40274feeeace2d`。來源使用 Avalonia 11.3.12 與 xUnit 2；Core 使用 Avalonia 12.1.1 與 xUnit v3。原始擷取的來源讀取取自此提交；上方採用缺口比較另有其凍結來源紀錄。
 
 擷取檔案：
 
