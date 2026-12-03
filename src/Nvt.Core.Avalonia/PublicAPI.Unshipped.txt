@@ -1,6 +1,10 @@
 #nullable enable
 Nvt.Core.Avalonia.Dialogs.ConfirmDialog.DefaultButton.get -> Nvt.Core.Avalonia.Dialogs.ConfirmDialogButton
 Nvt.Core.Avalonia.Dialogs.ConfirmDialog.DefaultButton.set -> void
+Nvt.Core.Avalonia.Dialogs.ConfirmDialog.ConsequenceText.get -> string?
+Nvt.Core.Avalonia.Dialogs.ConfirmDialog.ConsequenceText.set -> void
+Nvt.Core.Avalonia.Dialogs.ConfirmDialog.NextStartMessage.get -> string?
+Nvt.Core.Avalonia.Dialogs.ConfirmDialog.NextStartMessage.set -> void
 Nvt.Core.Avalonia.Dialogs.ConfirmDialogButton
 Nvt.Core.Avalonia.Dialogs.ConfirmDialogButton.Cancel = 1 -> Nvt.Core.Avalonia.Dialogs.ConfirmDialogButton
 Nvt.Core.Avalonia.Dialogs.ConfirmDialogButton.Confirm = 0 -> Nvt.Core.Avalonia.Dialogs.ConfirmDialogButton

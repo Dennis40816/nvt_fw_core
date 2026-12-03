@@ -15,8 +15,7 @@
       <StackPanel Grid.Row="0"
                   Orientation="Horizontal"
                   Spacing="{DynamicResource NfcSpace8}">
-        <Path Classes="warningDialogIcon"
-              Data="M10 1L19 18H1Z M10 6V11 M10 14V15"/>
+        <Path Classes="warningDialogIcon"/>
         <SelectableTextBlock x:Name="TitleText"
                              VerticalAlignment="Center"
                              FontSize="15"

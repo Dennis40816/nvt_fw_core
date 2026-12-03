@@ -7,16 +7,6 @@ using Path = Avalonia.Controls.Shapes.Path;
 
 namespace Nvt.Core.Avalonia.Dialogs;
 
-/// <summary>Names a button of a <see cref="ConfirmDialog"/>.</summary>
-public enum ConfirmDialogButton
-{
-    /// <summary>The affirmative button.</summary>
-    Confirm,
-
-    /// <summary>The cancel button.</summary>
-    Cancel,
-}
-
 /// <summary>A modal confirmation prompt that returns true for Confirm and false for Cancel.</summary>
 public sealed partial class ConfirmDialog : Window
 {
@@ -27,6 +17,9 @@ public sealed partial class ConfirmDialog : Window
     private SelectableTextBlock? _confirmButtonText;
     private SelectableTextBlock? _cancelButtonText;
     private Path? _cancelIcon;
+    private SelectableTextBlock? _consequencesText;
+    private SelectableTextBlock? _nextStartText;
+    private Border? _nextStartSection;
 
     /// <summary>Initializes a new instance of the <see cref="ConfirmDialog"/> class for XAML loading.</summary>
     public ConfirmDialog()
@@ -97,6 +90,33 @@ public sealed partial class ConfirmDialog : Window
         }
     }
 
+    /// <summary>
+    /// Gets or sets text below the message that states the consequence of the action. Null or white space shows nothing.
+    /// Other text makes the window 420 wide, with a height that follows the content up to 480.
+    /// </summary>
+    public string? ConsequenceText
+    {
+        get => _consequencesText!.Text;
+        set => ShowDetail(_consequencesText!, _consequencesText!, value);
+    }
+
+    /// <summary>
+    /// Gets or sets a boxed warning about what the action changes at the next start. Null or white space shows nothing.
+    /// Other text sizes the window as <see cref="ConsequenceText"/> does.
+    /// </summary>
+    public string? NextStartMessage
+    {
+        get => _nextStartText!.Text;
+        set => ShowDetail(_nextStartText!, _nextStartSection!, value);
+    }
+
+    private void ShowDetail(SelectableTextBlock text, Control section, string? value)
+    {
+        text.Text = value;
+        section.IsVisible = !string.IsNullOrWhiteSpace(value);
+        if (section.IsVisible) ConfirmDialogLayout.FitDetails(this);
+    }
+
     private void InitializeComponent()
     {
         AvaloniaXamlLoader.Load(this);
@@ -107,6 +127,9 @@ public sealed partial class ConfirmDialog : Window
         _confirmButtonText = this.FindControl<SelectableTextBlock>("ConfirmButtonText");
         _cancelButtonText = this.FindControl<SelectableTextBlock>("CancelButtonText");
         _cancelIcon = this.FindControl<Path>("CancelIcon");
+        _consequencesText = this.FindControl<SelectableTextBlock>("ConsequencesText");
+        _nextStartText = this.FindControl<SelectableTextBlock>("NextStartText");
+        _nextStartSection = this.FindControl<Border>("NextStartSection");
     }
 
     private void ConfirmButtonClick(object? sender, RoutedEventArgs e) => Close(true);

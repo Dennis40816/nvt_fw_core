@@ -17,6 +17,8 @@
 
 兩個視窗的長訊息可以捲動。標題與按鈕留在原位。放得下的訊息外觀不變。捲動區使用宿主佈景的範本，所以要先載入 Fluent。
 
+`ConfirmDialog.ConsequenceText` 在訊息下方加一段文字，說明這個動作的後果。`ConfirmDialog.NextStartMessage` 加一個框起來的警告，說明這個動作會改變下次啟動的什麼。它只是文字，沒有核取方塊，Core 也不儲存任何選擇。null 或空白不顯示。顯示任一段文字的對話框寬 420。高度跟隨內容，最高 480，超過後內文捲動。這兩個尺寸是 literal，因為 Core 沒有對話框尺寸鍵。警告框使用 `NfcBorderBrush`、`NfcCompactCornerRadius`、`NfcTextSecondaryBrush`、1 的邊框與 8 的內距。
+
 ## 來源
 
 凍結的母專案基準：儲存庫 `Dennis40816/nvt-freeform-helper`、ref `1.3.x`、完整 commit `e01e07a361b8dc264a06b3741f40274feeeace2d`、Avalonia 11.3.12 與 xUnit 2。抽取路徑：

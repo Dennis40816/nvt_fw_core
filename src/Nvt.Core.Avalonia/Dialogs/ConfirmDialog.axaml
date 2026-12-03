@@ -21,10 +21,30 @@
                     Grid.Row="1"
                     HorizontalScrollBarVisibility="Disabled"
                     VerticalScrollBarVisibility="Auto">
-        <SelectableTextBlock x:Name="MessageText"
-                             Margin="0,8,0,0"
-                             TextWrapping="Wrap"
-                             Foreground="{DynamicResource NfcTextBrush}"/>
+        <StackPanel Spacing="{DynamicResource NfcSpace8}">
+          <SelectableTextBlock x:Name="MessageText"
+                               Margin="0,8,0,0"
+                               TextWrapping="Wrap"
+                               Foreground="{DynamicResource NfcTextBrush}"/>
+          <SelectableTextBlock x:Name="ConsequencesText"
+                               IsVisible="False"
+                               TextWrapping="Wrap"
+                               Foreground="{DynamicResource NfcTextSecondaryBrush}"/>
+          <Border x:Name="NextStartSection"
+                  IsVisible="False"
+                  Padding="8"
+                  BorderThickness="1"
+                  BorderBrush="{DynamicResource NfcBorderBrush}"
+                  CornerRadius="{DynamicResource NfcCompactCornerRadius}">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource NfcSpace8}">
+              <Path Classes="warningDialogIcon" VerticalAlignment="Top"/>
+              <SelectableTextBlock x:Name="NextStartText"
+                                   Grid.Column="1"
+                                   TextWrapping="Wrap"
+                                   Foreground="{DynamicResource NfcTextSecondaryBrush}"/>
+            </Grid>
+          </Border>
+        </StackPanel>
       </ScrollViewer>
       <StackPanel Grid.Row="2"
                   Orientation="Horizontal"

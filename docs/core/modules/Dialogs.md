@@ -17,6 +17,8 @@ Enter now runs the default button: OK in the warning, and Confirm in the confirm
 
 A long message scrolls in both windows. The title and the buttons stay in place. A message that fits looks as before. The scroll viewer takes its template from the host theme, so load Fluent first.
 
+`ConfirmDialog.ConsequenceText` adds text below the message. It states what the action does. `ConfirmDialog.NextStartMessage` adds a boxed warning about what the action changes at the next start. It is text only. It has no check box, and Core stores no choice. Null or white space shows nothing. A dialog that shows either text is 420 wide. Its height follows the content up to 480, and then the body scrolls. These two sizes are literals, because Core has no dialog size key. The warning box uses `NfcBorderBrush`, `NfcCompactCornerRadius`, `NfcTextSecondaryBrush`, a border of 1 and a padding of 8.
+
 ## Provenance
 
 Frozen parent baseline: repository `Dennis40816/nvt-freeform-helper`, ref `1.3.x`, full commit `e01e07a361b8dc264a06b3741f40274feeeace2d`, Avalonia 11.3.12 and xUnit 2. Extracted paths:
