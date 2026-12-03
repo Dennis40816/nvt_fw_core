@@ -17,11 +17,15 @@
                            FontSize="15"
                            FontWeight="SemiBold"
                            Foreground="{DynamicResource NfcTextStrongBrush}"/>
-      <SelectableTextBlock x:Name="MessageText"
-                           Grid.Row="1"
-                           Margin="0,8,0,0"
-                           TextWrapping="Wrap"
-                           Foreground="{DynamicResource NfcTextBrush}"/>
+      <ScrollViewer x:Name="MessageScroll"
+                    Grid.Row="1"
+                    HorizontalScrollBarVisibility="Disabled"
+                    VerticalScrollBarVisibility="Auto">
+        <SelectableTextBlock x:Name="MessageText"
+                             Margin="0,8,0,0"
+                             TextWrapping="Wrap"
+                             Foreground="{DynamicResource NfcTextBrush}"/>
+      </ScrollViewer>
       <StackPanel Grid.Row="2"
                   Orientation="Horizontal"
                   HorizontalAlignment="Right"

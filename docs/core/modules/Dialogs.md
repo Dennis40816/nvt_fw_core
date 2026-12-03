@@ -15,6 +15,8 @@ Each window includes `DialogsStyles.axaml` locally. The application merges `Them
 
 Enter now runs the default button: OK in the warning, and Confirm in the confirmation unless the application sets `ConfirmDialog.DefaultButton` to `ConfirmDialogButton.Cancel`. The default button is rightmost and has a SemiBold label, and an application that remembers the last choice sets the property itself. When keyboard focus is on the other button, Enter runs that focused button.
 
+A long message scrolls in both windows. The title and the buttons stay in place. A message that fits looks as before. The scroll viewer takes its template from the host theme, so load Fluent first.
+
 ## Provenance
 
 Frozen parent baseline: repository `Dennis40816/nvt-freeform-helper`, ref `1.3.x`, full commit `e01e07a361b8dc264a06b3741f40274feeeace2d`, Avalonia 11.3.12 and xUnit 2. Extracted paths:

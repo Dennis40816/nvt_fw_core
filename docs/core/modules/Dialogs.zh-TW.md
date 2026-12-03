@@ -15,6 +15,8 @@
 
 現在按 Enter 會執行預設按鈕：警告視窗是 OK，確認視窗是 Confirm，除非應用程式把 `ConfirmDialog.DefaultButton` 設為 `ConfirmDialogButton.Cancel`。預設按鈕排在最右邊，文字為 SemiBold；要記住上次選擇的應用程式自行設定這個屬性。鍵盤焦點在另一個按鈕上時，Enter 執行有焦點的那個按鈕。
 
+兩個視窗的長訊息可以捲動。標題與按鈕留在原位。放得下的訊息外觀不變。捲動區使用宿主佈景的範本，所以要先載入 Fluent。
+
 ## 來源
 
 凍結的母專案基準：儲存庫 `Dennis40816/nvt-freeform-helper`、ref `1.3.x`、完整 commit `e01e07a361b8dc264a06b3741f40274feeeace2d`、Avalonia 11.3.12 與 xUnit 2。抽取路徑：
