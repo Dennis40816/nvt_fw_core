@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
+using Nvt.Core.Launcher.Contracts;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -74,8 +75,9 @@ public static class FileSystemVersionManagerWriteLease
     {
         string identity = NormalizeIdentityPath(statePath);
         string hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(identity))).ToLowerInvariant();
-        string directory = Path.GetDirectoryName(Path.GetFullPath(statePath)) ??
-            throw new ArgumentException("Version-manager state has no parent directory.", nameof(statePath));
+        string? directory = Path.GetDirectoryName(Path.GetFullPath(statePath));
+        ContractValidation.Reject(directory is null,
+            "Version-manager state has no parent directory.", nameof(statePath));
         return Path.Combine(directory, $".{Path.GetFileName(statePath)}.{hash[..24]}.writer.lock");
     }
 

@@ -1,5 +1,7 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
+using System.Diagnostics.CodeAnalysis;
+
 namespace Nvt.Core.Launcher.Contracts;
 
 // Structural checks only. The product adapter remains the payload/schema policy owner.
@@ -7,6 +9,14 @@ internal static class ContractValidation
 {
     // The frozen NFC relative-path grammar admits at most 512 characters.
     internal const int MaximumRelativePathCharacters = 512;
+
+    internal static void Reject([DoesNotReturnIf(true)] bool condition, string message, string? parameterName = null)
+    {
+        if (condition)
+        {
+            throw new ArgumentException(message, parameterName);
+        }
+    }
 
     internal static bool IsLowerSha256(string? value) =>
         value is { Length: 64 } &&

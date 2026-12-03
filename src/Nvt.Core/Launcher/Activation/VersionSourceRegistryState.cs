@@ -15,13 +15,11 @@ public sealed record VersionSourceRegistryState
     {
         bool hasNoRevision = acceptedRevision == 0;
         bool hasNoDigest = acceptedDigest is null;
-        if (acceptedRevision < 0 ||
+        ContractValidation.Reject(acceptedRevision < 0 ||
             hasNoRevision != hasNoDigest ||
             (hasNoRevision && !isManualPin) ||
-            (acceptedDigest is not null && !ContractValidation.IsLowerSha256(acceptedDigest)))
-        {
-            throw new ArgumentException("Registry revision and digest are inconsistent.");
-        }
+            (acceptedDigest is not null && !ContractValidation.IsLowerSha256(acceptedDigest)),
+            "Registry revision and digest are inconsistent.");
         AcceptedRevision = acceptedRevision;
         AcceptedDigest = acceptedDigest;
         IsManualPin = isManualPin;

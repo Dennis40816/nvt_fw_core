@@ -316,7 +316,7 @@ public sealed class CollapsiblePanelTests
         finally { host.Close(); }
     }
 
-    /// <summary>Header hover and pressed backgrounds use Core's secondary pair, even under a host theme that styles the presenter.</summary>
+    /// <summary>Header hover and pressed backgrounds use Core's tone pair, even under a host theme that styles the presenter.</summary>
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -344,8 +344,8 @@ public sealed class CollapsiblePanelTests
             AssertBrush(presenter.Background, "Nvt.Interaction.PressedFillBrush", dark);
             host.MouseUp(center, MouseButton.Left);
             Assert.False(panel.IsExpanded);
-            AssertBrush(presenter.Background, "Nvt.Interaction.HoverBrush", dark);
-            Assert.Equal(Colors.Transparent, Assert.IsAssignableFrom<ISolidColorBrush>(presenter.BorderBrush).Color);
+            AssertBrush(presenter.Background, "Nvt.Button.Neutral.HoverFillBrush", dark);
+            AssertBrush(presenter.BorderBrush, "Nvt.Button.Neutral.HoverBorderBrush", dark);
         }
         finally { host.Close(); }
     }

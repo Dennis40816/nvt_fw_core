@@ -25,7 +25,7 @@ SRC = 'src/Nvt.Core.Avalonia/'
 # (Core path relative to the repository root, exported path relative to the staging root, reason)
 THEME_AXAML = [
     'ThemeTokens', 'ControlTokens', 'ChoiceTokens', 'DividerTokens', 'FormTokens', 'ListTokens', 'TabTokens',
-    'ToggleTokens', 'NfcLegacyFontTokens', 'ShapePill', 'ShapeSquare', 'RestFillNone', 'RestFillSoft',
+    'ToggleTokens', 'ButtonToneTokens', 'NfcLegacyFontTokens', 'ShapePill', 'ShapeSquare', 'RestFillNone', 'RestFillSoft',
     'ButtonStyles', 'ChoiceStyles', 'DividerStyles', 'ExpanderStyles', 'FormStyles', 'ListStyles', 'MenuStyles',
     'ProgressStyles', 'ScrollStyles', 'TabStyles', 'TextStyles', 'ToggleStyles',
 ]

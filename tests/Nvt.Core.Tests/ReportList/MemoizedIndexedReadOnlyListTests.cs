@@ -9,11 +9,10 @@ namespace Nvt.Core.Tests.ReportList;
 /// <summary>Characterizes memoized projection boundaries, identity and failed rows.</summary>
 public sealed class MemoizedIndexedReadOnlyListTests
 {
-    /// <summary>The allocation diagnostic remains internal while row creation remains deferred and cached.</summary>
+    /// <summary>The public row count follows deferred, cached row creation.</summary>
     [Fact]
-    public void MaterializationDiagnosticIsImplementationOnly()
+    public void MaterializedCountFollowsDeferredCachedCreation()
     {
-        Assert.Null(typeof(MemoizedIndexedReadOnlyList<object>).GetProperty("MaterializedCount"));
         int factoryCalls = 0;
         var rows = new MemoizedIndexedReadOnlyList<object>(1, _ =>
         {
@@ -21,6 +20,7 @@ public sealed class MemoizedIndexedReadOnlyListTests
             return new object();
         });
         Assert.Equal(0, factoryCalls);
+        Assert.Equal(0, rows.MaterializedCount);
         Assert.Same(rows[0], rows[0]);
         Assert.Equal(1, factoryCalls);
         Assert.Equal(1, rows.MaterializedCount);

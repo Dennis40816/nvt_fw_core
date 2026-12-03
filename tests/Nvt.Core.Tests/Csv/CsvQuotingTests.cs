@@ -49,4 +49,34 @@ public sealed class CsvQuotingTests
 
         Assert.Equal("value", exception.ParamName);
     }
+
+    /// <summary>
+    /// Verifies that every field is enclosed, including fields that need no quoting.
+    /// </summary>
+    /// <param name="value">The original field value.</param>
+    /// <param name="expected">The literal expected CSV field.</param>
+    [Theory]
+    [InlineData("", "\"\"")]
+    [InlineData("plain ASCII 123", "\"plain ASCII 123\"")]
+    [InlineData(" both ", "\" both \"")]
+    [InlineData("繁體中文 café 😀", "\"繁體中文 café 😀\"")]
+    [InlineData("left,right", "\"left,right\"")]
+    [InlineData("\"", "\"\"\"\"")]
+    [InlineData("\"already\"", "\"\"\"already\"\"\"")]
+    [InlineData("first\r\nsecond", "\"first\r\nsecond\"")]
+    public void QuoteAlwaysEnclosesEveryField(string value, string expected)
+    {
+        Assert.Equal(expected, CsvQuoting.QuoteAlways(value));
+    }
+
+    /// <summary>
+    /// Verifies that the always-quoting method rejects null with the public parameter name.
+    /// </summary>
+    [Fact]
+    public void QuoteAlwaysRejectsNull()
+    {
+        var exception = Assert.Throws<ArgumentNullException>(() => CsvQuoting.QuoteAlways(null!));
+
+        Assert.Equal("value", exception.ParamName);
+    }
 }

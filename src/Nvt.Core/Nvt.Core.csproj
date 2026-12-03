@@ -12,6 +12,7 @@
     <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="Nvt.Core.Avalonia" />
     <InternalsVisibleTo Include="Nvt.Core.Tests" />
     <InternalsVisibleTo Include="Nvt.Core.LinkedProbe" />
     <InternalsVisibleTo Include="Nvt.Core.Avalonia.Tests" />
