@@ -104,10 +104,6 @@ public sealed partial class FileSystemManagedVersionRepository
                 ownedTree?.Dispose();
             }
         }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
         {
             return FailureAfterException(exception);
