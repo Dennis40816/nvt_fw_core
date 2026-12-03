@@ -5985,16 +5985,6 @@
     },
     {
       "rule": "FORMAT:WHITESPACE",
-      "syntaxHash": "cee422394900dcfacfe94ce625c238329bfc3fca8d2c134fa6da4867bf3843b2",
-      "member": "Nvt.Core.Avalonia.Tests.Inputs.NumberScrubberTests.SnapAndClampKeepLiteralBoundaries(string,string,string,string,string,string)",
-      "count": 2,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "WHITESPACE",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Inputs/NumberScrubberTests.Boundaries.cs"
-    },
-    {
-      "rule": "FORMAT:WHITESPACE",
       "syntaxHash": "89313b78f3a5abac8dfc9d5b53bb5d78d95f49adf6b23e29bdd76437f6f3f575",
       "member": "Nvt.Core.Avalonia.Tests.Inputs.NumberScrubberTests.WheelKeepsFrozenStepsAndAltRequirement(bool,KeyModifiers,double,bool,string,bool)",
       "count": 3,

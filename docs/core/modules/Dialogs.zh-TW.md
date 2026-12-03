@@ -13,6 +13,8 @@
 
 每個視窗在自身樣式中載入 `DialogsStyles.axaml`。應用程式合併 `Theme/ThemeTokens.axaml` 並載入唯一的 `Theme/ButtonStyles.axaml`；使用捲軸時再載入 `Theme/ScrollStyles.axaml`。Confirm 採 `actionPrimary`、Cancel 採 `actionNeutral`，強調取消時改為 `actionDanger`；Warning 的 OK 採 `actionPrimary`。所有按鈕採共用 32 px 高度、膠囊圓角與 14,0 內距。局部樣式只保留圖示與內容排列。未新增服務或設定。
 
+現在按 Enter 會執行預設按鈕：警告視窗是 OK，確認視窗是 Confirm，除非應用程式把 `ConfirmDialog.DefaultButton` 設為 `ConfirmDialogButton.Cancel`。預設按鈕排在最右邊，文字為 SemiBold；要記住上次選擇的應用程式自行設定這個屬性。鍵盤焦點在另一個按鈕上時，Enter 執行有焦點的那個按鈕。
+
 ## 來源
 
 凍結的母專案基準：儲存庫 `Dennis40816/nvt-freeform-helper`、ref `1.3.x`、完整 commit `e01e07a361b8dc264a06b3741f40274feeeace2d`、Avalonia 11.3.12 與 xUnit 2。抽取路徑：

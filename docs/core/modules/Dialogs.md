@@ -13,6 +13,8 @@ Both windows retain selectable titles and messages, wrapping messages, fixed 360
 
 Each window includes `DialogsStyles.axaml` locally. The application merges `Theme/ThemeTokens.axaml` and loads the single `Theme/ButtonStyles.axaml`; add `Theme/ScrollStyles.axaml` when using scroll bars. Confirm uses `actionPrimary`, Cancel uses `actionNeutral` and switches to `actionDanger` when emphasized, and Warning OK uses `actionPrimary`. All buttons use shared 32 px height, pill corners and 14,0 padding. Local styles retain only icons and content arrangement. No service or configuration is added.
 
+Enter now runs the default button: OK in the warning, and Confirm in the confirmation unless the application sets `ConfirmDialog.DefaultButton` to `ConfirmDialogButton.Cancel`. The default button is rightmost and has a SemiBold label, and an application that remembers the last choice sets the property itself. When keyboard focus is on the other button, Enter runs that focused button.
+
 ## Provenance
 
 Frozen parent baseline: repository `Dennis40816/nvt-freeform-helper`, ref `1.3.x`, full commit `e01e07a361b8dc264a06b3741f40274feeeace2d`, Avalonia 11.3.12 and xUnit 2. Extracted paths:

@@ -56,10 +56,6 @@ public sealed partial class FileSystemManagedVersionRepository
                 application.Path, application.Size, application.Sha256, limits.MaximumExpandedBytes,
                 cancellationToken).ConfigureAwait(false);
         }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
         {
             return new(null, ManagedExecutableLaunchIssue.Unavailable);

@@ -6,7 +6,8 @@ using Avalonia.Threading;
 
 namespace Nvt.Core.Avalonia.Focus;
 
-/// <summary>Moves keyboard focus to a control when its focused child surface is revealed.</summary>
+/// <summary>Moves keyboard focus to a control on reveal without showing a keyboard focus ring.</summary>
+/// <remarks>Uses unspecified navigation; Tab or arrow-key navigation shows the focus ring.</remarks>
 public sealed class FocusOnRevealBehavior : AvaloniaObject
 {
     /// <summary>Enables focus transfer when the attached control becomes visible.</summary>
@@ -83,7 +84,7 @@ public sealed class FocusOnRevealBehavior : AvaloniaObject
             control.IsEffectivelyEnabled &&
             control.Focusable)
         {
-            _ = control.Focus(NavigationMethod.Tab);
+            _ = control.Focus(NavigationMethod.Unspecified);
         }
     }
 }

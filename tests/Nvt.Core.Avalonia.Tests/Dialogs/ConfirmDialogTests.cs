@@ -4,11 +4,13 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Media;
 using Avalonia.Styling;
+using Avalonia.VisualTree;
 using Nvt.Core.Avalonia.Dialogs;
 using Xunit;
 using Path = Avalonia.Controls.Shapes.Path;
@@ -31,6 +33,9 @@ public sealed class ConfirmDialogTests
         try
         {
             dialog.Show();
+            UiTestDispatcher.Capture(dialog).RunJobs();
+            Assert.DoesNotContain(dialog.GetVisualDescendants().OfType<Control>().Prepend(dialog),
+                control => control.Classes.Contains(":focus-visible"));
             Assert.Equal(title, dialog.FindControl<SelectableTextBlock>("TitleText")!.Text);
             Assert.Equal(message, dialog.FindControl<SelectableTextBlock>("MessageText")!.Text);
             Assert.Equal(confirmText, dialog.FindControl<SelectableTextBlock>("ConfirmButtonText")!.Text);
@@ -56,6 +61,9 @@ public sealed class ConfirmDialogTests
             Task<bool> result = dialog.ShowDialog<bool>(owner);
             Assert.False(result.IsCompleted);
             Assert.Same(owner, dialog.Owner);
+            UiTestDispatcher.Capture(dialog).RunJobs();
+            Assert.DoesNotContain(dialog.GetVisualDescendants().OfType<Control>().Prepend(dialog),
+                control => control.Classes.Contains(":focus-visible"));
             dialog.FindControl<Button>(buttonName)!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert.True(result.IsCompleted);
             Assert.Equal(expected, await result);
@@ -94,6 +102,82 @@ public sealed class ConfirmDialogTests
         }
     }
 
+    /// <summary>Enter runs the default button, but a focused button takes Enter for itself.</summary>
+    [AvaloniaTheory]
+    [InlineData(ConfirmDialogButton.Confirm, null, true)]
+    [InlineData(ConfirmDialogButton.Cancel, null, false)]
+    [InlineData(ConfirmDialogButton.Confirm, "CancelButton", false)]
+    [InlineData(ConfirmDialogButton.Cancel, "ConfirmButton", true)]
+    public async Task EnterRunsTheFocusedOrDefaultButton(ConfirmDialogButton defaultButton, string? focused, bool expected)
+    {
+        var owner = new Window();
+        var dialog = new ConfirmDialog("Confirm", "Proceed?", "Yes", "No");
+        try
+        {
+            owner.Show();
+            Task<bool?> result = dialog.ShowDialog<bool?>(owner);
+            dialog.DefaultButton = defaultButton;
+            UiTestDispatcher.Capture(dialog).RunJobs();
+            if (focused is not null) Assert.True(dialog.FindControl<Button>(focused)!.Focus(NavigationMethod.Tab));
+            Assert.False(result.IsCompleted);
+            dialog.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            Assert.True(result.IsCompleted);
+            Assert.Equal(expected, await result);
+        }
+        finally
+        {
+            dialog.Close();
+            owner.Close();
+        }
+    }
+
+    /// <summary>The default button is rightmost and alone has the stronger label, before and after the window is shown.</summary>
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void DefaultButtonChoiceSetsOrderAndLabelWeight(bool setBeforeShow)
+    {
+        var dialog = new ConfirmDialog("Confirm", "Proceed?", "Yes", "No");
+        try
+        {
+            dialog.Styles.Add(new StyleInclude(_buttonStylesUri) { Source = _buttonStylesUri });
+            Button confirm = dialog.FindControl<Button>("ConfirmButton")!;
+            Button cancel = dialog.FindControl<Button>("CancelButton")!;
+            var actions = Assert.IsType<StackPanel>(confirm.Parent);
+            if (setBeforeShow) dialog.DefaultButton = ConfirmDialogButton.Cancel;
+            dialog.Show();
+            if (!setBeforeShow)
+            {
+                AssertDefault(ConfirmDialogButton.Confirm, cancel, confirm);
+                dialog.DefaultButton = ConfirmDialogButton.Cancel;
+            }
+
+            AssertDefault(ConfirmDialogButton.Cancel, confirm, cancel);
+            dialog.DefaultButton = ConfirmDialogButton.Cancel;
+            AssertDefault(ConfirmDialogButton.Cancel, confirm, cancel);
+            dialog.DefaultButton = ConfirmDialogButton.Confirm;
+            AssertDefault(ConfirmDialogButton.Confirm, cancel, confirm);
+            Assert.Throws<ArgumentOutOfRangeException>(() => dialog.DefaultButton = (ConfirmDialogButton)2);
+            AssertDefault(ConfirmDialogButton.Confirm, cancel, confirm);
+
+            void AssertDefault(ConfirmDialogButton expected, Button left, Button right)
+            {
+                UiTestDispatcher.Capture(dialog).RunJobs();
+                Assert.Equal(expected, dialog.DefaultButton);
+                Assert.Equal([left, right], actions.Children);
+                Assert.True(left.Bounds.X < right.Bounds.X);
+                Assert.False(left.IsDefault);
+                Assert.True(right.IsDefault);
+                Assert.Equal(FontWeight.Normal, Label(left).FontWeight);
+                Assert.Equal(FontWeight.SemiBold, Label(right).FontWeight);
+            }
+        }
+        finally { dialog.Close(); }
+
+        static SelectableTextBlock Label(Button button) =>
+            Assert.Single(button.GetVisualDescendants().OfType<SelectableTextBlock>());
+    }
+
     /// <summary>The emphasized cancel icon follows the label's effective foreground at rest, on hover and with a host value.</summary>
     [AvaloniaTheory]
     [InlineData(false)]
@@ -117,7 +201,7 @@ public sealed class ConfirmDialogTests
 
             Point center = cancel.TranslatePoint(new Point(cancel.Bounds.Width / 2, cancel.Bounds.Height / 2), dialog)!.Value;
             dialog.MouseMove(center);
-            AssertColor(icon.Stroke, "NfcDangerTextBrush", dialog.ActualThemeVariant);
+            AssertColor(icon.Stroke, "NfcDangerTextStrongBrush", dialog.ActualThemeVariant);
             AssertSameColor(label.Foreground, icon.Stroke);
 
             dialog.MouseMove(new Point(1, 1));
