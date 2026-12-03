@@ -52,7 +52,7 @@ internal sealed class PopupSurfaceTestHost : IDisposable
                 ["NfcBorderBrush"] = new SolidColorBrush(Color.Parse("#8BCFA3")),
             };
         }
-        if (aliases && !listStyles) AddResources(app.Resources, "PopupSurfaceTokens");
+        if (aliases) AddResources(app.Resources, "PopupSurfaceTokens");
         Combo = new ComboBox
         {
             Width = 280, HorizontalAlignment = HorizontalAlignment.Left,

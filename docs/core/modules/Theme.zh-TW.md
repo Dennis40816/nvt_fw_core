@@ -31,9 +31,9 @@ Theme 為 NFC、NFH、NFU 定義同一套中性色、語意色、圓角、尺寸
 
 它沿用 `Focus/ToolTipStyles.axaml` 的具名 `StaticResource` 別名；把 `DynamicResource` 存成字典值會得到資源運算式，而不是筆刷。別名會在 popup 保持開啟時跟隨應用程式切換主題。此字典不新增顏色或控制項樣式，也不載入或依賴 `ThemeTokens.axaml`；應用程式可以自行提供這兩個筆刷。
 
-`ListStyles.axaml` 在既有 ComboBoxItem 列樣式之外包含此字典，因此載入 ListStyles 也會取得選單與 flyout 表面，不會新增 ThemeTokens 相依性。`MenuStyles.axaml` 保留自己的 presenter 樣式與範本。`FormStyles.axaml` 已以 `NfcSurfaceBrush` 與 `NfcBorderBrush` 繪製自己的 ComboBox popup 範本，並保留該範本。
+沒有任何 Core 樣式檔會載入這個字典，應用程式要自己加入。兩個筆刷必須能在 Application 層級解析。只定義在視窗或控制項上的筆刷，別名讀不到，那一層的局部覆寫也不會生效；Application 層級沒有筆刷時，popup 第一次開啟會在查找時擲出例外。`MenuStyles.axaml` 保留自己的 presenter 樣式與範本。`FormStyles.axaml` 已以 `NfcSurfaceBrush` 與 `NfcBorderBrush` 繪製自己的 ComboBox popup 範本，並保留該範本。
 
-未載入任何 Core 控制項樣式的應用程式，可在 `Application.Resources` 加入這一行 `ResourceInclude`（宿主提供兩個筆刷）：
+應用程式在 `Application.Resources` 加入這一行 `ResourceInclude`（宿主提供兩個筆刷）：
 
 ```xml
 <Application.Resources>

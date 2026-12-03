@@ -31,9 +31,9 @@ Theme defines one neutral and semantic palette, radii, sizes, states and focus r
 
 It uses keyed `StaticResource` aliases, following `Focus/ToolTipStyles.axaml`; a `DynamicResource` stored as a dictionary value is an expression rather than a brush. The aliases follow application theme changes while the popups stay open. The dictionary adds no colors or control styles and does not include or require `ThemeTokens.axaml`; applications may supply the two brushes themselves.
 
-`ListStyles.axaml` includes this dictionary alongside its existing ComboBoxItem row styles, so loading ListStyles also supplies menu and flyout surfaces. It does not add a ThemeTokens dependency. `MenuStyles.axaml` keeps its own presenter styles and templates. `FormStyles.axaml` already paints its own ComboBox popup template with `NfcSurfaceBrush` and `NfcBorderBrush` and keeps that template.
+No Core style file includes this dictionary; an application adds it explicitly. Both brushes must be resolvable from Application scope. The aliases do not see brushes that are defined only on a window or a control, nor local overrides there, and without an application-level brush the lookup throws when a popup first opens. `MenuStyles.axaml` keeps its own presenter styles and templates. `FormStyles.axaml` already paints its own ComboBox popup template with `NfcSurfaceBrush` and `NfcBorderBrush` and keeps that template.
 
-An application that loads no Core control styles adds this one `ResourceInclude` in `Application.Resources` (the host supplies the two brushes):
+An application adds this one `ResourceInclude` in `Application.Resources` (the host supplies the two brushes):
 
 ```xml
 <Application.Resources>
