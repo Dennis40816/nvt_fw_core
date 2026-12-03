@@ -4,12 +4,9 @@
 
 ## 0.9.0 前的不相容變更
 
-`MemoizedIndexedReadOnlyList<T>.MaterializedCount` 已改為 internal。
+0.9.0 曾把 `MemoizedIndexedReadOnlyList<T>.MaterializedCount` 改為 internal。現在恢復 public，見下方的公開 API。
 集合筆數、延遲建立、失敗快取與共用列參考維持不變。
-
-沒有 Core 內部可見性的測試須自行計算 factory 呼叫次數。
-在傳入的 factory 內增加測試計數器，並在存取列後驗證它。
-Avalonia 分頁測試已使用此方式保留配置量上限斷言。
+工具可用 `MaterializedCount` 斷言延遲建立，不需要第二個計數器。
 
 Frozen parent baseline: NFC (`nvt_fw_combiner`), ref `origin/1.2.x`, full commit `60e3f28e9c9f9926097e642e22e59d2a92ebc00e`. Extracted source paths:
 

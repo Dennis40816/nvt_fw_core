@@ -4,12 +4,9 @@
 
 ## Breaking changes before 0.9.0
 
-`MemoizedIndexedReadOnlyList<T>.MaterializedCount` is internal.
+0.9.0 made `MemoizedIndexedReadOnlyList<T>.MaterializedCount` internal. It is public again; see [Public API](#public-api).
 Collection counts, deferred creation, cached failures, and shared row references remain unchanged.
-
-Tests outside Core's internal visibility must count their own factory calls.
-Increment a test counter inside the supplied factory and assert it after row access.
-The Avalonia paging tests use this pattern to retain their bounded allocation assertions.
+A tool can assert deferred creation through `MaterializedCount` and needs no second counter.
 
 Frozen parent baseline: NFC (`nvt_fw_combiner`), ref `origin/1.2.x`, full commit `60e3f28e9c9f9926097e642e22e59d2a92ebc00e`. Extracted source paths:
 
