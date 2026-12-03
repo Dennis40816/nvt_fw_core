@@ -464,9 +464,16 @@ public sealed class ImmutableBootstrapProcessLaunchTests
             using Process process = StartSilentProbe(workspace.RootPath);
             using Process observer = Process.GetProcessById(process.Id);
             _ = observer.SafeHandle;
+            // The probe exits by itself after a while; the exit below must come from cleanup.
+            Assert.False(observer.HasExited);
             creation.SetResult(process);
-            await SignalWait.WaitAsync(observer.WaitForExitAsync(TestContext.Current.CancellationToken),
-                "late bootstrap process exit", cancellationToken: TestContext.Current.CancellationToken);
+            try
+            {
+                await SignalWait.WaitAsync(observer.WaitForExitAsync(TestContext.Current.CancellationToken),
+                    "late bootstrap process exit", cancellationToken: TestContext.Current.CancellationToken);
+            }
+            // Cleanup still waits on this process object; finish it before this block disposes the object.
+            finally { await launch.DisposeAsync(); }
         }
         finally { creation.TrySetResult(null); }
     }
