@@ -9,7 +9,7 @@
 - `ConfirmDialog()` and `ConfirmDialog(string title, string message, string confirmText, string cancelText, bool emphasizeCancel = false, string? confirmTip = null, string? cancelTip = null)`. Confirm completes `ShowDialog<bool>(owner)` with `true`; Cancel completes it with `false`. Cancel emphasis adds `actionDanger` and displays the close icon. Each null tip means that button has no tooltip.
 - `WarningDialog()` and `WarningDialog(string title, string message)`. The button text is `OK`; clicking it calls `Close()` and completes `ShowDialog(owner)`.
 
-Both windows retain selectable titles and messages, wrapping messages, fixed 360 × 170 dimensions, `CanResize = false`, and `WindowStartupLocation = CenterOwner`. The parameterless constructors load the same layout with empty content. As in NFH, the supplied title is the selectable content title; it does not set `Window.Title`.
+Both windows retain selectable titles and messages, wrapping messages, fixed 360 × 170 dimensions (see the optional content below), `CanResize = false`, and `WindowStartupLocation = CenterOwner`. The parameterless constructors load the same layout with empty content. As in NFH, the supplied title is the selectable content title; it does not set `Window.Title`.
 
 Each window includes `DialogsStyles.axaml` locally. The application merges `Theme/ThemeTokens.axaml` and loads the single `Theme/ButtonStyles.axaml`; add `Theme/ScrollStyles.axaml` when using scroll bars. Confirm uses `actionPrimary`, Cancel uses `actionNeutral` and switches to `actionDanger` when emphasized, and Warning OK uses `actionPrimary`. All buttons use shared 32 px height, pill corners and 14,0 padding. Local styles retain only icons and content arrangement. No service or configuration is added.
 
@@ -17,7 +17,11 @@ Enter now runs the default button: OK in the warning, and Confirm in the confirm
 
 A long message scrolls in both windows. The title and the buttons stay in place. A message that fits looks as before. The scroll viewer takes its template from the host theme, so load Fluent first.
 
-`ConfirmDialog.ConsequenceText` adds text below the message. It states what the action does. `ConfirmDialog.NextStartMessage` adds a boxed warning about what the action changes at the next start. It is text only. It has no check box, and Core stores no choice. Null or white space shows nothing. A dialog that shows either text is 420 wide. Its height follows the content up to 480, and then the body scrolls. These two sizes are literals, because Core has no dialog size key. The warning box uses `NfcBorderBrush`, `NfcCompactCornerRadius`, `NfcTextSecondaryBrush`, a border of 1 and a padding of 8.
+`ConfirmDialog.ConsequenceText` adds text below the message. It states what the action does. `ConfirmDialog.NextStartMessage` adds a boxed warning about what the action changes at the next start. It is text only. It has no check box, and Core stores no choice. Null or white space shows nothing. A dialog that shows either text is 440 wide. Its height follows the content up to 480, and then the body scrolls. These two sizes are literals, because Core has no dialog size key. The warning box uses `NfcBorderBrush`, `NfcCompactCornerRadius`, `NfcTextSecondaryBrush`, a border of 1 and a padding of 8.
+
+`ConfirmDialog.DismissText` and `DismissTip` add a third button that leaves the choice open. The button and Escape close the dialog without a result. Closing the window does the same. `ShowDialog<bool?>` then returns null, while Cancel returns false. `ShowDialog<bool>` returns false for all of them. Cancel moves to the left edge, away from the other two buttons, unless it is the default button. The window is sized as above. Without `DismissText`, Escape does nothing in the confirmation.
+
+`WarningDialog.CloseOnEscape` lets Escape run OK. It is off by default.
 
 ## Provenance
 

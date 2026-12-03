@@ -312,7 +312,7 @@ public sealed class ConfirmDialogTests
                 row => Assert.Equal(GridLength.Auto, row.Height));
             Assert.Equal(15, dialog.FindControl<SelectableTextBlock>("TitleText")!.FontSize);
             Assert.Equal(new Thickness(0, 8, 0, 0), dialog.FindControl<SelectableTextBlock>("MessageText")!.Margin);
-            StackPanel actions = Assert.IsType<StackPanel>(grid.Children[2]);
+            StackPanel actions = Assert.IsType<StackPanel>(grid.Children[^1]);
             Assert.Equal(HorizontalAlignment.Right, actions.HorizontalAlignment);
             Assert.Equal(Orientation.Horizontal, actions.Orientation);
             Assert.Equal(8, actions.Spacing);

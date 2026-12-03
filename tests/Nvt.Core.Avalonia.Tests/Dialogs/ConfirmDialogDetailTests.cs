@@ -58,7 +58,7 @@ public sealed class ConfirmDialogDetailTests
 
         Assert.Equal(consequence, dialog.ConsequenceText);
         Assert.Equal(nextStart, dialog.NextStartMessage);
-        Assert.Equal(420, dialog.ClientSize.Width);
+        Assert.Equal(440, dialog.ClientSize.Width);
         Assert.InRange(dialog.ClientSize.Height, 100, 480);
         ScrollViewer scroll = dialog.FindControl<ScrollViewer>("MessageScroll")!;
         Assert.True(scroll.Extent.Height <= scroll.Viewport.Height);

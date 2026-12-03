@@ -7,7 +7,7 @@ using Path = Avalonia.Controls.Shapes.Path;
 
 namespace Nvt.Core.Avalonia.Dialogs;
 
-/// <summary>A modal confirmation prompt that returns true for Confirm and false for Cancel.</summary>
+/// <summary>A modal confirmation prompt that returns true for Confirm, false for Cancel and no result for a dismissal.</summary>
 public sealed partial class ConfirmDialog : Window
 {
     private SelectableTextBlock? _titleText;
@@ -20,6 +20,7 @@ public sealed partial class ConfirmDialog : Window
     private SelectableTextBlock? _consequencesText;
     private SelectableTextBlock? _nextStartText;
     private Border? _nextStartSection;
+    private Button? _dismissButton;
 
     /// <summary>Initializes a new instance of the <see cref="ConfirmDialog"/> class for XAML loading.</summary>
     public ConfirmDialog()
@@ -38,36 +39,17 @@ public sealed partial class ConfirmDialog : Window
     public ConfirmDialog(string title, string message, string confirmText, string cancelText,
         bool emphasizeCancel = false, string? confirmTip = null, string? cancelTip = null) : this()
     {
-        if (_titleText is not null) _titleText.Text = title;
-        if (_messageText is not null) _messageText.Text = message;
-        if (_confirmButtonText is not null)
+        _titleText!.Text = title;
+        _messageText!.Text = message;
+        _confirmButtonText!.Text = confirmText;
+        _cancelButtonText!.Text = cancelText;
+        ToolTip.SetTip(_confirmButton!, confirmTip);
+        ToolTip.SetTip(_cancelButton!, cancelTip);
+        if (emphasizeCancel)
         {
-            _confirmButtonText.Text = confirmText;
-        }
-        else if (_confirmButton is not null)
-        {
-            _confirmButton.Content = confirmText;
-        }
-
-        if (_confirmButton is not null) ToolTip.SetTip(_confirmButton, confirmTip);
-        if (_cancelButton is not null)
-        {
-            ToolTip.SetTip(_cancelButton, cancelTip);
-            if (_cancelButtonText is not null)
-            {
-                _cancelButtonText.Text = cancelText;
-            }
-            else
-            {
-                _cancelButton.Content = cancelText;
-            }
-
-            if (emphasizeCancel)
-            {
-                _cancelButton.Classes.Remove("actionNeutral");
-                _cancelButton.Classes.Add("actionDanger");
-                if (_cancelIcon is not null) _cancelIcon.IsVisible = true;
-            }
+            _cancelButton!.Classes.Remove("actionNeutral");
+            _cancelButton.Classes.Add("actionDanger");
+            _cancelIcon!.IsVisible = true;
         }
     }
 
@@ -84,15 +66,13 @@ public sealed partial class ConfirmDialog : Window
             if (!Enum.IsDefined(value)) throw new ArgumentOutOfRangeException(nameof(value));
             _confirmButton!.IsDefault = value == ConfirmDialogButton.Confirm;
             _cancelButton!.IsDefault = value == ConfirmDialogButton.Cancel;
-            Button chosen = value == ConfirmDialogButton.Cancel ? _cancelButton : _confirmButton;
-            Controls buttons = ((Panel)chosen.Parent!).Children;
-            buttons.Move(buttons.IndexOf(chosen), buttons.Count - 1);
+            ArrangeActions();
         }
     }
 
     /// <summary>
     /// Gets or sets text below the message that states the consequence of the action. Null or white space shows nothing.
-    /// Other text makes the window 420 wide, with a height that follows the content up to 480.
+    /// Other text makes the window 440 wide, with a height that follows the content up to 480.
     /// </summary>
     public string? ConsequenceText
     {
@@ -109,6 +89,35 @@ public sealed partial class ConfirmDialog : Window
         get => _nextStartText!.Text;
         set => ShowDetail(_nextStartText!, _nextStartSection!, value);
     }
+
+    /// <summary>
+    /// Gets or sets the text of a third button that leaves the choice open. Null or white space shows no such button.
+    /// The button and Escape close the dialog without a result, as closing the window does: null for
+    /// <c>ShowDialog&lt;bool?&gt;</c>. With the button, the window is sized as for <see cref="ConsequenceText"/>,
+    /// and Cancel moves to the left edge unless it is the default button.
+    /// </summary>
+    public string? DismissText
+    {
+        get => _dismissButton!.Content as string;
+        set
+        {
+            _dismissButton!.Content = value;
+            _dismissButton.IsVisible = _dismissButton.IsCancel = !string.IsNullOrWhiteSpace(value);
+            ArrangeActions();
+            if (_dismissButton.IsVisible) ConfirmDialogLayout.FitDetails(this);
+        }
+    }
+
+    /// <summary>Gets or sets the tooltip of the <see cref="DismissText"/> button, or null for no tooltip.</summary>
+    public string? DismissTip
+    {
+        get => ToolTip.GetTip(_dismissButton!) as string;
+        set => ToolTip.SetTip(_dismissButton!, value);
+    }
+
+    private void ArrangeActions() => ConfirmDialogLayout.ArrangeActions(
+        this.FindControl<Panel>("LeadingActions")!, this.FindControl<Panel>("Actions")!,
+        _confirmButton!, _cancelButton!, _dismissButton!);
 
     private void ShowDetail(SelectableTextBlock text, Control section, string? value)
     {
@@ -130,9 +139,12 @@ public sealed partial class ConfirmDialog : Window
         _consequencesText = this.FindControl<SelectableTextBlock>("ConsequencesText");
         _nextStartText = this.FindControl<SelectableTextBlock>("NextStartText");
         _nextStartSection = this.FindControl<Border>("NextStartSection");
+        _dismissButton = this.FindControl<Button>("DismissButton");
     }
 
     private void ConfirmButtonClick(object? sender, RoutedEventArgs e) => Close(true);
 
     private void CancelButtonClick(object? sender, RoutedEventArgs e) => Close(false);
+
+    private void DismissButtonClick(object? sender, RoutedEventArgs e) => Close();
 }

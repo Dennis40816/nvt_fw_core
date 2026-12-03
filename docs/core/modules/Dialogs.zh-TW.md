@@ -9,7 +9,7 @@
 - `ConfirmDialog()` 與 `ConfirmDialog(string title, string message, string confirmText, string cancelText, bool emphasizeCancel = false, string? confirmTip = null, string? cancelTip = null)`。確認按鈕以 `true` 完成 `ShowDialog<bool>(owner)`；取消按鈕以 `false` 完成。強調取消時加入 `actionDanger` 並顯示關閉圖示。任一提示為 null 時，對應按鈕沒有工具提示。
 - `WarningDialog()` 與 `WarningDialog(string title, string message)`。按鈕文字為 `OK`；點擊後呼叫 `Close()` 並完成 `ShowDialog(owner)`。
 
-兩個視窗均保留可選取的標題與訊息、訊息自動換行、固定 360 × 170 尺寸、`CanResize = false` 及 `WindowStartupLocation = CenterOwner`。無參數建構函式載入相同版面，內容為空。如同 NFH，傳入的標題是可選取的內容標題，不會設定 `Window.Title`。
+兩個視窗均保留可選取的標題與訊息、訊息自動換行、固定 360 × 170 尺寸（選用內容的例外見下文）、`CanResize = false` 及 `WindowStartupLocation = CenterOwner`。無參數建構函式載入相同版面，內容為空。如同 NFH，傳入的標題是可選取的內容標題，不會設定 `Window.Title`。
 
 每個視窗在自身樣式中載入 `DialogsStyles.axaml`。應用程式合併 `Theme/ThemeTokens.axaml` 並載入唯一的 `Theme/ButtonStyles.axaml`；使用捲軸時再載入 `Theme/ScrollStyles.axaml`。Confirm 採 `actionPrimary`、Cancel 採 `actionNeutral`，強調取消時改為 `actionDanger`；Warning 的 OK 採 `actionPrimary`。所有按鈕採共用 32 px 高度、膠囊圓角與 14,0 內距。局部樣式只保留圖示與內容排列。未新增服務或設定。
 
@@ -17,7 +17,11 @@
 
 兩個視窗的長訊息可以捲動。標題與按鈕留在原位。放得下的訊息外觀不變。捲動區使用宿主佈景的範本，所以要先載入 Fluent。
 
-`ConfirmDialog.ConsequenceText` 在訊息下方加一段文字，說明這個動作的後果。`ConfirmDialog.NextStartMessage` 加一個框起來的警告，說明這個動作會改變下次啟動的什麼。它只是文字，沒有核取方塊，Core 也不儲存任何選擇。null 或空白不顯示。顯示任一段文字的對話框寬 420。高度跟隨內容，最高 480，超過後內文捲動。這兩個尺寸是 literal，因為 Core 沒有對話框尺寸鍵。警告框使用 `NfcBorderBrush`、`NfcCompactCornerRadius`、`NfcTextSecondaryBrush`、1 的邊框與 8 的內距。
+`ConfirmDialog.ConsequenceText` 在訊息下方加一段文字，說明這個動作的後果。`ConfirmDialog.NextStartMessage` 加一個框起來的警告，說明這個動作會改變下次啟動的什麼。它只是文字，沒有核取方塊，Core 也不儲存任何選擇。null 或空白不顯示。顯示任一段文字的對話框寬 440。高度跟隨內容，最高 480，超過後內文捲動。這兩個尺寸是 literal，因為 Core 沒有對話框尺寸鍵。警告框使用 `NfcBorderBrush`、`NfcCompactCornerRadius`、`NfcTextSecondaryBrush`、1 的邊框與 8 的內距。
+
+`ConfirmDialog.DismissText` 與 `DismissTip` 加第三個按鈕，讓使用者暫不選擇。這個按鈕與 Escape 都以沒有結果的方式關閉對話框。直接關閉視窗也一樣。此時 `ShowDialog<bool?>` 回傳 null，取消按鈕則回傳 false。`ShowDialog<bool>` 對這些情況都回傳 false。除非取消是預設按鈕，否則它移到最左邊，與另外兩個按鈕分開。視窗尺寸同上。沒有設定 `DismissText` 時，確認視窗的 Escape 沒有作用。
+
+`WarningDialog.CloseOnEscape` 讓 Escape 執行 OK。預設關閉。
 
 ## 來源
 

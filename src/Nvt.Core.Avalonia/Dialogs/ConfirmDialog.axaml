@@ -11,14 +11,16 @@
     <StyleInclude Source="avares://Nvt.Core.Avalonia/Dialogs/DialogsStyles.axaml"/>
   </Window.Styles>
   <Border Padding="16">
-    <Grid RowDefinitions="Auto,*,Auto">
+    <Grid RowDefinitions="Auto,*,Auto" ColumnDefinitions="Auto,*">
       <SelectableTextBlock x:Name="TitleText"
                            Grid.Row="0"
+                           Grid.ColumnSpan="2"
                            FontSize="15"
                            FontWeight="SemiBold"
                            Foreground="{DynamicResource NfcTextStrongBrush}"/>
       <ScrollViewer x:Name="MessageScroll"
                     Grid.Row="1"
+                    Grid.ColumnSpan="2"
                     HorizontalScrollBarVisibility="Disabled"
                     VerticalScrollBarVisibility="Auto">
         <StackPanel Spacing="{DynamicResource NfcSpace8}">
@@ -46,7 +48,21 @@
           </Border>
         </StackPanel>
       </ScrollViewer>
-      <StackPanel Grid.Row="2"
+      <!-- Holds the button that the footer keeps apart; ConfirmDialogLayout swaps Dismiss and Cancel. -->
+      <StackPanel x:Name="LeadingActions"
+                  Grid.Row="2"
+                  Orientation="Horizontal"
+                  HorizontalAlignment="Left"
+                  IsVisible="False"
+                  Margin="0,14,8,0">
+        <Button x:Name="DismissButton"
+                Classes="actionNeutral"
+                IsVisible="False"
+                Click="DismissButtonClick"/>
+      </StackPanel>
+      <StackPanel x:Name="Actions"
+                  Grid.Row="2"
+                  Grid.Column="1"
                   Orientation="Horizontal"
                   HorizontalAlignment="Right"
                   Spacing="{DynamicResource NfcSpace8}"

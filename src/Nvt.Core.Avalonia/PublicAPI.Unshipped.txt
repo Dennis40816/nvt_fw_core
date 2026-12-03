@@ -5,6 +5,12 @@ Nvt.Core.Avalonia.Dialogs.ConfirmDialog.ConsequenceText.get -> string?
 Nvt.Core.Avalonia.Dialogs.ConfirmDialog.ConsequenceText.set -> void
 Nvt.Core.Avalonia.Dialogs.ConfirmDialog.NextStartMessage.get -> string?
 Nvt.Core.Avalonia.Dialogs.ConfirmDialog.NextStartMessage.set -> void
+Nvt.Core.Avalonia.Dialogs.ConfirmDialog.DismissText.get -> string?
+Nvt.Core.Avalonia.Dialogs.ConfirmDialog.DismissText.set -> void
+Nvt.Core.Avalonia.Dialogs.ConfirmDialog.DismissTip.get -> string?
+Nvt.Core.Avalonia.Dialogs.ConfirmDialog.DismissTip.set -> void
+Nvt.Core.Avalonia.Dialogs.WarningDialog.CloseOnEscape.get -> bool
+Nvt.Core.Avalonia.Dialogs.WarningDialog.CloseOnEscape.set -> void
 Nvt.Core.Avalonia.Dialogs.ConfirmDialogButton
 Nvt.Core.Avalonia.Dialogs.ConfirmDialogButton.Cancel = 1 -> Nvt.Core.Avalonia.Dialogs.ConfirmDialogButton
 Nvt.Core.Avalonia.Dialogs.ConfirmDialogButton.Confirm = 0 -> Nvt.Core.Avalonia.Dialogs.ConfirmDialogButton
