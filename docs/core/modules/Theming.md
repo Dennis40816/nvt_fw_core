@@ -39,6 +39,18 @@ This is new code, so it has no frozen parent baseline. Only the channel mix exis
 
 [`ColorMix.Blend(from, to, amount)`](../../../src/Nvt.Core/Theming/ColorMix.cs) interpolates all four channels in gamma-encoded sRGB. Halfway values round to even. An amount outside 0 to 1 throws `ArgumentOutOfRangeException`. The accent ramp uses it to mix a surface with the accent, and the accent with black or white.
 
+## Accent resources
+
+Applications can set only `NfcAccentBrush` in their Light and Dark dictionaries. The six other `NfcAccent*` keys derive through the same internal `AccentBrush` adapter as button tones. Any application override of a derived key wins, including existing seven-key palettes. Theme switches, resource replacement and mutable brush color changes update the derived resources.
+
+| Value | Light | Dark |
+|---|---|---|
+| AccentSurface | Surface mixed with accent 7% | 12% |
+| AccentSurfaceSubtle | Surface mixed with accent 3.4% | 6% |
+| AccentStrong | Accent mixed with black 18% | Accent mixed with white 30% |
+
+Strong text meets 4.5:1 against AccentSurface. Border and BorderLight start from Accent and meet 3:1 against AccentSurface and Surface respectively; BorderStrong starts from Strong and meets 3:1 against AccentSurfaceSubtle. Corrections use `ColorContrast.EnsureRatio`. Application overrides are never corrected. The seven keys have four distinct default values. The default seed retains the original Strong value written in AXAML, so all defaults are unchanged. No public API is added.
+
 ## Verification
 
 The tests in [`tests/Nvt.Core.Tests/Theming`](../../../tests/Nvt.Core.Tests/Theming/ColorSeedTests.cs) use fixed seed sets that include black, white, gray and the pure primaries and secondaries.

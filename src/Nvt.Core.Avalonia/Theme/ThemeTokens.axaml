@@ -1,6 +1,6 @@
 <!-- Copyright (c) 2026 Dennis Liu -->
 <!-- SPDX-License-Identifier: MIT -->
-<ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+<ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:theme="using:Nvt.Core.Avalonia.Theme">
   <ResourceDictionary.MergedDictionaries>
     <ResourceInclude Source="avares://Nvt.Core.Avalonia/Theme/ControlTokens.axaml" />
     <ResourceInclude Source="avares://Nvt.Core.Avalonia/Theme/DividerTokens.axaml" />
@@ -34,12 +34,12 @@
       <SolidColorBrush x:Key="NfcTextMutedBrush" Color="#526176" />
       <SolidColorBrush x:Key="NfcTextDisabledBrush" Color="#68778C" />
       <SolidColorBrush x:Key="NfcAccentBrush" Color="#1557E9" />
-      <SolidColorBrush x:Key="NfcAccentStrongBrush" Color="#1148BE" />
-      <SolidColorBrush x:Key="NfcAccentSurfaceBrush" Color="#EFF3FD" />
-      <SolidColorBrush x:Key="NfcAccentSurfaceSubtleBrush" Color="#F7F9FE" />
-      <SolidColorBrush x:Key="NfcAccentBorderBrush" Color="#1557E9" />
-      <SolidColorBrush x:Key="NfcAccentBorderStrongBrush" Color="#1148BE" />
-      <SolidColorBrush x:Key="NfcAccentBorderLightBrush" Color="#1557E9" />
+      <SolidColorBrush x:Key="NfcAccentStrongBrush" theme:AccentBrush.DefaultColor="#1148BE" theme:AccentBrush.DefaultSeed="{StaticResource NfcAccentBrush}" theme:AccentBrush.From="{DynamicResource NfcAccentBrush}" theme:AccentBrush.Tint="Black" theme:AccentBrush.Amount="0.18" theme:AccentBrush.Against="{DynamicResource NfcAccentSurfaceBrush}" theme:AccentBrush.MinimumRatio="4.5" />
+      <SolidColorBrush x:Key="NfcAccentSurfaceBrush" Color="#EFF3FD" theme:AccentBrush.From="{DynamicResource NfcSurfaceBrush}" theme:AccentBrush.To="{DynamicResource NfcAccentBrush}" theme:AccentBrush.Amount="0.07" />
+      <SolidColorBrush x:Key="NfcAccentSurfaceSubtleBrush" Color="#F7F9FE" theme:AccentBrush.From="{DynamicResource NfcSurfaceBrush}" theme:AccentBrush.To="{DynamicResource NfcAccentBrush}" theme:AccentBrush.Amount="0.034" />
+      <SolidColorBrush x:Key="NfcAccentBorderBrush" Color="#1557E9" theme:AccentBrush.From="{DynamicResource NfcAccentBrush}" theme:AccentBrush.Against="{DynamicResource NfcAccentSurfaceBrush}" theme:AccentBrush.MinimumRatio="3" />
+      <SolidColorBrush x:Key="NfcAccentBorderStrongBrush" Color="#1148BE" theme:AccentBrush.From="{DynamicResource NfcAccentStrongBrush}" theme:AccentBrush.Against="{DynamicResource NfcAccentSurfaceSubtleBrush}" theme:AccentBrush.MinimumRatio="3" />
+      <SolidColorBrush x:Key="NfcAccentBorderLightBrush" Color="#1557E9" theme:AccentBrush.From="{DynamicResource NfcAccentBrush}" theme:AccentBrush.Against="{DynamicResource NfcSurfaceBrush}" theme:AccentBrush.MinimumRatio="3" />
       <SolidColorBrush x:Key="NfcSecondaryActionPressedBrush" Color="#E2E8F0" />
       <SolidColorBrush x:Key="Nvt.Interaction.PressedBrush" Color="#3D1E293B" />
       <SolidColorBrush x:Key="NfcSuccessSurfaceBrush" Color="#ECFDF5" />
@@ -95,12 +95,12 @@
       <SolidColorBrush x:Key="NfcTextMutedBrush" Color="#A1AEC2" />
       <SolidColorBrush x:Key="NfcTextDisabledBrush" Color="#7B8CA5" />
       <SolidColorBrush x:Key="NfcAccentBrush" Color="#5FA5FA" />
-      <SolidColorBrush x:Key="NfcAccentStrongBrush" Color="#8FBFFB" />
-      <SolidColorBrush x:Key="NfcAccentSurfaceBrush" Color="#1A2940" />
-      <SolidColorBrush x:Key="NfcAccentSurfaceSubtleBrush" Color="#162034" />
-      <SolidColorBrush x:Key="NfcAccentBorderBrush" Color="#5FA5FA" />
-      <SolidColorBrush x:Key="NfcAccentBorderStrongBrush" Color="#8FBFFB" />
-      <SolidColorBrush x:Key="NfcAccentBorderLightBrush" Color="#5FA5FA" />
+      <SolidColorBrush x:Key="NfcAccentStrongBrush" theme:AccentBrush.DefaultColor="#8FBFFB" theme:AccentBrush.DefaultSeed="{StaticResource NfcAccentBrush}" theme:AccentBrush.From="{DynamicResource NfcAccentBrush}" theme:AccentBrush.Tint="White" theme:AccentBrush.Amount="0.30" theme:AccentBrush.Against="{DynamicResource NfcAccentSurfaceBrush}" theme:AccentBrush.MinimumRatio="4.5" />
+      <SolidColorBrush x:Key="NfcAccentSurfaceBrush" Color="#1A2940" theme:AccentBrush.From="{DynamicResource NfcSurfaceBrush}" theme:AccentBrush.To="{DynamicResource NfcAccentBrush}" theme:AccentBrush.Amount="0.12" />
+      <SolidColorBrush x:Key="NfcAccentSurfaceSubtleBrush" Color="#162034" theme:AccentBrush.From="{DynamicResource NfcSurfaceBrush}" theme:AccentBrush.To="{DynamicResource NfcAccentBrush}" theme:AccentBrush.Amount="0.06" />
+      <SolidColorBrush x:Key="NfcAccentBorderBrush" Color="#5FA5FA" theme:AccentBrush.From="{DynamicResource NfcAccentBrush}" theme:AccentBrush.Against="{DynamicResource NfcAccentSurfaceBrush}" theme:AccentBrush.MinimumRatio="3" />
+      <SolidColorBrush x:Key="NfcAccentBorderStrongBrush" Color="#8FBFFB" theme:AccentBrush.From="{DynamicResource NfcAccentStrongBrush}" theme:AccentBrush.Against="{DynamicResource NfcAccentSurfaceSubtleBrush}" theme:AccentBrush.MinimumRatio="3" />
+      <SolidColorBrush x:Key="NfcAccentBorderLightBrush" Color="#5FA5FA" theme:AccentBrush.From="{DynamicResource NfcAccentBrush}" theme:AccentBrush.Against="{DynamicResource NfcSurfaceBrush}" theme:AccentBrush.MinimumRatio="3" />
       <SolidColorBrush x:Key="NfcSecondaryActionPressedBrush" Color="#243247" />
       <SolidColorBrush x:Key="Nvt.Interaction.PressedBrush" Color="#3DE2E8F0" />
       <SolidColorBrush x:Key="NfcSuccessSurfaceBrush" Color="#123024" />
