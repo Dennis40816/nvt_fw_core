@@ -51,60 +51,65 @@ public sealed class PaletteContrastTests
                     element => ReadColor(host, element.Attribute(ThemeContractTests.Xaml + "Key")!.Value), StringComparer.Ordinal);
             ApplyAccentOverrides(palette, tool, accent, strong, surface, subtle);
 
-            string[] commonSurfaces = [.. palette.Keys.Where(key => !key.StartsWith("NfcAccent", StringComparison.Ordinal) &&
-                (key.Contains("Surface", StringComparison.Ordinal) || key is "NfcAppBackgroundBrush" or "NfcSecondaryActionPressedBrush"))];
-            foreach (string background in commonSurfaces.Concat(_accentSurfaces))
-            {
-                foreach (string foreground in _bodyText) Check("body/secondary", foreground, background, 4.5);
-                Check("muted/placeholder", "NfcTextMutedBrush", background, 4.5);
-                Check("disabled", "NfcTextDisabledBrush", background, 3);
-                Check("input border", "NfcBorderBrush", background, 3);
-                foreach (string ring in _focusRings) Check("focus ring", ring, background, 3);
-            }
-
-            foreach (string foreground in _accentText)
-            {
-                foreach (string background in _neutralSurfaces.Concat(_accentSurfaces))
-                    Check("accent text", foreground, background, 4.5);
-                Check("filled label", dark ? "NfcAppBackgroundBrush" : "NfcSurfaceBrush", foreground, 4.5);
-            }
-
-            foreach (string background in _neutralSurfaces)
-            {
-                foreach (string foreground in _semanticText) Check("semantic text", foreground, background, 4.5);
-                Check("scroll thumb", "NfcTextDisabledBrush", background, 3);
-                Check("scroll thumb hover", "NfcTextMutedBrush", background, 3);
-            }
-
-            // Semantic family markers carry information and use the same 4.5:1 floor.
-            foreach (string foreground in palette.Keys.Where(key => key.StartsWith("NfcSuccess", StringComparison.Ordinal) &&
-                (key.Contains("Text", StringComparison.Ordinal) || key.Contains("Accent", StringComparison.Ordinal) || key.Contains("Emphasis", StringComparison.Ordinal))))
-                Check("semantic text", foreground, "NfcSuccessSurfaceBrush", 4.5);
-            Check("semantic text", "NfcInfoTextBrush", "NfcInfoSurfaceStrongBrush", 4.5);
-            foreach (string foreground in palette.Keys.Where(key => key.StartsWith("NfcWarning", StringComparison.Ordinal) &&
-                (key.Contains("Text", StringComparison.Ordinal) || key.Contains("Accent", StringComparison.Ordinal))))
-            {
-                Check("semantic text", foreground, "NfcWarningSurfaceBrush", 4.5);
-                Check("semantic text", foreground, "NfcCautionSurfaceBrush", 4.5);
-            }
-            Check("semantic text", "NfcCautionTextBrush", "NfcCautionSurfaceBrush", 4.5);
-            foreach (string background in commonSurfaces.Where(key => key.StartsWith("NfcDanger", StringComparison.Ordinal) || key == "NfcCriticalSurfaceBrush"))
-            {
-                Check("semantic text", "NfcDangerTextBrush", background, 4.5);
-                Check("semantic text", "NfcDangerTextStrongBrush", background, 4.5);
-            }
-
-            void Check(string group, string foreground, string background, double floor)
-            {
-                foreach (string backdrop in _backdrops)
-                {
-                    double ratio = ShownColor.PairRatio(palette[foreground], palette[background], palette[backdrop]);
-                    Assert.True(ratio + 1e-12 >= floor,
-                        $"{tool} {(dark ? "Dark" : "Light")} {group}: {foreground}/{background} over {backdrop} = {ratio:F6}:1, floor {floor}:1");
-                }
-            }
+            CheckPalette(palette, dark, tool);
         }
         finally { host.Close(); }
+    }
+
+    internal static void CheckPalette(Dictionary<string, Color> palette, bool dark, string tool)
+    {
+        string[] commonSurfaces = [.. palette.Keys.Where(key => !key.StartsWith("NfcAccent", StringComparison.Ordinal) &&
+            (key.Contains("Surface", StringComparison.Ordinal) || key is "NfcAppBackgroundBrush" or "NfcSecondaryActionPressedBrush"))];
+        foreach (string background in commonSurfaces.Concat(_accentSurfaces))
+        {
+            foreach (string foreground in _bodyText) Check("body/secondary", foreground, background, 4.5);
+            Check("muted/placeholder", "NfcTextMutedBrush", background, 4.5);
+            Check("disabled", "NfcTextDisabledBrush", background, 3);
+            Check("input border", "NfcBorderBrush", background, 3);
+            foreach (string ring in _focusRings) Check("focus ring", ring, background, 3);
+        }
+
+        foreach (string foreground in _accentText)
+        {
+            foreach (string background in _neutralSurfaces.Concat(_accentSurfaces))
+                Check("accent text", foreground, background, 4.5);
+            Check("filled label", dark ? "NfcAppBackgroundBrush" : "NfcSurfaceBrush", foreground, 4.5);
+        }
+
+        foreach (string background in _neutralSurfaces)
+        {
+            foreach (string foreground in _semanticText) Check("semantic text", foreground, background, 4.5);
+            Check("scroll thumb", "NfcTextDisabledBrush", background, 3);
+            Check("scroll thumb hover", "NfcTextMutedBrush", background, 3);
+        }
+
+        // Semantic family markers carry information and use the same 4.5:1 floor.
+        foreach (string foreground in palette.Keys.Where(key => key.StartsWith("NfcSuccess", StringComparison.Ordinal) &&
+            (key.Contains("Text", StringComparison.Ordinal) || key.Contains("Accent", StringComparison.Ordinal) || key.Contains("Emphasis", StringComparison.Ordinal))))
+            Check("semantic text", foreground, "NfcSuccessSurfaceBrush", 4.5);
+        Check("semantic text", "NfcInfoTextBrush", "NfcInfoSurfaceStrongBrush", 4.5);
+        foreach (string foreground in palette.Keys.Where(key => key.StartsWith("NfcWarning", StringComparison.Ordinal) &&
+            (key.Contains("Text", StringComparison.Ordinal) || key.Contains("Accent", StringComparison.Ordinal))))
+        {
+            Check("semantic text", foreground, "NfcWarningSurfaceBrush", 4.5);
+            Check("semantic text", foreground, "NfcCautionSurfaceBrush", 4.5);
+        }
+        Check("semantic text", "NfcCautionTextBrush", "NfcCautionSurfaceBrush", 4.5);
+        foreach (string background in commonSurfaces.Where(key => key.StartsWith("NfcDanger", StringComparison.Ordinal) || key == "NfcCriticalSurfaceBrush"))
+        {
+            Check("semantic text", "NfcDangerTextBrush", background, 4.5);
+            Check("semantic text", "NfcDangerTextStrongBrush", background, 4.5);
+        }
+
+        void Check(string group, string foreground, string background, double floor)
+        {
+            foreach (string backdrop in _backdrops)
+            {
+                double ratio = ShownColor.PairRatio(palette[foreground], palette[background], palette[backdrop]);
+                Assert.True(ratio + 1e-12 >= floor,
+                    $"{tool} {(dark ? "Dark" : "Light")} {group}: {foreground}/{background} over {backdrop} = {ratio:F6}:1, floor {floor}:1 ({palette[foreground]} / {palette[background]})");
+            }
+        }
     }
 
     private static void ApplyAccentOverrides(Dictionary<string, Color> palette, string tool, string accent,

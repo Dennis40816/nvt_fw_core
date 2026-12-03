@@ -694,3 +694,10 @@ static Nvt.Core.Inputs.DecimalInputRules.ApplySteps(decimal startValue, decimal 
 static Nvt.Core.Inputs.DecimalInputRules.Clamp(decimal value, decimal minimum, decimal maximum) -> decimal
 static Nvt.Core.Inputs.DecimalInputRules.Format(decimal value, string? format) -> string!
 static Nvt.Core.Inputs.DecimalInputRules.TryParseText(string? text, decimal step, bool snapToStep, decimal minimum, decimal maximum, out decimal value) -> bool
+Nvt.Core.Theming.ColorContrast
+Nvt.Core.Theming.ColorMix
+Nvt.Core.Theming.ColorSeed
+static Nvt.Core.Theming.ColorContrast.EnsureRatio(uint foreground, uint background, double minimumRatio) -> uint
+static Nvt.Core.Theming.ColorContrast.Ratio(uint first, uint second) -> double
+static Nvt.Core.Theming.ColorMix.Blend(uint from, uint to, double amount) -> uint
+static Nvt.Core.Theming.ColorSeed.Derive(uint token, uint defaultSeed, uint seed) -> uint
