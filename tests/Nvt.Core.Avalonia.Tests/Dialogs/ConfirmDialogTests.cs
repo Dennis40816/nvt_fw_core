@@ -9,6 +9,7 @@ using Avalonia.Layout;
 using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Media;
 using Avalonia.Styling;
+using Avalonia.VisualTree;
 using Nvt.Core.Avalonia.Dialogs;
 using Xunit;
 using Path = Avalonia.Controls.Shapes.Path;
@@ -31,6 +32,9 @@ public sealed class ConfirmDialogTests
         try
         {
             dialog.Show();
+            UiTestDispatcher.Capture(dialog).RunJobs();
+            Assert.DoesNotContain(dialog.GetVisualDescendants().OfType<Control>().Prepend(dialog),
+                control => control.Classes.Contains(":focus-visible"));
             Assert.Equal(title, dialog.FindControl<SelectableTextBlock>("TitleText")!.Text);
             Assert.Equal(message, dialog.FindControl<SelectableTextBlock>("MessageText")!.Text);
             Assert.Equal(confirmText, dialog.FindControl<SelectableTextBlock>("ConfirmButtonText")!.Text);
@@ -56,6 +60,9 @@ public sealed class ConfirmDialogTests
             Task<bool> result = dialog.ShowDialog<bool>(owner);
             Assert.False(result.IsCompleted);
             Assert.Same(owner, dialog.Owner);
+            UiTestDispatcher.Capture(dialog).RunJobs();
+            Assert.DoesNotContain(dialog.GetVisualDescendants().OfType<Control>().Prepend(dialog),
+                control => control.Classes.Contains(":focus-visible"));
             dialog.FindControl<Button>(buttonName)!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert.True(result.IsCompleted);
             Assert.Equal(expected, await result);

@@ -28,6 +28,9 @@ public sealed class WarningDialogTests
         try
         {
             dialog.Show();
+            UiTestDispatcher.Capture(dialog).RunJobs();
+            Assert.DoesNotContain(dialog.GetVisualDescendants().OfType<Control>().Prepend(dialog),
+                control => control.Classes.Contains(":focus-visible"));
             Assert.Equal(title, dialog.FindControl<SelectableTextBlock>("TitleText")!.Text);
             Assert.Equal(message, dialog.FindControl<SelectableTextBlock>("MessageText")!.Text);
             Assert.Equal(TextWrapping.Wrap, dialog.FindControl<SelectableTextBlock>("MessageText")!.TextWrapping);
@@ -64,6 +67,9 @@ public sealed class WarningDialogTests
             Task result = dialog.ShowDialog(owner);
             Assert.False(result.IsCompleted);
             Assert.Same(owner, dialog.Owner);
+            UiTestDispatcher.Capture(dialog).RunJobs();
+            Assert.DoesNotContain(dialog.GetVisualDescendants().OfType<Control>().Prepend(dialog),
+                control => control.Classes.Contains(":focus-visible"));
             Button ok = dialog.FindControl<Button>("OkButton")!;
             Assert.Equal("OK", ok.Content);
             ok.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
