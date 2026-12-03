@@ -345,6 +345,8 @@ Parent lifetime authority 將精確 exclusive lease、不可繼承的保留 file
 
 `LauncherBootstrapRuntime` 要求 descriptor、明確正 launcher READY 與 identity 上限、Job prefix，以及必要的 composition factory。`LauncherBootstrapRuntimeServices` 要求 application、seed、launcher state stores 與兩個 repository 介面；嚴格產品 codec 與 admission policy 由 factory 提供。`RunEntryAsync` 依序捕捉 lifetime、START、ADMITTED 與 Bootstrap identity，於 lifetime capture 後清除 identity。Partial managed inheritance 在 root validation 或 composition 前失敗。Fully inherited execution 在 state access 前等待精確 START；legacy execution 丟棄 ambient Bootstrap identity。Runtime 組合既有 seed bootstrapper 與 launcher coordinator，保留 numeric entry outcome，包含 unconfirmed termination。 `CaptureNestedReadyContext` 清除 inherited READY entries 與 handle inheritance 後，回傳可 dispose、只能使用一次的 `LauncherReadyInheritance`。`ReportNestedReadyAsync(context, root, statePath, token)` 在凍結 250 ms acquisition budget 內取得 application-state writer lease 並檢查 `IsAcquired`，不呼叫 `HoldsStatePath(statePath)`，因此 lease 本身不能證明對 state path 的精確且存活的 custody（已知缺口，見「已知缺口與待補證據」）。之後重新載入兩份 validated snapshot，檢查 root binding 與 application admission，拒絕 application activation／mutation journals，並選取與 captured identity prefix 精確相符的 pending candidate、previous LKG 或 active launcher。只有 durable qualification 通過後才接管 handle 並寫入精確 READY bytes。此流程不 hash 完整 package，也不以 runtime query 取代 admission。
 
+受管理的 application 用 `InheritedManagedProcessLifetime.CaptureAndClearBootstrapIdentity(descriptor, maximumBootstrapIdentityCharacters)` 讀取繼承的 Bootstrap identity。此方法會移除該環境變數，並回傳 identity 或 null。Application 只在 lifetime capture 回報 `Captured` 之後呼叫它。
+
 ### Transport 測試對應
 
 凍結來源位於 `tests/NvtFwCombiner.Infrastructure.Tests/VersionManagement/`；Core 對應位於 `tests/Nvt.Core.Tests/Launcher/Transport/`。
