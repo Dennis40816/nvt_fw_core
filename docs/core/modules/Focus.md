@@ -4,7 +4,7 @@
 
 The public attached behaviors in `src/Nvt.Core.Avalonia/Focus/` use namespace `Nvt.Core.Avalonia.Focus`:
 
-- `FocusOnRevealBehavior`: queues Tab focus on visual-tree attachment or when the target's own `IsVisible` becomes true, then checks that it is still opted in, effectively visible/enabled, focusable, and not kept out by a `KeepsFocus` surface. A surface marked `KeepsFocus` that is effectively visible and enabled when the queued focus runs stops reveals outside it from taking the keyboard. Reveals inside it still work, and a surface disabled under a blocking modal keeps nothing.
+- `FocusOnRevealBehavior`: queues Tab focus on visual-tree attachment or when the target's own `IsVisible` becomes true, then checks that it is still opted in, effectively visible/enabled, and focusable.
 - `FocusToolTipBehavior`: opens the existing tooltip on Tab/directional focus without transferring focus. Escape and ComboBox selection/dropdown closure close and suppress it; focus loss or pointer exit restores the tooltip service, and pointer entry restores it when the target is unfocused.
 
 Frozen parent baseline: NFC (`nvt_fw_combiner`), ref `origin/1.2.x`, full commit `60e3f28e9c9f9926097e642e22e59d2a92ebc00e`, Avalonia 12.0.5. Extracted source paths:
@@ -13,8 +13,6 @@ Frozen parent baseline: NFC (`nvt_fw_combiner`), ref `origin/1.2.x`, full commit
 - `src/NvtFwCombiner.Presentation.Avalonia/Behaviors/FocusToolTipBehavior.cs`
 
 Only the namespace and required copyright header differ from those behavior files. Generic assertions were ported from these frozen test paths into `tests/Nvt.Core.Avalonia.Tests/Focus/`:
-
-`KeepsFocus` was added later from NFC ref `origin/1.3.0`, full commit `0b42fab8a16eee2211a4d962cbf76c0c4e29a08b`, file `src/NvtFwCombiner.Presentation.Avalonia/Behaviors/FocusOnRevealBehavior.cs`. Its queued-reveal assertion comes from `tests/NvtFwCombiner.UiSmoke.Tests/FirmwareMismatchNoticeTests.cs` (`RevealQueuedBeforeTheSurfaceOpensDoesNotTakeTheKeyboard`), using synthetic controls.
 
 - `tests/NvtFwCombiner.UiSmoke.Tests/XamlControlStyleContractTests.Startup.cs` — `CatalogWarmupUsesAccessibleRetryableForegroundLoadingSurface` attachment/queued-focus contract, exercised at runtime.
 - `tests/NvtFwCombiner.UiSmoke.Tests/XamlControlStyleContractTests.cs` — `IcDetailTooltipUsesOneNonInteractiveFocusAwareCard` ComboBox tooltip lifecycle assertions, using synthetic choices.
@@ -31,6 +29,12 @@ dotnet test tests/Nvt.Core.Avalonia.Tests/Nvt.Core.Avalonia.Tests.csproj --no-bu
 ```
 
 For NFC adoption, freeze the UI evidence at the parent commit above. Before and after replacing the duplicate behaviors with Core, build with `--no-restore` and run `dotnet test tests/NvtFwCombiner.UiSmoke.Tests/NvtFwCombiner.UiSmoke.Tests.csproj --no-build`. This includes `XamlControlStyleContractTests` (the contracts listed above and tooltip consumers), `OutputDeliverySourceTooltipTests`, `SupportMatrixInteractionTests` and `StartupFocusTests`. Update only namespace/source-location references required by adoption; retain behavioral assertions and expected evidence. Compare focused elements and traversal order, tooltip open/service state, Escape handling, and the existing screenshots pixel for pixel with identical OS, fonts, DPI and theme. Do not refresh baselines to accept differences. Tool adoption and these product-level comparisons are still pending.
+
+## Surfaces that keep focus
+
+A surface marked `FocusOnRevealBehavior.KeepsFocus` that is effectively visible and enabled when the queued focus runs stops reveals outside it from taking the keyboard. Reveals inside it still work. A surface disabled under a blocking modal keeps nothing.
+
+`KeepsFocus` was added later from NFC ref `origin/1.3.0`, full commit `0b42fab8a16eee2211a4d962cbf76c0c4e29a08b`, file `src/NvtFwCombiner.Presentation.Avalonia/Behaviors/FocusOnRevealBehavior.cs`. Its queued-reveal assertion comes from `tests/NvtFwCombiner.UiSmoke.Tests/FirmwareMismatchNoticeTests.cs` (`RevealQueuedBeforeTheSurfaceOpensDoesNotTakeTheKeyboard`), using synthetic controls.
 
 ## Tooltip text wrapping and style
 
