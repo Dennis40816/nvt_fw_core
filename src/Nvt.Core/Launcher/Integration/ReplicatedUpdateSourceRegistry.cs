@@ -1,5 +1,7 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
+using Nvt.Core.Launcher.Contracts;
+
 namespace Nvt.Core.Launcher.Integration;
 
 /// <summary>Selects one complete authoritative publication from ordered replicas.</summary>
@@ -20,12 +22,10 @@ public sealed class ReplicatedUpdateSourceRegistry : IUpdateSourceRegistry
         TimeProvider? timeProvider = null)
     {
         ArgumentNullException.ThrowIfNull(replicas);
-        if (replicas.Count is < 1 or > 8 ||
+        ContractValidation.Reject(replicas.Count is < 1 or > 8 ||
             replicas.Any(static replica => replica is null) ||
-            replicaTimeout <= TimeSpan.Zero)
-        {
-            throw new ArgumentException("Registry replica set is invalid.", nameof(replicas));
-        }
+            replicaTimeout <= TimeSpan.Zero,
+            "Registry replica set is invalid.", nameof(replicas));
         TimeProvider effectiveTimeProvider = timeProvider ?? TimeProvider.System;
         _replicas =
         [

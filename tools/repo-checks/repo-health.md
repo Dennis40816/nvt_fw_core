@@ -186,23 +186,25 @@ The lock records `schemaVersion=1`, `coreCommit` and a `files` map.
 The commit uses 40 lowercase hex digits.
 Each SHA-256 uses 64 lowercase hex digits.
 The map requires the six distributed filenames.
-It also accepts `repo-health.ps1` as a verified file.
-The manifest lists the checker in `verifiedFiles`.
-The generator does not distribute the checker.
+It also accepts `repo-health.ps1` and `dup_ratchet.py` as verified files.
+The manifest lists both in `verifiedFiles`.
+The generator does not distribute them.
 Hash inputs use raw LF UTF-8 bytes without a BOM.
 No Git filters apply.
-An old application lock without `repo-health.ps1` skips the checker hash and blob checks.
+An old application lock may omit either verified entry.
+It skips the hash and blob checks for that file.
 All six distributed file checks still apply.
 
 An application supplies `-CoreRoot <local approved Core checkout>` for Git blob checks.
 Each distributed copy must match its canonical blob at `coreCommit`.
-The running checker (`$PSCommandPath`) must match `tools/repo-checks/repo-health.ps1` at that pin.
-Its SHA-256 must also match the lock when the checker entry is present.
-When the lock has the checker entry, a missing checker path, a BOM or a CR is a tool error.
-A pull request cannot drop the entry that the base lock has.
+The running checker and `dup_ratchet.py` beside it must match their canonical files at that pin.
+Their canonical paths are `tools/repo-checks/repo-health.ps1` and `tools/repo-checks/dup_ratchet.py`.
+Each file must match its lock SHA-256 when its entry is present.
+For a verified entry, a missing file, a BOM or a CR is a tool error.
+A pull request cannot drop an entry that the base lock has.
 A lock-only run with `-BaseRef` also rejects a lock that adds the entry to a base lock without it, because the base
 lock has no hash to compare. That change is a pin synchronization with `-CoreRoot`.
-Core also requires that the running script has the same bytes as `tools/repo-checks/repo-health.ps1` of its tree.
+Core also requires that both files beside the running checker have the same bytes as their canonical tree files.
 The checker trusts the checkout named by `-CoreRoot`.
 The owner reviews changes to CI and the checker that select this checkout.
 The Core checkout needs a full clone.
@@ -211,11 +213,11 @@ An application may move its pin only with `-CoreRoot`.
 The new pin must be reachable from that checkout's HEAD.
 It must descend from the previous pin.
 The six copies must match the new pin.
-The checker must match the new pin when its lock entry is present.
+Each verified file must match the new pin when its lock entry is present.
 
 Without `-CoreRoot`, an application runs in lock-only mode.
 Each distributed file must match its lock hash.
-The running checker must match its lock hash when that entry is present.
+Each verified file beside the running checker must match its lock hash when its entry is present.
 With `-BaseRef`, every lock hash must equal the merge-base lock.
 The pin must also equal the merge-base pin.
 Without `-BaseRef`, the pin must equal the committed HEAD pin.
@@ -223,8 +225,8 @@ Application CI must always pass `-BaseRef`.
 Without it, matching edits to a file and its lock hash are accepted.
 
 Core compares each distributed copy with its canonical file and lock hash.
-Core always requires the `repo-health.ps1` lock entry.
-It compares that hash with `tools/repo-checks/repo-health.ps1` in the working tree.
+Core always requires both verified lock entries.
+It compares each hash with its canonical file in the working tree.
 The old application lock exception does not apply to Core.
 A Core change updates the canonical file, any distributed copy, the manifest and the lock hash.
 The pin may stay behind the tree.
@@ -233,7 +235,7 @@ The pin must belong to HEAD's history.
 Core needs a full clone (`fetch-depth: 0`).
 A moved pin must descend from the previous pin.
 Its six canonical bundle files must match this tree.
-Its checker blob must also match this tree.
+Its verified blobs must also match this tree.
 Core ignores `-CoreRoot`.
 The owner reviews the Core change.
 The steps are in `csharp/README.md`.
@@ -333,6 +335,55 @@ repository root.
 
 Adopt runs after the build and format stages. A failure of those stages stops it first. New analyzer
 warning IDs without a ledger entry and format findings cannot be adopted with it.
+
+### Duplicate-code ratchet
+
+When `eng/code-health/dup-baseline.json` exists, Verify also runs `dup_ratchet.py`
+next to the checker, using Python 3.10 or later on PATH. No workflow change is needed in Core.
+The lock must include `dup_ratchet.py` before this step can run.
+Verify and LowerBaseline check bundle drift before this step.
+Immediately before it runs, the helper is hashed again against the lock that the drift check verified.
+An old application lock without that entry works only while this baseline is absent.
+It finds exact C# token runs of at least 75 tokens under `src/`, ignoring comments and using
+directives. It excludes `bin`, `obj`, `.g.cs`, `.g.i.cs` and `.designer.cs`; tracked and
+untracked non-ignored source files both count. Every copy counts, and overlapping groups
+count each token once per file.
+
+- Above the total baseline: Verify fails and prints the growing files and line ranges.
+- Below it: Verify fails and asks for `-Mode LowerBaseline` in the same change.
+- With `-BaseRef`, the working baseline cannot exceed the merge-base baseline. A missing
+  baseline at that ref permits first introduction. Without `-BaseRef`, HEAD is the ceiling.
+- LowerBaseline writes a lower total and never raises it. It runs this step only after the
+  other health checks pass. Include `eng/code-health/dup-baseline.json` with the code change.
+- Without the file, the checker skips this step and needs no Python for it. When the file exists at
+  the base ref, removing it fails Verify.
+
+This is a total-only ratchet: removing an old copy can offset a new one. Differently written
+implementations and non-C# code are outside its scope. The `files` map provides diagnostics,
+not separate ceilings. The JSON keeps the source tool's `config` and `repos` format.
+
+An application enables it by seeding its own baseline once, then including it in the change:
+
+```powershell
+python -B tools/repo-checks/dup_ratchet.py --repo nfc --root . --update
+```
+
+Replace `nfc` with the application's repo key. For a checker in `.core`, run
+`.core/tools/repo-checks/dup_ratchet.py` with the same arguments from the application root.
+A local checker copy also needs `dup_ratchet.py` next to `repo-health.ps1`. Synchronize both
+from the same approved Core commit. Keep the existing lock/pin synchronization rules.
+The helper is verified, not distributed. Its optional lock entry is defined in the schema.
+
+To run only this Verify step without building a solution, from the repository root:
+
+```powershell
+. ./tools/repo-checks/repo-health.ps1 -FunctionsOnly
+$Root = (Get-Location).Path
+$Repo = 'core'
+$script:AllowedCommit = 'origin/main'
+Test-BundleDrift
+if ((Invoke-DupRatchet) -ne 0) { throw 'Duplicate-code ratchet failed' }
+```
 
 ### Test-duplication ledger
 

@@ -10,7 +10,7 @@ Each `core-v*` release ships `Nvt.Core` and `Nvt.Core.Avalonia` with the same ve
 
 - `Nvt.Core.Fonts` 0.1.2 carries the new component `LICENSE` (Part 1 grant, MIT text and third-party notices) in its package. The font files, the font license texts and the C# API are the same as in 0.1.1. The release tag will be `core-fonts-v0.1.2`.
 
-## 0.9.12 - 2026-12-03
+## 0.9.12 - 2026-12-04
 
 This release adds adoption APIs and changes the button appearance. It also fixes Log Console interaction. The three packages are `Nvt.Core`, `Nvt.Core.Avalonia` and `Nvt.Core.TestSupport`.
 The C# API additions stay in `PublicAPI.Unshipped.txt`. No existing public C# API is removed or changed. `Nvt.Core.TestSupport` has no public API change. The appearance and keyboard changes below require host review before adoption.
@@ -23,9 +23,17 @@ The C# API additions stay in `PublicAPI.Unshipped.txt`. No existing public C# AP
 - `Nvt.Core.Avalonia`: `ButtonTone` exposes the attached `ToneProperty`, `GetTone(Button)` and `SetTone(Button, ButtonToneKind)`. `ButtonToneKind` has `Default`, `Accent`, `Danger` and `Neutral` values. `Default` lets the role classes choose the tone. An explicit tone changes enabled, unselected toned buttons.
 - `Nvt.Core.Avalonia`: `ConfirmDialog.DefaultButton` has a getter and setter. `ConfirmDialogButton` has `Confirm = 0` and `Cancel = 1`. The chosen button becomes the default and moves to the rightmost position. Undefined values throw `ArgumentOutOfRangeException`. The host stores any remembered choice.
 - Theme: `ButtonToneTokens.axaml` supplies 15 derived brushes through `ThemeTokens.axaml`. The keys are `Nvt.Button.<Tone>.RestBrush`, `HoverFillBrush`, `HoverBorderBrush`, `PressedFillBrush` and `PressedBorderBrush`. `<Tone>` is `Accent`, `Danger` or `Neutral`. Accent brushes follow the application accent. The `small` icon modifier uses `Nvt.Button.SmallIconSize` (26 DIP). The `backed` icon modifier adds `NfcSurfaceBrush` at rest. The `floating` modifier retains the previous role colors and ignores tone colors, `small`, `backed` and compact icon corners.
+- `Nvt.Core`: `Nvt.Core.Inputs.DecimalInputRules` holds invariant decimal parsing, step snapping, clamping, step and drag arithmetic and formatting.
+- `Nvt.Core`: `ManagedVersionInstallResult.FailureDetail` can name the step that failed an install. It is a stable diagnostic string without paths, exception messages or UI text. It is null on success and when the failure records no step.
+- `Nvt.Core`: `TextExportWriter.WriteAsync` writes UTF-8 text through `AtomicOutput`, with a BOM only on request. A missing parent folder throws `DirectoryNotFoundException`. `AppBuildChannel.IsDevelopmentVersion` classifies an informational version.
+- `Nvt.Core.Avalonia`: `StoragePickerPaths` returns the local path of a picker result. `FilePickerOptionFactory` builds open and save options from caller-supplied labels and patterns. `TextExportHost` writes text to the clipboard and saves it through the save picker, with the outcome `Unavailable`, `Cancelled` or `Saved`.
+- `Nvt.Core.Avalonia`: the attached property `FocusOnRevealBehavior.KeepsFocus` marks a surface that keeps the keyboard. While the surface is visible and enabled, reveals outside it do not take focus.
+- `Nvt.Core`: `MemoizedIndexedReadOnlyList<T>.MaterializedCount` is public again. It returns the number of rows created.
+- `tools/repo-checks`: repository health can now fail when duplicated C# code under `src/` grows. It runs when `eng/code-health/dup-baseline.json` exists.
 
 ### Changed
 
+- `Nvt.Core.Avalonia`: `NumberScrubber` takes its numeric decisions from `DecimalInputRules`. Its public API and behavior are unchanged.
 - `Nvt.Core.Avalonia`: a `ComboBox` drop-down now shows ten standard rows before it scrolls. The new token `Nvt.ComboBox.DropDownMaxHeight` is 330. Before, the drop-down used the Avalonia default of 200 DIP, about six rows. A `MaxDropDownHeight` set on a control still wins.
 - Theme: toolbar and header actions in the Log Console use button tones. The list's Jump to latest button keeps its filled primary appearance through `floating`.
 - Theme: toned Danger buttons use the red focus ring. An explicit Accent or Neutral tone on a toned danger text button uses the blue ring. Selected chips keep the blue ring.

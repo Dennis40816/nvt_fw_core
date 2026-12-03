@@ -6,14 +6,14 @@ All files use LF and UTF-8 without a BOM.
 
 Copy the six paths in `bundle-manifest.json`'s `copyFiles` from an approved Core
 commit, byte for byte, into `eng/core-health/`. Add `eng/core-health.lock.json`
-recording that commit and the SHA-256 of each of the six files and of `repo-health.ps1` (an old application
-lock may omit the checker entry). CI must compare with
+recording that commit and the SHA-256 of the six files, `repo-health.ps1` and `dup_ratchet.py`.
+An old application lock may omit the verified entries. CI must compare with
 the trusted Core revision as well as the local copies. The manifest's `version`
 is its format version; its entries record `path`, `sha256`, and `byteLength`.
 The manifest, this README, and the generator are Core tooling, outside `copyFiles`.
-The manifest lists `repo-health.ps1` in `verifiedFiles`.
-Its hash and byte length appear in `files`.
-The generator never copies the checker.
+The manifest lists `repo-health.ps1` and `dup_ratchet.py` in `verifiedFiles`.
+Their hashes and byte lengths appear in `files`.
+The generator never copies these files.
 
 Classify every C# project in repository-owned `eng/code-health/projects.props`,
 using `domain`, `application`, `presentation`, `infrastructure`, `composition`,
@@ -42,9 +42,9 @@ findings belong in the ledger, not mechanically in the seam manifest.
 
 The minimal lock has schemaVersion=1, coreCommit (40 lowercase hex), and files
 mapping the six distributed filenames to raw-byte SHA-256 (64 lowercase hex).
-Core's lock also records `repo-health.ps1`.
-An old application lock may omit that entry until its pin synchronization.
-The checker then skips its own hash and blob checks.
+Core's lock also records both verified files.
+An old application lock may omit either entry until its pin synchronization.
+The checker skips that file's hash and blob checks.
 For an application the checker verifies Git blob identity at that revision in addition to
 the hashes, and protects the base/HEAD pin. Core instead compares each copy, its canonical file
 and the lock hash as the same bytes. Apps provide a local approved Core checkout with
@@ -70,8 +70,8 @@ equal the build diagnostic ledger per project. VSTHRD100 remains error: apps mus
 remove async void before enrollment can build. Public API enrollment remains H07d.
 
 To change a bundle file in Core, edit its canonical file in `tools/repo-checks/csharp/`.
-To change the checker, edit `tools/repo-checks/repo-health.ps1`.
-Save the checker as LF UTF-8 without a BOM.
+Edit the checker and helper in `tools/repo-checks/`.
+Save both as LF UTF-8 without a BOM.
 Run the same commands from the repository root for either change.
 Use the pin that the lock names now.
 The pin stays in this change.
@@ -82,7 +82,7 @@ The pin stays in this change.
 ```
 
 The change includes the canonical file, any distributed copy, the manifest and the lock hash.
-`-Distribute` updates the manifest and lock hash for `repo-health.ps1` in the same run.
+`-Distribute` updates the manifest and lock hashes for both verified files in the same run.
 It copies only the six bundle files.
 Core's `Verify` compares these files with the working tree.
 After merge, a pin synchronization moves `coreCommit` to the merge commit.
@@ -95,9 +95,9 @@ commit, byte for byte). CI must run `Verify` with `-BaseRef origin/main` and wit
 Core checkout. The checker that runs must be the one at the new pin, so run it from a checkout of that pin
 and not from a later commit that changed the checker. The checker then accepts the pin move when the new
 pin is a commit of that checkout, descends from the old pin and its six files equal the copies.
-The running `repo-health.ps1` must match the checker blob at the new pin.
-A lock that had the `repo-health.ps1` entry in the base lock cannot drop it.
-Its lock entry records the raw-byte SHA-256 of that checker.
+Each verified file beside the running checker must match its blob at the new pin.
+A lock cannot drop a verified entry that its base lock has.
+Each entry records the raw-byte SHA-256 of that file.
 Without `-CoreRoot` (a lock-only run) a moved pin is an error.
 
 Core's pin step runs in the Core checkout. The command exists only there, because an application has no
@@ -112,13 +112,14 @@ python -B -m unittest discover -s tests/repo-checks -p test_csharp_health_bundle
 An application does not run these commands.
 It copies the six bundle files of the approved commit by hand.
 It runs the checker from that commit, in one of the two ways described in "Application CI wiring" below.
-Only an application that keeps a local copy of the checker needs the `.gitattributes` line
-`tools/repo-checks/repo-health.ps1 text eol=lf`. Core has this line.
+An application that keeps local verified files needs these `.gitattributes` lines:
+`tools/repo-checks/repo-health.ps1 text eol=lf` and `tools/repo-checks/dup_ratchet.py text eol=lf`.
+Core has both lines.
 Without it, a Windows checkout with `autocrlf` writes CRLF and `Verify` stops with a tool error.
 It edits its own `eng/core-health.lock.json`:
 
 - `coreCommit` is the approved Core commit (40 lowercase hex digits).
-- `repo-health.ps1` records the hash of `tools/repo-checks/repo-health.ps1` at that commit.
+- Each verified entry records the hash of `tools/repo-checks/<filename>` at that commit.
 - Each file entry is the SHA-256 of the raw LF bytes of the copied file, as lowercase hex. In PowerShell:
   `(Get-FileHash -Algorithm SHA256 <file>).Hash.ToLowerInvariant()`. Hash the file only when it has LF line
   endings. A CRLF checkout gives a different hash, and the checker rejects it.
@@ -141,9 +142,21 @@ This section gives the workflow steps and the rules that three applications foun
 | | A. Run the checker from `.core` (recommended) | B. Run a local copy |
 |---|---|---|
 | Local `tools/repo-checks/repo-health.ps1` | Not needed. Delete it. | Needed. Same blob as the checker at the pin. |
+| Local `tools/repo-checks/dup_ratchet.py` | Not needed. Use the helper in `.core`. | Needed when its lock entry is present. Same blob as the helper at the pin. |
 | Local `tools/repo-checks/schema.json` | Not needed. The checker reads `.core/tools/repo-checks/csharp/schema.json`. | Needed. Same bytes as `tools/repo-checks/csharp/schema.json` at the pin. |
-| `.gitattributes` line for the checker | Not needed. | Needed (see above). |
-| Pin synchronization | Lock, copies in `eng/core-health/` and ledgers only. | The same, plus the checker copy and the schema file. `Adopt` refuses the schema path, so a synchronization that needs `Adopt` cannot use way B. |
+| `.gitattributes` lines for verified files | Not needed. | Needed (see above). |
+| Pin synchronization | Lock, copies in `eng/core-health/` and ledgers only. | The same, plus both verified copies and the schema file. `Adopt` refuses the schema path, so a synchronization that needs `Adopt` cannot use way B. |
+
+A way B application that enables the optional duplicate-code ratchet must also copy
+`tools/repo-checks/dup_ratchet.py` next to its checker from the same approved Core commit.
+Record its hash in the lock and keep its `.gitattributes` LF rule.
+It must match the lock and, with `-CoreRoot`, the approved blob at the pin.
+Way A already has it in `.core`. Both ways need Python 3.10 or later on PATH and their own
+`eng/code-health/dup-baseline.json`; see [enrollment and operation](../repo-health.md#duplicate-code-ratchet).
+An old lock without the helper entry works while that baseline is absent.
+Once the lock has the entry, keep it and the helper even without the baseline.
+The ratchet refuses to run without that entry.
+The six files in `copyFiles` stay the same.
 
 The checker reads its schema from `csharp/schema.json` next to the script.
 When that file is missing, it reads `schema.json` next to the script.
