@@ -935,7 +935,9 @@ Position and set-size automation properties are initialized with the peer and up
 only while that presenter has a peer. Release clears the metadata; ordinary realization and recycling
 without peers perform no automation property writes. Text notifications are sent after the painting
 measure publishes its text, within the presenter's measure pass.
-Detached views and disposed controllers produce neutral peer values. Lifecycle checks observe the
+Detached views and disposed controllers produce neutral peer values.
+An internal `ConsoleAutomationPeer` owns neutral metadata and interaction guards shared by list and row peers.
+Lifecycle checks observe the
 controller's existing disposal flag with a volatile read, without entering its scheduling lock.
 
 Focus B uses the existing inset focus-ring margin so viewport-edge rings remain within the row.

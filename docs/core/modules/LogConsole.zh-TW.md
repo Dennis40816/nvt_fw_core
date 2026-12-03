@@ -793,6 +793,7 @@ Pattern 的選取變更與其他選取變更一樣會暫停跟隨。Enter 與 Sp
 逐列朗讀會干擾使用者主動導覽。讀取只在 UI thread 使用已發布的 `Projection` 與 `ViewState`。
 Host 綁定 presenter 時傳入投影索引，位置與集合大小直接以索引讀取。回收 presenter 時更新 peer 輸入，
 只對真正改變的名稱、選取及展開值送出通知。View detach 或 controller Dispose 後，peer 回傳中性值。
+`ConsoleAutomationPeer` 內部基底統一管理 list 與 row peer 的中性 metadata 及互動防護。
 位置與集合大小的 automation properties 在 peer 建立時初始化，之後只有 presenter 存在 peer 時，
 才隨 input 變更更新；釋放時清除 metadata。沒有 peer 的一般實現與回收不寫入 automation property。
 文字通知在繪製 measure 發布文字後、於 presenter 的 measure pass 內送出。
