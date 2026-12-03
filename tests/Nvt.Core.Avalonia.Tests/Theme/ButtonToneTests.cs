@@ -161,7 +161,7 @@ public sealed class ButtonToneTests(ITestOutputHelper output)
         finally { host.Close(); }
     }
 
-    private static void AssertBlends(Control consumer, bool dark)
+    internal static void AssertBlends(Control consumer, bool dark)
     {
         (double accentHover, double hover, double pressed, double hoverBorder, double pressedBorder) =
             dark ? (0.21, 0.18, 0.28, 0.55, 0.70) : (0.20, 0.16, 0.26, 0.45, 0.60);

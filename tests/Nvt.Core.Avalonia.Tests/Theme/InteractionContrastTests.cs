@@ -85,30 +85,34 @@ public sealed class InteractionContrastTests(ITestOutputHelper output)
         Window host = FormsTestHost.Create(new TextBlock { Text = "Contrast" }, dark);
         try
         {
-            foreach ((string fill, string[] texts) in _layers.Concat(_roleFills).Select(layer => (layer, _textOnLayers)).Concat(_fills.Select(fill => (fill, _textOnFills))))
+            CheckText(host);
+        }
+        finally { host.Close(); }
+    }
+
+    internal static void CheckText(Window host)
+    {
+        foreach ((string fill, string[] texts) in _layers.Concat(_roleFills).Select(layer => (layer, _textOnLayers)).Concat(_fills.Select(fill => (fill, _textOnFills))))
+        {
+            foreach (string parent in _parents)
             {
-                foreach (string parent in _parents)
-                {
-                    foreach (string text in texts)
-                    {
-                        Color shownFill = Resolved(host, fill, parent);
-                        double ratio = ShownColor.Contrast(Over(host, text, shownFill), shownFill);
-                        output.WriteLine($"{(dark ? "Dark" : "Light")} {text} on {fill} over {parent}: {ratio:F3}:1");
-                        Assert.True(ratio >= TextFloor, $"{text} on {fill} over {parent}: {ratio:F3}:1 < {TextFloor}:1");
-                    }
-                }
-            }
-            foreach (string fill in new[] { "Nvt.Controls.SelectedBrush", "Nvt.Controls.SelectedPointerOverBrush", "Nvt.Controls.SelectedPressedBrush" })
-            {
-                foreach (string parent in _parents)
+                foreach (string text in texts)
                 {
                     Color shownFill = Resolved(host, fill, parent);
-                    double ratio = ShownColor.Contrast(Over(host, "Nvt.Controls.SelectedForegroundBrush", shownFill), shownFill);
-                    Assert.True(ratio >= TextFloor, $"Selected label on {fill} over {parent}: {ratio:F3}:1 < {TextFloor}:1");
+                    double ratio = ShownColor.Contrast(Over(host, text, shownFill), shownFill);
+                    Assert.True(ratio >= TextFloor, $"{text} on {fill} over {parent}: {ratio:F3}:1 < {TextFloor}:1");
                 }
             }
         }
-        finally { host.Close(); }
+        foreach (string fill in new[] { "Nvt.Controls.SelectedBrush", "Nvt.Controls.SelectedPointerOverBrush", "Nvt.Controls.SelectedPressedBrush" })
+        {
+            foreach (string parent in _parents)
+            {
+                Color shownFill = Resolved(host, fill, parent);
+                double ratio = ShownColor.Contrast(Over(host, "Nvt.Controls.SelectedForegroundBrush", shownFill), shownFill);
+                Assert.True(ratio >= TextFloor, $"Selected label on {fill} over {parent}: {ratio:F3}:1 < {TextFloor}:1");
+            }
+        }
     }
 
     /// <summary>The idle link underline is a graphic, so it keeps 3:1 on every fill a console row can have.</summary>

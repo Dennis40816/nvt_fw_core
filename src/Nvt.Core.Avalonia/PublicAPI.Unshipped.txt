@@ -6,18 +6,42 @@ Nvt.Core.Avalonia.Dialogs.ConfirmDialogButton.Cancel = 1 -> Nvt.Core.Avalonia.Di
 Nvt.Core.Avalonia.Dialogs.ConfirmDialogButton.Confirm = 0 -> Nvt.Core.Avalonia.Dialogs.ConfirmDialogButton
 Nvt.Core.Avalonia.Panels.CollapsiblePanel.UseGhostHeader.get -> bool
 Nvt.Core.Avalonia.Panels.CollapsiblePanel.UseGhostHeader.set -> void
-const Nvt.Core.Avalonia.Icons.NvtIcons.DarkMode = "" -> string!
-const Nvt.Core.Avalonia.Icons.NvtIcons.LightMode = "" -> string!
-const Nvt.Core.Avalonia.Icons.NvtIcons.Link = "" -> string!
-const Nvt.Core.Avalonia.Icons.NvtIcons.LinkOff = "" -> string!
-static Nvt.Core.Avalonia.Threading.UiThread.RegisterCurrentDispatcher() -> Avalonia.Threading.Dispatcher!
-static readonly Nvt.Core.Avalonia.Panels.CollapsiblePanel.UseGhostHeaderProperty -> Avalonia.StyledProperty<bool>!
 Nvt.Core.Avalonia.Theme.ButtonTone
 Nvt.Core.Avalonia.Theme.ButtonToneKind
 Nvt.Core.Avalonia.Theme.ButtonToneKind.Accent = 1 -> Nvt.Core.Avalonia.Theme.ButtonToneKind
 Nvt.Core.Avalonia.Theme.ButtonToneKind.Danger = 2 -> Nvt.Core.Avalonia.Theme.ButtonToneKind
 Nvt.Core.Avalonia.Theme.ButtonToneKind.Default = 0 -> Nvt.Core.Avalonia.Theme.ButtonToneKind
 Nvt.Core.Avalonia.Theme.ButtonToneKind.Neutral = 3 -> Nvt.Core.Avalonia.Theme.ButtonToneKind
+Nvt.Core.Avalonia.Theme.ThemeSeeds
+Nvt.Core.Avalonia.Theme.ThemeSeeds.DarkAccent.get -> Avalonia.Media.Color?
+Nvt.Core.Avalonia.Theme.ThemeSeeds.DarkAccent.set -> void
+Nvt.Core.Avalonia.Theme.ThemeSeeds.DarkDanger.get -> Avalonia.Media.Color?
+Nvt.Core.Avalonia.Theme.ThemeSeeds.DarkDanger.set -> void
+Nvt.Core.Avalonia.Theme.ThemeSeeds.DarkNeutral.get -> Avalonia.Media.Color?
+Nvt.Core.Avalonia.Theme.ThemeSeeds.DarkNeutral.set -> void
+Nvt.Core.Avalonia.Theme.ThemeSeeds.DarkSuccess.get -> Avalonia.Media.Color?
+Nvt.Core.Avalonia.Theme.ThemeSeeds.DarkSuccess.set -> void
+Nvt.Core.Avalonia.Theme.ThemeSeeds.DarkWarning.get -> Avalonia.Media.Color?
+Nvt.Core.Avalonia.Theme.ThemeSeeds.DarkWarning.set -> void
+Nvt.Core.Avalonia.Theme.ThemeSeeds.LightAccent.get -> Avalonia.Media.Color?
+Nvt.Core.Avalonia.Theme.ThemeSeeds.LightAccent.set -> void
+Nvt.Core.Avalonia.Theme.ThemeSeeds.LightDanger.get -> Avalonia.Media.Color?
+Nvt.Core.Avalonia.Theme.ThemeSeeds.LightDanger.set -> void
+Nvt.Core.Avalonia.Theme.ThemeSeeds.LightNeutral.get -> Avalonia.Media.Color?
+Nvt.Core.Avalonia.Theme.ThemeSeeds.LightNeutral.set -> void
+Nvt.Core.Avalonia.Theme.ThemeSeeds.LightSuccess.get -> Avalonia.Media.Color?
+Nvt.Core.Avalonia.Theme.ThemeSeeds.LightSuccess.set -> void
+Nvt.Core.Avalonia.Theme.ThemeSeeds.LightWarning.get -> Avalonia.Media.Color?
+Nvt.Core.Avalonia.Theme.ThemeSeeds.LightWarning.set -> void
+Nvt.Core.Avalonia.Theme.ThemeSeeds.ThemeSeeds() -> void
+const Nvt.Core.Avalonia.Icons.NvtIcons.DarkMode = "" -> string!
+const Nvt.Core.Avalonia.Icons.NvtIcons.LightMode = "" -> string!
+const Nvt.Core.Avalonia.Icons.NvtIcons.Link = "" -> string!
+const Nvt.Core.Avalonia.Icons.NvtIcons.LinkOff = "" -> string!
+override Nvt.Core.Avalonia.Theme.ThemeSeeds.HasResources.get -> bool
+override Nvt.Core.Avalonia.Theme.ThemeSeeds.TryGetResource(object! key, Avalonia.Styling.ThemeVariant? theme, out object? value) -> bool
 static Nvt.Core.Avalonia.Theme.ButtonTone.GetTone(Avalonia.Controls.Button! button) -> Nvt.Core.Avalonia.Theme.ButtonToneKind
 static Nvt.Core.Avalonia.Theme.ButtonTone.SetTone(Avalonia.Controls.Button! button, Nvt.Core.Avalonia.Theme.ButtonToneKind value) -> void
+static Nvt.Core.Avalonia.Threading.UiThread.RegisterCurrentDispatcher() -> Avalonia.Threading.Dispatcher!
+static readonly Nvt.Core.Avalonia.Panels.CollapsiblePanel.UseGhostHeaderProperty -> Avalonia.StyledProperty<bool>!
 static readonly Nvt.Core.Avalonia.Theme.ButtonTone.ToneProperty -> Avalonia.AttachedProperty<Nvt.Core.Avalonia.Theme.ButtonToneKind>!

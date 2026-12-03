@@ -20,6 +20,25 @@ Theme 為 NFC、NFH、NFU 定義同一套中性色、語意色、圓角、尺寸
 
 既有鍵名與型別全部保留。`Nfc*` 是相容命名，不代表 NFC 獨有外觀。資料色留在工具，不加入 Core。
 
+### 主題種子
+
+在 `Application.Resources.MergedDictionaries` 中，將 `ThemeSeeds` 放在 `ThemeTokens.axaml` 之後（命名空間為 `theme="using:Nvt.Core.Avalonia.Theme"`）：
+
+```xml
+<theme:ThemeSeeds LightAccent="#2967A9" DarkAccent="#53A6FF"
+                  LightNeutral="#64748B" DarkNeutral="#94A3B8" />
+```
+
+`LightAccent`、`DarkAccent`、`LightNeutral`、`DarkNeutral`、`LightDanger`、`DarkDanger`、`LightSuccess`、`DarkSuccess`、`LightWarning`、`DarkWarning` 都是選填的 `Color?` 屬性。不設種子就不覆寫任何資源。應用程式直接定義的 key（含 Light/Dark 字典）優先；其他提供者遵循合併字典的先後順序。應用程式及獨立視窗切換主題時，會取得對應種子。
+
+Accent 只取代 `NfcAccentBrush`，保留種子的明度及 alpha；其餘角色沿用 `AccentBrush` 推導。其他色族透過 `ColorSeed.Derive` 保留 token 明度及 alpha，預設種子依序讀自 `NfcBorderSoftBrush`、`NfcDangerTextBrush`、`NfcSuccessTextBrush`、`NfcWarningTextBrush`。預設值仍只存在於已編譯的 Core AXAML。按鈕色調沿用既有推導。
+
+歸屬規則為 `NfcAccent*`、`NfcDanger*`／`NfcCritical*`／`Nvt.Toggle.DangerFill*`、`NfcSuccess*`、`NfcWarning*`／`NfcCaution*`。Neutral 包含 `NfcText*`、`NfcBorder*`、`Nvt.Interaction.*`、`Nvt.Input.Inline.*`，以及應用程式／表面／選取／次要操作按下／分隔線／遮罩 brush、表單按下填色、分段靜止色、choice／expander 前景色。靜態別名繼承來源色族；動態推導的 brush 保留既有來源。Info、兩個焦點環、control focus、主要按鈕標籤、toggle 旋鈕，以及具名的 toggle／divider 透明 brush 固定不變。已編譯資源測試會拒絕未分類的顏色。
+
+屬性應在 XAML 載入時設定。首次種子查詢會快取兩組色盤；之後修改屬性不會發出資源通知，且不受支援。要套用新種子，請替換提供者。公開的提供者成員另含預設建構函式、`HasResources`、`TryGetResource`。
+
+已編譯的 Slate 與 Earth 示範色盤皆通過 Light／Dark 的既有色盤及互動文字／邊框對比表。只有 Earth Light 需要下限修正：`NfcTextSecondaryBrush` 在 `Nvt.Interaction.PressedBrush` 疊於 `NfcSurfaceSubtleBrush` 上時，原約為 4.486:1。`ColorContrast.EnsureRatio` 只調整該文字 token 的明度至 4.5:1；別名共用修正後的 brush。
+
 ### 中性色
 
 | Token | Light | Dark |
