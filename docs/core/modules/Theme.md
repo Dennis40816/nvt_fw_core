@@ -240,7 +240,7 @@ An explicit tone changes only enabled, unselected toned buttons. Neutral on a te
 The tone states do not apply to these buttons:
 
 - `actionGhost.flat`, including `rail` and `marked`.
-- Buttons that combine a role with `toggleSegment` or `toggleTab` (without `actionIconButton`), or with `toggleIcon`.
+- Buttons that combine a role with `toggleSegment`, `toggleTab` or `toggleIcon`, also with `actionIconButton`.
 - Buttons with the `floating` class.
 - Checked toggles and `chipAction.active`, enabled or disabled, also with `actionIconButton`. They keep the selected and disabled looks below.
 - Console level switches. They use `toggleSoft`.

@@ -7,6 +7,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
@@ -243,6 +244,26 @@ public sealed class ConsoleInteractionStateTests
             window.MouseMove(flag.TranslatePoint(new Point(flag.Bounds.Width / 2, flag.Bounds.Height / 2), window)!.Value);
             Settle(window);
             Assert.Equal(hover, Target(flag));
+        }
+        finally { window.Close(); }
+    }
+
+    /// <summary>A disabled floating console action stays a plain glyph, without the shared disabled fill and border.</summary>
+    [AvaloniaFact]
+    public void DisabledFloatingConsoleActionStaysPlain()
+    {
+        var button = new Button { Content = "Jump", IsEnabled = false };
+        button.Classes.AddRange(["consoleAction", "actionGhost", "floating"]);
+        Window window = ConsoleTestView.Create(button);
+        try
+        {
+            var tokens = new Uri("avares://Nvt.Core.Avalonia/Theme/ThemeTokens.axaml");
+            window.Resources.MergedDictionaries.Add(new ResourceInclude(tokens) { Source = tokens });
+            var styles = new Uri("avares://Nvt.Core.Avalonia/LogConsole/LogConsoleStyles.axaml");
+            window.Styles.Add(new StyleInclude(styles) { Source = styles });
+            Settle(window);
+            Assert.Equal(0, Target(button).A);
+            Assert.Equal(0, ChoiceTestHost.ColorOf(button.GetBaseValue(TemplatedControl.BorderBrushProperty).Value).A);
         }
         finally { window.Close(); }
     }

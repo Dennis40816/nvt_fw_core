@@ -240,7 +240,7 @@ Choice 標籤保留原有文字色。文字 class 保留中性角色，僅啟用
 下列按鈕不套用色調狀態：
 
 - `actionGhost.flat`，包含 `rail` 與 `marked`。
-- 角色與 `toggleSegment` 或 `toggleTab`（不含 `actionIconButton`）組合，或與 `toggleIcon` 組合的按鈕。
+- 角色與 `toggleSegment`、`toggleTab` 或 `toggleIcon` 組合的按鈕，含 `actionIconButton` 組合。
 - 帶 `floating` class 的按鈕。
 - 已勾選的 toggle 與 `chipAction.active`，不論啟用或停用，含 `actionIconButton` 組合。它們保留下文的選取與停用外觀。
 - Console 的層級開關。它們使用 `toggleSoft`。
