@@ -94,7 +94,7 @@ public sealed class TextExportWriterTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
             TextExportWriter.WriteAsync(path, "replacement", false, cancellation.Token));
 
-        Assert.Equal("original", TestFiles.ReadAllText(path));
+        Assert.Equal("original"u8.ToArray(), TestFiles.ReadAllBytes(path));
         Assert.Equal([path], Directory.GetFiles(workspace.RootPath));
     }
 }

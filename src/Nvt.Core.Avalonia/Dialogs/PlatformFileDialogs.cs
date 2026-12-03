@@ -122,8 +122,15 @@ public static class TextExportHost
     /// <returns>Unavailable, Cancelled, or Saved. Picker and writer exceptions propagate.</returns>
     public static Task<TextExportOutcome> SaveTextFileAsync(IStorageProvider? storageProvider,
         FilePickerSaveOptions options, string text, bool includeBom = true, CancellationToken cancellationToken = default)
-        => SaveTextFileAsync(storageProvider is null ? null : async pickerOptions =>
-            (await storageProvider.SaveFilePickerAsync(pickerOptions))?.Path, options, text, includeBom, cancellationToken);
+    {
+        Func<FilePickerSaveOptions, Task<Uri?>>? pick = null;
+        if (storageProvider is not null)
+            pick = pickerOptions => PickSaveUriAsync(storageProvider, pickerOptions);
+        return SaveTextFileAsync(pick, options, text, includeBom, cancellationToken);
+    }
+
+    private static async Task<Uri?> PickSaveUriAsync(IStorageProvider storageProvider, FilePickerSaveOptions options)
+        => (await storageProvider.SaveFilePickerAsync(options))?.Path;
 
     internal static async Task<TextExportOutcome> SaveTextFileAsync(Func<FilePickerSaveOptions, Task<Uri?>>? pick,
         FilePickerSaveOptions options, string text, bool includeBom, CancellationToken cancellationToken)
