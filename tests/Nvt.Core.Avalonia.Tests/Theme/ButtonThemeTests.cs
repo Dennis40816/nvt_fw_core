@@ -244,17 +244,9 @@ public sealed class ButtonThemeTests
                         Assert.Same(button, host.FocusManager!.GetFocusedElement());
                         Assert.Contains(":focus-visible", button.Classes);
                         Assert.NotNull(button.FocusAdorner);
-                        Border ring = Assert.Single(Rings(button));
                         string expectedRing = role.StartsWith("chipAction", StringComparison.Ordinal) &&
                             state.StartsWith("checked", StringComparison.Ordinal) ? "Nvt.Focus.RingBrush" : ringKey;
-                        AssertBrush(button, expectedRing, ring.BorderBrush);
-                        Assert.Equal(new Thickness(2), ring.BorderThickness);
-                        Assert.Equal(new Thickness(-4), ring.Margin);
-                        Assert.Equal(new CornerRadius(radius), ring.CornerRadius);
-                        Assert.False(ring.IsHitTestVisible);
-                        Assert.False(AdornerLayer.GetIsClipEnabled(ring));
-                        Assert.Equal(button.Bounds.Width + 8, ring.Bounds.Width, 5);
-                        Assert.Equal(button.Bounds.Height + 8, ring.Bounds.Height, 5);
+                        AssertRoleRing(button, expectedRing, radius);
                         Assert.Same(background, button.Background);
                         Assert.Same(foreground, button.Foreground);
                         Assert.Same(border, button.BorderBrush);
@@ -698,6 +690,19 @@ public sealed class ButtonThemeTests
     private static IEnumerable<Border> Rings(Button button) =>
         AdornerLayer.GetAdornerLayer(button)!.Children.OfType<Border>()
             .Where(ring => AdornerLayer.GetAdornedElement(ring) == button);
+
+    private static void AssertRoleRing(Button button, string ringKey, double radius)
+    {
+        Border ring = Assert.Single(Rings(button));
+        AssertBrush(button, ringKey, ring.BorderBrush);
+        Assert.Equal(new Thickness(2), ring.BorderThickness);
+        Assert.Equal(new Thickness(-4), ring.Margin);
+        Assert.Equal(new CornerRadius(radius), ring.CornerRadius);
+        Assert.False(ring.IsHitTestVisible);
+        Assert.False(AdornerLayer.GetIsClipEnabled(ring));
+        Assert.Equal(button.Bounds.Width + 8, ring.Bounds.Width, 5);
+        Assert.Equal(button.Bounds.Height + 8, ring.Bounds.Height, 5);
+    }
 
     internal static void AssertBrush(Control owner, string key, IBrush? actual)
     {
