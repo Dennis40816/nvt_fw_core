@@ -137,6 +137,7 @@ including when Core styles load globally in `Application.Styles` and the applica
 
 The internal `AccentBrush` adapter blends brush-valued `From` and `To` sources, both bound with `DynamicResource`.
 Each ARGB channel is `From + Amount * (To - From)`, rounded to the nearest integer (ties to even).
+The adapter takes this math from `ColorMix.Blend` in [Theming](Theming.md).
 With only `From`, it forwards that brush's color and opacity; `Transparent` sets the resulting alpha to zero.
 List, Tab, Form and Soft tokens retain their `StaticResource` aliases to the adapted `Nvt.Controls.*` brush objects.
 In Dark, filled selections change from deep blue with white labels to the application accent with dark labels (`#0B1220`).

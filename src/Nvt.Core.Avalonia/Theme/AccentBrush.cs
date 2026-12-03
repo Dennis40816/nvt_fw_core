@@ -3,6 +3,7 @@
 
 using Avalonia;
 using Avalonia.Media;
+using Nvt.Core.Theming;
 
 namespace Nvt.Core.Avalonia.Theme;
 
@@ -53,11 +54,7 @@ internal sealed class AccentBrush : AvaloniaObject
         if (GetTo(brush) is { } to)
         {
             double amount = GetAmount(brush);
-            Color target = to.Color;
-            color = Color.FromArgb(Blend(color.A, target.A), Blend(color.R, target.R),
-                Blend(color.G, target.G), Blend(color.B, target.B));
-
-            byte Blend(byte start, byte end) => (byte)Math.Round(start + amount * (end - start));
+            color = Color.FromUInt32(ColorMix.Blend(color.ToUInt32(), to.Color.ToUInt32(), amount));
         }
         brush.Color = GetTransparent(brush) ? Color.FromArgb(0, color.R, color.G, color.B) : color;
         brush.Opacity = from.Opacity;

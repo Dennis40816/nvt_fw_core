@@ -137,6 +137,7 @@ Core 樣式載入 `Application.Styles` 全域範圍及應用程式切換主題�
 
 內部 `AccentBrush` adapter 混合筆刷型別的 `From` 與 `To`，兩者均透過 `DynamicResource` 綁定。
 各 ARGB 色彩通道依 `From + Amount * (To - From)` 計算，四捨五入至最接近整數，恰為半數時取偶數。
+adapter 的這段計算來自 [Theming](Theming.zh-TW.md) 的 `ColorMix.Blend`。
 只設定 `From` 時轉送該筆刷的顏色與 opacity；`Transparent` 將結果的 alpha 設為零。
 List、Tab、Form 與 Soft token 保留指向已調整 `Nvt.Controls.*` 筆刷物件的 `StaticResource` 別名。
 Dark 實心選取由深藍底白色標籤改為應用程式主色底與深色標籤（`#0B1220`）。
