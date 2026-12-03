@@ -680,3 +680,4 @@ static Nvt.Core.Hosting.HostEnvironment.GetVariable(string! name) -> string?
 static Nvt.Core.Hosting.KnownFolders.GetLocalApplicationData() -> string!
 static Nvt.Core.IO.AtomicOutput.MoveAsync(string! source, string! target, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 static Nvt.Core.Launcher.Transport.InheritedManagedProcessLifetime.CaptureAndClearBootstrapIdentity(Nvt.Core.Launcher.Contracts.ProductDescriptor! descriptor, int maximumBootstrapIdentityCharacters) -> Nvt.Core.Launcher.Contracts.ManagedImmutableBootstrapIdentity?
+static Nvt.Core.Launcher.Contracts.ManagedAppVersion.FromAssembly(System.Reflection.Assembly! assembly) -> Nvt.Core.Launcher.Contracts.ManagedAppVersion

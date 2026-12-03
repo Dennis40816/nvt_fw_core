@@ -2,6 +2,8 @@
 
 #pragma warning disable CS1591 // Test fixtures are not part of the library API.
 
+using System.Reflection;
+using System.Reflection.Emit;
 using Nvt.Core.Launcher.Contracts;
 using Xunit;
 
@@ -72,6 +74,53 @@ public sealed class ManagedAppVersionTests
         Assert.True(higher <= equal);
         Assert.True(higher >= equal);
         Assert.Equal(0, higher.CompareTo(equal));
+    }
+
+    [Theory]
+    [InlineData("1.3.0-g.0")]
+    [InlineData("1.3.0")]
+    public void AssemblyBuildMetadataSuppliesStableIdentity(string displayVersion)
+    {
+        AssemblyBuilder assembly = CreateAssembly(displayVersion, "1.3.0");
+
+        Assert.Equal("1.3.0", ManagedAppVersion.FromAssembly(assembly).ToString());
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(2)]
+    public void AmbiguousAssemblyBuildMetadataFailsClosed(int metadataCount)
+    {
+        AssemblyBuilder assembly = CreateAssembly("1.3.0", [.. Enumerable.Repeat("1.3.0", metadataCount)]);
+
+        Assert.Throws<InvalidOperationException>(() => ManagedAppVersion.FromAssembly(assembly));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("1.3.0-g.0")]
+    [InlineData("1.3.0.0")]
+    [InlineData("01.3.0")]
+    public void InvalidAssemblyBuildMetadataFailsClosed(string? versionCore)
+    {
+        AssemblyBuilder assembly = CreateAssembly("1.3.0", versionCore);
+
+        Assert.Throws<FormatException>(() => ManagedAppVersion.FromAssembly(assembly));
+    }
+
+    private static AssemblyBuilder CreateAssembly(string displayVersion, params string?[] versionCores)
+    {
+        AssemblyBuilder assembly = AssemblyBuilder.DefineDynamicAssembly(
+            new AssemblyName($"VersionIdentityTest{Guid.NewGuid():N}"), AssemblyBuilderAccess.RunAndCollect);
+        assembly.SetCustomAttribute(new CustomAttributeBuilder(
+            typeof(AssemblyInformationalVersionAttribute).GetConstructor([typeof(string)])!, [displayVersion]));
+        foreach (string? versionCore in versionCores)
+        {
+            assembly.SetCustomAttribute(new CustomAttributeBuilder(
+                typeof(AssemblyMetadataAttribute).GetConstructor([typeof(string), typeof(string)])!,
+                ["VersionCore", versionCore]));
+        }
+        return assembly;
     }
 
     [Fact]
