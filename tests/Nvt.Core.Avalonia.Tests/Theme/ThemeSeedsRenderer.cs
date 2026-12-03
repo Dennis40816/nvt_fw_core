@@ -89,8 +89,12 @@ public sealed class ThemeSeedsRenderer(ITestOutputHelper output)
         foreach (ButtonToneKind tone in new[] { ButtonToneKind.Accent, ButtonToneKind.Neutral, ButtonToneKind.Danger })
             foreach (bool pressed in new[] { false, true })
             {
-                var button = new Button { Content = pressed ? $"{tone} / pressed" : tone.ToString(), Classes = { "actionNeutral" },
-                    Tag = new ItemState("Tone", Hover: pressed, Pressed: pressed) };
+                var button = new Button
+                {
+                    Content = pressed ? $"{tone} / pressed" : tone.ToString(),
+                    Classes = { "actionNeutral" },
+                    Tag = new ItemState("Tone", Hover: pressed, Pressed: pressed)
+                };
                 ButtonTone.SetTone(button, tone);
                 buttons.Children.Add(button);
             }
@@ -109,7 +113,8 @@ public sealed class ThemeSeedsRenderer(ITestOutputHelper output)
         }
         return new StackPanel
         {
-            Margin = new Thickness(16), Spacing = 20,
+            Margin = new Thickness(16),
+            Spacing = 20,
             Children =
             {
                 RedesignSheets.Label($"CORE / THEME SEEDS / {name.ToUpperInvariant()} / {(dark ? "DARK" : "LIGHT")}", 24),
