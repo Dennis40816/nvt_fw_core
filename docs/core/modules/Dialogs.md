@@ -13,6 +13,8 @@ Both windows retain selectable titles and messages, wrapping messages, fixed 360
 
 Each window includes `DialogsStyles.axaml` locally. The application merges `Theme/ThemeTokens.axaml` and loads the single `Theme/ButtonStyles.axaml`; add `Theme/ScrollStyles.axaml` when using scroll bars. Confirm uses `actionPrimary`, Cancel uses `actionNeutral` and switches to `actionDanger` when emphasized, and Warning OK uses `actionPrimary`. All buttons use shared 32 px height, pill corners and 14,0 padding. Local styles retain only icons and content arrangement. No service or configuration is added.
 
+Enter now runs the default button: OK in the warning, and Confirm in the confirmation unless the application sets `ConfirmDialog.DefaultButton` to `ConfirmDialogButton.Cancel`. The default button is rightmost and has a SemiBold label, and an application that remembers the last choice sets the property itself. When keyboard focus is on the other button, Enter runs that focused button.
+
 ## Provenance
 
 Frozen parent baseline: repository `Dennis40816/nvt-freeform-helper`, ref `1.3.x`, full commit `e01e07a361b8dc264a06b3741f40274feeeace2d`, Avalonia 11.3.12 and xUnit 2. Extracted paths:
@@ -88,3 +90,15 @@ NFH adoption and product image comparisons are outside this extraction task.
 ## What stays in NFH
 
 DXF wording, command decisions, settings/reset/export behavior, view models, application theme/base control styles, tooltip styling, product snapshots, and adoption remain in NFH. `CadPadDialog`, `RegularPadDialog`, all other views/controls, the icon font, `FontIcon`, and `IconGlyphs` are outside this module. No source repository files are changed.
+
+## Platform file and clipboard helpers
+
+Source: NFH (`nvt-freeform-helper`), frozen `origin/main` commit `d5b5d131bb8b9a6d6aee37294c1c26226884b7c1`, under `src/FreeformHelper.UI/Services/`: `StoragePickerPaths.cs`, `TextExportHost.cs`, and only the generic option construction and `NormalizeExtension` from `FilePickerOptionFactory.cs`. The BCL portions are documented in [IO](IO.md#textexportwriter) and [Hosting](Hosting.md#appbuildchannel). [`PlatformFileDialogs.cs`](../../../src/Nvt.Core.Avalonia/Dialogs/PlatformFileDialogs.cs) exposes:
+
+- `StoragePickerPaths.FirstLocalPath` and `LocalPath`: use `Uri.LocalPath`, including non-file schemes; null/empty open results and null save results yield null. Multiple open results use the first.
+- `FilePickerOptionFactory.Open`, `Save`, and `NormalizeExtension`: caller supplies labels, patterns, extension and suggested name. An optional all-files label adds `*` last. Open selects one file; save preserves the extension as supplied. Normalization trims, removes one dot, lowercases, or returns the unchanged fallback. Pattern lists are copied. Required reference arguments reject null.
+- `TextExportHost.TrySetClipboardTextAsync(IClipboard?, string)`: false without a clipboard, true after writing; platform exceptions propagate. `SaveTextFileAsync(IStorageProvider?, FilePickerSaveOptions, string, bool includeBom = true, CancellationToken = default)` passes options unchanged, returns Unavailable without a provider, Cancelled without a selection, and Saved only after publication through `TextExportWriter`. Picker/write failures propagate; cancellation applies to writing.
+
+The host supplies clipboard/storage interfaces instead of NFH's `TopLevel`. Call-scoped internal delegates cover interfaces Avalonia clients cannot implement. [`PlatformFileDialogsTests`](../../../tests/Nvt.Core.Avalonia.Tests/Dialogs/PlatformFileDialogsTests.cs) ports applicable NFH picker cases and covers paths, filters, clipboard, outcomes, exact bytes and propagated failures. Product titles, format lists, assembly lookup and UI messages remain in NFH. After adoption NFH can delete `StoragePickerPaths.cs` and `TextExportHost.cs`; its option factory remains as product policy calling Core.
+
+NFC comparison: `nvt_fw_combiner`, `origin/1.3.0`, commit `5723cb914fc8dfb1cbe0e263beeb6ce3618944bb`, `src/NvtFwCombiner.Presentation.Avalonia/FirmwareFilePickerDialogs.cs` and `Behaviors/ReportCopyAction.cs`. NFC uses `TryGetLocalPath` and exactly-one selection, MIME/Apple type metadata, localized labels and folder picking. It skips blank clipboard text and catches clipboard failures to show a toast. Those policies stay in NFC; richer filters can still be passed directly in save options. No NFC behavior or source files were added. One shared implementation of each mechanism was added; none were removed from the read-only tools. Adoption and native dialog/clipboard smoke checks remain pending. The [component index](../../components.md) records this extraction.

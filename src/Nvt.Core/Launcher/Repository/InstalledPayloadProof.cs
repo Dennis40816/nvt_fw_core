@@ -129,10 +129,6 @@ internal sealed class InstalledPayloadProof(FileSystemManagedVersionRepository r
             return actual.Length == expected.Count && actual.All(expected.Contains)
                 ? null : ManagedVersionDamageReason.UnexpectedPath;
         }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
         {
             return ManagedVersionDamageReason.Unreadable;

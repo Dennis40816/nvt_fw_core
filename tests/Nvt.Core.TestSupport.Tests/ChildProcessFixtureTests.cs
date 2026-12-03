@@ -155,7 +155,7 @@ public sealed class ChildProcessFixtureTests
         fixture.Dispose();
 
         // HasExited reports the real exit state that disposal observed, not just that the fixture is disposed.
-        Assert.True(fixture.HasExited);
+        Assert.True(fixture.HasExited, fixture.DisposalDiagnostics);
         Assert.Equal(processId, fixture.ProcessId);
     }
 
@@ -170,8 +170,30 @@ public sealed class ChildProcessFixtureTests
         await fixture.DisposeAsync();
         await fixture.DisposeAsync();
 
-        Assert.True(fixture.HasExited);
+        Assert.True(fixture.HasExited, fixture.DisposalDiagnostics);
         Assert.Equal(processId, fixture.ProcessId);
+    }
+
+    /// <summary>Disposal records the kill, wait and final exit state, and repeated disposal preserves the record.</summary>
+    [Fact]
+    public void DisposeRecordsCleanupDiagnostics()
+    {
+        RequireWindows();
+        // A clock that never advances keeps the watchdog from killing the child before this test disposes it.
+        var clock = new ManualTimeProvider(new DateTimeOffset(2026, 10, 10, 0, 0, 0, TimeSpan.Zero));
+        using ChildProcessFixture fixture = Start(Sleep, clock: clock);
+
+        fixture.Dispose();
+        string diagnostics = fixture.DisposalDiagnostics;
+        fixture.Dispose();
+
+        Assert.True(fixture.HasExited, diagnostics);
+        Assert.Contains("KillCalled=True; KillSucceeded=True", diagnostics, StringComparison.Ordinal);
+        Assert.Contains("WaitForExitElapsed=", diagnostics, StringComparison.Ordinal);
+        Assert.Contains("WaitForExitResult=True", diagnostics, StringComparison.Ordinal);
+        Assert.Contains("HasExitedBeforeHandleRelease=True", diagnostics, StringComparison.Ordinal);
+        Assert.DoesNotContain("Exception=", diagnostics, StringComparison.Ordinal);
+        Assert.Equal(diagnostics, fixture.DisposalDiagnostics);
     }
 
     /// <summary>Invalid arguments are rejected before a process starts.</summary>
