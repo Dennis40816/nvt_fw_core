@@ -234,6 +234,8 @@ dotnet test Nvt.Core.sln --no-build
 ```
 ## Windows held custody
 
+`WindowsSetupPathCustody` shares the read-only staging-child observation open, and `WindowsStablePathCustody` shares the two-probe exact-missing observation while retaining entry-specific native open flags and access rights.
+
 `Nvt.Core.Files.Windows` owns the sole internal Windows native path, promotion and relative write-tree implementation. These types are internal collaborators for Core consumers; they add no public Files API. Native structures, constructors, snapshots and deterministic test hooks stay internal.
 
 The required immutable-tree seam is:
