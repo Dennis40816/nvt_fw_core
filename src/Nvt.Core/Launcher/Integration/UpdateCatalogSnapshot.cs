@@ -24,12 +24,10 @@ public sealed class UpdateCatalogSnapshot
         ArgumentNullException.ThrowIfNull(limits);
         ArgumentNullException.ThrowIfNull(versions);
         UpdateCatalogVersionSnapshot[] rows = [.. versions];
-        if (rows.Length < 1 || rows.Length > limits.MaximumCatalogEntries ||
+        ContractValidation.Reject(rows.Length < 1 || rows.Length > limits.MaximumCatalogEntries ||
             rows.Any(static row => row is null) ||
-            rows.Select(static row => row.Version).Distinct().Count() != rows.Length)
-        {
-            throw new ArgumentException("Update catalog snapshot is inconsistent.", nameof(versions));
-        }
+            rows.Select(static row => row.Version).Distinct().Count() != rows.Length,
+            "Update catalog snapshot is inconsistent.", nameof(versions));
         foreach (UpdateCatalogVersionSnapshot row in rows)
         {
             ValidatePackage(limits, row);
@@ -59,9 +57,7 @@ public sealed class UpdateCatalogSnapshot
             package.Version, package.PublishedAt, package.PackagePath, package.PackageSize,
             package.PackageSha256, package.ReleaseManifestSha256, package.ReleaseNotes,
             package.NotificationPolicy);
-        if (package.PackagePath.Value!.Length > limits.MaximumRelativePathCharacters)
-        {
-            throw new ArgumentException("Package path is unsafe.", nameof(package));
-        }
+        ContractValidation.Reject(package.PackagePath.Value!.Length > limits.MaximumRelativePathCharacters,
+            "Package path is unsafe.", nameof(package));
     }
 }
