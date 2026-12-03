@@ -347,7 +347,7 @@ Parent lifetime authority 將精確 exclusive lease、不可繼承的保留 file
 
 受管理的 application 用 `InheritedManagedProcessLifetime.CaptureAndClearBootstrapIdentity(descriptor, maximumBootstrapIdentityCharacters)` 讀取繼承的 Bootstrap identity。此方法會移除該環境變數，並回傳 identity 或 null。Application 只在 lifetime capture 回報 `Captured` 之後呼叫它。
 
-受管理子程序的啟動資訊、共通參數與 pipe 建立共用單一內部擁有者，路徑權限、協定處理與 READY 判定仍由呼叫端負責。
+受管理子程序的啟動資訊與共通參數由一個內部擁有者組成，application adapter、launcher adapter 與 stable handoff 都使用它。兩個 adapter 也共用帶著 READY pipe 的 contained child 啟動。pipe 仍由各呼叫端建立，路徑權限、協定處理與 READY 判定也仍由呼叫端負責。
 
 ### Transport 測試對應
 

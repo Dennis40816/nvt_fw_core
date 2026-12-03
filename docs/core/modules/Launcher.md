@@ -347,7 +347,7 @@ Parent lifetime authority groups the exact exclusive lease, retained non-inherit
 
 A managed application reads its inherited Bootstrap identity with `InheritedManagedProcessLifetime.CaptureAndClearBootstrapIdentity(descriptor, maximumBootstrapIdentityCharacters)`. The method removes the variable and returns the identity or null. The application calls it only after lifetime capture reports `Captured`.
 
-Managed child start information, common arguments and pipe creation share one internal owner, while callers retain path authority, protocol handling and READY decisions.
+One internal owner composes managed child start information and the common arguments for the application adapter, the launcher adapter and the stable handoff. The two adapters also share the contained start of a child with its READY pipe. Each caller still creates its own pipe and keeps path authority, protocol handling and READY decisions.
 
 ### Transport test mapping
 

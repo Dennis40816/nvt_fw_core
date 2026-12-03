@@ -29,6 +29,26 @@ internal static class WindowsPipeHandles
         return value;
     }
 
+    // A retained reference identifies the original object even when its old handle number is reused.
+    internal static SafeFileHandle Retain(string handle)
+    {
+        IntPtr process = GetCurrentProcess();
+        IntPtr source = new(long.Parse(handle, CultureInfo.InvariantCulture));
+        if (!DuplicateHandle(process, source, process, out SafeFileHandle retained, 0, false, 2))
+        {
+            throw new Win32Exception(Marshal.GetLastPInvokeError());
+        }
+        return retained;
+    }
+
+    internal static bool IsSameObject(string handle, SafeFileHandle original) =>
+        CompareObjectHandles(new IntPtr(long.Parse(handle, CultureInfo.InvariantCulture)), original);
+
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [DllImport("kernelbase.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool CompareObjectHandles(IntPtr handle, SafeFileHandle original);
+
     internal static uint Flags(string handle)
     {
         if (!GetHandleInformation(new IntPtr(long.Parse(handle, CultureInfo.InvariantCulture)), out uint flags))
