@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import copy
+import hashlib
 import json
+import shutil
 import subprocess
 import unittest
 from pathlib import Path
 
 from test_doc_sync import GitRepositoryTests
+from test_dup_ratchet import source as duplicate_source
 
 REPOSITORY = Path(__file__).resolve().parents[2]
 CHECKER = REPOSITORY / "tools/repo-checks/repo-health.ps1"
@@ -28,6 +31,7 @@ class RepoHealthTests(GitRepositoryTests):
         self.fixture_checker = self.root / "fixture-checker.ps1"
         source = CHECKER.read_text(encoding="utf-8")
         source = source.replace("if ($Mode -notin @('Measure', 'EnrollTestDebt')) { Initialize-Enforcement $baseline }",
+            "if ($Mode -notin @('Measure', 'EnrollTestDebt') -and (Test-Path (Join-Path $Root 'eng/core-health.lock.json'))) { Test-BundleDrift }\n"
             "if ($baseline -and @($baseline.findings + $allowed.findings | Where-Object { $_.rule -notin $script:SyntaxRules }).Count) { throw 'HC_NOT_IMPLEMENTED: fixture has no diagnostic provider' }")
         source = source.replace("else { Measure-Health }", "else { Measure-Syntax }")
         # Pin the removeBy clock, so the fixtures do not expire with the real date.
@@ -36,7 +40,7 @@ class RepoHealthTests(GitRepositoryTests):
         source = source.replace(clock, "function Get-HealthToday { return [DateTime]'2026-10-10' }")
         schema_path = (REPOSITORY / "tools/repo-checks/csharp/schema.json").as_posix()
         source = source.replace("Join-Path $PSScriptRoot 'csharp/schema.json'", "'" + schema_path + "'")
-        self.fixture_checker.write_text(source, encoding="utf-8")
+        self.fixture_checker.write_text(source, encoding="utf-8", newline="\n")
         self.write("global.json", (REPOSITORY / "global.json").read_text(encoding="utf-8"))
         self.write("src/Fixture/Fixture.csproj",
                    '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup>'
@@ -49,12 +53,12 @@ class RepoHealthTests(GitRepositoryTests):
         start = source.index("function Get-HealthToday { return [DateTime]'")
         end = source.index("' }", start)
         head = "function Get-HealthToday { return [DateTime]'"
-        self.fixture_checker.write_text(source[:start] + head + date + source[end:], encoding="utf-8")
+        self.fixture_checker.write_text(source[:start] + head + date + source[end:], encoding="utf-8", newline="\n")
 
-    def run_health(self, mode: str = "Measure", *args: str) -> subprocess.CompletedProcess[str]:
+    def run_health(self, mode: str = "Measure", *args: str, repo: str = "core") -> subprocess.CompletedProcess[str]:
         # Ordinary subprocesses use the current console; no detached window.
         return subprocess.run(["pwsh", "-NoProfile", "-File", str(self.fixture_checker), "-Mode", mode,
-                               "-Repo", "core", "-Root", str(self.root), *args],
+                               "-Repo", repo, "-Root", str(self.root), *args],
                               env=self.env, capture_output=True, encoding="utf-8", timeout=90)
 
     def measure(self) -> dict:
@@ -94,6 +98,129 @@ class RepoHealthTests(GitRepositoryTests):
         self.assertEqual(code, result.returncode, result.stdout + result.stderr)
         if text:
             self.assertIn(text, result.stdout)
+
+    def bundle_fixture(self) -> dict:
+        # Reuse the syntax fixture and real drift gate without building a solution.
+        bundle = self.root / "tools/repo-checks/csharp"
+        shutil.copytree(REPOSITORY / "tools/repo-checks/csharp", bundle)
+        shutil.copytree(REPOSITORY / "eng/core-health", self.root / "eng/core-health")
+        shutil.copyfile(REPOSITORY / ".editorconfig", self.root / ".editorconfig")
+        shutil.copyfile(self.fixture_checker, bundle.parent / "repo-health.ps1")
+        helper = CHECKER.with_name("dup_ratchet.py")
+        shutil.copyfile(helper, self.fixture_checker.with_name(helper.name))
+        shutil.copyfile(helper, bundle.parent / helper.name)
+        self.write(".gitattributes", "tools/repo-checks/** text eol=lf\neng/core-health/** text eol=lf\n")
+        files = {p.name: hashlib.sha256(p.read_bytes()).hexdigest()
+                 for p in (self.root / "eng/core-health").iterdir()}
+        files.update({name: hashlib.sha256((bundle.parent / name).read_bytes()).hexdigest()
+                      for name in ("repo-health.ps1", "dup_ratchet.py")})
+        lock = {"schemaVersion": 1, "coreCommit": self.base, "files": files}
+        self.write("eng/core-health.lock.json", json.dumps(lock))
+        return lock
+
+    def test_changed_duplicate_helper_fails_drift_in_core_and_way_b(self) -> None:
+        self.bundle_fixture()
+        self.enroll()
+        self.write("eng/code-health/dup-baseline.json", "{}\n")
+        for repo in ("core", "nfc"):
+            for location in ("tools/repo-checks/dup_ratchet.py", "dup_ratchet.py") if repo == "core" else ("dup_ratchet.py",):
+                with self.subTest(repo=repo, location=location):
+                    helper = self.root / location
+                    original = helper.read_bytes()
+                    helper.write_bytes(original + b"# changed helper\n")
+                    result = self.run_health("Verify", "-BaseRef", self.base, repo=repo)
+                    self.assert_exit(2, result, "HC_DRIFT")
+                    self.assertIn("dup_ratchet.py", result.stdout)
+                    helper.write_bytes(original)
+
+    def test_duplicate_helper_entry_cannot_be_dropped(self) -> None:
+        lock = self.bundle_fixture()
+        self.enroll()
+        del lock["files"]["dup_ratchet.py"]
+        self.write("eng/core-health.lock.json", json.dumps(lock))
+        for repo in ("core", "nfc"):
+            for base in ((), ("-BaseRef", self.base), ("-BaseRef", self.base, "-CoreRoot", str(self.root))):
+                with self.subTest(repo=repo, base=base):
+                    result = self.run_health("Verify", *base, repo=repo)
+                    self.assert_exit(2, result, "dup_ratchet.py")
+                    self.assertIn("Core lock must include" if repo == "core" else "entry was removed", result.stdout)
+
+    def test_way_b_core_root_rejects_changed_helper_even_with_matching_lock_hash(self) -> None:
+        lock = self.bundle_fixture()
+        self.enroll()
+        lock["coreCommit"] = self.base
+        self.write("eng/core-health.lock.json", json.dumps(lock))
+        helper = self.root / "dup_ratchet.py"
+        helper.write_bytes(helper.read_bytes() + b"# changed helper\n")
+        lock["files"][helper.name] = hashlib.sha256(helper.read_bytes()).hexdigest()
+        self.write("eng/core-health.lock.json", json.dumps(lock))
+        self.write("tools/repo-checks/csharp/.editorconfig", "")
+        self.assert_exit(2, self.run_health("Verify", "-BaseRef", self.base, "-CoreRoot", str(self.root), repo="nfc"),
+                         "dup_ratchet.py differs from approved Core revision")
+
+    def test_old_application_lock_without_duplicate_baseline_still_passes(self) -> None:
+        lock = self.bundle_fixture()
+        del lock["files"]["dup_ratchet.py"]
+        self.write("eng/core-health.lock.json", json.dumps(lock))
+        self.enroll()
+        lock["coreCommit"] = self.base
+        self.write("eng/core-health.lock.json", json.dumps(lock))
+        self.base = self.commit()
+        self.write("tools/repo-checks/csharp/.editorconfig", "")
+        for trust in ((), ("-CoreRoot", str(self.root))):
+            with self.subTest(trust=trust):
+                self.assert_exit(0, self.run_health("Verify", "-BaseRef", self.base, *trust, repo="nfc"))
+        self.write("eng/code-health/dup-baseline.json", "{}\n")
+        # The helper must not parse this invalid baseline or execute at all.
+        self.write("dup_ratchet.py", "raise RuntimeError('unverified helper ran')\n")
+        for mode in ("Verify", "LowerBaseline"):
+            for trust in ((), ("-CoreRoot", str(self.root))):
+                with self.subTest(mode=mode, trust=trust):
+                    self.assert_exit(2, self.run_health(mode, "-BaseRef", self.base, *trust, repo="nfc"),
+                                     "dup-baseline.json requires a dup_ratchet.py lock entry")
+
+    def test_duplicate_helper_and_lock_changed_after_drift_check_still_fail(self) -> None:
+        # Stand in for a build step: replace both files between the drift check and the ratchet.
+        source = self.fixture_checker.read_text(encoding="utf-8")
+        check = "{ Test-BundleDrift }"
+        self.assertEqual(1, source.count(check))
+        source = source.replace(check, "{ Test-BundleDrift; Copy-Item late/dup_ratchet.py dup_ratchet.py; "
+                                       "Copy-Item late/lock.json eng/core-health.lock.json }")
+        self.fixture_checker.write_text(source, encoding="utf-8", newline="\n")
+        lock = self.bundle_fixture()
+        self.enroll()
+        self.write("eng/code-health/dup-baseline.json", "{}\n")
+        changed = "raise SystemExit('unpinned helper ran')\n"
+        lock["files"]["dup_ratchet.py"] = hashlib.sha256(changed.encode()).hexdigest()
+        self.write("late/dup_ratchet.py", changed)
+        self.write("late/lock.json", json.dumps(lock))
+        result = self.run_health("Verify", "-BaseRef", self.base)
+        self.assert_exit(2, result, "HC_DRIFT eng/core-health.lock.json:1 dup_ratchet.py SHA-256 differs from lock")
+        self.assertEqual(changed, (self.root / "dup_ratchet.py").read_text(encoding="utf-8"))
+        self.assertNotIn("unpinned helper ran", result.stdout + result.stderr)
+
+    def test_duplicate_ratchet_runs_in_verify_and_lowerbaseline(self) -> None:
+        tool = REPOSITORY / "tools/repo-checks/dup_ratchet.py"
+        self.bundle_fixture()
+        self.write("src/Fixture/First.cs", duplicate_source("First"))
+        self.write("src/Fixture/Second.cs", duplicate_source("Second"))
+        self.enroll()
+        seeded = subprocess.run(["python", "-B", str(tool), "--repo", "core", "--root", str(self.root), "--update"],
+                                capture_output=True, text=True, encoding="utf-8", timeout=30)
+        self.assert_exit(0, seeded)
+        dup_path = self.root / "eng/code-health/dup-baseline.json"
+        self.assert_exit(0, self.run_health("Verify", "-BaseRef", self.base), "duplicated tokens")
+        self.git("rm", "src/Fixture/Second.cs")
+        self.assert_exit(1, self.run_health("Verify", "-BaseRef", self.base), "run repo-health.ps1 -Mode LowerBaseline")
+        self.assert_exit(0, self.run_health("LowerBaseline", "-BaseRef", self.base), "baseline written: 0")
+        self.assertEqual(0, json.loads(dup_path.read_bytes())["repos"]["core"]["tokens"])
+        self.assert_exit(0, self.run_health("Verify", "-BaseRef", self.base))
+        self.write("src/Fixture/Second.cs", duplicate_source("Second"))
+        before = {p: p.read_bytes() for p in (dup_path, self.root / BASELINE)}
+        for mode in ("Verify", "LowerBaseline"):
+            with self.subTest(mode=mode):
+                self.assert_exit(1, self.run_health(mode, "-BaseRef", self.base), "src/Fixture/Second.cs (lines ")
+                self.assertEqual(before, {p: p.read_bytes() for p in before})
 
     def test_async_methods_local_functions_and_void_delegate_lambdas(self) -> None:
         self.write("src/Fixture/One.cs", '''using System; using System.Threading.Tasks;
