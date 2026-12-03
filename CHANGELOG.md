@@ -29,7 +29,6 @@ The C# API additions stay in `PublicAPI.Unshipped.txt`. No existing public C# AP
 - `Nvt.Core.Avalonia`: `StoragePickerPaths` returns the local path of a picker result. `FilePickerOptionFactory` builds open and save options from caller-supplied labels and patterns. `TextExportHost` writes text to the clipboard and saves it through the save picker, with the outcome `Unavailable`, `Cancelled` or `Saved`.
 - `Nvt.Core.Avalonia`: the attached property `FocusOnRevealBehavior.KeepsFocus` marks a surface that keeps the keyboard. While the surface is visible and enabled, reveals outside it do not take focus.
 - `Nvt.Core`: `MemoizedIndexedReadOnlyList<T>.MaterializedCount` is public again. It returns the number of rows created.
-- `tools/repo-checks`: repository health can now fail when duplicated C# code under `src/` grows. It runs when `eng/code-health/dup-baseline.json` exists.
 
 ### Changed
 
