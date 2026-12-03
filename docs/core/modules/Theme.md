@@ -43,6 +43,8 @@ The compiled Slate and Earth demos, NFC/NFH/NFU accent seeds alone and with Slat
 - `NfcAccentBrush` on `NfcSelectionSurfaceBrush` (yellow Light: 1.203057:1; navy Dark: 1.201646:1). Existing accent derivatives follow the corrected seed.
 - `NfcTextMutedBrush` on `Nvt.Controls.SelectedBrush` (navy Light: 4.422477:1). An accent seed can require this correction even without a neutral seed; the selected blend amount is read from the compiled token.
 
+Set `NVT_THEME_SEEDS_IMAGES_DIR` to an output folder when running `ThemeSeedsRenderer` to export six English PNGs, 1200 pixels wide: Default (no provider), Slate and Earth, each in Light and Dark. Every run compares all raw pixels of the same page without a provider and with an empty `ThemeSeeds`, even when no images are requested.
+
 No seed still means no override, and default token colors remain unchanged.
 
 ### Neutral colors

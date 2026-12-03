@@ -43,6 +43,8 @@ Accent 只取代 `NfcAccentBrush`，保留種子的 alpha，只有對比下限�
 - `NfcAccentBrush` 在 `NfcSelectionSurfaceBrush` 上（黃色 Light 為 1.203057:1；海軍藍 Dark 為 1.201646:1）。既有主色衍生角色跟隨修正後的種子。
 - `NfcTextMutedBrush` 在 `Nvt.Controls.SelectedBrush` 上（海軍藍 Light 為 4.422477:1）。即使沒有中性色種子，主色種子仍可能需要這項修正；選取混色比例讀自已編譯的 token。
 
+執行 `ThemeSeedsRenderer` 時，將 `NVT_THEME_SEEDS_IMAGES_DIR` 設為輸出資料夾，即可匯出六張寬 1200 像素、全英文的 PNG：Default（沒有提供者）、Slate、Earth，各含 Light 與 Dark。每次測試都會逐一比對同一頁在沒有提供者及合併空白 `ThemeSeeds` 時的全部原始像素，即使未要求輸出影像也會執行。
+
 未設定任何種子時仍不覆寫資源，預設 token 顏色維持不變。
 
 ### 中性色
