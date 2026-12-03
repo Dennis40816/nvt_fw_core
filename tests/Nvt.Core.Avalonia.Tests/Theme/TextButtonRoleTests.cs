@@ -15,17 +15,18 @@ namespace Nvt.Core.Avalonia.Tests.Theme;
 public sealed class TextButtonRoleTests
 {
     private static readonly string[] _roles = ["actionPrimary", "actionNeutral", "actionDanger"];
-    private static readonly string[] _modifiers = ["actionGhost flat", "chipAction", "toggleTab", "toggleSegment"];
+    private static readonly string[] _modifiers = ["actionGhost flat", "chipAction", "toggleTab", "toggleSegment", "toggleIcon", "floating"];
     private static readonly bool[] _variants = [false, true];
     private static readonly string[] _states = ["rest", "hover", "pressed", "checked", "checkedHover", "checkedPressed",
         "disabled", "disabledHover", "disabledPressed", "disabledChecked", "disabledCheckedHover", "disabledCheckedPressed"];
     private static readonly string[] _selectedStates = ["checked", "checkedHover", "checkedPressed",
         "disabledChecked", "disabledCheckedHover", "disabledCheckedPressed"];
     private static readonly (string Role, bool Toggle)[] _selections = [("chipAction active", false), ("chipAction active", true),
+        ("chipAction active actionIconButton", false), ("chipAction active actionIconButton", true),
         ("chipAction", true), ("actionGhost", true), ("actionGhost flat active", false),
         ("actionGhost flat active", true), ("actionGhost flat", true)];
 
-    /// <summary>Covers the twelve role combinations, both controls and themes, with and without toggle styles.</summary>
+    /// <summary>Covers composite roles, both controls and themes, with and without toggle styles.</summary>
     public static IEnumerable<object[]> CompositeCases() =>
         from role in _roles
         from modifier in _modifiers
@@ -34,10 +35,10 @@ public sealed class TextButtonRoleTests
         from includeToggles in _variants
         select new object[] { role, modifier, dark, toggle, includeToggles };
 
-    /// <summary>The excluded combinations keep origin/main colors, geometry and pressed frames.</summary>
+    /// <summary>Unselected composite chips use text states; selected chips and excluded combinations keep origin/main.</summary>
     [AvaloniaTheory]
     [MemberData(nameof(CompositeCases))]
-    public void CompositeRolesKeepOriginalStates(string role, string modifier, bool dark, bool toggle, bool includeToggles)
+    public void CompositeRolesResolveTextOrOriginalStates(string role, string modifier, bool dark, bool toggle, bool includeToggles)
     {
         Button button = CreateButton("", $"{role} {modifier}", toggle, new TextBlock());
         ButtonTone.SetTone(button, ButtonToneKind.Neutral);
@@ -49,7 +50,7 @@ public sealed class TextButtonRoleTests
             button.Transitions = null;
             Show(host);
             bool flat = modifier == "actionGhost flat";
-            bool ownToggle = toggle && includeToggles && modifier is "toggleTab" or "toggleSegment";
+            bool ownToggle = toggle && includeToggles && modifier is "toggleTab" or "toggleSegment" or "toggleIcon";
             Assert.True(button.TryFindResource("Nvt.Shape.ControlCornerRadius", out object? toggleRadius));
             CornerRadius radius = ownToggle ? Assert.IsType<CornerRadius>(toggleRadius) : new CornerRadius(flat ? 0 : 999);
             Border[] overlays = [.. button.GetVisualDescendants().OfType<Border>().Where(frame => frame.Name == "PrimaryPressedBorder")];
@@ -64,7 +65,7 @@ public sealed class TextButtonRoleTests
                 Assert.Equal(1, button.Opacity);
                 Assert.Equal(radius, button.CornerRadius);
                 Assert.Equal(new Thickness(ownToggle || flat ? 0 : 1), button.BorderThickness);
-                Assert.All(overlays, frame => Assert.Equal(role == "actionPrimary" && button.IsEnabled &&
+                Assert.All(overlays, frame => Assert.Equal(role == "actionPrimary" && (modifier != "chipAction" || state.Contains("checked", StringComparison.OrdinalIgnoreCase)) && button.IsEnabled &&
                     state.Contains("pressed", StringComparison.OrdinalIgnoreCase), frame.IsVisible));
             });
         }
@@ -89,10 +90,11 @@ public sealed class TextButtonRoleTests
         try
         {
             Show(host);
-            Assert.All(_selectedStates, state =>
+            bool activeChip = role.StartsWith("chipAction active", StringComparison.Ordinal);
+            Assert.All(activeChip ? _states : _selectedStates, state =>
             {
                 SetState(button, state);
-                var expected = ExpectedColors(role, state, dark);
+                var expected = ExpectedColors(activeChip ? "chipAction active" : role, state, dark);
                 AssertBrush(button, expected.Background, button.Background);
                 AssertBrush(button, expected.Border, button.BorderBrush);
                 AssertBrush(button, expected.Foreground, button.Foreground);
@@ -106,6 +108,8 @@ public sealed class TextButtonRoleTests
         string role, string modifier, string state, bool dark, bool ownToggle)
     {
         bool flat = modifier == "actionGhost flat";
+        if (modifier == "chipAction" && !state.Contains("checked", StringComparison.OrdinalIgnoreCase))
+            return ExpectedColors("actionNeutral", state, dark);
         var expected = ExpectedColors(flat ? modifier : role, state, dark, legacy: true);
         if (!ownToggle) return (expected.Background, flat ? "Transparent" : expected.Border, expected.Foreground);
 
@@ -117,8 +121,8 @@ public sealed class TextButtonRoleTests
         return (disabled ? selected ? "NfcSelectionSurfaceBrush" : "NfcSurfaceSubtleBrush"
             : selected ? pressed ? "Nvt.Toggle.SelectedPressedBrush" : hover ? "Nvt.Toggle.SelectedPointerOverBrush" : "Nvt.Toggle.SelectedBrush"
             : pressed ? modifier == "toggleTab" ? "Nvt.Interaction.PressedBrush" : "Nvt.Interaction.PressedFillBrush"
-            : hover ? modifier == "toggleTab" ? "Nvt.Interaction.HoverBrush" : "NfcSurfaceSubtleBrush"
-            : modifier == "toggleTab" ? "Nvt.Toggle.RestBrush" : "Nvt.Toggle.SegmentRestBrush",
+            : hover ? modifier == "toggleTab" ? "Nvt.Interaction.HoverBrush" : modifier == "toggleIcon" ? "Nvt.Interaction.HoverFillBrush" : "NfcSurfaceSubtleBrush"
+            : modifier == "toggleTab" ? "Nvt.Toggle.RestBrush" : modifier == "toggleIcon" ? "NfcSurfaceSubtleBrush" : "Nvt.Toggle.SegmentRestBrush",
             "Nvt.Toggle.TransparentBrush",
             disabled ? "NfcTextDisabledBrush" : selected ? "Nvt.Toggle.SelectedLabelBrush"
             : pressed ? "NfcTextStrongBrush" : hover ? "NfcTextBrush" : "NfcTextSecondaryBrush");

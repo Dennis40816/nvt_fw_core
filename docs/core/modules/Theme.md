@@ -170,7 +170,7 @@ Public classes are `actionPrimary`, `actionNeutral`, `actionDanger`, `actionGhos
 
 ### Tone states
 
-An enabled, unselected button draws one of three tones: Accent, Danger or Neutral. At rest it has no visible fill or border. Without `ButtonTone.Tone`, the classes choose the tone:
+An enabled, unselected button draws one of three tones: Accent, Danger or Neutral. At rest it has no visible fill or border. A button is selected when it is a checked toggle or has `chipAction active`. Without `ButtonTone.Tone`, the classes choose the tone. A chip with `actionPrimary`, `actionNeutral` or `actionDanger` follows that role:
 
 | Classes | Tone | Rest text and icon |
 |---|---|---|
@@ -178,7 +178,7 @@ An enabled, unselected button draws one of three tones: Accent, Danger or Neutra
 | `actionNeutral` | Neutral | `NfcTextBrush` |
 | `actionDanger` | Danger | `NfcDangerTextBrush` |
 | `actionGhost` without `flat` or `chipAction`, also with `actionPrimary`, `actionNeutral` or `actionDanger` | Neutral | `NfcTextSecondaryBrush` |
-| `chipAction` alone or with `actionGhost` | Neutral | `NfcTextBrush` |
+| `chipAction` without `actionPrimary`, `actionNeutral` or `actionDanger` | Neutral | `NfcTextBrush` |
 | `actionIconButton` without `actionDanger`, also with `actionPrimary`, `actionNeutral` or `actionGhost` | Accent | `NfcAccentBrush` |
 | `actionIconButton actionDanger` | Danger | `NfcDangerTextBrush` |
 
@@ -190,7 +190,7 @@ An enabled, unselected button draws one of three tones: Accent, Danger or Neutra
 | hover | `Nvt.Button.<Tone>.HoverFillBrush` | `Nvt.Button.<Tone>.HoverBorderBrush` | Accent: `NfcAccentStrongBrush`. Danger: `NfcDangerTextStrongBrush`. Neutral: `NfcTextBrush` |
 | flyout open | Same as hover | Same as hover | Same as hover |
 | pressed | `Nvt.Button.<Tone>.PressedFillBrush` | `Nvt.Button.<Tone>.PressedBorderBrush` | Same as hover |
-| disabled | `Transparent` | `Transparent` | `NfcTextDisabledBrush` |
+| disabled, unselected | `Transparent` | `Transparent` | `NfcTextDisabledBrush` |
 
 Text buttons and chips keep pill corners. A toned `actionIconButton` uses `NfcCompactCornerRadius` (6). The border is 1 DIP and opacity stays 1 in every state.
 
@@ -241,15 +241,12 @@ The tone states do not apply to these buttons:
 
 - `actionGhost.flat`, including `rail` and `marked`.
 - Buttons that combine a role with `toggleSegment` or `toggleTab` (without `actionIconButton`), or with `toggleIcon`.
-- Text chips that combine `chipAction` with `actionPrimary`, `actionNeutral` or `actionDanger`.
 - Buttons with the `floating` class.
-- Enabled checked toggles and enabled `chipAction.active`. They keep the selected colours below.
+- Checked toggles and `chipAction.active`, enabled or disabled, also with `actionIconButton`. They keep the selected and disabled looks below.
 - Console level switches. They use `toggleSoft`.
-- The checked Console search flag (only matches). The Console styles set its colours.
+- The Console search flag (only matches), checked or not. It keeps the previous look and corners of its role. The Console styles set its checked colours and its muted unchecked glyph.
 
-The unchecked Console search flag is only partly outside the tone states. It has `actionGhost actionIconButton`, so hover, pressed and disabled use the Accent icon rules above. At rest the Console styles keep its muted glyph.
-
-For `floating` buttons and the chip combinations, the colour role selects these states. A `chipAction` or `actionIconButton` without a colour role uses the neutral rows. Toggle roles also follow `ToggleStyles.axaml` when it is loaded after the button styles.
+For buttons that keep their colours, the colour role selects these states. A `chipAction` or `actionIconButton` without a colour role uses the neutral rows. Toggle roles also follow `ToggleStyles.axaml` when it is loaded after the button styles.
 
 | Role | State | Background | Border | Foreground |
 |---|---|---|---|---|
@@ -289,9 +286,9 @@ The table covers buttons outside `actionGhost.flat` and the toggle roles. An ord
 
 Without `marked`, `actionGhost.flat` is rectangular (corner radius 0) and has no border in any state (`BorderThickness` 0, so an auto-sized flat ghost is 2 DIP narrower than the pill), so a selected control shows only the accent surface and text. Use `Button.actionGhost.flat.active` or `ToggleButton.actionGhost.flat:checked`. The keyboard ring stays. Its corners follow the control radius plus 4, so it is 4 DIP at radius 0. Stack flat items with a gap of at least 4 DIP so the rings do not overlap. The bordered `actionGhost:checked` pill keeps its colors.
 
-Disabled has priority over hover, press, checked and active. Toned buttons draw no fill and no border when disabled, also when they were checked or active. `actionGhost.flat` also stays `Transparent`. The other buttons that keep their colours use `NfcSurfaceSubtleBrush` and `NfcBorderMutedBrush`. All use `NfcTextDisabledBrush` and opacity 1, so nothing is dimmed twice. Toggle roles follow `ToggleStyles.axaml`.
+Disabled has priority over hover, press, checked and active. Unselected toned buttons draw no fill and no border when disabled. `actionGhost.flat` also stays `Transparent`. Checked toggles, `chipAction.active` and the other buttons that keep their colours use `NfcSurfaceSubtleBrush` and `NfcBorderMutedBrush`. All use `NfcTextDisabledBrush` and opacity 1, so nothing is dimmed twice. Toggle roles follow `ToggleStyles.axaml`.
 
-Background, border and foreground transitions last 120 ms. Pressing disables transitions. The 2 px inner pressed edge of `actionPrimary` appears only on checked toggles and on buttons that keep their colours. It is an overlay that does not move content. Toned unselected buttons do not draw it. Focus appears immediately. `.reducedMotion` on the control or any ancestor disables transitions.
+Background, border and foreground transitions last 120 ms. Pressing disables transitions. The 2 px inner pressed edge of `actionPrimary` appears only on selected buttons and on buttons that keep their colours. It is an overlay that does not move content. Toned unselected buttons do not draw it. Focus appears immediately. `.reducedMotion` on the control or any ancestor disables transitions.
 
 ### Default button
 
@@ -376,13 +373,13 @@ The button XML contract baseline includes only the new `marked` rules. Existing 
 
 `Nvt.Focus.RingThickness` is Thickness 2, and all three focus tokens live in `ThemeTokens.axaml`. Every interactive role defaults to `FocusAdorner=null`, disabling the default rectangle. Only `:focus-visible` shows the Border adorner. Keyboard navigation such as Tab shows it, and pointer focus does not. Focus moved by [reveal focus](Focus.md) shows no ring. `Margin=-4` gives a 2 px ring and 2 px exterior gap, with `IsHitTestVisible=False` and `AdornerLayer.IsClipEnabled=False`. Corners follow live control radius changes: pills keep 999 and each rectangular corner adds 4, so a toned icon button has 10. The style resource `Nvt.Focus.RingRadiusConverter` computes the ring corners. Focus changes no background, border or foreground at rest, hover, checked or active.
 
-The ring is red (`Nvt.Focus.DangerRingBrush`) in these cases. Chips with `chipAction` and all other cases use blue.
+The ring is red (`Nvt.Focus.DangerRingBrush`) in these cases. All other cases use blue.
 
-- `actionDanger` with `ButtonTone.Tone` unset.
-- `actionDanger` with `actionIconButton`, `floating`, `actionGhost.flat` or a toggle role, with any tone.
-- `ButtonTone.Tone="Danger"` on a toned text button with `actionPrimary`, `actionNeutral` or `actionDanger`.
+- `actionDanger` with `ButtonTone.Tone` unset. A chip must also draw the Danger tone.
+- `actionDanger` with `actionIconButton`, `floating`, `actionGhost.flat` or a toggle role, with any tone. This does not apply to chips.
+- `ButtonTone.Tone="Danger"` on any button that takes the tone states, with text or with an icon.
 
-So a toned `actionDanger` text button with tone Accent or Neutral has a blue ring. Without `actionDanger`, tone Danger leaves the ring blue on an icon button. It also stays blue on a chip, and on a ghost without `actionPrimary` or `actionNeutral`.
+So a toned `actionDanger` text button or chip with tone Accent or Neutral has a blue ring. Selected chips keep the blue ring.
 
 ## Breaking changes since core-v0.1.0
 
@@ -423,7 +420,7 @@ No existing `ThemeTokens.axaml` key or type is removed or renamed. Token and beh
 | Palette | Light/Dark neutral surfaces, state colors, text, borders, semantic colors and NFC's seven accent values now use the shared palette. Existing names are retained, including caution, critical and success-emphasis aliases |
 | Sizes and spacing | Role buttons are 32 px high with 14,0 padding; icon buttons are 32 × 32 with zero padding. Dialog actions previously used 36/40 px. `NfcFieldSpacing` changes from 3 to 4; `NfcSpace2/4/8/12/16/24` values are retained |
 | Radii | Token values remain `NfcCompactCornerRadius` = 6, `NfcSurfaceCornerRadius` = 8 and `NfcPillCornerRadius` = 999. Shared buttons and panel headers use pill corners; rectangular ring corners follow the control radius plus 4 |
-| Focus | Shared roles replace the suppressed default adorner with a keyboard-only 2 px ring and 2 px gap. Blue is `#1F6FD1` / `#4DA3FF` and danger red is `#C62828` / `#FF6B6B` in Light/Dark; danger chips keep blue. Unclassified buttons keep Fluent's focus visual |
+| Focus | Shared roles replace the suppressed default adorner with a keyboard-only 2 px ring and 2 px gap. Blue is `#1F6FD1` / `#4DA3FF` and danger red is `#C62828` / `#FF6B6B` in Light/Dark; selected danger chips keep blue. Unclassified buttons keep Fluent's focus visual |
 | New token keys | `NfcControlHeight` = 32; `Nvt.Focus.RingBrush`, `Nvt.Focus.DangerRingBrush`, `Nvt.Focus.RingThickness` = Thickness 2; `Nvt.Button.PrimaryLabelBrush` = `#FFFFFF` / `#0B1220` in Light/Dark |
 | New style resource | `Nvt.Focus.RingRadiusConverter` follows each control corner; color, size and radius tokens are referenced through `DynamicResource` |
 
@@ -1958,7 +1955,7 @@ See [Post-adoption tuning](../post-adoption-tuning.md) for the token ownership a
 Hover, pressed and checked fills read these tokens. Two kinds of fill exist.
 
 - A translucent layer is a tint with an alpha. It follows the surface under it. Controls with no fill at rest use it: flat and floating ghost buttons, toggle tabs and soft toggles, list and menu items, and the checked Console search flag. Toned buttons use the opaque [derived tone tokens](#derived-tone-tokens) instead.
-- An opaque composite is the same tint flattened over `NfcSurfaceBrush`. Controls with an opaque rest fill use it: floating neutral, chip and icon buttons, chips combined with `actionNeutral`, toggle icons and segments, and checked buttons when pressed.
+- An opaque composite is the same tint flattened over `NfcSurfaceBrush`. Controls with an opaque rest fill use it: floating neutral, chip and icon buttons, toggle icons and segments, and checked buttons when pressed.
 - A fade needs the same RGB at both ends, or two opaque colours. A transparent rest colour carries the RGB of the fill it fades to, so no frame passes through white. `Nvt.Toggle.SegmentRestBrush` is the segment group surface at alpha 0. A test samples 14 controls at 25%, 50% and 75% of every fade and fails when a frame leaves the range between its two ends.
 
 A control that fades in a translucent fill rests on `Nvt.Interaction.RestBrush`, the tint at alpha 0, so the fade changes only alpha and never passes through white. A toned button rests on its `Nvt.Button.<Tone>.RestBrush` for the same reason.

@@ -37,6 +37,7 @@ public sealed class ButtonThemeTests
     [InlineData("actionIconButton", "actionGhost")]
     [InlineData("", "chipAction")]
     [InlineData("", "chipAction active")]
+    [InlineData("actionIconButton", "chipAction active")]
     [InlineData("", "actionGhost flat")]
     [InlineData("", "actionGhost flat active")]
     public void ActionStatesResolveMappedColors(string primitive, string role)
@@ -192,7 +193,12 @@ public sealed class ButtonThemeTests
     [InlineData("actionIconButton", "actionGhost", "Nvt.Focus.RingBrush", 10)]
     [InlineData("", "chipAction", "Nvt.Focus.RingBrush", 999)]
     [InlineData("", "chipAction active", "Nvt.Focus.RingBrush", 999)]
-    [InlineData("", "chipAction actionDanger", "Nvt.Focus.RingBrush", 999)]
+    [InlineData("", "chipAction actionDanger", "Nvt.Focus.DangerRingBrush", 999)]
+    [InlineData("", "chipAction", "Nvt.Focus.DangerRingBrush", 999, ButtonToneKind.Danger)]
+    [InlineData("", "chipAction actionPrimary", "Nvt.Focus.DangerRingBrush", 999, ButtonToneKind.Danger)]
+    [InlineData("", "chipAction actionDanger", "Nvt.Focus.RingBrush", 999, ButtonToneKind.Neutral)]
+    [InlineData("", "chipAction active", "Nvt.Focus.RingBrush", 999, ButtonToneKind.Danger)]
+    [InlineData("actionIconButton", "actionGhost consoleSearchFlag", "Nvt.Focus.RingBrush", 999)]
     [InlineData("", "actionPrimary", "Nvt.Focus.DangerRingBrush", 999, ButtonToneKind.Danger)]
     [InlineData("", "actionNeutral", "Nvt.Focus.DangerRingBrush", 999, ButtonToneKind.Danger)]
     [InlineData("", "actionDanger", "Nvt.Focus.RingBrush", 999, ButtonToneKind.Accent)]
@@ -201,6 +207,10 @@ public sealed class ButtonThemeTests
     [InlineData("", "actionPrimary floating", "Nvt.Focus.RingBrush", 999, ButtonToneKind.Danger)]
     [InlineData("", "actionDanger floating", "Nvt.Focus.DangerRingBrush", 999, ButtonToneKind.Accent)]
     [InlineData("actionIconButton", "actionDanger", "Nvt.Focus.DangerRingBrush", 10, ButtonToneKind.Neutral)]
+    [InlineData("actionIconButton", "", "Nvt.Focus.DangerRingBrush", 10, ButtonToneKind.Danger)]
+    [InlineData("actionIconButton", "actionGhost", "Nvt.Focus.DangerRingBrush", 10, ButtonToneKind.Danger)]
+    [InlineData("", "actionGhost", "Nvt.Focus.DangerRingBrush", 999, ButtonToneKind.Danger)]
+    [InlineData("actionIconButton", "chipAction actionDanger", "Nvt.Focus.DangerRingBrush", 10)]
     public void KeyboardFocusShowsOnlyTheRoleRing(string primitive, string role, string ringKey, double radius, ButtonToneKind tone = ButtonToneKind.Default)
     {
         foreach (bool dark in new[] { false, true })
@@ -235,7 +245,9 @@ public sealed class ButtonThemeTests
                         Assert.Contains(":focus-visible", button.Classes);
                         Assert.NotNull(button.FocusAdorner);
                         Border ring = Assert.Single(Rings(button));
-                        AssertBrush(button, ringKey, ring.BorderBrush);
+                        string expectedRing = role.StartsWith("chipAction", StringComparison.Ordinal) &&
+                            state.StartsWith("checked", StringComparison.Ordinal) ? "Nvt.Focus.RingBrush" : ringKey;
+                        AssertBrush(button, expectedRing, ring.BorderBrush);
                         Assert.Equal(new Thickness(2), ring.BorderThickness);
                         Assert.Equal(new Thickness(-4), ring.Margin);
                         Assert.Equal(new CornerRadius(radius), ring.CornerRadius);
@@ -651,7 +663,7 @@ public sealed class ButtonThemeTests
         bool flat = role.StartsWith("actionGhost flat", StringComparison.Ordinal);
         bool tonedIcon = icon || role == "actionIconButton";
         bool tonedText = !legacy && role is "actionPrimary" or "actionNeutral" or "actionDanger" or "actionGhost" or "chipAction" or "chipAction active";
-        if ((tonedIcon || tonedText) && (!selected || state.StartsWith("disabled", StringComparison.Ordinal)))
+        if ((tonedIcon || tonedText) && !selected)
         {
             if (state.StartsWith("disabled", StringComparison.Ordinal)) return ("Transparent", "Transparent", "NfcTextDisabledBrush");
             string tone = role == "actionDanger" ? "Danger" : tonedIcon || role == "actionPrimary" ? "Accent" : "Neutral";

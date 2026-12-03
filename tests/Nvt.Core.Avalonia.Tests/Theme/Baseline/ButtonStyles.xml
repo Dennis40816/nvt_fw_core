@@ -375,9 +375,9 @@
   </Style>
 
   <!-- Scope exclusions once; all icon and text roles reuse the same tone states below.
-       Composite chips retain the original color-role cascade. Checked and active chips keep selection. -->
+       Unselected chips use text tones; checked and active chips keep the original selection states. -->
   <Style Selector="Button.actionPrimary, Button.actionNeutral, Button.actionDanger, Button.actionGhost, Button.actionIconButton, Button.chipAction, ToggleButton.actionPrimary, ToggleButton.actionNeutral, ToggleButton.actionDanger, ToggleButton.actionGhost, ToggleButton.actionIconButton, ToggleButton.chipAction">
-    <Style Selector="^.actionIconButton:not(.floating):not(.toggleIcon):not(.actionGhost.flat), ^:not(.floating):not(.actionIconButton):not(.actionGhost.flat):not(.toggleSegment):not(.toggleTab):not(.toggleIcon):not(.chipAction.actionPrimary):not(.chipAction.actionNeutral):not(.chipAction.actionDanger)">
+    <Style Selector="^:not(.floating):not(.actionGhost.flat):not(.toggleSegment):not(.toggleTab):not(.toggleIcon):not(.consoleSearchFlag)">
       <Style Selector="^.actionIconButton">
         <Setter Property="CornerRadius" Value="{DynamicResource NfcCompactCornerRadius}"/>
         <Style Selector="^.small">
@@ -387,13 +387,13 @@
           <Setter Property="MinHeight" Value="{DynamicResource Nvt.Button.SmallIconSize}"/>
         </Style>
       </Style>
-      <Style Selector="^:disabled">
+      <Style Selector="^:disabled:not(:checked):not(.chipAction.active)">
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="BorderBrush" Value="Transparent"/>
         <Setter Property="Foreground" Value="{DynamicResource NfcTextDisabledBrush}"/>
         <Setter Property="Opacity" Value="1"/>
       </Style>
-      <Style Selector="^:not(:disabled):not(:checked):not(.chipAction.active), ^.actionIconButton:not(:disabled):not(:checked)">
+      <Style Selector="^:not(:disabled):not(:checked):not(.chipAction.active)">
         <Style Selector="^[(theme|ButtonTone.Tone)=Accent], ^[(theme|ButtonTone.Tone)=Default].actionIconButton:not(.actionDanger), ^[(theme|ButtonTone.Tone)=Default].actionPrimary:not(.actionIconButton):not(.actionGhost)">
           <Setter Property="Background" Value="{DynamicResource Nvt.Button.Accent.RestBrush}"/>
           <Setter Property="BorderBrush" Value="{DynamicResource Nvt.Button.Accent.RestBrush}"/>
@@ -430,7 +430,7 @@
             <Setter Property="Foreground" Value="{DynamicResource NfcDangerTextStrongBrush}"/>
           </Style>
         </Style>
-        <Style Selector="^[(theme|ButtonTone.Tone)=Neutral], ^[(theme|ButtonTone.Tone)=Default].actionNeutral:not(.actionIconButton), ^[(theme|ButtonTone.Tone)=Default].actionGhost:not(.actionIconButton), ^[(theme|ButtonTone.Tone)=Default].chipAction:not(.actionIconButton)">
+        <Style Selector="^[(theme|ButtonTone.Tone)=Neutral], ^[(theme|ButtonTone.Tone)=Default].actionNeutral:not(.actionIconButton), ^[(theme|ButtonTone.Tone)=Default].actionGhost:not(.actionIconButton), ^[(theme|ButtonTone.Tone)=Default].chipAction:not(.actionIconButton):not(.actionPrimary):not(.actionDanger)">
           <Setter Property="Background" Value="{DynamicResource Nvt.Button.Neutral.RestBrush}"/>
           <Setter Property="BorderBrush" Value="{DynamicResource Nvt.Button.Neutral.RestBrush}"/>
           <Setter Property="Foreground" Value="{DynamicResource NfcTextBrush}"/>
@@ -455,8 +455,11 @@
           <Setter Property="IsVisible" Value="False"/>
         </Style>
       </Style>
-      <Style Selector="^[(theme|ButtonTone.Tone)=Danger]:not(.actionIconButton).actionPrimary:focus-visible, ^[(theme|ButtonTone.Tone)=Danger]:not(.actionIconButton).actionNeutral:focus-visible, ^[(theme|ButtonTone.Tone)=Danger]:not(.actionIconButton).actionDanger:focus-visible">
-        <Setter Property="FocusAdorner" Value="{StaticResource Nvt.Button.DangerFocusAdorner}"/>
+      <!-- Every button that draws the danger tone also draws the danger ring. Selected chips keep the selection ring. -->
+      <Style Selector="^:not(.chipAction.active):not(.chipAction:checked)">
+        <Style Selector="^[(theme|ButtonTone.Tone)=Danger]:focus-visible, ^[(theme|ButtonTone.Tone)=Default].actionDanger.chipAction.actionIconButton:focus-visible, ^[(theme|ButtonTone.Tone)=Default].actionDanger.chipAction:not(.actionGhost):focus-visible">
+          <Setter Property="FocusAdorner" Value="{StaticResource Nvt.Button.DangerFocusAdorner}"/>
+        </Style>
       </Style>
     </Style>
   </Style>

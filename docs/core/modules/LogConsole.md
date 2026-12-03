@@ -478,6 +478,8 @@ a localized filter summary and Reset filters.
 Console action buttons and menu items bind their family, size, and weight directly
 to the Core Body role through local dynamic-resource styles, including Chinese source
 labels. Other controls retain their existing font roles.
+Toolbar and header actions use the Core [button tones](Theme.md#tone-states). The Jump to latest
+button of the list is a floating primary button and keeps its fill.
 
 The header's `Title` defaults to Console. The app binds `CopySelectedCommand`,
 `CopyVisibleCommand`, and `SaveLogCommand`; the menu supplies the independent Include

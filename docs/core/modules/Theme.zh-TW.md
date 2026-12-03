@@ -170,7 +170,7 @@ Choice 標籤保留原有文字色。文字 class 保留中性角色，僅啟用
 
 ### 色調狀態
 
-啟用且未選取的按鈕使用三種色調之一：Accent、Danger 或 Neutral。靜止時看不到底色與邊框。未設定 `ButtonTone.Tone` 時，由 class 決定色調：
+啟用且未選取的按鈕使用三種色調之一：Accent、Danger 或 Neutral。靜止時看不到底色與邊框。已勾選的 toggle 或帶 `chipAction active` 的按鈕算選取。未設定 `ButtonTone.Tone` 時，由 class 決定色調。帶 `actionPrimary`、`actionNeutral` 或 `actionDanger` 的 chip 依該角色：
 
 | Class | 色調 | 靜止文字與圖示 |
 |---|---|---|
@@ -178,7 +178,7 @@ Choice 標籤保留原有文字色。文字 class 保留中性角色，僅啟用
 | `actionNeutral` | Neutral | `NfcTextBrush` |
 | `actionDanger` | Danger | `NfcDangerTextBrush` |
 | 不含 `flat` 與 `chipAction` 的 `actionGhost`，與 `actionPrimary`、`actionNeutral` 或 `actionDanger` 組合時亦同 | Neutral | `NfcTextSecondaryBrush` |
-| 單獨的 `chipAction`，或與 `actionGhost` 組合 | Neutral | `NfcTextBrush` |
+| 不含 `actionPrimary`、`actionNeutral`、`actionDanger` 的 `chipAction` | Neutral | `NfcTextBrush` |
 | 不含 `actionDanger` 的 `actionIconButton`，與 `actionPrimary`、`actionNeutral` 或 `actionGhost` 組合時亦同 | Accent | `NfcAccentBrush` |
 | `actionIconButton actionDanger` | Danger | `NfcDangerTextBrush` |
 
@@ -190,7 +190,7 @@ Choice 標籤保留原有文字色。文字 class 保留中性角色，僅啟用
 | hover | `Nvt.Button.<Tone>.HoverFillBrush` | `Nvt.Button.<Tone>.HoverBorderBrush` | Accent：`NfcAccentStrongBrush`。Danger：`NfcDangerTextStrongBrush`。Neutral：`NfcTextBrush` |
 | flyout 開啟 | 同 hover | 同 hover | 同 hover |
 | pressed | `Nvt.Button.<Tone>.PressedFillBrush` | `Nvt.Button.<Tone>.PressedBorderBrush` | 同 hover |
-| disabled | `Transparent` | `Transparent` | `NfcTextDisabledBrush` |
+| disabled（未選取） | `Transparent` | `Transparent` | `NfcTextDisabledBrush` |
 
 文字按鈕與 chip 保留膠囊圓角。套用色調的 `actionIconButton` 使用 `NfcCompactCornerRadius`（6）。所有狀態的邊界都是 1 DIP，opacity 都是 1。
 
@@ -241,15 +241,12 @@ Choice 標籤保留原有文字色。文字 class 保留中性角色，僅啟用
 
 - `actionGhost.flat`，包含 `rail` 與 `marked`。
 - 角色與 `toggleSegment` 或 `toggleTab`（不含 `actionIconButton`）組合，或與 `toggleIcon` 組合的按鈕。
-- `chipAction` 與 `actionPrimary`、`actionNeutral` 或 `actionDanger` 組合的文字 chip。
 - 帶 `floating` class 的按鈕。
-- 啟用且已勾選的 toggle，以及啟用的 `chipAction.active`。它們保留下文的選取配色。
+- 已勾選的 toggle 與 `chipAction.active`，不論啟用或停用，含 `actionIconButton` 組合。它們保留下文的選取與停用外觀。
 - Console 的層級開關。它們使用 `toggleSoft`。
-- 已勾選的 Console 搜尋旗標（只顯示符合項目）。顏色由 Console 樣式設定。
+- Console 搜尋旗標（只顯示符合項目），不論是否勾選。它保留所屬角色原本的外觀與圓角。勾選時的顏色與未勾選時的淡色圖示由 Console 樣式設定。
 
-未勾選的 Console 搜尋旗標只有部分不受影響。它帶有 `actionGhost actionIconButton`，所以 hover、pressed 與 disabled 使用上述 Accent 圖示按鈕規則。靜止時 Console 樣式保留淡色圖示。
-
-`floating` 按鈕與 chip 組合由色彩角色決定下列狀態。沒有色彩角色的 `chipAction` 或 `actionIconButton` 使用 neutral 列。若在按鈕樣式之後載入 `ToggleStyles.axaml`，toggle 角色另外依該檔呈現。
+保留原配色的按鈕由色彩角色決定下列狀態。沒有色彩角色的 `chipAction` 或 `actionIconButton` 使用 neutral 列。若在按鈕樣式之後載入 `ToggleStyles.axaml`，toggle 角色另外依該檔呈現。
 
 | 角色 | 狀態 | 底色 | 邊界 | 文字 |
 |---|---|---|---|---|
@@ -289,9 +286,9 @@ Choice 標籤保留原有文字色。文字 class 保留中性角色，僅啟用
 
 未加 `marked` 時，`actionGhost.flat` 是矩形（圓角 0），任何狀態都沒有邊框（`BorderThickness` 0，所以自動寬度的 flat 比膠囊窄 2 DIP），選取時只顯示主色底色與文字。使用 `Button.actionGhost.flat.active` 或 `ToggleButton.actionGhost.flat:checked`。鍵盤焦點框保留，圓角為控制項圓角加 4（圓角 0 時為 4 DIP）。並排的 flat 項目請留至少 4 DIP 間距，焦點框才不會重疊。有邊框的 `actionGhost:checked` 膠囊保留原配色。
 
-停用優先於滑入、按下、checked 與 active。套用色調的按鈕停用時沒有底色與邊框，原本 checked 或 active 時亦同。`actionGhost.flat` 同樣維持 `Transparent`。其他保留原配色的按鈕使用 `NfcSurfaceSubtleBrush` 與 `NfcBorderMutedBrush`。全部使用 `NfcTextDisabledBrush` 與 opacity 1，所以沒有雙重淡化。toggle 角色依 `ToggleStyles.axaml` 呈現。
+停用優先於滑入、按下、checked 與 active。未選取的色調按鈕停用時沒有底色與邊框。`actionGhost.flat` 同樣維持 `Transparent`。已勾選的 toggle、`chipAction.active` 與其他保留原配色的按鈕使用 `NfcSurfaceSubtleBrush` 與 `NfcBorderMutedBrush`。全部使用 `NfcTextDisabledBrush` 與 opacity 1，所以沒有雙重淡化。toggle 角色依 `ToggleStyles.axaml` 呈現。
 
-背景、邊界、文字轉場為 120 ms。按下時關閉轉場。`actionPrimary` 按下的內側 2 px 邊線只出現在已勾選的 toggle 與保留原配色的按鈕。它由不占版面的覆蓋層繪製。套用色調且未選取的按鈕不畫這條線。焦點立即顯示。控制項或任何祖先加 `.reducedMotion` 會關閉轉場。
+背景、邊界、文字轉場為 120 ms。按下時關閉轉場。`actionPrimary` 按下的內側 2 px 邊線只出現在選取的按鈕與保留原配色的按鈕。它由不占版面的覆蓋層繪製。套用色調且未選取的按鈕不畫這條線。焦點立即顯示。控制項或任何祖先加 `.reducedMotion` 會關閉轉場。
 
 ### 預設按鈕
 
@@ -376,13 +373,13 @@ rail 容器、收合與導覽由應用程式負責，四周須留出外側焦點
 
 `Nvt.Focus.RingThickness` 為 Thickness 2，三個焦點 token 全在 `ThemeTokens.axaml`。每個互動角色預設 `FocusAdorner=null`，取消預設矩形。只有 `:focus-visible` 顯示 Border adorner。Tab 等鍵盤導覽會顯示，指標焦點不顯示。[揭露焦點](Focus.zh-TW.md)移轉的焦點不顯示焦點框。`Margin=-4` 形成 2 px 線與 2 px 外側間隙，並設定 `IsHitTestVisible=False`、`AdornerLayer.IsClipEnabled=False`。圓角隨控制項動態變化：膠囊保留 999，矩形每個角加 4，所以色調圖示按鈕是 10。樣式資源 `Nvt.Focus.RingRadiusConverter` 計算焦點框圓角。焦點在靜止、滑入、checked、active 均不改底色、邊界或文字。
 
-下列情況使用紅色焦點框（`Nvt.Focus.DangerRingBrush`）。帶 `chipAction` 的 chip 與其他情況使用藍框。
+下列情況使用紅色焦點框（`Nvt.Focus.DangerRingBrush`）。其他情況使用藍框。
 
-- 未設定 `ButtonTone.Tone` 的 `actionDanger`。
-- `actionDanger` 搭配 `actionIconButton`、`floating`、`actionGhost.flat` 或 toggle 角色，不論色調。
-- 套用色調、帶 `actionPrimary`、`actionNeutral` 或 `actionDanger` 的文字按鈕設定 `ButtonTone.Tone="Danger"`。
+- 未設定 `ButtonTone.Tone` 的 `actionDanger`。chip 還必須實際使用 Danger 色調。
+- `actionDanger` 搭配 `actionIconButton`、`floating`、`actionGhost.flat` 或 toggle 角色，不論色調。chip 不適用本項。
+- 任何套用色調狀態的按鈕設定 `ButtonTone.Tone="Danger"`，文字與圖示按鈕都算。
 
-因此套用色調的 `actionDanger` 文字按鈕設為 Accent 或 Neutral 時是藍框。不含 `actionDanger` 的圖示按鈕設定 Danger 色調時仍是藍框。chip，以及不含 `actionPrimary`、`actionNeutral` 的 ghost 也仍是藍框。
+因此套用色調的 `actionDanger` 文字按鈕或 chip 設為 Accent 或 Neutral 時是藍框。已選取的 chip 保留藍框。
 
 ## 相較 core-v0.1.0 的重大變更
 
@@ -423,7 +420,7 @@ Core 0.2.0 引入共用色票與按鈕角色；本節為其版本發布說明。
 | 色票 | Light／Dark 的中性表面、狀態色、文字、邊界、語意色與 NFC 七個主色值改採共用色票。保留既有名稱，包括 caution、critical 與 success-emphasis 別名 |
 | 尺寸與間距 | 角色按鈕高 32 px，內距 14,0；圖示按鈕 32 × 32，內距為零。對話框動作原為 36/40 px。`NfcFieldSpacing` 由 3 改為 4；`NfcSpace2/4/8/12/16/24` 數值保留 |
 | 圓角 | Token 數值維持 `NfcCompactCornerRadius` = 6、`NfcSurfaceCornerRadius` = 8、`NfcPillCornerRadius` = 999。共用按鈕及面板標頭採膠囊圓角；矩形焦點框各角為控制項圓角加 4 |
-| 焦點 | 共用角色以僅鍵盤顯示的 2 px 線與 2 px 間隙取代停用的預設 adorner。Light／Dark 藍色為 `#1F6FD1` / `#4DA3FF`，危險紅色為 `#C62828` / `#FF6B6B`；危險 chip 保留藍框。未指定角色的按鈕保留 Fluent 焦點視覺 |
+| 焦點 | 共用角色以僅鍵盤顯示的 2 px 線與 2 px 間隙取代停用的預設 adorner。Light／Dark 藍色為 `#1F6FD1` / `#4DA3FF`，危險紅色為 `#C62828` / `#FF6B6B`；已選取的危險 chip 保留藍框。未指定角色的按鈕保留 Fluent 焦點視覺 |
 | 新 token 鍵 | `NfcControlHeight` = 32；`Nvt.Focus.RingBrush`、`Nvt.Focus.DangerRingBrush`、`Nvt.Focus.RingThickness` = Thickness 2；Light／Dark 的 `Nvt.Button.PrimaryLabelBrush` = `#FFFFFF` / `#0B1220` |
 | 新樣式資源 | `Nvt.Focus.RingRadiusConverter` 跟隨控制項各角；色彩、尺寸與圓角 token 均透過 `DynamicResource` 參照 |
 
@@ -1957,7 +1954,7 @@ token 歸屬與驗證流程請參閱 [導入後微調指南](../post-adoption-tu
 滑入、按下與勾選的底色讀取下列 token。底色分兩種。
 
 - 半透明層是帶 alpha 的色調，會隨底下的表面改變。靜止時沒有底色的控制項使用它：flat 與 floating 的 ghost 按鈕、toggle tab 與 soft toggle、清單與選單項目，以及已勾選的 Console 搜尋旗標。套用色調的按鈕改用不透明的[衍生色調 token](#衍生色調-token)。
-- 不透明合成色是同一色調疊在 `NfcSurfaceBrush` 上的結果。靜止時有不透明底色的控制項使用它：floating 的 neutral、chip、icon 按鈕，與 `actionNeutral` 組合的 chip，toggle 的 icon 與 segment，以及按下中的勾選按鈕。
+- 不透明合成色是同一色調疊在 `NfcSurfaceBrush` 上的結果。靜止時有不透明底色的控制項使用它：floating 的 neutral、chip、icon 按鈕，toggle 的 icon 與 segment，以及按下中的勾選按鈕。
 - 淡入淡出的兩端必須 RGB 相同，或兩端都是不透明色。透明的靜止色帶著它要淡入的底色的 RGB，所以不會經過白色。`Nvt.Toggle.SegmentRestBrush` 就是 alpha 為 0 的 segment 群組表面色。測試會在每段淡入的 25%、50%、75% 取樣 14 種控制項，任何一格超出兩端範圍就失敗。
 
 會淡入半透明底色的控制項，靜止時使用 `Nvt.Interaction.RestBrush`（alpha 為 0 的同一色調），所以淡入只改變 alpha，不會經過白色。套用色調的按鈕靜止時使用自己的 `Nvt.Button.<Tone>.RestBrush`，理由相同。
