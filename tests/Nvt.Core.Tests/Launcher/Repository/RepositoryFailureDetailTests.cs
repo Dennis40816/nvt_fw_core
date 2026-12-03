@@ -4,7 +4,6 @@ using Nvt.Core.Launcher.Contracts;
 using Nvt.Core.Launcher.Repository;
 using Nvt.Core.Launcher.Setup;
 using Nvt.Core.TestSupport;
-using Nvt.Core.Tests.Launcher.Verification;
 using Xunit;
 
 namespace Nvt.Core.Tests.Launcher.Repository;
