@@ -562,4 +562,9 @@
     <Setter Property="MaxLines" Value="1"/>
   </Style>
 
+  <!-- The default button, which Enter runs, has a stronger label. Strong roles change only the weight. -->
+  <Style Selector="Button.actionPrimary[IsDefault=True], Button.actionNeutral[IsDefault=True], Button.actionDanger[IsDefault=True], Button.actionGhost[IsDefault=True], Button.chipAction[IsDefault=True]">
+    <Setter Property="FontWeight" Value="SemiBold"/>
+  </Style>
+
 </Styles>

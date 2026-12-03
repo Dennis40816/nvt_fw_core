@@ -7,6 +7,16 @@ using Path = Avalonia.Controls.Shapes.Path;
 
 namespace Nvt.Core.Avalonia.Dialogs;
 
+/// <summary>Names a button of a <see cref="ConfirmDialog"/>.</summary>
+public enum ConfirmDialogButton
+{
+    /// <summary>The affirmative button.</summary>
+    Confirm,
+
+    /// <summary>The cancel button.</summary>
+    Cancel,
+}
+
 /// <summary>A modal confirmation prompt that returns true for Confirm and false for Cancel.</summary>
 public sealed partial class ConfirmDialog : Window
 {
@@ -65,6 +75,25 @@ public sealed partial class ConfirmDialog : Window
                 _cancelButton.Classes.Add("actionDanger");
                 if (_cancelIcon is not null) _cancelIcon.IsVisible = true;
             }
+        }
+    }
+
+    /// <summary>
+    /// Gets or sets the default button, which Enter runs unless another button has keyboard focus.
+    /// The default button is the rightmost one. The initial value is <see cref="ConfirmDialogButton.Confirm"/>.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The value is not a <see cref="ConfirmDialogButton"/> member.</exception>
+    public ConfirmDialogButton DefaultButton
+    {
+        get => _cancelButton!.IsDefault ? ConfirmDialogButton.Cancel : ConfirmDialogButton.Confirm;
+        set
+        {
+            if (!Enum.IsDefined(value)) throw new ArgumentOutOfRangeException(nameof(value));
+            _confirmButton!.IsDefault = value == ConfirmDialogButton.Confirm;
+            _cancelButton!.IsDefault = value == ConfirmDialogButton.Cancel;
+            Button chosen = value == ConfirmDialogButton.Cancel ? _cancelButton : _confirmButton;
+            Controls buttons = ((Panel)chosen.Parent!).Children;
+            buttons.Move(buttons.IndexOf(chosen), buttons.Count - 1);
         }
     }
 
