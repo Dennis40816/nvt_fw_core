@@ -62,8 +62,8 @@ public sealed partial class LauncherGuardDuplicationTests
         Assert.NotEmpty(counts);
 
         var total = counts.Sum(file => file.Throws);
-        Assert.True(total <= 11,
-            $"Launcher inline ArgumentException throws: {total} (maximum 11). Files: " +
+        Assert.True(total <= 6,
+            $"Launcher inline ArgumentException throws: {total} (maximum 6). Files: " +
             string.Join(", ", counts.Where(file => file.Throws > 0).Select(file => $"{file.Path}: {file.Throws}")));
         Assert.All(counts, file =>
         {

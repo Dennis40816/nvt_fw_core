@@ -146,35 +146,27 @@ public sealed class VersionManagerState
             : sourceRegistryState is null
                 ? updateSource
                 : NormalizeRegistrySource(updateSource, requireAlreadyNormalized: true);
-        if (sourceRegistryState is not null && normalizedUpdateSource is null)
-        {
-            throw new ArgumentException(
-                "Registry state requires one normalized effective update source.",
-                nameof(updateSource));
-        }
+        ContractValidation.Reject(sourceRegistryState is not null && normalizedUpdateSource is null,
+            "Registry state requires one normalized effective update source.", nameof(updateSource));
         ManagedVersionAdmission[] installed = [.. admissions];
-        if (installed.GroupBy(admission => admission.Version).Any(group => group.Count() != 1) ||
+        ContractValidation.Reject(installed.GroupBy(admission => admission.Version).Any(group => group.Count() != 1) ||
             installed.Any(admission =>
                 string.IsNullOrWhiteSpace(admission.AdmissionIdentity) ||
-                !IsLowerSha256(admission.ReleaseManifestSha256)))
-        {
-            throw new ArgumentException("Installed admissions are inconsistent.", nameof(admissions));
-        }
+                !ContractValidation.IsLowerSha256(admission.ReleaseManifestSha256)),
+            "Installed admissions are inconsistent.", nameof(admissions));
 
         HashSet<ManagedAppVersion> versions = [.. installed.Select(admission => admission.Version)];
-        if ((activeVersion is not null && !versions.Contains(activeVersion.Value)) ||
+        ContractValidation.Reject((activeVersion is not null && !versions.Contains(activeVersion.Value)) ||
             (lastKnownGoodVersion is not null && !versions.Contains(lastKnownGoodVersion.Value)) ||
             (failedActivationVersion is not null && !versions.Contains(failedActivationVersion.Value)) ||
-            (pendingActivation is not null && !versions.Contains(pendingActivation.CandidateVersion)))
-        {
-            throw new ArgumentException("State references a version without an installed admission.");
-        }
+            (pendingActivation is not null && !versions.Contains(pendingActivation.CandidateVersion)),
+            "State references a version without an installed admission.");
 
         if (pendingActivation is not null)
         {
             ManagedVersionAdmission candidate = installed.Single(
                 admission => admission.Version == pendingActivation.CandidateVersion);
-            if (!Enum.IsDefined(pendingActivation.Phase) ||
+            ContractValidation.Reject(!Enum.IsDefined(pendingActivation.Phase) ||
                 (pendingActivation.PreviousActiveVersion is { } previousActive &&
                  !versions.Contains(previousActive)) ||
                 (pendingActivation.PreviousLastKnownGoodVersion is { } previousLastKnownGood &&
@@ -186,24 +178,20 @@ public sealed class VersionManagerState
                 !string.Equals(
                     candidate.AdmissionIdentity,
                     pendingActivation.CandidateAdmissionIdentity,
-                    StringComparison.Ordinal))
-            {
-                throw new ArgumentException("Pending activation identity differs from installed admission.");
-            }
+                    StringComparison.Ordinal),
+                "Pending activation identity differs from installed admission.");
         }
         if (pendingMutation is { } mutation)
         {
-            if (!Enum.IsDefined(mutation.Kind) ||
+            ContractValidation.Reject(!Enum.IsDefined(mutation.Kind) ||
                 pendingActivation is not null ||
                 string.IsNullOrWhiteSpace(mutation.Admission.AdmissionIdentity) ||
-                !IsLowerSha256(mutation.Admission.ReleaseManifestSha256) ||
+                !ContractValidation.IsLowerSha256(mutation.Admission.ReleaseManifestSha256) ||
                 (mutation.Kind == ManagedVersionMutationKind.Delete &&
                  !installed.Contains(mutation.Admission)) ||
                 (mutation.Kind == ManagedVersionMutationKind.Install &&
-                 versions.Contains(mutation.Admission.Version)))
-            {
-                throw new ArgumentException("Pending managed-version mutation is inconsistent.", nameof(pendingMutation));
-            }
+                 versions.Contains(mutation.Admission.Version)),
+                "Pending managed-version mutation is inconsistent.", nameof(pendingMutation));
         }
 
         Array.Sort(installed, static (left, right) => right.Version.CompareTo(left.Version));
@@ -279,12 +267,6 @@ public sealed class VersionManagerState
                RetentionReviewDue == other.RetentionReviewDue &&
                PendingMutation == other.PendingMutation &&
                SourceRegistryState == other.SourceRegistryState;
-    }
-
-    private static bool IsLowerSha256(string? value)
-    {
-        return value is { Length: 64 } &&
-               value.All(static character => character is (>= '0' and <= '9') or (>= 'a' and <= 'f'));
     }
 
     internal static string NormalizeRegistrySource(

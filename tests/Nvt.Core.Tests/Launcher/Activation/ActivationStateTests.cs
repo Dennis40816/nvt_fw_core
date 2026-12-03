@@ -107,18 +107,18 @@ public sealed class ActivationStateTests
 
     /// <summary>Malformed admissions, references and transaction kinds fail in source check order.</summary>
     [Theory]
-    [InlineData(0)]
-    [InlineData(1)]
-    [InlineData(2)]
-    [InlineData(3)]
-    [InlineData(4)]
-    [InlineData(5)]
-    [InlineData(6)]
-    [InlineData(7)]
-    [InlineData(8)]
-    public void StateRejectsInconsistentAdmissionsAndTransactions(int fault)
+    [InlineData(0, "Installed admissions are inconsistent. (Parameter 'admissions')", "admissions")]
+    [InlineData(1, "Installed admissions are inconsistent. (Parameter 'admissions')", "admissions")]
+    [InlineData(2, "State references a version without an installed admission.", null)]
+    [InlineData(3, "Pending activation identity differs from installed admission.", null)]
+    [InlineData(4, "Pending activation identity differs from installed admission.", null)]
+    [InlineData(5, "Pending managed-version mutation is inconsistent. (Parameter 'pendingMutation')", "pendingMutation")]
+    [InlineData(6, "Pending managed-version mutation is inconsistent. (Parameter 'pendingMutation')", "pendingMutation")]
+    [InlineData(7, "Pending managed-version mutation is inconsistent. (Parameter 'pendingMutation')", "pendingMutation")]
+    [InlineData(8, "Pending activation identity differs from installed admission.", null)]
+    public void StateRejectsInconsistentAdmissionsAndTransactions(int fault, string message, string? parameterName)
     {
-        Assert.Throws<ArgumentException>(() =>
+        ArgumentException error = Assert.Throws<ArgumentException>(() =>
         {
             _ = fault switch
             {
@@ -134,6 +134,8 @@ public sealed class ActivationStateTests
                 _ => State(new(Candidate, Admission(Candidate).AdmissionIdentity, ManagedAppVersion.Parse("9.0.0"), Older)),
             };
         });
+        Assert.Equal(message, error.Message);
+        Assert.Equal(parameterName, error.ParamName);
     }
 
     /// <summary>Only ordinary active guards bind prior application values to the current committed pair.</summary>
@@ -309,7 +311,10 @@ public sealed class ActivationStateTests
     {
         var registry = new VersionSourceRegistryState(1, Digest, false);
         Assert.Equal(Source, State().WithUpdateSource(Source, registry).UpdateSource);
-        Assert.Throws<ArgumentException>(() => State().WithUpdateSource(null, registry));
+        ArgumentException missingSource = Assert.Throws<ArgumentException>(() => State().WithUpdateSource(null, registry));
+        Assert.Equal("Registry state requires one normalized effective update source. (Parameter 'updateSource')",
+            missingSource.Message);
+        Assert.Equal("updateSource", missingSource.ParamName);
         Assert.Throws<ArgumentException>(() => State().WithUpdateSource("relative", registry));
         Assert.Throws<ArgumentException>(() => State().WithUpdateSource(
             Path.Combine(Source, "child", ".."), registry));
