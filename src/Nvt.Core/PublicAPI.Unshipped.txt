@@ -627,6 +627,8 @@ Nvt.Core.Launcher.Integration.VersionDeleteOperationResult.RepositoryIssue.init 
 Nvt.Core.Launcher.Integration.VersionDeleteOperationResult.Snapshot.get -> Nvt.Core.Launcher.Integration.VersionManagementSnapshot!
 Nvt.Core.Launcher.Integration.VersionDeleteOperationResult.Snapshot.init -> void
 Nvt.Core.Launcher.Integration.VersionDeleteOperationResult.VersionDeleteOperationResult(Nvt.Core.Launcher.Activation.ManagedVersionDeleteDecision! Decision, Nvt.Core.Launcher.Coordination.VersionDeleteOperationIssue OperationIssue, Nvt.Core.Launcher.Activation.ManagedVersionDeleteIssue? RepositoryIssue, Nvt.Core.Launcher.Integration.VersionManagementSnapshot! Snapshot) -> void
+Nvt.Core.Launcher.Contracts.ManagedVersionInstallResult.FailureDetail.get -> string?
+Nvt.Core.Launcher.Contracts.ManagedVersionInstallResult.FailureDetail.init -> void
 Nvt.Core.Launcher.Integration.VersionInstallOperationResult
 Nvt.Core.Launcher.Integration.VersionInstallOperationResult.Install.get -> Nvt.Core.Launcher.Contracts.ManagedVersionInstallResult!
 Nvt.Core.Launcher.Integration.VersionInstallOperationResult.Install.init -> void

@@ -104,7 +104,7 @@ public sealed partial class ManagedMutationCoordinator
                             new(null, ManagedVersionInstallIssue.InvalidPayload, WasAlreadyInstalled: false),
                             _current)
                     : new(
-                        new(null, ManagedVersionInstallIssue.IdentityConflict, WasAlreadyInstalled: false),
+                        new(null, ManagedVersionInstallIssue.IdentityConflict, WasAlreadyInstalled: false) { FailureDetail = "state-admission-comparison" },
                         _current);
             }
             VersionManagerState prepared = state.WithPendingMutation(
@@ -139,7 +139,7 @@ public sealed partial class ManagedMutationCoordinator
                         ? ManagedVersionInstallIssue.InvalidPayload
                         : result.Issue;
                 return new(
-                    new(null, issue, WasAlreadyInstalled: false),
+                    new(null, issue, WasAlreadyInstalled: false) { FailureDetail = result.FailureDetail },
                     _current);
             }
 
