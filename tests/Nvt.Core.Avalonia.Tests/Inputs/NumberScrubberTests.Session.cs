@@ -203,6 +203,54 @@ public sealed partial class NumberScrubberTests
         finally { window.Close(); }
     }
 
+    /// <summary>A rounded-zero wheel keeps pending text; a rounded-zero drag refreshes from its origin.</summary>
+    [AvaloniaFact]
+    public void ZeroDeltaWheelAndDragKeepTheirTextPublicationDifference()
+    {
+        var control = new NumberScrubber { Value = 4m, SmallChange = 0.5m };
+        using var host = new ScrubberHost(control);
+        using var pointer = new Pointer(1, PointerType.Mouse, true);
+        TextBox input = Input(control);
+        Assert.True(input.Focus());
+        Type(input, "4.0000");
+
+        Assert.True(Wheel(control, 0.49d, KeyModifiers.Alt).Handled);
+        Drain();
+        Assert.Equal(4m, control.Value);
+        Assert.Equal("4.0000", input.Text);
+
+        PressArea(control, pointer);
+        Assert.True(MoveArea(control, pointer, 2.94d).Handled);
+        Drain();
+        Assert.Equal(4m, control.Value);
+        Assert.Equal("4", input.Text);
+        ReleaseArea(control, pointer);
+    }
+
+    /// <summary>Disabled step arithmetic handles wheel and drag input without refreshing pending text.</summary>
+    [AvaloniaTheory]
+    [InlineData("0")]
+    [InlineData("-1")]
+    public void NonpositiveStepsKeepPendingTextDuringWheelAndDrag(string step)
+    {
+        var control = new NumberScrubber { Value = 4m, SmallChange = Parse(step) };
+        using var host = new ScrubberHost(control);
+        using var pointer = new Pointer(1, PointerType.Mouse, true);
+        TextBox input = Input(control);
+        Assert.True(input.Focus());
+        Type(input, "4.0000");
+
+        Assert.True(Wheel(control, 1d, KeyModifiers.Alt).Handled);
+        Drain();
+        Assert.Equal("4.0000", input.Text);
+        PressArea(control, pointer);
+        Assert.True(MoveArea(control, pointer, 12d).Handled);
+        Drain();
+        Assert.Equal(4m, control.Value);
+        Assert.Equal("4.0000", input.Text);
+        ReleaseArea(control, pointer);
+    }
+
     /// <summary>A focus-loss commit publishes the value before formatting the pending edit.</summary>
     [AvaloniaFact]
     public void FocusLossCommitPreservesTextDuringValueNotification()

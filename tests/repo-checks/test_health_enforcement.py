@@ -326,6 +326,7 @@ if ($a -ceq $b) { Write-Output 'outside text must differ'; exit 9 }
         subprocess.run(['git','init','-q',str(self.root)],check=True)
         shutil.copytree(ROOT/'tools/repo-checks/csharp',self.root/'tools/repo-checks/csharp')
         shutil.copyfile(CHECKER, self.root / 'tools/repo-checks/repo-health.ps1')
+        shutil.copyfile(CHECKER.with_name('dup_ratchet.py'), self.root / 'tools/repo-checks/dup_ratchet.py')
         env=os.environ|{'GIT_AUTHOR_NAME':'fixture','GIT_AUTHOR_EMAIL':'fixture@example.test','GIT_COMMITTER_NAME':'fixture','GIT_COMMITTER_EMAIL':'fixture@example.test'}
         subprocess.run(['git','-C',str(self.root),'add','.'],check=True,env=env)
         subprocess.run(['git','-C',str(self.root),'commit','-qm','fixture'],check=True,env=env)
@@ -681,6 +682,9 @@ class Fixture {
         if not checker.exists():
             checker = CHECKER
         files['repo-health.ps1'] = hashlib.sha256(checker.read_bytes()).hexdigest()
+        helper = checker.with_name('dup_ratchet.py')
+        if helper.exists():
+            files['dup_ratchet.py'] = hashlib.sha256(helper.read_bytes()).hexdigest()
         self.write('eng/core-health.lock.json', json.dumps({'schemaVersion': 1, 'coreCommit': core_commit, 'files': files}))
 
     def copy_checker(self, suffix=b'# fixture change\n'):
@@ -688,6 +692,7 @@ class Fixture {
         checker.parent.mkdir(parents=True, exist_ok=True)
         checker.write_bytes(CHECKER.read_bytes() + suffix)
         shutil.copyfile(self.root / 'eng/core-health/schema.json', checker.with_name('schema.json'))
+        shutil.copyfile(CHECKER.with_name('dup_ratchet.py'), checker.with_name('dup_ratchet.py'))
         return checker
 
     def remove_checker_hash(self):
@@ -802,6 +807,7 @@ class Fixture {
         self.app_repo()
         shutil.copytree(ROOT / 'tools/repo-checks/csharp', self.root / 'tools/repo-checks/csharp')
         shutil.copyfile(CHECKER, self.root / 'tools/repo-checks/repo-health.ps1')
+        shutil.copyfile(CHECKER.with_name('dup_ratchet.py'), self.root / 'tools/repo-checks/dup_ratchet.py')
         self.git('add', '.')
         self.git('commit', '-qm', 'core copy')
         commit = self.git('rev-parse', 'HEAD')
@@ -820,6 +826,7 @@ class Fixture {
         self.git('init', '-q', '-b', 'main')
         shutil.copytree(ROOT / 'tools/repo-checks/csharp', self.root / 'tools/repo-checks/csharp')
         shutil.copyfile(CHECKER, self.root / 'tools/repo-checks/repo-health.ps1')
+        shutil.copyfile(CHECKER.with_name('dup_ratchet.py'), self.root / 'tools/repo-checks/dup_ratchet.py')
         self.write('.editorconfig', (ROOT / '.editorconfig').read_text())
         self.git('add', '.')
         self.git('commit', '-qm', 'bundle files')
@@ -884,6 +891,7 @@ class Fixture {
         running.parent.mkdir(parents=True)
         running.write_bytes(CHECKER.read_bytes() + b'# another script\n')
         shutil.copyfile(self.root / 'tools/repo-checks/csharp/schema.json', running.with_name('schema.json'))
+        shutil.copyfile(CHECKER.with_name('dup_ratchet.py'), running.with_name('dup_ratchet.py'))
         r = self.run_ps("$Mode = 'Verify'; $BaseRef = 'main'; Test-BundleDrift", checker=running)
         self.assertNotEqual(0, r.returncode)
         self.assertIn('the running repo-health.ps1 differs from tools/repo-checks/repo-health.ps1 of this tree', r.stderr)
@@ -1018,17 +1026,19 @@ class Fixture {
         self.assertNotEqual(0, r.returncode)
         self.assertIn('not a commit of this history', r.stderr)
 
-    def test_lock_schema_accepts_six_and_seven_keys_and_rejects_an_unknown_key(self):
+    def test_lock_schema_accepts_optional_verified_keys_and_rejects_an_unknown_key(self):
         self.core_repo()
         body = ("$files = @{}; foreach ($f in Get-ChildItem -LiteralPath eng/core-health -File) { $files[$f.Name] = 'a' * 64 }\n"
                 "function Probe($extra) { $all = $files.Clone(); foreach ($k in $extra.Keys) { $all[$k] = $extra[$k] }\n"
                 "  $text = ConvertTo-Json @{ schemaVersion = 1; coreCommit = 'a' * 40; files = $all } -Depth 5\n"
                 "  try { [void](Read-HealthDocument $text 'core-health.lock'); 'accepted' } catch { 'rejected' } }\n"
-                "'six=' + (Probe @{}); 'seven=' + (Probe @{ 'repo-health.ps1' = 'b' * 64 }); 'unknown=' + (Probe @{ 'other.ps1' = 'c' * 64 })")
+                "'six=' + (Probe @{}); 'seven=' + (Probe @{ 'repo-health.ps1' = 'b' * 64 }); 'helper=' + (Probe @{ 'dup_ratchet.py' = 'b' * 64 }); 'eight=' + (Probe @{ 'repo-health.ps1' = 'b' * 64; 'dup_ratchet.py' = 'c' * 64 }); 'unknown=' + (Probe @{ 'other.ps1' = 'c' * 64 })")
         r = self.run_ps(body)
         self.assertEqual(0, r.returncode, r.stdout + r.stderr)
         self.assertIn('six=accepted', r.stdout)
         self.assertIn('seven=accepted', r.stdout)
+        self.assertIn('helper=accepted', r.stdout)
+        self.assertIn('eight=accepted', r.stdout)
         self.assertIn('unknown=rejected', r.stdout)
 
     def test_core_rejects_a_pin_in_upper_case(self):
@@ -1061,6 +1071,7 @@ class Fixture {
         run('init', '-q', '-b', 'main')
         shutil.copytree(ROOT / 'tools/repo-checks/csharp', core / 'tools/repo-checks/csharp')
         shutil.copyfile(CHECKER, core / 'tools/repo-checks/repo-health.ps1')
+        shutil.copyfile(CHECKER.with_name('dup_ratchet.py'), core / 'tools/repo-checks/dup_ratchet.py')
         run('add', '.')
         run('commit', '-qm', 'first')
         first = run('rev-parse', 'HEAD')

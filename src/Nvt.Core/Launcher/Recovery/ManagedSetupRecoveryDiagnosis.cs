@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
+using Nvt.Core.Launcher.Contracts;
 using Nvt.Core.Launcher.Activation;
 using Nvt.Core.Launcher.Coordination;
 using Nvt.Core.Launcher.Setup;
@@ -136,10 +137,8 @@ public sealed record ManagedSetupRecoveryFact
         ManagedSetupRecoveryFactKind kind,
         ManagedSetupRecoveryTransaction? transaction)
     {
-        if (kind == ManagedSetupRecoveryFactKind.Exact != (transaction is not null))
-        {
-            throw new ArgumentException("Only an exact recovery fact carries a transaction.");
-        }
+        ContractValidation.Reject(kind == ManagedSetupRecoveryFactKind.Exact != (transaction is not null),
+            "Only an exact recovery fact carries a transaction.");
         Kind = kind;
         Transaction = transaction;
     }
@@ -203,11 +202,8 @@ public sealed class ManagedSetupRecoveryDiagnosis
         ManagedSetupRecoveryPlan? plan)
     {
         bool actionable = outcome == ManagedSetupRecoveryOutcome.ActionAvailable;
-        if (actionable != (transaction is not null && plan is not null))
-        {
-            throw new ArgumentException(
-                "Only an actionable recovery diagnosis carries a transaction and immutable plan.");
-        }
+        ContractValidation.Reject(actionable != (transaction is not null && plan is not null),
+            "Only an actionable recovery diagnosis carries a transaction and immutable plan.");
         Outcome = outcome;
         Transaction = transaction;
         Plan = plan;
@@ -243,13 +239,9 @@ public sealed class ManagedInstallationRecoveryExperience
     {
         _stateReader = stateReader ?? throw new ArgumentNullException(nameof(stateReader));
         string statePathIdentity = stateReader.StatePathIdentity;
-        if (string.IsNullOrWhiteSpace(statePathIdentity) ||
-            !Path.IsPathFullyQualified(statePathIdentity))
-        {
-            throw new ArgumentException(
-                "Recovery state reader identity must be an absolute path.",
-                nameof(stateReader));
-        }
+        ContractValidation.Reject(string.IsNullOrWhiteSpace(statePathIdentity) ||
+            !Path.IsPathFullyQualified(statePathIdentity),
+            "Recovery state reader identity must be an absolute path.", nameof(stateReader));
         _statePathIdentity = Path.GetFullPath(statePathIdentity);
         _rootProbe = rootProbe ?? throw new ArgumentNullException(nameof(rootProbe));
         _markerProbe = markerProbe ?? throw new ArgumentNullException(nameof(markerProbe));
