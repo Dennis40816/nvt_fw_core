@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Nvt.Core.Avalonia.Focus;
@@ -8,7 +9,7 @@ using Xunit;
 
 namespace Nvt.Core.Avalonia.Tests.Focus;
 
-/// <summary>Headless characterization of the frozen reveal-focus behavior.</summary>
+/// <summary>Headless characterization of reveal focus and keyboard navigation.</summary>
 public sealed class FocusOnRevealBehaviorTests
 {
     /// <summary>The attached property is opt-in and rejects null elements.</summary>
@@ -61,12 +62,13 @@ public sealed class FocusOnRevealBehaviorTests
         finally { window.Close(); }
     }
 
-    /// <summary>Ports NFC's loading-surface attachment contract as a runtime focus assertion.</summary>
+    /// <summary>Reveal moves focus without a ring; subsequent Tab navigation shows the ring.</summary>
     [AvaloniaFact]
-    public void AttachmentQueuesKeyboardFocusWithTabNavigation()
+    public void AttachmentQueuesFocusWithoutRingUntilTabNavigation()
     {
         var dispatcher = UiThread.RegisterCurrentDispatcher();
-        var target = new Grid { Focusable = true };
+        var target = new Grid { Focusable = true, Height = 20 };
+        var next = new Grid { Focusable = true, Height = 20 };
         NavigationMethod? navigation = null;
         target.GotFocus += (_, e) => navigation = e.NavigationMethod;
         FocusOnRevealBehavior.SetIsEnabled(target, true);
@@ -74,13 +76,20 @@ public sealed class FocusOnRevealBehaviorTests
         try
         {
             window.Show();
-            window.Content = target;
+            window.Content = new StackPanel { Children = { target, next } };
             Assert.False(target.IsFocused);
             dispatcher.RunJobs();
 
             Assert.Same(target, window.FocusManager?.GetFocusedElement());
-            Assert.Equal(NavigationMethod.Tab, navigation);
-            Assert.Contains(":focus-visible", target.Classes);
+            Assert.True(target.IsFocused);
+            Assert.Equal(NavigationMethod.Unspecified, navigation);
+            Assert.DoesNotContain(":focus-visible", target.Classes);
+
+            window.KeyPress(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, null);
+            window.KeyRelease(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, null);
+            dispatcher.RunJobs();
+            Assert.Same(next, window.FocusManager?.GetFocusedElement());
+            Assert.Contains(":focus-visible", next.Classes);
         }
         finally { window.Close(); }
     }
@@ -149,6 +158,7 @@ public sealed class FocusOnRevealBehaviorTests
             Assert.Same(other, window.FocusManager?.GetFocusedElement());
             dispatcher.RunJobs();
             Assert.Same(target, window.FocusManager?.GetFocusedElement());
+            Assert.DoesNotContain(":focus-visible", target.Classes);
 
             Assert.True(other.Focus());
             target.Width = 100;

@@ -89,6 +89,30 @@ XAML 可以初始化有效的有限範圍：
 後續有效來源更新可以恢復。這些證據無法建立一致的拒絕契約。
 探針沒有改變正式範圍行為，也不屬於函式庫的一部分。
 
+## Core 數值規則
+
+`src/Nvt.Core/Inputs/` 的 `Nvt.Core.Inputs.DecimalInputRules` 持有不相依於 Avalonia 的數值決策。控制項保留公開 API 與 UI 生命週期，將文字、數值設定及向上拖曳距離傳給以下五個靜態方法：
+
+| 方法 | 結果與行為 |
+| --- | --- |
+| `TryParseText(text, step, snapToStep, minimum, maximum, out value)` | 以不變文化的 Float 語法解析，依設定吸附至最近的步長倍數，中點向遠離零方向取整，再限制範圍。空白、無效或超出 decimal 範圍的文字回傳 false。非正步長略過吸附。 |
+| `Clamp(value, minimum, maximum)` | 不取整，只限制範圍，先檢查下限。外部 `Value` 及上下限變更使用此方法。 |
+| `ApplySteps(startValue, steps, step, snapToStep, minimum, maximum)` | 依設定取整步數、乘以步長、加至起始值，再限制範圍。回傳 `decimal?`；非正步長或差值為零時回傳 null，表示不發布結果。 |
+| `ApplyDrag(startValue, deltaPixels, pixelsPerStep, step, snapToStep, minimum, maximum)` | 以 `Math.Max(1.0, pixelsPerStep)` 將向上位移轉為步數，再使用同一套步進運算。非正步長回傳 null；差值為零仍回傳限制後的起始值，讓控制項更新文字。 |
+| `Format(value, format)` | 使用不變文化格式化；null、空字串與純空白格式使用 decimal 預設格式。 |
+
+文字提交與即時編輯共用 `TryParseText`。滾輪使用 `ApplySteps`；拖曳使用 `ApplyDrag`，兩者共用私有步進計算。鍵盤 Enter 使用文字提交；沒有鍵盤步進路徑，Page Up／Down 仍不處理。decimal 除法、乘法與加法仍在限制範圍前溢位。拖曳距離轉換仍在非正步長檢查之前，包含轉換溢位。不新增飽和運算、範圍驗證、設定物件或獨立公開吸附方法。
+
+本次重構的基準為 `Dennis40816/nvt_fw_core`，參照 `origin/main`，完整提交 `0e9214f711367103400057be3bce1ecba5dbb2f7`。數值來源路徑為 `src/Nvt.Core.Avalonia/Inputs/NumberScrubber.ValueFormatting.cs`，以及同目錄的 `NumberScrubber.Input.cs`、`NumberScrubber.Scrub.cs`。`NumberScrubber.Properties.cs` 改由 Core 處理外部裁切。
+
+純 xUnit 案例位於 `tests/Nvt.Core.Tests/Inputs/DecimalInputRulesTests.cs` 與 `DecimalInputRulesSteppingTests.cs`。測試遷移如下：
+
+- `FormattingKeepsLiteralDisplay` 從 UI 專案移至 `DecimalInputRulesTests`，保留 `de-DE` 下六種格式及精確顯示：`0.###`、`0.00`、`+0.0;-0.0;0`、`0.00E+00`、空字串與兩個空白。UI 專案保留 `0.00` 與兩個空白兩個顯示案例，確認控制項有傳入格式字串。
+- `SnapAndClampKeepLiteralBoundaries` 的全部 14 個數值案例都位於 Core 同名測試。UI 測試保留步長 `0.5` 下的 `1.25`、`1.26`、`-1.26`，以及步長 `0` 下的 `1.25` 四例，檢查尚未提交的文字及 Enter 提交。其餘 10 筆 UI 資料移至 Core：步長 `0.5` 下的 `1.24`、`-1.24`、`-1.25`、`0.25`、`-0.25`；步長 `1` 下的 `999`、`-999`；步長 `-1` 下的 `1.25`；步長 `1` 下的 decimal 兩端點。
+- 不刪除其他 UI 測試。解析／編輯回饋、端點發布與溢位後保留狀態仍有 UI 測試。焦點、指標擷取、滾輪處理狀態、拖曳起點、事件順序及格式化回饋保留 UI 涵蓋。新增兩個 UI 測試，鎖定取整後差值為零與非正步長時尚未提交文字的發布行為。Core 另涵蓋上述數值矩陣、零差值差異、停用吸附、先檢查下限及轉換／乘法／加法溢位。
+
+變更的 UI 邊界測試將初始化賦值分行，修正既有的 `FORMAT:WHITESPACE` finding（`cee42239...`）。另外三個 NumberScrubber baseline 成員的陳述式保持不變。未修改 `eng/code-health/` 下任何檔案。
+
 ## 內部狀態
 
 可為 null 的 `ScrubSession` 保存拖曳起始座標與起始數值。放開或失去指標擷取時清除該工作階段。
@@ -134,12 +158,13 @@ XAML 可以初始化有效的有限範圍：
 
 ## 驗證與 NFH 採用
 
-`tests/Nvt.Core.Avalonia.Tests/Inputs/` 的無視窗特徵測試重用既有 `ThemeTestApplication`，鎖定 `en-US`、`de-DE`、`zh-TW` 下的字面數值與顯示文字、正負號、指數、空白、拒絕的分隔符號、無效／超界輸入、中點吸附、有限上下限與 decimal 兩端點。亦涵蓋即時數值變更序列、Enter／Escape 的處理狀態、實際失焦、混合值焦點、滾輪修飾鍵／小數差值、拖曳像素步數、實際指標擷取／失去擷取、唯讀行為、獨立工具提示，以及編譯後的明暗基本樣式。
+`tests/Nvt.Core.Tests/Inputs/` 的純 xUnit 測試不需要 UI 工作階段，鎖定解析、格式化、吸附、上下限、步進／拖曳運算與溢位。`tests/Nvt.Core.Avalonia.Tests/Inputs/` 的無視窗特徵測試重用既有 `ThemeTestApplication`，保留 `en-US`、`de-DE`、`zh-TW` 下的解析與編輯回饋、即時數值變更序列、Enter／Escape 的處理狀態、實際失焦、混合值焦點、滾輪修飾鍵／小數差值、拖曳像素步數、實際指標擷取／失去擷取、唯讀行為、獨立工具提示，以及編譯後的明暗基本樣式。
 
 設定 `AVALONIA_TELEMETRY_OPTOUT=1` 後執行：
 
 ```text
 dotnet build Nvt.Core.sln --no-restore
+dotnet test tests/Nvt.Core.Tests/Nvt.Core.Tests.csproj --no-build --filter "FullyQualifiedName~Nvt.Core.Tests.Inputs"
 dotnet test tests/Nvt.Core.Avalonia.Tests/Nvt.Core.Avalonia.Tests.csproj --no-build --filter "FullyQualifiedName~Nvt.Core.Avalonia.Tests.Inputs"
 ```
 
@@ -151,7 +176,7 @@ dotnet test tests/Nvt.Core.Avalonia.Tests/Nvt.Core.Avalonia.Tests.csproj --no-bu
 
 ## 已知差異
 
-- 命名空間、版權標頭及公開 XML 文件屬於 Core；保留 partial 檔案切分與數值運算。
+- 命名空間、版權標頭及公開 XML 文件屬於 Core；控制項保留 partial 檔案切分，數值運算改置於 `Nvt.Core.Inputs.DecimalInputRules`，行為相同。
 - Avalonia 12 以 `FocusChangedEventArgs` 取代 `GotFocusEventArgs`，只調整焦點處理函式的參數型別。繫結模式參照匯入 `Avalonia.Data` 命名空間，避免與 `Nvt.Core.Avalonia` 衝突。
 - 硬編碼的產品工具提示改為唯一選用屬性 `ScrubHint`。省略來源 XAML 未使用的命名空間，不匯入 NFH 圖示資源。
 - 透過上表以 Core 既有色彩取代 NFH token，因此視覺快照可能不同。以下型別值沒有合適的既有 Core token，保留字面值，不新增鍵值：

@@ -4,15 +4,17 @@
 
 `src/Nvt.Core.Avalonia/Focus/` 的公開附加行為使用命名空間 `Nvt.Core.Avalonia.Focus`：
 
-- `FocusOnRevealBehavior`：控制項附加到視覺樹或自身 `IsVisible` 變為 true 時，排程以 Tab 導覽方式移轉焦點；執行時再次確認行為仍啟用、有效可見／啟用且可取得焦點。
+- `FocusOnRevealBehavior`：控制項附加到視覺樹或自身 `IsVisible` 變為 true 時，排程以 `NavigationMethod.Unspecified` 移轉鍵盤焦點，不設定 `:focus-visible`；執行時再次確認行為仍啟用、有效可見／啟用且可取得焦點。
 - `FocusToolTipBehavior`：Tab／方向鍵焦點開啟既有 tooltip，不移轉焦點。Escape、ComboBox 選取變更及下拉關閉會關閉並抑制 tooltip；失去焦點或指標離開恢復 tooltip 服務，指標進入時則僅在控制項未取得焦點時恢復服務。
+
+`LoadingSurface` 透過 `Progress/ProgressStyles.axaml` 啟用揭露焦點：附加／揭露時仍取得鍵盤焦點，但不顯示焦點框，也不自動開啟焦點 tooltip。Tab 或方向鍵導覽會在接收焦點的控制項顯示焦點框，並可開啟其既有焦點 tooltip；滑鼠點擊不顯示焦點框。
 
 凍結的父版本基準：NFC（`nvt_fw_combiner`）、ref `origin/1.2.x`、完整 commit `60e3f28e9c9f9926097e642e22e59d2a92ebc00e`、Avalonia 12.0.5。抽取的來源路徑：
 
 - `src/NvtFwCombiner.Presentation.Avalonia/Behaviors/FocusOnRevealBehavior.cs`
 - `src/NvtFwCombiner.Presentation.Avalonia/Behaviors/FocusToolTipBehavior.cs`
 
-兩個行為檔僅變更命名空間並加入要求的版權標頭。以下凍結測試路徑的通用斷言已移植至 `tests/Nvt.Core.Avalonia.Tests/Focus/`：
+除了變更命名空間並加入要求的版權標頭，Core 的揭露焦點也由父版本的 Tab 導覽改為未指定導覽。以下凍結測試路徑的通用斷言已移植至 `tests/Nvt.Core.Avalonia.Tests/Focus/`：
 
 - `tests/NvtFwCombiner.UiSmoke.Tests/XamlControlStyleContractTests.Startup.cs` — `CatalogWarmupUsesAccessibleRetryableForegroundLoadingSurface` 的附加／排程焦點合約，改以執行階段驗證。
 - `tests/NvtFwCombiner.UiSmoke.Tests/XamlControlStyleContractTests.cs` — `IcDetailTooltipUsesOneNonInteractiveFocusAwareCard` 的 ComboBox tooltip 生命週期斷言，使用合成選項。

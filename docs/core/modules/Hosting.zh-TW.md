@@ -28,3 +28,7 @@ public static class HostEnvironment
 ## 驗證
 
 [`HostingTests`](../../../tests/Nvt.Core.Tests/Hosting/HostingTests.cs) 涵蓋絕對路徑的資料夾、已設定的變數、未設定的變數，以及 null 或空字串名稱。
+
+## AppBuildChannel
+
+`AppBuildChannel.IsDevelopmentVersion(string? informationalVersion)` 是純版本通道判定，來源為 NFH（`nvt-freeform-helper`），凍結 `origin/main` 提交 `d5b5d131bb8b9a6d6aee37294c1c26226884b7c1`，`src/FreeformHelper.UI/Services/AppBuildChannel.cs`。null 或空白表示開發版；忽略第一個 `+` 起的中繼資料；剩下版本含 `-` 即為開發版。Core 不讀取自身組件版本；宿主傳入其資訊版本並保留頁面顯示策略。[`AppBuildChannelTests`](../../../tests/Nvt.Core.Tests/Hosting/AppBuildChannelTests.cs) 移植 NFH 全部七個案例。NFH 將組件版本查詢移回宿主後，可刪除原判定輔助類別；採用尚未執行。

@@ -2,7 +2,9 @@
 
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Media;
@@ -28,6 +30,9 @@ public sealed class WarningDialogTests
         try
         {
             dialog.Show();
+            UiTestDispatcher.Capture(dialog).RunJobs();
+            Assert.DoesNotContain(dialog.GetVisualDescendants().OfType<Control>().Prepend(dialog),
+                control => control.Classes.Contains(":focus-visible"));
             Assert.Equal(title, dialog.FindControl<SelectableTextBlock>("TitleText")!.Text);
             Assert.Equal(message, dialog.FindControl<SelectableTextBlock>("MessageText")!.Text);
             Assert.Equal(TextWrapping.Wrap, dialog.FindControl<SelectableTextBlock>("MessageText")!.TextWrapping);
@@ -64,12 +69,49 @@ public sealed class WarningDialogTests
             Task result = dialog.ShowDialog(owner);
             Assert.False(result.IsCompleted);
             Assert.Same(owner, dialog.Owner);
+            UiTestDispatcher.Capture(dialog).RunJobs();
+            Assert.DoesNotContain(dialog.GetVisualDescendants().OfType<Control>().Prepend(dialog),
+                control => control.Classes.Contains(":focus-visible"));
             Button ok = dialog.FindControl<Button>("OkButton")!;
             Assert.Equal("OK", ok.Content);
             ok.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert.True(result.IsCompleted);
             await result;
             Assert.True(closed);
+            Assert.False(dialog.IsVisible);
+        }
+        finally
+        {
+            dialog.Close();
+            owner.Close();
+        }
+    }
+
+    /// <summary>OK is the default button, so Enter closes the modal window, and its label is stronger.</summary>
+    [AvaloniaFact]
+    public async Task EnterClosesModalDialog()
+    {
+        var owner = new Window();
+        var dialog = new WarningDialog("Warning", "Please check this change.");
+        var buttons = new Uri("avares://Nvt.Core.Avalonia/Theme/ButtonStyles.axaml");
+        dialog.Styles.Add(new StyleInclude(buttons) { Source = buttons });
+        try
+        {
+            owner.Show();
+            Task result = dialog.ShowDialog(owner);
+            UiTestDispatcher.Capture(dialog).RunJobs();
+            Button ok = dialog.FindControl<Button>("OkButton")!;
+            Assert.True(ok.IsDefault);
+            TextBlock label = Assert.Single(ok.GetVisualDescendants().OfType<TextBlock>());
+            Assert.Equal(FontWeight.SemiBold, label.FontWeight);
+            Assert.True(FontManager.Current.TryGetGlyphTypeface(
+                new Typeface(label.FontFamily, weight: label.FontWeight), out GlyphTypeface? face));
+            Assert.Equal(FontWeight.SemiBold, face.Weight);
+            Assert.Equal(FontSimulations.None, face.PlatformTypeface.FontSimulations);
+            Assert.False(result.IsCompleted);
+            dialog.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            Assert.True(result.IsCompleted);
+            await result;
             Assert.False(dialog.IsVisible);
         }
         finally
@@ -134,7 +176,7 @@ public sealed class WarningDialogTests
             Assert.Equal(32, ok.Height);
             Assert.Equal(new Thickness(14, 0), ok.Padding);
             Assert.Equal(new CornerRadius(999), ok.CornerRadius);
-            Assert.True(Application.Current.TryGetResource("NfcAccentBrush", dialog.ActualThemeVariant, out object? accent));
+            Assert.True(Application.Current.TryGetResource("Nvt.Button.Accent.RestBrush", dialog.ActualThemeVariant, out object? accent));
             Assert.Same(accent, ok.Background);
             TextBlock label = Assert.Single(ok.GetVisualDescendants().OfType<TextBlock>());
             Assert.Equal(TextWrapping.NoWrap, label.TextWrapping);
