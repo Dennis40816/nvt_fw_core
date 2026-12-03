@@ -239,7 +239,7 @@ public sealed class ImmutableBootstrapProcessLaunchTests
             WindowsPipeHandles.DuplicateClient(pipe));
         pipe.DisposeLocalCopyOfClientHandle();
         await using BootstrapLaunchTestScope launch =
-            CreateBootstrapLaunch(process, pipe, workspace.RootPath);
+            new(CreateBootstrapLaunch(process, pipe, workspace.RootPath));
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         using (Process observer = Process.GetProcessById(processId))
         {
@@ -269,7 +269,7 @@ public sealed class ImmutableBootstrapProcessLaunchTests
             WindowsPipeHandles.DuplicateClient(pipe));
         pipe.DisposeLocalCopyOfClientHandle();
         await using BootstrapLaunchTestScope launch =
-            CreateBootstrapLaunch(process, pipe, workspace.RootPath);
+            new(CreateBootstrapLaunch(process, pipe, workspace.RootPath));
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         await cancellation.CancelAsync();
 
@@ -297,7 +297,7 @@ public sealed class ImmutableBootstrapProcessLaunchTests
             WindowsPipeHandles.DuplicateClient(pipe));
         pipe.DisposeLocalCopyOfClientHandle();
         await using BootstrapLaunchTestScope launch =
-            CreateBootstrapLaunch(process, pipe, workspace.RootPath);
+            new(CreateBootstrapLaunch(process, pipe, workspace.RootPath));
         await client.WriteAsync("ADMITTED\n"u8.ToArray(), TestContext.Current.CancellationToken);
         await client.FlushAsync(TestContext.Current.CancellationToken);
 
@@ -325,7 +325,7 @@ public sealed class ImmutableBootstrapProcessLaunchTests
         using var pipe = new AnonymousPipeServerStream(PipeDirection.In, HandleInheritability.None);
         await using var writer = new AnonymousPipeClientStream(PipeDirection.Out, WindowsPipeHandles.DuplicateClient(pipe));
         pipe.DisposeLocalCopyOfClientHandle();
-        await using BootstrapLaunchTestScope launch = CreateBootstrapLaunch(process, pipe, workspace.RootPath);
+        await using BootstrapLaunchTestScope launch = new(CreateBootstrapLaunch(process, pipe, workspace.RootPath));
         Assert.Equal(ImmutableBootstrapCompletionOutcome.Unavailable,
             (await launch.WaitForCompletionAsync(_completionBudget, TestContext.Current.CancellationToken)).Outcome);
         await writer.WriteAsync("ADMITTED\n"u8.ToArray(), TestContext.Current.CancellationToken);
@@ -355,7 +355,7 @@ public sealed class ImmutableBootstrapProcessLaunchTests
         using var pipe = new AnonymousPipeServerStream(PipeDirection.In, HandleInheritability.None);
         await using var writer = new AnonymousPipeClientStream(PipeDirection.Out, WindowsPipeHandles.DuplicateClient(pipe));
         pipe.DisposeLocalCopyOfClientHandle();
-        await using BootstrapLaunchTestScope launch = CreateBootstrapLaunch(process, pipe, workspace.RootPath);
+        await using BootstrapLaunchTestScope launch = new(CreateBootstrapLaunch(process, pipe, workspace.RootPath));
         await writer.WriteAsync(Encoding.UTF8.GetBytes(new string('界', characters) + "\n"), TestContext.Current.CancellationToken);
         await writer.FlushAsync(TestContext.Current.CancellationToken);
         ImmutableBootstrapAdmissionResult result = await launch.WaitForAdmissionAsync(_admissionBudget, TestContext.Current.CancellationToken);
@@ -380,7 +380,7 @@ public sealed class ImmutableBootstrapProcessLaunchTests
         using var pipe = new AnonymousPipeServerStream(PipeDirection.In, HandleInheritability.None);
         await using var writer = new AnonymousPipeClientStream(PipeDirection.Out, WindowsPipeHandles.DuplicateClient(pipe));
         pipe.DisposeLocalCopyOfClientHandle();
-        await using BootstrapLaunchTestScope launch = CreateBootstrapLaunch(process, pipe, workspace.RootPath);
+        await using BootstrapLaunchTestScope launch = new(CreateBootstrapLaunch(process, pipe, workspace.RootPath));
         await writer.WriteAsync("ADMITTED"u8.ToArray(), TestContext.Current.CancellationToken);
         await writer.FlushAsync(TestContext.Current.CancellationToken);
         await writer.DisposeAsync();
@@ -405,7 +405,7 @@ public sealed class ImmutableBootstrapProcessLaunchTests
         using var pipe = new AnonymousPipeServerStream(PipeDirection.In, HandleInheritability.Inheritable);
         await using var writer = new AnonymousPipeClientStream(PipeDirection.Out, WindowsPipeHandles.DuplicateClient(pipe));
         pipe.DisposeLocalCopyOfClientHandle();
-        await using BootstrapLaunchTestScope launch = CreateBootstrapLaunch(process, pipe, workspace.RootPath);
+        await using BootstrapLaunchTestScope launch = new(CreateBootstrapLaunch(process, pipe, workspace.RootPath));
         await writer.WriteAsync("ADMITTED\n"u8.ToArray(), TestContext.Current.CancellationToken);
         await writer.FlushAsync(TestContext.Current.CancellationToken);
         await process.WaitForExitAsync(TestContext.Current.CancellationToken);
@@ -434,7 +434,7 @@ public sealed class ImmutableBootstrapProcessLaunchTests
         await process.WaitForExitAsync(TestContext.Current.CancellationToken);
         using var pipe = new AnonymousPipeServerStream(PipeDirection.In, HandleInheritability.None);
         pipe.DisposeLocalCopyOfClientHandle();
-        await using BootstrapLaunchTestScope launch = CreateBootstrapLaunch(process, pipe, workspace.RootPath);
+        await using BootstrapLaunchTestScope launch = new(CreateBootstrapLaunch(process, pipe, workspace.RootPath));
         ImmutableBootstrapAdmissionResult result = await launch.WaitForAdmissionAsync(_admissionBudget, TestContext.Current.CancellationToken);
         Assert.Equal(outcome, result.Outcome);
         Assert.Equal(code, result.ExitCode);
@@ -452,8 +452,9 @@ public sealed class ImmutableBootstrapProcessLaunchTests
         using var gate = new BootstrapStartAuthorization(TransportFixture.Names);
         using ManagedProcessLifetimeLease lifetime = Acquire(workspace.GetPath("bootstrap-state.json"));
         var creation = new TaskCompletionSource<Process?>(TaskCreationOptions.RunContinuationsAsynchronously);
-        await using var launch = new BootstrapLaunchTestScope(creation.Task, pipe, gate, lifetime,
-            ManagedProcessTermination.Instance);
+        using var receipt = new ImmutableBootstrapProcessLaunch(creation.Task, pipe, gate, lifetime,
+            ManagedProcessTermination.Instance, TimeSpan.FromMilliseconds(500));
+        await using var launch = new BootstrapLaunchTestScope(receipt);
         try
         {
             ImmutableBootstrapAdmissionResult result = await launch.WaitForAdmissionAsync(
@@ -470,19 +471,18 @@ public sealed class ImmutableBootstrapProcessLaunchTests
         finally { creation.TrySetResult(null); }
     }
 
-    private static BootstrapLaunchTestScope CreateBootstrapLaunch(
+    private static ImmutableBootstrapProcessLaunch CreateBootstrapLaunch(
         Process process, AnonymousPipeServerStream admissionPipe, string root,
-        IManagedProcessTermination? termination = null, TimeProvider? observationClock = null)
+        IManagedProcessTermination? termination = null)
     {
         ManagedProcessLifetimeLease lifetime = Acquire(Path.Combine(root, "state.json"));
-        BootstrapStartAuthorization? gate = null;
         try
         {
-            gate = new BootstrapStartAuthorization(TransportFixture.Names);
-            return new(Task.FromResult<Process?>(process), admissionPipe, gate, lifetime,
-                termination ?? ManagedProcessTermination.Instance, observationClock);
+            return new(Task.FromResult<Process?>(process), admissionPipe,
+                new BootstrapStartAuthorization(TransportFixture.Names), lifetime,
+                termination ?? ManagedProcessTermination.Instance, TimeSpan.FromMilliseconds(500));
         }
-        catch { gate?.Dispose(); lifetime.Dispose(); throw; }
+        catch { lifetime.Dispose(); throw; }
     }
 
     /// <summary>A blocked cleanup reports uncertainty when the manual observation expires.</summary>
@@ -510,10 +510,9 @@ public sealed class ImmutableBootstrapProcessLaunchTests
         using Process process = StartSilentProbe(workspace.RootPath);
         int processId = process.Id;
         using var pipe = new AnonymousPipeServerStream(PipeDirection.In, HandleInheritability.None);
-        using var termination = new BlockedTermination();
+        var termination = new BlockedTermination();
         var clock = new ManualTimeProvider(DateTimeOffset.UnixEpoch);
-        await using BootstrapLaunchTestScope launch = CreateBootstrapLaunch(process, pipe, workspace.RootPath,
-            termination, clock);
+        await using BootstrapLaunchTestScope launch = new(CreateBootstrapLaunch(process, pipe, workspace.RootPath, termination), clock);
         using var registration = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         try
         {
@@ -537,16 +536,47 @@ public sealed class ImmutableBootstrapProcessLaunchTests
         }
     }
 
+    /// <summary>An early assertion cannot finish unwinding the fixture while cleanup owns its workspace lease.</summary>
+    [Fact]
+    public async Task EarlyAssertionFailureWaitsForBackgroundCleanupBeforeWorkspaceDisposal()
+    {
+        RequireWindows();
+        using var workspace = TestWorkspace.Create();
+        using Process process = StartSilentProbe(workspace.RootPath);
+        int processId = process.Id;
+        using var pipe = new AnonymousPipeServerStream(PipeDirection.In, HandleInheritability.None);
+        var termination = new BlockedTermination();
+        await using var launch = new BootstrapLaunchTestScope(CreateBootstrapLaunch(process, pipe, workspace.RootPath, termination));
+        Task failure = Assert.ThrowsAsync<InvalidOperationException>(async () =>
+        {
+            await using (launch) { throw new InvalidOperationException("Injected assertion failure."); }
+        });
+        try
+        {
+            await termination.Entered.WaitAsync(cancellationToken: TestContext.Current.CancellationToken);
+            Assert.False(failure.IsCompleted);
+            using ManagedProcessLifetimeLease? retained = ManagedProcessLifetimeLease.TryAcquire(
+                Protocol, Path.Combine(workspace.RootPath, "state.json"), ManagedProcessLifetimeKind.Bootstrap);
+            Assert.Null(retained);
+        }
+        finally
+        {
+            termination.Release();
+            await SignalWait.WaitAsync(failure, "assertion failure after background cleanup", cancellationToken: CancellationToken.None);
+        }
+        Assert.False(IsRunning(processId));
+        using ManagedProcessLifetimeLease released = Acquire(Path.Combine(workspace.RootPath, "state.json"));
+    }
+
     private static async Task AssertAdmissionCleanupObservationAsync(bool expires)
     {
         using var workspace = TestWorkspace.Create();
         using Process process = StartSilentProbe(workspace.RootPath);
         int processId = process.Id;
         using var pipe = new AnonymousPipeServerStream(PipeDirection.In, HandleInheritability.None);
-        using var termination = new BlockedTermination();
+        var termination = new BlockedTermination();
         var clock = new ManualTimeProvider(DateTimeOffset.UnixEpoch);
-        await using BootstrapLaunchTestScope launch = CreateBootstrapLaunch(process, pipe, workspace.RootPath,
-            termination, clock);
+        await using BootstrapLaunchTestScope launch = new(CreateBootstrapLaunch(process, pipe, workspace.RootPath, termination), clock);
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         await cancellation.CancelAsync();
         try
@@ -581,8 +611,7 @@ public sealed class ImmutableBootstrapProcessLaunchTests
         termination.Release();
         await launch.DisposeAsync();
         Assert.False(IsRunning(processId));
-        Assert.Equal(ManagedProcessLifetimeStatus.Exited,
-            ManagedProcessLifetimeLease.GetStatus(Protocol, state, ManagedProcessLifetimeKind.Bootstrap));
+        using ManagedProcessLifetimeLease released = Acquire(state);
     }
 
     /// <summary>Completion reports uncertainty while cleanup is held beyond its manual observation.</summary>
@@ -596,10 +625,9 @@ public sealed class ImmutableBootstrapProcessLaunchTests
         using var pipe = new AnonymousPipeServerStream(PipeDirection.In, HandleInheritability.None);
         await using var client = new AnonymousPipeClientStream(PipeDirection.Out, WindowsPipeHandles.DuplicateClient(pipe));
         pipe.DisposeLocalCopyOfClientHandle();
-        using var termination = new BlockedTermination();
+        var termination = new BlockedTermination();
         var clock = new ManualTimeProvider(DateTimeOffset.UnixEpoch);
-        await using BootstrapLaunchTestScope launch = CreateBootstrapLaunch(process, pipe, workspace.RootPath,
-            termination, clock);
+        await using BootstrapLaunchTestScope launch = new(CreateBootstrapLaunch(process, pipe, workspace.RootPath, termination), clock);
         try
         {
             await client.WriteAsync("ADMITTED\n"u8.ToArray(), TestContext.Current.CancellationToken);
@@ -629,48 +657,46 @@ public sealed class ImmutableBootstrapProcessLaunchTests
         clock.Advance(elapsed);
     }
 
-    private sealed class BlockedTermination : IManagedProcessTermination, IDisposable
+    private sealed class BlockedTermination : IManagedProcessTermination
     {
-        private readonly ManualResetEventSlim _release = new();
+        private readonly SignalWait _release = new("bootstrap termination release");
         internal SignalWait Entered { get; } = new("bootstrap termination entered");
-        internal void Release() => _release.Set();
+        internal void Release() => _ = _release.Set();
         public ManagedProcessTerminationResult ConfirmExited(Process process)
         {
             _ = Entered.Set();
-            if (!_release.Wait(SignalWait.DefaultWatchdog)) { throw new TimeoutException("Watchdog: bootstrap termination release."); }
+            TaskBlock.UntilComplete(_release.WaitAsync());
             return ManagedProcessTermination.Instance.ConfirmExited(process);
         }
-        public void Dispose() => _release.Dispose();
     }
 
     private static BootstrapLaunchTestScope StartBootstrapTree(
         string root, string marker, string behavior, out AnonymousPipeClientStream client,
         out int processId, int exitCode = 0)
     {
-        BootstrapLaunchTestScope launch = StartBootstrapTreeCore(root, marker, behavior, true,
-            out AnonymousPipeClientStream? created, out processId, exitCode);
+        var launch = new BootstrapLaunchTestScope(StartBootstrapTreeCore(root, marker, behavior, true,
+            out AnonymousPipeClientStream? created, out processId, exitCode));
         client = created ?? throw new InvalidOperationException("Bootstrap admission writer was not created.");
         return launch;
     }
 
     private static BootstrapLaunchTestScope StartBootstrapTreeWithoutAdmissionWriter(
         string root, string marker, string behavior, out int processId) =>
-        StartBootstrapTreeCore(root, marker, behavior, false, out _, out processId, 0);
+        new(StartBootstrapTreeCore(root, marker, behavior, false, out _, out processId, 0));
 
     [SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification =
         "Process, pipe, gate, and lifetime transfer into the returned receipt; the writer transfers to the caller.")]
-    private static BootstrapLaunchTestScope StartBootstrapTreeCore(
+    private static ImmutableBootstrapProcessLaunch StartBootstrapTreeCore(
         string root, string marker, string behavior, bool provideWriter,
         out AnonymousPipeClientStream? client, out int processId, int exitCode)
     {
         _ = Directory.CreateDirectory(Path.GetDirectoryName(marker)!);
         ManagedProcessLifetimeLease lifetime = Acquire(Path.Combine(root, "bootstrap-state.json"));
         var pipe = new AnonymousPipeServerStream(PipeDirection.In, HandleInheritability.None);
-        BootstrapStartAuthorization? gate = null;
+        var gate = new BootstrapStartAuthorization(TransportFixture.Names);
         client = null;
         try
         {
-            gate = new BootstrapStartAuthorization(TransportFixture.Names);
             if (provideWriter)
             {
                 client = new AnonymousPipeClientStream(PipeDirection.Out, WindowsPipeHandles.DuplicateClient(pipe));
@@ -686,13 +712,13 @@ public sealed class ImmutableBootstrapProcessLaunchTests
                 static () => true) ?? throw new InvalidOperationException("Bootstrap tree probe did not start.");
             processId = process.Id;
             return new(Task.FromResult<Process?>(process), pipe, gate, lifetime,
-                ManagedProcessTermination.Instance);
+                ManagedProcessTermination.Instance, TimeSpan.FromMilliseconds(500));
         }
         catch
         {
             client?.Dispose();
             pipe.Dispose();
-            gate?.Dispose();
+            gate.Dispose();
             lifetime.Dispose();
             throw;
         }
