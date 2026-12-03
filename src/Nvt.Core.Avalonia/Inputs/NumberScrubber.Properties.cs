@@ -2,6 +2,7 @@
 
 using Avalonia;
 using Avalonia.Data;
+using Nvt.Core.Inputs;
 
 namespace Nvt.Core.Avalonia.Inputs;
 
@@ -142,7 +143,7 @@ public sealed partial class NumberScrubber
         if (change.Property == ValueProperty)
         {
             var newValue = (decimal)change.NewValue!;
-            var clamped = Clamp(newValue);
+            var clamped = DecimalInputRules.Clamp(newValue, Minimum, Maximum);
             if (clamped != newValue)
             {
                 SetCurrentValue(ValueProperty, clamped);
@@ -155,7 +156,7 @@ public sealed partial class NumberScrubber
 
         if (change.Property == MinimumProperty || change.Property == MaximumProperty)
         {
-            SetCurrentValue(ValueProperty, Clamp(Value));
+            SetCurrentValue(ValueProperty, DecimalInputRules.Clamp(Value, Minimum, Maximum));
             return;
         }
 

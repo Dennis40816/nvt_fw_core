@@ -23,16 +23,14 @@ public sealed record UpdateSourceRegistryEntry
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(catalogPath);
         CatalogPath = catalogPath;
-        _ = Path.GetDirectoryName(catalogPath) ??
-            throw new ArgumentException("Catalog path has no parent directory.", nameof(catalogPath));
+        ContractValidation.Reject(Path.GetDirectoryName(catalogPath) is null,
+            "Catalog path has no parent directory.", nameof(catalogPath));
         Status = Enum.IsDefined(status)
             ? status
             : throw new ArgumentOutOfRangeException(nameof(status));
-        if (!RepositoryPathSafety.TryNormalizeExactAbsolutePath(catalogPath, out _) ||
-            string.IsNullOrEmpty(Path.GetFileName(catalogPath)))
-        {
-            throw new ArgumentException("Catalog path must be normalized and absolute.", nameof(catalogPath));
-        }
+        ContractValidation.Reject(!RepositoryPathSafety.TryNormalizeExactAbsolutePath(catalogPath, out _) ||
+            string.IsNullOrEmpty(Path.GetFileName(catalogPath)),
+            "Catalog path must be normalized and absolute.", nameof(catalogPath));
     }
 
     /// <summary>Rechecks a product-admitted normalized absolute catalog path and selection role.</summary>
@@ -60,10 +58,8 @@ public sealed record UpdateCatalogPublicationAssertion
     {
         LatestVersion = ManagedAppVersion.Parse(latestVersion);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(catalogSchemaVersion);
-        if (!ContractValidation.IsLowerSha256(catalogSha256))
-        {
-            throw new ArgumentException("Catalog SHA-256 is invalid.", nameof(catalogSha256));
-        }
+        ContractValidation.Reject(!ContractValidation.IsLowerSha256(catalogSha256),
+            "Catalog SHA-256 is invalid.", nameof(catalogSha256));
         CatalogSchemaVersion = catalogSchemaVersion;
         CatalogSha256 = catalogSha256;
     }
@@ -126,7 +122,7 @@ public sealed class UpdateSourceRegistrySnapshot
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(registryRevision);
         ArgumentNullException.ThrowIfNull(catalogPublication);
         ArgumentNullException.ThrowIfNull(entries);
-        if (!string.Equals(registryId, descriptor.RegistryId, StringComparison.Ordinal) ||
+        ContractValidation.Reject(!string.Equals(registryId, descriptor.RegistryId, StringComparison.Ordinal) ||
             registryId.Length > limits.MaximumRegistryIdCharacters ||
             publishedAtUtc.Offset != TimeSpan.Zero ||
             !ContractValidation.IsLowerSha256(contentDigest) ||
@@ -134,10 +130,8 @@ public sealed class UpdateSourceRegistrySnapshot
             entries.Any(static entry => entry is null) ||
             entries.Count(static entry => entry.Status == UpdateSourceRegistryEntryStatus.Latest) != 1 ||
             entries.Select(static entry => entry.CatalogPath).Distinct(RepositoryPathSafety.PathComparer).Count() != entries.Count ||
-            entries.Select(static entry => entry.SourceRoot).Distinct(RepositoryPathSafety.PathComparer).Count() != entries.Count)
-        {
-            throw new ArgumentException("Update-source registry snapshot is inconsistent.", nameof(entries));
-        }
+            entries.Select(static entry => entry.SourceRoot).Distinct(RepositoryPathSafety.PathComparer).Count() != entries.Count,
+            "Update-source registry snapshot is inconsistent.", nameof(entries));
         return new(registryId, registryRevision, publishedAtUtc, catalogPublication, contentDigest, entries.ToArray());
     }
 

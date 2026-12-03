@@ -1,9 +1,9 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
-using System.Globalization;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Nvt.Core.Inputs;
 
 namespace Nvt.Core.Avalonia.Inputs;
 
@@ -100,16 +100,10 @@ public sealed partial class NumberScrubber
             return;
         }
 
-        var text = _inputBox.Text?.Trim();
-        if (string.IsNullOrWhiteSpace(text))
+        if (DecimalInputRules.TryParseText(_inputBox.Text, SmallChange, SnapToStep,
+            Minimum, Maximum, out var value))
         {
-            return;
-        }
-
-        if (decimal.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed))
-        {
-            var normalized = NormalizeToStep(parsed);
-            SetCurrentValue(ValueProperty, Clamp(normalized));
+            SetCurrentValue(ValueProperty, value);
         }
     }
 

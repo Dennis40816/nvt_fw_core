@@ -165,10 +165,6 @@ public sealed class FileSystemLauncherInstallationSelfTest : ILauncherInstallati
                     Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant()),
                     LauncherInstallationSelfTestIssue.None);
         }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             return (null, LauncherInstallationSelfTestIssue.BootstrapUnavailable);

@@ -91,10 +91,6 @@ public sealed partial class FileSystemManagedVersionRepository : IManagedVersion
             await using FileStream stream = OpenStablePackage(packagePath, package.PackageSize);
             return await verifier.VerifyAsync(stream, package, cancellationToken).ConfigureAwait(false);
         }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
         {
             return new(null, ManagedVersionInstallIssue.PackageUnavailable);

@@ -96,3 +96,9 @@ Verification uses the restored packages:
 dotnet build Nvt.Core.sln --no-restore
 dotnet test Nvt.Core.sln --no-build
 ```
+
+## TextExportWriter
+
+`TextExportWriter.WriteAsync(path, text, includeBom, cancellationToken)` encodes UTF-8 with a BOM only when requested and reuses `AtomicOutput.WriteBytesAsync`. Missing parent folders throw `DirectoryNotFoundException` without creating anything. The messages match NFH. An access error names only the target. An IO error keeps the original reason, which can mention the staging file, and appends `(export target '<path>')`. The original exception is retained as the inner exception. Cancellation propagates. Null text and blank paths are rejected.
+
+Source: NFH (`nvt-freeform-helper`), frozen `origin/main` commit `d5b5d131bb8b9a6d6aee37294c1c26226884b7c1`, `src/FreeformHelper.UI/Services/TextExportWriter.cs`. The five specified helper files are unchanged at the later `origin/main` (`f1dde24182db8690fb7bea0cec4c613d5526fe12`). [`TextExportWriterTests`](../../../tests/Nvt.Core.Tests/IO/TextExportWriterTests.cs) ports NFH's UTF-8/BOM, replacement and missing-folder cases and adds deterministic error-path and cancellation coverage using `TestWorkspace`. No second atomic writer was added. NFH can delete its writer after adoption; adoption and product output comparisons remain pending.

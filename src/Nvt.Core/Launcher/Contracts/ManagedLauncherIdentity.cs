@@ -81,30 +81,22 @@ public sealed record ManagedLauncherIdentity
         {
             throw new ArgumentOutOfRangeException(nameof(maximumExecutableBytes));
         }
-        if (string.IsNullOrWhiteSpace(ownerAdmissionIdentity) || ownerAdmissionIdentity.Length > 2048)
-        {
-            throw new ArgumentException("Launcher owner admission identity is invalid.", nameof(ownerAdmissionIdentity));
-        }
-        if (!ContractValidation.IsLowerSha256(ownerReleaseManifestSha256))
-        {
-            throw new ArgumentException("Launcher owner manifest identity is invalid.", nameof(ownerReleaseManifestSha256));
-        }
+        ContractValidation.Reject(string.IsNullOrWhiteSpace(ownerAdmissionIdentity) || ownerAdmissionIdentity.Length > 2048,
+            "Launcher owner admission identity is invalid.", nameof(ownerAdmissionIdentity));
+        ContractValidation.Reject(!ContractValidation.IsLowerSha256(ownerReleaseManifestSha256),
+            "Launcher owner manifest identity is invalid.", nameof(ownerReleaseManifestSha256));
         if (protocolVersion != SupportedProtocolVersion)
         {
             throw new ArgumentOutOfRangeException(nameof(protocolVersion), "Launcher protocol is unsupported.");
         }
-        if (!string.Equals(executableRelativePath, descriptor.LauncherExecutableRelativePath, StringComparison.Ordinal))
-        {
-            throw new ArgumentException("Launcher executable path does not match the descriptor.", nameof(executableRelativePath));
-        }
+        ContractValidation.Reject(!string.Equals(executableRelativePath, descriptor.LauncherExecutableRelativePath, StringComparison.Ordinal),
+            "Launcher executable path does not match the descriptor.", nameof(executableRelativePath));
         if (size <= 0 || size > maximumExecutableBytes)
         {
             throw new ArgumentOutOfRangeException(nameof(size));
         }
-        if (!ContractValidation.IsLowerSha256(sha256))
-        {
-            throw new ArgumentException("Launcher executable identity is invalid.", nameof(sha256));
-        }
+        ContractValidation.Reject(!ContractValidation.IsLowerSha256(sha256),
+            "Launcher executable identity is invalid.", nameof(sha256));
 
         return new(ownerAppVersion, ownerAdmissionIdentity, ownerReleaseManifestSha256,
             launcherVersion, protocolVersion, executableRelativePath, size, sha256);
@@ -157,14 +149,10 @@ public sealed record ManagedImmutableBootstrapIdentity
         string sha256)
     {
         ArgumentNullException.ThrowIfNull(descriptor);
-        if (!string.Equals(fileName, descriptor.BootstrapExecutableFileName, StringComparison.Ordinal))
-        {
-            throw new ArgumentException("Bootstrap filename does not match the descriptor.", nameof(fileName));
-        }
-        if (!ContractValidation.IsLowerSha256(sha256))
-        {
-            throw new ArgumentException("Bootstrap digest must be lowercase SHA-256.", nameof(sha256));
-        }
+        ContractValidation.Reject(!string.Equals(fileName, descriptor.BootstrapExecutableFileName, StringComparison.Ordinal),
+            "Bootstrap filename does not match the descriptor.", nameof(fileName));
+        ContractValidation.Reject(!ContractValidation.IsLowerSha256(sha256),
+            "Bootstrap digest must be lowercase SHA-256.", nameof(sha256));
         if (length is <= 0 or > MaximumExecutableBytes)
         {
             throw new ArgumentOutOfRangeException(nameof(length));
