@@ -216,7 +216,7 @@ public sealed class LinkedBootstrapTests
             LinkedLauncherProbe.Protocol.JobNamePrefix, root, state, TimeSpan.FromMilliseconds(500));
         ImmutableBootstrapStartResult started = await handoff.StartAsync(root, identity,
             new ExecutableLease(executable, root), TestContext.Current.CancellationToken);
-        using IImmutableBootstrapLaunch launch = Assert.IsAssignableFrom<IImmutableBootstrapLaunch>(started.Launch);
+        await using var launch = new BootstrapLaunchTestScope(Assert.IsType<ImmutableBootstrapProcessLaunch>(started.Launch));
         ImmutableBootstrapAdmissionResult admitted = await launch.WaitForAdmissionAsync(_admissionBudget, TestContext.Current.CancellationToken);
         ImmutableBootstrapCompletionResult completed = await launch.WaitForCompletionAsync(_completionBudget, TestContext.Current.CancellationToken);
         Assert.True(started.IsStarted);
@@ -246,7 +246,7 @@ public sealed class LinkedBootstrapTests
         LinkedLauncherProbe.RequireWindows();
         await using var workspace = new LinkedProbeWorkspace();
         string marker = workspace.PathFor("exit.txt");
-        using ImmutableBootstrapProcessLaunch launch = StartFailure(workspace, "bootstrap-exit-22", marker, out Process child);
+        await using BootstrapLaunchTestScope launch = new(StartFailure(workspace, "bootstrap-exit-22", marker, out Process child));
         int pid = child.Id;
         await child.WaitForExitAsync(TestContext.Current.CancellationToken).WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
         Assert.Equal(pid.ToString(CultureInfo.InvariantCulture), await File.ReadAllTextAsync(marker, TestContext.Current.CancellationToken));
@@ -265,7 +265,7 @@ public sealed class LinkedBootstrapTests
         LinkedLauncherProbe.RequireWindows();
         await using var workspace = new LinkedProbeWorkspace();
         string marker = workspace.PathFor("exit.txt");
-        using ImmutableBootstrapProcessLaunch launch = StartFailure(workspace, "bootstrap-eof-before-exit-18", marker, out Process child);
+        await using BootstrapLaunchTestScope launch = new(StartFailure(workspace, "bootstrap-eof-before-exit-18", marker, out Process child));
         int pid = child.Id;
         Assert.Equal(pid.ToString(CultureInfo.InvariantCulture), await LinkedLauncherProbe.MarkerAsync(marker));
         Task<ImmutableBootstrapAdmissionResult> pending = launch.WaitForAdmissionAsync(_admissionBudget, TestContext.Current.CancellationToken).AsTask();
