@@ -63,7 +63,9 @@ public sealed class ThemeContractTests
         Assert.NotEmpty(references);
         foreach (XElement[] resources in themes.Values)
         {
-            Assert.Empty(references.Except(Keys(common).Concat(Keys(resources)), StringComparer.Ordinal));
+            XElement tones = ReadExtracted("ButtonToneTokens").Root!;
+            string[] toneKeys = [.. tones.Descendants().Attributes(Xaml + "Key").Select(attribute => attribute.Value)];
+            Assert.Empty(references.Except(Keys(common).Concat(Keys(resources)).Concat(toneKeys), StringComparer.Ordinal));
         }
     }
 
@@ -75,8 +77,9 @@ public sealed class ThemeContractTests
         Assert.Empty(styles.Descendants(Presentation + "ControlTheme"));
         foreach (XElement style in styles.Descendants(Presentation + "Style"))
         {
-            string selector = style.Attribute("Selector")!.Value;
-            foreach (string branch in selector.Split(','))
+            string selector = string.Join(" ", style.AncestorsAndSelf(Presentation + "Style")
+                .Reverse().Select(ancestor => ancestor.Attribute("Selector")!.Value));
+            foreach (string branch in style.AncestorsAndSelf(Presentation + "Style").Last().Attribute("Selector")!.Value.Split(','))
             {
                 Assert.Matches(@"(?:Button|ToggleButton)\.(?:actionPrimary|actionNeutral|actionDanger|actionGhost|actionIconButton|chipAction)|Border\.chipStatus", branch);
             }

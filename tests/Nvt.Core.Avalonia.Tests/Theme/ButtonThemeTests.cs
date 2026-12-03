@@ -58,7 +58,7 @@ public sealed class ButtonThemeTests
                         }
 
                         SetState(button, state);
-                        (string background, string border, string foreground) = ExpectedColors(role, state, dark);
+                        (string background, string border, string foreground) = ExpectedColors(role, state, dark, primitive == "actionIconButton");
                         AssertBrush(button, background, button.Background);
                         AssertBrush(button, border, button.BorderBrush);
                         AssertBrush(button, foreground, button.Foreground);
@@ -70,7 +70,8 @@ public sealed class ButtonThemeTests
                         if (!button.IsEnabled) Assert.NotEqual(restText, Assert.IsAssignableFrom<ISolidColorBrush>(button.Foreground).Color);
                         Assert.Equal(role.StartsWith("actionGhost flat", StringComparison.Ordinal) ? new Thickness(0) : new Thickness(1), button.BorderThickness);
                         Border overlay = Assert.Single(button.GetVisualDescendants().OfType<Border>(), b => b.Name == "PrimaryPressedBorder");
-                        Assert.Equal(role == "actionPrimary" && state.Contains("pressed", StringComparison.OrdinalIgnoreCase) && button.IsEnabled, overlay.IsVisible);
+                        Assert.Equal(role == "actionPrimary" && state.Contains("pressed", StringComparison.OrdinalIgnoreCase) && button.IsEnabled &&
+                            (primitive != "actionIconButton" || state.Contains("checked", StringComparison.OrdinalIgnoreCase)), overlay.IsVisible);
                         Assert.Equal(new Thickness(2), overlay.BorderThickness);
                     }
                 }
@@ -85,7 +86,7 @@ public sealed class ButtonThemeTests
     [InlineData("actionDanger", "14,0", 1, 999)]
     [InlineData("actionGhost", "14,0", 1, 999)]
     [InlineData("chipAction", "14,0", 1, 999)]
-    [InlineData("actionIconButton", "0", 1, 999)]
+    [InlineData("actionIconButton", "0", 1, 6)]
     public void RolesKeepLayoutAndTextContracts(string primitive, string padding, double border, double radius)
     {
         foreach (bool dark in new[] { false, true })
@@ -183,11 +184,11 @@ public sealed class ButtonThemeTests
     [InlineData("", "actionPrimary", "Nvt.Focus.RingBrush", 999)]
     [InlineData("", "actionDanger", "Nvt.Focus.DangerRingBrush", 999)]
     [InlineData("", "actionGhost", "Nvt.Focus.RingBrush", 999)]
-    [InlineData("actionIconButton", "", "Nvt.Focus.RingBrush", 999)]
-    [InlineData("actionIconButton", "actionNeutral", "Nvt.Focus.RingBrush", 999)]
-    [InlineData("actionIconButton", "actionPrimary", "Nvt.Focus.RingBrush", 999)]
-    [InlineData("actionIconButton", "actionDanger", "Nvt.Focus.DangerRingBrush", 999)]
-    [InlineData("actionIconButton", "actionGhost", "Nvt.Focus.RingBrush", 999)]
+    [InlineData("actionIconButton", "", "Nvt.Focus.RingBrush", 10)]
+    [InlineData("actionIconButton", "actionNeutral", "Nvt.Focus.RingBrush", 10)]
+    [InlineData("actionIconButton", "actionPrimary", "Nvt.Focus.RingBrush", 10)]
+    [InlineData("actionIconButton", "actionDanger", "Nvt.Focus.DangerRingBrush", 10)]
+    [InlineData("actionIconButton", "actionGhost", "Nvt.Focus.RingBrush", 10)]
     [InlineData("", "chipAction", "Nvt.Focus.RingBrush", 999)]
     [InlineData("", "chipAction active", "Nvt.Focus.RingBrush", 999)]
     [InlineData("", "chipAction actionDanger", "Nvt.Focus.RingBrush", 999)]
@@ -571,7 +572,7 @@ public sealed class ButtonThemeTests
         }
     }
 
-    private static Window CreateHost(Control content, bool dark)
+    internal static Window CreateHost(Control content, bool dark)
     {
         var tokens = new Uri("avares://Nvt.Core.Avalonia/Theme/ThemeTokens.axaml");
         var styles = new Uri("avares://Nvt.Core.Avalonia/Theme/ButtonStyles.axaml");
@@ -593,14 +594,14 @@ public sealed class ButtonThemeTests
         return host;
     }
 
-    private static void Show(Window host)
+    internal static void Show(Window host)
     {
         host.Show();
         UiTestDispatcher.Capture(host).RunJobs();
         host.UpdateLayout();
     }
 
-    private static Button CreateButton(string primitive, string role, bool toggle, Control content)
+    internal static Button CreateButton(string primitive, string role, bool toggle, Control content)
     {
         Button button = toggle ? new StateToggleButton() : new StateButton();
         button.Content = content;
@@ -615,7 +616,7 @@ public sealed class ButtonThemeTests
         return button;
     }
 
-    private static void SetState(Button button, string state)
+    internal static void SetState(Button button, string state)
     {
         button.IsEnabled = !state.StartsWith("disabled", StringComparison.Ordinal);
         if (button is StateToggleButton toggle)
@@ -632,12 +633,21 @@ public sealed class ButtonThemeTests
         }
     }
 
-    private static (string Background, string Border, string Foreground) ExpectedColors(string role, string state, bool dark)
+    internal static (string Background, string Border, string Foreground) ExpectedColors(string role, string state, bool dark, bool icon = false)
     {
         bool selected = state.Contains("checked", StringComparison.OrdinalIgnoreCase) || role is "chipAction active" or "actionGhost flat active";
         bool hover = state.Contains("hover", StringComparison.OrdinalIgnoreCase);
         bool pressed = state.Contains("pressed", StringComparison.OrdinalIgnoreCase);
         bool flat = role.StartsWith("actionGhost flat", StringComparison.Ordinal);
+        if ((icon || role == "actionIconButton") && (!selected || state.StartsWith("disabled", StringComparison.Ordinal)))
+        {
+            if (state.StartsWith("disabled", StringComparison.Ordinal)) return ("Transparent", "Transparent", "NfcTextDisabledBrush");
+            string tone = role == "actionDanger" ? "Danger" : "Accent";
+            string label = tone == "Danger" ? (hover || pressed ? "NfcDangerTextStrongBrush" : "NfcDangerTextBrush")
+                : hover || pressed ? "NfcAccentStrongBrush" : "NfcAccentBrush";
+            return ($"Nvt.Button.{tone}.{(pressed ? "PressedFillBrush" : hover ? "HoverFillBrush" : "RestBrush")}",
+                $"Nvt.Button.{tone}.{(pressed ? "PressedBorderBrush" : hover ? "HoverBorderBrush" : "RestBrush")}", label);
+        }
         if (state.StartsWith("disabled", StringComparison.Ordinal))
             return flat ? ("Transparent", "Transparent", "NfcTextDisabledBrush") : ("NfcSurfaceSubtleBrush", "NfcBorderMutedBrush", "NfcTextDisabledBrush");
         if (flat && selected) return (pressed ? "Nvt.Interaction.PressedFillBrush" : hover ? "NfcSelectionSurfaceBrush" : "NfcAccentSurfaceBrush",
@@ -665,7 +675,7 @@ public sealed class ButtonThemeTests
         AdornerLayer.GetAdornerLayer(button)!.Children.OfType<Border>()
             .Where(ring => AdornerLayer.GetAdornedElement(ring) == button);
 
-    private static void AssertBrush(Control owner, string key, IBrush? actual)
+    internal static void AssertBrush(Control owner, string key, IBrush? actual)
     {
         Color expected = key == "Transparent" ? Colors.Transparent : BrushColor(owner, key);
         Assert.Equal(expected, Assert.IsAssignableFrom<ISolidColorBrush>(actual).Color);

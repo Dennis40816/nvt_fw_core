@@ -3,6 +3,7 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:theme="using:Nvt.Core.Avalonia.Theme">
   <!-- Each tone blends the surface toward its own color. Rest is the hover fill at alpha zero, so a hover fade keeps its hue. -->
   <!-- Accent hover fills are stronger than the other tones to keep 1.25:1 on the subtle surface with every tool accent. -->
+  <x:Double x:Key="Nvt.Button.SmallIconSize">26</x:Double>
   <ResourceDictionary.ThemeDictionaries>
     <ResourceDictionary x:Key="Light">
       <SolidColorBrush x:Key="Nvt.Button.Accent.RestBrush" theme:AccentBrush.Transparent="True" theme:AccentBrush.From="{DynamicResource NfcSurfaceBrush}" theme:AccentBrush.To="{DynamicResource NfcAccentBrush}" theme:AccentBrush.Amount="0.20" />
