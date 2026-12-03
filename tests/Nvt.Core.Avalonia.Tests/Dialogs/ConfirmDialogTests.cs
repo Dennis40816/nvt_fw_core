@@ -143,7 +143,7 @@ public sealed class ConfirmDialogTests
             dialog.Styles.Add(new StyleInclude(_buttonStylesUri) { Source = _buttonStylesUri });
             Button confirm = dialog.FindControl<Button>("ConfirmButton")!;
             Button cancel = dialog.FindControl<Button>("CancelButton")!;
-            var actions = Assert.IsType<StackPanel>(confirm.Parent);
+            var actions = Assert.IsType<WrapPanel>(confirm.Parent);
             if (setBeforeShow) dialog.DefaultButton = ConfirmDialogButton.Cancel;
             dialog.Show();
             if (!setBeforeShow)
@@ -312,11 +312,12 @@ public sealed class ConfirmDialogTests
                 row => Assert.Equal(GridLength.Auto, row.Height));
             Assert.Equal(15, dialog.FindControl<SelectableTextBlock>("TitleText")!.FontSize);
             Assert.Equal(new Thickness(0, 8, 0, 0), dialog.FindControl<SelectableTextBlock>("MessageText")!.Margin);
-            StackPanel actions = Assert.IsType<StackPanel>(grid.Children[^1]);
+            Grid footer = Assert.IsAssignableFrom<Grid>(grid.Children[^1]);
+            WrapPanel actions = Assert.IsType<WrapPanel>(footer.Children[^1]);
             Assert.Equal(HorizontalAlignment.Right, actions.HorizontalAlignment);
             Assert.Equal(Orientation.Horizontal, actions.Orientation);
-            Assert.Equal(8, actions.Spacing);
-            Assert.Equal(new Thickness(0, 14, 0, 0), actions.Margin);
+            Assert.Equal(8, actions.ItemSpacing);
+            Assert.Equal(new Thickness(0, 14, 0, 0), footer.Margin);
             Assert.All(actions.Children, child =>
             {
                 Button button = Assert.IsType<Button>(child);

@@ -21,6 +21,8 @@ A long message scrolls in both windows. The title and the buttons stay in place.
 
 `ConfirmDialog.DismissText` and `DismissTip` add a third button that leaves the choice open. The button and Escape close the dialog without a result. Closing the window does the same. `ShowDialog<bool?>` then returns null, while Cancel returns false. `ShowDialog<bool>` returns false for all of them. Cancel moves to the left edge, away from the other two buttons, unless it is the default button. The window is sized as above. Without `DismissText`, Escape does nothing in the confirmation.
 
+Changing `DefaultButton` keeps keyboard focus and its focus ring on the same control. Long action labels wrap to additional footer rows; a separated Cancel gets its own row when both groups do not fit. The two-button layout with short labels is unchanged.
+
 `WarningDialog.CloseOnEscape` lets Escape run OK. It is off by default.
 
 ## Provenance

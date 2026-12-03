@@ -21,6 +21,8 @@
 
 `ConfirmDialog.DismissText` 與 `DismissTip` 加第三個按鈕，讓使用者暫不選擇。這個按鈕與 Escape 都以沒有結果的方式關閉對話框。直接關閉視窗也一樣。此時 `ShowDialog<bool?>` 回傳 null，取消按鈕則回傳 false。`ShowDialog<bool>` 對這些情況都回傳 false。除非取消是預設按鈕，否則它移到最左邊，與另外兩個按鈕分開。視窗尺寸同上。沒有設定 `DismissText` 時，確認視窗的 Escape 沒有作用。
 
+變更 `DefaultButton` 時，同一個控制項會保留鍵盤焦點與焦點框狀態。按鈕文字過長時，頁尾會換列；若左右兩組放不下，分開的取消按鈕會獨佔一列。兩個短文字按鈕的版面不變。
+
 `WarningDialog.CloseOnEscape` 讓 Escape 執行 OK。預設關閉。
 
 ## 來源

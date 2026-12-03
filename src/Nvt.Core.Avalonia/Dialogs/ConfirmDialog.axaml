@@ -1,5 +1,6 @@
 <!-- // Copyright (c) 2026 Dennis Liu. All rights reserved. -->
 <Window xmlns="https://github.com/avaloniaui"
+        xmlns:dialogs="using:Nvt.Core.Avalonia.Dialogs"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="Nvt.Core.Avalonia.Dialogs.ConfirmDialog"
         Width="360"
@@ -11,16 +12,14 @@
     <StyleInclude Source="avares://Nvt.Core.Avalonia/Dialogs/DialogsStyles.axaml"/>
   </Window.Styles>
   <Border Padding="16">
-    <Grid RowDefinitions="Auto,*,Auto" ColumnDefinitions="Auto,*">
+    <Grid RowDefinitions="Auto,*,Auto">
       <SelectableTextBlock x:Name="TitleText"
                            Grid.Row="0"
-                           Grid.ColumnSpan="2"
                            FontSize="15"
                            FontWeight="SemiBold"
                            Foreground="{DynamicResource NfcTextStrongBrush}"/>
       <ScrollViewer x:Name="MessageScroll"
                     Grid.Row="1"
-                    Grid.ColumnSpan="2"
                     HorizontalScrollBarVisibility="Disabled"
                     VerticalScrollBarVisibility="Auto">
         <StackPanel Spacing="{DynamicResource NfcSpace8}">
@@ -48,47 +47,51 @@
           </Border>
         </StackPanel>
       </ScrollViewer>
-      <!-- Holds the button that the footer keeps apart; ConfirmDialogLayout swaps Dismiss and Cancel. -->
-      <StackPanel x:Name="LeadingActions"
-                  Grid.Row="2"
-                  Orientation="Horizontal"
-                  HorizontalAlignment="Left"
+      <dialogs:ConfirmDialogFooter Grid.Row="2"
+                                   ColumnDefinitions="Auto,*"
+                                   RowDefinitions="Auto,Auto"
+                                   Margin="0,14,0,0">
+        <!-- Holds the button that the footer keeps apart; ConfirmDialogLayout swaps Dismiss and Cancel. -->
+        <StackPanel x:Name="LeadingActions"
+                    Orientation="Horizontal"
+                    HorizontalAlignment="Left"
+                    IsVisible="False"
+                    Margin="0,0,8,0">
+          <Button x:Name="DismissButton"
+                  Classes="actionNeutral"
                   IsVisible="False"
-                  Margin="0,14,8,0">
-        <Button x:Name="DismissButton"
-                Classes="actionNeutral"
-                IsVisible="False"
-                Click="DismissButtonClick"/>
-      </StackPanel>
-      <StackPanel x:Name="Actions"
-                  Grid.Row="2"
-                  Grid.Column="1"
-                  Orientation="Horizontal"
-                  HorizontalAlignment="Right"
-                  Spacing="{DynamicResource NfcSpace8}"
-                  Margin="0,14,0,0">
-        <Button x:Name="CancelButton"
-                Classes="actionNeutral confirmDialogDangerButton"
-                Click="CancelButtonClick">
-          <StackPanel Classes="confirmDialogDangerContent"
-                      Orientation="Horizontal"
-                      Spacing="{DynamicResource NfcSpace8}"
-                      VerticalAlignment="Center">
-            <Path x:Name="CancelIcon"
-                  Classes="confirmDialogDangerIcon"
-                  Data="{DynamicResource NfcCloseIconGeometry}"
-                  IsVisible="False"/>
-            <SelectableTextBlock x:Name="CancelButtonText"
-                                 Classes="confirmDialogDangerText"/>
-          </StackPanel>
-        </Button>
-        <Button x:Name="ConfirmButton"
-                Classes="actionPrimary"
-                IsDefault="True"
-                Click="ConfirmButtonClick">
-          <SelectableTextBlock x:Name="ConfirmButtonText"/>
-        </Button>
-      </StackPanel>
+                  Click="DismissButtonClick"/>
+        </StackPanel>
+        <WrapPanel x:Name="Actions"
+                    Grid.Column="1"
+                    Orientation="Horizontal"
+                    HorizontalAlignment="Right"
+                    ItemSpacing="{DynamicResource NfcSpace8}"
+                    LineSpacing="{DynamicResource NfcSpace8}"
+                    ItemsAlignment="End">
+          <Button x:Name="CancelButton"
+                  Classes="actionNeutral confirmDialogDangerButton"
+                  Click="CancelButtonClick">
+            <StackPanel Classes="confirmDialogDangerContent"
+                        Orientation="Horizontal"
+                        Spacing="{DynamicResource NfcSpace8}"
+                        VerticalAlignment="Center">
+              <Path x:Name="CancelIcon"
+                    Classes="confirmDialogDangerIcon"
+                    Data="{DynamicResource NfcCloseIconGeometry}"
+                    IsVisible="False"/>
+              <SelectableTextBlock x:Name="CancelButtonText"
+                                   Classes="confirmDialogDangerText"/>
+            </StackPanel>
+          </Button>
+          <Button x:Name="ConfirmButton"
+                  Classes="actionPrimary"
+                  IsDefault="True"
+                  Click="ConfirmButtonClick">
+            <SelectableTextBlock x:Name="ConfirmButtonText"/>
+          </Button>
+        </WrapPanel>
+      </dialogs:ConfirmDialogFooter>
     </Grid>
   </Border>
 </Window>

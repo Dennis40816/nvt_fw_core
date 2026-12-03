@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -143,6 +144,74 @@ public sealed class DialogDismissTests
         dialog.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
         host.RunJobs();
         Assert.Equal(!closeOnEscape, dialog.IsVisible);
+    }
+
+    /// <summary>Changing the default after tabbing to Cancel keeps its focus ring and Enter result.</summary>
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ChangingDefaultPreservesCancelFocus(bool keyboard)
+    {
+        using var host = new DialogTestHost<ConfirmDialog>(CreateWithDismiss);
+        ConfirmDialog dialog = host.Dialog;
+        dialog.DefaultButton = ConfirmDialogButton.Cancel;
+        var owner = new Window();
+        try
+        {
+            owner.Show();
+            Task<bool?> result = dialog.ShowDialog<bool?>(owner);
+            host.RunJobs();
+            Button cancel = dialog.FindControl<Button>("CancelButton")!;
+            if (keyboard)
+            {
+                for (int press = 0; press < 12 && !cancel.IsFocused; press++)
+                    dialog.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.None);
+            }
+            else Assert.True(cancel.Focus(NavigationMethod.Pointer));
+            Assert.True(cancel.IsFocused);
+            Assert.Equal(keyboard, cancel.Classes.Contains(":focus-visible"));
+
+            dialog.DefaultButton = ConfirmDialogButton.Confirm;
+            host.RunJobs();
+
+            Assert.True(cancel.IsFocused);
+            Assert.Equal(keyboard, cancel.Classes.Contains(":focus-visible"));
+            dialog.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            Assert.True(result.IsCompleted);
+            Assert.False(await result);
+        }
+        finally { owner.Close(); }
+    }
+
+    /// <summary>Long action labels wrap into fully visible rows inside the fixed-width window.</summary>
+    [AvaloniaTheory]
+    [InlineData(ConfirmDialogButton.Cancel)]
+    [InlineData(ConfirmDialogButton.Confirm)]
+    public void LongButtonsStayInsideTheWindow(ConfirmDialogButton defaultButton)
+    {
+        using var host = new DialogTestHost<ConfirmDialog>(() => new ConfirmDialog("Unsaved project",
+            "Save the project before loading another one?", "Save and load the selected project",
+            "Load the selected project without saving")
+        {
+            DismissText = "Continue editing this project",
+            DefaultButton = defaultButton,
+        });
+        ConfirmDialog dialog = host.Dialog;
+        dialog.Show();
+        host.RunJobs();
+
+        Rect window = new(default(Point), dialog.ClientSize);
+        string[] names = ["ConfirmButton", "CancelButton", "DismissButton"];
+        foreach (string name in names)
+        {
+            Button button = dialog.FindControl<Button>(name)!;
+            Rect bounds = host.BoundsOf(name);
+            Assert.True(button.IsEffectivelyVisible);
+            Assert.True(window.Contains(bounds), $"{name}: {bounds} outside {window}");
+            button.Measure(Size.Infinity);
+            Assert.True(bounds.Width >= button.DesiredSize.Width, $"{name}: clipped label");
+        }
+        Assert.True(names.Select(name => host.BoundsOf(name).Top).Distinct().Count() > 1);
     }
 
     private static ConfirmDialog CreateWithDismiss() =>

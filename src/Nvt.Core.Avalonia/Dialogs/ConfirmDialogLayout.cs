@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
 using Avalonia.Controls;
+using Avalonia.Input;
 
 namespace Nvt.Core.Avalonia.Dialogs;
 
@@ -16,6 +17,9 @@ internal static class ConfirmDialogLayout
     /// </summary>
     internal static void ArrangeActions(Panel leading, Panel actions, Button confirm, Button cancel, Button dismiss)
     {
+        var focused = TopLevel.GetTopLevel(confirm)?.FocusManager?.GetFocusedElement() as Control;
+        bool restoreFocus = confirm.IsKeyboardFocusWithin || cancel.IsKeyboardFocusWithin || dismiss.IsKeyboardFocusWithin;
+        bool focusVisible = focused?.Classes.Contains(":focus-visible") == true;
         Button[] ordered = cancel.IsDefault ? [confirm, cancel] : [cancel, confirm];
         Button[] left = [dismiss];
         Button[] right = ordered;
@@ -31,6 +35,8 @@ internal static class ConfirmDialogLayout
         Place(leading, left);
         Place(actions, right);
         leading.IsVisible = dismiss.IsVisible && left.Length > 0;
+        if (restoreFocus && focused is { IsFocused: false })
+            focused.Focus(focusVisible ? NavigationMethod.Tab : NavigationMethod.Unspecified);
     }
 
     private static void RemoveOthers(Panel panel, Button[] wanted) =>
