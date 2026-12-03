@@ -176,7 +176,7 @@ public sealed class WarningDialogTests
             Assert.Equal(32, ok.Height);
             Assert.Equal(new Thickness(14, 0), ok.Padding);
             Assert.Equal(new CornerRadius(999), ok.CornerRadius);
-            Assert.True(Application.Current.TryGetResource("NfcAccentBrush", dialog.ActualThemeVariant, out object? accent));
+            Assert.True(Application.Current.TryGetResource("Nvt.Button.Accent.RestBrush", dialog.ActualThemeVariant, out object? accent));
             Assert.Same(accent, ok.Background);
             TextBlock label = Assert.Single(ok.GetVisualDescendants().OfType<TextBlock>());
             Assert.Equal(TextWrapping.NoWrap, label.TextWrapping);

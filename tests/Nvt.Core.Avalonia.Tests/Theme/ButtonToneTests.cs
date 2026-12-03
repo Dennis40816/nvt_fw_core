@@ -42,41 +42,66 @@ public sealed class ButtonToneTests(ITestOutputHelper output)
         from dark in _themes
         select new object[] { tool, dark };
 
+    public static IEnumerable<object[]> ContrastVariants() =>
+        Variants().Concat([new object[] { "Default", false }, new object[] { "Default", true }]);
+
     /// <summary>Hover and pressed fills are visible steps, and every label stays readable.</summary>
     [AvaloniaTheory]
-    [MemberData(nameof(Variants))]
+    [MemberData(nameof(ContrastVariants))]
     public void ToneFillsAreVisibleAndLabelsReadable(string tool, bool dark)
     {
-        using var scope = new AccentSelectionScope(tool, dark);
-        var consumer = new Border();
-        scope.Show(consumer);
-        var failures = new List<string>();
-        void Check(string name, Color first, Color second, double floor)
+        using var scope = tool == "Default" ? null : new AccentSelectionScope(tool, dark);
+        var consumer = new StackPanel();
+        Window host = scope?.Show(consumer) ?? ButtonThemeTests.CreateHost(consumer, dark);
+        try
         {
-            double ratio = ShownColor.Contrast(first, second);
-            string line = $"{tool} {(dark ? "Dark" : "Light")} {name}: {ratio:F3}:1 (floor {floor}:1)";
-            output.WriteLine(line);
-            if (ratio < floor) failures.Add(line);
-        }
-
-        foreach ((string tone, string target, string strong) in _tones)
-        {
-            Color hover = ResourceColor(consumer, $"Nvt.Button.{tone}.HoverFillBrush");
-            Color pressed = ResourceColor(consumer, $"Nvt.Button.{tone}.PressedFillBrush");
-            foreach (string parent in _parents)
+            ButtonThemeTests.Show(host);
+            var failures = new List<string>();
+            void Check(string name, Color first, Color second, double floor)
             {
-                Color surface = ResourceColor(consumer, parent);
-                Check($"{tone} hover fill / {parent}", hover, surface, FillFloor);
-                Assert.True(ShownColor.Contrast(pressed, surface) > ShownColor.Contrast(hover, surface), $"{tone} pressed on {parent}");
+                double ratio = ShownColor.Contrast(first, second);
+                string line = $"{tool} {(dark ? "Dark" : "Light")} {name}: {ratio:F3}:1 (floor {floor}:1)";
+                output.WriteLine(line);
+                if (ratio < floor) failures.Add(line);
             }
 
-            Color label = ResourceColor(consumer, strong);
-            Check($"{tone} label / hover fill", label, hover, TextFloor);
-            Check($"{tone} label / pressed fill", label, pressed, TextFloor);
-            Check($"{tone} rest label / NfcSurfaceBrush", ResourceColor(consumer, target), ResourceColor(consumer, "NfcSurfaceBrush"), TextFloor);
-        }
+            foreach ((string tone, string target, string strong) in _tones)
+            {
+                Color hover = ResourceColor(consumer, $"Nvt.Button.{tone}.HoverFillBrush");
+                Color pressed = ResourceColor(consumer, $"Nvt.Button.{tone}.PressedFillBrush");
+                foreach (string parent in _parents)
+                {
+                    Color surface = ResourceColor(consumer, parent);
+                    Check($"{tone} hover fill / {parent}", hover, surface, FillFloor);
+                    Assert.True(ShownColor.Contrast(pressed, surface) > ShownColor.Contrast(hover, surface), $"{tone} pressed on {parent}");
+                    Check($"{tone} rest label / {parent}", ResourceColor(consumer, target), surface, TextFloor);
+                }
 
-        Assert.Empty(failures);
+                Color label = ResourceColor(consumer, strong);
+                Check($"{tone} label / hover fill", label, hover, TextFloor);
+                Check($"{tone} label / pressed fill", label, pressed, TextFloor);
+                foreach (bool toggle in _themes)
+                {
+                    string role = tone == "Accent" ? "actionPrimary" : tone == "Danger" ? "actionDanger" : "actionNeutral";
+                    Button button = ButtonThemeTests.CreateButton("", role, toggle, new TextBlock());
+                    consumer.Children.Add(button);
+                    host.UpdateLayout();
+                    foreach (string state in new[] { "rest", "hover", "pressed" })
+                    {
+                        ButtonThemeTests.SetState(button, state);
+                        foreach (string parent in _parents)
+                        {
+                            Color fill = ShownColor.Over(button.Background, ResourceColor(button, parent));
+                            Check($"{role} {(toggle ? "ToggleButton" : "Button")} {state} on {parent}",
+                                ShownColor.Over(button.Foreground, fill), fill, TextFloor);
+                        }
+                    }
+                }
+            }
+
+            Assert.Empty(failures);
+        }
+        finally { host.Close(); }
     }
 
     /// <summary>Every tone brush is its surface blend, and rest is the hover fill at alpha zero.</summary>

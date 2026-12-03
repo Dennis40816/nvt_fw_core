@@ -201,7 +201,7 @@ public sealed class ConfirmDialogTests
 
             Point center = cancel.TranslatePoint(new Point(cancel.Bounds.Width / 2, cancel.Bounds.Height / 2), dialog)!.Value;
             dialog.MouseMove(center);
-            AssertColor(icon.Stroke, "NfcDangerTextBrush", dialog.ActualThemeVariant);
+            AssertColor(icon.Stroke, "NfcDangerTextStrongBrush", dialog.ActualThemeVariant);
             AssertSameColor(label.Foreground, icon.Stroke);
 
             dialog.MouseMove(new Point(1, 1));

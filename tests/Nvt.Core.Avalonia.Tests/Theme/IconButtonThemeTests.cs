@@ -6,6 +6,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
+using Avalonia.VisualTree;
 using Nvt.Core.Avalonia.Theme;
 using Xunit;
 using static Nvt.Core.Avalonia.Tests.Theme.ButtonThemeTests;
@@ -13,23 +14,26 @@ using static Nvt.Core.Avalonia.Tests.Toggle.ToggleTestHost;
 
 namespace Nvt.Core.Avalonia.Tests.Theme;
 
-/// <summary>Exercises icon tone precedence, modifiers, exclusions and the beginning of a hover fade.</summary>
+/// <summary>Exercises shared icon and text tones, modifiers, exclusions and the beginning of a hover fade.</summary>
 public sealed class IconButtonThemeTests
 {
     /// <summary>Explicit tones win over every role combination and Default restores the class fallback.</summary>
     [AvaloniaTheory]
-    [InlineData("")]
-    [InlineData("actionGhost")]
-    [InlineData("actionNeutral")]
-    [InlineData("actionPrimary")]
-    [InlineData("actionDanger")]
-    [InlineData("actionGhost actionDanger")]
-    public void TonePrecedenceAppliesToEveryEnabledAndDisabledState(string role)
+    [InlineData("actionIconButton", "")]
+    [InlineData("actionIconButton", "actionGhost")]
+    [InlineData("actionIconButton", "actionNeutral")]
+    [InlineData("actionIconButton", "actionPrimary")]
+    [InlineData("actionIconButton", "actionDanger")]
+    [InlineData("actionIconButton", "actionGhost actionDanger")]
+    [InlineData("", "actionPrimary")]
+    [InlineData("", "actionNeutral")]
+    [InlineData("", "actionDanger")]
+    public void TonePrecedenceAppliesToEveryEnabledAndDisabledState(string primitive, string role)
     {
         foreach (bool dark in new[] { false, true })
             foreach (bool toggle in new[] { false, true })
             {
-                Button button = CreateButton("actionIconButton", role, toggle, new TextBlock { Text = "+" });
+                Button button = CreateButton(primitive, role, toggle, new TextBlock { Text = "+" });
                 Window host = CreateHost(button, dark);
                 try
                 {
@@ -38,10 +42,11 @@ public sealed class IconButtonThemeTests
                     {
                         ButtonTone.SetTone(button, tone);
                         string name = tone == ButtonToneKind.Default
-                            ? role.Contains("actionDanger", StringComparison.Ordinal) ? "Danger" : "Accent" : tone.ToString();
+                            ? role.Contains("actionDanger", StringComparison.Ordinal) ? "Danger"
+                                : primitive.Length == 0 && role == "actionNeutral" ? "Neutral" : "Accent" : tone.ToString();
                         string restLabel = name == "Danger" ? "NfcDangerTextBrush" : name == "Accent" ? "NfcAccentBrush" : "NfcTextBrush";
                         string strongLabel = name == "Danger" ? "NfcDangerTextStrongBrush" : name == "Accent" ? "NfcAccentStrongBrush" : "NfcTextBrush";
-                        foreach (string state in new[] { "rest", "hover", "flyout", "pressed", "disabled", "disabledHover", "disabledPressed" })
+                        foreach (string state in new[] { "rest", "hover", "flyout", "pressed", "disabled", "disabledHover", "disabledPressed", "disabledChecked", "disabledCheckedHover", "disabledCheckedPressed" })
                         {
                             ButtonThemeTests.SetState(button, state);
                             ((IPseudoClasses)button.Classes).Set(":flyout-open", state == "flyout");
@@ -52,6 +57,9 @@ public sealed class IconButtonThemeTests
                             AssertBrush(button, disabled ? "Transparent" : $"Nvt.Button.{name}.{fill}", button.Background);
                             AssertBrush(button, disabled ? "Transparent" : $"Nvt.Button.{name}.{border}", button.BorderBrush);
                             AssertBrush(button, disabled ? "NfcTextDisabledBrush" : hover || state == "pressed" ? strongLabel : restLabel, button.Foreground);
+                            Assert.Equal(new CornerRadius(primitive.Length == 0 ? 999 : 6), button.CornerRadius);
+                            Assert.Equal(button.CornerRadius, Assert.Single(button.GetVisualDescendants().OfType<Border>(),
+                                border => border.Name == "RoleBorder").CornerRadius);
                             Assert.Equal(new Thickness(1), button.BorderThickness);
                             Assert.Equal(1, button.Opacity);
                         }
@@ -104,32 +112,39 @@ public sealed class IconButtonThemeTests
 
     /// <summary>Flat ghosts and floating buttons retain their old colors and geometry, even with new modifiers.</summary>
     [AvaloniaTheory]
-    [InlineData("actionGhost flat", "actionGhost flat", 0)]
-    [InlineData("floating", "", 999)]
-    [InlineData("actionGhost floating", "actionGhost", 999)]
-    [InlineData("actionDanger floating", "actionDanger", 999)]
-    [InlineData("actionPrimary floating", "actionPrimary", 999)]
-    public void ExcludedClassesKeepTheirPreviousStates(string classes, string role, double radius)
+    [InlineData("actionIconButton", "actionGhost flat", "actionGhost flat", 0)]
+    [InlineData("actionIconButton", "floating", "", 999)]
+    [InlineData("actionIconButton", "actionGhost floating", "actionGhost", 999)]
+    [InlineData("actionIconButton", "actionDanger floating", "actionDanger", 999)]
+    [InlineData("actionIconButton", "actionPrimary floating", "actionPrimary", 999)]
+    [InlineData("", "actionPrimary floating", "actionPrimary", 999)]
+    [InlineData("", "actionNeutral floating", "actionNeutral", 999)]
+    [InlineData("", "actionDanger floating", "actionDanger", 999)]
+    public void ExcludedClassesKeepTheirPreviousStates(string primitive, string classes, string role, double radius)
     {
         foreach (bool dark in new[] { false, true })
             foreach (bool toggle in new[] { false, true })
             {
-                Button button = CreateButton("actionIconButton", classes + " small backed", toggle, new TextBlock());
+                Button button = CreateButton(primitive, classes + " small backed", toggle, new TextBlock());
                 ButtonTone.SetTone(button, ButtonToneKind.Danger);
                 Window host = CreateHost(button, dark);
                 try
                 {
                     ButtonThemeTests.Show(host);
-                    Assert.Equal(new Size(32, 32), button.Bounds.Size);
+                    Assert.Equal(32, button.Bounds.Height);
+                    if (primitive.Length != 0) Assert.Equal(32, button.Bounds.Width);
+                    Assert.Equal(new Thickness(primitive.Length == 0 ? 14 : 0, 0), button.Padding);
                     Assert.Equal(new CornerRadius(radius), button.CornerRadius);
                     foreach (string state in new[] { "rest", "hover", "pressed", "disabled", "checked", "checkedHover", "checkedPressed" })
                     {
                         if (!toggle && state.StartsWith("checked", StringComparison.Ordinal)) continue;
                         ButtonThemeTests.SetState(button, state);
-                        var expected = ExpectedColors(role, state, dark);
+                        var expected = ExpectedColors(role, state, dark, legacy: true);
                         AssertBrush(button, expected.Background, button.Background);
                         AssertBrush(button, expected.Border, button.BorderBrush);
                         AssertBrush(button, expected.Foreground, button.Foreground);
+                        Assert.Equal(role == "actionPrimary" && button.IsEnabled && state.Contains("Pressed", StringComparison.OrdinalIgnoreCase),
+                            Assert.Single(button.GetVisualDescendants().OfType<Border>(), border => border.Name == "PrimaryPressedBorder").IsVisible);
                     }
                 }
                 finally { host.Close(); }
@@ -158,15 +173,18 @@ public sealed class IconButtonThemeTests
 
     /// <summary>At fade start, the actual animated background already has the hover target's RGB at alpha zero.</summary>
     [AvaloniaTheory]
-    [InlineData(ButtonToneKind.Accent)]
-    [InlineData(ButtonToneKind.Danger)]
-    [InlineData(ButtonToneKind.Neutral)]
-    public void HoverFadeStartsWithTheTargetHue(ButtonToneKind tone)
+    [InlineData("actionIconButton", ButtonToneKind.Accent)]
+    [InlineData("actionIconButton", ButtonToneKind.Danger)]
+    [InlineData("actionIconButton", ButtonToneKind.Neutral)]
+    [InlineData("actionPrimary", ButtonToneKind.Accent)]
+    [InlineData("actionNeutral", ButtonToneKind.Neutral)]
+    [InlineData("actionDanger", ButtonToneKind.Danger)]
+    public void HoverFadeStartsWithTheTargetHue(string role, ButtonToneKind tone)
     {
         foreach (bool dark in new[] { false, true })
             foreach (bool toggle in new[] { false, true })
             {
-                Button button = CreateButton("actionIconButton", "", toggle, new TextBlock());
+                Button button = CreateButton("", role, toggle, new TextBlock());
                 ButtonTone.SetTone(button, tone);
                 Window host = CreateHost(button, dark);
                 host.Classes.Remove("reducedMotion");
@@ -181,6 +199,9 @@ public sealed class IconButtonThemeTests
                     Assert.Equal(0, start.A);
                     Assert.Equal((target.R, target.G, target.B), (start.R, start.G, start.B));
                     Assert.Equal(target, ColorOf(button.GetBaseValue(TemplatedControl.BackgroundProperty).Value));
+                    Assert.Equal(ResourceColor(button, $"Nvt.Button.{tone}.RestBrush"), ColorOf(button.BorderBrush));
+                    Assert.Equal(ResourceColor(button, $"Nvt.Button.{tone}.HoverBorderBrush"),
+                        ColorOf(button.GetBaseValue(TemplatedControl.BorderBrushProperty).Value));
                 }
                 finally { host.Close(); }
             }
