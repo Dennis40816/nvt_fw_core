@@ -37,7 +37,7 @@ The two model algorithms are extracted in full; NFC retains their language mappi
 `MemoizedIndexedReadOnlyList<T>(int count, Func<int, T> factory)` implements `IReadOnlyList<T>`.
 `T` must be a reference type.
 `Count` exposes the declared count.
-`MaterializedCount` is an internal diagnostic for successful row creation.
+`MaterializedCount` returns the number of successfully created rows. It was internal in 0.9.0 and is public again so a tool can assert deferred creation without a second counter.
 Each index allocates its lazy holder on first access.
 Concurrent readers share one published row per index.
 Factory exceptions are cached per index.

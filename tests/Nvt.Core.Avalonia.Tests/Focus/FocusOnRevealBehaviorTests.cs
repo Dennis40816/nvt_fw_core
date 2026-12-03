@@ -20,6 +20,45 @@ public sealed class FocusOnRevealBehaviorTests
             () => FocusOnRevealBehavior.GetIsEnabled(null!)).ParamName);
         Assert.Equal("element", Assert.Throws<ArgumentNullException>(
             () => FocusOnRevealBehavior.SetIsEnabled(null!, true)).ParamName);
+        Assert.False(FocusOnRevealBehavior.GetKeepsFocus(new Grid()));
+        Assert.Equal("element", Assert.Throws<ArgumentNullException>(
+            () => FocusOnRevealBehavior.GetKeepsFocus(null!)).ParamName);
+        Assert.Equal("element", Assert.Throws<ArgumentNullException>(
+            () => FocusOnRevealBehavior.SetKeepsFocus(null!, true)).ParamName);
+    }
+
+    /// <summary>A shown, enabled surface keeps outside reveals from taking focus, even when it opens after queuing.</summary>
+    [AvaloniaTheory]
+    [InlineData(true, true, false, false)]
+    [InlineData(false, true, false, true)]
+    [InlineData(true, false, false, true)]
+    [InlineData(true, true, true, true)]
+    public void ShownSurfaceKeepsOutsideRevealsFromTakingFocus(
+        bool surfaceVisible, bool surfaceEnabled, bool revealInside, bool expectedFocus)
+    {
+        var dispatcher = UiThread.RegisterCurrentDispatcher();
+        var other = new Grid { Focusable = true };
+        var revealed = new Grid { Focusable = true, IsVisible = false };
+        var content = new StackPanel();
+        var surface = new Border { Child = content, IsVisible = false, IsEnabled = surfaceEnabled };
+        var root = new StackPanel { Children = { other, surface } };
+        (revealInside ? content : root).Children.Add(revealed);
+        FocusOnRevealBehavior.SetIsEnabled(revealed, true);
+        FocusOnRevealBehavior.SetKeepsFocus(surface, true);
+        var window = new Window { Content = root };
+        try
+        {
+            window.Show();
+            dispatcher.RunJobs();
+            Assert.True(other.Focus());
+
+            revealed.IsVisible = true;
+            surface.IsVisible = surfaceVisible;
+            dispatcher.RunJobs();
+
+            Assert.Same(expectedFocus ? revealed : other, window.FocusManager?.GetFocusedElement());
+        }
+        finally { window.Close(); }
     }
 
     /// <summary>Ports NFC's loading-surface attachment contract as a runtime focus assertion.</summary>

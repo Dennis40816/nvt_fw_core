@@ -4,7 +4,7 @@
 
 The public attached behaviors in `src/Nvt.Core.Avalonia/Focus/` use namespace `Nvt.Core.Avalonia.Focus`:
 
-- `FocusOnRevealBehavior`: queues Tab focus on visual-tree attachment or when the target's own `IsVisible` becomes true, then checks that it is still opted in, effectively visible/enabled, and focusable.
+- `FocusOnRevealBehavior`: queues Tab focus on visual-tree attachment or when the target's own `IsVisible` becomes true, then checks that it is still opted in, effectively visible/enabled, focusable, and not kept out by a `KeepsFocus` surface. A surface marked `KeepsFocus` that is effectively visible and enabled when the queued focus runs stops reveals outside it from taking the keyboard. Reveals inside it still work, and a surface disabled under a blocking modal keeps nothing.
 - `FocusToolTipBehavior`: opens the existing tooltip on Tab/directional focus without transferring focus. Escape and ComboBox selection/dropdown closure close and suppress it; focus loss or pointer exit restores the tooltip service, and pointer entry restores it when the target is unfocused.
 
 Frozen parent baseline: NFC (`nvt_fw_combiner`), ref `origin/1.2.x`, full commit `60e3f28e9c9f9926097e642e22e59d2a92ebc00e`, Avalonia 12.0.5. Extracted source paths:
@@ -13,6 +13,8 @@ Frozen parent baseline: NFC (`nvt_fw_combiner`), ref `origin/1.2.x`, full commit
 - `src/NvtFwCombiner.Presentation.Avalonia/Behaviors/FocusToolTipBehavior.cs`
 
 Only the namespace and required copyright header differ from those behavior files. Generic assertions were ported from these frozen test paths into `tests/Nvt.Core.Avalonia.Tests/Focus/`:
+
+`KeepsFocus` was added later from NFC ref `origin/1.3.0`, full commit `0b42fab8a16eee2211a4d962cbf76c0c4e29a08b`, file `src/NvtFwCombiner.Presentation.Avalonia/Behaviors/FocusOnRevealBehavior.cs`. Its queued-reveal assertion comes from `tests/NvtFwCombiner.UiSmoke.Tests/FirmwareMismatchNoticeTests.cs` (`RevealQueuedBeforeTheSurfaceOpensDoesNotTakeTheKeyboard`), using synthetic controls.
 
 - `tests/NvtFwCombiner.UiSmoke.Tests/XamlControlStyleContractTests.Startup.cs` — `CatalogWarmupUsesAccessibleRetryableForegroundLoadingSurface` attachment/queued-focus contract, exercised at runtime.
 - `tests/NvtFwCombiner.UiSmoke.Tests/XamlControlStyleContractTests.cs` — `IcDetailTooltipUsesOneNonInteractiveFocusAwareCard` ComboBox tooltip lifecycle assertions, using synthetic choices.

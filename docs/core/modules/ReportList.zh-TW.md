@@ -37,7 +37,7 @@ internal 的非複製 `ObjectReadOnlyList<T>` 轉接器來自 `ReportIndexedRead
 `MemoizedIndexedReadOnlyList<T>(int count, Func<int, T> factory)` 實作 `IReadOnlyList<T>`。
 `T` 必須是參考型別。
 `Count` 傳回宣告的筆數。
-`MaterializedCount` 是計算成功建立列數的內部診斷成員。
+`MaterializedCount` 回傳成功建立的列數。0.9.0 曾改為 internal，現在恢復 public，讓工具不必自建第二個計數器就能斷言延遲建立。
 每個索引首次存取時才配置 lazy 容器。
 並行讀取者共用每個索引發布的同一列。
 工廠例外依索引快取。
