@@ -264,6 +264,8 @@ Core 不會自行擴大上限。admission allowance 保留整棵樹的總空間�
 
 `TryAcquireFile`、`TryAcquireWritableParent`、`TryAcquirePromotableTree` 與 delete-capable 方法保留不同 sharing 合約。缺少子項目的證據須在同一 held parent 下觀察兩次，不能把無法存取的祖先或建立競態視為缺少。`TryClone` 複製現有 handle，不重新依路徑取得；sharing 不變，每份複本有獨立所有權。取得失敗、取消、中斷 clone 與 hook 故障均釋放部分所有權。借用的 held root 仍屬呼叫端。
 
+精確檔案與樹的取得透過各自的 capture callback，共用祖先所有權、失敗映射與清理流程。
+
 `OpenReadOnlyFile` 將複製的 handle 交給呼叫端擁有的串流，固定串流緩衝區為 4,096 位元組。完整讀取使用 `BoundedFileReader.ReadAndHashAsync`，保留其 65,536 位元組緩衝區、尾端一位元組 probe 與最後長度／位置檢查；custody 不新增私有雜湊迴圈。
 
 ### Promotion 與相對寫入合約

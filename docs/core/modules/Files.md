@@ -264,6 +264,8 @@ Acquisition normalizes local fixed-volume absolute paths and rejects relative, U
 
 `TryAcquireFile`, `TryAcquireWritableParent`, `TryAcquirePromotableTree`, and the delete-capable acquisition methods retain their separate sharing contracts. Missing-child evidence requires two observations below the same held parent and does not collapse inaccessible ancestors or a creation race into absence. `TryClone` duplicates existing handles rather than reacquiring by path, preserves sharing, and independently owns every duplicate. Failed acquisition, cancellation, interrupted cloning and hook faults release partial ownership. Borrowed held roots remain caller-owned.
 
+Exact file and tree acquisition share ancestor ownership, failure mapping and cleanup through separate capture callbacks.
+
 `OpenReadOnlyFile` transfers a duplicate into a caller-owned stream. Its fixed stream buffer is 4,096 bytes. Complete reads use `BoundedFileReader.ReadAndHashAsync` with its existing 65,536-byte buffer, trailing-byte probe and final length/position checks; custody adds no private hash loop.
 
 ### Promotion and relative write contract
