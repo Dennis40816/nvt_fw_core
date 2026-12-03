@@ -393,6 +393,7 @@ Sources 只顯示圖示。休止動作沒有底色或外框；等級開關顯示
 的文案並隱藏 Reset filters；篩選後沒有符合項目時，顯示本地化篩選摘要與 Reset filters。
 Console 動作按鈕與選單項目以區域 DynamicResource 樣式，直接將字型 family、size、weight
 綁定 Core Body role，包含中文來源名稱；其他控制項保留既有字型角色。
+工具列與標題的動作按鈕使用 Core 的[按鈕色調](Theme.zh-TW.md)。清單的 Jump to latest 按鈕是 floating 主要按鈕，保留填色。
 
 標題的 `Title` 預設為 Console。App 綁定 `CopySelectedCommand`、`CopyVisibleCommand`、
 `SaveLogCommand`；選單提供獨立的 Include time 與 Include level。工具列以自己的

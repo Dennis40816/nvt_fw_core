@@ -5,6 +5,11 @@
   <Styles.Resources>
     <ResourceDictionary>
       <theme:FocusRingRadiusConverter x:Key="Nvt.Focus.RingRadiusConverter"/>
+      <Template x:Key="Nvt.Button.DangerFocusAdorner">
+        <Border BorderBrush="{DynamicResource Nvt.Focus.DangerRingBrush}" BorderThickness="{DynamicResource Nvt.Focus.RingThickness}"
+                Margin="-4" IsHitTestVisible="False" AdornerLayer.IsClipEnabled="False"
+                CornerRadius="{ReflectionBinding (AdornerLayer.AdornedElement).CornerRadius, RelativeSource={RelativeSource Self}, Converter={StaticResource Nvt.Focus.RingRadiusConverter}}"/>
+      </Template>
     </ResourceDictionary>
   </Styles.Resources>
 
@@ -24,34 +29,7 @@
     <Setter Property="FontSize" Value="{DynamicResource NfcFontSize13}"/>
   </Style>
 
-  <Style Selector="Button.actionPrimary, Button.actionNeutral, Button.actionDanger, Button.actionGhost, Button.actionIconButton, Button.chipAction">
-    <Setter Property="Template">
-      <ControlTemplate>
-        <Grid>
-          <Border x:Name="RoleBorder" Background="{TemplateBinding Background}"
-                  BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
-                  CornerRadius="{TemplateBinding CornerRadius}" Padding="{TemplateBinding Padding}">
-            <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
-                              TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" MaxLines="1"
-                              HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}" RecognizesAccessKey="True"/>
-          </Border>
-          <Border x:Name="PrimaryPressedBorder" IsVisible="False" IsHitTestVisible="False"
-                  BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="2"
-                  CornerRadius="{TemplateBinding CornerRadius}"/>
-        </Grid>
-      </ControlTemplate>
-    </Setter>
-    <Setter Property="Transitions">
-      <Transitions>
-        <BrushTransition Property="Background" Duration="0:0:0.12"/>
-        <BrushTransition Property="BorderBrush" Duration="0:0:0.12"/>
-        <BrushTransition Property="Foreground" Duration="0:0:0.12"/>
-      </Transitions>
-    </Setter>
-  </Style>
-
-  <Style Selector="ToggleButton.actionPrimary, ToggleButton.actionNeutral, ToggleButton.actionDanger, ToggleButton.actionGhost, ToggleButton.actionIconButton, ToggleButton.chipAction">
+  <Style Selector="Button.actionPrimary, Button.actionNeutral, Button.actionDanger, Button.actionGhost, Button.actionIconButton, Button.chipAction, ToggleButton.actionPrimary, ToggleButton.actionNeutral, ToggleButton.actionDanger, ToggleButton.actionGhost, ToggleButton.actionIconButton, ToggleButton.chipAction">
     <Setter Property="Template">
       <ControlTemplate>
         <Grid>
@@ -109,58 +87,52 @@
     <Setter Property="Foreground" Value="{Binding $parent[Visual].(TextElement.Foreground)}"/>
   </Style>
 
-  <Style Selector="Button.actionNeutral, ToggleButton.actionNeutral, Button.chipAction, ToggleButton.chipAction, Button.actionIconButton:not(.actionPrimary):not(.actionDanger):not(.actionGhost), ToggleButton.actionIconButton:not(.actionPrimary):not(.actionDanger):not(.actionGhost)">
+  <Style Selector="Button.actionNeutral.floating, Button.actionNeutral.actionIconButton, Button.actionNeutral.actionGhost.flat, Button.actionNeutral.chipAction, Button.actionNeutral.toggleSegment, Button.actionNeutral.toggleTab, Button.actionNeutral.toggleIcon, ToggleButton.actionNeutral.floating, ToggleButton.actionNeutral.actionIconButton, ToggleButton.actionNeutral.actionGhost.flat, ToggleButton.actionNeutral.chipAction, ToggleButton.actionNeutral.toggleSegment, ToggleButton.actionNeutral.toggleTab, ToggleButton.actionNeutral.toggleIcon, Button.chipAction, ToggleButton.chipAction, Button.actionIconButton:not(.actionPrimary):not(.actionDanger):not(.actionGhost), ToggleButton.actionIconButton:not(.actionPrimary):not(.actionDanger):not(.actionGhost)">
     <Setter Property="Background" Value="{DynamicResource NfcSurfaceBrush}"/>
     <Setter Property="BorderBrush" Value="{DynamicResource NfcBorderBrush}"/>
     <Setter Property="Foreground" Value="{DynamicResource NfcTextBrush}"/>
+    <Style Selector="^:pointerover:not(:disabled)">
+      <Setter Property="Background" Value="{DynamicResource Nvt.Interaction.HoverFillBrush}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource NfcBorderBrush}"/>
+      <Setter Property="Foreground" Value="{DynamicResource NfcTextBrush}"/>
+    </Style>
+    <Style Selector="^:pressed:not(:disabled)">
+      <Setter Property="Background" Value="{DynamicResource Nvt.Interaction.PressedFillBrush}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource NfcBorderBrush}"/>
+      <Setter Property="Foreground" Value="{DynamicResource NfcTextBrush}"/>
+    </Style>
   </Style>
 
-  <Style Selector="Button.actionNeutral:pointerover:not(:disabled), ToggleButton.actionNeutral:pointerover:not(:disabled), Button.chipAction:pointerover:not(:disabled), ToggleButton.chipAction:pointerover:not(:disabled), Button.actionIconButton:not(.actionPrimary):not(.actionDanger):not(.actionGhost):pointerover:not(:disabled), ToggleButton.actionIconButton:not(.actionPrimary):not(.actionDanger):not(.actionGhost):pointerover:not(:disabled)">
-    <Setter Property="Background" Value="{DynamicResource Nvt.Interaction.HoverFillBrush}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource NfcBorderBrush}"/>
-    <Setter Property="Foreground" Value="{DynamicResource NfcTextBrush}"/>
-  </Style>
-
-  <Style Selector="Button.actionNeutral:pressed:not(:disabled), ToggleButton.actionNeutral:pressed:not(:disabled), Button.chipAction:pressed:not(:disabled), ToggleButton.chipAction:pressed:not(:disabled), Button.actionIconButton:not(.actionPrimary):not(.actionDanger):not(.actionGhost):pressed:not(:disabled), ToggleButton.actionIconButton:not(.actionPrimary):not(.actionDanger):not(.actionGhost):pressed:not(:disabled)">
-    <Setter Property="Background" Value="{DynamicResource Nvt.Interaction.PressedFillBrush}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource NfcBorderBrush}"/>
-    <Setter Property="Foreground" Value="{DynamicResource NfcTextBrush}"/>
-  </Style>
-
-  <Style Selector="Button.actionPrimary, ToggleButton.actionPrimary">
+  <Style Selector="Button.actionPrimary.floating, Button.actionPrimary.actionIconButton, Button.actionPrimary.actionGhost.flat, Button.actionPrimary.chipAction, Button.actionPrimary.toggleSegment, Button.actionPrimary.toggleTab, Button.actionPrimary.toggleIcon, ToggleButton.actionPrimary.floating, ToggleButton.actionPrimary.actionIconButton, ToggleButton.actionPrimary.actionGhost.flat, ToggleButton.actionPrimary.chipAction, ToggleButton.actionPrimary.toggleSegment, ToggleButton.actionPrimary.toggleTab, ToggleButton.actionPrimary.toggleIcon">
     <Setter Property="Background" Value="{DynamicResource NfcAccentBrush}"/>
     <Setter Property="BorderBrush" Value="{DynamicResource NfcAccentBrush}"/>
     <Setter Property="Foreground" Value="{DynamicResource Nvt.Button.PrimaryLabelBrush}"/>
+    <Style Selector="^:pointerover:not(:disabled)">
+      <Setter Property="Background" Value="{DynamicResource NfcAccentStrongBrush}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource NfcAccentStrongBrush}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Nvt.Button.PrimaryLabelBrush}"/>
+    </Style>
+    <Style Selector="^:pressed:not(:disabled)">
+      <Setter Property="Background" Value="{DynamicResource NfcAccentStrongBrush}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource NfcAccentStrongBrush}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Nvt.Button.PrimaryLabelBrush}"/>
+    </Style>
   </Style>
 
-  <Style Selector="Button.actionPrimary:pointerover:not(:disabled), ToggleButton.actionPrimary:pointerover:not(:disabled)">
-    <Setter Property="Background" Value="{DynamicResource NfcAccentStrongBrush}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource NfcAccentStrongBrush}"/>
-    <Setter Property="Foreground" Value="{DynamicResource Nvt.Button.PrimaryLabelBrush}"/>
-  </Style>
-
-  <Style Selector="Button.actionPrimary:pressed:not(:disabled), ToggleButton.actionPrimary:pressed:not(:disabled)">
-    <Setter Property="Background" Value="{DynamicResource NfcAccentStrongBrush}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource NfcAccentStrongBrush}"/>
-    <Setter Property="Foreground" Value="{DynamicResource Nvt.Button.PrimaryLabelBrush}"/>
-  </Style>
-
-  <Style Selector="Button.actionDanger, ToggleButton.actionDanger">
+  <Style Selector="Button.actionDanger.floating, Button.actionDanger.actionIconButton, Button.actionDanger.actionGhost.flat, Button.actionDanger.chipAction, Button.actionDanger.toggleSegment, Button.actionDanger.toggleTab, Button.actionDanger.toggleIcon, ToggleButton.actionDanger.floating, ToggleButton.actionDanger.actionIconButton, ToggleButton.actionDanger.actionGhost.flat, ToggleButton.actionDanger.chipAction, ToggleButton.actionDanger.toggleSegment, ToggleButton.actionDanger.toggleTab, ToggleButton.actionDanger.toggleIcon">
     <Setter Property="Background" Value="{DynamicResource NfcDangerSurfaceBrush}"/>
     <Setter Property="BorderBrush" Value="{DynamicResource NfcDangerBorderBrush}"/>
     <Setter Property="Foreground" Value="{DynamicResource NfcDangerTextBrush}"/>
-  </Style>
-
-  <Style Selector="Button.actionDanger:pointerover:not(:disabled), ToggleButton.actionDanger:pointerover:not(:disabled)">
-    <Setter Property="Background" Value="{DynamicResource NfcDangerSurfaceMutedBrush}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource NfcDangerBorderStrongBrush}"/>
-    <Setter Property="Foreground" Value="{DynamicResource NfcDangerTextBrush}"/>
-  </Style>
-
-  <Style Selector="Button.actionDanger:pressed:not(:disabled), ToggleButton.actionDanger:pressed:not(:disabled)">
-    <Setter Property="Background" Value="{DynamicResource NfcCriticalSurfaceBrush}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource NfcCriticalBorderBrush}"/>
-    <Setter Property="Foreground" Value="{DynamicResource NfcDangerTextStrongBrush}"/>
+    <Style Selector="^:pointerover:not(:disabled)">
+      <Setter Property="Background" Value="{DynamicResource NfcDangerSurfaceMutedBrush}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource NfcDangerBorderStrongBrush}"/>
+      <Setter Property="Foreground" Value="{DynamicResource NfcDangerTextBrush}"/>
+    </Style>
+    <Style Selector="^:pressed:not(:disabled)">
+      <Setter Property="Background" Value="{DynamicResource NfcCriticalSurfaceBrush}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource NfcCriticalBorderBrush}"/>
+      <Setter Property="Foreground" Value="{DynamicResource NfcDangerTextStrongBrush}"/>
+    </Style>
   </Style>
 
   <Style Selector="Button.actionGhost, ToggleButton.actionGhost">
@@ -187,7 +159,7 @@
     <Setter Property="Foreground" Value="{DynamicResource NfcTextBrush}"/>
   </Style>
 
-  <Style Selector="Button.actionNeutral:flyout-open:not(:disabled), Button.chipAction:flyout-open:not(:disabled), Button.actionIconButton:not(.actionPrimary):not(.actionDanger):not(.actionGhost):flyout-open:not(:disabled)">
+  <Style Selector="Button.actionNeutral.floating:flyout-open:not(:disabled), Button.actionNeutral.actionIconButton:flyout-open:not(:disabled), Button.actionNeutral.actionGhost.flat:flyout-open:not(:disabled), Button.actionNeutral.chipAction:flyout-open:not(:disabled), Button.actionNeutral.toggleSegment:flyout-open:not(:disabled), Button.actionNeutral.toggleTab:flyout-open:not(:disabled), Button.actionNeutral.toggleIcon:flyout-open:not(:disabled), Button.chipAction:flyout-open:not(:disabled), Button.actionIconButton:not(.actionPrimary):not(.actionDanger):not(.actionGhost):flyout-open:not(:disabled)">
     <Setter Property="Background" Value="{DynamicResource Nvt.Interaction.HoverFillBrush}"/>
     <Setter Property="Foreground" Value="{DynamicResource NfcTextBrush}"/>
   </Style>
@@ -388,14 +360,6 @@
     <Setter Property="IsVisible" Value="True"/>
   </Style>
 
-  <Style Selector="Button.actionPrimary:pressed, ToggleButton.actionPrimary:pressed, Button.actionNeutral:pressed, ToggleButton.actionNeutral:pressed, Button.actionDanger:pressed, ToggleButton.actionDanger:pressed, Button.actionGhost:pressed, ToggleButton.actionGhost:pressed, Button.actionIconButton:pressed, ToggleButton.actionIconButton:pressed, Button.chipAction:pressed, ToggleButton.chipAction:pressed">
-    <Setter Property="Transitions" Value="{x:Null}"/>
-  </Style>
-
-  <Style Selector="Button.actionPrimary.reducedMotion, ToggleButton.actionPrimary.reducedMotion, Button.actionNeutral.reducedMotion, ToggleButton.actionNeutral.reducedMotion, Button.actionDanger.reducedMotion, ToggleButton.actionDanger.reducedMotion, Button.actionGhost.reducedMotion, ToggleButton.actionGhost.reducedMotion, Button.actionIconButton.reducedMotion, ToggleButton.actionIconButton.reducedMotion, Button.chipAction.reducedMotion, ToggleButton.chipAction.reducedMotion, .reducedMotion Button.actionPrimary, .reducedMotion ToggleButton.actionPrimary, .reducedMotion Button.actionNeutral, .reducedMotion ToggleButton.actionNeutral, .reducedMotion Button.actionDanger, .reducedMotion ToggleButton.actionDanger, .reducedMotion Button.actionGhost, .reducedMotion ToggleButton.actionGhost, .reducedMotion Button.actionIconButton, .reducedMotion ToggleButton.actionIconButton, .reducedMotion Button.chipAction, .reducedMotion ToggleButton.chipAction">
-    <Setter Property="Transitions" Value="{x:Null}"/>
-  </Style>
-
   <Style Selector="Button.actionPrimary:focus-visible, ToggleButton.actionPrimary:focus-visible, Button.actionNeutral:focus-visible, ToggleButton.actionNeutral:focus-visible, Button.actionDanger:focus-visible, ToggleButton.actionDanger:focus-visible, Button.actionGhost:focus-visible, ToggleButton.actionGhost:focus-visible, Button.actionIconButton:focus-visible, ToggleButton.actionIconButton:focus-visible, Button.chipAction:focus-visible, ToggleButton.chipAction:focus-visible">
     <Setter Property="FocusAdorner">
       <Template>
@@ -406,14 +370,107 @@
     </Setter>
   </Style>
 
-  <Style Selector="Button.actionDanger:not(.chipAction):focus-visible, ToggleButton.actionDanger:not(.chipAction):focus-visible">
-    <Setter Property="FocusAdorner">
-      <Template>
-        <Border BorderBrush="{DynamicResource Nvt.Focus.DangerRingBrush}" BorderThickness="{DynamicResource Nvt.Focus.RingThickness}"
-                Margin="-4" IsHitTestVisible="False" AdornerLayer.IsClipEnabled="False"
-                CornerRadius="{ReflectionBinding (AdornerLayer.AdornedElement).CornerRadius, RelativeSource={RelativeSource Self}, Converter={StaticResource Nvt.Focus.RingRadiusConverter}}"/>
-      </Template>
-    </Setter>
+  <Style Selector="Button.actionDanger:not(.chipAction).floating:focus-visible, Button.actionDanger:not(.chipAction).actionGhost.flat:focus-visible, Button.actionDanger:not(.chipAction).toggleSegment:focus-visible, Button.actionDanger:not(.chipAction).toggleTab:focus-visible, Button.actionDanger:not(.chipAction).toggleIcon:focus-visible, Button.actionDanger:not(.chipAction).actionIconButton:focus-visible, Button.actionDanger[(theme|ButtonTone.Tone)=Default]:not(.chipAction):focus-visible, ToggleButton.actionDanger:not(.chipAction).floating:focus-visible, ToggleButton.actionDanger:not(.chipAction).actionGhost.flat:focus-visible, ToggleButton.actionDanger:not(.chipAction).toggleSegment:focus-visible, ToggleButton.actionDanger:not(.chipAction).toggleTab:focus-visible, ToggleButton.actionDanger:not(.chipAction).toggleIcon:focus-visible, ToggleButton.actionDanger:not(.chipAction).actionIconButton:focus-visible, ToggleButton.actionDanger[(theme|ButtonTone.Tone)=Default]:not(.chipAction):focus-visible">
+    <Setter Property="FocusAdorner" Value="{StaticResource Nvt.Button.DangerFocusAdorner}"/>
+  </Style>
+
+  <!-- Scope exclusions once; all icon and text roles reuse the same tone states below.
+       Unselected chips use text tones; checked and active chips keep the original selection states. -->
+  <Style Selector="Button.actionPrimary, Button.actionNeutral, Button.actionDanger, Button.actionGhost, Button.actionIconButton, Button.chipAction, ToggleButton.actionPrimary, ToggleButton.actionNeutral, ToggleButton.actionDanger, ToggleButton.actionGhost, ToggleButton.actionIconButton, ToggleButton.chipAction">
+    <Style Selector="^:not(.floating):not(.actionGhost.flat):not(.toggleSegment):not(.toggleTab):not(.toggleIcon):not(.consoleSearchFlag)">
+      <Style Selector="^.actionIconButton">
+        <Setter Property="CornerRadius" Value="{DynamicResource NfcCompactCornerRadius}"/>
+        <Style Selector="^.small">
+          <Setter Property="Width" Value="{DynamicResource Nvt.Button.SmallIconSize}"/>
+          <Setter Property="MinWidth" Value="{DynamicResource Nvt.Button.SmallIconSize}"/>
+          <Setter Property="Height" Value="{DynamicResource Nvt.Button.SmallIconSize}"/>
+          <Setter Property="MinHeight" Value="{DynamicResource Nvt.Button.SmallIconSize}"/>
+        </Style>
+      </Style>
+      <Style Selector="^:disabled:not(:checked):not(.chipAction.active)">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderBrush" Value="Transparent"/>
+        <Setter Property="Foreground" Value="{DynamicResource NfcTextDisabledBrush}"/>
+        <Setter Property="Opacity" Value="1"/>
+      </Style>
+      <Style Selector="^:not(:disabled):not(:checked):not(.chipAction.active)">
+        <Style Selector="^[(theme|ButtonTone.Tone)=Accent], ^[(theme|ButtonTone.Tone)=Default].actionIconButton:not(.actionDanger), ^[(theme|ButtonTone.Tone)=Default].actionPrimary:not(.actionIconButton):not(.actionGhost)">
+          <Setter Property="Background" Value="{DynamicResource Nvt.Button.Accent.RestBrush}"/>
+          <Setter Property="BorderBrush" Value="{DynamicResource Nvt.Button.Accent.RestBrush}"/>
+          <Setter Property="Foreground" Value="{DynamicResource NfcAccentBrush}"/>
+          <Style Selector="^.actionIconButton.backed">
+            <Setter Property="Background" Value="{DynamicResource NfcSurfaceBrush}"/>
+          </Style>
+          <Style Selector="^:pointerover, ^:flyout-open">
+            <Setter Property="Background" Value="{DynamicResource Nvt.Button.Accent.HoverFillBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Nvt.Button.Accent.HoverBorderBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource NfcAccentStrongBrush}"/>
+          </Style>
+          <Style Selector="^:pressed">
+            <Setter Property="Background" Value="{DynamicResource Nvt.Button.Accent.PressedFillBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Nvt.Button.Accent.PressedBorderBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource NfcAccentStrongBrush}"/>
+          </Style>
+        </Style>
+        <Style Selector="^[(theme|ButtonTone.Tone)=Danger], ^[(theme|ButtonTone.Tone)=Default].actionDanger.actionIconButton, ^[(theme|ButtonTone.Tone)=Default].actionDanger:not(.actionIconButton):not(.actionGhost)">
+          <Setter Property="Background" Value="{DynamicResource Nvt.Button.Danger.RestBrush}"/>
+          <Setter Property="BorderBrush" Value="{DynamicResource Nvt.Button.Danger.RestBrush}"/>
+          <Setter Property="Foreground" Value="{DynamicResource NfcDangerTextBrush}"/>
+          <Style Selector="^.actionIconButton.backed">
+            <Setter Property="Background" Value="{DynamicResource NfcSurfaceBrush}"/>
+          </Style>
+          <Style Selector="^:pointerover, ^:flyout-open">
+            <Setter Property="Background" Value="{DynamicResource Nvt.Button.Danger.HoverFillBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Nvt.Button.Danger.HoverBorderBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource NfcDangerTextStrongBrush}"/>
+          </Style>
+          <Style Selector="^:pressed">
+            <Setter Property="Background" Value="{DynamicResource Nvt.Button.Danger.PressedFillBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Nvt.Button.Danger.PressedBorderBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource NfcDangerTextStrongBrush}"/>
+          </Style>
+        </Style>
+        <Style Selector="^[(theme|ButtonTone.Tone)=Neutral], ^[(theme|ButtonTone.Tone)=Default].actionNeutral:not(.actionIconButton), ^[(theme|ButtonTone.Tone)=Default].actionGhost:not(.actionIconButton), ^[(theme|ButtonTone.Tone)=Default].chipAction:not(.actionIconButton):not(.actionPrimary):not(.actionDanger)">
+          <Setter Property="Background" Value="{DynamicResource Nvt.Button.Neutral.RestBrush}"/>
+          <Setter Property="BorderBrush" Value="{DynamicResource Nvt.Button.Neutral.RestBrush}"/>
+          <Setter Property="Foreground" Value="{DynamicResource NfcTextBrush}"/>
+          <Style Selector="^.actionIconButton.backed">
+            <Setter Property="Background" Value="{DynamicResource NfcSurfaceBrush}"/>
+          </Style>
+          <Style Selector="^.actionGhost:not(.actionIconButton):not(.chipAction)">
+            <Setter Property="Foreground" Value="{DynamicResource NfcTextSecondaryBrush}"/>
+          </Style>
+          <Style Selector="^:pointerover, ^:flyout-open">
+            <Setter Property="Background" Value="{DynamicResource Nvt.Button.Neutral.HoverFillBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Nvt.Button.Neutral.HoverBorderBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource NfcTextBrush}"/>
+          </Style>
+          <Style Selector="^:pressed">
+            <Setter Property="Background" Value="{DynamicResource Nvt.Button.Neutral.PressedFillBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Nvt.Button.Neutral.PressedBorderBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource NfcTextBrush}"/>
+          </Style>
+        </Style>
+        <Style Selector="^:pressed /template/ Border#PrimaryPressedBorder">
+          <Setter Property="IsVisible" Value="False"/>
+        </Style>
+      </Style>
+      <!-- Every button that draws the danger tone also draws the danger ring. Selected chips keep the selection ring. -->
+      <Style Selector="^:not(.chipAction.active):not(.chipAction:checked)">
+        <Style Selector="^[(theme|ButtonTone.Tone)=Danger]:focus-visible, ^[(theme|ButtonTone.Tone)=Default].actionDanger.chipAction.actionIconButton:focus-visible, ^[(theme|ButtonTone.Tone)=Default].actionDanger.chipAction:not(.actionGhost):focus-visible">
+          <Setter Property="FocusAdorner" Value="{StaticResource Nvt.Button.DangerFocusAdorner}"/>
+        </Style>
+      </Style>
+    </Style>
+  </Style>
+
+  <!-- Keep motion overrides after tone states so a press cancels the fade before applying its target. -->
+  <Style Selector="Button.actionPrimary:pressed, ToggleButton.actionPrimary:pressed, Button.actionNeutral:pressed, ToggleButton.actionNeutral:pressed, Button.actionDanger:pressed, ToggleButton.actionDanger:pressed, Button.actionGhost:pressed, ToggleButton.actionGhost:pressed, Button.actionIconButton:pressed, ToggleButton.actionIconButton:pressed, Button.chipAction:pressed, ToggleButton.chipAction:pressed">
+    <Setter Property="Transitions" Value="{x:Null}"/>
+  </Style>
+
+  <Style Selector="Button.actionPrimary.reducedMotion, ToggleButton.actionPrimary.reducedMotion, Button.actionNeutral.reducedMotion, ToggleButton.actionNeutral.reducedMotion, Button.actionDanger.reducedMotion, ToggleButton.actionDanger.reducedMotion, Button.actionGhost.reducedMotion, ToggleButton.actionGhost.reducedMotion, Button.actionIconButton.reducedMotion, ToggleButton.actionIconButton.reducedMotion, Button.chipAction.reducedMotion, ToggleButton.chipAction.reducedMotion, .reducedMotion Button.actionPrimary, .reducedMotion ToggleButton.actionPrimary, .reducedMotion Button.actionNeutral, .reducedMotion ToggleButton.actionNeutral, .reducedMotion Button.actionDanger, .reducedMotion ToggleButton.actionDanger, .reducedMotion Button.actionGhost, .reducedMotion ToggleButton.actionGhost, .reducedMotion Button.actionIconButton, .reducedMotion ToggleButton.actionIconButton, .reducedMotion Button.chipAction, .reducedMotion ToggleButton.chipAction">
+    <Setter Property="Transitions" Value="{x:Null}"/>
   </Style>
 
   <Style Selector="Border.chipStatus">
@@ -476,6 +533,11 @@
     <Setter Property="TextWrapping" Value="NoWrap"/>
     <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
     <Setter Property="MaxLines" Value="1"/>
+  </Style>
+
+  <!-- The default button, which Enter runs, has a stronger label. Strong roles change only the weight. -->
+  <Style Selector="Button.actionPrimary[IsDefault=True], Button.actionNeutral[IsDefault=True], Button.actionDanger[IsDefault=True], Button.actionGhost[IsDefault=True], Button.chipAction[IsDefault=True]">
+    <Setter Property="FontWeight" Value="SemiBold"/>
   </Style>
 
 </Styles>

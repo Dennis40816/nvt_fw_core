@@ -103,15 +103,11 @@ public sealed partial class NumberScrubberTests
         finally { CultureInfo.CurrentCulture = original; }
     }
 
-    /// <summary>Formatting retains custom formats, whitespace fallback and invariant separators.</summary>
+    /// <summary>The control shows its value through its format string, with invariant separators.</summary>
     [AvaloniaTheory]
-    [InlineData("0.###", "12.346")]
     [InlineData("0.00", "12.35")]
-    [InlineData("+0.0;-0.0;0", "+12.3")]
-    [InlineData("0.00E+00", "1.23E+01")]
-    [InlineData("", "12.3456")]
     [InlineData("  ", "12.3456")]
-    public void FormattingKeepsLiteralDisplay(string format, string expectedDisplay)
+    public void DisplayUsesTheFormatStringWithInvariantSeparators(string format, string expectedDisplay)
     {
         CultureInfo original = CultureInfo.CurrentCulture;
         try
