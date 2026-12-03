@@ -169,11 +169,9 @@ public sealed record ManagedFirstInstallationLaunchFailure(
 
     /// <summary>Gets the optional exit code only when it agrees with the typed failure reason.</summary>
     public int? ExitCode { get; } =
-        HasValidFailureShape(Stage, Issue, ExitCode)
-            ? ExitCode
-            : throw new ArgumentException(
-                "Bootstrap boundary, issue, and exit code contradict one another.",
-                nameof(ExitCode));
+        ContractValidation.RejectOrReturn(!HasValidFailureShape(Stage, Issue, ExitCode), ExitCode,
+            "Bootstrap boundary, issue, and exit code contradict one another.",
+            nameof(ExitCode));
 
     /// <summary>Gets whether the current record still contains one non-contradictory failure.</summary>
     public bool HasValidShape =>
@@ -385,11 +383,9 @@ public sealed record ManagedFirstInstallationResult(
 
     /// <summary>Gets the exact post-promotion failure, when this result is launch-terminal.</summary>
     public ManagedFirstInstallationLaunchFailure? LaunchFailure { get; } =
-        IsValidLaunchFailureShape(Outcome, LaunchFailure)
-            ? LaunchFailure
-            : throw new ArgumentException(
-                "First-install result carries an invalid launch-failure shape.",
-                nameof(LaunchFailure));
+        ContractValidation.RejectOrReturn(!IsValidLaunchFailureShape(Outcome, LaunchFailure), LaunchFailure,
+            "First-install result carries an invalid launch-failure shape.",
+            nameof(LaunchFailure));
 
     /// <summary>Gets whether this is one complete terminal presentation result.</summary>
     public bool HasValidShape =>
