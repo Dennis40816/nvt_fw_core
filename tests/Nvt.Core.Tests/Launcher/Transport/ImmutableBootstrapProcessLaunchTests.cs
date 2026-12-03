@@ -501,6 +501,42 @@ public sealed class ImmutableBootstrapProcessLaunchTests
         await AssertAdmissionCleanupObservationAsync(expires: false);
     }
 
+    /// <summary>The cleanup observation cannot outlast what is left of the caller's total budget.</summary>
+    [Fact]
+    public async Task BootstrapAdmissionCleanupObservationIsBoundedByRemainingTotal()
+    {
+        RequireWindows();
+        using var workspace = TestWorkspace.Create();
+        using Process process = StartSilentProbe(workspace.RootPath);
+        int processId = process.Id;
+        using var pipe = new AnonymousPipeServerStream(PipeDirection.In, HandleInheritability.None);
+        using var termination = new BlockedTermination();
+        var clock = new ManualTimeProvider(DateTimeOffset.UnixEpoch);
+        await using BootstrapLaunchTestScope launch = CreateBootstrapLaunch(process, pipe, workspace.RootPath,
+            termination, clock);
+        using var registration = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        try
+        {
+            TimeSpan total = ImmutableBootstrapProcessLaunch.MaximumCleanupObservationBudget - TimeSpan.FromMilliseconds(100);
+            Task<ImmutableBootstrapAdmissionResult> pending = launch.WaitForAdmissionAsync(
+                new ImmutableBootstrapWaitBudget(TimeSpan.Zero, total), TestContext.Current.CancellationToken).AsTask();
+            await termination.Entered.WaitAsync(cancellationToken: TestContext.Current.CancellationToken);
+            // A busy machine can use up the total first. Then no timer is registered and the result is already there.
+            await SignalWait.WaitAsync(Task.WhenAny(pending, clock.WhenPendingAsync(1, SignalWait.DefaultWatchdog, registration.Token)),
+                "cleanup observation timer or used-up total budget", cancellationToken: TestContext.Current.CancellationToken);
+            clock.Advance(total);
+            await SignalWait.WaitAsync(pending, "admission result within the total budget", cancellationToken: TestContext.Current.CancellationToken);
+            Assert.Equal(ImmutableBootstrapAdmissionOutcome.TerminationUnconfirmed, (await pending).Outcome);
+            await AssertBackgroundCleanupFinishesAsync(launch, termination, processId, Path.Combine(workspace.RootPath, "state.json"));
+        }
+        finally
+        {
+            await registration.CancelAsync();
+            termination.Release();
+            TerminateProcess(processId);
+        }
+    }
+
     private static async Task AssertAdmissionCleanupObservationAsync(bool expires)
     {
         using var workspace = TestWorkspace.Create();

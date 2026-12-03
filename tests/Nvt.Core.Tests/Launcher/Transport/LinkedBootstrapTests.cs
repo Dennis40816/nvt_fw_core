@@ -269,6 +269,7 @@ public sealed class LinkedBootstrapTests
         int pid = child.Id;
         Assert.Equal(pid.ToString(CultureInfo.InvariantCulture), await LinkedLauncherProbe.MarkerAsync(marker));
         Task<ImmutableBootstrapAdmissionResult> pending = launch.WaitForAdmissionAsync(_admissionBudget, TestContext.Current.CancellationToken).AsTask();
+        await Task.Delay(100, TestContext.Current.CancellationToken);
         Assert.False(pending.IsCompleted);
         await File.WriteAllTextAsync(marker + ".release", "exit", TestContext.Current.CancellationToken);
         ImmutableBootstrapAdmissionResult result = await pending;
