@@ -1,0 +1,11 @@
+<!-- Copyright (c) 2026 Dennis Liu. All rights reserved. -->
+<StackPanel xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+            xmlns:theme="using:Nvt.Core.Avalonia.Theme" x:Class="Nvt.Core.Avalonia.Tests.Theme.ButtonToneSelectorSample">
+  <StackPanel.Styles>
+    <Style Selector="Button[(theme|ButtonTone.Tone)=Danger], ToggleButton[(theme|ButtonTone.Tone)=Danger]">
+      <Setter Property="Tag" Value="danger" />
+    </Style>
+  </StackPanel.Styles>
+  <Button />
+  <ToggleButton />
+</StackPanel>

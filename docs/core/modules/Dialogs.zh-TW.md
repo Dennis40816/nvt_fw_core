@@ -13,6 +13,8 @@
 
 每個視窗在自身樣式中載入 `DialogsStyles.axaml`。應用程式合併 `Theme/ThemeTokens.axaml` 並載入唯一的 `Theme/ButtonStyles.axaml`；使用捲軸時再載入 `Theme/ScrollStyles.axaml`。Confirm 採 `actionPrimary`、Cancel 採 `actionNeutral`，強調取消時改為 `actionDanger`；Warning 的 OK 採 `actionPrimary`。所有按鈕採共用 32 px 高度、膠囊圓角與 14,0 內距。局部樣式只保留圖示與內容排列。未新增服務或設定。
 
+現在按 Enter 會執行預設按鈕：警告視窗是 OK，確認視窗是 Confirm，除非應用程式把 `ConfirmDialog.DefaultButton` 設為 `ConfirmDialogButton.Cancel`。預設按鈕排在最右邊，文字為 SemiBold；要記住上次選擇的應用程式自行設定這個屬性。鍵盤焦點在另一個按鈕上時，Enter 執行有焦點的那個按鈕。
+
 ## 來源
 
 凍結的母專案基準：儲存庫 `Dennis40816/nvt-freeform-helper`、ref `1.3.x`、完整 commit `e01e07a361b8dc264a06b3741f40274feeeace2d`、Avalonia 11.3.12 與 xUnit 2。抽取路徑：
@@ -88,3 +90,15 @@ NFH 採用與產品圖片比對不在本次抽取範圍內。
 ## 留在 NFH 的部分
 
 DXF 用語、命令決策、設定／重設／匯出行為、ViewModel、應用程式佈景／基本控制項樣式、工具提示樣式、產品快照及採用工作留在 NFH。`CadPadDialog`、`RegularPadDialog`、所有其他檢視／控制項、圖示字型、`FontIcon` 及 `IconGlyphs` 均不屬於此模組。未變更來源儲存庫中的任何檔案。
+
+## 平台檔案與剪貼簿輔助功能
+
+來源：NFH（`nvt-freeform-helper`），凍結 `origin/main` 提交 `d5b5d131bb8b9a6d6aee37294c1c26226884b7c1`，位於 `src/FreeformHelper.UI/Services/`：`StoragePickerPaths.cs`、`TextExportHost.cs`，以及 `FilePickerOptionFactory.cs` 的通用選項組裝和 `NormalizeExtension`。BCL 部分見 [IO](IO.zh-TW.md#textexportwriter) 及 [Hosting](Hosting.zh-TW.md#appbuildchannel)。[`PlatformFileDialogs.cs`](../../../src/Nvt.Core.Avalonia/Dialogs/PlatformFileDialogs.cs) 公開：
+
+- `StoragePickerPaths.FirstLocalPath`、`LocalPath`：使用 `Uri.LocalPath`，包含非 file URI；null／空的開啟結果及 null 儲存結果回傳 null，多選時取第一筆。
+- `FilePickerOptionFactory.Open`、`Save`、`NormalizeExtension`：標題、類型名稱、樣式、副檔名及建議檔名均由宿主提供。選填的所有檔案名稱會在最後加入 `*`。開啟選單只允許單選；儲存保留傳入副檔名。正規化會去空白、移除一個前置點、轉小寫，空值則原樣回傳備用值。樣式清單會複製；必要參考參數拒絕 null。
+- `TextExportHost.TrySetClipboardTextAsync(IClipboard?, string)`：沒有剪貼簿回傳 false，寫入後回傳 true，平台例外直接傳遞。`SaveTextFileAsync(IStorageProvider?, FilePickerSaveOptions, string, bool includeBom = true, CancellationToken = default)` 原樣傳入選項；沒有提供者為 Unavailable、沒有選擇為 Cancelled，透過 `TextExportWriter` 發布完成才是 Saved。選檔與寫入錯誤直接傳遞；取消僅適用於寫入。
+
+宿主直接提供剪貼簿及儲存介面，取代 NFH 的 `TopLevel`。單次呼叫的內部委派可測試 Avalonia 不允許客戶端實作的介面。[`PlatformFileDialogsTests`](../../../tests/Nvt.Core.Avalonia.Tests/Dialogs/PlatformFileDialogsTests.cs) 移植適用的 NFH 選檔案例，涵蓋路徑、篩選、剪貼簿、三種結果、精確位元組及錯誤傳遞。產品標題、格式清單、組件查詢及 UI 訊息留在 NFH。採用後 NFH 可刪除 `StoragePickerPaths.cs`、`TextExportHost.cs`；產品選項工廠保留並呼叫 Core。
+
+NFC 比對來源：`nvt_fw_combiner`，`origin/1.3.0` 提交 `5723cb914fc8dfb1cbe0e263beeb6ce3618944bb`，`src/NvtFwCombiner.Presentation.Avalonia/FirmwareFilePickerDialogs.cs` 及 `Behaviors/ReportCopyAction.cs`。NFC 使用 `TryGetLocalPath`、要求恰好一筆、包含 MIME／Apple 類型資料、本地化名稱及資料夾選擇；會略過空白剪貼簿文字並捕捉錯誤顯示提示。這些策略留在 NFC；較豐富的篩選仍可直接放入儲存選項。未加入 NFC 產品行為，未修改來源工具。每個機制新增一份共用實作，唯讀工具中未刪除任何副本。工具採用及原生選單／剪貼簿驗證尚未執行。[元件索引](../../components.md) 已記錄本次抽取。

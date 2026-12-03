@@ -101,7 +101,7 @@ public sealed class LoadingSurfaceTests
         finally { host.Close(); }
     }
 
-    /// <summary>Attachment and each reveal use the existing focus behavior with Tab navigation.</summary>
+    /// <summary>Attachment and each reveal move keyboard focus without a focus ring.</summary>
     [AvaloniaFact]
     public void SurfaceTakesFocusOnAttachmentAndReveal()
     {
@@ -117,13 +117,15 @@ public sealed class LoadingSurfaceTests
         {
             UiTestDispatcher.Capture(host).RunJobs();
             Assert.Same(surface, host.FocusManager?.GetFocusedElement());
-            Assert.Equal(NavigationMethod.Tab, navigation);
+            Assert.Equal(NavigationMethod.Unspecified, navigation);
+            Assert.DoesNotContain(":focus-visible", surface.Classes);
             surface.IsVisible = false;
             Assert.True(other.Focus());
             surface.IsVisible = true;
             Assert.Same(other, host.FocusManager?.GetFocusedElement());
             UiTestDispatcher.Capture(host).RunJobs();
             Assert.Same(surface, host.FocusManager?.GetFocusedElement());
+            Assert.DoesNotContain(":focus-visible", surface.Classes);
         }
         finally { host.Close(); }
     }
