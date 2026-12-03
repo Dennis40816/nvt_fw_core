@@ -41,6 +41,7 @@ Core follows the version rules that the owner set for every project on 2026-10-0
 | 0.9.9 | 2026-11-29 | Adds the `Nvt.Core.TestSupport` package for NFU. `LatestSnapshotPersistenceCoordinator` keeps the newer snapshot when a cancel callback throws (#310). | [Released](https://github.com/Dennis40816/nvt_fw_core/releases/tag/core-v0.9.9) |
 | 0.9.10 | 2026-11-29 | Adds the opt-in `inlineInput` style for property panels (#303, #315). `LoadingScopeCoordinator.Begin` keeps no scope open when the show callback throws (#314). | [Released](https://github.com/Dennis40816/nvt_fw_core/releases/tag/core-v0.9.10) |
 | 0.9.11 | 2026-11-30 | The Log Console writes copied and exported times in the time zone of the system (#321). | [Released](https://github.com/Dennis40816/nvt_fw_core/releases/tag/core-v0.9.11) |
+| 0.9.12 | 2026-12-03 | Adds CSV and Launcher APIs for adoption. Button roles use tone states. Dialogs gain default buttons. Fixes Log Console navigation and raises the ComboBox drop-down height. | Planned |
 | 1.0.0 | Target 2026-10-19, earliest 2026-10-17 | All three tools adopted and their screens confirmed by the owner. For NFC, the 1.3.x trunk counts. | Planned |
 | Fonts 0.1.1 | 2026-10-10 | Independent font package. `core-fonts-v0.1.0` came first and `0.1.1` adds the Inter license. | [Released](https://github.com/Dennis40816/nvt_fw_core/releases/tag/core-fonts-v0.1.1) |
 
