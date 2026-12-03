@@ -178,7 +178,8 @@ public sealed class InteractionContrastTests(ITestOutputHelper output)
             {
                 Color rest = ChoiceTestHost.ColorOf(((TemplatedControl)control).Background);
                 Assert.True(rest.A == 0, $"{name} rest alpha {rest.A}");
-                Assert.True((rest.R, rest.G, rest.B) == (hover.R, hover.G, hover.B), $"{name} rest colour {rest}");
+                Color targetHover = name == "actionGhost" ? ChoiceTestHost.ResourceColor(host, "Nvt.Button.Neutral.HoverFillBrush") : hover;
+                Assert.True((rest.R, rest.G, rest.B) == (targetHover.R, targetHover.G, targetHover.B), $"{name} rest colour {rest}");
             }
             // A segment fades to the opaque subtle surface inside a group that paints the selection surface, so it rests on that surface at zero alpha.
             Color segmentRest = ChoiceTestHost.ColorOf(segment.Background);

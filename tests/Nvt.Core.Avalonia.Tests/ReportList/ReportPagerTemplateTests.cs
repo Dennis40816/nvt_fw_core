@@ -461,19 +461,15 @@ internal sealed class PagerTemplateTestHost(Window window, ContentControl conten
         Assert.Equal(button.CornerRadius, border.CornerRadius);
         Assert.Equal(Assert.IsType<FontFamily>(button.FindResource("NfcUiFontFamily")), button.FontFamily);
         Assert.Equal(13d, button.FontSize);
-        AssertRoleBrush(button, button.Background, button.IsEffectivelyEnabled ? "NfcSurfaceBrush" : "NfcSurfaceSubtleBrush");
-        AssertRoleBrush(button, button.BorderBrush, button.IsEffectivelyEnabled ? "NfcBorderBrush" : "NfcBorderMutedBrush");
+        AssertRoleBrush(button, button.Background, button.IsEffectivelyEnabled ? "Nvt.Button.Neutral.RestBrush" : "Transparent");
+        AssertRoleBrush(button, button.BorderBrush, button.IsEffectivelyEnabled ? "Nvt.Button.Neutral.RestBrush" : "Transparent");
         AssertRoleBrush(button, button.Foreground, button.IsEffectivelyEnabled ? "NfcTextBrush" : "NfcTextDisabledBrush");
         Assert.Same(button.Background, border.Background);
         Assert.Same(button.BorderBrush, border.BorderBrush);
     }
 
-    private static void AssertRoleBrush(Button button, IBrush? actual, string resource)
-    {
-        Assert.True(button.TryFindResource(resource, button.ActualThemeVariant, out object? brush), resource);
-        Color expected = Assert.IsAssignableFrom<ISolidColorBrush>(brush).Color;
-        Assert.Equal(expected, Assert.IsAssignableFrom<ISolidColorBrush>(actual).Color);
-    }
+    private static void AssertRoleBrush(Button button, IBrush? actual, string resource) =>
+        Theme.ButtonThemeTests.AssertBrush(button, resource, actual);
 
     public void Dispose() => Window.Close();
 }

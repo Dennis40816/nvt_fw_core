@@ -717,6 +717,11 @@ public sealed class ConsoleToolbarTests
             Assert.Contains(":disabled", copy.Classes);
             Assert.Equal(0, Assert.IsAssignableFrom<ISolidColorBrush>(copy.Background).Color.A);
             Assert.Equal(0, Assert.IsAssignableFrom<ISolidColorBrush>(copy.BorderBrush).Color.A);
+            var sources = toolbar.FindControl<Button>("Sources")!;
+            sources.Transitions = null;
+            sources.IsEnabled = false;
+            Theme.ButtonThemeTests.AssertBrush(sources, "Transparent", sources.Background);
+            Theme.ButtonThemeTests.AssertBrush(sources, "Transparent", sources.BorderBrush);
         }
         finally { window.Close(); }
     }

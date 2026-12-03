@@ -319,6 +319,8 @@ Nvt.Core.Launcher.Recovery.ManagedSetupMarker.Phase.init -> void
 Nvt.Core.Launcher.Recovery.ManagedSetupMarker.StatePathIdentity.get -> string!
 Nvt.Core.Launcher.Recovery.ManagedSetupMarker.StatePathIdentity.init -> void
 Nvt.Core.Launcher.Recovery.ManagedSetupMarker.TransactionId.get -> string!
+static Nvt.Core.Launcher.Transport.InheritedManagedProcessLifetime.CaptureAndClearBootstrapIdentity(Nvt.Core.Launcher.Contracts.ProductDescriptor! descriptor, int maximumBootstrapIdentityCharacters) -> Nvt.Core.Launcher.Contracts.ManagedImmutableBootstrapIdentity?
+static Nvt.Core.Csv.CsvQuoting.QuoteAlways(string! value) -> string!
 Nvt.Core.Launcher.Recovery.ManagedSetupMarker.TransactionId.init -> void
 Nvt.Core.Launcher.Recovery.ManagedSetupPayloadDescriptor
 Nvt.Core.Launcher.Recovery.ManagedSetupPayloadDescriptor.Bootstrap.get -> Nvt.Core.Launcher.Recovery.ManagedSetupEmbeddedBootstrap!
@@ -637,6 +639,7 @@ Nvt.Core.Launcher.Integration.VersionManagementExperience.CancelPendingActivatio
 Nvt.Core.Launcher.Integration.VersionManagementExperience.CheckAsync(bool isAutomatic, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Integration.VersionManagementSnapshot!>
 Nvt.Core.Launcher.Integration.VersionManagementExperience.CommitUpdateSourceAsync(string! sourceRoot, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Integration.VersionManagementSnapshot!>
 Nvt.Core.Launcher.Integration.VersionManagementExperience.DeleteAsync(Nvt.Core.Launcher.Contracts.ManagedAppVersion version, bool rollbackLossConfirmed, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Integration.VersionDeleteOperationResult!>
+static Nvt.Core.Launcher.Contracts.ManagedAppVersion.FromAssembly(System.Reflection.Assembly! assembly) -> Nvt.Core.Launcher.Contracts.ManagedAppVersion
 Nvt.Core.Launcher.Integration.VersionManagementExperience.Dispose() -> void
 Nvt.Core.Launcher.Integration.VersionManagementExperience.InitializeAfterManagedReadyAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Integration.VersionManagementSnapshot!>
 Nvt.Core.Launcher.Integration.VersionManagementExperience.InitializeAsync(System.Threading.CancellationToken cancellationToken, bool isReadOnly = false) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Integration.VersionManagementSnapshot!>
@@ -678,3 +681,9 @@ Nvt.Core.Hosting.KnownFolders
 static Nvt.Core.Hosting.HostEnvironment.GetVariable(string! name) -> string?
 static Nvt.Core.Hosting.KnownFolders.GetLocalApplicationData() -> string!
 static Nvt.Core.IO.AtomicOutput.MoveAsync(string! source, string! target, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Nvt.Core.Inputs.DecimalInputRules
+static Nvt.Core.Inputs.DecimalInputRules.ApplyDrag(decimal startValue, double deltaPixels, double pixelsPerStep, decimal step, bool snapToStep, decimal minimum, decimal maximum) -> decimal?
+static Nvt.Core.Inputs.DecimalInputRules.ApplySteps(decimal startValue, decimal steps, decimal step, bool snapToStep, decimal minimum, decimal maximum) -> decimal?
+static Nvt.Core.Inputs.DecimalInputRules.Clamp(decimal value, decimal minimum, decimal maximum) -> decimal
+static Nvt.Core.Inputs.DecimalInputRules.Format(decimal value, string? format) -> string!
+static Nvt.Core.Inputs.DecimalInputRules.TryParseText(string? text, decimal step, bool snapToStep, decimal minimum, decimal maximum, out decimal value) -> bool
