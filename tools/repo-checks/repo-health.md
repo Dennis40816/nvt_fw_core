@@ -342,6 +342,7 @@ When `eng/code-health/dup-baseline.json` exists, Verify also runs `dup_ratchet.p
 next to the checker, using Python 3.10 or later on PATH. No workflow change is needed in Core.
 The lock must include `dup_ratchet.py` before this step can run.
 Verify and LowerBaseline check bundle drift before this step.
+Immediately before it runs, the helper is hashed again against the lock that the drift check verified.
 An old application lock without that entry works only while this baseline is absent.
 It finds exact C# token runs of at least 75 tokens under `src/`, ignoring comments and using
 directives. It excludes `bin`, `obj`, `.g.cs`, `.g.i.cs` and `.designer.cs`; tracked and

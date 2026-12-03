@@ -179,6 +179,26 @@ class RepoHealthTests(GitRepositoryTests):
                     self.assert_exit(2, self.run_health(mode, "-BaseRef", self.base, *trust, repo="nfc"),
                                      "dup-baseline.json requires a dup_ratchet.py lock entry")
 
+    def test_duplicate_helper_and_lock_changed_after_drift_check_still_fail(self) -> None:
+        # Stand in for a build step: replace both files between the drift check and the ratchet.
+        source = self.fixture_checker.read_text(encoding="utf-8")
+        check = "{ Test-BundleDrift }"
+        self.assertEqual(1, source.count(check))
+        source = source.replace(check, "{ Test-BundleDrift; Copy-Item late/dup_ratchet.py dup_ratchet.py; "
+                                       "Copy-Item late/lock.json eng/core-health.lock.json }")
+        self.fixture_checker.write_text(source, encoding="utf-8", newline="\n")
+        lock = self.bundle_fixture()
+        self.enroll()
+        self.write("eng/code-health/dup-baseline.json", "{}\n")
+        changed = "raise SystemExit('unpinned helper ran')\n"
+        lock["files"]["dup_ratchet.py"] = hashlib.sha256(changed.encode()).hexdigest()
+        self.write("late/dup_ratchet.py", changed)
+        self.write("late/lock.json", json.dumps(lock))
+        result = self.run_health("Verify", "-BaseRef", self.base)
+        self.assert_exit(2, result, "HC_DRIFT eng/core-health.lock.json:1 dup_ratchet.py SHA-256 differs from lock")
+        self.assertEqual(changed, (self.root / "dup_ratchet.py").read_text(encoding="utf-8"))
+        self.assertNotIn("unpinned helper ran", result.stdout + result.stderr)
+
     def test_duplicate_ratchet_runs_in_verify_and_lowerbaseline(self) -> None:
         tool = REPOSITORY / "tools/repo-checks/dup_ratchet.py"
         self.bundle_fixture()

@@ -61,6 +61,8 @@ $script:Version = 'roslyn-physical-v1'
 $script:AllowedCommit = ''
 # True when every changed path is a synchronization path (see Test-SynchronizationPath). Set after the changed paths are known.
 $script:SynchronizationOnly = $false
+# The lock that Test-BundleDrift verified the bundle files against. Null until that check passes.
+$script:CheckedLock = $null
 $script:Limits = @{ fileLines = 800; methodLines = 80; partialFiles = 8; stateMembers = 30; axamlCodeBehindLines = 150; viewTypeLines = 800 }
 # Test-duplication rules keep their own ledger (eng/code-health/test-debt.json), apart from the main baseline.
 $script:TestRules = @('timeWaitsInTests', 'elapsedAssertionsInTests', 'tempPathInTests', 'sourceTextReadsInTests', 'headlessSessionSetups', 'childProcessInTests', 'sameNameFakes')
@@ -526,6 +528,7 @@ function Test-BundleDrift {
     foreach ($path in @(Get-HealthFiles | Where-Object { $_.EndsWith('/.editorconfig', [StringComparison]::OrdinalIgnoreCase) -and $_ -cnotin $exempt })) {
         Test-EditorOverrides $common (Read-EditorText (Join-Path $Root $path)) $path
     }
+    $script:CheckedLock = $lock
 }
 function Get-SdkDefaultIds {
     # Evaluated once: the NoWarn and WarningsNotAsErrors IDs that the SDK adds to every project.
@@ -1621,13 +1624,16 @@ function Invoke-DupRatchet([switch]$Update) {
         Write-Host "$relative was removed; a repository that has the duplicate-code baseline keeps it."
         return 1
     }
-    $lock = Read-HealthDocument ([IO.File]::ReadAllText((Join-Path $Root 'eng/core-health.lock.json'))) 'core-health.lock'
+    # A build step can rewrite the lock file after the drift check, so the checked lock wins.
+    $lock = if ($script:CheckedLock) { $script:CheckedLock } else { Read-HealthDocument ([IO.File]::ReadAllText((Join-Path $Root 'eng/core-health.lock.json'))) 'core-health.lock' }
     if (-not $lock.files.ContainsKey('dup_ratchet.py')) {
         throw 'HC_DRIFT eng/core-health.lock.json:1 dup-baseline.json requires a dup_ratchet.py lock entry; synchronize the approved Core pin and helper before running the ratchet'
     }
-    $arguments = @('-I', '-B', '-X', 'utf8', (Join-Path $PSScriptRoot 'dup_ratchet.py'), '--repo', $Repo, '--root', $Root, '--baseline', $path)
+    $helper = Join-Path $PSScriptRoot 'dup_ratchet.py'
+    $arguments = @('-I', '-B', '-X', 'utf8', $helper, '--repo', $Repo, '--root', $Root, '--baseline', $path)
     if ($script:AllowedCommit) { $arguments += @('--base-ref', $script:AllowedCommit) }
     if ($Update) { $arguments += '--update' }
+    if ((Get-Hash ([IO.File]::ReadAllText($helper))) -cne $lock.files['dup_ratchet.py']) { throw 'HC_DRIFT eng/core-health.lock.json:1 dup_ratchet.py SHA-256 differs from lock' }
     & python @arguments | ForEach-Object { Write-Host $_ }
     if ($LASTEXITCODE -notin @(0, 1)) { throw "Duplicate-code ratchet exited $LASTEXITCODE" }
     return $LASTEXITCODE
