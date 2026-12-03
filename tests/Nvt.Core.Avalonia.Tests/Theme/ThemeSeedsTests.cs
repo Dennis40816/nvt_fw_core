@@ -1,8 +1,10 @@
 // Copyright (c) 2026 Dennis Liu
 // SPDX-License-Identifier: MIT
 
+using System.Xml.Linq;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Data;
 using Avalonia.Headless.XUnit;
 using Avalonia.Markup.Xaml;
@@ -18,6 +20,71 @@ namespace Nvt.Core.Avalonia.Tests.Theme;
 [Collection(nameof(RestFillIsolation))]
 public sealed class ThemeSeedsTests
 {
+    /// <summary>Every classified alias agrees with its target, including aliases to fixed or derived brushes.</summary>
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AllTokenAliasesKeepTheirTargetsFamily(bool dark)
+    {
+        using var scope = new AccentSelectionScope("NFC", dark);
+        Window host = scope.Show(new Border());
+        var pending = new Queue<string>(["ThemeTokens"]);
+        var visited = new HashSet<string>(StringComparer.Ordinal);
+        var conflicts = new List<string>();
+        while (pending.TryDequeue(out string? name))
+        {
+            if (!visited.Add(name)) continue;
+            using Stream stream = typeof(ThemeSeedsTests).Assembly.GetManifestResourceStream(
+                $"Nvt.Core.Avalonia.Tests.Theme.Source.{name}.xml")!;
+            XDocument source = XDocument.Load(stream);
+            foreach (XElement include in source.Descendants(ThemeContractTests.Presentation + "ResourceInclude"))
+                pending.Enqueue(System.IO.Path.GetFileNameWithoutExtension(include.Attribute("Source")!.Value));
+            foreach (XElement alias in source.Descendants(ThemeContractTests.Presentation + "StaticResource"))
+            {
+                string? variant = alias.Ancestors(ThemeContractTests.Presentation + "ResourceDictionary")
+                    .Select(element => element.Attribute(ThemeContractTests.Xaml + "Key")?.Value).FirstOrDefault(key => key is "Light" or "Dark");
+                if (variant != null && variant != (dark ? "Dark" : "Light")) continue;
+                string key = alias.Attribute(ThemeContractTests.Xaml + "Key")!.Value;
+                string target = alias.Attribute("ResourceKey")!.Value;
+                Assert.True(host.TryFindResource(key, host.ActualThemeVariant, out object? value));
+                Assert.True(host.TryFindResource(target, host.ActualThemeVariant, out object? original));
+                Assert.Same(original, value);
+                if (value is SolidColorBrush && ThemeSeeds.Family(key) is { } family && family != ThemeSeeds.Family(target))
+                    conflicts.Add($"{key} ({family}) aliases {target} ({ThemeSeeds.Family(target) ?? "fixed/derived"})");
+            }
+        }
+        Assert.Empty(conflicts);
+    }
+
+    /// <summary>Error aliases follow Danger alone; a Neutral seed cannot recolor fixed control focus.</summary>
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ErrorAndFocusAliasesFollowTheirOwners(bool dark)
+    {
+        using var scope = new AccentSelectionScope("NFC", dark);
+        var app = Application.Current!;
+        foreach (var dictionary in app.Resources.ThemeDictionaries.Values.Cast<ResourceDictionary>()) dictionary.Clear();
+        Window host = scope.Show(new Border());
+        Color error = ResourceColor(host, "NfcDangerBorderBrush");
+        Color focus = ResourceColor(host, "Nvt.Controls.FocusBrush");
+        foreach (ThemeSeeds seeds in new ThemeSeeds[]
+        {
+            new() { LightDanger = Colors.Teal, DarkDanger = Colors.Teal },
+            new() { LightNeutral = Colors.Teal, DarkNeutral = Colors.Teal },
+        })
+        {
+            app.Resources.MergedDictionaries.Add(seeds);
+            Flush(host);
+            Color actual = ResourceColor(host, "NfcDangerBorderBrush");
+            Assert.Equal(seeds.LightDanger.HasValue, actual != error);
+            Assert.Equal(actual, ResourceColor(host, "Nvt.Input.Inline.ErrorBorderBrush"));
+            Assert.Equal(focus, ResourceColor(host, "Nvt.Controls.FocusBrush"));
+            Assert.Equal(focus, ResourceColor(host, "Nvt.Input.Inline.FocusBrush"));
+            app.Resources.MergedDictionaries.Remove(seeds);
+        }
+    }
+
     /// <summary>A translucent accent seed is used opaque, so the contrast floors hold for what is shown.</summary>
     [AvaloniaFact]
     public void TranslucentAccentSeedIsUsedOpaque()
@@ -95,6 +162,21 @@ public sealed class ThemeSeedsTests
     [InlineData("WarmGray")]
     [InlineData("Yellow")]
     [InlineData("VeryDark")]
+    [InlineData("Accent:#808080")]
+    [InlineData("Accent:#F8FAFC")]
+    [InlineData("Accent:#080B10")]
+    [InlineData("Neutral:#808080")]
+    [InlineData("Neutral:#F8FAFC")]
+    [InlineData("Neutral:#080B10")]
+    [InlineData("Danger:#808080")]
+    [InlineData("Danger:#F8FAFC")]
+    [InlineData("Danger:#080B10")]
+    [InlineData("Success:#808080")]
+    [InlineData("Success:#F8FAFC")]
+    [InlineData("Success:#080B10")]
+    [InlineData("Warning:#808080")]
+    [InlineData("Warning:#F8FAFC")]
+    [InlineData("Warning:#080B10")]
     public void DemoContrastOverridesAndVariants(string name)
     {
         using var scope = new AccentSelectionScope("NFC", false);
@@ -103,7 +185,8 @@ public sealed class ThemeSeedsTests
         var demos = (ResourceDictionary)AvaloniaXamlLoader.Load(new Uri("avares://Nvt.Core.Avalonia.Tests/Theme/ThemeSeedsSample.axaml"));
         var seeds = SeedSet(demos, name);
         app.Resources.MergedDictionaries.Add(seeds);
-        Window host = scope.Show(new Border());
+        var danger = new ToggleButton { Classes = { "toggleSegment", "danger" }, IsChecked = true, Content = "Danger" };
+        Window host = scope.Show(danger);
         foreach (bool dark in new[] { false, true, false })
         {
             host.RequestedThemeVariant = null;
@@ -116,7 +199,7 @@ public sealed class ThemeSeedsTests
                 Assert.NotEqual(original, accent);
                 Assert.NotEqual(AccentSelectionScope.Palette("NFC", dark)["NfcAccentBrush"], accent);
             }
-            else Assert.Equal(original, accent);
+            else if (!name.StartsWith("Accent:", StringComparison.Ordinal)) Assert.Equal(original, accent);
             scope.SetVariant(!dark);
             host.RequestedThemeVariant = dark ? ThemeVariant.Dark : ThemeVariant.Light;
             Flush(host);
@@ -125,6 +208,8 @@ public sealed class ThemeSeedsTests
                 .ToDictionary(entry => entry.Key, entry => ResourceColor(host, entry.Key), StringComparer.Ordinal);
             PaletteContrastTests.CheckPalette(palette, dark, name);
             InteractionContrastTests.CheckText(host);
+            Assert.True(ShownColor.Contrast(ColorOf(danger.Foreground), ColorOf(danger.Background)) >= 4.5,
+                $"{name} {host.ActualThemeVariant}: checked danger label {danger.Foreground} / {danger.Background}");
             ButtonToneTests.AssertBlends(host, dark);
         }
         app.Resources["NfcDangerTextBrush"] = Brushes.Magenta;
@@ -139,6 +224,12 @@ public sealed class ThemeSeedsTests
     {
         if (name is "Slate" or "Earth") return (ThemeSeeds)demos[name]!;
         var seeds = new ThemeSeeds();
+        if (name.Split(':') is [string family, string color])
+        {
+            foreach (string variant in new[] { "Light", "Dark" })
+                typeof(ThemeSeeds).GetProperty(variant + family)!.SetValue(seeds, Color.Parse(color));
+            return seeds;
+        }
         if (name.StartsWith("NF", StringComparison.Ordinal))
         {
             string tool = name[..3];

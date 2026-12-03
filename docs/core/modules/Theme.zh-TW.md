@@ -31,17 +31,30 @@ Theme 為 NFC、NFH、NFU 定義同一套中性色、語意色、圓角、尺寸
 
 `LightAccent`、`DarkAccent`、`LightNeutral`、`DarkNeutral`、`LightDanger`、`DarkDanger`、`LightSuccess`、`DarkSuccess`、`LightWarning`、`DarkWarning` 都是選填的 `Color?` 屬性。不設種子就不覆寫任何資源。應用程式直接定義的 key（含 Light/Dark 字典）優先；其他提供者遵循合併字典的先後順序。應用程式及獨立視窗切換主題時，會取得對應種子。
 
-Accent 只取代 `NfcAccentBrush`。種子的 alpha 會忽略，因為半透明主色無法保證對比下限；只有下限要求時才調整明度；其餘角色沿用 `AccentBrush` 推導。其他色族透過 `ColorSeed.Derive` 保留 token 明度及 alpha，預設種子依序讀自 `NfcBorderSoftBrush`、`NfcDangerTextBrush`、`NfcSuccessTextBrush`、`NfcWarningTextBrush`。預設值仍只存在於已編譯的 Core AXAML。按鈕色調沿用既有推導。
+Accent 只取代 `NfcAccentBrush`。種子的 alpha 會忽略，因為半透明主色無法保證對比下限；只有下限要求時才調整明度；其餘角色沿用 `AccentBrush` 推導。其他色族透過 `ColorSeed.Derive` 保留 token 明度及 alpha；只有對比下限需要時才調整明度，預設種子依序讀自 `NfcBorderSoftBrush`、`NfcDangerTextBrush`、`NfcSuccessTextBrush`、`NfcWarningTextBrush`。預設值仍只存在於已編譯的 Core AXAML。按鈕色調沿用既有推導。
 
-歸屬規則為 `NfcAccent*`、`NfcDanger*`／`NfcCritical*`／`Nvt.Toggle.DangerFill*`、`NfcSuccess*`、`NfcWarning*`／`NfcCaution*`。Neutral 包含 `NfcText*`、`NfcBorder*`、`Nvt.Interaction.*`、`Nvt.Input.Inline.*`，以及應用程式／表面／選取／次要操作按下／分隔線／遮罩 brush、表單按下填色、分段靜止色、choice／expander 前景色。靜態別名繼承來源色族；動態推導的 brush 保留既有來源。Info、兩個焦點環、control focus、主要按鈕標籤、toggle 旋鈕，以及具名的 toggle／divider 透明 brush 固定不變。已編譯資源測試會拒絕未分類的顏色。
+歸屬規則為 `NfcAccent*`、`NfcDanger*`／`NfcCritical*`／`Nvt.Toggle.DangerFill*`、`NfcSuccess*`、`NfcWarning*`／`NfcCaution*`。Neutral 包含 `NfcText*`、`NfcBorder*`、`Nvt.Interaction.*`、inline 自有填色與透明框線，以及應用程式／表面／選取／次要操作按下／分隔線／遮罩 brush、表單按下填色、分段靜止色、choice／expander 前景色。靜態別名繼承 brush 擁有者的色族，不受 key 列舉順序影響。inline 錯誤框跟隨 Danger，inline 焦點則與 control focus 一起固定；別名不會重新分類共用物件。測試會走訪所有合併 token 字典，拒絕與目標分類不同的別名。動態推導的 brush 保留既有來源。Info、兩個焦點環、control focus、主要按鈕標籤、toggle 旋鈕，以及具名的 toggle／divider 透明 brush 固定不變。已編譯資源測試會拒絕未分類的顏色。
 
 屬性應在 XAML 載入時設定。首次種子查詢會快取兩組色盤；之後修改屬性不會發出資源通知，且不受支援。要套用新種子，請替換提供者。公開的提供者成員另含預設建構函式、`HasResources`、`TryGetResource`。
 
-已編譯的 Slate 與 Earth 示範、NFC／NFH／NFU 主色單獨及搭配 Slate 中性色、冷灰／純灰／暖灰中性色，以及飽和黃（`#FACC15`）與深海軍藍（`#172554`）主色，均在 Light／Dark 沿用相同的色盤、互動及按鈕混色檢查。單一內部下限表透過 `ColorContrast.EnsureRatio`，只調整明度至 4.5:1；別名共用修正後的 brush：
+已編譯的 Slate 與 Earth 示範、NFC／NFH／NFU 主色單獨及搭配 Slate 中性色、冷灰／純灰／暖灰中性色，以及飽和黃（`#FACC15`）與深海軍藍（`#172554`）主色，均在 Light／Dark 沿用相同的色盤、互動及按鈕混色檢查。五個色族各自的灰色（`#808080`）、極淺色（`#F8FAFC`）與極深色（`#080B10`）種子，也會在兩種主題執行共用對比表。單一內部下限表透過 `ColorContrast.EnsureRatio`，只調整明度至 4.5:1；別名共用修正後的 brush：
 
 - `NfcTextSecondaryBrush` 在 `Nvt.Interaction.PressedBrush` 疊於 `NfcSurfaceSubtleBrush` 上（Earth Light 修正前約為 4.486:1）。
 - `NfcAccentBrush` 在 `NfcSelectionSurfaceBrush` 上（黃色 Light 為 1.203057:1；海軍藍 Dark 為 1.201646:1）。既有主色衍生角色跟隨修正後的種子。
 - `NfcTextMutedBrush` 在 `Nvt.Controls.SelectedBrush` 上（海軍藍 Light 為 4.422477:1）。即使沒有中性色種子，主色種子仍可能需要這項修正；選取混色比例讀自已編譯的 token。
+- 三個 `Nvt.Toggle.DangerFill*` brush 對固定白色 `Nvt.Toggle.KnobBrush`。這些填色同時承載已勾選 danger toggle 的白字與 switch 旋鈕。Dark 灰色 Danger 修正前為 4.353203:1；Light 的別名與 Danger 文字共用修正後的 brush。
+
+固定前景盤點涵蓋以下配對，兩種主題均檢查靜止、滑入與按下狀態：
+
+| 前景／用途 | 填色 brush | 保護方式 |
+|---|---|---|
+| `Nvt.Button.PrimaryLabelBrush`，主要按鈕 | `NfcAccentBrush`、`NfcAccentStrongBrush` | 主色對選取底色有下限；strong 在 Light 朝黑、Dark 朝白推導。 |
+| 同一固定標籤經 `Nvt.Toggle.SelectedLabelBrush`，實心 toggle 與選項符號 | `Nvt.Toggle.SelectedBrush`、`SelectedPointerOverBrush`、`SelectedPressedBrush` | 跟隨受保護的主色／strong；按下時朝強中性文字混色。 |
+| 同一固定標籤，一般已勾選 switch 旋鈕 | `Nvt.Toggle.SwitchOnBrush`、`SwitchPointerOverBrush`、`SwitchPressedBrush` | 沿用相同來源與按下混色。 |
+| 白色 danger 標籤與旋鈕 | `Nvt.Toggle.DangerFillBrush`、`DangerFillPointerOverBrush`、`DangerFillPressedBrush` | 明確的 4.5:1 種子下限。 |
+| 白色未勾選／停用 switch 旋鈕與停用選項符號 | `NfcBorderBrush`、`NfcTextDisabledBrush` | 中性色推導保留明度；以圖形下限 3:1 檢查。 |
+
+前四列均以 4.5:1 檢查。按鈕色調與操作 chip 使用可調前景：`NfcAccentStrongBrush`、`NfcDangerTextStrongBrush` 或 `NfcTextBrush`，搭配對應的 `Nvt.Button.<Tone>.HoverFillBrush`、`PressedFillBrush`，六組也以 4.5:1 檢查。狀態 chip／badge 使用 `NfcTextSecondaryBrush` 搭配 `NfcSurfaceSubtleBrush`，或 Danger／Warning／Success 文字搭配同族表面。Soft／list／tab／form 選取標籤從主色與強中性文字推導，搭配三個 `Nvt.Controls.Selected*` 填色，不使用固定白字。這些配對沿用既有色盤與互動對比檢查。Core 沒有獨立 badge 樣式。
 
 執行 `ThemeSeedsRenderer` 時，將 `NVT_THEME_SEEDS_IMAGES_DIR` 設為輸出資料夾，即可匯出六張寬 1200 像素、全英文的 PNG：Default（沒有提供者）、Slate、Earth，各含 Light 與 Dark。每次測試都會逐一比對同一頁在沒有提供者及合併空白 `ThemeSeeds` 時的全部原始像素，即使未要求輸出影像也會執行。
 

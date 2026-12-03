@@ -49,6 +49,10 @@ public sealed class ThemeSeeds : ResourceProvider
         ("NfcTextSecondaryBrush", ["NfcSurfaceSubtleBrush", "Nvt.Interaction.PressedBrush"], 4.5),
         ("NfcAccentBrush", ["NfcSelectionSurfaceBrush"], 4.5),
         ("NfcTextMutedBrush", ["Nvt.Controls.SelectedBrush"], 4.5),
+        // Contrast is symmetric: adjust the seeded fill while its white label/knob stays fixed.
+        ("Nvt.Toggle.DangerFillBrush", ["Nvt.Toggle.KnobBrush"], 4.5),
+        ("Nvt.Toggle.DangerFillPointerOverBrush", ["Nvt.Toggle.KnobBrush"], 4.5),
+        ("Nvt.Toggle.DangerFillPressedBrush", ["Nvt.Toggle.KnobBrush"], 4.5),
     ];
 
     private ResourceDictionary? _resources;
@@ -150,7 +154,11 @@ public sealed class ThemeSeeds : ResourceProvider
         if (key.StartsWith("NfcSuccess", StringComparison.Ordinal)) return "Success";
         if (key.StartsWith("NfcWarning", StringComparison.Ordinal) || key.StartsWith("NfcCaution", StringComparison.Ordinal)) return "Warning";
         if (key.StartsWith("NfcText", StringComparison.Ordinal) || key.StartsWith("NfcBorder", StringComparison.Ordinal) ||
-            key.StartsWith("Nvt.Interaction.", StringComparison.Ordinal) || key.StartsWith("Nvt.Input.Inline.", StringComparison.Ordinal) ||
+            key.StartsWith("Nvt.Interaction.", StringComparison.Ordinal) ||
+            // Classify inline-owned brushes only. Aliases inherit the target object's family, including fixed focus.
+            key is "Nvt.Input.Inline.FillBrush" or "Nvt.Input.Inline.HoverFillBrush" or "Nvt.Input.Inline.DisabledFillBrush" or
+                "Nvt.Input.Inline.EditingFillBrush" or "Nvt.Input.Inline.ReadOnlyFillBrush" or
+                "Nvt.Input.Inline.BorderBrush" or "Nvt.Input.Inline.HoverBorderBrush" ||
             key is "NfcAppBackgroundBrush" or "NfcSurfaceBrush" or "NfcSurfaceSubtleBrush" or "NfcSelectionSurfaceBrush" or
                 "NfcSecondaryActionPressedBrush" or "NfcDividerBrush" or "NfcModalScrimBrush" or "Nvt.Form.PressedFillBrush" or
                 "Nvt.Toggle.SegmentRestBrush" or "Nvt.Controls.ChoiceForegroundBrush" or

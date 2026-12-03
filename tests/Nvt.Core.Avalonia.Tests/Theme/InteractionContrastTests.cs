@@ -92,6 +92,30 @@ public sealed class InteractionContrastTests(ITestOutputHelper output)
 
     internal static void CheckText(Window host)
     {
+        // Fixed primary labels also paint checked choice glyphs and ordinary switch knobs.
+        foreach ((string foreground, string[] fills) in new (string, string[])[]
+        {
+            ("Nvt.Button.PrimaryLabelBrush", ["NfcAccentBrush", "NfcAccentStrongBrush",
+                "Nvt.Toggle.SelectedBrush", "Nvt.Toggle.SelectedPointerOverBrush", "Nvt.Toggle.SelectedPressedBrush",
+                "Nvt.Toggle.SwitchOnBrush", "Nvt.Toggle.SwitchPointerOverBrush", "Nvt.Toggle.SwitchPressedBrush"]),
+            ("Nvt.Toggle.KnobBrush", ["Nvt.Toggle.DangerFillBrush", "Nvt.Toggle.DangerFillPointerOverBrush", "Nvt.Toggle.DangerFillPressedBrush"]),
+            ("NfcAccentStrongBrush", ["Nvt.Button.Accent.HoverFillBrush", "Nvt.Button.Accent.PressedFillBrush"]),
+            ("NfcDangerTextStrongBrush", ["Nvt.Button.Danger.HoverFillBrush", "Nvt.Button.Danger.PressedFillBrush"]),
+            ("NfcTextBrush", ["Nvt.Button.Neutral.HoverFillBrush", "Nvt.Button.Neutral.PressedFillBrush"]),
+        })
+            foreach (string fill in fills)
+            {
+                Color shownFill = Resolved(host, fill, "NfcSurfaceBrush");
+                double ratio = ShownColor.Contrast(Over(host, foreground, shownFill), shownFill);
+                Assert.True(ratio >= TextFloor, $"{foreground} on {fill}: {ratio:F6}:1 < {TextFloor}:1");
+            }
+
+        foreach (string fill in new[] { "NfcBorderBrush", "NfcTextDisabledBrush" })
+        {
+            Color shownFill = Resolved(host, fill, "NfcSurfaceBrush");
+            double ratio = ShownColor.Contrast(Over(host, "Nvt.Toggle.KnobBrush", shownFill), shownFill);
+            Assert.True(ratio >= GraphicFloor, $"White off/disabled knob on {fill}: {ratio:F6}:1 < {GraphicFloor}:1");
+        }
         foreach ((string fill, string[] texts) in _layers.Concat(_roleFills).Select(layer => (layer, _textOnLayers)).Concat(_fills.Select(fill => (fill, _textOnFills))))
         {
             foreach (string parent in _parents)
