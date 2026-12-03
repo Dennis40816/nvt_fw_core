@@ -3,6 +3,7 @@
 using System.Security.AccessControl;
 using System.Security.Principal;
 using Nvt.Core.Files.Windows;
+using Nvt.Core.Tests.Files.Windows;
 using Xunit;
 using Native = Nvt.Core.Files.Windows.WindowsStablePathCustody.NativeMethods;
 
@@ -101,7 +102,8 @@ public sealed class ManagedSetupChildObservationTests
         Directory.CreateDirectory(Path.Combine(path, "foreign"));
 
         AssertBothUnsafe(custody, path, initial.Identity);
-        Directory.Move(path, path + ".released");
+        // An open that shares nothing fails while an observation handle with read access is still open.
+        WindowsStablePathCustodyAcquisitionContractTests.OpenProbe(path, directory: true).Dispose();
     }
 
     /// <summary>A reparse child is rejected without following or changing its empty target.</summary>
@@ -143,19 +145,22 @@ public sealed class ManagedSetupChildObservationTests
         var initial = custody.ObserveEmptyStagingChild(path);
         Assert.Equal(WindowsSetupStagingCleanupState.Observed, initial.State);
         var directory = new DirectoryInfo(path);
-        DirectorySecurity original = directory.GetAccessControl();
-        DirectorySecurity denied = directory.GetAccessControl();
+        DirectorySecurity security = directory.GetAccessControl();
         using var identity = WindowsIdentity.GetCurrent();
-        denied.AddAccessRule(new FileSystemAccessRule(identity.User!, FileSystemRights.ListDirectory, AccessControlType.Deny));
+        var deny = new FileSystemAccessRule(identity.User!, FileSystemRights.ListDirectory, AccessControlType.Deny);
+        security.AddAccessRule(deny);
         try
         {
-            directory.SetAccessControl(denied);
+            directory.SetAccessControl(security);
             AssertBothUnsafe(custody, path, initial.Identity);
         }
         finally
         {
-            directory.SetAccessControl(original);
+            // Only modified sections are written back, so the restore edits the descriptor instead of reusing a copy.
+            security.RemoveAccessRuleSpecific(deny);
+            directory.SetAccessControl(security);
         }
+        Assert.Equal(WindowsSetupStagingCleanupState.Observed, custody.ObserveEmptyStagingChild(path).State);
         Directory.Delete(path);
     }
 
