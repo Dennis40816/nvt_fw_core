@@ -1,6 +1,5 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
-using Nvt.Core.Files.Windows;
 using Nvt.Core.Launcher.Contracts;
 using Nvt.Core.Launcher.Repository;
 using Nvt.Core.Launcher.Setup;
@@ -25,7 +24,8 @@ public sealed class RepositoryFailureDetailTests
         });
         Directory.CreateDirectory(fixture.VersionRoot);
 
-        ManagedVersionInstallResult result = await MaterializeAsync(fixture, fixture.Repository, requireNew: true);
+        ManagedVersionInstallResult result = await RepositoryProgressTests.MaterializeWithAsync(fixture,
+            fixture.Repository, requireNew: true);
 
         Assert.Equal(ManagedVersionInstallIssue.IdentityConflict, result.Issue);
         Assert.Equal("require-new", result.FailureDetail);
@@ -166,24 +166,11 @@ public sealed class RepositoryFailureDetailTests
         var progress = new VerifiedInstallationAction(() =>
             Directory.CreateDirectory(fixture.InstalledPath("late-directory")));
 
-        ManagedVersionInstallResult result = await MaterializeAsync(fixture,
-            fixture.Repository.WithInstallationProgress(progress), requireNew: false);
+        ManagedVersionInstallResult result = await RepositoryProgressTests.MaterializeWithAsync(fixture,
+            fixture.Repository.WithInstallationProgress(progress));
 
         Assert.Equal(expected, result.Issue);
         Assert.Equal("topology-recheck", result.FailureDetail);
-    }
-
-    private static async Task<ManagedVersionInstallResult> MaterializeAsync(RepositoryFixture fixture,
-        FileSystemManagedVersionRepository repository, bool requireNew)
-    {
-        WindowsStableCustodyIssue issue = WindowsStableRelativeWriteRoot.TryAcquire(fixture.ManagedRoot,
-            out WindowsStableRelativeWriteRoot? writeRoot);
-        using (writeRoot)
-        {
-            Assert.Equal(WindowsStableCustodyIssue.None, issue);
-            return await repository.MaterializeVerifiedPayloadWithinHeldRootAsync(writeRoot!, fixture.SourceRoot,
-                fixture.Package.Candidate, requireNew, TestContext.Current.CancellationToken);
-        }
     }
 
     // Runs once, on the report that completes the installed-payload verification.
