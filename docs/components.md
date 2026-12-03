@@ -84,6 +84,7 @@ For shared-CI progress, use the [single status table](shared-ci/README.md#curren
 |---|---|---|---|---|---|---|
 | JSON/settings codec and latest-save coordinator | NFC | NVT CORE | `Nvt.Core` | `src/Nvt.Core/Persistence/` | 1 → 2 | Merged into `main`; NFC adopts first. |
 | Atomic stream output | NFU | NVT CORE | `Nvt.Core` | `src/Nvt.Core/IO/` | 1 → 2 | Merged into `main`; NFU adopts in its next 0.2.x patch. |
+| [File picker, clipboard, text export and build channel](core/modules/Dialogs.md#platform-file-and-clipboard-helpers) | NFH (`d5b5d131`); NFC compared only | NVT CORE | `Nvt.Core`; `Nvt.Core.Avalonia` | `src/Nvt.Core/IO/`; `src/Nvt.Core/Hosting/`; `src/Nvt.Core.Avalonia/Dialogs/` | 1 → 2 | Shared mechanisms extracted; no adopting tool yet. Product options and UI policy stay in tools. |
 | Known folders and host environment readers | NFH | NVT CORE | `Nvt.Core` | `src/Nvt.Core/Hosting/` | 1 → 2 | New for the NFH rewrite; the readers are permanent seams. NFH replaces its direct calls. |
 | File path guard, bounded reads, and hashing | NFC | NFC | `Nvt.Core` | `src/Nvt.Core/Files/` | 1 → 2 | Bounded read in an open pull request; path guard and hashing planned. |
 | Process execution and containment | NFC | NFC | `Nvt.Core` | `src/Nvt.Core/Processes/` | 1 → 2 | Bounded output reader merged into `main`; execution, containment, and executable trust policy stay in each tool. |

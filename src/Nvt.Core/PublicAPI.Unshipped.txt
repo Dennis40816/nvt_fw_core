@@ -678,10 +678,14 @@ Nvt.Core.Launcher.Integration.VersionManagementSnapshot.StateIssue.init -> void
 Nvt.Core.Launcher.Integration.VersionManagementSnapshot.VerifiedCandidate.get -> Nvt.Core.Launcher.Contracts.VerifiedUpdateCandidate?
 Nvt.Core.Launcher.Integration.VersionManagementSnapshot.VerifiedCandidate.init -> void
 Nvt.Core.Launcher.Integration.VersionManagementSnapshot.VersionManagementSnapshot(Nvt.Core.Launcher.Activation.VersionManagerState? State, Nvt.Core.Launcher.Activation.ManagedVersionInventory! Inventory, Nvt.Core.Launcher.Integration.UpdateCatalogSnapshot? Catalog, Nvt.Core.Launcher.Contracts.VerifiedUpdateCandidate? VerifiedCandidate, Nvt.Core.Launcher.Integration.VersionSourceStatus SourceStatus, Nvt.Core.Launcher.Integration.UpdateCatalogLoadIssue? CatalogIssue, long Generation, bool ShouldPromptForUpdate, Nvt.Core.Launcher.Activation.VersionManagerStateLoadIssue StateIssue, Nvt.Core.Launcher.Activation.ManagedVersionInventoryReadIssue InventoryIssue = Nvt.Core.Launcher.Activation.ManagedVersionInventoryReadIssue.None, Nvt.Core.Launcher.Integration.VersionRegistryStatus RegistryStatus = Nvt.Core.Launcher.Integration.VersionRegistryStatus.NotConfigured, Nvt.Core.Launcher.Integration.UpdateSourceRegistryIssue RegistryIssue = Nvt.Core.Launcher.Integration.UpdateSourceRegistryIssue.None) -> void
+Nvt.Core.Hosting.AppBuildChannel
+static Nvt.Core.Hosting.AppBuildChannel.IsDevelopmentVersion(string? informationalVersion) -> bool
 Nvt.Core.Hosting.HostEnvironment
 Nvt.Core.Hosting.KnownFolders
 static Nvt.Core.Hosting.HostEnvironment.GetVariable(string! name) -> string?
 static Nvt.Core.Hosting.KnownFolders.GetLocalApplicationData() -> string!
+Nvt.Core.IO.TextExportWriter
+static Nvt.Core.IO.TextExportWriter.WriteAsync(string! path, string! text, bool includeBom, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 static Nvt.Core.IO.AtomicOutput.MoveAsync(string! source, string! target, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 Nvt.Core.Inputs.DecimalInputRules
 static Nvt.Core.Inputs.DecimalInputRules.ApplyDrag(decimal startValue, double deltaPixels, double pixelsPerStep, decimal step, bool snapToStep, decimal minimum, decimal maximum) -> decimal?
