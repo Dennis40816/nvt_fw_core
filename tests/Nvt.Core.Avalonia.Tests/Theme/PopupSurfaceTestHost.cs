@@ -128,6 +128,14 @@ internal sealed class PopupSurfaceTestHost : IDisposable
     internal bool IsOpen => _kind == "combobox" ? Combo.IsDropDownOpen
         : _contextMenu?.IsOpen ?? _flyout?.IsOpen ?? false;
 
+    /// <summary>A forms window that also carries the opt-in popup surface dictionary, for the contrast tables.</summary>
+    internal static Window CreateContrastWindow(bool dark)
+    {
+        Window host = Forms.FormsTestHost.Create(new TextBlock { Text = "Contrast" }, dark);
+        AddResources(host.Resources, "PopupSurfaceTokens");
+        return host;
+    }
+
     private static void AddResources(IResourceDictionary resources, string name)
     {
         var uri = new Uri($"avares://Nvt.Core.Avalonia/Theme/{name}.axaml");

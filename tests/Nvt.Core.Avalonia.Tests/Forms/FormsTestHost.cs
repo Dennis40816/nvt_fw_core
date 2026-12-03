@@ -38,16 +38,11 @@ internal static class FormsTestHost
         var fonts = new Uri("avares://Nvt.Core.Fonts/FontRoles.axaml");
         host.Resources.MergedDictionaries.Add(new ResourceInclude(fonts) { Source = fonts });
         if (core)
-        {
             foreach (string file in new[] { "FormStyles", "TabStyles", "TextStyles", "ListStyles" })
             {
                 var uri = new Uri($"avares://Nvt.Core.Avalonia/Theme/{file}.axaml");
                 host.Styles.Add(new StyleInclude(uri) { Source = uri });
             }
-            // The contrast tables measure the popup surface that this opt-in dictionary supplies.
-            var popup = new Uri("avares://Nvt.Core.Avalonia/Theme/PopupSurfaceTokens.axaml");
-            host.Resources.MergedDictionaries.Add(new ResourceInclude(popup) { Source = popup });
-        }
         host.Foreground = new SolidColorBrush(ChoiceTestHost.ResourceColor(host, "NfcTextBrush"));
         return host;
     }

@@ -2,6 +2,7 @@
 
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Nvt.Core.Avalonia.Tests.Theme;
 using Xunit;
 using static Nvt.Core.Avalonia.Tests.Choice.ChoiceTestHost;
 
@@ -86,7 +87,7 @@ public sealed class FormsContrastTests(ITestOutputHelper output)
     [InlineData(true, true)]
     public void AllDocumentedPairsMeetContrastFloors(bool dark, bool square)
     {
-        Window host = FormsTestHost.Create(new TextBlock { Text = "Contrast" }, dark);
+        Window host = PopupSurfaceTestHost.CreateContrastWindow(dark);
         try
         {
             global::Nvt.Core.Avalonia.Theme.ThemeShapes.SetShape(host.Resources, square

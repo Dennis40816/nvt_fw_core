@@ -63,7 +63,7 @@ public sealed class InteractionContrastTests(ITestOutputHelper output)
     [InlineData(true)]
     public void StateFillsAreSeparatedFromTheirSurface(bool dark)
     {
-        Window host = FormsTestHost.Create(new TextBlock { Text = "Contrast" }, dark);
+        Window host = PopupSurfaceTestHost.CreateContrastWindow(dark);
         try
         {
             double floor = dark ? DarkFillFloor : LightFillFloor;
@@ -87,7 +87,7 @@ public sealed class InteractionContrastTests(ITestOutputHelper output)
     [InlineData(true)]
     public void TextIsReadableOnEveryStateFill(bool dark)
     {
-        Window host = FormsTestHost.Create(new TextBlock { Text = "Contrast" }, dark);
+        Window host = PopupSurfaceTestHost.CreateContrastWindow(dark);
         try
         {
             foreach ((string fill, string[] texts) in _layers.Concat(_roleFills).Select(layer => (layer, _textOnLayers))
