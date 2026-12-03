@@ -1,7 +1,6 @@
 // Copyright (c) 2026 Dennis Liu
 // SPDX-License-Identifier: MIT
 
-using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -16,6 +15,7 @@ using Nvt.Core.Avalonia.Tests.Forms;
 using Nvt.Core.Avalonia.Tests.ListMenu;
 using Nvt.Core.Avalonia.Theme;
 using Nvt.Core.Hosting;
+using Nvt.Core.Avalonia.Tests.Testing;
 using Xunit;
 using static Nvt.Core.Avalonia.Tests.Toggle.ToggleTestHost;
 
@@ -67,7 +67,7 @@ public sealed class ThemeSeedsRenderer(ITestOutputHelper output)
                 Assert.Equal(PixelFormat.Rgba8888, frame.Format);
                 foreach (Button button in page.GetVisualDescendants().OfType<Button>().Where(b => b.Tag is ItemState))
                     Assert.Equal(ResourceColor(button, $"Nvt.Button.{ButtonTone.GetTone(button)}.{(((ItemState)button.Tag!).Pressed ? "PressedFillBrush" : "RestBrush")}"), ColorOf(button.Background));
-                byte[] pixels = Pixels(frame);
+                byte[] pixels = CapturedFramePixels.Read(frame);
                 if (name == "Default") baseline = pixels;
                 else if (name == "Empty") Assert.Equal(baseline, pixels);
                 if (name != "Empty" && !string.IsNullOrWhiteSpace(destination))
@@ -118,14 +118,5 @@ public sealed class ThemeSeedsRenderer(ITestOutputHelper output)
                 RedesignSheets.Label("STATUS FAMILIES / INFO STAYS FIXED", 16), statuses,
             },
         };
-    }
-
-    private static byte[] Pixels(Bitmap frame)
-    {
-        var pixels = new byte[frame.PixelSize.Width * frame.PixelSize.Height * 4];
-        var pinned = GCHandle.Alloc(pixels, GCHandleType.Pinned);
-        try { frame.CopyPixels(new PixelRect(frame.PixelSize), pinned.AddrOfPinnedObject(), pixels.Length, frame.PixelSize.Width * 4); }
-        finally { pinned.Free(); }
-        return pixels;
     }
 }

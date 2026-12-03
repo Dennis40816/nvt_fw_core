@@ -18,6 +18,15 @@ namespace Nvt.Core.Avalonia.Tests.Theme;
 [Collection(nameof(RestFillIsolation))]
 public sealed class ThemeSeedsTests
 {
+    /// <summary>A translucent accent seed is used opaque, so the contrast floors hold for what is shown.</summary>
+    [AvaloniaFact]
+    public void TranslucentAccentSeedIsUsedOpaque()
+    {
+        var seeds = new ThemeSeeds { LightAccent = Color.Parse("#CC1557E9") };
+        Assert.True(seeds.TryGetResource("NfcAccentBrush", ThemeVariant.Light, out object? value));
+        Assert.Equal(Color.Parse("#1557E9"), Assert.IsType<SolidColorBrush>(value).Color);
+    }
+
     /// <summary>No seed changes any color; each individual seed changes only its own non-derived family and aliases.</summary>
     [AvaloniaTheory]
     [InlineData(false)]

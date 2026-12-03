@@ -88,7 +88,8 @@ public sealed class ThemeSeeds : ResourceProvider
             foreach ((string key, SolidColorBrush brush) in colors)
             {
                 if (!families.TryGetValue(brush, out string? family) || seeds[family].Color is not { } seed) continue;
-                Color color = family == "Accent" ? seed : Color.FromUInt32(ColorSeed.Derive(brush.Color.ToUInt32(),
+                // The accent is used opaque: the contrast floors cannot hold for a translucent one.
+                Color color = family == "Accent" ? Color.FromRgb(seed.R, seed.G, seed.B) : Color.FromUInt32(ColorSeed.Derive(brush.Color.ToUInt32(),
                     colors[seeds[family].Default].Color.ToUInt32(), seed.ToUInt32()));
                 if (!replacements.TryGetValue(brush, out SolidColorBrush? replacement))
                     replacements[brush] = replacement = new SolidColorBrush(color, brush.Opacity);

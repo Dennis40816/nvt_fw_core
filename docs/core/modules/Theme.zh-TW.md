@@ -31,7 +31,7 @@ Theme 為 NFC、NFH、NFU 定義同一套中性色、語意色、圓角、尺寸
 
 `LightAccent`、`DarkAccent`、`LightNeutral`、`DarkNeutral`、`LightDanger`、`DarkDanger`、`LightSuccess`、`DarkSuccess`、`LightWarning`、`DarkWarning` 都是選填的 `Color?` 屬性。不設種子就不覆寫任何資源。應用程式直接定義的 key（含 Light/Dark 字典）優先；其他提供者遵循合併字典的先後順序。應用程式及獨立視窗切換主題時，會取得對應種子。
 
-Accent 只取代 `NfcAccentBrush`，保留種子的 alpha，只有對比下限要求時才調整明度；其餘角色沿用 `AccentBrush` 推導。其他色族透過 `ColorSeed.Derive` 保留 token 明度及 alpha，預設種子依序讀自 `NfcBorderSoftBrush`、`NfcDangerTextBrush`、`NfcSuccessTextBrush`、`NfcWarningTextBrush`。預設值仍只存在於已編譯的 Core AXAML。按鈕色調沿用既有推導。
+Accent 只取代 `NfcAccentBrush`。種子的 alpha 會忽略，因為半透明主色無法保證對比下限；只有下限要求時才調整明度；其餘角色沿用 `AccentBrush` 推導。其他色族透過 `ColorSeed.Derive` 保留 token 明度及 alpha，預設種子依序讀自 `NfcBorderSoftBrush`、`NfcDangerTextBrush`、`NfcSuccessTextBrush`、`NfcWarningTextBrush`。預設值仍只存在於已編譯的 Core AXAML。按鈕色調沿用既有推導。
 
 歸屬規則為 `NfcAccent*`、`NfcDanger*`／`NfcCritical*`／`Nvt.Toggle.DangerFill*`、`NfcSuccess*`、`NfcWarning*`／`NfcCaution*`。Neutral 包含 `NfcText*`、`NfcBorder*`、`Nvt.Interaction.*`、`Nvt.Input.Inline.*`，以及應用程式／表面／選取／次要操作按下／分隔線／遮罩 brush、表單按下填色、分段靜止色、choice／expander 前景色。靜態別名繼承來源色族；動態推導的 brush 保留既有來源。Info、兩個焦點環、control focus、主要按鈕標籤、toggle 旋鈕，以及具名的 toggle／divider 透明 brush 固定不變。已編譯資源測試會拒絕未分類的顏色。
 
