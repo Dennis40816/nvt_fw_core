@@ -80,24 +80,27 @@ public sealed class ButtonToneTests(ITestOutputHelper output)
                 Color label = ResourceColor(consumer, strong);
                 Check($"{tone} label / hover fill", label, hover, TextFloor);
                 Check($"{tone} label / pressed fill", label, pressed, TextFloor);
-                foreach (bool toggle in _themes)
-                {
-                    string role = tone == "Accent" ? "actionPrimary" : tone == "Danger" ? "actionDanger" : "actionNeutral";
-                    Button button = ButtonThemeTests.CreateButton("", role, toggle, new TextBlock());
-                    consumer.Children.Add(button);
-                    host.UpdateLayout();
-                    foreach (string state in new[] { "rest", "hover", "pressed" })
+            }
+
+            foreach (string role in new[] { "actionPrimary", "actionNeutral", "actionDanger", "actionGhost", "chipAction" })
+                foreach (Kind tone in Enum.GetValues<Kind>())
+                    foreach (bool toggle in _themes)
                     {
-                        ButtonThemeTests.SetState(button, state);
-                        foreach (string parent in _parents)
+                        Button button = ButtonThemeTests.CreateButton("", role, toggle, new TextBlock());
+                        Tone.SetTone(button, tone);
+                        consumer.Children.Add(button);
+                        host.UpdateLayout();
+                        foreach (string state in new[] { "rest", "hover", "pressed" })
                         {
-                            Color fill = ShownColor.Over(button.Background, ResourceColor(button, parent));
-                            Check($"{role} {(toggle ? "ToggleButton" : "Button")} {state} on {parent}",
-                                ShownColor.Over(button.Foreground, fill), fill, TextFloor);
+                            ButtonThemeTests.SetState(button, state);
+                            foreach (string parent in _parents)
+                            {
+                                Color fill = ShownColor.Over(button.Background, ResourceColor(button, parent));
+                                Check($"{role} {tone} {(toggle ? "ToggleButton" : "Button")} {state} on {parent}",
+                                    ShownColor.Over(button.Foreground, fill), fill, TextFloor);
+                            }
                         }
                     }
-                }
-            }
 
             Assert.Empty(failures);
         }

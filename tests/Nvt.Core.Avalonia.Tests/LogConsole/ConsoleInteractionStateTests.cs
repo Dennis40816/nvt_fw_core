@@ -77,11 +77,11 @@ public sealed class ConsoleInteractionStateTests
             // Reduced motion removes the background fade, so the painted pixel is the fill itself and not a frame of the fade.
             display.Classes.Add("reducedMotion");
             more.Classes.Add("reducedMotion");
-            Color hoverLayer = ChoiceTestHost.ResourceColor(display, "Nvt.Interaction.HoverBrush");
+            Color hoverLayer = ChoiceTestHost.ResourceColor(display, "Nvt.Button.Neutral.HoverFillBrush");
             window.MouseMove(new Point(2, 2));
             Color displayRest = Painted(window, display);
             Color moreRest = Painted(window, more);
-            // The hover fill is a translucent layer, so the painted colour is the layer over what is behind the button.
+            // Compose the tone fill over the resting surface, matching the renderer.
             Color displayActive = Over(hoverLayer, displayRest);
             Color moreActive = Over(hoverLayer, moreRest);
             Assert.False(Near(displayActive, displayRest), "The hover layer must change the painted colour.");

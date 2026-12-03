@@ -650,12 +650,12 @@ public sealed class ButtonThemeTests
         bool pressed = state.Contains("pressed", StringComparison.OrdinalIgnoreCase);
         bool flat = role.StartsWith("actionGhost flat", StringComparison.Ordinal);
         bool tonedIcon = icon || role == "actionIconButton";
-        bool tonedText = !legacy && role is "actionPrimary" or "actionNeutral" or "actionDanger";
+        bool tonedText = !legacy && role is "actionPrimary" or "actionNeutral" or "actionDanger" or "actionGhost" or "chipAction" or "chipAction active";
         if ((tonedIcon || tonedText) && (!selected || state.StartsWith("disabled", StringComparison.Ordinal)))
         {
             if (state.StartsWith("disabled", StringComparison.Ordinal)) return ("Transparent", "Transparent", "NfcTextDisabledBrush");
             string tone = role == "actionDanger" ? "Danger" : tonedIcon || role == "actionPrimary" ? "Accent" : "Neutral";
-            string label = tone == "Danger" ? (hover || pressed ? "NfcDangerTextStrongBrush" : "NfcDangerTextBrush")
+            string label = role == "actionGhost" && !tonedIcon && !hover && !pressed ? "NfcTextSecondaryBrush" : tone == "Danger" ? (hover || pressed ? "NfcDangerTextStrongBrush" : "NfcDangerTextBrush")
                 : tone == "Accent" ? (hover || pressed ? "NfcAccentStrongBrush" : "NfcAccentBrush") : "NfcTextBrush";
             return ($"Nvt.Button.{tone}.{(pressed ? "PressedFillBrush" : hover ? "HoverFillBrush" : "RestBrush")}",
                 $"Nvt.Button.{tone}.{(pressed ? "PressedBorderBrush" : hover ? "HoverBorderBrush" : "RestBrush")}", label);

@@ -57,7 +57,9 @@ public sealed class ThemeContractTests
         string styles = styleDocument.ToString();
         string[] staticReferences = [.. Regex.Matches(styles, @"\{StaticResource (?<key>[^}]+)\}", RegexOptions.CultureInvariant)
             .Select(match => match.Groups["key"].Value).Distinct(StringComparer.Ordinal)];
-        Assert.Equal(["Nvt.Focus.RingRadiusConverter"], staticReferences);
+        Assert.Equal(["Nvt.Focus.RingRadiusConverter", "Nvt.Button.DangerFocusAdorner"], staticReferences);
+        Assert.Single(styleDocument.Descendants(Presentation + "Template"),
+            element => element.Attribute(Xaml + "Key")?.Value == "Nvt.Button.DangerFocusAdorner");
         string[] references = [.. Regex.Matches(styles, @"\{DynamicResource (?<key>N(?:fc|vt)[^}]+)\}", RegexOptions.CultureInvariant)
             .Select(match => match.Groups["key"].Value).Distinct(StringComparer.Ordinal)];
         Assert.NotEmpty(references);

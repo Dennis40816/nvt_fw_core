@@ -28,6 +28,10 @@ public sealed class IconButtonThemeTests
     [InlineData("", "actionPrimary")]
     [InlineData("", "actionNeutral")]
     [InlineData("", "actionDanger")]
+    [InlineData("", "actionGhost")]
+    [InlineData("", "chipAction")]
+    [InlineData("", "actionPrimary actionGhost")]
+    [InlineData("", "actionDanger actionGhost")]
     public void TonePrecedenceAppliesToEveryEnabledAndDisabledState(string primitive, string role)
     {
         foreach (bool dark in new[] { false, true })
@@ -42,9 +46,9 @@ public sealed class IconButtonThemeTests
                     {
                         ButtonTone.SetTone(button, tone);
                         string name = tone == ButtonToneKind.Default
-                            ? role.Contains("actionDanger", StringComparison.Ordinal) ? "Danger"
-                                : primitive.Length == 0 && role == "actionNeutral" ? "Neutral" : "Accent" : tone.ToString();
-                        string restLabel = name == "Danger" ? "NfcDangerTextBrush" : name == "Accent" ? "NfcAccentBrush" : "NfcTextBrush";
+                            ? primitive.Length == 0 && (role.Contains("actionGhost", StringComparison.Ordinal) || role is "actionNeutral" or "chipAction") ? "Neutral"
+                                : role.Contains("actionDanger", StringComparison.Ordinal) ? "Danger" : "Accent" : tone.ToString();
+                        string restLabel = primitive.Length == 0 && role.Contains("actionGhost", StringComparison.Ordinal) && name == "Neutral" ? "NfcTextSecondaryBrush" : name == "Danger" ? "NfcDangerTextBrush" : name == "Accent" ? "NfcAccentBrush" : "NfcTextBrush";
                         string strongLabel = name == "Danger" ? "NfcDangerTextStrongBrush" : name == "Accent" ? "NfcAccentStrongBrush" : "NfcTextBrush";
                         foreach (string state in new[] { "rest", "hover", "flyout", "pressed", "disabled", "disabledHover", "disabledPressed", "disabledChecked", "disabledCheckedHover", "disabledCheckedPressed" })
                         {
@@ -113,6 +117,9 @@ public sealed class IconButtonThemeTests
     /// <summary>Flat ghosts and floating buttons retain their old colors and geometry, even with new modifiers.</summary>
     [AvaloniaTheory]
     [InlineData("actionIconButton", "actionGhost flat", "actionGhost flat", 0)]
+    [InlineData("", "actionGhost flat", "actionGhost flat", 0)]
+    [InlineData("", "actionGhost floating", "actionGhost", 999)]
+    [InlineData("", "chipAction floating", "chipAction", 999)]
     [InlineData("actionIconButton", "floating", "", 999)]
     [InlineData("actionIconButton", "actionGhost floating", "actionGhost", 999)]
     [InlineData("actionIconButton", "actionDanger floating", "actionDanger", 999)]
@@ -179,6 +186,8 @@ public sealed class IconButtonThemeTests
     [InlineData("actionPrimary", ButtonToneKind.Accent)]
     [InlineData("actionNeutral", ButtonToneKind.Neutral)]
     [InlineData("actionDanger", ButtonToneKind.Danger)]
+    [InlineData("actionGhost", ButtonToneKind.Neutral)]
+    [InlineData("chipAction", ButtonToneKind.Neutral)]
     public void HoverFadeStartsWithTheTargetHue(string role, ButtonToneKind tone)
     {
         foreach (bool dark in new[] { false, true })
