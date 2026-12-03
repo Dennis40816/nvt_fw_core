@@ -180,7 +180,7 @@ internal static class LauncherModes
     {
         string? before = Environment.GetEnvironmentVariable(context.ProtocolNames.BootstrapIdentity);
         ManagedImmutableBootstrapIdentity? identity = capture.Outcome == InheritedManagedProcessLifetimeOutcome.Captured
-            ? new InheritedManagedBootstrapIdentityContext(Descriptor(context), 128).CaptureAndClear() : null;
+            ? InheritedManagedProcessLifetime.CaptureAndClearBootstrapIdentity(Descriptor(context), 128) : null;
         string? after = Environment.GetEnvironmentVariable(context.ProtocolNames.BootstrapIdentity);
         await File.WriteAllLinesAsync(context.Inputs.Required("marker"),
             [capture.Outcome.ToString(), before ?? "<null>", after ?? "<null>", identity?.FileName ?? "<null>",
