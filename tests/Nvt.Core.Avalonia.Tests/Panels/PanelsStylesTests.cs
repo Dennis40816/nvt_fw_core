@@ -87,13 +87,7 @@ public sealed class PanelsStylesTests
     private static XDocument ReadStyles()
     {
         string relativePath = Path.Combine("src", "Nvt.Core.Avalonia", "Panels", "PanelsStyles.axaml");
-        DirectoryInfo? directory = new(AppContext.BaseDirectory);
-        while (directory != null && !File.Exists(Path.Combine(directory.FullName, relativePath)))
-        {
-            directory = directory.Parent;
-        }
-
-        Assert.NotNull(directory);
+        DirectoryInfo directory = RepositoryFiles.FindRootContaining(relativePath);
         return XDocument.Load(Path.Combine(directory.FullName, relativePath));
     }
 }

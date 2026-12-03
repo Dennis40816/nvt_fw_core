@@ -76,6 +76,10 @@
             "repo-health.ps1": {
               "type": "string",
               "pattern": "^[0-9a-f]{64}$"
+            },
+            "dup_ratchet.py": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
             }
           }
         }

@@ -44,19 +44,13 @@ public sealed class ManagedSetupLayout
     public ManagedSetupLayout(ProductDescriptor descriptor, string distributionLauncherFileName, string seedFileName)
     {
         Descriptor = descriptor ?? throw new ArgumentNullException(nameof(descriptor));
-        if (!ContractValidation.IsSafeFileName(distributionLauncherFileName))
-        {
-            throw new ArgumentException("Distribution Launcher filename is unsafe.", nameof(distributionLauncherFileName));
-        }
-        if (!ContractValidation.IsSafeFileName(seedFileName))
-        {
-            throw new ArgumentException("Seed filename is unsafe.", nameof(seedFileName));
-        }
+        ContractValidation.Reject(!ContractValidation.IsSafeFileName(distributionLauncherFileName),
+            "Distribution Launcher filename is unsafe.", nameof(distributionLauncherFileName));
+        ContractValidation.Reject(!ContractValidation.IsSafeFileName(seedFileName),
+            "Seed filename is unsafe.", nameof(seedFileName));
         string[] names = [distributionLauncherFileName, seedFileName, descriptor.BootstrapExecutableFileName, "versions", ".staging"];
-        if (names.Distinct(StringComparer.OrdinalIgnoreCase).Count() != names.Length)
-        {
-            throw new ArgumentException("Setup root names must be distinct.");
-        }
+        ContractValidation.Reject(names.Distinct(StringComparer.OrdinalIgnoreCase).Count() != names.Length,
+            "Setup root names must be distinct.");
         DistributionLauncherFileName = distributionLauncherFileName;
         SeedFileName = seedFileName;
     }

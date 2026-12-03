@@ -5,7 +5,11 @@ change (see [When a pin synchronization reveals debt](#when-a-pin-synchronizatio
 This page tells you how to change code that carries debt without raising a failure that you did not expect.
 The rules of the checker are in [repo-health.md](repo-health.md). This page is the practical side of them.
 
-The two ledgers are `eng/code-health/baseline.json` and `eng/code-health/test-debt.json`.
+The fingerprint ledgers are `eng/code-health/baseline.json` and `eng/code-health/test-debt.json`.
+The optional `eng/code-health/dup-baseline.json` records the total duplicated C# tokens under
+`src/`. Verify requires an exact total; LowerBaseline lowers it after the other checks pass.
+Include that file in the same change when duplication falls. It never grows against the base
+ref. See [Duplicate-code ratchet](repo-health.md#duplicate-code-ratchet).
 `removeBy` is optional on a finding. Core's ledgers carry none.
 A ledger of an application can still carry dates from an older enrollment
 (see [Remove the `removeBy` dates of a ledger](#remove-the-removeby-dates-of-a-ledger)).

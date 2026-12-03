@@ -96,10 +96,8 @@ public sealed class ToolTipStylesTests
     [Fact]
     public void StyleRulesUseTokensAndHaveNoDuplicateSetters()
     {
-        DirectoryInfo? root = new(AppContext.BaseDirectory);
         const string relative = "src/Nvt.Core.Avalonia/Focus/ToolTipStyles.axaml";
-        while (root is not null && !File.Exists(Path.Combine(root.FullName, relative))) root = root.Parent;
-        Assert.NotNull(root);
+        DirectoryInfo root = RepositoryFiles.FindRootContaining(relative);
         XElement source = XDocument.Load(Path.Combine(root.FullName, relative)).Root!;
         XNamespace ns = source.Name.Namespace;
         XElement[] styles = [.. source.Elements(ns + "Style")];

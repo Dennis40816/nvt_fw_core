@@ -157,10 +157,6 @@ public sealed partial class FileSystemManagedSetupRecoveryExecution
         {
             return await ObserveHeldInventoryAsync(observation, custody, limits, cancellationToken).ConfigureAwait(false);
         }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
         catch (UnauthorizedAccessException)
         {
             return Failure(ManagedSetupRecoveryEvidenceIssue.PermissionDenied);

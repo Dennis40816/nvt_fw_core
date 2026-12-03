@@ -465,9 +465,15 @@ public sealed class ConsoleBehaviorTests
 
     internal static string ReadModuleDocument(string name, DirectoryInfo? root)
     {
-        while (root is not null && !File.Exists(Path.Combine(root.FullName, "docs", "core", "modules", name))) root = root.Parent;
+        root = FindSourceRoot(Path.Combine("docs", "core", "modules", name), root);
         Assert.SkipWhen(root is null, "Module docs folder was not found; documentation hygiene requires a source checkout.");
         return File.ReadAllText(Path.Combine(root!.FullName, "docs", "core", "modules", name));
+    }
+
+    internal static DirectoryInfo? FindSourceRoot(string relativePath, DirectoryInfo? root)
+    {
+        while (root is not null && !File.Exists(Path.Combine(root.FullName, relativePath))) root = root.Parent;
+        return root;
     }
 
     /// <summary>Hex identifiers require commit-like length and abbreviated identifiers need a digit.</summary>
