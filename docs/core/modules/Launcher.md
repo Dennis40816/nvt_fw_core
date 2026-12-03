@@ -347,6 +347,8 @@ Parent lifetime authority groups the exact exclusive lease, retained non-inherit
 
 A managed application reads its inherited Bootstrap identity with `InheritedManagedProcessLifetime.CaptureAndClearBootstrapIdentity(descriptor, maximumBootstrapIdentityCharacters)`. The method removes the variable and returns the identity or null. The application calls it only after lifetime capture reports `Captured`.
 
+Managed child start information, common arguments and pipe creation share one internal owner, while callers retain path authority, protocol handling and READY decisions.
+
 ### Transport test mapping
 
 Frozen source tests are under `tests/NvtFwCombiner.Infrastructure.Tests/VersionManagement/`; Core equivalents are under `tests/Nvt.Core.Tests/Launcher/Transport/`.

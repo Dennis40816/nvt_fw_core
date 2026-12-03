@@ -380,16 +380,8 @@ public sealed class StableLauncherHandoff :
         ManagedProcessLifetimeLease? lifetime,
         ManagedImmutableBootstrapIdentity identity)
     {
-        var startInfo = new ProcessStartInfo
-        {
-            FileName = executable,
-            WorkingDirectory = managedRoot,
-            UseShellExecute = false,
-        };
-        startInfo.ArgumentList.Add("--managed-root");
-        startInfo.ArgumentList.Add(managedRoot);
-        startInfo.ArgumentList.Add("--state-path");
-        startInfo.ArgumentList.Add(_authority.StatePath);
+        ProcessStartInfo startInfo = AnonymousPipeProcessStart.CreateStartInfo(
+            executable, managedRoot, managedRoot, _authority.StatePath);
         if (admissionPipeHandle is not null)
         {
             startInfo.Environment[
