@@ -16,6 +16,50 @@ Theme defines one neutral and semantic palette, radii, sizes, states and focus r
 <StyleInclude Source="avares://Nvt.Core.Avalonia/Theme/TextStyles.axaml" />
 ```
 
+## Popup surfaces
+
+`PopupSurfaceTokens.axaml` maps these six Fluent keys in both Light and Dark:
+
+| Fluent key | Host brush |
+|---|---|
+| `ComboBoxDropDownBackground` | `NfcSurfaceBrush` |
+| `ComboBoxDropDownBorderBrush` | `NfcBorderBrush` |
+| `MenuFlyoutPresenterBackground` | `NfcSurfaceBrush` |
+| `MenuFlyoutPresenterBorderBrush` | `NfcBorderBrush` |
+| `FlyoutPresenterBackground` | `NfcSurfaceBrush` |
+| `FlyoutBorderThemeBrush` | `NfcBorderBrush` |
+
+It uses keyed `StaticResource` aliases, following `Focus/ToolTipStyles.axaml`; a `DynamicResource` stored as a dictionary value is an expression rather than a brush. The aliases follow application theme changes while the popups stay open. The dictionary adds no colors or control styles and does not include or require `ThemeTokens.axaml`; applications may supply the two brushes themselves.
+
+`ListStyles.axaml` includes this dictionary alongside its existing ComboBoxItem row styles, so loading ListStyles also supplies menu and flyout surfaces. It does not add a ThemeTokens dependency. `MenuStyles.axaml` keeps its own presenter styles and templates. `FormStyles.axaml` already paints its own ComboBox popup template with `NfcSurfaceBrush` and `NfcBorderBrush` and keeps that template.
+
+An application that loads no Core control styles adds this one `ResourceInclude` in `Application.Resources` (the host supplies the two brushes):
+
+```xml
+<Application.Resources>
+  <ResourceDictionary>
+    <ResourceDictionary.MergedDictionaries>
+      <ResourceInclude Source="avares://Nvt.Core.Avalonia/Theme/PopupSurfaceTokens.axaml" />
+    </ResourceDictionary.MergedDictionaries>
+  </ResourceDictionary>
+</Application.Resources>
+```
+
+With only this dictionary added to Fluent, the popup behavior is:
+
+| Popup | Surface and remaining Fluent defaults |
+|---|---|
+| ComboBox | Mapped surface and border; rows, text, geometry and template stay Fluent. ListStyles separately supplies Core row styles. |
+| MenuFlyout | Mapped through the `MenuFlyoutPresenter*` keys; items, text, geometry and template stay Fluent. MenuStyles separately supplies Core styles. |
+| ContextMenu | Uses the same `MenuFlyoutPresenter*` keys; items, text, geometry and template stay Fluent. MenuStyles separately supplies Core styles. |
+| Flyout | Mapped through `FlyoutPresenterBackground` and `FlyoutBorderThemeBrush`; text, geometry and template stay Fluent. MenuStyles separately supplies Core presenter styles. |
+| ToolTip | Fluent default; `Focus/ToolTipStyles.axaml` separately supplies Core styling. |
+| AutoCompleteBox suggestions | Fluent default. |
+| DatePicker and TimePicker flyouts | Fluent default. |
+| CalendarDatePicker | Fluent default. |
+
+`PopupSurfaceRenderer` checks real open popups. Set `NVT_POPUP_IMAGES_DIR` to `artifacts/popup-surface/` inside the worktree to export `combobox-{before|after}-{light|dark}.png`, `menuflyout-{before|after}-{light|dark}.png`, and `flyout-{before|after}-{light|dark}.png`. Before uses Fluent + ThemeTokens; after adds only PopupSurfaceTokens, retaining Fluent rows. `combobox-listrows-after-{light|dark}.png` additionally loads ListStyles. Each popup appears over a window painted with `NfcSurfaceBrush`, using synthetic English content. No files are exported unless the variable is set.
+
 ## Shared palette
 
 Every existing key and type is retained. `Nfc*` names provide compatibility and do not imply an NFC-only look. Data colors stay in tools; Core adds none.

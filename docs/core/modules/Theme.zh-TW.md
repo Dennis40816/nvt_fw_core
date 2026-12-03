@@ -16,6 +16,50 @@ Theme 為 NFC、NFH、NFU 定義同一套中性色、語意色、圓角、尺寸
 <StyleInclude Source="avares://Nvt.Core.Avalonia/Theme/TextStyles.axaml" />
 ```
 
+## Popup 表面
+
+`PopupSurfaceTokens.axaml` 在 Light 與 Dark 中對應以下六個 Fluent key：
+
+| Fluent key | 宿主筆刷 |
+|---|---|
+| `ComboBoxDropDownBackground` | `NfcSurfaceBrush` |
+| `ComboBoxDropDownBorderBrush` | `NfcBorderBrush` |
+| `MenuFlyoutPresenterBackground` | `NfcSurfaceBrush` |
+| `MenuFlyoutPresenterBorderBrush` | `NfcBorderBrush` |
+| `FlyoutPresenterBackground` | `NfcSurfaceBrush` |
+| `FlyoutBorderThemeBrush` | `NfcBorderBrush` |
+
+它沿用 `Focus/ToolTipStyles.axaml` 的具名 `StaticResource` 別名；把 `DynamicResource` 存成字典值會得到資源運算式，而不是筆刷。別名會在 popup 保持開啟時跟隨應用程式切換主題。此字典不新增顏色或控制項樣式，也不載入或依賴 `ThemeTokens.axaml`；應用程式可以自行提供這兩個筆刷。
+
+`ListStyles.axaml` 在既有 ComboBoxItem 列樣式之外包含此字典，因此載入 ListStyles 也會取得選單與 flyout 表面，不會新增 ThemeTokens 相依性。`MenuStyles.axaml` 保留自己的 presenter 樣式與範本。`FormStyles.axaml` 已以 `NfcSurfaceBrush` 與 `NfcBorderBrush` 繪製自己的 ComboBox popup 範本，並保留該範本。
+
+未載入任何 Core 控制項樣式的應用程式，可在 `Application.Resources` 加入這一行 `ResourceInclude`（宿主提供兩個筆刷）：
+
+```xml
+<Application.Resources>
+  <ResourceDictionary>
+    <ResourceDictionary.MergedDictionaries>
+      <ResourceInclude Source="avares://Nvt.Core.Avalonia/Theme/PopupSurfaceTokens.axaml" />
+    </ResourceDictionary.MergedDictionaries>
+  </ResourceDictionary>
+</Application.Resources>
+```
+
+僅在 Fluent 加入此字典時，各 popup 的行為如下：
+
+| Popup | 表面與仍保留的 Fluent 預設 |
+|---|---|
+| ComboBox | 對應表面與框線；列、文字、幾何與範本仍為 Fluent。ListStyles 另外提供 Core 列樣式。 |
+| MenuFlyout | 使用 `MenuFlyoutPresenter*` key 對應表面；項目、文字、幾何與範本仍為 Fluent。MenuStyles 另外提供 Core 樣式。 |
+| ContextMenu | 使用相同的 `MenuFlyoutPresenter*` key；項目、文字、幾何與範本仍為 Fluent。MenuStyles 另外提供 Core 樣式。 |
+| Flyout | 使用 `FlyoutPresenterBackground` 與 `FlyoutBorderThemeBrush` 對應表面；文字、幾何與範本仍為 Fluent。MenuStyles 另外提供 Core presenter 樣式。 |
+| ToolTip | Fluent 預設；`Focus/ToolTipStyles.axaml` 另外提供 Core 樣式。 |
+| AutoCompleteBox suggestions | Fluent 預設。 |
+| DatePicker 與 TimePicker flyouts | Fluent 預設。 |
+| CalendarDatePicker | Fluent 預設。 |
+
+`PopupSurfaceRenderer` 檢查實際開啟的 popup。將 `NVT_POPUP_IMAGES_DIR` 設為工作樹內的 `artifacts/popup-surface/`，可輸出 `combobox-{before|after}-{light|dark}.png`、`menuflyout-{before|after}-{light|dark}.png` 與 `flyout-{before|after}-{light|dark}.png`。before 使用 Fluent + ThemeTokens；after 僅新增 PopupSurfaceTokens，保留 Fluent 列。`combobox-listrows-after-{light|dark}.png` 另外載入 ListStyles。每張圖都在以 `NfcSurfaceBrush` 繪製的視窗上顯示 popup，內容為合成英文。未設定變數時不輸出檔案。
+
 ## 共用色票
 
 既有鍵名與型別全部保留。`Nfc*` 是相容命名，不代表 NFC 獨有外觀。資料色留在工具，不加入 Core。
