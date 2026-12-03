@@ -1,10 +1,7 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
 using Nvt.Core.Launcher.Activation;
-using Nvt.Core.Launcher.Contracts;
 using Nvt.Core.Launcher.Persistence;
-
-using Nvt.Core.Launcher.Coordination;
 
 namespace Nvt.Core.Tests.Launcher.Coordination;
 
@@ -67,6 +64,8 @@ public sealed partial class LauncherBootstrapCoordinatorTests
     private sealed class RecordingLauncherStateStore(LauncherBootstrapState? load) : ILauncherBootstrapStateStore
     {
         public int FailSaveAt { get; init; } = int.MaxValue;
+        public Action? BeforeLoad { get; set; }
+        public LauncherBootstrapStateLoadResult? LoadOverride { get; set; }
         public LauncherBootstrapState? Current { get; private set; } = load;
         public int LoadCount { get; private set; }
         public int SaveCount { get; private set; }
@@ -75,9 +74,10 @@ public sealed partial class LauncherBootstrapCoordinatorTests
         {
             cancellationToken.ThrowIfCancellationRequested();
             LoadCount++;
-            return ValueTask.FromResult(Current is null
+            BeforeLoad?.Invoke();
+            return ValueTask.FromResult(LoadOverride ?? (Current is null
                 ? new LauncherBootstrapStateLoadResult(null, LauncherBootstrapStateLoadIssue.Missing)
-                : new LauncherBootstrapStateLoadResult(Current, LauncherBootstrapStateLoadIssue.None));
+                : new LauncherBootstrapStateLoadResult(Current, LauncherBootstrapStateLoadIssue.None)));
         }
 
         public ValueTask<LauncherBootstrapStateSaveResult> TrySaveAsync(
