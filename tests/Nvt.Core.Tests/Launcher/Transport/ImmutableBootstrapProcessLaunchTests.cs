@@ -467,6 +467,8 @@ public sealed class ImmutableBootstrapProcessLaunchTests
             creation.SetResult(process);
             await SignalWait.WaitAsync(observer.WaitForExitAsync(TestContext.Current.CancellationToken),
                 "late bootstrap process exit", cancellationToken: TestContext.Current.CancellationToken);
+            // Cleanup still waits on this process object; finish it before this block disposes the object.
+            await launch.DisposeAsync();
         }
         finally { creation.TrySetResult(null); }
     }
