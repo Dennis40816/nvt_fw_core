@@ -93,7 +93,7 @@ For shared-CI progress, use the [single status table](shared-ci/README.md#curren
 | Observed UI event operations | NFC, NFH, NFU | NVT CORE | `Nvt.Core`; NFC verified source copy | `src/Nvt.Core/Threading/` | 3 | UiEventRunner added for H04; app handler migrations remain in their repositories. |
 | Coalesced refresh, undo, and UI dispatch | NFH | NFH | `Nvt.Core`; `Nvt.Core.Avalonia` | `src/Nvt.Core/Lifecycle/`; `src/Nvt.Core.Avalonia/Threading/` | 1 → 2 | Refresh and undo merged into `main`; UI dispatch in an open pull request. |
 | CSV quoting | NFU | NFU | `Nvt.Core` | `src/Nvt.Core/Csv/` | 1 → 2 | Pull request open; replay columns stay in NFU. |
-| Theme color math | New in Core | NVT CORE | `Nvt.Core` | `src/Nvt.Core/Theming/` | 2 | Color math for theme seeds; the seed resource provider is planned. |
+| Theme color math | New in Core | NVT CORE | `Nvt.Core` | `src/Nvt.Core/Theming/` | 2 | Color math for theme seeds. `ThemeSeeds` in `Nvt.Core.Avalonia` is the resource provider that uses it. |
 | Source-file navigation | NFU | NFU | `Nvt.Core` | `src/Nvt.Core/SourceFileNavigation/` | 1 → 2 | Pull request open; the tool supplies editor and operating-system policy. |
 | Universal result/validation framework | No shared source | NVT CORE | None | None | 0; excluded | No common implementation; retain product result types and built-in validation. |
 
