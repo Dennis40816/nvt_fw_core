@@ -14,6 +14,7 @@ using Avalonia.VisualTree;
 using Nvt.Core.Avalonia.Tests.ListMenu;
 using Nvt.Core.Avalonia.Theme;
 using Xunit;
+using static Nvt.Core.Avalonia.Tests.Testing.FocusRingAssertions;
 using static Nvt.Core.Avalonia.Tests.Choice.ChoiceTestHost;
 using static Nvt.Core.Avalonia.Tests.Theme.SharedRoleHost;
 
@@ -212,12 +213,7 @@ public sealed class SharedUiRolesTests
                     host.SetRenderScaling(scale);
                     Assert.True(rail.Focus(NavigationMethod.Tab));
                     ListMenuTestHost.Flush(host);
-                    AdornerLayer layer = AdornerLayer.GetAdornerLayer(rail)!;
-                    Border ring = Assert.Single(layer.Children.OfType<Border>(),
-                        border => AdornerLayer.GetAdornedElement(border) == rail);
-                    Assert.Equal(ResourceColor(rail, "Nvt.Focus.RingBrush"), ColorOf(ring.BorderBrush));
-                    Assert.Equal(new Thickness(2), ring.BorderThickness);
-                    Assert.False(AdornerLayer.GetIsClipEnabled(ring));
+                    Border ring = AssertRing(rail, ResourceColor(rail, "Nvt.Focus.RingBrush"), new CornerRadius(4));
                     Assert.True(ring.IsVisible);
                     AssertRingInsideSurface(rail, presenter, new Thickness(-4));
                     ToggleButton header = Part<ToggleButton>(expander, "ExpanderHeader");

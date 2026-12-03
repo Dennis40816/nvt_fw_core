@@ -13,6 +13,7 @@ using Avalonia.Media;
 using Nvt.Core.Avalonia.Tests.Choice;
 using Nvt.Core.Avalonia.Tests.ListMenu;
 using Xunit;
+using static Nvt.Core.Avalonia.Tests.Testing.FocusRingAssertions;
 using static Nvt.Core.Avalonia.Tests.Choice.ChoiceTestHost;
 
 namespace Nvt.Core.Avalonia.Tests.Theme;
@@ -128,15 +129,7 @@ public sealed class MarkedSelectionTests
                 Assert.True(fixture.Before.Focus(NavigationMethod.Pointer));
                 Assert.True(button.Focus(NavigationMethod.Tab));
                 Flush(fixture.Host);
-                AdornerLayer layer = AdornerLayer.GetAdornerLayer(button)!;
-                Border ring = Assert.Single(layer.Children.OfType<Border>(),
-                    border => AdornerLayer.GetAdornedElement(border) == button);
-                Assert.Equal(ResourceColor(button, "Nvt.Focus.RingBrush"), ColorOf(ring.BorderBrush));
-                Assert.Equal(new Thickness(2), ring.BorderThickness);
-                Assert.Equal(new Thickness(-4), ring.Margin);
-                Assert.Equal(new CornerRadius(4), ring.CornerRadius);
-                Assert.False(ring.IsHitTestVisible);
-                Assert.False(AdornerLayer.GetIsClipEnabled(ring));
+                AssertRing(button, ResourceColor(button, "Nvt.Focus.RingBrush"), new CornerRadius(4));
                 Assert.Equal(colors, (ColorOf(button.Background), ColorOf(button.BorderBrush), ColorOf(button.Foreground)));
             });
         });

@@ -18,6 +18,7 @@ using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Xunit;
 using Nvt.Core.Avalonia.Theme;
+using static Nvt.Core.Avalonia.Tests.Testing.FocusRingAssertions;
 
 namespace Nvt.Core.Avalonia.Tests.Theme;
 
@@ -246,7 +247,7 @@ public sealed class ButtonThemeTests
                         Assert.NotNull(button.FocusAdorner);
                         string expectedRing = role.StartsWith("chipAction", StringComparison.Ordinal) &&
                             state.StartsWith("checked", StringComparison.Ordinal) ? "Nvt.Focus.RingBrush" : ringKey;
-                        AssertRoleRing(button, expectedRing, radius);
+                        AssertRing(button, BrushColor(button, expectedRing), new CornerRadius(radius));
                         Assert.Same(background, button.Background);
                         Assert.Same(foreground, button.Foreground);
                         Assert.Same(border, button.BorderBrush);
@@ -403,9 +404,7 @@ public sealed class ButtonThemeTests
                 Assert.Equal(new CornerRadius(0), Frame(button).CornerRadius);
                 Assert.True(button.Focus(NavigationMethod.Tab));
                 Show(host);
-                Border ring = Assert.Single(Rings(button));
-                Assert.Equal(new CornerRadius(4), ring.CornerRadius);
-                Assert.True(ring.BorderThickness.Left > 0);
+                AssertRing(button, BrushColor(button, "Nvt.Focus.RingBrush"), new CornerRadius(4));
             }
             finally { host.Close(); }
         }
@@ -428,8 +427,7 @@ public sealed class ButtonThemeTests
                 Assert.True(button.Focus(NavigationMethod.Tab));
                 UiTestDispatcher.Capture(host).RunJobs();
                 host.UpdateLayout();
-                Border ring = Assert.Single(Rings(button));
-                Assert.Equal(new CornerRadius(10, 12, 4, 7), ring.CornerRadius);
+                Border ring = AssertRing(button, BrushColor(button, "Nvt.Focus.RingBrush"), new CornerRadius(10, 12, 4, 7));
                 button.CornerRadius = new CornerRadius(8);
                 Assert.Equal(new CornerRadius(12), ring.CornerRadius);
             }
@@ -501,10 +499,7 @@ public sealed class ButtonThemeTests
                     UiTestDispatcher.Capture(host).RunJobs();
                     host.UpdateLayout();
                     Assert.Same(button, host.FocusManager!.GetFocusedElement());
-                    Border ring = Assert.Single(Rings(button));
-                    Assert.Equal(((SolidColorBrush)overrides[ringKey]).Color, Assert.IsAssignableFrom<ISolidColorBrush>(ring.BorderBrush).Color);
-                    Assert.Equal(new Thickness(3), ring.BorderThickness);
-                    Assert.Equal(new CornerRadius(11, 13, 15, 17), ring.CornerRadius);
+                    AssertRing(button, ((SolidColorBrush)overrides[ringKey]).Color, new CornerRadius(11, 13, 15, 17), thickness: 3);
                 }
             }
             finally
@@ -686,23 +681,6 @@ public sealed class ButtonThemeTests
     }
 
     private static Border Frame(Button button) => Assert.Single(button.GetVisualDescendants().OfType<Border>(), border => border.Name == "RoleBorder");
-
-    private static IEnumerable<Border> Rings(Button button) =>
-        AdornerLayer.GetAdornerLayer(button)!.Children.OfType<Border>()
-            .Where(ring => AdornerLayer.GetAdornedElement(ring) == button);
-
-    private static void AssertRoleRing(Button button, string ringKey, double radius)
-    {
-        Border ring = Assert.Single(Rings(button));
-        AssertBrush(button, ringKey, ring.BorderBrush);
-        Assert.Equal(new Thickness(2), ring.BorderThickness);
-        Assert.Equal(new Thickness(-4), ring.Margin);
-        Assert.Equal(new CornerRadius(radius), ring.CornerRadius);
-        Assert.False(ring.IsHitTestVisible);
-        Assert.False(AdornerLayer.GetIsClipEnabled(ring));
-        Assert.Equal(button.Bounds.Width + 8, ring.Bounds.Width, 5);
-        Assert.Equal(button.Bounds.Height + 8, ring.Bounds.Height, 5);
-    }
 
     internal static void AssertBrush(Control owner, string key, IBrush? actual)
     {
