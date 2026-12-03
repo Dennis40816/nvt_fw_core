@@ -25,17 +25,14 @@ internal sealed class InheritedManagedBootstrapIdentityContext
     {
         ArgumentNullException.ThrowIfNull(startInfo);
         ArgumentNullException.ThrowIfNull(identity);
-        if (!string.Equals(identity.FileName, _protocol.Descriptor.BootstrapExecutableFileName, StringComparison.Ordinal))
-        {
-            throw new ArgumentException("Inherited identity must name the Root Bootstrap.", nameof(identity));
-        }
+        ContractValidation.Reject(
+            !string.Equals(identity.FileName, _protocol.Descriptor.BootstrapExecutableFileName, StringComparison.Ordinal),
+            "Inherited identity must name the Root Bootstrap.", nameof(identity));
         string serialized = string.Create(
             CultureInfo.InvariantCulture,
             $"1|{identity.FileName}|{identity.Length}|{identity.Sha256}");
-        if (serialized.Length > _protocol.MaximumSerializedCharacters)
-        {
-            throw new ArgumentException("Inherited Bootstrap identity is oversized.", nameof(identity));
-        }
+        ContractValidation.Reject(serialized.Length > _protocol.MaximumSerializedCharacters,
+            "Inherited Bootstrap identity is oversized.", nameof(identity));
         startInfo.Environment[_protocol.Descriptor.ProtocolNames.BootstrapIdentity] = serialized;
     }
 

@@ -95,7 +95,8 @@ public sealed class InheritedManagedBootstrapIdentityContextTests
         else
         {
             ArgumentException exception = Assert.Throws<ArgumentException>(() => protocol.Apply(start, identity));
-            Assert.StartsWith("Inherited Bootstrap identity is oversized.", exception.Message, StringComparison.Ordinal);
+            Assert.Equal("Inherited Bootstrap identity is oversized. (Parameter 'identity')", exception.Message);
+            Assert.Equal("identity", exception.ParamName);
         }
         bool cleared = false;
         ManagedImmutableBootstrapIdentity? captured = protocol.CaptureAndClear(
@@ -176,7 +177,9 @@ public sealed class InheritedManagedBootstrapIdentityContextTests
         var protocol = new InheritedManagedBootstrapIdentityContext(TransportFixture.Descriptor, 128);
         ProductDescriptor other = TransportFixture.CreateDescriptor("Other.exe");
         var start = new ProcessStartInfo();
-        _ = Assert.Throws<ArgumentException>(() => protocol.Apply(start, Identity(other)));
+        ArgumentException exception = Assert.Throws<ArgumentException>(() => protocol.Apply(start, Identity(other)));
+        Assert.Equal("Inherited identity must name the Root Bootstrap. (Parameter 'identity')", exception.Message);
+        Assert.Equal("identity", exception.ParamName);
         Assert.False(start.Environment.ContainsKey(TransportFixture.Names.BootstrapIdentity));
     }
 
