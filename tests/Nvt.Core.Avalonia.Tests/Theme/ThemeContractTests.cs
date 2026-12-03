@@ -57,13 +57,17 @@ public sealed class ThemeContractTests
         string styles = styleDocument.ToString();
         string[] staticReferences = [.. Regex.Matches(styles, @"\{StaticResource (?<key>[^}]+)\}", RegexOptions.CultureInvariant)
             .Select(match => match.Groups["key"].Value).Distinct(StringComparer.Ordinal)];
-        Assert.Equal(["Nvt.Focus.RingRadiusConverter"], staticReferences);
+        Assert.Equal(["Nvt.Focus.RingRadiusConverter", "Nvt.Button.DangerFocusAdorner"], staticReferences);
+        Assert.Single(styleDocument.Descendants(Presentation + "Template"),
+            element => element.Attribute(Xaml + "Key")?.Value == "Nvt.Button.DangerFocusAdorner");
         string[] references = [.. Regex.Matches(styles, @"\{DynamicResource (?<key>N(?:fc|vt)[^}]+)\}", RegexOptions.CultureInvariant)
             .Select(match => match.Groups["key"].Value).Distinct(StringComparer.Ordinal)];
         Assert.NotEmpty(references);
         foreach (XElement[] resources in themes.Values)
         {
-            Assert.Empty(references.Except(Keys(common).Concat(Keys(resources)), StringComparer.Ordinal));
+            XElement tones = ReadExtracted("ButtonToneTokens").Root!;
+            string[] toneKeys = [.. tones.Descendants().Attributes(Xaml + "Key").Select(attribute => attribute.Value)];
+            Assert.Empty(references.Except(Keys(common).Concat(Keys(resources)).Concat(toneKeys), StringComparer.Ordinal));
         }
     }
 
@@ -75,8 +79,9 @@ public sealed class ThemeContractTests
         Assert.Empty(styles.Descendants(Presentation + "ControlTheme"));
         foreach (XElement style in styles.Descendants(Presentation + "Style"))
         {
-            string selector = style.Attribute("Selector")!.Value;
-            foreach (string branch in selector.Split(','))
+            string selector = string.Join(" ", style.AncestorsAndSelf(Presentation + "Style")
+                .Reverse().Select(ancestor => ancestor.Attribute("Selector")!.Value));
+            foreach (string branch in style.AncestorsAndSelf(Presentation + "Style").Last().Attribute("Selector")!.Value.Split(','))
             {
                 Assert.Matches(@"(?:Button|ToggleButton)\.(?:actionPrimary|actionNeutral|actionDanger|actionGhost|actionIconButton|chipAction)|Border\.chipStatus", branch);
             }

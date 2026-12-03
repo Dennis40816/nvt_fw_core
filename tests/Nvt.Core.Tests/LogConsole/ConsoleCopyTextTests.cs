@@ -1,10 +1,9 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
-using Nvt.Core.Avalonia.LogConsole;
 using Nvt.Core.LogConsole;
 using Xunit;
 
-namespace Nvt.Core.Avalonia.Tests.LogConsole;
+namespace Nvt.Core.Tests.LogConsole;
 
 public sealed class ConsoleCopyTextTests
 {

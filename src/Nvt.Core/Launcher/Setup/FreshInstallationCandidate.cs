@@ -42,7 +42,7 @@ public sealed record FreshInstallationCandidateIdentity
         string releaseManifestSha256)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumRegistryIdCharacters);
-        if (string.IsNullOrWhiteSpace(registryId) || registryId.Length > maximumRegistryIdCharacters ||
+        ContractValidation.Reject(string.IsNullOrWhiteSpace(registryId) || registryId.Length > maximumRegistryIdCharacters ||
             registryRevision <= 0 ||
             !ContractValidation.IsLowerSha256(registryDigest) ||
             catalogSchemaVersion <= 0 ||
@@ -52,10 +52,8 @@ public sealed record FreshInstallationCandidateIdentity
             !ContractValidation.IsSafeRelativePath(packagePath) ||
             packageSize <= 0 ||
             !ContractValidation.IsLowerSha256(packageSha256) ||
-            !ContractValidation.IsLowerSha256(releaseManifestSha256))
-        {
-            throw new ArgumentException("Fresh installation candidate identity is invalid.");
-        }
+            !ContractValidation.IsLowerSha256(releaseManifestSha256),
+            "Fresh installation candidate identity is invalid.");
 
         RegistryId = registryId;
         RegistryRevision = registryRevision;
@@ -137,7 +135,7 @@ public sealed record FreshInstallationCandidate
         ArgumentNullException.ThrowIfNull(identity);
         ArgumentNullException.ThrowIfNull(package);
         ArgumentNullException.ThrowIfNull(verifiedCandidate);
-        if (identity.CatalogLatestVersion != package.Version ||
+        ContractValidation.Reject(identity.CatalogLatestVersion != package.Version ||
             !string.Equals(identity.PackagePath, package.PackagePath.Value, StringComparison.Ordinal) ||
             identity.PackageSize != package.PackageSize ||
             !string.Equals(identity.PackageSha256, package.PackageSha256, StringComparison.Ordinal) ||
@@ -150,10 +148,8 @@ public sealed record FreshInstallationCandidate
                 verifiedCandidate.AdmissionIdentity,
                 package.Identity,
                 StringComparison.Ordinal) ||
-            !string.Equals(verifiedCandidate.ReleaseNotes, package.ReleaseNotes, StringComparison.Ordinal))
-        {
-            throw new ArgumentException("Fresh installation candidate values disagree.");
-        }
+            !string.Equals(verifiedCandidate.ReleaseNotes, package.ReleaseNotes, StringComparison.Ordinal),
+            "Fresh installation candidate values disagree.");
         Identity = identity;
         Package = package;
     }
