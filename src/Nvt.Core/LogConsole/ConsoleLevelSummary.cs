@@ -1,8 +1,6 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
-using Nvt.Core.LogConsole;
-
-namespace Nvt.Core.Avalonia.LogConsole;
+namespace Nvt.Core.LogConsole;
 
 // The level label and the hidden-error count are derived from immutable filter and projection state only.
 internal static class ConsoleLevelSummary

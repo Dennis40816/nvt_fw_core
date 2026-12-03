@@ -19,15 +19,13 @@ public sealed record VersionEnvironmentSelfTestAttempt
         ArgumentException.ThrowIfNullOrWhiteSpace(sourceRoot);
         bool catalogPassed = catalogIssue == UpdateCatalogLoadIssue.None;
         bool packagePassed = packageIssue == ManagedVersionInstallIssue.None;
-        if (status is not (UpdateSourceRegistryEntryStatus.Latest or
+        ContractValidation.Reject(status is not (UpdateSourceRegistryEntryStatus.Latest or
                 UpdateSourceRegistryEntryStatus.Available) ||
             !Enum.IsDefined(catalogIssue) ||
             (packageIssue is { } declaredPackageIssue && !Enum.IsDefined(declaredPackageIssue)) ||
             (catalogPassed != (packageIssue is not null && newestVersion is not null)) ||
-            (isVerified != (catalogPassed && packagePassed)))
-        {
-            throw new ArgumentException("Environment self-test attempt is inconsistent.");
-        }
+            (isVerified != (catalogPassed && packagePassed)),
+            "Environment self-test attempt is inconsistent.");
         SourceRoot = sourceRoot;
         Status = status;
         CatalogIssue = catalogIssue;
@@ -69,16 +67,14 @@ public sealed class VersionEnvironmentSelfTestResult
     {
         ArgumentNullException.ThrowIfNull(limits);
         ArgumentNullException.ThrowIfNull(attempts);
-        if (!Enum.IsDefined(registryIssue) || attempts.Count > limits.MaximumRegistryEntries ||
+        ContractValidation.Reject(!Enum.IsDefined(registryIssue) || attempts.Count > limits.MaximumRegistryEntries ||
             !Enum.IsDefined(authorityIssue) ||
             acceptedRegistryRevision is < 0 ||
             (registryIssue != UpdateSourceRegistryLoadIssue.None &&
                 authorityIssue != UpdateSourceRegistryIssue.None) ||
             ((registryIssue == UpdateSourceRegistryLoadIssue.None &&
-                authorityIssue == UpdateSourceRegistryIssue.None) != (attempts.Count > 0)))
-        {
-            throw new ArgumentException("Environment self-test result is inconsistent.");
-        }
+                authorityIssue == UpdateSourceRegistryIssue.None) != (attempts.Count > 0)),
+            "Environment self-test result is inconsistent.");
         RegistryIssue = registryIssue;
         AuthorityIssue = authorityIssue;
         AcceptedRegistryRevision = acceptedRegistryRevision;

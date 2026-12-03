@@ -3,7 +3,6 @@
 using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Headless.XUnit;
-using Nvt.Core.Avalonia.LogConsole;
 using Nvt.Core.LogConsole;
 using Xunit;
 using static Nvt.Core.Avalonia.Tests.LogConsole.ConsoleAccessibilitySupport;

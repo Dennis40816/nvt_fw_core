@@ -60,8 +60,7 @@ public sealed class StableLauncherHandoff :
         ManagedImmutableBootstrapIdentity? expectedIdentity = null,
         Func<IManagedExecutableLaunchLease, bool>? validateLauncherForStart = null,
         Func<Process, bool>? hasExited = null,
-        Func<Process, int>? getExitCode = null,
-        TimeProvider? cleanupObservationClock = null)
+        Func<Process, int>? getExitCode = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(managedRoot);
         if (!Path.IsPathFullyQualified(managedRoot))
@@ -86,8 +85,7 @@ public sealed class StableLauncherHandoff :
             beforeProcessStart, afterExecutableAcquired,
             validateLauncherForStart ?? (static lease => lease.TryValidateForStart()),
             hasExited ?? (static process => process.HasExited),
-            getExitCode ?? (static process => process.ExitCode), maximumCleanupObservation,
-            cleanupObservationClock ?? TimeProvider.System);
+            getExitCode ?? (static process => process.ExitCode), maximumCleanupObservation);
     }
 
     /// <inheritdoc />
@@ -268,7 +266,51 @@ public sealed class StableLauncherHandoff :
                 PipeDirection.In,
                 HandleInheritability.None);
             startGate = new BootstrapStartAuthorization(_protocol.Descriptor.ProtocolNames);
-            return new(CreateOwnedLaunch(root, expectedIdentity, lease, admissionPipe, startGate, lifetime),
+            ProcessStartInfo startInfo = CreateBootstrapStartInfo(
+                    lease.ExecutablePath,
+                    root,
+                    admissionPipe.GetClientHandleAsString(),
+                    startGate,
+                    lifetime,
+                    expectedIdentity);
+            Task<Process?> startTask = Task.Run<Process?>(() =>
+            {
+                try
+                {
+                    Process? process = ProcessLaunchGate.StartContained(
+                        startInfo,
+                        [
+                            ProcessInheritedHandle.Parse(
+                                _protocol.Descriptor.ProtocolNames.BootstrapAdmissionHandle,
+                                admissionPipe.GetClientHandleAsString()),
+                            startGate.InheritedHandle,
+                            new ProcessInheritedHandle(
+                                _protocol.Descriptor.ProtocolNames.LifetimeHandle,
+                                lifetime.InheritedHandleValue),
+                        ],
+                        () =>
+                        {
+                            _operations.BeforeProcessStart?.Invoke(lease.ExecutablePath);
+                            return lease.TryValidateForStart();
+                        });
+                    return process ?? throw new InvalidDataException(
+                        "Bootstrap tree changed after executable verification.");
+                }
+                finally
+                {
+                    DisposeLocalClientHandle(admissionPipe);
+                    startGate.DisposeLocalClientHandle();
+                    lease.Dispose();
+                }
+            });
+            return new(
+                new ImmutableBootstrapProcessLaunch(
+                    startTask,
+                    admissionPipe,
+                    startGate,
+                    lifetime,
+                    _operations.Termination,
+                    _operations.MaximumCleanupObservation),
                 ImmutableBootstrapStartIssue.None);
         }
         catch (Exception exception) when (exception is
@@ -288,51 +330,6 @@ public sealed class StableLauncherHandoff :
             lifetime?.Dispose();
             throw;
         }
-    }
-
-    private ImmutableBootstrapProcessLaunch CreateOwnedLaunch(
-        string root, ManagedImmutableBootstrapIdentity expectedIdentity, IManagedExecutableLaunchLease lease,
-        AnonymousPipeServerStream admissionPipe, BootstrapStartAuthorization startGate, ManagedProcessLifetimeLease lifetime)
-    {
-        ProcessStartInfo startInfo = CreateBootstrapStartInfo(
-                lease.ExecutablePath,
-                root,
-                admissionPipe.GetClientHandleAsString(),
-                startGate,
-                lifetime,
-                expectedIdentity);
-        Task<Process?> startTask = Task.Run<Process?>(() =>
-        {
-            try
-            {
-                Process? process = ProcessLaunchGate.StartContained(
-                    startInfo,
-                    [
-                        ProcessInheritedHandle.Parse(
-                            _protocol.Descriptor.ProtocolNames.BootstrapAdmissionHandle,
-                            admissionPipe.GetClientHandleAsString()),
-                        startGate.InheritedHandle,
-                        new ProcessInheritedHandle(
-                            _protocol.Descriptor.ProtocolNames.LifetimeHandle,
-                            lifetime.InheritedHandleValue),
-                    ],
-                    () =>
-                    {
-                        _operations.BeforeProcessStart?.Invoke(lease.ExecutablePath);
-                        return lease.TryValidateForStart();
-                    });
-                return process ?? throw new InvalidDataException(
-                    "Bootstrap tree changed after executable verification.");
-            }
-            finally
-            {
-                DisposeLocalClientHandle(admissionPipe);
-                startGate.DisposeLocalClientHandle();
-                lease.Dispose();
-            }
-        });
-        return new(startTask, admissionPipe, startGate, lifetime, _operations.Termination,
-            _operations.MaximumCleanupObservation, _operations.CleanupObservationClock);
     }
 
     private bool TryValidateOwnedLease(
@@ -409,6 +406,5 @@ public sealed class StableLauncherHandoff :
     private sealed record HandoffOperations(
         IManagedProcessTermination Termination, Action<string>? BeforeProcessStart,
         Action? AfterExecutableAcquired, Func<IManagedExecutableLaunchLease, bool> ValidateLauncherForStart,
-        Func<Process, bool> HasExited, Func<Process, int> GetExitCode, TimeSpan MaximumCleanupObservation,
-        TimeProvider CleanupObservationClock);
+        Func<Process, bool> HasExited, Func<Process, int> GetExitCode, TimeSpan MaximumCleanupObservation);
 }

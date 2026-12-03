@@ -5,6 +5,8 @@ using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 
+using Nvt.Core.LogConsole;
+
 namespace Nvt.Core.Avalonia.LogConsole;
 
 internal sealed class ConsoleRowAutomationPeer : ControlAutomationPeer, ISelectionItemProvider, IExpandCollapseProvider

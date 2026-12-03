@@ -96,3 +96,9 @@ NFC 在呼叫前完成位元組編碼。
 dotnet build Nvt.Core.sln --no-restore
 dotnet test Nvt.Core.sln --no-build
 ```
+
+## TextExportWriter
+
+`TextExportWriter.WriteAsync(path, text, includeBom, cancellationToken)` 以 UTF-8 編碼，僅在要求時加上 BOM，並重用 `AtomicOutput.WriteBytesAsync`。父資料夾不存在時拋出 `DirectoryNotFoundException`，不建立任何內容。錯誤訊息與 NFH 相同。存取錯誤只指出目標路徑。IO 錯誤保留原始原因（其中可能提到暫存檔），再附加 `(export target '<path>')`。原始例外保留為內層例外。取消會傳給呼叫端；null 文字及空白路徑會被拒絕。
+
+來源：NFH（`nvt-freeform-helper`），凍結 `origin/main` 提交 `d5b5d131bb8b9a6d6aee37294c1c26226884b7c1`，`src/FreeformHelper.UI/Services/TextExportWriter.cs`。指定的五個輔助檔在後來的 `origin/main`（`f1dde24182db8690fb7bea0cec4c613d5526fe12`）沒有變更。[`TextExportWriterTests`](../../../tests/Nvt.Core.Tests/IO/TextExportWriterTests.cs) 移植 NFH 的 UTF-8/BOM、覆寫、缺少資料夾案例，以 `TestWorkspace` 補上確定性的錯誤路徑與取消測試。未新增第二套原子寫入。NFH 採用後可刪除原寫入器；工具採用及產品輸出比對尚未執行。

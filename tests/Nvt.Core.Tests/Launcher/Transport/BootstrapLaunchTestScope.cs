@@ -1,7 +1,5 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
-using System.Diagnostics;
-using System.IO.Pipes;
 using Nvt.Core.Launcher.Transport;
 using Nvt.Core.TestSupport;
 
@@ -15,17 +13,11 @@ internal sealed class BootstrapLaunchTestScope : IAsyncDisposable
     // Guard: callers serialize disposal, including an explicit expected cleanup failure.
     private bool _disposed;
 
-    internal BootstrapLaunchTestScope(ImmutableBootstrapProcessLaunch launch) => _launch = launch;
-
-    internal BootstrapLaunchTestScope(
-        Task<Process?> startTask, AnonymousPipeServerStream pipe, BootstrapStartAuthorization gate,
-        ManagedProcessLifetimeLease lifetime, IManagedProcessTermination termination,
-        TimeProvider? observationClock = null)
+    internal BootstrapLaunchTestScope(ImmutableBootstrapProcessLaunch launch, TimeProvider? observationClock = null)
     {
-        // The observation runs on a manual clock, so it expires only when a test advances that clock.
-        _launch = new(startTask, pipe, gate, lifetime, termination,
-            ImmutableBootstrapProcessLaunch.MaximumCleanupObservationBudget,
-            observationClock ?? new ManualTimeProvider(DateTimeOffset.UnixEpoch));
+        // The observation expires only when the test advances its clock.
+        _launch = launch;
+        _launch.CleanupObservationClock = observationClock ?? new ManualTimeProvider(DateTimeOffset.UnixEpoch);
     }
 
     internal async ValueTask<ImmutableBootstrapAdmissionResult> WaitForAdmissionAsync(

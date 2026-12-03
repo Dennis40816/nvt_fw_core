@@ -14,7 +14,7 @@ $bundleFiles = @(
     'BannedSymbols.Tests.txt',
     'schema.json'
 )
-$verifiedFiles = @('repo-health.ps1')
+$verifiedFiles = @('repo-health.ps1', 'dup_ratchet.py')
 $healthFiles = $bundleFiles + $verifiedFiles
 $repoRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../../..'))
 $lockPath = Join-Path $repoRoot 'eng/core-health.lock.json'

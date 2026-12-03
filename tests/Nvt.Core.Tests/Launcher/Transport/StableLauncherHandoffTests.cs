@@ -456,8 +456,7 @@ public sealed class StableLauncherHandoffTests
         long maximumExecutableBytes = 200_000_000, int maximumIdentityCharacters = 128, TimeSpan? maximumCleanupObservation = null) =>
         new(TransportFixture.Descriptor, maximumExecutableBytes, maximumIdentityCharacters, JobNamePrefix,
             root, state, maximumCleanupObservation ?? TimeSpan.FromMilliseconds(500), ManagedProcessTermination.Instance,
-            beforeProcessStart, afterExecutableAcquired, identity, validateLauncherForStart, hasExited, getExitCode,
-            new ManualTimeProvider(DateTimeOffset.UnixEpoch));
+            beforeProcessStart, afterExecutableAcquired, identity, validateLauncherForStart, hasExited, getExitCode);
     private static ManagedImmutableBootstrapIdentity Identity(long length = 1) =>
         ManagedImmutableBootstrapIdentity.Create(TransportFixture.Descriptor, TransportFixture.Descriptor.BootstrapExecutableFileName, length, new string('a', 64));
     private static ManagedImmutableBootstrapIdentity Measure(string executable)
