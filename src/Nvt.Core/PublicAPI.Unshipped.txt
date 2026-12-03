@@ -253,6 +253,7 @@ static readonly Nvt.Core.Launcher.Setup.ManagedLauncherEntryCoordinator.DefaultA
 static readonly Nvt.Core.Launcher.Setup.ManagedLauncherEntryCoordinator.DefaultCleanupObservationBudget -> System.TimeSpan
 static readonly Nvt.Core.Launcher.Setup.ManagedLauncherEntryCoordinator.DefaultCompletionOperationCutoff -> System.TimeSpan
 static readonly Nvt.Core.Launcher.Setup.ManagedLauncherEntryCoordinator.ProgressDelay -> System.TimeSpan
+Nvt.Core.ReportList.MemoizedIndexedReadOnlyList<T>.MaterializedCount.get -> int
 
 Nvt.Core.Launcher.Recovery.EmbeddedManagedDistributionPayloadSource
 Nvt.Core.Launcher.Recovery.EmbeddedManagedDistributionPayloadSource.AdmitEntryAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Setup.ManagedDistributionPayloadEntryAdmissionResult!>
