@@ -31,13 +31,19 @@ Merge `ThemeSeeds` after `ThemeTokens.axaml` in `Application.Resources.MergedDic
 
 `LightAccent`, `DarkAccent`, `LightNeutral`, `DarkNeutral`, `LightDanger`, `DarkDanger`, `LightSuccess`, `DarkSuccess`, `LightWarning`, and `DarkWarning` are optional `Color?` properties. No seeds means no overrides. An explicit application key, flat or in its Light/Dark dictionary, wins. Normal merged-dictionary ordering applies to other providers. Both application and independent window variant switches resolve the matching seeds.
 
-Accent replaces only `NfcAccentBrush`, keeping the seed lightness and alpha; existing `AccentBrush` derivation supplies the other roles. Other families use `ColorSeed.Derive`, preserving token lightness and alpha, with default seeds read from `NfcBorderSoftBrush`, `NfcDangerTextBrush`, `NfcSuccessTextBrush`, and `NfcWarningTextBrush`. Defaults remain in compiled Core AXAML. Button tones follow the existing derivation.
+Accent replaces only `NfcAccentBrush`, keeping the seed alpha and adjusting lightness only when the contrast floor requires it; existing `AccentBrush` derivation supplies the other roles. Other families use `ColorSeed.Derive`, preserving token lightness and alpha, with default seeds read from `NfcBorderSoftBrush`, `NfcDangerTextBrush`, `NfcSuccessTextBrush`, and `NfcWarningTextBrush`. Defaults remain in compiled Core AXAML. Button tones follow the existing derivation.
 
 Membership uses `NfcAccent*`, `NfcDanger*`/`NfcCritical*`/`Nvt.Toggle.DangerFill*`, `NfcSuccess*`, and `NfcWarning*`/`NfcCaution*`. Neutral includes `NfcText*`, `NfcBorder*`, `Nvt.Interaction.*`, `Nvt.Input.Inline.*`, the app/surface/selection/secondary-pressed/divider/scrim brushes, form pressed fill, segment rest, and choice/expander foregrounds. Static aliases inherit their source family; dynamic derived brushes keep their existing sources. Info, both focus rings, control focus, primary labels, toggle knobs, and the named transparent toggle/divider brushes stay fixed. Compiled-resource tests reject any unclassified color.
 
 Set properties at XAML load time. The first seeded lookup captures both palettes; later property changes raise no resource notifications and are unsupported. Replace the provider to apply new seeds. Public provider members also include the default constructor, `HasResources`, and `TryGetResource`.
 
-The compiled Slate and Earth demos each pass the palette and interaction text/border tables in Light and Dark. Only Earth Light needs a floor: `NfcTextSecondaryBrush` on `Nvt.Interaction.PressedBrush` over `NfcSurfaceSubtleBrush` (about 4.486:1 before adjustment). `ColorContrast.EnsureRatio` changes only that text token’s lightness to reach 4.5:1; aliases share the corrected brush.
+The compiled Slate and Earth demos, NFC/NFH/NFU accent seeds alone and with Slate neutrals, cool/pure/warm gray neutrals, saturated yellow (`#FACC15`) and very dark navy (`#172554`) accents use the same palette, interaction and button blend checks in Light and Dark. One internal floor table uses `ColorContrast.EnsureRatio` to change only lightness to reach 4.5:1; aliases share the corrected brush:
+
+- `NfcTextSecondaryBrush` on `Nvt.Interaction.PressedBrush` over `NfcSurfaceSubtleBrush` (Earth Light: about 4.486:1 before adjustment).
+- `NfcAccentBrush` on `NfcSelectionSurfaceBrush` (yellow Light: 1.203057:1; navy Dark: 1.201646:1). Existing accent derivatives follow the corrected seed.
+- `NfcTextMutedBrush` on `Nvt.Controls.SelectedBrush` (navy Light: 4.422477:1). An accent seed can require this correction even without a neutral seed; the selected blend amount is read from the compiled token.
+
+No seed still means no override, and default token colors remain unchanged.
 
 ### Neutral colors
 

@@ -71,31 +71,50 @@ public sealed class ThemeSeedsTests
         }
     }
 
-    /// <summary>Two demo palettes per variant share both existing contrast tables and follow application and window switches.</summary>
+    /// <summary>Demo and application seeds share the existing contrast guards and follow application and window switches.</summary>
     [AvaloniaTheory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void DemoContrastOverridesAndVariants(bool second)
+    [InlineData("Slate")]
+    [InlineData("Earth")]
+    [InlineData("NFC")]
+    [InlineData("NFC+Neutral")]
+    [InlineData("NFH")]
+    [InlineData("NFH+Neutral")]
+    [InlineData("NFU")]
+    [InlineData("NFU+Neutral")]
+    [InlineData("CoolGray")]
+    [InlineData("PureGray")]
+    [InlineData("WarmGray")]
+    [InlineData("Yellow")]
+    [InlineData("VeryDark")]
+    public void DemoContrastOverridesAndVariants(string name)
     {
         using var scope = new AccentSelectionScope("NFC", false);
         var app = Application.Current!;
         foreach (var dictionary in app.Resources.ThemeDictionaries.Values.Cast<ResourceDictionary>()) dictionary.Clear();
         var demos = (ResourceDictionary)AvaloniaXamlLoader.Load(new Uri("avares://Nvt.Core.Avalonia.Tests/Theme/ThemeSeedsSample.axaml"));
-        var seeds = (ThemeSeeds)demos[second ? "Earth" : "Slate"]!;
+        var seeds = SeedSet(demos, name);
         app.Resources.MergedDictionaries.Add(seeds);
         Window host = scope.Show(new Border());
         foreach (bool dark in new[] { false, true, false })
         {
             host.RequestedThemeVariant = null;
             scope.SetVariant(dark);
-            Assert.Equal(dark ? seeds.DarkAccent : seeds.LightAccent, ResourceColor(host, "NfcAccentBrush"));
+            Color accent = ResourceColor(host, "NfcAccentBrush");
+            Color original = (dark ? seeds.DarkAccent : seeds.LightAccent) ?? AccentSelectionScope.Palette("NFC", dark)["NfcAccentBrush"];
+            Assert.Equal(original.A, accent.A);
+            if ((name, dark) is ("Yellow", false) or ("VeryDark", true))
+            {
+                Assert.NotEqual(original, accent);
+                Assert.NotEqual(AccentSelectionScope.Palette("NFC", dark)["NfcAccentBrush"], accent);
+            }
+            else Assert.Equal(original, accent);
             scope.SetVariant(!dark);
             host.RequestedThemeVariant = dark ? ThemeVariant.Dark : ThemeVariant.Light;
             Flush(host);
-            Assert.Equal(dark ? seeds.DarkAccent : seeds.LightAccent, ResourceColor(host, "NfcAccentBrush"));
+            Assert.Equal(accent, ResourceColor(host, "NfcAccentBrush"));
             var palette = ThemeSeeds.Colors(app.Resources.MergedDictionaries[0], host.ActualThemeVariant)
                 .ToDictionary(entry => entry.Key, entry => ResourceColor(host, entry.Key), StringComparer.Ordinal);
-            PaletteContrastTests.CheckPalette(palette, dark, second ? "Earth" : "Slate");
+            PaletteContrastTests.CheckPalette(palette, dark, name);
             InteractionContrastTests.CheckText(host);
             ButtonToneTests.AssertBlends(host, dark);
         }
@@ -105,6 +124,34 @@ public sealed class ThemeSeedsTests
         app.Resources.Remove("NfcDangerTextBrush");
         host.RequestedThemeVariant = ThemeVariant.Dark;
         Assert.Equal(Colors.Cyan, ResourceColor(host, "NfcDangerTextBrush"));
+    }
+
+    private static ThemeSeeds SeedSet(ResourceDictionary demos, string name)
+    {
+        if (name is "Slate" or "Earth") return (ThemeSeeds)demos[name]!;
+        var seeds = new ThemeSeeds();
+        if (name.StartsWith("NF", StringComparison.Ordinal))
+        {
+            string tool = name[..3];
+            seeds.LightAccent = AccentSelectionScope.Palette(tool, false)["NfcAccentBrush"];
+            seeds.DarkAccent = AccentSelectionScope.Palette(tool, true)["NfcAccentBrush"];
+        }
+        if (name.EndsWith("+Neutral", StringComparison.Ordinal) || name == "CoolGray")
+        {
+            var slate = (ThemeSeeds)demos["Slate"]!;
+            seeds.LightNeutral = slate.LightNeutral;
+            seeds.DarkNeutral = slate.DarkNeutral;
+        }
+        if (name == "WarmGray")
+        {
+            var earth = (ThemeSeeds)demos["Earth"]!;
+            seeds.LightNeutral = earth.LightNeutral;
+            seeds.DarkNeutral = earth.DarkNeutral;
+        }
+        if (name == "PureGray") seeds.LightNeutral = seeds.DarkNeutral = Colors.Gray;
+        if (name == "Yellow") seeds.LightAccent = seeds.DarkAccent = Color.Parse("#FACC15");
+        if (name == "VeryDark") seeds.LightAccent = seeds.DarkAccent = Color.Parse("#172554");
+        return seeds;
     }
 
     private static bool Fixed(string key) => key.StartsWith("NfcInfo", StringComparison.Ordinal) ||

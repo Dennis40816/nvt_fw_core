@@ -44,6 +44,13 @@ public sealed class ThemeSeeds : ResourceProvider
     /// <summary>Gets or sets the optional warning seed for Dark.</summary>
     public Color? DarkWarning { get; set; }
 
+    private static readonly (string Text, string[] Layers, double MinimumRatio)[] _contrastFloors =
+    [
+        ("NfcTextSecondaryBrush", ["NfcSurfaceSubtleBrush", "Nvt.Interaction.PressedBrush"], 4.5),
+        ("NfcAccentBrush", ["NfcSelectionSurfaceBrush"], 4.5),
+        ("NfcTextMutedBrush", ["Nvt.Controls.SelectedBrush"], 4.5),
+    ];
+
     private ResourceDictionary? _resources;
 
     /// <inheritdoc />
@@ -87,13 +94,33 @@ public sealed class ThemeSeeds : ResourceProvider
                     replacements[brush] = replacement = new SolidColorBrush(color, brush.Opacity);
                 overrides[key] = replacement;
             }
-            // A seeded neutral can drop secondary text below 4.5:1 on the pressed layer over the subtle surface.
-            if (overrides.TryGetValue("NfcTextSecondaryBrush", out object? value) && value is SolidColorBrush text)
+            SolidColorBrush Brush(string key)
             {
-                var layer = (SolidColorBrush)overrides["Nvt.Interaction.PressedBrush"]!;
-                uint background = ColorMix.Blend(((SolidColorBrush)overrides["NfcSurfaceSubtleBrush"]!).Color.ToUInt32(),
-                    Color.FromRgb(layer.Color.R, layer.Color.G, layer.Color.B).ToUInt32(), layer.Color.A / 255.0);
-                text.Color = Color.FromUInt32(ColorContrast.EnsureRatio(text.Color.ToUInt32(), background, 4.5));
+                if (key == "Nvt.Controls.SelectedBrush")
+                    return new SolidColorBrush(Color.FromUInt32(ColorMix.Blend(Brush("NfcSurfaceBrush").Color.ToUInt32(),
+                        Brush("NfcAccentBrush").Color.ToUInt32(), AccentBrush.GetAmount(colors[key]))));
+                return overrides.TryGetValue(key, out object? value) ? (SolidColorBrush)value! : colors[key];
+            }
+            foreach ((string token, string[] layers, double minimum) in _contrastFloors)
+            {
+                if (!overrides.TryGetValue(token, out object? value))
+                {
+                    // A seeded accent can darken the selected fill under otherwise unchanged muted text.
+                    if (token != "NfcTextMutedBrush" || seeds["Accent"].Color is null) continue;
+                    var replacement = new SolidColorBrush(colors[token].Color, colors[token].Opacity);
+                    foreach ((string key, SolidColorBrush brush) in colors)
+                        if (ReferenceEquals(brush, colors[token])) overrides[key] = replacement;
+                    value = replacement;
+                }
+                var text = (SolidColorBrush)value!;
+                Color background = Brush(layers[0]).Color;
+                foreach (string layer in layers.Skip(1))
+                {
+                    Color color = Brush(layer).Color;
+                    background = Color.FromUInt32(ColorMix.Blend(background.ToUInt32(),
+                        Color.FromRgb(color.R, color.G, color.B).ToUInt32(), color.A / 255.0));
+                }
+                text.Color = Color.FromUInt32(ColorContrast.EnsureRatio(text.Color.ToUInt32(), background.ToUInt32(), minimum));
             }
             result.ThemeDictionaries[variant] = overrides;
         }
