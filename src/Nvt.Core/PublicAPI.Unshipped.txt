@@ -688,6 +688,13 @@ static Nvt.Core.Hosting.KnownFolders.GetLocalApplicationData() -> string!
 Nvt.Core.IO.TextExportWriter
 static Nvt.Core.IO.TextExportWriter.WriteAsync(string! path, string! text, bool includeBom, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 static Nvt.Core.IO.AtomicOutput.MoveAsync(string! source, string! target, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Nvt.Core.History.HistoryEntry
+Nvt.Core.History.HistoryEntry.HistoryEntry(string! id, string? parentId, string! title, string! meta, object? details) -> void
+Nvt.Core.History.HistoryEntry.Details.get -> object?
+Nvt.Core.History.HistoryEntry.Id.get -> string!
+Nvt.Core.History.HistoryEntry.Meta.get -> string!
+Nvt.Core.History.HistoryEntry.ParentId.get -> string?
+Nvt.Core.History.HistoryEntry.Title.get -> string!
 Nvt.Core.History.HistoryNode
 Nvt.Core.History.HistoryNode.HistoryNode(string! id, string? parentId = null) -> void
 Nvt.Core.History.HistoryNode.Id.get -> string!

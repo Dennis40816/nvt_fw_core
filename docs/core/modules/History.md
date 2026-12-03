@@ -41,7 +41,8 @@ var tree = new HistoryTreeView
 var scroll = new ScrollViewer { Content = tree, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto };
 ```
 
-`HistoryTreeView` and `HistoryEntry` are in `Nvt.Core.Avalonia.History`.
+`HistoryTreeView` is in `Nvt.Core.Avalonia.History`.
+`HistoryEntry` is UI-independent data in `Nvt.Core.History`, alongside `HistoryNode`.
 The details template receives the entry's `Details` object.
 Click a header, or press Enter or Space while it is focused, to toggle that row.
 Rows open independently. Connections span the full expanded row height.

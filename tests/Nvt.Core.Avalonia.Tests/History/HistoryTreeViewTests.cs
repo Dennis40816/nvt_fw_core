@@ -13,6 +13,7 @@ using Avalonia.Media;
 using Avalonia.VisualTree;
 using Nvt.Core.Avalonia.History;
 using Nvt.Core.Avalonia.Tests.ListMenu;
+using Nvt.Core.History;
 using Xunit;
 
 namespace Nvt.Core.Avalonia.Tests.History;

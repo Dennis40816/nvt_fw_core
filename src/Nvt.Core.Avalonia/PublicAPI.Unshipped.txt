@@ -29,13 +29,6 @@ static Nvt.Core.Avalonia.Focus.FocusOnRevealBehavior.SetKeepsFocus(Avalonia.Aval
 static Nvt.Core.Avalonia.Threading.UiThread.RegisterCurrentDispatcher() -> Avalonia.Threading.Dispatcher!
 static readonly Nvt.Core.Avalonia.Focus.FocusOnRevealBehavior.KeepsFocusProperty -> Avalonia.AttachedProperty<bool>!
 static readonly Nvt.Core.Avalonia.Panels.CollapsiblePanel.UseGhostHeaderProperty -> Avalonia.StyledProperty<bool>!
-Nvt.Core.Avalonia.History.HistoryEntry
-Nvt.Core.Avalonia.History.HistoryEntry.HistoryEntry(string! id, string? parentId, string! title, string! meta, object? details) -> void
-Nvt.Core.Avalonia.History.HistoryEntry.Details.get -> object?
-Nvt.Core.Avalonia.History.HistoryEntry.Id.get -> string!
-Nvt.Core.Avalonia.History.HistoryEntry.Meta.get -> string!
-Nvt.Core.Avalonia.History.HistoryEntry.ParentId.get -> string?
-Nvt.Core.Avalonia.History.HistoryEntry.Title.get -> string!
 Nvt.Core.Avalonia.History.HistoryTreeView
 Nvt.Core.Avalonia.History.HistoryTreeView.HistoryTreeView() -> void
 Nvt.Core.Avalonia.History.HistoryTreeView.CurrentId.get -> string?
@@ -44,12 +37,12 @@ Nvt.Core.Avalonia.History.HistoryTreeView.CurrentLabel.get -> string!
 Nvt.Core.Avalonia.History.HistoryTreeView.CurrentLabel.set -> void
 Nvt.Core.Avalonia.History.HistoryTreeView.DetailsTemplate.get -> Avalonia.Controls.Templates.IDataTemplate?
 Nvt.Core.Avalonia.History.HistoryTreeView.DetailsTemplate.set -> void
-Nvt.Core.Avalonia.History.HistoryTreeView.Entries.get -> System.Collections.Generic.IReadOnlyList<Nvt.Core.Avalonia.History.HistoryEntry!>!
+Nvt.Core.Avalonia.History.HistoryTreeView.Entries.get -> System.Collections.Generic.IReadOnlyList<Nvt.Core.History.HistoryEntry!>!
 Nvt.Core.Avalonia.History.HistoryTreeView.Entries.set -> void
 static readonly Nvt.Core.Avalonia.History.HistoryTreeView.CurrentIdProperty -> Avalonia.StyledProperty<string?>!
 static readonly Nvt.Core.Avalonia.History.HistoryTreeView.CurrentLabelProperty -> Avalonia.StyledProperty<string!>!
 static readonly Nvt.Core.Avalonia.History.HistoryTreeView.DetailsTemplateProperty -> Avalonia.StyledProperty<Avalonia.Controls.Templates.IDataTemplate?>!
-static readonly Nvt.Core.Avalonia.History.HistoryTreeView.EntriesProperty -> Avalonia.DirectProperty<Nvt.Core.Avalonia.History.HistoryTreeView!, System.Collections.Generic.IReadOnlyList<Nvt.Core.Avalonia.History.HistoryEntry!>!>!
+static readonly Nvt.Core.Avalonia.History.HistoryTreeView.EntriesProperty -> Avalonia.DirectProperty<Nvt.Core.Avalonia.History.HistoryTreeView!, System.Collections.Generic.IReadOnlyList<Nvt.Core.History.HistoryEntry!>!>!
 Nvt.Core.Avalonia.Theme.ButtonTone
 Nvt.Core.Avalonia.Theme.ButtonToneKind
 Nvt.Core.Avalonia.Theme.ButtonToneKind.Accent = 1 -> Nvt.Core.Avalonia.Theme.ButtonToneKind

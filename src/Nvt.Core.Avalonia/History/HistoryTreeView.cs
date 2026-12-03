@@ -70,14 +70,14 @@ public sealed class HistoryTreeView : UserControl
         ArgumentNullException.ThrowIfNull(entries);
         HistoryEntry[] copy = entries.ToArray();
         if (copy.Any(entry => entry is null)) throw new ArgumentException("Entries cannot contain null.", nameof(entries));
-        HistoryLayout.Create(copy.Select(entry => new HistoryNode(entry.Id, entry.ParentId)).ToArray());
+        HistoryLayout.Create(copy.Select(entry => entry.Node).ToArray());
         return Array.AsReadOnly(copy);
     }
 
     private void Rebuild()
     {
         IReadOnlyList<HistoryRowLayout> layout = HistoryLayout.Create(
-            Entries.Select(entry => new HistoryNode(entry.Id, entry.ParentId)).ToArray());
+            Entries.Select(entry => entry.Node).ToArray());
         int columns = layout.SelectMany(row => row.PassingLanes.Concat(row.JoiningLanes).Append(row.Lane)).DefaultIfEmpty(0).Max() + 1;
         var rows = new StackPanel();
         for (int index = 0; index < Entries.Count; index++)

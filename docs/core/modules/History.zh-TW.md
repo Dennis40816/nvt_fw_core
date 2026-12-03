@@ -26,7 +26,8 @@ PassingLanes 貫穿整列。JoiningLanes 從列頂的子分支連入節點。
 <StyleInclude Source="avares://Nvt.Core.Avalonia/History/HistoryStyles.axaml" />
 ```
 
-`HistoryTreeView` 與 `HistoryEntry` 位於 `Nvt.Core.Avalonia.History`。
+`HistoryTreeView` 位於 `Nvt.Core.Avalonia.History`。
+`HistoryEntry` 是不依賴 UI 的資料型別，與 `HistoryNode` 同屬 `Nvt.Core.History`。
 設定 `Entries`、`CurrentId`、`CurrentLabel` 與 `DetailsTemplate`。
 Details 範本收到每筆紀錄的 `Details` 物件。
 點擊標頭，或在標頭取得焦點時按 Enter 或空白鍵，可展開及收合。
