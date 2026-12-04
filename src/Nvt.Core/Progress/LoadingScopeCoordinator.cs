@@ -16,7 +16,7 @@ public sealed class LoadingScopeCoordinator
     private readonly Func<Task> _yieldFrameAsync;
     private readonly TimeSpan _minimumVisibleDuration;
     private readonly TimeProvider _timeProvider;
-    private readonly object _sync = new();
+    private readonly Lock _sync = new();
     private int _scopeCount;
     private DateTimeOffset _visibleSinceUtc;
 
@@ -58,6 +58,7 @@ public sealed class LoadingScopeCoordinator
     }
 
     /// <summary>Enters a scope. The first open scope shows the surface.</summary>
+    /// <remarks>When the show callback throws, no scope is opened and the exception reaches the caller.</remarks>
     /// <param name="setVisible">Shows or hides the surface.</param>
     public void Begin(Action<bool> setVisible)
     {
@@ -76,7 +77,20 @@ public sealed class LoadingScopeCoordinator
 
         if (shouldShow)
         {
-            setVisible(true);
+            try
+            {
+                setVisible(true);
+            }
+            catch
+            {
+                // The caller gets no scope to end, so this one must not stay counted.
+                lock (_sync)
+                {
+                    _scopeCount--;
+                }
+
+                throw;
+            }
         }
     }
 

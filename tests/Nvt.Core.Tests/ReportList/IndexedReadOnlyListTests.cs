@@ -2,6 +2,7 @@
 
 using System.Collections;
 using Nvt.Core.ReportList;
+using Nvt.Core.TestSupport;
 using Xunit;
 
 namespace Nvt.Core.Tests.ReportList;
@@ -9,8 +10,48 @@ namespace Nvt.Core.Tests.ReportList;
 /// <summary>Characterizes ordered views and their source-dependent lookup semantics.</summary>
 public sealed class IndexedReadOnlyListTests
 {
-    private static readonly int[] LastIndexOnly = [2];
-    private static readonly int[] LastThenFirstIndices = [2, 0];
+    private static readonly int[] _lastIndexOnly = [2];
+    private static readonly int[] _lastThenFirstIndices = [2, 0];
+
+    /// <summary>Selection lookup skips an in-flight row without waiting or invoking its factory again.</summary>
+    [Fact]
+    public async Task LookupSkipsInFlightFactoryUntilTheRowIsPublished()
+    {
+        var entered = new SignalWait("row factory entered");
+        var release = new SignalWait("release row factory");
+        var expected = new object();
+        int calls = 0;
+        var source = new MemoizedIndexedReadOnlyList<object>(1, _ =>
+        {
+            Interlocked.Increment(ref calls);
+            entered.Set();
+            TaskBlock.UntilComplete(release.WaitAsync(TestContext.Current.CancellationToken));
+            return expected;
+        });
+        IList view = new IndexedReadOnlyList<object>(source, [0, 0]);
+        Task<object> reader = Task.Run(() => source[0], TestContext.Current.CancellationToken);
+
+        try
+        {
+            await entered.WaitAsync(TestContext.Current.CancellationToken);
+            Task<int> lookup = Task.Run(() => view.IndexOf(expected), TestContext.Current.CancellationToken);
+            await SignalWait.WaitAsync(lookup, "lookup while factory is blocked",
+                cancellationToken: TestContext.Current.CancellationToken);
+            Assert.Equal(-1, await lookup);
+            Assert.Equal(1, Volatile.Read(ref calls));
+        }
+        finally
+        {
+            release.Set();
+            await SignalWait.WaitAsync(reader, "row publication",
+                cancellationToken: TestContext.Current.CancellationToken);
+        }
+
+        Assert.Same(expected, await reader);
+        Assert.True(view.Contains(expected));
+        Assert.Equal(0, view.IndexOf(expected));
+        Assert.Equal(1, calls);
+    }
 
     /// <summary>The source is validated before the selected indices.</summary>
     [Fact]
@@ -116,12 +157,12 @@ public sealed class IndexedReadOnlyListTests
         Assert.Empty(calls);
         Assert.True(enumerator.MoveNext());
         object first = enumerator.Current;
-        Assert.Equal(LastIndexOnly, calls);
+        Assert.Equal(_lastIndexOnly, calls);
         Assert.True(enumerator.MoveNext());
         Assert.True(enumerator.MoveNext());
         Assert.Same(first, enumerator.Current);
         Assert.False(enumerator.MoveNext());
-        Assert.Equal(LastThenFirstIndices, calls);
+        Assert.Equal(_lastThenFirstIndices, calls);
         Assert.Equal(2, source.MaterializedCount);
     }
 
@@ -204,11 +245,11 @@ public sealed class IndexedReadOnlyListTests
 
         Assert.Empty(calls);
         Assert.Equal(1, view.IndexOf(new SyntheticRow(0)));
-        Assert.Equal(LastThenFirstIndices, calls);
+        Assert.Equal(_lastThenFirstIndices, calls);
         calls.Clear();
 
         Assert.True(view.Contains(new SyntheticRow(2)));
-        Assert.Equal(LastIndexOnly, calls);
+        Assert.Equal(_lastIndexOnly, calls);
     }
 
     private sealed record SyntheticRow(int Key);

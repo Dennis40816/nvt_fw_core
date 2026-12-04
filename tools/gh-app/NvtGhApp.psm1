@@ -3,6 +3,11 @@
 Set-StrictMode -Version Latest
 $script:Configuration = $null
 $script:WriteTokenAttempts = 3
+# The tests point this at a local folder.
+$script:GitPushBase = 'https://github.com'
+# Answers git's credential question from the environment, so the token is on no command line and in no file. git asks
+# the same helper for the password of a proxy, so it answers only a question for https://github.com.
+$script:GitCredentialHelper = '!f() { test "$1" = get || return 0; p=; h=; while IFS== read -r k v && test -n "$k"; do case "$k" in protocol) p=$v;; host) h=$v;; esac; done; test "$p" = https && test "$h" = github.com || return 0; printf ''username=x-access-token\npassword=%s\n'' "$NVT_GHAPP_PUSH_TOKEN"; }; f'
 
 function Get-GhAppConfigPath {
     param([string]$Owner, [string]$Repo)
@@ -563,7 +568,7 @@ function Get-GhAppPatchId {
     $null = Assert-GhAppSha 'patch-id head' $Head
     $null = Assert-GhAppSha 'patch-id base' $BaseSha
     $mergeBase = Assert-GhAppSha 'merge base' (Invoke-GhAppGit $Worktree @('merge-base', $BaseSha, $Head)).Trim()
-    $diff = Invoke-GhAppGit -Worktree $Worktree -Bytes -Arguments @('diff', '--binary', '--no-color', '--no-ext-diff',
+    $diff = Invoke-GhAppGit -Worktree $Worktree -Bytes -Arguments @('diff', '--binary', '--no-relative', '--no-color', '--no-ext-diff',
         '--no-textconv', '--no-renames', '--diff-algorithm=myers', '--unified=3', '--inter-hunk-context=0',
         '--src-prefix=a/', '--dst-prefix=b/', $mergeBase, $Head, '--')
     if ($diff.Length -eq 0) { throw 'The pull request has no diff to identify.' }
@@ -614,6 +619,133 @@ function Request-GhAppOwnerReview {
     }
     Add-GhAppLedgerEntry $LedgerPath $entry
     $entry
+}
+
+# The owner gate (actions/owner-gate): the status that holds auto-merge back until the owner approves. The ruleset must
+# take it from GitHub Actions, so that no other token can report it.
+$script:OwnerGateContext = 'governance / owner-gate'
+$script:OwnerGateLabel = 'owner-review'
+$script:OwnerGateWaiting = 'Waiting for owner approval'
+$script:ActionsAppId = 15368
+
+function Test-GhAppOwnerGateRequired {
+    param([hashtable]$Context, [string]$Base)
+    foreach ($rule in @(Get-GhAppItems $Context "rules/branches/$([Uri]::EscapeDataString($Base))")) {
+        if ((Get-GhAppProperty $rule 'type') -cne 'required_status_checks') { continue }
+        foreach ($check in @($rule.parameters.required_status_checks)) {
+            if ($check.context -ceq $script:OwnerGateContext -and (Get-GhAppProperty $check 'integration_id') -eq $script:ActionsAppId) { return $true }
+        }
+    }
+    $false
+}
+
+function Get-GhAppOwnerGateStatus {
+    param([hashtable]$Context, [string]$Head)
+    # GitHub lists the statuses of a commit newest first.
+    @(Invoke-GhAppApi $Context GET "commits/$Head/statuses?per_page=100") |
+        Where-Object { $null -ne $_ -and $_.context -ceq $script:OwnerGateContext } | Select-Object -First 1
+}
+
+# One auto-merge mutation as the App. Anything but a confirmed answer is an error.
+function Invoke-GhAppAutoMergeMutation {
+    param([hashtable]$Context, [int]$Number, [string]$Name, [string]$Query, [hashtable]$Variables)
+    $payload = ConvertTo-Json @{ query = $Query; variables = $Variables } -Depth 10 -Compress
+    $result = Invoke-GhAppGh -Context $Context -AsApp -Arguments @('api', 'graphql', '--hostname', 'github.com', '--method', 'POST', '--input', '-') `
+        -ApiPath '/graphql' -InputText $payload
+    try { $data = ConvertFrom-Json -InputObject $result.Output -ErrorAction Stop } catch { throw "#$Number stop: $Name was not confirmed." }
+    if ($data.PSObject.Properties['errors'] -or $null -eq $data.data.$Name.pullRequest) { throw "#$Number stop: $Name was not confirmed." }
+    $data.data.$Name.pullRequest
+}
+
+# Auto-merge must not merge a workflow change: a workflow with statuses write can report the owner gate itself.
+# The file list must be complete, or such a file could sit outside it. GitHub lists at most 3,000 files.
+function Assert-GhAppNoWorkflowChange {
+    param([int]$Number, [string]$Head, $Pr, [object[]]$Files)
+    $count = Get-GhAppProperty $Pr 'changed_files'
+    $names = @($Files | ForEach-Object { [string](Get-GhAppProperty $_ 'filename') } | Where-Object { $_ })
+    if ($Pr.head.sha -cne $Head -or $null -eq $count -or [int]$count -gt 3000 -or [int]$count -ne $names.Count) {
+        throw "#$Number stop: the file list of $Head could not be read in full; auto-merge is not enabled."
+    }
+    # A rename out of the folder changes a workflow too.
+    $previous = @($Files | ForEach-Object { [string](Get-GhAppProperty $_ 'previous_filename') } | Where-Object { $_ })
+    foreach ($path in $names + $previous) {
+        if ($path.StartsWith('.github/workflows/', [StringComparison]::Ordinal)) {
+            throw "#$Number stop: it changes a file under .github/workflows/; auto-merge is not enabled. Merge it after the owner approves."
+        }
+    }
+}
+
+# Turns on auto-merge for a pull request that the owner was just asked to review. GitHub then merges as the App, so the
+# push to the base branch starts its workflows. The required owner-gate status holds the merge until the owner approves.
+# Call Request-GhAppOwnerReview for the same head first.
+function Enable-GhAppOwnerAutoMerge {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][ValidateRange(1, 2147483647)][int]$Number,
+        [Parameter(Mandatory)][string]$ExpectedHeadSha, [string]$LedgerPath,
+        [ValidateRange(1, 3600)][int]$TimeoutSeconds = 300, [ValidateRange(0, 60)][int]$PollSeconds = 10,
+        [Alias('Repo')][string]$Repository)
+    $context = Get-GhAppContext $Repository
+    $head = Assert-GhAppSha 'ExpectedHeadSha' $ExpectedHeadSha
+    $LedgerPath = Get-GhAppLedgerPath $context $LedgerPath
+    # Two overlapping registrations could turn auto-merge on after the newer one was posted, so one runs at a time.
+    $lock = Enter-GhAppPullRequestLock $context $LedgerPath $Number
+    try { Register-GhAppOwnerAutoMerge $context $Number $head $LedgerPath $TimeoutSeconds $PollSeconds }
+    finally { $lock.Dispose() }
+}
+
+function Register-GhAppOwnerAutoMerge {
+    param([hashtable]$context, [int]$Number, [string]$head, [string]$LedgerPath, [int]$TimeoutSeconds, [int]$PollSeconds)
+    $pr = Get-GhAppPullRequest $context $Number
+    if ($pr.state -cne 'OPEN' -or $pr.isDraft -or -not (Test-GhAppBotAuthor $context $pr.author)) {
+        throw "#$Number must be an open, non-draft pull request authored by botLogin."
+    }
+    if ($pr.headRefOid -cne $head) { throw "#$Number head changed. Expected $head; found $($pr.headRefOid)." }
+    Assert-GhAppBranch $pr.baseRefName
+    $request = Get-GhAppReviewRequest $context $Number $LedgerPath
+    if ($request.Head -cne $head -or $request.Base -cne $pr.baseRefName) {
+        throw "#$Number stop: record the owner review request for this head and base first."
+    }
+    # Without the required status, GitHub would merge as soon as the other checks pass, with no owner approval.
+    if (-not (Test-GhAppOwnerGateRequired $context $pr.baseRefName)) {
+        return [pscustomobject]@{ Number = $Number; Head = $head; Enabled = $false; Reason = "$($pr.baseRefName) does not require $script:OwnerGateContext" }
+    }
+    $current = Invoke-GhAppApi $context GET "pulls/$Number"
+    $node = [string]$current.node_id
+    # Auto-merge of an earlier registration goes off first, so that nothing of that registration can merge while the
+    # new one starts.
+    if ($null -ne (Get-GhAppProperty $current 'auto_merge')) {
+        $off = 'mutation($id:ID!){disablePullRequestAutoMerge(input:{pullRequestId:$id}){pullRequest{number}}}'
+        $null = Invoke-GhAppAutoMergeMutation $context $Number 'disablePullRequestAutoMerge' $off @{ id = $node }
+    }
+    # The files are read after the switch above, so that a refusal or a failed read leaves auto-merge off. A head that
+    # moves after this point makes GitHub refuse expectedHeadOid below.
+    $files = @(Get-GhAppItems $context "pulls/$Number/files")
+    Assert-GhAppNoWorkflowChange $Number $head $current $files
+    # The gate reads the registration from this comment and counts only an approval that is newer than it.
+    $body = "Registered for owner review. An approval of this head merges it once the required checks pass.`n`n<!-- owner-gate head=$head base=$($pr.baseRefName) -->"
+    $comment = Invoke-GhAppApi $context POST "issues/$Number/comments" @{ body = $body } -AsApp
+    # The gate names the registration comment while it waits, so a status of an earlier registration never matches.
+    $waiting = "$script:OwnerGateWaiting (registration $($comment.id))"
+    # Adding the label starts the gate. A label from an earlier registration is removed first, or no event would fire.
+    # The gate stays closed without it, because the registration comment is there.
+    if (@(Get-GhAppItems $context "issues/$Number/labels" | Where-Object { $_.name -ceq $script:OwnerGateLabel }).Count -gt 0) {
+        $null = Invoke-GhAppApi $context DELETE "issues/$Number/labels/$script:OwnerGateLabel" -AsApp
+    }
+    $null = Invoke-GhAppApi $context POST "issues/$Number/labels" @{ labels = @($script:OwnerGateLabel) } -AsApp
+    # Auto-merge starts only after the gate holds the head, and still holds it one interval later.
+    $deadline = (Get-GhAppUtcNow).AddSeconds($TimeoutSeconds)
+    $held = 0
+    while ($held -lt 2) {
+        if ((Get-GhAppUtcNow) -ge $deadline) { throw "#$Number stop: the gate did not report '$waiting'; auto-merge is not enabled." }
+        Start-Sleep -Seconds $PollSeconds
+        $status = Get-GhAppOwnerGateStatus $context $head
+        if ($null -ne $status -and $status.state -ceq 'pending' -and $status.description -ceq $waiting) { $held++ } else { $held = 0 }
+    }
+    # expectedHeadOid makes GitHub refuse when the head moved after the checks above.
+    $on = 'mutation($id:ID!,$head:GitObjectID!){enablePullRequestAutoMerge(input:{pullRequestId:$id,mergeMethod:MERGE,expectedHeadOid:$head}){pullRequest{autoMergeRequest{enabledAt}}}}'
+    $enabled = Invoke-GhAppAutoMergeMutation $context $Number 'enablePullRequestAutoMerge' $on @{ id = $node; head = $head }
+    if ($null -eq $enabled.autoMergeRequest) { throw "#$Number stop: enablePullRequestAutoMerge was not confirmed." }
+    [pscustomobject]@{ Number = $Number; Head = $head; Enabled = $true; Reason = 'waits for the owner approval' }
 }
 
 # Only a missing file means "no ledger". File.Exists also returns false when the file cannot be reached, for example
@@ -704,7 +836,7 @@ function Get-GhAppOwnerApproval {
 
 function Invoke-GhAppGit {
     param([string]$Worktree, [string[]]$Arguments, [switch]$Bytes, [switch]$OwnerCredentials,
-        [int[]]$AllowedExitCodes = @(0), [switch]$Result, [byte[]]$InputBytes)
+        [int[]]$AllowedExitCodes = @(0), [switch]$Result, [byte[]]$InputBytes, [hashtable]$Environment)
     $process = $null
     $buffer = [IO.MemoryStream]::new()
     try {
@@ -721,6 +853,12 @@ function Invoke-GhAppGit {
         }
         foreach ($name in @('GIT_DIR', 'GIT_WORK_TREE', 'GIT_COMMON_DIR', 'GIT_INDEX_FILE', 'GIT_OBJECT_DIRECTORY', 'GIT_ALTERNATE_OBJECT_DIRECTORIES')) {
             [void]$info.Environment.Remove($name)
+        }
+        # A $null value removes an inherited variable.
+        if ($Environment) {
+            foreach ($name in $Environment.Keys) {
+                if ($null -eq $Environment[$name]) { [void]$info.Environment.Remove($name) } else { $info.Environment[$name] = $Environment[$name] }
+            }
         }
         $process = [Diagnostics.Process]::Start($info)
         # Output is read before the input is written, so a large input cannot block on a full output pipe.
@@ -747,7 +885,7 @@ function Invoke-GhAppGit {
 
 function Get-GhAppTreeChanges {
     param([string]$Worktree, [string]$LocalBase, [string]$Head = 'HEAD')
-    $raw = Invoke-GhAppGit $Worktree @('diff', '--raw', '-z', '--no-renames', '--no-abbrev', $LocalBase, $Head, '--')
+    $raw = Invoke-GhAppGit $Worktree @('diff', '--raw', '--no-relative', '-z', '--no-renames', '--no-abbrev', $LocalBase, $Head, '--')
     if (-not $raw) { return }
     $parts = $raw.Split([char]0)
     for ($index = 0; $index -lt $parts.Length - 1; $index += 2) {
@@ -788,6 +926,178 @@ function Write-GhAppCommit {
     $commit = Invoke-GhAppApi $Context POST 'git/commits' @{ tree = $treeSha; message = $Message; parents = $Parents } -AsApp
     $commitSha = Assert-GhAppSha 'new commit' $commit.sha
     [pscustomobject]@{ Files = $changes.Count; Tree = $treeSha; Commit = $commitSha }
+}
+
+# A local commit carries a person's name and address. A pushed commit has the App as author and committer, as a commit
+# made through the API has.
+function Get-GhAppBotIdentity {
+    param([hashtable]$Context)
+    $path = "/users/$([Uri]::EscapeDataString($Context.botLogin))"
+    $result = Invoke-GhAppGh -Context $Context -Arguments @('api', $path, '--hostname', 'github.com', '--method', 'GET') -ApiPath $path -Read
+    try { $id = [long](ConvertFrom-Json -InputObject $result.Output -ErrorAction Stop).id }
+    catch { throw "HTTP unknown $path" }
+    if ($id -lt 1) { throw "HTTP unknown $path" }
+    @{ Name = $Context.botLogin; Email = "$id+$($Context.botLogin)@users.noreply.github.com" }
+}
+
+function New-GhAppPushCommit {
+    param([string]$Worktree, [hashtable]$Identity, [string]$Tree, [string[]]$Parents, [byte[]]$Message, [string]$AuthorDate)
+    $environment = @{
+        GIT_AUTHOR_NAME = $Identity.Name; GIT_AUTHOR_EMAIL = $Identity.Email
+        GIT_COMMITTER_NAME = $Identity.Name; GIT_COMMITTER_EMAIL = $Identity.Email
+        GIT_AUTHOR_DATE = $(if ($AuthorDate) { $AuthorDate } else { $null }); GIT_COMMITTER_DATE = $null
+    }
+    $arguments = @('-c', 'i18n.commitEncoding=utf-8', 'commit-tree', $Tree)
+    foreach ($parent in $Parents) { $arguments += @('-p', $parent) }
+    $arguments += @('-F', '-')
+    Assert-GhAppSha 'new commit' (Invoke-GhAppGit -Worktree $Worktree -Arguments $arguments -InputBytes $Message -Environment $environment).Trim()
+}
+
+# Copies LocalBase..HEAD commit by commit onto the remote parent. Trees, messages and author dates stay.
+function Copy-GhAppPushSeries {
+    param([hashtable]$Context, [hashtable]$Identity, [string]$Worktree, [string]$LocalBase, [string[]]$Parents, [string[]]$Commits)
+    $map = @{ $LocalBase = $Parents[0] }
+    # A parent that is not rewritten is published as it is, unless GitHub has it. The caller checked these.
+    $published = [Collections.Generic.HashSet[string]]::new([string[]]$Parents, [StringComparer]::Ordinal)
+    $extra = $(if ($Parents.Count -gt 1) { $Parents[1] } else { $null })
+    $extraUsed = $false
+    $last = $null
+    foreach ($commit in $Commits) {
+        $raw = Invoke-GhAppGit -Worktree $Worktree -Arguments @('cat-file', 'commit', $commit) -Bytes
+        # Latin-1 keeps one character for each byte, so the message starts at the same offset in both.
+        $text = [Text.Encoding]::Latin1.GetString($raw)
+        $split = $text.IndexOf("`n`n", [StringComparison]::Ordinal)
+        $header = $(if ($split -ge 0) { $text.Substring(0, $split) } else { $text })
+        if ($header -cmatch '(?m)^encoding ') { throw "Commit $commit is not encoded in UTF-8." }
+        $tree = Assert-GhAppSha 'commit tree' ([regex]::Match($header, '(?m)^tree ([0-9a-f]{40})$').Groups[1].Value)
+        $date = [regex]::Match($header, '(?m)^author .*> ([0-9]+ [+-][0-9]{4})$').Groups[1].Value
+        $parentMatches = [regex]::Matches($header, '(?m)^parent ([0-9a-f]{40})$')
+        # Without ExtraParent, the commits of a merged branch would be copied and published a second time.
+        if ($parentMatches.Count -gt 1 -and -not $extra) { throw "Commit $commit is a merge. Pass the merged base commit as ExtraParent." }
+        $newParents = @(foreach ($match in $parentMatches) {
+            $parent = $match.Groups[1].Value
+            if ($map.ContainsKey($parent)) { $map[$parent]; continue }
+            # Any other parent must already be on GitHub as part of the merged base commit. It is never rewritten.
+            $merged = $false
+            if ($extra) {
+                $merged = (Invoke-GhAppGit -Worktree $Worktree -Arguments @('merge-base', '--is-ancestor', $parent, $extra) -AllowedExitCodes @(0, 1) -Result).ExitCode -eq 0
+            }
+            if (-not $merged) { throw "Commit $commit has a parent outside LocalBase..HEAD. Pass the merged base commit as ExtraParent." }
+            # The local history can be changed, for example by a graft file, so only GitHub says that a commit is there.
+            if (-not $published.Contains($parent)) {
+                $found = Invoke-GhAppApi $Context GET "git/commits/$(Assert-GhAppSha 'commit parent' $parent)" -AllowNotFound
+                if ($null -eq $found) { throw "Commit $commit has the parent $parent, which GitHub does not have." }
+                [void]$published.Add($parent)
+            }
+            $extraUsed = $true
+            $parent
+        })
+        $message = [byte[]]::new($(if ($split -ge 0) { $raw.Length - $split - 2 } else { 0 }))
+        if ($message.Length -gt 0) { [Array]::Copy($raw, $split + 2, $message, 0, $message.Length) }
+        $last = New-GhAppPushCommit $Worktree $Identity $tree $newParents $message $(if ($date) { "@$date" })
+        $map[$commit] = $last
+    }
+    if ($extra -and -not $extraUsed) { throw 'ExtraParent is not merged by any pushed commit.' }
+    $last
+}
+
+# git push with the App token. git runs in an empty bare repository of its own that borrows the objects of the worktree,
+# and reads no system or global setting. So no setting can send the token to another host, store it, or start a program
+# that sees it. The token is only in the environment of that git process, where a one-use credential helper reads it.
+# That process gets only the variables below from the caller. Others can change what sh, git or curl do with the token,
+# for example SHELLOPTS=xtrace with PS4, an exported shell function, or SSLKEYLOGFILE.
+$script:GitPushVariables = @('PATH', 'PATHEXT', 'SystemRoot', 'SystemDrive', 'windir', 'ComSpec', 'TEMP', 'TMP', 'TMPDIR',
+    'HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'NO_PROXY')
+
+function Send-GhAppGitPush {
+    param([hashtable]$Context, [string]$Worktree, [string]$Commit, [string]$Branch)
+    $executable = (Get-Command git -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+    if (Test-GhAppRepositoryPath $executable) { throw 'git inside a repository.' }
+    $objects = Join-Path (Invoke-GhAppGit $Worktree @('rev-parse', '--path-format=absolute', '--git-common-dir')).Trim() 'objects'
+    $temporary = Join-Path ([IO.Path]::GetTempPath()) "nvt-gh-app-push-$([Guid]::NewGuid().ToString('N'))"
+    if (Test-GhAppRepositoryPath $temporary) { throw 'The temporary folder must be outside every repository.' }
+    $token = $null
+    $isolated = {
+        param([string[]]$Arguments)
+        $info = New-GhAppProcessInfo $executable $Arguments
+        foreach ($name in @($info.Environment.Keys)) { if ($name -notin $script:GitPushVariables) { [void]$info.Environment.Remove($name) } }
+        # The home folder is the temporary one: curl would otherwise take a login for the host from a netrc file.
+        $info.Environment['HOME'] = $temporary
+        $info.WorkingDirectory = [IO.Path]::GetTempPath()
+        $info.Environment['GIT_CONFIG_NOSYSTEM'] = '1'
+        $info.Environment['GIT_CONFIG_GLOBAL'] = $(if ($IsWindows) { 'NUL' } else { '/dev/null' })
+        $info.Environment['GIT_TERMINAL_PROMPT'] = '0'
+        $info
+    }
+    $run = {
+        param([Diagnostics.ProcessStartInfo]$Info)
+        $process = [Diagnostics.Process]::Start($Info)
+        try {
+            [void]$Info.Environment.Remove('NVT_GHAPP_PUSH_TOKEN')
+            $process.StandardInput.Close()
+            $outputTask = $process.StandardOutput.ReadToEndAsync()
+            $errorTask = $process.StandardError.ReadToEndAsync()
+            $process.WaitForExit()
+            [pscustomobject]@{ ExitCode = $process.ExitCode; Output = $outputTask.GetAwaiter().GetResult(); ErrorText = $errorTask.GetAwaiter().GetResult() }
+        } finally { $process.Dispose() }
+    }
+    try {
+        $init = & $run (& $isolated @('init', '--bare', '--quiet', '--template=', $temporary))
+        if ($init.ExitCode -ne 0) { throw 'Local git command failed.' }
+        $null = [IO.Directory]::CreateDirectory((Join-Path $temporary 'objects/info'))
+        [IO.File]::WriteAllText((Join-Path $temporary 'objects/info/alternates'), $objects.Replace('\', '/') + "`n", [Text.UTF8Encoding]::new($false))
+        $arguments = @('--git-dir', $temporary, '-c', 'credential.helper=', '-c', "credential.helper=$script:GitCredentialHelper",
+            '-c', 'core.askPass=', '-c', "core.hooksPath=$(Join-Path $temporary 'no-hooks')", '-c', 'http.followRedirects=false')
+        if ($IsWindows) { $arguments += @('-c', 'http.sslBackend=schannel') }
+        # No force option and no + in the refspec: GitHub refuses anything but a fast-forward or a new branch.
+        $arguments += @('push', '--porcelain', '--no-verify', "$script:GitPushBase/$($Context.owner)/$($Context.repo).git", "${Commit}:refs/heads/$Branch")
+        $token = Get-GhAppWriteToken $Context 'git/refs'
+        $info = & $isolated $arguments
+        $info.Environment['NVT_GHAPP_PUSH_TOKEN'] = $token
+        $push = & $run $info
+        if ($push.ExitCode -ne 0) {
+            # Only the ref status line and the HTTP status are shown. Other output of git or the server is not.
+            $reason = [regex]::Match($push.Output, '(?m)^!\t[^\t]*\t([^\r\n]*)').Groups[1].Value
+            if (-not $reason) {
+                $status = [regex]::Match($push.ErrorText, 'returned error: ([0-9]{3})').Groups[1].Value
+                if ($status) { $reason = "HTTP $status" }
+            }
+            if ($token) { $reason = $reason.Replace($token, '[redacted]') }
+            throw "git push failed (exit $($push.ExitCode))$(if ($reason) { ": $reason" })"
+        }
+    }
+    finally {
+        $token = $null
+        if ([IO.Directory]::Exists($temporary)) { Remove-Item -LiteralPath $temporary -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+}
+
+# Publishes by git push. Without Commits it makes one commit with the HEAD tree and Message, as the API path does.
+function Publish-GhAppByGit {
+    param([hashtable]$Context, [string]$Worktree, [string]$LocalBase, [string[]]$Parents, [string]$Message,
+        [string[]]$Commits, [string]$Candidate, [string]$Branch, [switch]$ReviewedPush)
+    $tree = Assert-GhAppSha 'local tree' (Invoke-GhAppGit $Worktree @('rev-parse', '--verify', "$Candidate^{tree}")).Trim()
+    $localBaseTree = Assert-GhAppSha 'local base tree' (Invoke-GhAppGit $Worktree @('rev-parse', '--verify', "$LocalBase^{tree}")).Trim()
+    # Every parent must be on GitHub already. Otherwise the push would publish it with its local author.
+    $remote = @(foreach ($parent in $Parents) { Invoke-GhAppApi $Context GET "git/commits/$parent" })
+    $baseTree = Assert-GhAppSha 'remote base tree' $remote[0].tree.sha
+    # A proven single commit can keep the reviewed head first and the new local base second, for a non-force push.
+    $reviewedBaseMerge = $ReviewedPush -and -not $Commits -and $Parents.Count -eq 2 -and $Parents[1] -ceq $LocalBase
+    if ($baseTree -cne $localBaseTree -and -not $reviewedBaseMerge) { throw "base tree mismatch: remote $baseTree local $localBaseTree" }
+    $missing = @($Parents | Where-Object {
+        (Invoke-GhAppGit -Worktree $Worktree -Arguments @('cat-file', '-e', "$_^{commit}") -AllowedExitCodes @(0, 1, 128) -Result).ExitCode -ne 0
+    })
+    if ($missing.Count -gt 0) { Sync-GhAppReviewCommits $Context $Worktree $missing }
+    $identity = Get-GhAppBotIdentity $Context
+    $commit = $(if ($Commits) { Copy-GhAppPushSeries $Context $identity $Worktree $LocalBase $Parents $Commits }
+        else { New-GhAppPushCommit $Worktree $identity $tree $Parents ([Text.Encoding]::UTF8.GetBytes($Message)) })
+    $pushedTree = (Invoke-GhAppGit $Worktree @('rev-parse', '--verify', "$commit^{tree}")).Trim()
+    if ($pushedTree -cne $tree) { throw "tree mismatch: pushed $pushedTree local $tree" }
+    Send-GhAppGitPush $Context $Worktree $commit $Branch
+    $ref = Invoke-GhAppApi $Context GET "git/ref/heads/$([Uri]::EscapeDataString($Branch))"
+    if ([string]$ref.object.sha -cne $commit) { throw "The push reported success, but refs/heads/$Branch is not $commit." }
+    $files = @((Invoke-GhAppGit $Worktree @('diff', '--name-only', '--no-relative', '-z', '--no-renames', $LocalBase, $Candidate, '--')).Split([char]0) | Where-Object { $_ })
+    [pscustomobject]@{ Files = $files.Count; Tree = $tree; Commit = $commit }
 }
 
 # An owner review closes the branch to pushes. Two pushes keep the content that the owner saw, so they stay allowed:
@@ -837,15 +1147,22 @@ function Push-GhAppBranch {
     [CmdletBinding()]
     param([Parameter(Mandatory)][string]$Worktree, [Parameter(Mandatory)][string]$LocalBase,
         [Parameter(Mandatory)][string]$RemoteParent, [Parameter(Mandatory)][string]$Branch,
-        [Parameter(Mandatory)][string]$MessageFile, [string]$ExtraParent, [switch]$AllowOpenPr,
+        [string]$MessageFile, [string]$ExtraParent, [switch]$AllowOpenPr,
         [switch]$IncludeWorkflowsWrite, [string]$WorkflowsLogPath, [string]$LedgerPath, [string]$PushLogPath,
-        [Alias('Repo')][string]$Repository)
+        [Alias('Repo')][string]$Repository, [ValidateSet('Git', 'Api')][string]$Method = 'Git', [switch]$KeepCommits)
     $context = Get-GhAppContext $Repository
     $parents = @(Assert-GhAppSha 'RemoteParent' $RemoteParent)
     $LocalBase = Assert-GhAppSha 'LocalBase' $LocalBase
     if ($ExtraParent) { $parents += Assert-GhAppSha 'ExtraParent' $ExtraParent }
     Assert-GhAppBranch $Branch
-    $message = Read-GhAppBody $MessageFile
+    if ($KeepCommits) {
+        if ($Method -eq 'Api') { throw 'KeepCommits needs the Git method.' }
+        if ($MessageFile) { throw 'KeepCommits uses the local commit messages. Do not pass MessageFile.' }
+        $message = $null
+    } else {
+        if (-not $MessageFile) { throw 'MessageFile is required without KeepCommits.' }
+        $message = Read-GhAppBody $MessageFile
+    }
     # HEAD is read once. The guard, the diff and the published commit all use this commit, even if HEAD moves meanwhile.
     $candidate = Assert-GhAppSha 'HEAD' (Invoke-GhAppGit $Worktree @('rev-parse', '--verify', 'HEAD^{commit}')).Trim()
     # The diff from LocalBase to the candidate becomes the remote commit. A LocalBase that the candidate does not contain would turn
@@ -866,11 +1183,32 @@ function Push-GhAppBranch {
         $context = $context.Clone()
         $context.includeWorkflowsWrite = $true
     }
+    $series = @()
+    if ($KeepCommits) {
+        $range = @('rev-list', '--reverse', '--topo-order', $candidate, "^$LocalBase")
+        if ($ExtraParent) { $range += "^$ExtraParent" }
+        $series = @((Invoke-GhAppGit $Worktree $range).Split("`n") | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+        if ($series.Count -eq 0) { throw 'KeepCommits found no commit to push.' }
+    }
     $headFilter = [Uri]::EscapeDataString("$($context.owner):$Branch")
     $open = @(Get-GhAppItems $context "pulls?state=open&head=$headFilter")
     $reviewedKind = $null
     $reviewedLog = $null
     foreach ($pr in $open) {
+        # An auto-merge that is already on would merge a pushed workflow change. The diff decides, not the switch: GitHub
+        # takes a workflow file without the permission when another branch already has the same file. The branch moves from
+        # its current head to the new commit, so that head is compared: LocalBase can be a newer commit that already holds
+        # the change. diff-tree lists every changed file, and no pathspec or diff setting can hide one.
+        if ($null -ne (Get-GhAppProperty $pr 'auto_merge')) {
+            $ref = Invoke-GhAppApi $context GET "git/ref/heads/$([Uri]::EscapeDataString($Branch))"
+            $current = Assert-GhAppSha "refs/heads/$Branch" $ref.object.sha
+            $present = Invoke-GhAppGit -Worktree $Worktree -Arguments @('cat-file', '-e', "$current^{commit}") -AllowedExitCodes @(0, 1, 128) -Result
+            if ($present.ExitCode -ne 0) { Sync-GhAppReviewCommits $context $Worktree @($current) }
+            $changed = (Invoke-GhAppGit $Worktree @('diff-tree', '-r', '-z', '--name-only', '--no-renames', $current, $candidate)).Split([char]0)
+            if (@($changed | Where-Object { $_ -like '.github/workflows/*' }).Count -gt 0) {
+                throw "#$($pr.number) has auto-merge on; a push that changes a workflow file is refused."
+            }
+        }
         $reviews = @(Get-GhAppItems $context "pulls/$($pr.number)/reviews" | Where-Object { $_.user.login -ieq $context.owner })
         if ($reviews.Count -gt 0) {
             # Only a push that keeps the reviewed content passes: a clean base merge or a rebase with the recorded patch-id.
@@ -881,6 +1219,17 @@ function Push-GhAppBranch {
                 if ($PushLogPath) { $reviewedLog = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($PushLogPath) }
                 else { $reviewedLog = Join-Path (Split-Path $ledger) 'push-after-review.log' }
             } catch { $kind = $null }
+            # The proof compares one new commit, so a longer series is not covered by it.
+            if ($KeepCommits -and $series.Count -ne 1) { $kind = $null }
+            if ($KeepCommits -and $null -ne $kind) {
+                try {
+                    # Use the real rebuilder: it maps LocalBase to RemoteParent and keeps the local parent order.
+                    # This probe writes only objects, before any push log or remote write.
+                    $probe = Copy-GhAppPushSeries $context @{ Name = 'gh-app'; Email = 'gh-app@example.invalid' } $Worktree $LocalBase $parents $series
+                    $rebuilt = (Invoke-GhAppGit $Worktree @('rev-list', '--parents', '-n', '1', $probe)).Trim()
+                    if ($rebuilt -cne "$probe $($parents -join ' ')") { $kind = $null }
+                } catch { $kind = $null }
+            }
             if ($null -eq $kind) { throw "#$($pr.number) has an owner review; push refused. Open a follow-up PR instead." }
             $reviewedKind = $kind
         }
@@ -891,14 +1240,18 @@ function Push-GhAppBranch {
             catch { throw 'The push log could not be written.' }
         }
     }
-    $result = Write-GhAppCommit $context $Worktree $LocalBase $parents $message $candidate
-    $encodedBranch = [Uri]::EscapeDataString($Branch)
-    $ref = Invoke-GhAppApi $context GET "git/ref/heads/$encodedBranch" -AllowNotFound
-    if ($null -ne $ref) {
-        $null = Assert-GhAppSha 'remote branch head' $ref.object.sha
-        $null = Invoke-GhAppApi $context PATCH "git/refs/heads/$encodedBranch" @{ sha = $result.Commit; force = $false } -AsApp
+    if ($Method -eq 'Git') {
+        $result = Publish-GhAppByGit $context $Worktree $LocalBase $parents $message $series $candidate $Branch -ReviewedPush:($null -ne $reviewedKind)
     } else {
-        $null = Invoke-GhAppApi $context POST 'git/refs' @{ ref = "refs/heads/$Branch"; sha = $result.Commit } -AsApp
+        $result = Write-GhAppCommit $context $Worktree $LocalBase $parents $message $candidate
+        $encodedBranch = [Uri]::EscapeDataString($Branch)
+        $ref = Invoke-GhAppApi $context GET "git/ref/heads/$encodedBranch" -AllowNotFound
+        if ($null -ne $ref) {
+            $null = Assert-GhAppSha 'remote branch head' $ref.object.sha
+            $null = Invoke-GhAppApi $context PATCH "git/refs/heads/$encodedBranch" @{ sha = $result.Commit; force = $false } -AsApp
+        } else {
+            $null = Invoke-GhAppApi $context POST 'git/refs' @{ ref = "refs/heads/$Branch"; sha = $result.Commit } -AsApp
+        }
     }
     [pscustomobject]@{ Files = $result.Files; Tree = $result.Tree; Commit = $result.Commit; Branch = $Branch; OwnerReviewPush = $reviewedKind }
 }
@@ -907,10 +1260,12 @@ function New-GhAppPullRequest {
     [CmdletBinding()]
     param([Parameter(Mandatory)][string]$Head, [Parameter(Mandatory)][string]$Title,
         [Parameter(Mandatory)][string]$BodyFile, [string]$Base = 'main', [switch]$Draft,
-        [Alias('Repo')][string]$Repository, [switch]$CloseOnWrongAuthor, [string]$LedgerPath, [string]$Worktree)
+        [Alias('Repo')][string]$Repository, [switch]$CloseOnWrongAuthor, [string]$LedgerPath, [string]$Worktree,
+        [switch]$RequestOwnerReview)
     $context = Get-GhAppContext $Repository
     Assert-GhAppBranch $Head
     Assert-GhAppBranch $Base
+    if ($Draft -and $RequestOwnerReview) { throw 'A draft is never registered for owner review. Use Set-GhAppPullRequestReady when it is ready.' }
     $created = Invoke-GhAppApi $context POST 'pulls' @{ head = $Head; base = $Base; title = $Title;
         body = (Read-GhAppBody $BodyFile); draft = [bool]$Draft } -AsApp
     $pr = Invoke-GhAppApi $context GET "pulls/$($created.number)"
@@ -923,9 +1278,10 @@ function New-GhAppPullRequest {
         }
         throw "PR author does not match botLogin. Inspect $url"
     }
-    # A draft is not sent to the owner. A pull request that opens ready is registered at once.
+    # Opening a pull request does not register it. Only -RequestOwnerReview registers a ready pull request, at once.
+    # A draft is never registered.
     $request = $null
-    if (-not $Draft) {
+    if ($RequestOwnerReview) {
         $arguments = @{ Number = [int]$created.number; Repository = $Repository }
         if ($LedgerPath) { $arguments.LedgerPath = $LedgerPath }
         if ($Worktree) { $arguments.Worktree = $Worktree }
@@ -1100,6 +1456,42 @@ function Add-GhAppComment {
         $context.includeIssuesWrite = $true
     }
     Invoke-GhAppApi $context POST "issues/$Number/comments" @{ body = (Read-GhAppBody $BodyFile) } -AsApp
+}
+
+# An internal milestone tag. It is not a customer release, so no other tag form is accepted and no Release is made.
+function New-GhAppInternalTag {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$Tag, [Parameter(Mandatory)][string]$CommitSha,
+        [Parameter(Mandatory)][string]$Message, [Parameter(Mandatory)][Alias('Log')][string]$LogPath,
+        [Alias('Repo')][string]$Repository)
+    $context = Get-GhAppContext $Repository
+    # The anchor is \z, because $ also matches before a final newline.
+    if ($Tag -cnotmatch '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)-g\.[1-9][0-9]*\z') {
+        throw 'Tag must have the form v<x>.<y>.<z>-g.<n>.'
+    }
+    $commit = Assert-GhAppSha 'CommitSha' $CommitSha
+    if ([string]::IsNullOrWhiteSpace($Message)) { throw 'Message must not be empty.' }
+    $LogPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($LogPath)
+    if ($null -ne (Invoke-GhAppApi $context GET "git/ref/tags/$Tag" -AllowNotFound)) { throw "Tag $Tag already exists." }
+    if ($null -eq (Invoke-GhAppApi $context GET "git/commits/$commit" -AllowNotFound)) { throw "Commit $commit is not in the repository." }
+    $line = "$([DateTimeOffset]::UtcNow.ToString('o')) tag-create repository=$($context.owner)/$($context.repo) tag=$Tag commit=$commit"
+    try { [IO.File]::AppendAllText($LogPath, $line + [Environment]::NewLine, [Text.UTF8Encoding]::new($false)) }
+    catch { throw 'The tag log could not be written.' }
+    $object = Invoke-GhAppApi $context POST 'git/tags' @{ tag = $Tag; message = $Message; object = $commit; type = 'commit' } -AsApp
+    $objectSha = Assert-GhAppSha 'tag object' $object.sha
+    # GitHub refuses a ref that exists, so a tag created since the check above is never moved.
+    try { $null = Invoke-GhAppApi $context POST 'git/refs' @{ ref = "refs/tags/$Tag"; sha = $objectSha } -AsApp }
+    catch {
+        # The tag object is already there, and a lost answer can hide a ref that was created. Say what is known.
+        $failure = $_.Exception.Message
+        $state = 'unknown'
+        try {
+            $ref = Invoke-GhAppApi $context GET "git/ref/tags/$Tag" -AllowNotFound
+            $state = $(if ($null -eq $ref) { 'absent' } elseif ($ref.object.sha -ceq $objectSha) { 'pointing to the new tag object' } else { 'pointing to another object' })
+        } catch { $state = 'unknown' }
+        throw "$failure. Tag object $objectSha was created. refs/tags/$Tag is $state."
+    }
+    [pscustomobject]@{ Tag = $Tag; Commit = $commit; TagObject = $objectSha }
 }
 
 function Read-GhAppLabelDefinition {
@@ -1434,12 +1826,12 @@ function Add-GhAppReuseRecord {
     Add-GhAppLedgerEntry $LedgerPath ([pscustomobject]$entry)
 }
 
-# One merge of a pull request at a time. The lock file lives next to the ledger and goes away with the handle.
+# One merge or registration of a pull request at a time. The lock file lives next to the ledger and goes away with the handle.
 function Enter-GhAppPullRequestLock {
     param([hashtable]$Context, [string]$LedgerPath, [int]$Number)
     $path = "$LedgerPath.$($Context.owner)_$($Context.repo)_$Number.lock"
     try { [IO.FileStream]::new($path, [IO.FileMode]::OpenOrCreate, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None, 1, [IO.FileOptions]::DeleteOnClose) }
-    catch { throw "#$Number stop: another merge of this pull request is running." }
+    catch { throw "#$Number stop: another merge or registration of this pull request is running." }
 }
 
 # The checks of a pull request as gh reports them. An empty list is "no check" only when gh says so (exit 0, or its
@@ -1597,9 +1989,24 @@ function Remove-GhAppMergedBranch {
     Remove-GhAppBranchAfterMerge $context $Number $pr $head $LogPath $BranchPrefix
 }
 
+# A PR number must be an integer value or a plain decimal string. PowerShell would also convert a [char] to its code point
+# ([char]'f' is 102), and a double or a bool, so [int] binding alone lets a malformed array name another PR.
+function ConvertTo-GhAppPullRequestNumber {
+    param([AllowNull()]$Value)
+    $number = $null
+    if ($Value -is [int] -or $Value -is [long]) { $number = [long]$Value }
+    # \A and \z, not ^ and $: $ also matches before a final line feed, and [long] then accepts "7`n".
+    elseif ($Value -is [string] -and $Value -cmatch '\A[0-9]{1,10}\z') { $number = [long]$Value }
+    if ($null -eq $number -or $number -lt 1 -or $number -gt 2147483647) {
+        $shown = $(if ($null -eq $Value) { 'null' } else { "$($Value.GetType().Name) '$(([string]$Value).Substring(0, [Math]::Min(20, ([string]$Value).Length)))'" })
+        throw "A PR number must be a positive integer. Got: $shown."
+    }
+    [int]$number
+}
+
 function Merge-GhAppApprovedPullRequest {
     [CmdletBinding()]
-    param([Parameter(Mandatory)][ValidateRange(1, 2147483647)][int[]]$Numbers,
+    param([Parameter(Mandatory)][object[]]$Numbers,
         [Parameter(Mandatory)][string]$Worktree, [Parameter(Mandatory)][Alias('Log')][string]$LogPath,
         [string]$LedgerPath, [ValidateRange(1, 3600)][int]$TimeoutSeconds = 1200,
         [ValidateRange(1, 60)][int]$PollSeconds = 15, [string]$DeleteBranchPrefix, [Alias('Repo')][string]$Repository)
@@ -1607,8 +2014,18 @@ function Merge-GhAppApprovedPullRequest {
     if ($PSBoundParameters.ContainsKey('DeleteBranchPrefix') -and [string]::IsNullOrWhiteSpace($DeleteBranchPrefix)) {
         throw 'DeleteBranchPrefix must be nonempty when given.'
     }
+    $Numbers = @($Numbers | ForEach-Object { ConvertTo-GhAppPullRequestNumber $_ })
     $LedgerPath = Get-GhAppLedgerPath $context $LedgerPath
     $LogPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($LogPath)
+    # Every number must be in the review ledger of this repository before any PR is read or merged, so a wrong number
+    # stops the whole batch and no earlier PR in it is merged first.
+    foreach ($number in $Numbers) {
+        if (-not (Test-GhAppReviewRequested $context $number $LedgerPath)) {
+            $message = "#$number stop: no review ledger entry for $($context.owner)/$($context.repo); nothing was merged."
+            Write-GhAppMergeLog $LogPath "#$number error: $message"
+            throw $message
+        }
+    }
     foreach ($number in $Numbers) {
         $lock = $null
         try {
@@ -1698,9 +2115,10 @@ function Get-GhAppUnresolvedThreadCount {
 # line to tier-b-merges.jsonl next to the review ledger.
 function Merge-GhAppTierBPullRequest {
     [CmdletBinding()]
-    param([Parameter(Mandatory)][ValidateRange(1, 2147483647)][int]$Number,
+    param([Parameter(Mandatory)][object]$Number,
         [Parameter(Mandatory)][string]$ExpectedHeadSha, [Parameter(Mandatory)][Alias('Log')][string]$LogPath,
         [string]$LedgerPath, [string]$ReviewRecordPattern, [string]$DeleteBranchPrefix, [Alias('Repo')][string]$Repository)
+    $Number = ConvertTo-GhAppPullRequestNumber $Number
     $context = Get-GhAppContext $Repository
     $head = Assert-GhAppSha 'ExpectedHeadSha' $ExpectedHeadSha
     Assert-GhAppReviewRecordPattern $ReviewRecordPattern
@@ -1873,4 +2291,5 @@ function Invoke-GhAppRead {
 Export-ModuleMember -Function Import-GhAppConfig, Push-GhAppBranch, New-GhAppPullRequest,
     Set-GhAppPullRequestBody, Update-GhAppPullRequestBranch, Add-GhAppComment, Sync-GhAppLabels, Add-GhAppReviewRecord,
     Get-GhAppPullRequestReadiness, Request-GhAppOwnerReview, Merge-GhAppApprovedPullRequest, Merge-GhAppTierBPullRequest, Remove-GhAppMergedBranch,
-    Close-GhAppPullRequest, Invoke-GhAppRead, Set-GhAppPullRequestReady, Set-GhAppPullRequestBase
+    Close-GhAppPullRequest, Invoke-GhAppRead, Set-GhAppPullRequestReady, Set-GhAppPullRequestBase, Enable-GhAppOwnerAutoMerge,
+    New-GhAppInternalTag

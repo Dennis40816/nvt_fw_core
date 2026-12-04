@@ -9,6 +9,16 @@ It targets `net10.0`.
 It adds no package.
 The controller and controls live in `Nvt.Core.Avalonia.LogConsole`. The controller owns projection and durable state; the list is described under [List view](#list-view).
 
+Internal mechanisms in `Nvt.Core.LogConsole` include `ConsoleRowSelection` (replace, add,
+remove, toggle, inclusive range, group membership, and expansion sets), `ConsoleCopyText`
+(the 65,536 UTF-16 character clipboard builder with surrogate-safe truncation), and
+`ConsoleLevelSummary` (level-set classification and hidden error counts).
+`ConsoleExportFormatter.Prefix` and `Suffix` are shared by export and bounded copy:
+absolute local time with invariant culture, optional level, stable source ID, and ` ×N`.
+Copy keeps its character cap; export preserves the complete content. Screen time options
+remain independent. These types and helpers stay internal; the same-version Avalonia
+package consumes them through `InternalsVisibleTo`, without adding public API.
+
 ## Design and provenance
 
 This implements the approved Console design.
@@ -17,6 +27,14 @@ The behavior reference is the earlier NFH console and the approved console redes
 An NFH measurement included product projection and UI work; the Core performance test measures only projection.
 These workloads do not establish a comparable UI speedup.
 The non-UI layer includes no UI or product logic.
+
+Selection, copy text and level summary extraction: the frozen baseline is recorded in the extraction commit message. Extracted paths:
+
+- `src/Nvt.Core.Avalonia/LogConsole/ConsoleRowInteraction.cs`
+- `src/Nvt.Core.Avalonia/LogConsole/ConsoleRowSelection.cs`
+- `src/Nvt.Core.Avalonia/LogConsole/ConsoleCopyText.cs`
+- `src/Nvt.Core.Avalonia/LogConsole/ConsoleLevelSummary.cs`
+- `src/Nvt.Core/LogConsole/ConsoleExportFormatter.cs`
 
 ## State structure
 
@@ -222,7 +240,7 @@ Multiline text does not create extra events.
 
 These contracts follow the approved Console redesign, **v3 更新**, **由 app 注入 / SourceRegistry**,
 **增量連結解析**, and **去重與篩選的投影**. They add no UI, product type, resource lookup,
-thread-culture read, local-zone lookup, or file-system access. Store admission, ownership,
+thread-culture read, or file-system access. Only copy and export read the local time zone of the system. Store admission, ownership,
 rejection, dedupe, and scanner grammar remain unchanged.
 
 ### Source registry
@@ -264,8 +282,9 @@ Placeholder 0 receives seconds formatted as `"0.0"` in that culture, such as `2.
 The template is formatted only in Relative mode: a malformed template throws `FormatException` from the projection in that mode and is ignored in Absolute and Hidden modes.
 Pause still uses `PausedAt`, independent of later captures or presentation changes.
 Hidden time stays empty. Absolute time keeps invariant `HH:mm:ss.fff`, converted through the
-explicit `TimeZoneInfo`; the app may pass its chosen local zone or UTC. Core never chooses local time.
-Export and copy continue to use the store's UTC occurrence timestamps, independently of screen options.
+explicit `TimeZoneInfo`; the app may pass its chosen local zone or UTC. The projection never chooses local time.
+Copy and export convert each occurrence timestamp to the local time zone of the system (`TimeZoneInfo.Local`),
+independently of screen options. An app that wants the screen to match passes `TimeZoneInfo.Local` as `AbsoluteTimeZone`.
 
 ### First-line metadata
 
@@ -362,7 +381,7 @@ It never creates a complete export string or byte array.
 The string-returning copy methods allocate only their requested final output.
 UTF-8 has no BOM.
 Time and level options default to enabled.
-Export time is UTC clock time, independent of the screen's time mode.
+Export time is the clock time in the local time zone of the system, independent of the screen's time mode.
 Source and full message are always included.
 Original message line breaks stay unchanged.
 Rows are separated by LF.
@@ -477,6 +496,8 @@ a localized filter summary and Reset filters.
 Console action buttons and menu items bind their family, size, and weight directly
 to the Core Body role through local dynamic-resource styles, including Chinese source
 labels. Other controls retain their existing font roles.
+Toolbar and header actions use the Core [button tones](Theme.md#tone-states). The Jump to latest
+button of the list is a floating primary button and keeps its fill.
 
 The header's `Title` defaults to Console. The app binds `CopySelectedCommand`,
 `CopyVisibleCommand`, and `SaveLogCommand`; the menu supplies the independent Include

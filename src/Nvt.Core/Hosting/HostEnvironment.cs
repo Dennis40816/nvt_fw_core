@@ -15,4 +15,10 @@ public static class HostEnvironment
         ArgumentException.ThrowIfNullOrEmpty(name);
         return Environment.GetEnvironmentVariable(name);
     }
+
+    internal static string? ReadProcessVariable(string variable)
+    {
+        ArgumentNullException.ThrowIfNull(variable);
+        return variable.Length == 0 ? null : GetVariable(variable);
+    }
 }

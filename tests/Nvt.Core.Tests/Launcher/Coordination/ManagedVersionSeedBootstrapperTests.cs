@@ -11,7 +11,7 @@ namespace Nvt.Core.Tests.Launcher.Coordination;
 /// <summary>Tests explicit first-run seeding without filesystem or launcher policy duplication.</summary>
 public sealed class ManagedVersionSeedBootstrapperTests
 {
-    private static readonly TimeSpan SeedWriterLeaseTimeout = TimeSpan.FromMilliseconds(250);
+    private static readonly TimeSpan _seedWriterLeaseTimeout = TimeSpan.FromMilliseconds(250);
 
     /// <summary>The shared factory emits exactly the shape accepted by runtime seed import.</summary>
     [Fact]
@@ -45,7 +45,7 @@ public sealed class ManagedVersionSeedBootstrapperTests
             new SeedRepository(ManagedVersionIntegrity.Healthy));
 
         ManagedVersionSeedOutcome outcome = await bootstrapper.EnsureInitializedAsync(
-            SeedWriterLeaseTimeout,
+            _seedWriterLeaseTimeout,
             TestContext.Current.CancellationToken);
 
         Assert.Equal(ManagedVersionSeedOutcome.Seeded, outcome);
@@ -67,7 +67,7 @@ public sealed class ManagedVersionSeedBootstrapperTests
             new SeedRepository(ManagedVersionIntegrity.Healthy));
 
         ManagedVersionSeedOutcome outcome = await bootstrapper.EnsureInitializedAsync(
-            SeedWriterLeaseTimeout,
+            _seedWriterLeaseTimeout,
             TestContext.Current.CancellationToken);
 
         Assert.Equal(ManagedVersionSeedOutcome.InvalidExistingState, outcome);
@@ -88,7 +88,7 @@ public sealed class ManagedVersionSeedBootstrapperTests
             new SeedRepository(ManagedVersionIntegrity.Healthy));
 
         ManagedVersionSeedOutcome outcome = await bootstrapper.EnsureInitializedAsync(
-            SeedWriterLeaseTimeout,
+            _seedWriterLeaseTimeout,
             TestContext.Current.CancellationToken);
 
         Assert.Equal(ManagedVersionSeedOutcome.ExistingState, outcome);
@@ -122,7 +122,7 @@ public sealed class ManagedVersionSeedBootstrapperTests
             repository);
 
         ManagedVersionSeedOutcome outcome = await bootstrapper.EnsureInitializedAsync(
-            SeedWriterLeaseTimeout,
+            _seedWriterLeaseTimeout,
             TestContext.Current.CancellationToken);
 
         Assert.Equal(ManagedVersionSeedOutcome.ManagedRootMismatch, outcome);
@@ -148,7 +148,7 @@ public sealed class ManagedVersionSeedBootstrapperTests
             new SeedRepository(ManagedVersionIntegrity.Healthy));
 
         ManagedVersionSeedOutcome outcome = await bootstrapper.EnsureInitializedAsync(
-            SeedWriterLeaseTimeout,
+            _seedWriterLeaseTimeout,
             TestContext.Current.CancellationToken);
 
         Assert.Equal(expected, outcome);
@@ -169,7 +169,7 @@ public sealed class ManagedVersionSeedBootstrapperTests
                 new SeedRepository(ManagedVersionIntegrity.Healthy));
 
             ManagedVersionSeedOutcome outcome = await bootstrapper.EnsureInitializedAsync(
-                SeedWriterLeaseTimeout,
+                _seedWriterLeaseTimeout,
                 TestContext.Current.CancellationToken);
 
             Assert.Equal(ManagedVersionSeedOutcome.InvalidSeed, outcome);
@@ -189,7 +189,7 @@ public sealed class ManagedVersionSeedBootstrapperTests
             new SeedRepository(ManagedVersionIntegrity.Damaged));
 
         ManagedVersionSeedOutcome outcome = await bootstrapper.EnsureInitializedAsync(
-            SeedWriterLeaseTimeout,
+            _seedWriterLeaseTimeout,
             TestContext.Current.CancellationToken);
 
         Assert.Equal(ManagedVersionSeedOutcome.DamagedSeedPayload, outcome);
@@ -211,7 +211,7 @@ public sealed class ManagedVersionSeedBootstrapperTests
             repository);
 
         ManagedVersionSeedOutcome outcome = await bootstrapper.EnsureInitializedAsync(
-            SeedWriterLeaseTimeout,
+            _seedWriterLeaseTimeout,
             TestContext.Current.CancellationToken);
 
         Assert.Equal(ManagedVersionSeedOutcome.StateUnavailable, outcome);
@@ -237,11 +237,11 @@ public sealed class ManagedVersionSeedBootstrapperTests
             repository);
 
         ManagedVersionSeedOutcome outcome = await bootstrapper.EnsureInitializedAsync(
-            SeedWriterLeaseTimeout,
+            _seedWriterLeaseTimeout,
             TestContext.Current.CancellationToken);
 
         Assert.Equal(ManagedVersionSeedOutcome.Busy, outcome);
-        Assert.Equal(SeedWriterLeaseTimeout, destination.LastLeaseWaitTimeout);
+        Assert.Equal(_seedWriterLeaseTimeout, destination.LastLeaseWaitTimeout);
         Assert.Equal(1, destination.LeaseCount);
         Assert.Equal(1, destination.LoadCount);
         Assert.Equal(0, destination.SaveCount);
@@ -265,7 +265,7 @@ public sealed class ManagedVersionSeedBootstrapperTests
             repository);
 
         ManagedVersionSeedOutcome outcome = await bootstrapper.EnsureInitializedAsync(
-            SeedWriterLeaseTimeout,
+            _seedWriterLeaseTimeout,
             TestContext.Current.CancellationToken);
 
         Assert.Equal(ManagedVersionSeedOutcome.ExistingState, outcome);

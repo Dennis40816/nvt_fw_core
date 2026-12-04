@@ -15,7 +15,7 @@ namespace Nvt.Core.Tests.Launcher.Persistence;
 public sealed class StatePublicationTests
 {
     private static readonly byte[] Prior = SyntheticStateCodec.Encode("original", false);
-    private static readonly byte[] Replacement = SyntheticStateCodec.Encode("replacement", true);
+    private static readonly byte[] _replacement = SyntheticStateCodec.Encode("replacement", true);
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     /// <summary>Physical partial writes and failed flushes retain the prior complete document.</summary>
@@ -35,7 +35,7 @@ public sealed class StatePublicationTests
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(Token);
         var failure = new IOException("Synthetic physical state-write failure.");
         FaultingFileStream? stream = null;
-        Exception? error = await Record.ExceptionAsync(() => AtomicOutput.WriteBytesAsync(path, Replacement,
+        Exception? error = await Record.ExceptionAsync(() => AtomicOutput.WriteBytesAsync(path, _replacement,
             temporary => stream = new FaultingFileStream(temporary, scenario, cancellation, failure), cancellation.Token));
         Assert.NotNull(stream);
         Assert.True(stream.WrittenBytes > 0);
@@ -45,7 +45,7 @@ public sealed class StatePublicationTests
             Assert.Equal(1, stream.DiskFlushCalls);
         }
         else Assert.Same(failure, error);
-        if (scenario == WriteFailure.PartialWrite) Assert.Equal(Replacement.Length / 2, stream.WrittenBytes);
+        if (scenario == WriteFailure.PartialWrite) Assert.Equal(_replacement.Length / 2, stream.WrittenBytes);
         if (scenario is WriteFailure.AsyncFlush or WriteFailure.DiskFlush) Assert.Equal(1, stream.AsyncFlushCalls);
         if (scenario == WriteFailure.DiskFlush) Assert.Equal(1, stream.DiskFlushCalls);
         Assert.Equal(Prior, await state.ReadAsync(Token));
@@ -68,15 +68,15 @@ public sealed class StatePublicationTests
         Assert.True((await launcher.TryWriteAsync(Prior, Token)).IsSuccess);
         using (var held = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
         {
-            Exception? error = await Record.ExceptionAsync(async () => await app.WriteAsync(Replacement, Token));
+            Exception? error = await Record.ExceptionAsync(async () => await app.WriteAsync(_replacement, Token));
             Assert.NotNull(error);
             Assert.True(error is IOException or UnauthorizedAccessException);
-            Assert.Contains(error.HResult & 0xFFFF, NativeMoveFailures);
+            Assert.Contains(error.HResult & 0xFFFF, _nativeMoveFailures);
             Assert.Equal(Prior, await File.ReadAllBytesAsync(path, Token));
         }
         using (var held = new FileStream(launcher.StatePathIdentity, FileMode.Open, FileAccess.Read, FileShare.Read))
         {
-            LauncherBootstrapStateSaveResult result = await launcher.TryWriteAsync(Replacement, Token);
+            LauncherBootstrapStateSaveResult result = await launcher.TryWriteAsync(_replacement, Token);
             Assert.Equal(LauncherBootstrapStateSaveIssue.Unavailable, result.Issue);
             Assert.Equal(Prior, await File.ReadAllBytesAsync(launcher.StatePathIdentity, Token));
         }
@@ -92,11 +92,11 @@ public sealed class StatePublicationTests
         var state = new VersionManagerStateFile(workspace.PathFor(), 1_048_576);
         using VersionManagerWriteLeaseResult lease = await state.TryAcquireWriteLeaseAsync(TimeSpan.Zero, Token);
         await state.WriteAsync(Prior, Token);
-        await state.WriteAsync(Replacement, Token);
+        await state.WriteAsync(_replacement, Token);
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(Token);
         cancellation.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => await state.WriteAsync(Prior, cancellation.Token));
-        Assert.Equal(Replacement, await state.ReadAsync(Token));
+        Assert.Equal(_replacement, await state.ReadAsync(Token));
         Assert.Equal(("replacement", true), SyntheticStateCodec.Decode(await state.ReadAsync(Token)));
         Assert.Empty(Directory.GetFiles(workspace.Root, "*.tmp"));
     }
@@ -131,7 +131,7 @@ public sealed class StatePublicationTests
         await state.WriteAsync(Prior, Token);
         var flushed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        Task write = AtomicOutput.WriteBytesAsync(path, Replacement,
+        Task write = AtomicOutput.WriteBytesAsync(path, _replacement,
             temporary => new GatedFileStream(temporary, flushed, release.Task), Token);
         try
         {
@@ -143,7 +143,7 @@ public sealed class StatePublicationTests
             Assert.True(lease.HoldsStatePath(path));
             release.SetResult();
             await write.WaitAsync(TimeSpan.FromSeconds(5), Token);
-            Assert.Equal(Replacement, await state.ReadAsync(Token));
+            Assert.Equal(_replacement, await state.ReadAsync(Token));
             using VersionManagerWriteLeaseResult after = await state.TryAcquireWriteLeaseAsync(TimeSpan.Zero, Token);
             Assert.Equal(VersionManagerWriteLeaseIssue.Busy, after.Issue);
         }
@@ -157,7 +157,7 @@ public sealed class StatePublicationTests
         Assert.True(reacquired.HoldsStatePath(path));
     }
 
-    private static readonly int[] NativeMoveFailures = [5, 32, 33];
+    private static readonly int[] _nativeMoveFailures = [5, 32, 33];
 
     private static (ulong Device, ulong File) ReadFileIdentity(string path)
     {

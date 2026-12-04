@@ -9,9 +9,9 @@ namespace Nvt.Core.Tests.ReportList;
 /// <summary>Characterizes non-retained factory results and integer boundaries.</summary>
 public sealed class FactoryReadOnlyListTests
 {
-    private static readonly int[] RepeatedFirstIndices = [0, 0];
-    private static readonly int[] SequentialIndices = [0, 1];
-    private static readonly int[] RepeatedFirstThenSecondIndices = [0, 0, 1];
+    private static readonly int[] _repeatedFirstIndices = [0, 0];
+    private static readonly int[] _sequentialIndices = [0, 1];
+    private static readonly int[] _repeatedFirstThenSecondIndices = [0, 0, 1];
 
     /// <summary>The factory is validated before a negative count.</summary>
     [Theory]
@@ -117,7 +117,7 @@ public sealed class FactoryReadOnlyListTests
 
         Assert.NotSame(first, second);
         Assert.Equal("Synthetic factory failure.", first.Message);
-        Assert.Equal(RepeatedFirstIndices, calls);
+        Assert.Equal(_repeatedFirstIndices, calls);
     }
 
     /// <summary>Both enumerator interfaces call the factory only when advancing.</summary>
@@ -138,11 +138,11 @@ public sealed class FactoryReadOnlyListTests
         Assert.Equal(0, enumerator.Current);
         Assert.True(untyped.MoveNext());
         Assert.Equal(0, untyped.Current);
-        Assert.Equal(RepeatedFirstIndices, calls);
+        Assert.Equal(_repeatedFirstIndices, calls);
         Assert.True(enumerator.MoveNext());
         Assert.Equal(1, enumerator.Current);
         Assert.False(enumerator.MoveNext());
-        Assert.Equal(RepeatedFirstThenSecondIndices, calls);
-        Assert.Equal(SequentialIndices, ((IEnumerable)rows).Cast<int>());
+        Assert.Equal(_repeatedFirstThenSecondIndices, calls);
+        Assert.Equal(_sequentialIndices, ((IEnumerable)rows).Cast<int>());
     }
 }

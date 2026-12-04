@@ -7,6 +7,7 @@ using Nvt.Core.Launcher.Contracts;
 using Nvt.Core.Launcher.Verification;
 using Nvt.Core.Tests.Launcher.Contracts;
 using Xunit;
+using TestFiles = Nvt.Core.TestSupport.TestFiles;
 
 namespace Nvt.Core.Tests.Launcher.Verification;
 
@@ -184,9 +185,9 @@ public sealed class ManagedPackageVerifierTests
         using var exactWorkspace = new ExtractionWorkspace();
         Assert.Equal(ManagedVersionInstallIssue.None, await exactWorkspace.VerifyAndExtractAsync(exact, fixture.PackageBytes, fixture.Candidate));
         Assert.Equal(fixture.Files.Count + 2, exactWorkspace.Destinations);
-        Assert.Equal(fixture.ManifestBytes, await File.ReadAllBytesAsync(Path.Combine(exactWorkspace.VersionRoot, ManagedPackageVerifier.ManifestFileName), TestContext.Current.CancellationToken));
+        Assert.Equal(fixture.ManifestBytes, await TestFiles.ReadAllBytesAsync(Path.Combine(exactWorkspace.VersionRoot, ManagedPackageVerifier.ManifestFileName), TestContext.Current.CancellationToken));
         foreach ((string path, byte[] bytes) in fixture.Files)
-            Assert.Equal(bytes, await File.ReadAllBytesAsync(Path.Combine(exactWorkspace.VersionRoot, path), TestContext.Current.CancellationToken));
+            Assert.Equal(bytes, await TestFiles.ReadAllBytesAsync(Path.Combine(exactWorkspace.VersionRoot, path), TestContext.Current.CancellationToken));
         using var rejectedWorkspace = new ExtractionWorkspace();
         Assert.Equal(ManagedVersionInstallIssue.UnsafeArchive, await rejectedWorkspace.VerifyAndExtractAsync(rejected, fixture.PackageBytes, fixture.Candidate));
         Assert.Equal(0, rejectedWorkspace.Destinations);

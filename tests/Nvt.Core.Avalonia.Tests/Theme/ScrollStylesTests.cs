@@ -22,9 +22,9 @@ namespace Nvt.Core.Avalonia.Tests.Theme;
 /// <summary>Characterizes the shared scroll styles taken from NFC, plus NFH's viewport-bound classes.</summary>
 public sealed class ScrollStylesTests
 {
-    private static readonly string[] ViewportBoundSelectors = ["ScrollViewer.viewportBoundScroll", "Border.viewportBoundContent"];
-    private static readonly string[] ScrollResourceKeys = ["NfcPillCornerRadius", "NfcTextDisabledBrush", "NfcTextMutedBrush"];
-    private static readonly double[] ContentHeights = [500, 100, 500, 100];
+    private static readonly string[] _viewportBoundSelectors = ["ScrollViewer.viewportBoundScroll", "Border.viewportBoundContent"];
+    private static readonly string[] _scrollResourceKeys = ["NfcPillCornerRadius", "NfcTextDisabledBrush", "NfcTextMutedBrush"];
+    private static readonly double[] _contentHeights = [500, 100, 500, 100];
 
     /// <summary>Every resource the scroll styles use exists in both shared themes.</summary>
     [AvaloniaFact]
@@ -37,7 +37,7 @@ public sealed class ScrollStylesTests
         string[] references = [.. Regex.Matches(styles, @"\{DynamicResource (?<key>[^}]+)\}", RegexOptions.CultureInvariant)
             .Select(match => match.Groups["key"].Value).Distinct(StringComparer.Ordinal)];
 
-        Assert.Equal(ScrollResourceKeys, references.Order(StringComparer.Ordinal));
+        Assert.Equal(_scrollResourceKeys, references.Order(StringComparer.Ordinal));
         Assert.Equal(2, themes.Length);
         foreach (XElement theme in themes)
         {
@@ -53,7 +53,7 @@ public sealed class ScrollStylesTests
             .Elements(ThemeContractTests.Presentation + "Style")
             .Select(style => style.Attribute("Selector")!.Value)];
 
-        Assert.Equal(ViewportBoundSelectors, selectors[^2..]);
+        Assert.Equal(_viewportBoundSelectors, selectors[^2..]);
         Assert.All(selectors[..^2], selector => Assert.DoesNotContain("viewportBound", selector, StringComparison.Ordinal));
     }
 
@@ -227,7 +227,7 @@ public sealed class ScrollStylesTests
         {
             host.Show();
             var widths = new List<double>();
-            foreach (double height in ContentHeights)
+            foreach (double height in _contentHeights)
             {
                 inner.Height = height;
                 content.MeasureCount = 0;

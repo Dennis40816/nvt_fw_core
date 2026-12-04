@@ -2,13 +2,13 @@
 
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Layout;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
+using Nvt.Core.Hosting;
 using Nvt.Core.Avalonia.Tests.ListMenu;
 using Nvt.Core.Avalonia.Theme;
 using Xunit;
@@ -37,7 +37,7 @@ internal static class RedesignSheets
     internal static void Render(string variable, string name, string description, Func<Control> build,
         Action<Control> restore, ITestOutputHelper output, bool single = false)
     {
-        string? destination = Environment.GetEnvironmentVariable(variable);
+        string? destination = HostEnvironment.GetVariable(variable);
         foreach (bool dark in single ? new[] { false } : new[] { false, true })
             foreach (bool square in single ? new[] { false } : new[] { false, true })
             {

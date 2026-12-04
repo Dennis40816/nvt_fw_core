@@ -2,13 +2,100 @@
 
 This file lists the changes in each Core release. The GitHub Release of each `core-v*` tag carries the same notes. Core follows SemVer; 1.x makes no breaking changes.
 
-Each `core-v*` release ships `Nvt.Core` and `Nvt.Core.Avalonia` with the same version. `Nvt.Core.Fonts` starts at `0.1.0` with independent `core-fonts-v*` tags.
+Each `core-v*` release ships `Nvt.Core` and `Nvt.Core.Avalonia` with the same version. Starting with 0.9.9, releases also ship `Nvt.Core.TestSupport` at that version. `Nvt.Core.Fonts` starts at `0.1.0` with independent `core-fonts-v*` tags.
 
 ## Unreleased
 
 ### Changed
 
 - `Nvt.Core.Fonts` 0.1.2 carries the new component `LICENSE` (Part 1 grant, MIT text and third-party notices) in its package. The font files, the font license texts and the C# API are the same as in 0.1.1. The release tag will be `core-fonts-v0.1.2`.
+
+## 0.9.12 - 2026-12-04
+
+Tag `core-v0.9.12` on commit `eeea66735a8ea4cf81b6fa29efcda1fb97497338` (#361).
+
+This release adds adoption APIs and changes the button appearance. It also fixes Log Console interaction. The three packages are `Nvt.Core`, `Nvt.Core.Avalonia` and `Nvt.Core.TestSupport`.
+The C# API additions stay in `PublicAPI.Unshipped.txt`. No existing public C# API is removed or changed. `Nvt.Core.TestSupport` has no public API change. The appearance and keyboard changes below require host review before adoption.
+
+### Added
+
+- `Nvt.Core`: `CsvQuoting.QuoteAlways(string)` encloses every field in double quotes. It doubles embedded double quotes. It rejects null with `ArgumentNullException`. `Quote` reuses it when quoting is needed.
+- `Nvt.Core`: `InheritedManagedProcessLifetime.CaptureAndClearBootstrapIdentity(ProductDescriptor, int)` reads and removes the inherited Bootstrap identity variable. It returns null for absent, invalid or oversized values. It also returns null if the variable cannot be read and removed. The application calls it only after lifetime capture reports `Captured`. The method does not enforce that order.
+- `Nvt.Core`: `ManagedAppVersion.FromAssembly(Assembly)` reads the single `VersionCore` assembly metadata value. It uses the canonical stable version parser. Missing or duplicate metadata throws `InvalidOperationException`. Invalid version text throws `FormatException`. It does not use the informational or file version.
+- `Nvt.Core.Avalonia`: `ButtonTone` exposes the attached `ToneProperty`, `GetTone(Button)` and `SetTone(Button, ButtonToneKind)`. `ButtonToneKind` has `Default`, `Accent`, `Danger` and `Neutral` values. `Default` lets the role classes choose the tone. An explicit tone changes enabled, unselected toned buttons.
+- `Nvt.Core.Avalonia`: `ConfirmDialog.DefaultButton` has a getter and setter. `ConfirmDialogButton` has `Confirm = 0` and `Cancel = 1`. The chosen button becomes the default and moves to the rightmost position. Undefined values throw `ArgumentOutOfRangeException`. The host stores any remembered choice.
+- Theme: `ButtonToneTokens.axaml` supplies 15 derived brushes through `ThemeTokens.axaml`. The keys are `Nvt.Button.<Tone>.RestBrush`, `HoverFillBrush`, `HoverBorderBrush`, `PressedFillBrush` and `PressedBorderBrush`. `<Tone>` is `Accent`, `Danger` or `Neutral`. Accent brushes follow the application accent. The `small` icon modifier uses `Nvt.Button.SmallIconSize` (26 DIP). The `backed` icon modifier adds `NfcSurfaceBrush` at rest. The `floating` modifier retains the previous role colors and ignores tone colors, `small`, `backed` and compact icon corners.
+- `Nvt.Core`: `Nvt.Core.Inputs.DecimalInputRules` holds invariant decimal parsing, step snapping, clamping, step and drag arithmetic and formatting.
+- `Nvt.Core`: `ManagedVersionInstallResult.FailureDetail` can name the step that failed an install. It is a stable diagnostic string without paths, exception messages or UI text. It is null on success and when the failure records no step.
+- `Nvt.Core`: `TextExportWriter.WriteAsync` writes UTF-8 text through `AtomicOutput`, with a BOM only on request. A missing parent folder throws `DirectoryNotFoundException`. `AppBuildChannel.IsDevelopmentVersion` classifies an informational version.
+- `Nvt.Core.Avalonia`: `StoragePickerPaths` returns the local path of a picker result. `FilePickerOptionFactory` builds open and save options from caller-supplied labels and patterns. `TextExportHost` writes text to the clipboard and saves it through the save picker, with the outcome `Unavailable`, `Cancelled` or `Saved`.
+- `Nvt.Core.Avalonia`: the attached property `FocusOnRevealBehavior.KeepsFocus` marks a surface that keeps the keyboard. While the surface is visible and enabled, reveals outside it do not take focus.
+- `Nvt.Core`: `MemoizedIndexedReadOnlyList<T>.MaterializedCount` is public again. It returns the number of rows created.
+
+### Changed
+
+- `Nvt.Core.Avalonia`: `NumberScrubber` takes its numeric decisions from `DecimalInputRules`. Its public API and behavior are unchanged.
+- `Nvt.Core.Avalonia`: a `ComboBox` drop-down now shows ten standard rows before it scrolls. The new token `Nvt.ComboBox.DropDownMaxHeight` is 330. Before, the drop-down used the Avalonia default of 200 DIP, about six rows. A `MaxDropDownHeight` set on a control still wins.
+- Theme: toolbar and header actions in the Log Console use button tones. The list's Jump to latest button keeps its filled primary appearance through `floating`.
+- Theme: toned Danger buttons use the red focus ring. An explicit Accent or Neutral tone on a toned danger text button uses the blue ring. Selected chips keep the blue ring.
+- `FocusOnRevealBehavior` moves focus without showing a keyboard focus ring. Tab and arrow-key navigation still show the ring.
+- `Nvt.Core`: native imports on Windows now use an assembly-wide System32 search path.
+
+### Fixed
+
+- Log Console: keyboard navigation finds the target row again after revealing it. Selection and focus stay on that entry when revealing changes the projection.
+- Log Console: clearing a paused view resumes following. A later pause counts new events from the new pause point.
+- Log Console: copied text no longer ends with a lone high surrogate when the 65,536-character limit splits a surrogate pair.
+
+### Breaking changes
+
+- Theme: enabled, unselected `actionPrimary`, `actionNeutral`, `actionDanger`, non-flat `actionGhost`, `actionIconButton` and `chipAction` buttons now have no visible fill or border at rest. Hover and open flyouts use tone fills and borders. Press uses stronger tone fills and borders. Disabled, unselected toned buttons also have no fill or border. The primary pressed inner edge is absent on unselected toned buttons. Add `floating` where a host needs the previous role colors.
+- Theme: `actionIconButton` now defaults to Accent, including with `actionNeutral` or `actionGhost`. `actionDanger` selects Danger. Set `ButtonTone.Tone="Neutral"` where an icon must remain neutral. Toned icon corners change from pill corners to 6 DIP. Text buttons and chips keep pill corners.
+- Theme: checked toggles and `chipAction.active` keep their selected colors. `actionGhost.flat`, toggle roles, `floating` buttons and the Console search flag keep their previous colors. `ButtonTone.Tone` does not override those colors.
+- Dialogs: Enter now invokes OK in `WarningDialog`. It invokes Confirm in `ConfirmDialog` by default. Enter invokes another button when that button has keyboard focus. `emphasizeCancel` does not change the default. Set `DefaultButton = ConfirmDialogButton.Cancel` for a destructive confirmation. Role buttons with `IsDefault="True"` now have a SemiBold label. Being the default adds no filled appearance.
+
+## 0.9.11 - 2026-11-30
+
+Tag `core-v0.9.11` on commit `f5cb893215e20a770a468bac9c9968e3d48dd5ad` (#323).
+
+This release changes the time that the Log Console writes on copy and export. The C# API of the three packages has no change since 0.9.10.
+
+### Changed
+
+- Log Console: Copy and Save as `.log` (`ConsoleExportFormatter` and the row copy commands) now write the time in the local time zone of the system. Before, they wrote UTC. The screen still uses the app's `AbsoluteTimeZone`, which is UTC by default.
+
+## 0.9.10 - 2026-11-29
+
+Tag `core-v0.9.10` on commit `3e4ddf0dc9dcfc438b28d69db467b28b93300d67` (#316).
+
+This release adds an opt-in input style for property panels and fixes one loading surface state in `Nvt.Core`. The C# API of the three packages has no change since 0.9.9. Controls without the new `inlineInput` class look as before.
+
+### Added
+
+- `Nvt.Core.Avalonia`: opt-in `inlineInput` class for `TextBox`, `ComboBox` (also editable), `NumericUpDown` and `NumberScrubber` in property panels. At rest it has a soft fill and no frame. While editing it shows a frame, and only keyboard focus adds the focus ring. A unit is a separate `TextBlock` with class `inlineInputUnit`. Load `InlineInputStyles.axaml` after `FormStyles.axaml` and `InputsStyles.axaml`; the `Nvt.Input.Inline.*` tokens come with `ThemeTokens.axaml`.
+- With that class, `NumberScrubber` shows a 4 × 12 DIP grip in its 6 DIP drag area and shows a validation error as a red frame only. The spinner arrows of `NumericUpDown` align with the `ComboBox` chevron.
+
+### Changed
+
+- `Nvt.Core.Avalonia`: the content of `NumberScrubber` now sits in a wrapper `Grid` with a focus ring element and a grip element. Without the `inlineInput` class they paint nothing.
+
+### Fixed
+
+- `Nvt.Core`: `LoadingScopeCoordinator.Begin` no longer keeps a scope open when the show callback throws. Before, later scopes neither showed nor hid the surface.
+
+## 0.9.9 - 2026-11-29
+
+Tag `core-v0.9.9` on commit `f4df55d745061c41bb4cf3d1a30a3f684c8b4bc1` (#306).
+
+This release adds shared test helpers for NFU and fixes one data loss in `Nvt.Core` persistence. The C# API of `Nvt.Core` and `Nvt.Core.Avalonia` has no change since 0.9.8. `Nvt.Core.Avalonia` has no change in behavior.
+
+### Added
+
+- The Core release now publishes `Nvt.Core.TestSupport` for test projects only. It has the same version as `Nvt.Core` and depends on it. It provides deterministic manual time, temporary workspaces, signals with watchdogs and child process fixtures. Earlier Core releases do not contain this package.
+
+### Fixed
+
+- `Nvt.Core`: `LatestSnapshotPersistenceCoordinator` keeps the newer snapshot when a cancellation callback of a superseded save throws. Before, `Queue` and `TryRetry` threw and the newer snapshot was not queued. If the superseded save honored the cancellation, neither snapshot was saved. Now they do not throw for this reason, and the `AggregateException` is recorded in `LastFailure`.
 
 ## 0.9.8 - 2026-11-28
 

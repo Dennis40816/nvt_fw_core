@@ -11,8 +11,8 @@ namespace Nvt.Core.Tests.LogConsole;
 /// <summary>Pure projection, paused reading, selection, and frozen export contracts.</summary>
 public sealed class ConsoleProjectionTests
 {
-    private static readonly string[] OrderBAC = ["B", "A", "C"];
-    private static readonly string[] OrderABC = ["A", "B", "C"];
+    private static readonly string[] _orderBAC = ["B", "A", "C"];
+    private static readonly string[] _orderABC = ["A", "B", "C"];
     /// <summary>Dedupe ignores time, merges interleaved events, and preserves full newline differences.</summary>
     [Fact]
     public void DedupeUsesSourceLevelAndFullMessage()
@@ -56,7 +56,7 @@ public sealed class ConsoleProjectionTests
         Assert.Equal(new long[] { 3 }, survivor.MemberSequences);
         Assert.Equal(DateTimeOffset.UnixEpoch.AddSeconds(2), survivor.FirstTimestamp);
         Assert.Equal(survivor.FirstTimestamp, survivor.Timestamp);
-        Assert.Equal(OrderBAC, after.Rows.Select(r => Text(r)));
+        Assert.Equal(_orderBAC, after.Rows.Select(r => Text(r)));
         store.Add(LogLevel.Info, "app", "D");
         store.Add(LogLevel.Info, "app", "A");
         using var later = Project(store, true);
@@ -136,12 +136,12 @@ public sealed class ConsoleProjectionTests
         store.Add(LogLevel.Info, "svc", "C", DateTimeOffset.UnixEpoch.AddSeconds(4));
         using var latest = LogStoreTests.Capture(store);
         using var reading = ConsoleProjector.Project(latest, filter, paused with { IsExpanded = false });
-        Assert.Equal(OrderABC, reading.Rows.Select(r => Text(r)));
+        Assert.Equal(_orderABC, reading.Rows.Select(r => Text(r)));
         Assert.Equal(2, reading.NewSincePauseCount);
         Assert.Equal("7.0 s ago", reading.Rows[0].TimeText);
         Assert.Equal(DateTimeOffset.UnixEpoch.AddSeconds(10), reading.TimeBase);
         using var resumed = ConsoleProjector.Project(latest, filter, paused.Resume());
-        Assert.Equal(OrderBAC, resumed.Rows.Select(r => Text(r)));
+        Assert.Equal(_orderBAC, resumed.Rows.Select(r => Text(r)));
         Assert.Equal(0, resumed.NewSincePauseCount);
         using var searched = ConsoleProjector.Project(latest, filter with { SearchText = "A" }, paused);
         Assert.Equal(1, searched.NewSincePauseCount);
@@ -198,10 +198,10 @@ public sealed class ConsoleProjectionTests
     /// <summary>Both options independently control exact selected and visible output.</summary>
     /// <param name="time">Include time.</param>
     /// <param name="level">Include level.</param>
-    /// <param name="expected">The frozen selected text.</param>
+    /// <param name="expected">The frozen selected text after the time.</param>
     [Theory]
-    [InlineData(true, true, "00:00:03.000 [Info] [app] full\r\n第二行 ×2")]
-    [InlineData(true, false, "00:00:03.000 [app] full\r\n第二行 ×2")]
+    [InlineData(true, true, "[Info] [app] full\r\n第二行 ×2")]
+    [InlineData(true, false, "[app] full\r\n第二行 ×2")]
     [InlineData(false, true, "[Info] [app] full\r\n第二行 ×2")]
     [InlineData(false, false, "[app] full\r\n第二行 ×2")]
     public async Task ExportKeepsSourceFullMessageLineBreaksAndCount(bool time, bool level, string expected)
@@ -214,8 +214,10 @@ public sealed class ConsoleProjectionTests
         using var projection = Project(store, true);
         var options = new ConsoleExportOptions(time, level);
         var selected = ImmutableHashSet.Create(projection.Rows[1].MemberSequences[0]);
+        string Clock(int seconds) => time ? TimePresentationTests.LocalClock(DateTimeOffset.UnixEpoch.AddSeconds(seconds)) + " " : "";
+        expected = Clock(3) + expected;
         Assert.Equal(expected, ConsoleExportFormatter.FormatSelection(projection, selected, options));
-        var first = (time ? "00:00:02.000 " : "") + (level ? "[Warn] " : "") + "[other] second";
+        var first = Clock(2) + (level ? "[Warn] " : "") + "[other] second";
         Assert.Equal(first + "\n" + expected, ConsoleExportFormatter.FormatVisible(projection, options));
         store.Add(LogLevel.Info, "app", "newer");
         using var destination = new MemoryStream();

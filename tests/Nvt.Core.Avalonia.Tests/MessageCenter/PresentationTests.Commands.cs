@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
+using Nvt.Core.TestSupport;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using Nvt.Core.Avalonia.MessageCenter;
@@ -106,7 +107,7 @@ public sealed partial class PresentationTests
         {
             observedToken = refreshToken;
             entered.SetResult();
-            await Task.Delay(Timeout.InfiniteTimeSpan, refreshToken);
+            await new SignalWait("refresh cancellation").WaitAsync(refreshToken);
         }, token));
         Task refreshing = fixture.ViewModel.RefreshCommand.ExecuteAsync(null);
         await entered.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);

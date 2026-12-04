@@ -1,7 +1,6 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
 using System.Diagnostics;
-using System.Globalization;
 using System.IO.Pipes;
 using System.Text;
 using Nvt.Core.Launcher.Coordination;
@@ -28,8 +27,10 @@ public sealed class ManagedProcessLifetimeLeaseTests
         using var workspace = TestWorkspace.Create();
         string state = workspace.GetPath("state.json");
         using ManagedProcessLifetimeLease first = Acquire(state);
-        Assert.Equal(ManagedProcessLifetimeLeaseAcquisitionOutcome.Busy,
-            ManagedProcessLifetimeLease.Acquire(Protocol, state, ManagedProcessLifetimeKind.Application, out var second));
+        var outcome = ManagedProcessLifetimeLease.Acquire(
+            Protocol, state, ManagedProcessLifetimeKind.Application, out var second);
+        using var secondLease = second;
+        Assert.Equal(ManagedProcessLifetimeLeaseAcquisitionOutcome.Busy, outcome);
         Assert.Null(second);
         Assert.Equal(0u, WindowsPipeHandles.Flags(first.InheritedHandle) & 1u);
         var info = new ProcessStartInfo();
@@ -72,7 +73,7 @@ public sealed class ManagedProcessLifetimeLeaseTests
         int childId = 0;
         try
         {
-            childId = await ReadMarkerAsync(marker);
+            childId = await ProcessMarkerWaiter.WaitAsync(marker, TestContext.Current.CancellationToken);
             Assert.True(IsRunning(root.Id));
             Assert.True(IsRunning(childId));
             Assert.Equal(ManagedProcessLifetimeStatus.Active, ManagedProcessLifetimeLease.GetStatus(
@@ -98,7 +99,7 @@ public sealed class ManagedProcessLifetimeLeaseTests
         int childId = 0;
         try
         {
-            childId = await ReadMarkerAsync(marker);
+            childId = await ProcessMarkerWaiter.WaitAsync(marker, TestContext.Current.CancellationToken);
             using var deadline = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
             deadline.CancelAfter(TimeSpan.FromSeconds(5));
             await root.WaitForExitAsync(deadline.Token);
@@ -209,25 +210,6 @@ public sealed class ManagedProcessLifetimeLeaseTests
         return ProcessLaunchGate.StartContained(info,
             new[] { new ProcessInheritedHandle(TransportFixture.Names.LifetimeHandle, lifetime.InheritedHandleValue) },
             static () => true) ?? throw new InvalidOperationException("The contained tree probe did not start.");
-    }
-
-    private static async Task<int> ReadMarkerAsync(string marker)
-    {
-        long deadline = Environment.TickCount64 + 5_000;
-        while (Environment.TickCount64 < deadline)
-        {
-            try
-            {
-                if (File.Exists(marker) && int.TryParse(await File.ReadAllTextAsync(marker,
-                    TestContext.Current.CancellationToken), NumberStyles.None, CultureInfo.InvariantCulture, out int id))
-                {
-                    return id;
-                }
-            }
-            catch (IOException) { }
-            await Task.Delay(10, TestContext.Current.CancellationToken);
-        }
-        throw new InvalidOperationException("Process marker was not readable before its deadline.");
     }
 
     private static bool IsRunning(int id)

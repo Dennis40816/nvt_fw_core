@@ -10,6 +10,7 @@ using Avalonia.Media.Imaging;
 using Nvt.Core.Avalonia.RuntimeQuery;
 using Nvt.Core.RuntimeQuery;
 using Xunit;
+using TestFiles = Nvt.Core.TestSupport.TestFiles;
 
 namespace Nvt.Core.Avalonia.Tests.RuntimeQuery;
 
@@ -56,7 +57,7 @@ public sealed partial class RuntimeQueryGenericCommandsTests
         using var workspace = new ScreenshotWorkspace();
         var path = workspace.PathFor("capture.png");
         byte[] original = [1, 2, 3, 4];
-        File.WriteAllBytes(path, original);
+        TestFiles.WriteAllBytes(path, original, FileShare.Read);
         var options = Options() with
         {
             GetMainWindow = () => throw new InvalidOperationException("Existing files must precede window lookup."),
@@ -66,7 +67,7 @@ public sealed partial class RuntimeQueryGenericCommandsTests
         };
         AssertFailure(await Router(options).RouteAsync("screenshot", Arg("path", path), TestContext.Current.CancellationToken),
             "FILE_EXISTS", "The screenshot file already exists.");
-        Assert.Equal(original, File.ReadAllBytes(path));
+        Assert.Equal(original, TestFiles.ReadAllBytes(path));
         Assert.Equal(new[] { path }, Directory.GetFiles(workspace.DirectoryPath));
     }
 
@@ -286,7 +287,7 @@ public sealed partial class RuntimeQueryGenericCommandsTests
         public override void Render(DrawingContext context)
         {
             base.Render(context);
-            File.WriteAllText(path, "racing file");
+            TestFiles.WriteAllText(path, "racing file");
         }
     }
 

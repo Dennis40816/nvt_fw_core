@@ -211,7 +211,7 @@ public sealed class DelegateTimeProviderTests
 
     private sealed class StatefulTimeProvider : DelegateTimeProvider
     {
-        private readonly ClockState state;
+        private readonly ClockState _state;
 
         internal StatefulTimeProvider(DateTimeOffset start)
             : this(new ClockState { Start = start })
@@ -221,15 +221,15 @@ public sealed class DelegateTimeProviderTests
         private StatefulTimeProvider(ClockState state)
             : base(() => state.Start.AddSeconds(state.Calls++))
         {
-            this.state = state;
+            this._state = state;
         }
 
-        internal int Calls => state.Calls;
+        internal int Calls => _state.Calls;
 
         internal DateTimeOffset Start
         {
-            get => state.Start;
-            set => state.Start = value;
+            get => _state.Start;
+            set => _state.Start = value;
         }
 
         private sealed class ClockState

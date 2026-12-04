@@ -19,8 +19,8 @@ namespace Nvt.Core.Tests.Launcher.Transport;
 [Collection(ProcessSerialCollection.Name)]
 public sealed class LinkedBootstrapTests
 {
-    private static readonly ImmutableBootstrapWaitBudget AdmissionBudget = new(TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(5_500));
-    private static readonly ImmutableBootstrapWaitBudget CompletionBudget = new(TimeSpan.FromMilliseconds(44_500), TimeSpan.FromSeconds(45));
+    private static readonly ImmutableBootstrapWaitBudget _admissionBudget = new(TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(5_500));
+    private static readonly ImmutableBootstrapWaitBudget _completionBudget = new(TimeSpan.FromMilliseconds(44_500), TimeSpan.FromSeconds(45));
     private static readonly string[] RuntimeWaiting = ["False", "<null>", "0", "0", "<null>", "<null>", "<null>", "<null>", "<null>", "<null>", "<null>", "<null>"];
     private static readonly string[] RuntimeTrace = ["compose", "app.load"];
     private static readonly string[] ClosedHandles = ["closed", "closed"];
@@ -217,8 +217,8 @@ public sealed class LinkedBootstrapTests
         ImmutableBootstrapStartResult started = await handoff.StartAsync(root, identity,
             new ExecutableLease(executable, root), TestContext.Current.CancellationToken);
         using IImmutableBootstrapLaunch launch = Assert.IsAssignableFrom<IImmutableBootstrapLaunch>(started.Launch);
-        ImmutableBootstrapAdmissionResult admitted = await launch.WaitForAdmissionAsync(AdmissionBudget, TestContext.Current.CancellationToken);
-        ImmutableBootstrapCompletionResult completed = await launch.WaitForCompletionAsync(CompletionBudget, TestContext.Current.CancellationToken);
+        ImmutableBootstrapAdmissionResult admitted = await launch.WaitForAdmissionAsync(_admissionBudget, TestContext.Current.CancellationToken);
+        ImmutableBootstrapCompletionResult completed = await launch.WaitForCompletionAsync(_completionBudget, TestContext.Current.CancellationToken);
         Assert.True(started.IsStarted);
         Assert.Equal(ImmutableBootstrapAdmissionOutcome.Admitted, admitted.Outcome);
         Assert.Equal(ImmutableBootstrapCompletionOutcome.Ready, completed.Outcome);
@@ -250,7 +250,7 @@ public sealed class LinkedBootstrapTests
         int pid = child.Id;
         await child.WaitForExitAsync(TestContext.Current.CancellationToken).WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
         Assert.Equal(pid.ToString(CultureInfo.InvariantCulture), await File.ReadAllTextAsync(marker, TestContext.Current.CancellationToken));
-        ImmutableBootstrapAdmissionResult result = await launch.WaitForAdmissionAsync(AdmissionBudget, TestContext.Current.CancellationToken);
+        ImmutableBootstrapAdmissionResult result = await launch.WaitForAdmissionAsync(_admissionBudget, TestContext.Current.CancellationToken);
         Assert.Equal(ImmutableBootstrapAdmissionOutcome.HealthUnavailable, result.Outcome);
         Assert.Equal(22, result.ExitCode);
         Assert.Equal(ImmutableBootstrapExitIssue.InvalidInheritedContext, result.ExitIssue);
@@ -268,7 +268,7 @@ public sealed class LinkedBootstrapTests
         using ImmutableBootstrapProcessLaunch launch = StartFailure(workspace, "bootstrap-eof-before-exit-18", marker, out Process child);
         int pid = child.Id;
         Assert.Equal(pid.ToString(CultureInfo.InvariantCulture), await LinkedLauncherProbe.MarkerAsync(marker));
-        Task<ImmutableBootstrapAdmissionResult> pending = launch.WaitForAdmissionAsync(AdmissionBudget, TestContext.Current.CancellationToken).AsTask();
+        Task<ImmutableBootstrapAdmissionResult> pending = launch.WaitForAdmissionAsync(_admissionBudget, TestContext.Current.CancellationToken).AsTask();
         await Task.Delay(100, TestContext.Current.CancellationToken);
         Assert.False(pending.IsCompleted);
         await File.WriteAllTextAsync(marker + ".release", "exit", TestContext.Current.CancellationToken);

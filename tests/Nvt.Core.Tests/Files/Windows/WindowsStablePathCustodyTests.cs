@@ -9,7 +9,7 @@ namespace Nvt.Core.Tests.Files.Windows;
 /// <summary>Exercises the single Windows no-follow tree-custody owner.</summary>
 public sealed class WindowsStablePathCustodyTests
 {
-    private static readonly WindowsStableTreeLimits InstalledLimits =
+    private static readonly WindowsStableTreeLimits _installedLimits =
         WindowsStableTreeLimits.ForInstalledVersion(4097, 4096, 536_870_912, 4096);
     /// <summary>Held-tree identity revalidation supports valid local members beyond MAX_PATH.</summary>
     [Fact]
@@ -112,7 +112,7 @@ public sealed class WindowsStablePathCustodyTests
         WindowsStableCustodyResult acquired =
             WindowsStablePathCustody.TryAcquireImmutableTree(
                 root,
-                limits: InstalledLimits,
+                limits: _installedLimits,
                 cancellationToken: TestContext.Current.CancellationToken);
         using WindowsStablePathCustody custody = Assert.IsType<WindowsStablePathCustody>(
             acquired.Custody);
@@ -183,7 +183,7 @@ public sealed class WindowsStablePathCustodyTests
             cancellationToken: TestContext.Current.CancellationToken);
         WindowsStableCustodyResult missingTree = WindowsStablePathCustody.TryAcquireImmutableTree(
             Path.Combine(parent, "missing-tree"),
-            limits: InstalledLimits,
+            limits: _installedLimits,
             cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Null(missingChild.Custody);
@@ -277,7 +277,7 @@ public sealed class WindowsStablePathCustodyTests
         WindowsStableCustodyResult acquired =
             WindowsStablePathCustody.TryAcquireImmutableTree(
                 root,
-                limits: InstalledLimits,
+                limits: _installedLimits,
                 cancellationToken: TestContext.Current.CancellationToken);
 
         acquired.Custody?.Dispose();
@@ -298,7 +298,7 @@ public sealed class WindowsStablePathCustodyTests
         WindowsStableCustodyResult acquired =
             WindowsStablePathCustody.TryAcquireImmutableTree(
                 path,
-                limits: InstalledLimits,
+                limits: _installedLimits,
                 cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Null(acquired.Custody);
@@ -323,7 +323,7 @@ public sealed class WindowsStablePathCustodyTests
         WindowsStableCustodyResult acquired =
             WindowsStablePathCustody.TryAcquireImmutableTree(
                 root,
-                limits: InstalledLimits,
+                limits: _installedLimits,
                 cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Null(acquired.Custody);
@@ -348,7 +348,7 @@ public sealed class WindowsStablePathCustodyTests
         WindowsStableCustodyResult acquired =
             WindowsStablePathCustody.TryAcquireImmutableTree(
                 root,
-                limits: InstalledLimits,
+                limits: _installedLimits,
                 cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Null(acquired.Custody);
@@ -370,7 +370,7 @@ public sealed class WindowsStablePathCustodyTests
         _ = Assert.ThrowsAny<OperationCanceledException>(() =>
             WindowsStablePathCustody.TryAcquireImmutableTree(
                 root,
-                limits: InstalledLimits,
+                limits: _installedLimits,
                 testHook: stage =>
                 {
                     if (stage == WindowsStableCustodyStage.AfterTreeCaptured)
@@ -405,7 +405,7 @@ public sealed class WindowsStablePathCustodyTests
         WindowsStableCustodyResult acquired =
             WindowsStablePathCustody.TryAcquireImmutableTree(
                 root,
-                limits: InstalledLimits,
+                limits: _installedLimits,
                 cancellationToken: TestContext.Current.CancellationToken);
 
         using WindowsStablePathCustody custody = Assert.IsType<WindowsStablePathCustody>(
@@ -432,7 +432,7 @@ public sealed class WindowsStablePathCustodyTests
         WindowsStableCustodyResult acquired =
             WindowsStablePathCustody.TryAcquireImmutableTree(
                 root,
-                limits: InstalledLimits,
+                limits: _installedLimits,
                 cancellationToken: TestContext.Current.CancellationToken);
 
         using WindowsStablePathCustody custody = Assert.IsType<WindowsStablePathCustody>(

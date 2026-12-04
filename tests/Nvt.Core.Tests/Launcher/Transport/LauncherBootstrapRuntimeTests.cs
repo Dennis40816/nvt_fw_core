@@ -2,6 +2,7 @@
 
 using System.IO.Pipes;
 using System.Text;
+using Nvt.Core.Hosting;
 using Nvt.Core.Launcher.Activation;
 using Nvt.Core.Launcher.Contracts;
 using Nvt.Core.Launcher.Coordination;
@@ -27,7 +28,7 @@ public sealed class LauncherBootstrapRuntimeTests
         TransportFixture.Names.BootstrapIdentity, TransportFixture.Names.LauncherReadyHandle,
         TransportFixture.Names.ExpectedLauncherReady,
     ];
-    private static readonly TraceExpectations ExpectedTrace = new(
+    private static readonly TraceExpectations _expectedTrace = new(
         ["compose", "app.load"], ["lifetime"],
         ["lifetime", "compose", "app.load", "lease.dispose", "job.dispose"],
         ["writer.acquire", "app.load", "launcher.load", "writer.dispose"]);
@@ -41,18 +42,18 @@ public sealed class LauncherBootstrapRuntimeTests
     {
         using var workspace = TestWorkspace.Create();
         using var environment = EmptyContext();
-        Environment.SetEnvironmentVariable(TransportFixture.Names.BootstrapIdentity, SerializedIdentity());
+        environment.Set(TransportFixture.Names.BootstrapIdentity, SerializedIdentity());
         var trace = new TraceLog();
         var runtime = Runtime((root, state) =>
         {
-            Assert.Null(Environment.GetEnvironmentVariable(TransportFixture.Names.BootstrapIdentity));
+            Assert.Null(HostEnvironment.GetVariable(TransportFixture.Names.BootstrapIdentity));
             Assert.Equal(Path.GetFullPath(workspace.RootPath), root);
             Assert.Equal(workspace.GetPath("state.json"), state);
             trace.Add("compose");
             return Services(new StateStore(new(null, VersionManagerStateLoadIssue.Invalid), trace));
         });
         Assert.Equal(10, await runtime.RunEntryAsync(workspace.RootPath, workspace.GetPath("state.json"), TestContext.Current.CancellationToken));
-        Assert.Equal(ExpectedTrace.Legacy, trace.Events);
+        Assert.Equal(_expectedTrace.Legacy, trace.Events);
     }
 
     /// <summary>Every partial startup component is consumed and rejected before managed-root validation or adapter composition.</summary>
@@ -66,11 +67,11 @@ public sealed class LauncherBootstrapRuntimeTests
         using var environment = EmptyContext();
         string key = field == 0 ? TransportFixture.Names.LifetimeContext : field == 1
             ? TransportFixture.Names.BootstrapStartContext : TransportFixture.Names.BootstrapAdmissionHandle;
-        Environment.SetEnvironmentVariable(key, "v1");
-        Environment.SetEnvironmentVariable(TransportFixture.Names.BootstrapIdentity, SerializedIdentity());
+        environment.Set(key, "v1");
+        environment.Set(TransportFixture.Names.BootstrapIdentity, SerializedIdentity());
         var runtime = Runtime(static (_, _) => throw new InvalidOperationException("Managed state must not be accessed."));
         Assert.Equal(22, await runtime.RunEntryAsync(string.Empty, workspace.GetPath("state.json"), TestContext.Current.CancellationToken));
-        Assert.All(ContextKeys, static name => Assert.Null(Environment.GetEnvironmentVariable(name)));
+        Assert.All(ContextKeys, static name => Assert.Null(HostEnvironment.GetVariable(name)));
     }
 
     /// <summary>Identity clearing follows lifetime capture, and managed state remains inaccessible until exact START authorization.</summary>
@@ -87,40 +88,40 @@ public sealed class LauncherBootstrapRuntimeTests
         using var admission = new AnonymousPipeServerStream(PipeDirection.In, HandleInheritability.None);
         string startHandle = DuplicateStart(start);
         string admissionHandle = WindowsPipeHandles.DuplicateClient(admission);
-        Environment.SetEnvironmentVariable(TransportFixture.Names.LifetimeContext, "v1");
-        Environment.SetEnvironmentVariable(TransportFixture.Names.BootstrapStartContext, "v1");
-        Environment.SetEnvironmentVariable(TransportFixture.Names.BootstrapStartHandle, startHandle);
-        Environment.SetEnvironmentVariable(TransportFixture.Names.BootstrapAdmissionHandle, admissionHandle);
+        environment.Set(TransportFixture.Names.LifetimeContext, "v1");
+        environment.Set(TransportFixture.Names.BootstrapStartContext, "v1");
+        environment.Set(TransportFixture.Names.BootstrapStartHandle, startHandle);
+        environment.Set(TransportFixture.Names.BootstrapAdmissionHandle, admissionHandle);
         string? serialized = identity == "valid" ? SerializedIdentity() : identity;
-        Environment.SetEnvironmentVariable(TransportFixture.Names.BootstrapIdentity, serialized);
+        environment.Set(TransportFixture.Names.BootstrapIdentity, serialized);
         var trace = new TraceLog();
         var hooks = new LauncherBootstrapRuntimeHooks((state, kind, advertised) =>
         {
             Assert.Equal(workspace.GetPath("state.json"), state);
             Assert.Equal(ManagedProcessLifetimeKind.Bootstrap, kind);
             Assert.True(advertised);
-            Assert.Equal(serialized, Environment.GetEnvironmentVariable(TransportFixture.Names.BootstrapIdentity));
-            Assert.Equal(startHandle, Environment.GetEnvironmentVariable(TransportFixture.Names.BootstrapStartHandle));
+            Assert.Equal(serialized, HostEnvironment.GetVariable(TransportFixture.Names.BootstrapIdentity));
+            Assert.Equal(startHandle, HostEnvironment.GetVariable(TransportFixture.Names.BootstrapStartHandle));
             trace.Add("lifetime");
-            Environment.SetEnvironmentVariable(TransportFixture.Names.LifetimeContext, null);
+            environment.Set(TransportFixture.Names.LifetimeContext, null);
             return InheritedManagedProcessLifetimeCapture.Create(new ActionDisposable(() => trace.Add("lease.dispose")),
                 new ActionDisposable(() => trace.Add("job.dispose")));
         });
         var runtime = Runtime((_, _) =>
         {
-            Assert.Null(Environment.GetEnvironmentVariable(TransportFixture.Names.BootstrapIdentity));
+            Assert.Null(HostEnvironment.GetVariable(TransportFixture.Names.BootstrapIdentity));
             trace.Add("compose");
             return Services(new StateStore(new(null, VersionManagerStateLoadIssue.Invalid), trace));
         }, hooks);
         Task<int> entry = runtime.RunEntryAsync(workspace.RootPath, workspace.GetPath("state.json"), TestContext.Current.CancellationToken).AsTask();
         Assert.False(entry.IsCompleted);
-        Assert.Equal(ExpectedTrace.BeforeAuthorization, trace.Events);
-        Assert.Null(Environment.GetEnvironmentVariable(TransportFixture.Names.BootstrapIdentity));
+        Assert.Equal(_expectedTrace.BeforeAuthorization, trace.Events);
+        Assert.Null(HostEnvironment.GetVariable(TransportFixture.Names.BootstrapIdentity));
         Assert.Equal(0u, WindowsPipeHandles.Flags(startHandle) & 1u);
         Assert.Equal(0u, WindowsPipeHandles.Flags(admissionHandle) & 1u);
         Assert.True(start.TryAuthorize());
         Assert.Equal(10, await entry.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
-        Assert.Equal(ExpectedTrace.Inherited, trace.Events);
+        Assert.Equal(_expectedTrace.Inherited, trace.Events);
         Assert.False(WindowsPipeHandles.IsOpen(startHandle));
         Assert.False(WindowsPipeHandles.IsOpen(admissionHandle));
         // The local seam isolates capture order; the linked child also runs native capture
@@ -137,9 +138,9 @@ public sealed class LauncherBootstrapRuntimeTests
         using var environment = EmptyContext();
         using var start = new AnonymousPipeServerStream(PipeDirection.Out, HandleInheritability.None);
         using var admission = new AnonymousPipeServerStream(PipeDirection.In, HandleInheritability.None);
-        Environment.SetEnvironmentVariable(TransportFixture.Names.BootstrapStartContext, "v1");
-        Environment.SetEnvironmentVariable(TransportFixture.Names.BootstrapStartHandle, WindowsPipeHandles.DuplicateClient(start));
-        Environment.SetEnvironmentVariable(TransportFixture.Names.BootstrapAdmissionHandle, WindowsPipeHandles.DuplicateClient(admission));
+        environment.Set(TransportFixture.Names.BootstrapStartContext, "v1");
+        environment.Set(TransportFixture.Names.BootstrapStartHandle, WindowsPipeHandles.DuplicateClient(start));
+        environment.Set(TransportFixture.Names.BootstrapAdmissionHandle, WindowsPipeHandles.DuplicateClient(admission));
         var hooks = new LauncherBootstrapRuntimeHooks(static (_, _, _) =>
             InheritedManagedProcessLifetimeCapture.Create(new ActionDisposable(static () => { }), new ActionDisposable(static () => { })));
         var runtime = Runtime(static (_, _) => throw new InvalidOperationException("Managed state must not be accessed."), hooks);
@@ -212,14 +213,14 @@ public sealed class LauncherBootstrapRuntimeTests
         using var environment = EmptyContext();
         using var pipe = new AnonymousPipeServerStream(PipeDirection.In, HandleInheritability.None);
         string handle = WindowsPipeHandles.DuplicateClient(pipe);
-        Environment.SetEnvironmentVariable(TransportFixture.Names.LauncherReadyHandle, handle);
-        Environment.SetEnvironmentVariable(TransportFixture.Names.ExpectedLauncherReady, expected);
+        environment.Set(TransportFixture.Names.LauncherReadyHandle, handle);
+        environment.Set(TransportFixture.Names.ExpectedLauncherReady, expected);
         var runtime = Runtime(static (_, _) => throw new InvalidOperationException("State must not be accessed."));
         using LauncherReadyInheritance context = runtime.CaptureNestedReadyContext();
         Assert.Equal(LauncherReadyInheritanceOutcome.InvalidInheritedContext, context.Outcome);
         Assert.False(WindowsPipeHandles.IsOpen(handle));
-        Assert.Null(Environment.GetEnvironmentVariable(TransportFixture.Names.LauncherReadyHandle));
-        Assert.Null(Environment.GetEnvironmentVariable(TransportFixture.Names.ExpectedLauncherReady));
+        Assert.Null(HostEnvironment.GetVariable(TransportFixture.Names.LauncherReadyHandle));
+        Assert.Null(HostEnvironment.GetVariable(TransportFixture.Names.ExpectedLauncherReady));
     }
 
     /// <summary>Candidate, previous LKG, and active identities can each report the exact reloaded admission only once.</summary>
@@ -247,19 +248,19 @@ public sealed class LauncherBootstrapRuntimeTests
         });
         using var pipe = new AnonymousPipeServerStream(PipeDirection.In, HandleInheritability.None);
         string handle = WindowsPipeHandles.DuplicateClient(pipe);
-        Environment.SetEnvironmentVariable(TransportFixture.Names.LauncherReadyHandle, handle);
-        Environment.SetEnvironmentVariable(TransportFixture.Names.ExpectedLauncherReady, LauncherReadyProtocol.CreateExpectedPrefix(expected));
+        environment.Set(TransportFixture.Names.LauncherReadyHandle, handle);
+        environment.Set(TransportFixture.Names.ExpectedLauncherReady, LauncherReadyProtocol.CreateExpectedPrefix(expected));
         using LauncherReadyInheritance context = runtime.CaptureNestedReadyContext();
         pipe.DisposeLocalCopyOfClientHandle();
         Assert.Equal(LauncherReadyInheritanceOutcome.Inherited, context.Outcome);
         Assert.Equal(0u, WindowsPipeHandles.Flags(handle) & 1u);
-        Assert.Null(Environment.GetEnvironmentVariable(TransportFixture.Names.LauncherReadyHandle));
-        Assert.Null(Environment.GetEnvironmentVariable(TransportFixture.Names.ExpectedLauncherReady));
+        Assert.Null(HostEnvironment.GetVariable(TransportFixture.Names.LauncherReadyHandle));
+        Assert.Null(HostEnvironment.GetVariable(TransportFixture.Names.ExpectedLauncherReady));
         Assert.True(await runtime.ReportNestedReadyAsync(context, workspace.RootPath, workspace.GetPath("state.json"), TestContext.Current.CancellationToken));
         using var reader = new StreamReader(pipe, Encoding.UTF8, leaveOpen: true);
         string bytes = await reader.ReadToEndAsync(TestContext.Current.CancellationToken).WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
         Assert.Equal(LauncherReadyProtocol.Create(expected, Admission) + "\n", bytes);
-        Assert.Equal(ExpectedTrace.Ready, trace.Events);
+        Assert.Equal(_expectedTrace.Ready, trace.Events);
         Assert.False(await runtime.ReportNestedReadyAsync(context, workspace.RootPath, workspace.GetPath("state.json"), TestContext.Current.CancellationToken));
     }
 
@@ -295,8 +296,8 @@ public sealed class LauncherBootstrapRuntimeTests
             ? new(null, LauncherBootstrapStateLoadIssue.Invalid) : new(journal, LauncherBootstrapStateLoadIssue.None), trace)));
         using var pipe = new AnonymousPipeServerStream(PipeDirection.In, HandleInheritability.None);
         string handle = WindowsPipeHandles.DuplicateClient(pipe);
-        Environment.SetEnvironmentVariable(TransportFixture.Names.LauncherReadyHandle, handle);
-        Environment.SetEnvironmentVariable(TransportFixture.Names.ExpectedLauncherReady, LauncherReadyProtocol.CreateExpectedPrefix(TransportFixture.Launcher()));
+        environment.Set(TransportFixture.Names.LauncherReadyHandle, handle);
+        environment.Set(TransportFixture.Names.ExpectedLauncherReady, LauncherReadyProtocol.CreateExpectedPrefix(TransportFixture.Launcher()));
         using LauncherReadyInheritance context = runtime.CaptureNestedReadyContext();
         pipe.DisposeLocalCopyOfClientHandle();
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
@@ -353,11 +354,11 @@ public sealed class LauncherBootstrapRuntimeTests
 
     private sealed class TraceLog
     {
-        private readonly object _sync = new();
-        // Guard: _sync protects trace writes and immutable snapshots.
+        private readonly Lock _gate = new();
+        // Guard: _gate protects trace writes and immutable snapshots.
         private readonly List<string> _events = [];
-        internal void Add(string value) { lock (_sync) { _events.Add(value); } }
-        internal string[] Events { get { lock (_sync) { return [.. _events]; } } }
+        internal void Add(string value) { lock (_gate) { _events.Add(value); } }
+        internal string[] Events { get { lock (_gate) { return [.. _events]; } } }
     }
     private sealed class ActionDisposable(Action action) : IDisposable
     {

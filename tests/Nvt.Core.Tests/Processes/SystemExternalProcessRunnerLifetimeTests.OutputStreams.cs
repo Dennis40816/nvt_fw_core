@@ -5,6 +5,7 @@ using System.Globalization;
 using Nvt.Core.Processes;
 using Nvt.Core.TestSupport;
 using Xunit;
+using static Nvt.Core.Tests.Processes.CaptureSignalDrain;
 
 namespace Nvt.Core.Tests.Processes;
 
@@ -151,9 +152,9 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
         TimeSpan cancelReturned = TimeSpan.MaxValue;
         phases.When(ExternalProcessRunnerPhase.ExitSignaled, () =>
         {
-            var clock = Stopwatch.StartNew();
+            long clock = TimeProvider.System.GetTimestamp();
             cancellation.Cancel();
-            cancelReturned = clock.Elapsed;
+            cancelReturned = TimeProvider.System.GetElapsedTime(clock);
         });
         SystemExternalProcessRunner runner = CreateRunner(ExternalProcessCleanupTiming.Default, KillTree, phases);
 
@@ -192,7 +193,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestToken);
         int pingPid = 0;
         // The orphan and outer outlive the run by design, so they must not keep the disposable workspace open.
-        Task<ExternalProcessResult> run = runner.RunAsync(ProbeTree(Path.GetTempPath(), "orphan-chain-root", pingPidFile, timeout), cancellation.Token).AsTask();
+        Task<ExternalProcessResult> run = runner.RunAsync(ProbeTree(ProcessProbe.DetachedWorkingDirectory(workspace), "orphan-chain-root", pingPidFile, timeout), cancellation.Token).AsTask();
         try
         {
             pingPid = await ReadPidAsync(pingPidFile, run);
@@ -258,7 +259,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestToken);
         int pingPid = 0;
         Task<ExternalProcessResult> run = runner.RunAsync(
-            ProbeTree(Path.GetTempPath(), "orphan-chain-exit", pingPidFile, TimeSpan.FromSeconds(60), "before-reader-stop"), cancellation.Token).AsTask();
+            ProbeTree(ProcessProbe.DetachedWorkingDirectory(workspace), "orphan-chain-exit", pingPidFile, TimeSpan.FromSeconds(60), "before-reader-stop"), cancellation.Token).AsTask();
         try
         {
             pingPid = await ReadPidAsync(pingPidFile, run);
@@ -326,36 +327,6 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
         _ = await phases.Reached(ExternalProcessRunnerPhase.ResourcesReleased).WaitAsync(Watchdog, TestToken);
     }
 
-    private static async Task<BoundedProcessOutput> DrainWithCaptureSignalAsync(
-        TextReader reader, string expected, TaskCompletionSource captured, CancellationToken stop)
-    {
-        using var observed = new CaptureSignalReader(reader, expected, captured);
-        return await ExternalProcessRunnerSeams.Production.Drain(observed, stop).ConfigureAwait(false);
-    }
-
-    /// <summary>Signals on the read after the expected text, once the production drain has retained that text.</summary>
-    private sealed class CaptureSignalReader(TextReader reader, string expected, TaskCompletionSource captured) : TextReader
-    {
-        // Only the dedicated production reader thread accesses these fields.
-        private string _tail = string.Empty;
-        private bool _matched;
-
-        /// <inheritdoc/>
-        public override int Read(char[] buffer, int index, int count)
-        {
-            if (_matched)
-            {
-                _ = captured.TrySetResult();
-            }
-
-            int read = reader.Read(buffer, index, count);
-            string text = string.Concat(_tail, new string(buffer, index, read));
-            _matched |= text.Contains(expected, StringComparison.Ordinal);
-            _tail = text.Length <= expected.Length ? text : text[^expected.Length..];
-            return read;
-        }
-    }
-
     private static bool HasExited(int processId)
     {
         try
@@ -372,13 +343,13 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
     private static async Task<int> ReadPidAsync(string path, Task run)
     {
         await WaitForFileAsync(path, run);
-        var clock = Stopwatch.StartNew();
+        long clock = TimeProvider.System.GetTimestamp();
         string? text = null;
-        while (clock.Elapsed < Watchdog)
+        while (TimeProvider.System.GetElapsedTime(clock) < Watchdog)
         {
             try
             {
-                text = await File.ReadAllTextAsync(path, TestToken);
+                text = await TestFiles.ReadAllTextAsync(path, TestToken);
                 if (int.TryParse(text.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out int processId) && processId > 0)
                 {
                     return processId;
@@ -414,7 +385,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
         try
         {
             ExternalProcessResult result = await new SystemExternalProcessRunner()
-                .RunAsync(ProbeTree(Path.GetTempPath(), "detached-descendant-root", marker, TimeSpan.FromSeconds(60)), TestToken)
+                .RunAsync(ProbeTree(ProcessProbe.DetachedWorkingDirectory(workspace), "detached-descendant-root", marker, TimeSpan.FromSeconds(60)), TestToken)
                 .AsTask()
                 .WaitAsync(Watchdog, TestToken);
             descendant = await ReadPidAsync(marker, Task.CompletedTask);
@@ -441,8 +412,8 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
 
     private static async Task WaitForFileAsync(string path, Task run)
     {
-        var clock = Stopwatch.StartNew();
-        while (!File.Exists(path) && !run.IsCompleted && clock.Elapsed < Watchdog)
+        long clock = TimeProvider.System.GetTimestamp();
+        while (!File.Exists(path) && !run.IsCompleted && TimeProvider.System.GetElapsedTime(clock) < Watchdog)
         {
             // Polls an external process's readiness file; ordering of the runner itself uses the phase seam.
             await Task.Delay(100, TestToken);

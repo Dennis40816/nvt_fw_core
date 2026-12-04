@@ -4,7 +4,7 @@ namespace Nvt.Core.LinkedProbe;
 
 internal sealed class ProbeInputs
 {
-    private static readonly HashSet<string> Names = new(StringComparer.Ordinal)
+    private static readonly HashSet<string> _names = new(StringComparer.Ordinal)
     {
         "mode", "protocol-prefix", "marker", "state-path", "boundary", "pause",
     };
@@ -16,7 +16,7 @@ internal sealed class ProbeInputs
         for (int index = 0; index < args.Length; index++)
         {
             string argument = args[index];
-            if (argument.StartsWith("--", StringComparison.Ordinal) && Names.Contains(argument[2..]))
+            if (argument.StartsWith("--", StringComparison.Ordinal) && _names.Contains(argument[2..]))
             {
                 if (++index == args.Length)
                 {

@@ -12,10 +12,10 @@ namespace Nvt.Core.Tests.LogConsole;
 /// <summary>Projection order, callback isolation, bounded content, and documentation hygiene.</summary>
 public sealed class ConsoleBehaviorTests
 {
-    private static readonly string[] SurvivingPausedOrder = ["B", "C"];
-    private static readonly string[] PostPauseOrder = ["A", "B", "C"];
-    private static readonly string[] ResumedPostPauseOrder = ["A", "C", "B"];
-    private static readonly string[] SurvivingPostPauseOrder = ["B", "C", "D"];
+    private static readonly string[] _survivingPausedOrder = ["B", "C"];
+    private static readonly string[] _postPauseOrder = ["A", "B", "C"];
+    private static readonly string[] _resumedPostPauseOrder = ["A", "C", "B"];
+    private static readonly string[] _survivingPostPauseOrder = ["B", "C", "D"];
 
     /// <summary>A duplicate of a group created after pausing cannot move that group's reading position.</summary>
     [Fact]
@@ -29,16 +29,16 @@ public sealed class ConsoleBehaviorTests
         store.Add(LogLevel.Info, "app", "C");
         using var initial = LogStoreTests.Capture(store);
         using var initialReading = ConsoleProjector.Project(initial, new ConsoleFilter { Deduplicate = true }, paused);
-        Assert.Equal(PostPauseOrder, initialReading.Rows.Select(ConsoleProjectionTests.Text));
+        Assert.Equal(_postPauseOrder, initialReading.Rows.Select(ConsoleProjectionTests.Text));
         store.Add(LogLevel.Info, "app", "B");
         using var latest = LogStoreTests.Capture(store);
         using var reading = ConsoleProjector.Project(latest, new ConsoleFilter { Deduplicate = true }, paused);
-        Assert.Equal(PostPauseOrder, reading.Rows.Select(ConsoleProjectionTests.Text));
+        Assert.Equal(_postPauseOrder, reading.Rows.Select(ConsoleProjectionTests.Text));
         Assert.Equal(initialReading.Rows.Select(row => row.Id), reading.Rows.Select(row => row.Id));
         Assert.Equal(2, reading.Rows[1].Count);
         Assert.Equal(3, reading.NewSincePauseCount);
         using var resumed = ConsoleProjector.Project(latest, new ConsoleFilter { Deduplicate = true }, paused.Resume());
-        Assert.Equal(ResumedPostPauseOrder, resumed.Rows.Select(ConsoleProjectionTests.Text));
+        Assert.Equal(_resumedPostPauseOrder, resumed.Rows.Select(ConsoleProjectionTests.Text));
     }
 
     /// <summary>Evicting the first member of a post-pause group keeps its original insertion key.</summary>
@@ -58,7 +58,7 @@ public sealed class ConsoleBehaviorTests
         using var latest = LogStoreTests.Capture(store);
         Assert.DoesNotContain(latest.Entries, entry => entry.EntryId == firstB);
         using var reading = ConsoleProjector.Project(latest, new ConsoleFilter { Deduplicate = true }, paused);
-        Assert.Equal(SurvivingPostPauseOrder, reading.Rows.Select(ConsoleProjectionTests.Text));
+        Assert.Equal(_survivingPostPauseOrder, reading.Rows.Select(ConsoleProjectionTests.Text));
         Assert.Equal(new ConsoleRowId(firstB, true), reading.Rows[0].Id);
         Assert.Equal(survivingB, reading.Rows[0].LastSequence);
         Assert.Equal(2, reading.Rows[0].Count);
@@ -96,7 +96,7 @@ public sealed class ConsoleBehaviorTests
     public void AppCallbacksRunOutsideStoreContentAndCacheLocks()
     {
         var gates = new List<object>();
-        void Observe() => Assert.All(gates, gate => Assert.False(Monitor.IsEntered(gate)));
+        void Observe() => Assert.All(gates, gate => Assert.False(gate is Lock threadLock ? threadLock.IsHeldByCurrentThread : Monitor.IsEntered(gate)));
         using var store = LogStoreTests.CreateStore(clock: new DelegateTimeProvider(() =>
         {
             Observe();
@@ -429,7 +429,7 @@ public sealed class ConsoleBehaviorTests
         store.Add(LogLevel.Info, "app", "B");
         using var latest = LogStoreTests.Capture(store);
         using var projection = ConsoleProjector.Project(latest, new ConsoleFilter { Deduplicate = true }, paused);
-        Assert.Equal(SurvivingPausedOrder, projection.Rows.Select(ConsoleProjectionTests.Text));
+        Assert.Equal(_survivingPausedOrder, projection.Rows.Select(ConsoleProjectionTests.Text));
         Assert.Equal(before.Rows[1].Id, projection.ResolvedAnchorId);
         Assert.Equal(2, projection.Rows[0].Count);
     }
@@ -465,9 +465,15 @@ public sealed class ConsoleBehaviorTests
 
     internal static string ReadModuleDocument(string name, DirectoryInfo? root)
     {
-        while (root is not null && !File.Exists(Path.Combine(root.FullName, "docs", "core", "modules", name))) root = root.Parent;
+        root = FindSourceRoot(Path.Combine("docs", "core", "modules", name), root);
         Assert.SkipWhen(root is null, "Module docs folder was not found; documentation hygiene requires a source checkout.");
         return File.ReadAllText(Path.Combine(root!.FullName, "docs", "core", "modules", name));
+    }
+
+    internal static DirectoryInfo? FindSourceRoot(string relativePath, DirectoryInfo? root)
+    {
+        while (root is not null && !File.Exists(Path.Combine(root.FullName, relativePath))) root = root.Parent;
+        return root;
     }
 
     /// <summary>Hex identifiers require commit-like length and abbreviated identifiers need a digit.</summary>
@@ -554,7 +560,9 @@ public sealed class ConsoleBehaviorTests
         using var snapshot = LogStoreTests.Capture(store);
         using var projection = ConsoleProjector.Project(snapshot, new ConsoleFilter { TimeMode = mode }, new ConsoleViewState());
         Assert.Equal(expected, Assert.Single(projection.Rows).TimeText);
-        Assert.Equal("04:05:06.789 [Info] [app] message", ConsoleExportFormatter.FormatVisible(projection));
+        var occurred = new DateTimeOffset(2026, 1, 2, 4, 5, 6, 789, TimeSpan.Zero);
+        Assert.Equal(TimePresentationTests.LocalClock(occurred) + " [Info] [app] message",
+            ConsoleExportFormatter.FormatVisible(projection));
     }
 
     private static object Gate(object owner, string name)

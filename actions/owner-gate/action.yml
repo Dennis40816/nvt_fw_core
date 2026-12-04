@@ -1,0 +1,56 @@
+name: Owner gate
+description: Report the governance / owner-gate commit status that holds auto-merge back until the owner approves.
+
+inputs:
+  mode:
+    description: evaluate reports the status. refresh reruns approval runs that failed before the approval.
+    required: false
+    default: evaluate
+  app-login:
+    description: Login of the App that registers pull requests, for example name[bot].
+    required: true
+  owner-login:
+    description: Login of the owner whose approval counts.
+    required: false
+    default: ${{ github.repository_owner }}
+  refresh-workflows:
+    description: Comma-separated workflow file names that refresh mode may rerun.
+    required: false
+    default: ''
+  token:
+    description: Token of the job. See README.md for the permissions of each mode.
+    required: false
+    default: ${{ github.token }}
+
+outputs:
+  refresh:
+    description: 'true when the pull request is registered and the gate passes.'
+    value: ${{ steps.gate.outputs.refresh }}
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      with:
+        python-version: '3.13'
+    - name: Run the owner gate
+      id: gate
+      shell: bash
+      env:
+        GITHUB_TOKEN: ${{ inputs.token }}
+        OWNER_GATE_MODE: ${{ inputs.mode }}
+        OWNER_GATE_APP_LOGIN: ${{ inputs.app-login }}
+        OWNER_GATE_OWNER_LOGIN: ${{ inputs.owner-login }}
+        OWNER_GATE_REFRESH_WORKFLOWS: ${{ inputs.refresh-workflows }}
+        OWNER_GATE_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      run: |
+        python -I -B "$GITHUB_ACTION_PATH/owner_gate.py" "$OWNER_GATE_MODE" \
+          --repository "$GITHUB_REPOSITORY" \
+          --event "$GITHUB_EVENT_PATH" \
+          --event-name "$GITHUB_EVENT_NAME" \
+          --app-login "$OWNER_GATE_APP_LOGIN" \
+          --owner-login "$OWNER_GATE_OWNER_LOGIN" \
+          --refresh-workflows "$OWNER_GATE_REFRESH_WORKFLOWS" \
+          --run-url "$OWNER_GATE_RUN_URL" \
+          --output "$GITHUB_OUTPUT"

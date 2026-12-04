@@ -2,6 +2,7 @@
 
 using Nvt.Core.Launcher.Contracts;
 using Nvt.Core.Launcher.Repository;
+using Nvt.Core.TestSupport;
 using Nvt.Core.Tests.Launcher.Contracts;
 using Nvt.Core.Tests.Launcher.Verification;
 using Xunit;
@@ -56,12 +57,13 @@ public sealed class InstalledApplicationTests
     }
 
     /// <summary>A second synthetic application supplies every identity and presentation path explicitly.</summary>
-    [Fact]
-    public async Task SecondApplicationExposesItsInstalledVersionIdentityAndShortcutMetadata()
+    [Theory]
+    [InlineData("Synthetic Editor", "SyntheticEditor.exe")]
+    [InlineData("Synthetic Inspector", "bin/SyntheticInspector.exe")]
+    public async Task SecondApplicationExposesItsInstalledVersionIdentityAndShortcutMetadata(string productId, string application)
     {
         RepositoryFixture.RequireWindows();
-        const string application = "SecondApplication.exe";
-        var descriptor = ContractFixture.CreateDescriptor(productId: "SecondApplication", registryId: "second-registry",
+        var descriptor = ContractFixture.CreateDescriptor(productId: productId, registryId: "second-registry",
             applicationPath: application, launcherPath: "launcher/SecondApplication.Launcher.exe",
             bootstrapFileName: "SecondApplication.Bootstrap.exe",
             archiveRootName: ContractFixture.Descriptor.GetArchiveRootName);
@@ -76,11 +78,11 @@ public sealed class InstalledApplicationTests
         Assert.True(installed.IsSuccess, installed.Issue.ToString());
         string stableEntry = Path.Combine(fixture.ManagedRoot, descriptor.BootstrapExecutableFileName);
         var metadata = await repository.ReadInstalledApplicationAsync(fixture.ManagedRoot, installed.Admission!,
-            "Second Application", stableEntry, application, TestContext.Current.CancellationToken);
+            productId + " Display", stableEntry, application, TestContext.Current.CancellationToken);
         Assert.NotNull(metadata);
         Assert.Equal(PackageFixture.Version, metadata.Version);
-        Assert.Equal("SecondApplication", metadata.ProductId);
-        Assert.Equal("Second Application", metadata.DisplayName);
+        Assert.Equal(productId, metadata.ProductId);
+        Assert.Equal(productId + " Display", metadata.DisplayName);
         Assert.Equal(fixture.InstalledPath(application), metadata.ExecutablePath);
         Assert.Equal(stableEntry, metadata.LaunchEntryPoint);
         Assert.Equal(metadata.ExecutablePath, metadata.IconPath);
@@ -98,6 +100,76 @@ public sealed class InstalledApplicationTests
         string entry = entryKind == "relative-entry" ? "relative.exe" : fixture.PathFor("entry.exe");
         await Assert.ThrowsAsync<ArgumentException>(async () => await fixture.Repository.ReadInstalledApplicationAsync(
             fixture.ManagedRoot, admission, "Application", entry, icon, TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>Unknown versions and mismatched admission identities expose no inferred installation.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task UnavailableInstalledMetadataFailsClosed(bool unknownVersion)
+    {
+        RepositoryFixture.RequireWindows();
+        using var fixture = new RepositoryFixture();
+        var admission = await fixture.SeedInstalledAsync();
+        var requested = new ManagedVersionAdmission(unknownVersion ? ManagedAppVersion.Parse("9.9.9") : admission.Version,
+            "unadmitted", admission.ReleaseManifestSha256);
+
+        Assert.Null(await fixture.Repository.ReadInstalledApplicationAsync(fixture.ManagedRoot, requested,
+            "Application", fixture.PathFor("entry.exe"), ContractFixture.ApplicationPath, TestContext.Current.CancellationToken));
+        using var released = new FileStream(fixture.InstalledPath(ContractFixture.ApplicationPath),
+            FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        Assert.True(released.CanWrite);
+    }
+
+    /// <summary>Failed content proof returns no metadata and releases all executable custody.</summary>
+    [Fact]
+    public async Task UnhealthyInstalledMetadataFailsClosed()
+    {
+        RepositoryFixture.RequireWindows();
+        using var fixture = new RepositoryFixture();
+        var admission = await fixture.SeedInstalledAsync();
+        TestFiles.WriteAllBytes(fixture.InstalledPath("README.txt"), [9]);
+
+        Assert.Null(await fixture.Repository.ReadInstalledApplicationAsync(fixture.ManagedRoot, admission,
+            "Application", fixture.PathFor("entry.exe"), ContractFixture.ApplicationPath, TestContext.Current.CancellationToken));
+        using var released = new FileStream(fixture.InstalledPath(ContractFixture.ApplicationPath),
+            FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        Assert.True(released.CanWrite);
+    }
+
+    /// <summary>Missing presentation content after successful acquisition returns no fallback and releases custody.</summary>
+    [Fact]
+    public async Task MissingIconReleasesInstalledMetadataCustody()
+    {
+        RepositoryFixture.RequireWindows();
+        using var fixture = new RepositoryFixture();
+        var admission = await fixture.SeedInstalledAsync();
+
+        Assert.Null(await fixture.Repository.ReadInstalledApplicationAsync(fixture.ManagedRoot, admission,
+            "Application", fixture.PathFor("entry.exe"), "absent.ico", TestContext.Current.CancellationToken));
+        using var released = new FileStream(fixture.InstalledPath(ContractFixture.ApplicationPath),
+            FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        Assert.True(released.CanWrite);
+    }
+
+    /// <summary>Mandatory presentation is rejected without manufacturing names or acquiring executable custody.</summary>
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData(" \t")]
+    public async Task MissingDisplayNamePropagatesArgumentFailure(string? displayName)
+    {
+        using var fixture = new RepositoryFixture();
+        var admission = await fixture.SeedInstalledAsync();
+
+        var exception = await Assert.ThrowsAnyAsync<ArgumentException>(() => fixture.Repository.ReadInstalledApplicationAsync(
+            fixture.ManagedRoot, admission, displayName!, fixture.PathFor("entry.exe"), ContractFixture.ApplicationPath,
+            TestContext.Current.CancellationToken).AsTask());
+
+        Assert.Equal("displayName", exception.ParamName);
+        using var released = new FileStream(fixture.InstalledPath(ContractFixture.ApplicationPath),
+            FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        Assert.True(released.CanWrite);
     }
 
     /// <summary>Outer launcher acquisition hashes its own executable; full application activation rechecks all members.</summary>

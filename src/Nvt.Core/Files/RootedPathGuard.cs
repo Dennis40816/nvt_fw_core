@@ -5,7 +5,7 @@ namespace Nvt.Core.Files;
 /// <summary>Resolves confined filesystem paths and rejects reparse points.</summary>
 public static class RootedPathGuard
 {
-    private static readonly StringComparison PathComparison = OperatingSystem.IsWindows()
+    private static readonly StringComparison _pathComparison = OperatingSystem.IsWindows()
         ? StringComparison.OrdinalIgnoreCase
         : StringComparison.Ordinal;
 
@@ -147,7 +147,7 @@ public static class RootedPathGuard
         foreach (string root in allowedRoots)
         {
             string normalizedRoot = EnsureTrailingSeparator(Path.GetFullPath(root));
-            if (fullPath.StartsWith(normalizedRoot, PathComparison))
+            if (fullPath.StartsWith(normalizedRoot, _pathComparison))
             {
                 return;
             }
@@ -159,7 +159,7 @@ public static class RootedPathGuard
     private static void EnsureUnderRoot(string fullPath, string root)
     {
         string normalizedRoot = EnsureTrailingSeparator(Path.GetFullPath(root));
-        if (!fullPath.StartsWith(normalizedRoot, PathComparison))
+        if (!fullPath.StartsWith(normalizedRoot, _pathComparison))
         {
             throw new UnauthorizedAccessException("Path is outside the configured root.");
         }
@@ -170,7 +170,7 @@ public static class RootedPathGuard
     {
         string normalizedPath = Path.GetFullPath(fullPath);
         string normalizedRoot = EnsureTrailingSeparator(Path.GetFullPath(root));
-        return normalizedPath.StartsWith(normalizedRoot, PathComparison);
+        return normalizedPath.StartsWith(normalizedRoot, _pathComparison);
     }
 
     private static void RejectReparsePoint(string path)

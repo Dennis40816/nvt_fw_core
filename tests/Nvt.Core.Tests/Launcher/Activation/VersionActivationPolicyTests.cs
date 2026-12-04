@@ -9,8 +9,8 @@ namespace Nvt.Core.Tests.Launcher.Activation;
 /// <summary>Tests pending activation, ready commit, and single rollback decisions.</summary>
 public sealed class VersionActivationPolicyTests
 {
-    private static readonly string[] CandidateVersions = ["0.10.5", "0.10.6"];
-    private static readonly string[] DeleteVersions = ["0.10.5", "0.10.4"];
+    private static readonly string[] _candidateVersions = ["0.10.5", "0.10.6"];
+    private static readonly string[] _deleteVersions = ["0.10.5", "0.10.4"];
     private const string FirstDigest =
         "1111111111111111111111111111111111111111111111111111111111111111";
     private const string SecondDigest =
@@ -19,7 +19,7 @@ public sealed class VersionActivationPolicyTests
     [Fact]
     public void ReadyCommitsPendingCandidate()
     {
-        VersionManagerState initial = State("0.10.5", "0.10.5", CandidateVersions);
+        VersionManagerState initial = State("0.10.5", "0.10.5", _candidateVersions);
         VersionManagerState pending = VersionActivationPolicy.BeginActivation(
             initial,
             ManagedAppVersion.Parse("0.10.6"));
@@ -40,7 +40,7 @@ public sealed class VersionActivationPolicyTests
     public void FailureRestoresPriorVersionAndCannotOscillate()
     {
         VersionManagerState pending = VersionActivationPolicy.BeginActivation(
-            State("0.10.5", "0.10.5", CandidateVersions),
+            State("0.10.5", "0.10.5", _candidateVersions),
             ManagedAppVersion.Parse("0.10.6"));
 
         ActivationRecoveryDecision first = VersionActivationPolicy.FailActivation(
@@ -78,7 +78,7 @@ public sealed class VersionActivationPolicyTests
     public void RequestedActivationCannotCommitReady()
     {
         VersionManagerState pending = VersionActivationPolicy.BeginActivation(
-            State("0.10.5", "0.10.5", CandidateVersions),
+            State("0.10.5", "0.10.5", _candidateVersions),
             ManagedAppVersion.Parse("0.10.6"));
 
         _ = Assert.Throws<InvalidOperationException>(() => VersionActivationPolicy.CommitReady(
@@ -90,7 +90,7 @@ public sealed class VersionActivationPolicyTests
     [Fact]
     public void ConcurrentDurableTransactionsAreRejected()
     {
-        VersionManagerState initial = State("0.10.5", "0.10.5", CandidateVersions);
+        VersionManagerState initial = State("0.10.5", "0.10.5", _candidateVersions);
         VersionManagerState pending = VersionActivationPolicy.BeginActivation(
             initial,
             ManagedAppVersion.Parse("0.10.6"));
@@ -112,7 +112,7 @@ public sealed class VersionActivationPolicyTests
     [Fact]
     public void DeleteMutationAdmissionMustMatchCommittedAdmission()
     {
-        VersionManagerState initial = State("0.10.5", "0.10.5", DeleteVersions);
+        VersionManagerState initial = State("0.10.5", "0.10.5", _deleteVersions);
         ManagedVersionAdmission committed = initial.Admissions.Single(
             admission => admission.Version == ManagedAppVersion.Parse("0.10.4"));
         ManagedVersionAdmission mismatched = committed with { AdmissionIdentity = "different-identity" };

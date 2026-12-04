@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
+using Nvt.Core.Launcher.Contracts;
 using Nvt.Core.Launcher.Persistence;
 using Nvt.Core.Launcher.Transport;
 
@@ -35,11 +36,9 @@ public sealed class ManagedFirstInstallationExperience
         TimeProvider? timeProvider = null,
         Action<Exception>? observerDiagnostics = null)
     {
-        if (string.IsNullOrWhiteSpace(statePathIdentity) ||
-            !Path.IsPathFullyQualified(statePathIdentity))
-        {
-            throw new ArgumentException("State path identity must be absolute.", nameof(statePathIdentity));
-        }
+        ContractValidation.Reject(string.IsNullOrWhiteSpace(statePathIdentity) ||
+            !Path.IsPathFullyQualified(statePathIdentity),
+            "State path identity must be absolute.", nameof(statePathIdentity));
         string statePathIdentityValue = Path.GetFullPath(statePathIdentity);
         IVersionManagerStateStore stateStoreValue = stateStore ?? throw new ArgumentNullException(nameof(stateStore));
         IManagedInstallationRootProbe rootProbeValue = rootProbe ?? throw new ArgumentNullException(nameof(rootProbe));

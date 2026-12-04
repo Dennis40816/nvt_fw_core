@@ -53,40 +53,20 @@ internal sealed class ConsoleRowInteraction
         var moveFocus = intent.Selection == ConsoleSelectionAction.Replace;
         var state = intent.Selection == ConsoleSelectionAction.Preserve
             ? _view.ViewState : _view.AttachmentSession!.CaptureReadingState();
-        var selected = row.MemberSequences.ToImmutableHashSet();
-        if (intent.Selection == ConsoleSelectionAction.Preserve) selected = state.Selection;
-        else if (intent.Selection == ConsoleSelectionAction.Add) selected = state.Selection.Union(row.MemberSequences);
-        else if (intent.Selection == ConsoleSelectionAction.Remove) selected = state.Selection.Except(row.MemberSequences);
-        else if (intent.Modifiers.HasFlag(KeyModifiers.Shift))
-        {
-            var end = projection.Rows.IndexOf(row);
-            var start = FindEntry(origin);
-            if (start < 0) { start = end; origin = row.MemberSequences[0]; }
-            selected = projection.Rows.Skip(Math.Min(start, end)).Take(Math.Abs(end - start) + 1)
-                .SelectMany(item => item.MemberSequences).ToImmutableHashSet();
-        }
-        else if (intent.Modifiers.HasFlag(KeyModifiers.Control))
-            selected = ConsoleRowSelection.Contains(row, state)
-                ? state.Selection.Except(row.MemberSequences) : state.Selection.Union(row.MemberSequences);
+        var action = intent.Selection;
+        if (action == ConsoleSelectionAction.Replace)
+            action = intent.Modifiers.HasFlag(KeyModifiers.Shift) ? ConsoleSelectionAction.Range
+                : intent.Modifiers.HasFlag(KeyModifiers.Control) ? ConsoleSelectionAction.Toggle : action;
+        var (selected, anchor) = ConsoleRowSelection.Select(projection.Rows, row, state.Selection, origin, action, FindEntry);
         if (moveFocus)
-            _focus = new(row.MemberSequences[0], intent.Modifiers.HasFlag(KeyModifiers.Shift) ? origin : row.MemberSequences[0]);
-        var expanded = state.ExpandedIds;
-        if (intent.Toggle)
-            expanded = expanded.Contains(row.Id) ? expanded.Remove(row.Id) : expanded.Add(row.Id);
-        else if (intent.Expanded is { } requested)
-            expanded = requested ? expanded.Add(row.Id) : expanded.Remove(row.Id);
+            _focus = new(row.MemberSequences[0], intent.Modifiers.HasFlag(KeyModifiers.Shift) ? anchor : row.MemberSequences[0]);
+        var expanded = ConsoleRowSelection.Expand(state.ExpandedIds, row.Id, intent.Toggle, intent.Expanded);
         _view.Request(state with { Selection = selected, ExpandedIds = expanded });
         if (moveFocus) FocusRow(row, intent.Method);
         foreach (var container in _host.Children.OfType<ConsoleRowPresenter>()) container.RefreshInteraction();
     }
 
-    private int FindEntry(long entry)
-    {
-        var rows = _view.Projection!.Rows;
-        for (var index = 0; index < rows.Length; index++)
-            if (rows[index].MemberSequences.Contains(entry)) return index;
-        return -1;
-    }
+    private int FindEntry(long entry) => ConsoleRowSelection.FindEntry(_view.Projection!.Rows, entry);
 
     private bool CanInteract => _view.Controller?.IsActive ?? true;
 
@@ -191,11 +171,12 @@ internal sealed class ConsoleRowInteraction
             _ => _view.Projection!.Rows.Length - 1,
         };
         next = Math.Clamp(next, 0, _view.Projection!.Rows.Length - 1);
-        var row = _view.Projection.Rows[next];
-        Activate(row, e.KeyModifiers, false, NavigationMethod.Directional);
+        var entry = _view.Projection.Rows[next].MemberSequences[0];
         _host.Reveal(next);
         _host.UpdateLayout();
-        FocusRow(row, NavigationMethod.Directional);
+        // Revealing can pause the view and project newer events, so find the row of the target again.
+        var current = FindEntry(entry);
+        if (current >= 0) Activate(_view.Projection.Rows[current], e.KeyModifiers, false, NavigationMethod.Directional);
     }
 
     private void FocusRow(ConsoleRow row, NavigationMethod method)
@@ -258,5 +239,3 @@ internal sealed class ConsoleRowInteraction
     private sealed record SelectionIntent(ConsoleRow Row, KeyModifiers Modifiers, bool Toggle, NavigationMethod Method,
         ConsoleSelectionAction Selection = ConsoleSelectionAction.Replace, bool? Expanded = null);
 }
-
-internal enum ConsoleSelectionAction { Replace, Add, Remove, Preserve }

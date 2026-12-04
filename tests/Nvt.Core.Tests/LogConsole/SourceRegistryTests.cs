@@ -8,11 +8,11 @@ namespace Nvt.Core.Tests.LogConsole;
 /// <summary>App source names, deterministic catalog order, and ID-based filtering.</summary>
 public sealed class SourceRegistryTests
 {
-    private static readonly string[] DeclaredIds = ["idle", "app", "runtime"];
-    private static readonly string[] DeclaredNames = ["Idle service", "Application", "Runtime queries"];
-    private static readonly string[] UnknownIds = ["declared", "z", "a"];
-    private static readonly string[] UnknownNames = ["Declared", "z", "a"];
-    private static readonly string[] ChangedIds = ["new", "app"];
+    private static readonly string[] _declaredIds = ["idle", "app", "runtime"];
+    private static readonly string[] _declaredNames = ["Idle service", "Application", "Runtime queries"];
+    private static readonly string[] _unknownIds = ["declared", "z", "a"];
+    private static readonly string[] _unknownNames = ["Declared", "z", "a"];
+    private static readonly string[] _changedIds = ["new", "app"];
     /// <summary>Declared metadata seeds zero counts and display order independently of event order.</summary>
     [Fact]
     public void RegistrySuppliesNamesOrderAndZeroEventSources()
@@ -26,8 +26,8 @@ public sealed class SourceRegistryTests
             SourceRegistry = [new("runtime", "Runtime queries", 20), new("idle", "Idle service", 10), new("app", "Application", 10)],
         };
         using var projection = ConsoleProjector.Project(snapshot, new ConsoleFilter(), new ConsoleViewState(), options);
-        Assert.Equal(DeclaredIds, projection.Sources.Select(source => source.SourceId));
-        Assert.Equal(DeclaredNames, projection.Sources.Select(source => source.DisplayName));
+        Assert.Equal(_declaredIds, projection.Sources.Select(source => source.SourceId));
+        Assert.Equal(_declaredNames, projection.Sources.Select(source => source.DisplayName));
         Assert.Equal(0, projection.SourceCounts["idle"]);
         Assert.Equal(1, projection.SourceCounts["app"]);
         Assert.Equal(1, projection.SourceCounts["runtime"]);
@@ -45,8 +45,8 @@ public sealed class SourceRegistryTests
         using var projection = ConsoleProjector.Project(snapshot,
             new ConsoleFilter { EnabledLevels = [], SearchText = "absent", Deduplicate = true }, new ConsoleViewState(),
             new ConsoleProjectionOptions { SourceRegistry = [new("declared", "Declared", int.MaxValue)] });
-        Assert.Equal(UnknownIds, projection.Sources.Select(source => source.SourceId));
-        Assert.Equal(UnknownNames, projection.Sources.Select(source => source.DisplayName));
+        Assert.Equal(_unknownIds, projection.Sources.Select(source => source.SourceId));
+        Assert.Equal(_unknownNames, projection.Sources.Select(source => source.DisplayName));
         Assert.All(projection.SourceCounts.Values, count => Assert.Equal(0, count));
         Assert.Empty(projection.Rows);
     }
@@ -88,7 +88,7 @@ public sealed class SourceRegistryTests
         });
         Assert.Equal(first.Version, second.Version);
         Assert.Equal("Old name", first.Sources[0].DisplayName);
-        Assert.Equal(ChangedIds, second.Sources.Select(source => source.SourceId));
+        Assert.Equal(_changedIds, second.Sources.Select(source => source.SourceId));
         Assert.Equal("New name", second.Sources[1].DisplayName);
         Assert.Equal(0, second.SourceCounts["new"]);
         Assert.False(second.SourceCounts.ContainsKey("removed"));

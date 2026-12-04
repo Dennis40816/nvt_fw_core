@@ -9,7 +9,7 @@ namespace Nvt.Core.Tests.LinkedProbe;
 /// <summary>Verifies the Core-linked child contract independently of future mode lanes.</summary>
 public sealed class LinkedProbeTests
 {
-    private static readonly string[] DefaultNames =
+    private static readonly string[] _defaultNames =
     [
         "CORE_TEST_APP_READY_HANDLE",
         "CORE_TEST_APP_EXPECTED_VERSION",
@@ -49,7 +49,7 @@ public sealed class LinkedProbeTests
         await using var workspace = new LinkedProbeWorkspace();
         string[] lines = await SelfCheckAsync(workspace, "default.txt");
         Assert.Equal(16, lines.Length);
-        Assert.Equal(DefaultNames, lines[2..15]);
+        Assert.Equal(_defaultNames, lines[2..15]);
     }
 
     /// <summary>Checks that a second prefix replaces the prefix of all 13 protocol names.</summary>
@@ -188,7 +188,7 @@ public sealed class LinkedProbeTests
     }
 
     private static string[] NamesWithPrefix(string prefix) =>
-        DefaultNames.Select(name => prefix + name["CORE_TEST_".Length..]).ToArray();
+        _defaultNames.Select(name => prefix + name["CORE_TEST_".Length..]).ToArray();
 
     private static async Task<string[]> SelfCheckAsync(LinkedProbeWorkspace workspace, string file, string[]? extra = null)
     {

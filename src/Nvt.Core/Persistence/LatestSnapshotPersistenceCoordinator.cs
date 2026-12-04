@@ -7,7 +7,7 @@ namespace Nvt.Core.Persistence;
 /// <summary>Serializes local-state saves and lets a newer immutable snapshot supersede queued work.</summary>
 public sealed class LatestSnapshotPersistenceCoordinator<TSnapshot>
 {
-    private readonly object _gate = new();
+    private readonly Lock _gate = new();
     private readonly Func<TSnapshot, TSnapshot> _capture;
     private readonly Func<TSnapshot, CancellationToken, Task> _saveAsync;
     private readonly Action<Exception?, long>? _saveCompleted;
@@ -41,7 +41,11 @@ public sealed class LatestSnapshotPersistenceCoordinator<TSnapshot>
         _saveCompleted = saveCompleted;
     }
 
-    /// <summary>Captures a snapshot and queues it, superseding earlier save requests.</summary>
+    /// <summary>
+    /// Captures a snapshot and queues it, superseding earlier save requests.
+    /// Cancellation callback failures from superseded saves are recorded in <see cref="LastFailure"/>
+    /// without rejecting the snapshot.
+    /// </summary>
     public void Queue(TSnapshot snapshot)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
@@ -102,7 +106,10 @@ public sealed class LatestSnapshotPersistenceCoordinator<TSnapshot>
         }
     }
 
-    /// <summary>Gets the last recorded save failure; later success does not clear it.</summary>
+    /// <summary>
+    /// Gets the last recorded save failure; later success does not clear it.
+    /// Includes cancellation callback failures from superseded saves.
+    /// </summary>
     public Exception? LastFailure
     {
         get
@@ -119,7 +126,15 @@ public sealed class LatestSnapshotPersistenceCoordinator<TSnapshot>
     private void QueueCaptured(TSnapshot capturedSnapshot)
     {
         var cancellation = new CancellationTokenSource();
-        _latestCancellation?.Cancel();
+        try
+        {
+            _latestCancellation?.Cancel();
+        }
+        catch (AggregateException exception)
+        {
+            RecordFailure(exception);
+        }
+
         _latestCancellation = cancellation;
         _latestSnapshot = capturedSnapshot;
         _hasLatestSnapshot = true;

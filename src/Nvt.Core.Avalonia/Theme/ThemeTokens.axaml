@@ -2,14 +2,17 @@
 <!-- SPDX-License-Identifier: MIT -->
 <ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <ResourceDictionary.MergedDictionaries>
+    <ResourceInclude Source="avares://Nvt.Core.Avalonia/Theme/HistoryTokens.axaml" />
     <ResourceInclude Source="avares://Nvt.Core.Avalonia/Theme/ControlTokens.axaml" />
     <ResourceInclude Source="avares://Nvt.Core.Avalonia/Theme/DividerTokens.axaml" />
     <ResourceInclude Source="avares://Nvt.Core.Avalonia/Theme/NfcLegacyFontTokens.axaml" />
     <ResourceInclude Source="avares://Nvt.Core.Avalonia/Theme/ToggleTokens.axaml" />
+    <ResourceInclude Source="avares://Nvt.Core.Avalonia/Theme/ButtonToneTokens.axaml" />
     <ResourceInclude Source="avares://Nvt.Core.Avalonia/Theme/ChoiceTokens.axaml" />
     <ResourceInclude Source="avares://Nvt.Core.Avalonia/Theme/ShapePill.axaml" />
     <ResourceInclude Source="avares://Nvt.Core.Avalonia/Theme/ListTokens.axaml" />
     <ResourceInclude Source="avares://Nvt.Core.Avalonia/Theme/FormTokens.axaml" />
+    <ResourceInclude Source="avares://Nvt.Core.Avalonia/Theme/InlineInputTokens.axaml" />
     <ResourceInclude Source="avares://Nvt.Core.Avalonia/Theme/TabTokens.axaml" />
   </ResourceDictionary.MergedDictionaries>
   <ResourceDictionary.ThemeDictionaries>

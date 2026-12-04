@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
 using System.Security.Cryptography;
+using Nvt.Core.Hosting;
 using Nvt.Core.Files;
 using Xunit;
 
@@ -31,7 +32,7 @@ public sealed class BoundedFileReaderStorageBoundaryTests
         else
         {
             Assert.SkipUnless(
-                Environment.GetEnvironmentVariable("NVT_CORE_TEST_LARGE_CAPTURE") == "1" &&
+                HostEnvironment.GetVariable("NVT_CORE_TEST_LARGE_CAPTURE") == "1" &&
                 Environment.Is64BitProcess && GC.GetGCMemoryInfo().TotalAvailableMemoryBytes >= 3L * Array.MaxLength,
                 "Near-Array.MaxLength capture requires a dedicated 64-bit host with at least 6 GiB available to the runtime; set NVT_CORE_TEST_LARGE_CAPTURE=1 there.");
 
@@ -56,7 +57,7 @@ public sealed class BoundedFileReaderStorageBoundaryTests
     public async Task ReadAndHashAsyncCancelsBeforeCaptureStorageBoundary(int delta)
     {
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        cancellation.Cancel();
+        await cancellation.CancelAsync();
         long length = (long)Array.MaxLength + delta;
         await using var stream = new GeneratedReadStream(length);
 

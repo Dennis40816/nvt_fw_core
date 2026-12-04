@@ -18,7 +18,7 @@ public sealed class ProcessLaunchGateBoundaryTests
 {
     private const string NativeConfigurationMessage =
         "Contained process starts require an absolute executable, shell disabled, and no redirected streams.";
-    private static readonly string[] QuotedArguments = ["two words", "quote\"inside", "trail\\"];
+    private static readonly string[] _quotedArguments = ["two words", "quote\"inside", "trail\\"];
 
     /// <summary>
     /// A value that no handle table of a test process reaches. Windows ignores the low two bits of a handle value and a
@@ -468,7 +468,7 @@ public sealed class ProcessLaunchGateBoundaryTests
         {
             info.ArgumentList.Add(argument);
         }
-        foreach (string argument in QuotedArguments)
+        foreach (string argument in _quotedArguments)
         {
             info.ArgumentList.Add(argument);
         }
@@ -478,9 +478,9 @@ public sealed class ProcessLaunchGateBoundaryTests
             .WaitAsync(TimeSpan.FromMinutes(10), TestContext.Current.CancellationToken);
         Assert.Equal(0, child.ExitCode);
         string[] actual = await TestFiles.ReadLinesAsync(marker, TestContext.Current.CancellationToken);
-        Assert.SkipUnless(actual.SequenceEqual(QuotedArguments),
+        Assert.SkipUnless(actual.SequenceEqual(_quotedArguments),
             "PowerShell did not preserve its separate argument parsing; the contained starter remains unchanged.");
-        Assert.Equal(QuotedArguments, actual);
+        Assert.Equal(_quotedArguments, actual);
     }
 
     private static ProcessInheritedHandle[] DuplicateNames() =>

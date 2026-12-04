@@ -15,7 +15,7 @@ public sealed class RuntimeQueryCancellationTests
     public async Task CancelledRequestNeverStartsHandler(bool dictionary)
     {
         using var cancellation = new CancellationTokenSource();
-        cancellation.Cancel();
+        await cancellation.CancelAsync();
         var calls = 0;
         var router = CreateRouter(dictionary, (_, _, _) =>
         {
@@ -144,7 +144,7 @@ public sealed class RuntimeQueryCancellationTests
         var parsed = router.ParseStartupArguments(["--first", "--second"]);
         if (cancelBefore)
         {
-            cancellation.Cancel();
+            await cancellation.CancelAsync();
         }
         var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
             router.ExecuteStartupPhaseAsync(parsed.Calls, phase, cancellation.Token));

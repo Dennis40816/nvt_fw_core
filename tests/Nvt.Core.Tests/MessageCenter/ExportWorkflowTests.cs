@@ -8,7 +8,7 @@ namespace Nvt.Core.Tests.MessageCenter;
 /// <summary>Characterizes picker acceptance, generation-only completion, and callback fault scope without I/O.</summary>
 public sealed partial class ExportWorkflowTests
 {
-    private static readonly TimeSpan GateTimeout = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan _gateTimeout = TimeSpan.FromSeconds(10);
     private static readonly string[] FailedStatus = ["failed"];
 
     /// <summary>The frozen ten-second gated write completes after close/reopen without publishing stale status.</summary>
@@ -437,7 +437,7 @@ public sealed partial class ExportWorkflowTests
         Assert.Empty(status);
     }
 
-    private static Task WaitAsync(Task operation) => operation.WaitAsync(GateTimeout, TestContext.Current.CancellationToken);
+    private static Task WaitAsync(Task operation) => operation.WaitAsync(_gateTimeout, TestContext.Current.CancellationToken);
 
     private static Exception ExpectedFailure(int kind) => kind switch
     {

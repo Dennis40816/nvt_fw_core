@@ -12,19 +12,19 @@ namespace Nvt.Core.Avalonia.Tests.Theme;
 /// <summary>Checks the approved sRGB contrast floors against compiled Core tokens and all three accents.</summary>
 public sealed class PaletteContrastTests
 {
-    private static readonly string[] NeutralSurfaces =
+    private static readonly string[] _neutralSurfaces =
     [
         "NfcAppBackgroundBrush", "NfcSurfaceBrush", "NfcSurfaceSubtleBrush",
         "NfcSelectionSurfaceBrush", "NfcSecondaryActionPressedBrush",
     ];
 
-    private static readonly string[] AccentSurfaces = ["NfcAccentSurfaceBrush", "NfcAccentSurfaceSubtleBrush"];
-    private static readonly string[] BodyText = ["NfcTextStrongBrush", "NfcTextBrush", "NfcTextSecondaryBrush"];
-    private static readonly string[] FocusRings = ["Nvt.Focus.RingBrush", "Nvt.Focus.DangerRingBrush"];
-    private static readonly string[] AccentText = ["NfcAccentBrush", "NfcAccentStrongBrush"];
+    private static readonly string[] _accentSurfaces = ["NfcAccentSurfaceBrush", "NfcAccentSurfaceSubtleBrush"];
+    private static readonly string[] _bodyText = ["NfcTextStrongBrush", "NfcTextBrush", "NfcTextSecondaryBrush"];
+    private static readonly string[] _focusRings = ["Nvt.Focus.RingBrush", "Nvt.Focus.DangerRingBrush"];
+    private static readonly string[] _accentText = ["NfcAccentBrush", "NfcAccentStrongBrush"];
     // The opaque colours a checked surface can lie on. A translucent token is painted over each before measuring.
     private static readonly string[] _backdrops = ["NfcAppBackgroundBrush", "NfcSurfaceBrush"];
-    private static readonly string[] SemanticText =
+    private static readonly string[] _semanticText =
     [
         "NfcDangerTextBrush", "NfcWarningTextBrush", "NfcSuccessTextBrush", "NfcInfoTextBrush",
     ];
@@ -53,25 +53,26 @@ public sealed class PaletteContrastTests
 
             string[] commonSurfaces = [.. palette.Keys.Where(key => !key.StartsWith("NfcAccent", StringComparison.Ordinal) &&
                 (key.Contains("Surface", StringComparison.Ordinal) || key is "NfcAppBackgroundBrush" or "NfcSecondaryActionPressedBrush"))];
-            foreach (string background in commonSurfaces.Concat(AccentSurfaces))
+            foreach (string background in commonSurfaces.Concat(_accentSurfaces))
             {
-                foreach (string foreground in BodyText) Check("body/secondary", foreground, background, 4.5);
+                foreach (string foreground in _bodyText) Check("body/secondary", foreground, background, 4.5);
                 Check("muted/placeholder", "NfcTextMutedBrush", background, 4.5);
                 Check("disabled", "NfcTextDisabledBrush", background, 3);
                 Check("input border", "NfcBorderBrush", background, 3);
-                foreach (string ring in FocusRings) Check("focus ring", ring, background, 3);
+                foreach (string ring in _focusRings) Check("focus ring", ring, background, 3);
             }
 
-            foreach (string foreground in AccentText)
+            foreach (string foreground in _accentText)
             {
-                foreach (string background in NeutralSurfaces.Concat(AccentSurfaces))
+                foreach (string background in _neutralSurfaces.Concat(_accentSurfaces))
                     Check("accent text", foreground, background, 4.5);
                 Check("filled label", dark ? "NfcAppBackgroundBrush" : "NfcSurfaceBrush", foreground, 4.5);
             }
 
-            foreach (string background in NeutralSurfaces)
+            foreach (string background in _neutralSurfaces)
             {
-                foreach (string foreground in SemanticText) Check("semantic text", foreground, background, 4.5);
+                foreach (string foreground in _semanticText) Check("semantic text", foreground, background, 4.5);
+                Check("history lines and nodes", "NfcTextSecondaryBrush", background, 3);
                 Check("scroll thumb", "NfcTextDisabledBrush", background, 3);
                 Check("scroll thumb hover", "NfcTextMutedBrush", background, 3);
             }

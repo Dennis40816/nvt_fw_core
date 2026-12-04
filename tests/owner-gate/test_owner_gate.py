@@ -1,0 +1,471 @@
+"""Offline tests of the owner gate: synthetic payloads and local Git repositories, no GitHub access."""
+
+from __future__ import annotations
+
+import copy
+from contextlib import redirect_stderr, redirect_stdout
+import importlib.util
+import io
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parents[2]
+spec = importlib.util.spec_from_file_location("owner_gate", ROOT / "actions/owner-gate/owner_gate.py")
+gate = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(gate)
+
+REPOSITORY = "Dennis40816/example"
+HEAD = "a" * 40
+OTHER = "b" * 40
+BASE_SHA = "c" * 40
+OWNER = "Dennis40816"
+APP = "example-app[bot]"
+
+
+def comment(comment_id=1, head=HEAD, base="main", login=APP, created="2026-11-01T10:00:00Z", updated=None):
+    return {"id": comment_id, "user": {"login": login}, "created_at": created, "updated_at": updated or created,
+            "body": f"Registered for owner review.\n\n<!-- owner-gate head={head} base={base} -->"}
+
+
+def review(review_id=1, state="APPROVED", commit=HEAD, login=OWNER, submitted="2026-11-01T11:00:00Z"):
+    return {"id": review_id, "state": state, "commit_id": commit, "user": {"login": login}, "submitted_at": submitted}
+
+
+def labelled_event(login=APP, created="2026-11-01T10:00:01Z"):
+    return {"event": "labeled", "label": {"name": "owner-review"}, "actor": {"login": login}, "created_at": created}
+
+
+class MemoryApi(gate.Api):
+    def __init__(self):
+        super().__init__(REPOSITORY, "unused")
+        self.pr = {"number": 7, "head": {"sha": HEAD}, "base": {"ref": "main"}, "state": "open", "draft": False,
+                   "body": "", "labels": [{"name": "owner-review"}], "merged": False}
+        self.comments = [comment()]
+        self.reviews = [review()]
+        self.threads = 0
+        self.events = [labelled_event()]
+        self.rules: list[dict] = []
+        self.numbered: dict[int, MemoryApi] = {}
+        self.others: dict[tuple[str, int], dict] = {}
+        self.open_pulls: list[dict] = []
+        self.runs: list[dict] = []
+        self.posts: list[tuple[str, dict | None]] = []
+
+    def get(self, path, repository=None):
+        if path == "pulls/7" and repository in (None, REPOSITORY):
+            return copy.deepcopy(self.pr)
+        if path.startswith("pulls/"):
+            return self.others[(repository or REPOSITORY, int(path.split("/")[1]))]
+        if path == "git/ref/heads/main":
+            return {"object": {"sha": BASE_SHA}}
+        if path.startswith("actions/runs?head_sha="):
+            return {"workflow_runs": copy.deepcopy(self.runs)}
+        raise gate.GateError(f"unexpected {path}")
+
+    def pages(self, path):
+        # A test may give another pull request its own comments, events and reviews.
+        for number, other in self.numbered.items():
+            if path.startswith((f"issues/{number}/", f"pulls/{number}/")):
+                return other.pages(path.replace(f"/{number}/", "/7/"))
+        if path == "pulls?state=open":
+            return self.open_pulls
+        if path.endswith("/events"):
+            return copy.deepcopy(self.events)
+        if path.startswith("rules/branches/"):
+            return self.rules
+        return copy.deepcopy(self.comments if path.endswith("/comments") else self.reviews)
+
+    def post(self, path, body=None):
+        self.posts.append((path, body))
+
+    def unresolved_threads(self, number):
+        return self.threads
+
+    def statuses(self):
+        return [(body["state"], body["description"]) for path, body in self.posts if path.startswith("statuses/")]
+
+
+class FixedHistory(gate.History):
+    def __init__(self, chain=None):
+        super().__init__("unused")
+        self.chain = chain
+
+    def clean_chain(self, head, registered, base):
+        return [head] if head == registered else self.chain
+
+
+def judge(api, history=None):
+    return gate.evaluate(api, history or FixedHistory(), 7, OWNER, APP)
+
+
+class EvaluateTests(unittest.TestCase):
+    def setUp(self):
+        self.api = MemoryApi()
+
+    def assertWaits(self, text, history=None):
+        result = judge(self.api, history)
+        self.assertEqual("pending", result.state, result.reason)
+        self.assertTrue(result.registered)
+        self.assertIn(text, result.reason)
+
+    def test_registered_and_approved_passes(self):
+        result = judge(self.api)
+        self.assertEqual(("success", True, HEAD), (result.state, result.registered, result.head))
+
+    def test_unregistered_pull_request_passes(self):
+        self.api.comments, self.api.reviews, self.api.pr["labels"], self.api.events = [], [], [], []
+        result = judge(self.api)
+        self.assertEqual(("success", False), (result.state, result.registered))
+
+    def test_a_deleted_registration_stays_closed_without_the_label_too(self):
+        self.api.comments, self.api.pr["labels"] = [], []
+        self.assertWaits("registration comment is missing")
+
+    def test_a_label_that_someone_else_added_registers_nothing(self):
+        self.api.comments, self.api.events = [], [labelled_event(login="someone")]
+        result = judge(self.api)
+        self.assertEqual(("success", False), (result.state, result.registered))
+
+    def test_deleting_the_newer_registration_does_not_revive_the_older_one(self):
+        self.api.events = [labelled_event(), labelled_event(created="2026-11-02T09:00:01Z")]
+        self.assertWaits("latest registration comment is missing")
+
+    def test_registering_again_counts_the_newer_registration(self):
+        self.api.events = [labelled_event(), labelled_event(created="2026-11-02T09:00:01Z")]
+        self.api.comments = [comment(), comment(2, created="2026-11-02T09:00:00Z")]
+        self.api.reviews = [review(submitted="2026-11-02T10:00:00Z")]
+        self.assertEqual("success", judge(self.api).state)
+
+    def test_threads_are_left_to_a_ruleset_that_requires_resolution(self):
+        self.api.threads = 2
+        self.api.rules = [{"type": "pull_request", "parameters": {"required_review_thread_resolution": True}}]
+        self.assertEqual("success", judge(self.api).state)
+        self.api.rules[0]["parameters"]["required_review_thread_resolution"] = False
+        self.assertWaits("2 review thread")
+
+    def test_removed_label_does_not_open_the_gate(self):
+        self.api.pr["labels"], self.api.reviews = [], []
+        self.assertWaits(gate.WAITING)
+
+    def test_registration_by_another_account_is_ignored(self):
+        self.api.comments = [comment(login="someone")]
+        self.assertWaits("registration comment is missing")
+
+    def test_the_latest_registration_decides(self):
+        self.api.comments = [comment(2, head=OTHER, created="2026-11-01T10:30:00Z"), comment(1)]
+        self.assertWaits("head changed")
+
+    def test_edited_registration_needs_a_later_approval(self):
+        self.api.comments = [comment(updated="2026-11-01T12:00:00Z")]
+        self.assertWaits(gate.WAITING)
+
+    def test_no_review_waits(self):
+        self.api.reviews = []
+        self.assertWaits(gate.WAITING)
+
+    def test_the_waiting_status_names_the_latest_registration(self):
+        self.api.reviews = []
+        self.api.comments = [comment(), comment(2, created="2026-11-01T10:30:00Z")]
+        self.assertEqual("Waiting for owner approval (registration 2)", judge(self.api).reason)
+
+    def test_approval_before_the_registration_waits(self):
+        self.api.reviews = [review(submitted="2026-11-01T09:00:00Z")]
+        self.assertWaits(gate.WAITING)
+
+    def test_approval_by_another_account_waits(self):
+        self.api.reviews = [review(login="someone")]
+        self.assertWaits(gate.WAITING)
+
+    def test_later_request_for_changes_wins(self):
+        self.api.reviews = [review(), review(2, "CHANGES_REQUESTED", submitted="2026-11-01T11:30:00Z")]
+        self.assertWaits("requests changes")
+
+    def test_dismissed_approval_waits(self):
+        self.api.reviews = [review(state="DISMISSED")]
+        self.assertWaits(gate.WAITING)
+
+    def test_a_later_comment_review_keeps_the_approval(self):
+        self.api.reviews = [review(), review(2, "COMMENTED", submitted="2026-11-01T11:30:00Z")]
+        self.assertEqual("success", judge(self.api).state)
+
+    def test_approval_of_another_commit_waits(self):
+        self.api.reviews = [review(commit=OTHER)]
+        self.assertWaits("another commit")
+
+    def test_new_head_that_is_not_a_clean_merge_waits(self):
+        self.api.pr["head"]["sha"] = OTHER
+        self.assertWaits("head changed", FixedHistory(None))
+
+    def test_clean_base_merge_after_the_registration_passes(self):
+        self.api.pr["head"]["sha"] = OTHER
+        result = judge(self.api, FixedHistory([OTHER, HEAD]))
+        self.assertEqual(("success", OTHER), (result.state, result.head))
+
+    def test_base_change_waits(self):
+        self.api.pr["base"]["ref"] = "1.0.x"
+        self.assertWaits("base branch changed")
+
+    def test_draft_and_closed_wait(self):
+        self.api.pr["draft"] = True
+        self.assertWaits("not open and ready")
+        self.api.pr.update(draft=False, state="closed")
+        self.assertWaits("not open and ready")
+
+    def test_unresolved_thread_waits(self):
+        self.api.threads = 2
+        self.assertWaits("2 review thread")
+
+    def test_merge_after_waits_until_merged(self):
+        self.api.pr["body"] = "Merge after #5."
+        self.api.others[(REPOSITORY, 5)] = {"merged": False}
+        self.assertWaits("#5")
+        self.api.others[(REPOSITORY, 5)] = {"merged": True}
+        self.assertEqual("success", judge(self.api).state)
+
+
+class MergeAfterTests(unittest.TestCase):
+    def test_forms(self):
+        body = ("Merge after #5 and #6.\n"
+                "merge AFTER [nvt_fw_core#7](https://github.com/Dennis40816/nvt_fw_core/pull/7)\n"
+                "Merge after Dennis40816/nvt-freeform-helper#8")
+        self.assertEqual([(REPOSITORY, 5), (REPOSITORY, 6), ("Dennis40816/nvt_fw_core", 7),
+                          ("Dennis40816/nvt-freeform-helper", 8)], gate.merge_after(body, REPOSITORY))
+
+    def test_template_comments_and_other_references_are_not_conditions(self):
+        body = "<!-- Merge after #1 -->\nCloses #2\n<!--\nmerge after #3\n-->"
+        self.assertEqual([], gate.merge_after(body, REPOSITORY))
+
+
+class ReportTests(unittest.TestCase):
+    def setUp(self):
+        self.api = MemoryApi()
+
+    def event(self, action="submitted", state="approved", login=OWNER, merged=False):
+        return {"action": action, "pull_request": {"number": 7, "merged": merged},
+                "review": {"state": state, "user": {"login": login}}}
+
+    def run_event(self, name, event):
+        with redirect_stdout(io.StringIO()):
+            return gate.run_evaluate(self.api, FixedHistory(), name, event, OWNER, APP, "https://example.invalid/run")
+
+    def test_pending_is_posted_before_the_verdict(self):
+        self.assertTrue(self.run_event("pull_request_review", self.event()))
+        self.assertEqual(["pending", "success"], [state for state, _ in self.api.statuses()])
+        self.assertEqual({gate.CONTEXT}, {body["context"] for _, body in self.api.posts})
+
+    def test_a_change_during_the_write_is_corrected(self):
+        original = self.api.post
+
+        def post(path, body=None):
+            original(path, body)
+            if body and body.get("state") == "success":
+                self.api.reviews.append(review(2, "CHANGES_REQUESTED", submitted="2026-11-01T11:30:00Z"))
+
+        self.api.post = post
+        self.assertFalse(self.run_event("pull_request_target", self.event("synchronize")))
+        self.assertEqual("pending", self.api.statuses()[-1][0])
+
+    def test_a_success_that_no_longer_holds_is_never_written(self):
+        verdicts = iter([True, False, False, False])
+
+        def judge_once(api, history, number, owner, app):
+            passed = next(verdicts)
+            return gate.Result(HEAD, passed, True, "ok" if passed else "held")
+
+        with mock.patch.object(gate, "evaluate", judge_once), redirect_stdout(io.StringIO()):
+            gate.report(self.api, FixedHistory(), 7, OWNER, APP, "")
+        self.assertEqual(["pending", "pending"], [state for state, _ in self.api.statuses()])
+
+    def test_an_error_leaves_the_head_pending(self):
+        self.api.unresolved_threads = mock.Mock(side_effect=gate.GateError("offline"))
+        with self.assertRaises(gate.GateError):
+            self.run_event("pull_request_review", self.event())
+        self.assertEqual(["pending"], [state for state, _ in self.api.statuses()])
+
+    def test_owner_approval_that_cannot_merge_gets_one_comment(self):
+        self.api.threads = 1
+        self.assertFalse(self.run_event("pull_request_review", self.event()))
+        comments = [body["body"] for path, body in self.api.posts if path.endswith("/comments")]
+        self.assertEqual(1, len(comments))
+        self.assertIn("1 review thread", comments[0])
+
+    def test_other_events_get_no_comment(self):
+        self.api.threads = 1
+        for name, event in (("pull_request_target", self.event("edited")),
+                            ("pull_request_review", self.event(state="commented")),
+                            ("pull_request_review", self.event(login="someone"))):
+            self.run_event(name, event)
+        self.assertFalse([path for path, _ in self.api.posts if path.endswith("/comments")])
+
+    def test_merging_a_dependency_reevaluates_the_waiting_pull_request(self):
+        labels = [{"name": "owner-review"}]
+        self.api.open_pulls = [{"number": 7, "head": {"sha": HEAD}, "labels": labels, "body": "Merge after #5"},
+                               {"number": 9, "head": {"sha": BASE_SHA}, "labels": labels, "body": "no condition"},
+                               {"number": 10, "head": {"sha": BASE_SHA}, "labels": [], "body": "Merge after #5"}]
+        self.assertEqual([7], gate.dependents(self.api, 5))
+        self.api.pr["body"] = "Merge after #5"
+        self.api.others[(REPOSITORY, 5)] = {"merged": True}
+        event = {"action": "closed", "pull_request": {"number": 5, "merged": True}}
+        self.assertFalse(self.run_event("pull_request_target", event))
+        self.assertEqual("success", self.api.statuses()[-1][0])
+
+    def share_head(self, **changes):
+        other = {**copy.deepcopy(self.api.pr), "number": 8, **changes}
+        self.api.others[(REPOSITORY, 8)] = other
+        self.api.open_pulls = [copy.deepcopy(self.api.pr), other]
+        return gate.evaluate(self.api, FixedHistory(), 7, OWNER, APP)
+
+    def test_a_waiting_pull_request_holds_the_head_it_shares_with_a_passing_one(self):
+        result = self.share_head(base={"ref": "release"})
+        self.assertEqual(("pending", "#8 has the same head and waits"), (result.state, result.reason))
+
+    def test_a_registered_pull_request_holds_the_head_it_shares_with_an_unregistered_one(self):
+        self.api.comments, self.api.events = [], []
+        waiting = MemoryApi()
+        waiting.reviews = []
+        # Pull request 8 is registered and not approved; 7 was never registered.
+        self.api.others[(REPOSITORY, 8)] = {**copy.deepcopy(self.api.pr), "number": 8}
+        self.api.open_pulls = [self.api.others[(REPOSITORY, 8)]]
+        self.api.numbered = {8: waiting}
+        result = gate.evaluate(self.api, FixedHistory(), 7, OWNER, APP)
+        self.assertEqual(("pending", False, "#8 has the same head and waits"),
+                         (result.state, result.registered, result.reason))
+
+    def test_pull_requests_that_pass_or_have_another_head_do_not_hold(self):
+        self.assertEqual("success", self.share_head().state)
+        self.assertEqual("success", self.share_head(head={"sha": BASE_SHA}, base={"ref": "release"}).state)
+
+    def test_closing_without_a_merge_writes_nothing(self):
+        self.run_event("pull_request_target", {"action": "closed", "pull_request": {"number": 7, "merged": False}})
+        self.assertEqual([], self.api.posts)
+
+    def test_main_reports_a_failure_with_a_non_zero_exit(self):
+        with tempfile.TemporaryDirectory() as directory, mock.patch.dict(os.environ, {}, clear=True):
+            event = Path(directory) / "event.json"
+            event.write_text(json.dumps(self.event()), encoding="utf-8")
+            with redirect_stderr(io.StringIO()):
+                code = gate.main(["evaluate", "--repository", REPOSITORY, "--event", str(event), "--event-name",
+                                  "pull_request_review", "--owner-login", OWNER, "--app-login", APP])
+        self.assertEqual(1, code)
+
+
+def run(run_id, workflow=1, path=".github/workflows/authority.yml", event="pull_request", number=1,
+        conclusion="failure", status="completed", created="2026-11-01T10:00:00Z"):
+    return {"id": run_id, "workflow_id": workflow, "path": path, "event": event, "run_number": number,
+            "conclusion": conclusion, "status": status, "created_at": created}
+
+
+class RefreshTests(unittest.TestCase):
+    NAMES = {"authority.yml", "approval.yml"}
+
+    def test_only_a_failure_replaced_by_a_later_success_is_stale(self):
+        later = run(2, event="pull_request_review", number=2, conclusion="success", created="2026-11-01T11:00:00Z")
+        stale, running = gate.stale_runs([run(1), later], self.NAMES)
+        self.assertEqual(([1], False), ([item["id"] for item in stale], running))
+        self.assertEqual([], gate.stale_runs([run(1)], self.NAMES)[0])
+
+    def test_unlisted_workflows_and_other_events_are_never_rerun(self):
+        ci = run(1, path=".github/workflows/ci.yml")
+        passed = run(2, path=".github/workflows/ci.yml", number=2, event="pull_request_review", conclusion="success",
+                     created="2026-11-01T11:00:00Z")
+        push = run(3, event="push")
+        self.assertEqual(([], False), gate.stale_runs([ci, passed, push], self.NAMES))
+
+    def test_refresh_waits_and_then_reruns(self):
+        api = MemoryApi()
+        rounds = [[run(1), run(2, event="pull_request_review", number=2, conclusion=None, status="in_progress")],
+                  [run(1), run(2, event="pull_request_review", number=2, conclusion="success",
+                               created="2026-11-01T11:00:00Z"),
+                   run(3, workflow=2, path=".github/workflows/approval.yml", conclusion="cancelled"),
+                   run(4, workflow=2, path=".github/workflows/approval.yml@main", number=2,
+                       event="pull_request_review", conclusion="success", created="2026-11-01T11:00:00Z")]]
+        api.get = lambda path, repository=None: ({"head": {"sha": HEAD}} if path == "pulls/7"
+                                                 else {"workflow_runs": rounds.pop(0)})
+        with redirect_stdout(io.StringIO()):
+            rerun = gate.run_refresh(api, 7, self.NAMES, sleep=lambda _: None)
+        self.assertEqual([1, 3], rerun)
+        self.assertEqual(["actions/runs/1/rerun-failed-jobs", "actions/runs/3/rerun"], [path for path, _ in api.posts])
+
+    def test_refresh_gives_up_while_a_listed_run_is_going(self):
+        api = MemoryApi()
+        api.runs = [run(1, conclusion=None, status="queued")]
+        ticks = iter([0, 700])
+        with self.assertRaises(gate.GateError):
+            gate.run_refresh(api, 7, self.NAMES, sleep=lambda _: None, clock=lambda: next(ticks))
+        self.assertEqual([], api.posts)
+
+
+class HistoryTests(unittest.TestCase):
+    """The clean merge proof against a real Git repository."""
+
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.directory = directory.name
+        self.git("init", "--quiet", "--initial-branch=main")
+        self.git("config", "uploadpack.allowAnySHA1InWant", "true")
+        self.base = self.commit("base.txt", "one\n")
+        self.git("checkout", "--quiet", "-b", "topic")
+        self.registered = self.commit("topic.txt", "topic\n")
+        self.git("checkout", "--quiet", "main")
+        self.main = self.commit("main.txt", "main\n")
+        self.git("checkout", "--quiet", "topic")
+        self.history = gate.History(self.directory)
+
+    def git(self, *arguments):
+        environment = dict(os.environ, GIT_AUTHOR_NAME="test", GIT_AUTHOR_EMAIL="test@example.invalid",
+                           GIT_COMMITTER_NAME="test", GIT_COMMITTER_EMAIL="test@example.invalid",
+                           GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
+        return subprocess.run(["git", "-C", self.directory, *arguments], check=True, capture_output=True, text=True,
+                              env=environment).stdout.strip()
+
+    def commit(self, name, text):
+        Path(self.directory, name).write_text(text, encoding="utf-8", newline="\n")
+        self.git("add", name)
+        self.git("commit", "--quiet", "-m", name)
+        return self.git("rev-parse", "HEAD")
+
+    def merge(self):
+        self.git("merge", "--quiet", "--no-ff", "--no-edit", "main")
+        return self.git("rev-parse", "HEAD")
+
+    def test_clean_base_merge(self):
+        head = self.merge()
+        self.assertEqual([head, self.registered], self.history.clean_chain(head, self.registered, self.main))
+
+    def test_new_commit(self):
+        head = self.commit("more.txt", "more\n")
+        self.assertIsNone(self.history.clean_chain(head, self.registered, self.main))
+
+    def test_hand_edited_merge(self):
+        self.git("merge", "--quiet", "--no-ff", "--no-commit", "main")
+        head = self.commit("topic.txt", "edited during the merge\n")
+        self.assertIsNone(self.history.clean_chain(head, self.registered, self.main))
+
+    def test_merge_of_a_branch_that_is_not_the_base(self):
+        head = self.merge()
+        self.assertIsNone(self.history.clean_chain(head, self.registered, self.base))
+
+
+class CallerExampleTests(unittest.TestCase):
+    def test_the_documented_caller_runs_one_evaluation_at_a_time(self):
+        readme = (ROOT / "actions" / "owner-gate" / "README.md").read_text(encoding="utf-8")
+        caller = readme.split("```yaml\n", 1)[1].split("```", 1)[0]
+        self.assertIn("    concurrency:\n      group: owner-gate\n      cancel-in-progress: false\n      queue: max\n", caller)
+        self.assertNotIn("actions/checkout", caller)
+
+
+class ActionTests(unittest.TestCase):
+    def test_the_action_never_checks_out_pull_request_code(self):
+        action = (ROOT / "actions/owner-gate/action.yml").read_text(encoding="utf-8")
+        self.assertNotIn("actions/checkout", action)
+        self.assertNotRegex(action, r"run:[^\n]*\$\{\{")
+
+
+if __name__ == "__main__":
+    unittest.main()

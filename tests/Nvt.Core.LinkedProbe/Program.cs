@@ -26,7 +26,7 @@ namespace Nvt.Core.LinkedProbe
                         var attribute = method.GetCustomAttribute<LinkedProbeModeAttribute>();
                         if (attribute is not null && !modes.TryAdd(attribute.Name, method))
                         {
-                            Console.Error.WriteLine("Duplicate mode: " + attribute.Name);
+                            await Console.Error.WriteLineAsync("Duplicate mode: " + attribute.Name);
                             return ProbeExitCodes.DuplicateMode;
                         }
                     }
@@ -47,7 +47,7 @@ namespace Nvt.Core.LinkedProbe
             }
             catch (ProbeInputException error)
             {
-                Console.Error.WriteLine(error.Message);
+                await Console.Error.WriteLineAsync(error.Message);
                 return ProbeExitCodes.InvalidInput;
             }
         }

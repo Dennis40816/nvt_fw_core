@@ -2,6 +2,7 @@
 
 using Nvt.Core.Files.Windows;
 using Xunit;
+using TestFiles = Nvt.Core.TestSupport.TestFiles;
 
 namespace Nvt.Core.Tests.Launcher.Transport;
 
@@ -11,7 +12,7 @@ internal static class WindowsCustodyCapability
     {
         _ = Directory.CreateDirectory(directory);
         string path = Path.Combine(directory, "custody-capability.lock");
-        File.WriteAllText(path, string.Empty);
+        TestFiles.WriteAllText(path, string.Empty);
         WindowsStableCustodyResult result = WindowsStablePathCustody.TryAcquireFile(path,
             cancellationToken: TestContext.Current.CancellationToken);
         using WindowsStablePathCustody? custody = result.Custody;

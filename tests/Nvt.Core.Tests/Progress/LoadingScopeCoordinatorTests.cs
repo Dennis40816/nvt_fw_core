@@ -9,15 +9,15 @@ namespace Nvt.Core.Tests.Progress;
 /// <summary>Ports the frozen loading-scope tests and characterizes nesting, timing and frame yields.</summary>
 public sealed class LoadingScopeCoordinatorTests
 {
-    private static readonly TimeSpan Minimum = TimeSpan.FromMilliseconds(120);
+    private static readonly TimeSpan _minimum = TimeSpan.FromMilliseconds(120);
     private static readonly TimeSpan WaitLimit = TimeSpan.FromSeconds(10);
-    private static readonly bool[] ShownOnly = [true];
-    private static readonly bool[] ShownThenHidden = [true, false];
-    private static readonly bool[] ShownTwice = [true, true];
-    private static readonly bool[] ShownTwiceThenHidden = [true, true, false];
-    private static readonly bool[] ShownTwiceThenHiddenTwice = [true, true, false, false];
-    private static readonly bool[] HiddenThenShown = [false, true];
-    private static readonly string[] RunOrder = ["show", "yield", "action", "yield", "hide", "yield"];
+    private static readonly bool[] _shownOnly = [true];
+    private static readonly bool[] _shownThenHidden = [true, false];
+    private static readonly bool[] _shownTwice = [true, true];
+    private static readonly bool[] _shownTwiceThenHidden = [true, true, false];
+    private static readonly bool[] _shownTwiceThenHiddenTwice = [true, true, false, false];
+    private static readonly bool[] _hiddenThenShown = [false, true];
+    private static readonly string[] _runOrder = ["show", "yield", "action", "yield", "hide", "yield"];
 
     /// <summary>Ported: the surface shows before the action and hides after it.</summary>
     [Fact]
@@ -35,7 +35,7 @@ public sealed class LoadingScopeCoordinatorTests
             },
             setVisible: states.Add);
 
-        Assert.Equal(ShownThenHidden, states);
+        Assert.Equal(_shownThenHidden, states);
     }
 
     /// <summary>
@@ -60,7 +60,7 @@ public sealed class LoadingScopeCoordinatorTests
         Assert.False(run.IsCompleted);
         time.Advance(TimeSpan.FromMilliseconds(60));
         await run.WaitAsync(WaitLimit, TestContext.Current.CancellationToken);
-        Assert.Equal(ShownThenHidden, states);
+        Assert.Equal(_shownThenHidden, states);
     }
 
     /// <summary>Without a time provider the coordinator waits on the system clock and still shows and hides.</summary>
@@ -73,7 +73,7 @@ public sealed class LoadingScopeCoordinatorTests
         await coordinator.RunAsync(static () => Task.CompletedTask, states.Add)
             .WaitAsync(WaitLimit, TestContext.Current.CancellationToken);
 
-        Assert.Equal(ShownThenHidden, states);
+        Assert.Equal(_shownThenHidden, states);
     }
 
     /// <summary>The hide waits on the injected clock for the rest of the minimum visible time.</summary>
@@ -82,7 +82,7 @@ public sealed class LoadingScopeCoordinatorTests
     {
         var time = new ManualTimeProvider();
         var states = new List<bool>();
-        var coordinator = new LoadingScopeCoordinator(static () => Task.CompletedTask, Minimum, time);
+        var coordinator = new LoadingScopeCoordinator(static () => Task.CompletedTask, _minimum, time);
 
         coordinator.Begin(states.Add);
         time.Advance(TimeSpan.FromMilliseconds(50));
@@ -92,11 +92,11 @@ public sealed class LoadingScopeCoordinatorTests
         Assert.False(end.IsCompleted);
         time.Advance(TimeSpan.FromMilliseconds(69));
         Assert.False(end.IsCompleted);
-        Assert.Equal(ShownOnly, states);
+        Assert.Equal(_shownOnly, states);
 
         time.Advance(TimeSpan.FromMilliseconds(1));
         await end.WaitAsync(WaitLimit, TestContext.Current.CancellationToken);
-        Assert.Equal(ShownThenHidden, states);
+        Assert.Equal(_shownThenHidden, states);
     }
 
     /// <summary>When the minimum has already passed, the hide does not start a timer.</summary>
@@ -105,14 +105,14 @@ public sealed class LoadingScopeCoordinatorTests
     {
         var time = new ManualTimeProvider();
         var states = new List<bool>();
-        var coordinator = new LoadingScopeCoordinator(static () => Task.CompletedTask, Minimum, time);
+        var coordinator = new LoadingScopeCoordinator(static () => Task.CompletedTask, _minimum, time);
 
         coordinator.Begin(states.Add);
-        time.Advance(Minimum);
+        time.Advance(_minimum);
         await coordinator.EndAsync(states.Add);
 
         Assert.Empty(time.RequestedDueTimes);
-        Assert.Equal(ShownThenHidden, states);
+        Assert.Equal(_shownThenHidden, states);
     }
 
     /// <summary>A negative minimum counts as zero.</summary>
@@ -127,7 +127,7 @@ public sealed class LoadingScopeCoordinatorTests
         await coordinator.EndAsync(states.Add);
 
         Assert.Empty(time.RequestedDueTimes);
-        Assert.Equal(ShownThenHidden, states);
+        Assert.Equal(_shownThenHidden, states);
     }
 
     /// <summary>Nested scopes show once and hide only after the last scope ends.</summary>
@@ -139,13 +139,13 @@ public sealed class LoadingScopeCoordinatorTests
 
         coordinator.Begin(states.Add);
         coordinator.Begin(states.Add);
-        Assert.Equal(ShownOnly, states);
+        Assert.Equal(_shownOnly, states);
 
         await coordinator.EndAsync(states.Add);
-        Assert.Equal(ShownOnly, states);
+        Assert.Equal(_shownOnly, states);
 
         await coordinator.EndAsync(states.Add);
-        Assert.Equal(ShownThenHidden, states);
+        Assert.Equal(_shownThenHidden, states);
     }
 
     /// <summary>An end without an open scope neither hides nor yields.</summary>
@@ -177,7 +177,7 @@ public sealed class LoadingScopeCoordinatorTests
     {
         var time = new ManualTimeProvider();
         var states = new List<bool>();
-        var coordinator = new LoadingScopeCoordinator(static () => Task.CompletedTask, Minimum, time);
+        var coordinator = new LoadingScopeCoordinator(static () => Task.CompletedTask, _minimum, time);
 
         coordinator.Begin(states.Add);
         Task firstEnd = coordinator.EndAsync(states.Add);
@@ -185,13 +185,13 @@ public sealed class LoadingScopeCoordinatorTests
         coordinator.Begin(states.Add);
         time.Advance(TimeSpan.FromMilliseconds(20));
         await firstEnd.WaitAsync(WaitLimit, TestContext.Current.CancellationToken);
-        Assert.Equal(ShownTwice, states);
+        Assert.Equal(_shownTwice, states);
 
         Task secondEnd = coordinator.EndAsync(states.Add);
         Assert.Equal(TimeSpan.FromMilliseconds(100), time.RequestedDueTimes[^1]);
         time.Advance(TimeSpan.FromMilliseconds(100));
         await secondEnd.WaitAsync(WaitLimit, TestContext.Current.CancellationToken);
-        Assert.Equal(ShownTwiceThenHidden, states);
+        Assert.Equal(_shownTwiceThenHidden, states);
     }
 
     /// <summary>
@@ -203,23 +203,23 @@ public sealed class LoadingScopeCoordinatorTests
     {
         var time = new ManualTimeProvider();
         var states = new List<bool>();
-        var coordinator = new LoadingScopeCoordinator(static () => Task.CompletedTask, Minimum, time);
+        var coordinator = new LoadingScopeCoordinator(static () => Task.CompletedTask, _minimum, time);
 
         coordinator.Begin(states.Add);
         Task firstEnd = coordinator.EndAsync(states.Add);
         time.Advance(TimeSpan.FromMilliseconds(100));
         coordinator.Begin(states.Add);
         Task secondEnd = coordinator.EndAsync(states.Add);
-        Assert.Equal(Minimum, time.RequestedDueTimes[^1]);
+        Assert.Equal(_minimum, time.RequestedDueTimes[^1]);
 
         time.Advance(TimeSpan.FromMilliseconds(20));
         await firstEnd.WaitAsync(WaitLimit, TestContext.Current.CancellationToken);
-        Assert.Equal(ShownTwiceThenHidden, states);
+        Assert.Equal(_shownTwiceThenHidden, states);
         Assert.False(secondEnd.IsCompleted);
 
         time.Advance(TimeSpan.FromMilliseconds(100));
         await secondEnd.WaitAsync(WaitLimit, TestContext.Current.CancellationToken);
-        Assert.Equal(ShownTwiceThenHiddenTwice, states);
+        Assert.Equal(_shownTwiceThenHiddenTwice, states);
     }
 
     /// <summary>
@@ -256,7 +256,7 @@ public sealed class LoadingScopeCoordinatorTests
             await begin.WaitAsync(WaitLimit, token);
         }
 
-        Assert.Equal(HiddenThenShown, states);
+        Assert.Equal(_hiddenThenShown, states);
         var laterEnd = new List<bool>();
         await coordinator.EndAsync(laterEnd.Add);
         Assert.Empty(laterEnd);
@@ -283,7 +283,7 @@ public sealed class LoadingScopeCoordinatorTests
             },
             visible => events.Add(visible ? "show" : "hide"));
 
-        Assert.Equal(RunOrder, events);
+        Assert.Equal(_runOrder, events);
     }
 
     /// <summary>A failing action still ends its scope, and the exception reaches the caller.</summary>
@@ -297,7 +297,28 @@ public sealed class LoadingScopeCoordinatorTests
             static () => throw new InvalidOperationException("failed"),
             states.Add));
 
-        Assert.Equal(ShownThenHidden, states);
+        Assert.Equal(_shownThenHidden, states);
+    }
+
+    /// <summary>A failed initial frame ends the scope, skips the action, and permits a fresh visible run.</summary>
+    [Fact]
+    public async Task InitialFrameFailureEndsTheScopeAndAllowsAnotherRun()
+    {
+        var failure = new InvalidOperationException("Synthetic frame failure.");
+        var frames = new Queue<Task>([Task.FromException(failure), Task.CompletedTask, Task.CompletedTask,
+            Task.CompletedTask, Task.CompletedTask, Task.CompletedTask]);
+        var states = new List<bool>();
+        var actions = new List<string>();
+        var coordinator = new LoadingScopeCoordinator(frames.Dequeue, TimeSpan.Zero,
+            new Nvt.Core.TestSupport.ManualTimeProvider(DateTimeOffset.UnixEpoch));
+
+        Assert.Same(failure, await Assert.ThrowsAsync<InvalidOperationException>(() => coordinator.RunAsync(
+            () => { actions.Add("skipped"); return Task.CompletedTask; }, states.Add)));
+        await coordinator.RunAsync(() => { actions.Add("retry"); return Task.CompletedTask; }, states.Add);
+
+        Assert.Equal<bool>([true, false, true, false], states);
+        Assert.Equal<string>(["retry"], actions);
+        Assert.Empty(frames);
     }
 
     /// <summary>Null delegates are rejected with their parameter names. A null clock means the system clock.</summary>

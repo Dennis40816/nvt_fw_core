@@ -10,7 +10,7 @@ namespace Nvt.Core.Tests.Launcher.Coordination;
 // Closed synthetic grammar, deliberately unrelated to any application's state wire format.
 internal static class CoordinationStateCodec
 {
-    private static readonly JsonSerializerOptions Options = new()
+    private static readonly JsonSerializerOptions _options = new()
     {
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
     };
@@ -23,11 +23,11 @@ internal static class CoordinationStateCodec
             activation.PreviousActiveVersion?.ToString(), activation.PreviousLastKnownGoodVersion?.ToString(), (int)activation.Phase) : null,
         state.PendingMutation is { } mutation ? new MutationDocument((int)mutation.Kind, Admission(mutation.Admission)) : null,
         state.FailedActivationVersion?.ToString(), state.RetentionReviewDue,
-        state.SourceRegistryState is { } registry ? new RegistryDocument(registry.AcceptedRevision, registry.AcceptedDigest, registry.IsManualPin) : null), Options);
+        state.SourceRegistryState is { } registry ? new RegistryDocument(registry.AcceptedRevision, registry.AcceptedDigest, registry.IsManualPin) : null), _options);
 
     internal static VersionManagerState Decode(byte[] bytes)
     {
-        AppDocument value = JsonSerializer.Deserialize<AppDocument>(bytes, Options) ?? throw new JsonException();
+        AppDocument value = JsonSerializer.Deserialize<AppDocument>(bytes, _options) ?? throw new JsonException();
         VersionManagerState state = VersionManagerState.Create(value.Source, Version(value.Active), Version(value.Fallback),
             value.Admissions.Select(Admission),
             value.Activation is { } a ? new PendingVersionActivation(ManagedAppVersion.Parse(a.Candidate), a.Identity,
@@ -43,11 +43,11 @@ internal static class CoordinationStateCodec
     internal static byte[] Encode(LauncherBootstrapState state) => JsonSerializer.SerializeToUtf8Bytes(new LauncherDocument(
         state.ManagedRootIdentity, Identity(state.Active), Identity(state.LastKnownGood),
         state.Pending is { } p ? new LauncherActivationDocument(Identity(p.Candidate)!, Identity(p.PreviousActive),
-            Identity(p.PreviousLastKnownGood), (int)p.Phase) : null, Identity(state.Failed)), Options);
+            Identity(p.PreviousLastKnownGood), (int)p.Phase) : null, Identity(state.Failed)), _options);
 
     internal static LauncherBootstrapState DecodeLauncher(byte[] bytes)
     {
-        LauncherDocument value = JsonSerializer.Deserialize<LauncherDocument>(bytes, Options) ?? throw new JsonException();
+        LauncherDocument value = JsonSerializer.Deserialize<LauncherDocument>(bytes, _options) ?? throw new JsonException();
         LauncherBootstrapState state = LauncherBootstrapState.Create(value.Root, Identity(value.Active), Identity(value.Fallback),
             value.Pending is { } p ? PendingLauncherActivation.Create(Identity(p.Candidate)!, Identity(p.PreviousActive),
                 Identity(p.PreviousFallback), (LauncherActivationPhase)p.Phase) : null, Identity(value.Failed));

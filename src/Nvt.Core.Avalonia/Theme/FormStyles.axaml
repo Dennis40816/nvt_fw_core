@@ -70,6 +70,7 @@
     <Setter Property="IsTabStop" Value="False" />
   </Style>
   <Style Selector="ComboBox">
+    <Setter Property="MaxDropDownHeight" Value="{DynamicResource Nvt.ComboBox.DropDownMaxHeight}" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
     <Setter Property="PlaceholderForeground" Value="{DynamicResource Nvt.Form.PlaceholderBrush}" />
   </Style>

@@ -113,7 +113,7 @@ Tools do not override basic control styles locally. Core adds a role when a tool
 | NFU | `NfcAccentBorderStrongBrush` | `#3D5B00` | `#97CD1E` |
 | NFU | `NfcAccentBorderLightBrush` | `#4A6F00` | `#82B11A` |
 
-Filled buttons and enabled filled selections use `Nvt.Button.PrimaryLabelBrush`: `#FFFFFF` in Light and `#0B1220` in Dark. Tools keep this Core label role and override only the seven accent keys.
+Filled buttons (see [Buttons that keep their colours](#buttons-that-keep-their-colours)) and enabled filled selections use `Nvt.Button.PrimaryLabelBrush`: `#FFFFFF` in Light and `#0B1220` in Dark. Tools keep this Core label role and override only the seven accent keys.
 
 ### Selection accents in core-v0.9.7
 
@@ -155,9 +155,9 @@ The derived brushes support tokens merged into application resources. Merging th
 | Control height / 控制項高度 | `NfcControlHeight` = 32 |
 | Compact corners / 緊湊圓角 | `NfcCompactCornerRadius` = 6 |
 | Surface corners / 表面圓角 | `NfcSurfaceCornerRadius` = 8 |
-| Button and chip corners / 按鈕與膠囊圓角 | `NfcPillCornerRadius` = 999 |
+| Button and chip corners / 按鈕與膠囊圓角 | `NfcPillCornerRadius` = 999. Toned icon buttons / 色調圖示按鈕: `NfcCompactCornerRadius` = 6 |
 | Text padding / 文字內距 | 14 horizontal / 水平, 0 vertical / 垂直 |
-| Icon button / 圖示按鈕 | 32 × 32, padding / 內距 0 |
+| Icon button / 圖示按鈕 | 32 × 32, padding / 內距 0. `small`: `Nvt.Button.SmallIconSize` = 26 |
 | Button and chip border / 按鈕與膠囊邊界 | 1 |
 | Single-line field guidance / 單行欄位原則 | 32, padding / 內距 `12,0`, Pill / Square radius / 圓角 `999` / `6` |
 | Spacing / 間距 | `NfcSpace2/4/8/12/16/24`; `NfcFieldSpacing` = 4 |
@@ -166,38 +166,102 @@ All values are logical pixels; do not multiply by DPI again. Button content is c
 
 ## Button roles and states
 
-Public classes are `actionPrimary`, `actionNeutral`, `actionDanger`, `actionGhost`, `actionIconButton`, `chipAction` and `Border.chipStatus`. `flat` is a modifier class for `actionGhost`. Interactive roles support both `Button` and `ToggleButton`; a role alone gives the complete look. Former layout classes `actionTextButton`, `actionChip` and `actionButton` are not public roles. No global Button/ToggleButton rule exists; controls without a role receive no setters from this file.
+Public classes are `actionPrimary`, `actionNeutral`, `actionDanger`, `actionGhost`, `actionIconButton`, `chipAction` and `Border.chipStatus`. `flat` is a modifier class for `actionGhost`. `small`, `backed` and `floating` are modifiers described below. Interactive roles support both `Button` and `ToggleButton`. A role alone gives the complete look. Former layout classes `actionTextButton`, `actionChip` and `actionButton` are not public roles. No global Button/ToggleButton rule exists, so controls without a role receive no setters from this file.
+
+### Tone states
+
+An enabled, unselected button draws one of three tones: Accent, Danger or Neutral. At rest it has no visible fill or border. A button is selected when it is a checked toggle or has `chipAction active`. Without `ButtonTone.Tone`, the classes choose the tone. A chip with `actionPrimary`, `actionNeutral` or `actionDanger` follows that role:
+
+| Classes | Tone | Rest text and icon |
+|---|---|---|
+| `actionPrimary` | Accent | `NfcAccentBrush` |
+| `actionNeutral` | Neutral | `NfcTextBrush` |
+| `actionDanger` | Danger | `NfcDangerTextBrush` |
+| `actionGhost` without `flat` or `chipAction`, also with `actionPrimary`, `actionNeutral` or `actionDanger` | Neutral | `NfcTextSecondaryBrush` |
+| `chipAction` without `actionPrimary`, `actionNeutral` or `actionDanger` | Neutral | `NfcTextBrush` |
+| `actionIconButton` without `actionDanger`, also with `actionPrimary`, `actionNeutral` or `actionGhost` | Accent | `NfcAccentBrush` |
+| `actionIconButton actionDanger` | Danger | `NfcDangerTextBrush` |
+
+`<Tone>` in the next table is `Accent`, `Danger` or `Neutral`.
+
+| State | Background | Border | Text and icon |
+|---|---|---|---|
+| rest | `Nvt.Button.<Tone>.RestBrush` (invisible) | `Nvt.Button.<Tone>.RestBrush` (invisible) | Rest colour from the table above |
+| hover | `Nvt.Button.<Tone>.HoverFillBrush` | `Nvt.Button.<Tone>.HoverBorderBrush` | Accent: `NfcAccentStrongBrush`. Danger: `NfcDangerTextStrongBrush`. Neutral: `NfcTextBrush` |
+| flyout open | Same as hover | Same as hover | Same as hover |
+| pressed | `Nvt.Button.<Tone>.PressedFillBrush` | `Nvt.Button.<Tone>.PressedBorderBrush` | Same as hover |
+| disabled, unselected | `Transparent` | `Transparent` | `NfcTextDisabledBrush` |
+
+Text buttons and chips keep pill corners. A toned `actionIconButton` uses `NfcCompactCornerRadius` (6). The border is 1 DIP and opacity stays 1 in every state.
+
+### Tone override and modifiers
+
+The attached property `ButtonTone.Tone` overrides the tone of one `Button` or `ToggleButton`. Its type is `ButtonToneKind`: `Default`, `Accent`, `Danger` or `Neutral`. `Default` lets the classes decide. Code uses `ButtonTone.GetTone` and `ButtonTone.SetTone`. Styles can select on the property.
+
+An explicit tone changes only enabled, unselected toned buttons. Neutral on a text `actionGhost` without `chipAction` keeps `NfcTextSecondaryBrush` at rest. The property does not change disabled colours, selected colours or the buttons listed under [Buttons that keep their colours](#buttons-that-keep-their-colours). It can change the [focus ring](#focus-ring).
+
+| Modifier class | Applies to | Effect |
+|---|---|---|
+| `small` | Toned `actionIconButton` | Width, height and minimum size become `Nvt.Button.SmallIconSize` (26) |
+| `backed` | Enabled, unselected toned `actionIconButton` | The rest background becomes `NfcSurfaceBrush`. Hover, flyout open and pressed use the tone fills. The rest border stays invisible |
+| `floating` | A button with a role class | The button keeps the colours it had before the tone states, with a filled primary role. It also ignores `small`, `backed`, the tone colours and the compact icon corner |
+
+```xml
+<!-- xmlns:theme="using:Nvt.Core.Avalonia.Theme" -->
+<Button Classes="actionIconButton small backed" theme:ButtonTone.Tone="Neutral" />
+<Button Classes="actionPrimary floating" />
+<Style Selector="Button[(theme|ButtonTone.Tone)=Danger]" />
+```
+
+### Derived tone tokens
+
+`ButtonToneTokens.axaml` defines 15 brushes, and `ThemeTokens.axaml` merges it. Each brush blends `NfcSurfaceBrush` toward the target by the amount shown. Each `RestBrush` has the colour of its hover fill at alpha zero, so a hover fade keeps its hue. The Accent brushes follow the application accent. The rules for [replacing accent resources](#selection-accents-in-core-v097) apply.
+
+| Token | Blend target | Light | Dark |
+|---|---|---|---|
+| `Nvt.Button.Accent.RestBrush` | `NfcAccentBrush` | 20%, alpha 0 | 21%, alpha 0 |
+| `Nvt.Button.Accent.HoverFillBrush` | `NfcAccentBrush` | 20% | 21% |
+| `Nvt.Button.Accent.HoverBorderBrush` | `NfcAccentBrush` | 45% | 55% |
+| `Nvt.Button.Accent.PressedFillBrush` | `NfcAccentBrush` | 26% | 28% |
+| `Nvt.Button.Accent.PressedBorderBrush` | `NfcAccentBrush` | 60% | 70% |
+| `Nvt.Button.Danger.RestBrush` | `NfcDangerTextBrush` | 16%, alpha 0 | 18%, alpha 0 |
+| `Nvt.Button.Danger.HoverFillBrush` | `NfcDangerTextBrush` | 16% | 18% |
+| `Nvt.Button.Danger.HoverBorderBrush` | `NfcDangerTextBrush` | 45% | 55% |
+| `Nvt.Button.Danger.PressedFillBrush` | `NfcDangerTextBrush` | 26% | 28% |
+| `Nvt.Button.Danger.PressedBorderBrush` | `NfcDangerTextBrush` | 60% | 70% |
+| `Nvt.Button.Neutral.RestBrush` | `NfcTextBrush` | 16%, alpha 0 | 18%, alpha 0 |
+| `Nvt.Button.Neutral.HoverFillBrush` | `NfcTextBrush` | 16% | 18% |
+| `Nvt.Button.Neutral.HoverBorderBrush` | `NfcTextBrush` | 45% | 55% |
+| `Nvt.Button.Neutral.PressedFillBrush` | `NfcTextBrush` | 26% | 28% |
+| `Nvt.Button.Neutral.PressedBorderBrush` | `NfcTextBrush` | 60% | 70% |
+
+### Buttons that keep their colours
+
+The tone states do not apply to these buttons:
+
+- `actionGhost.flat`, including `rail` and `marked`.
+- Buttons that combine a role with `toggleSegment`, `toggleTab` or `toggleIcon`, also with `actionIconButton`.
+- Buttons with the `floating` class.
+- Checked toggles and `chipAction.active`, enabled or disabled, also with `actionIconButton`. They keep the selected and disabled looks below.
+- Console level switches. They use `toggleSoft`.
+- The Console search flag (only matches), checked or not. It keeps the previous look and corners of its role. The Console styles set its checked colours and its muted unchecked glyph.
+
+For buttons that keep their colours, the colour role selects these states. A `chipAction` or `actionIconButton` without a colour role uses the neutral rows. Toggle roles also follow `ToggleStyles.axaml` when it is loaded after the button styles.
 
 | Role | State | Background | Border | Foreground |
 |---|---|---|---|---|
 | `actionPrimary` | rest | `NfcAccentBrush` | `NfcAccentBrush` | `Nvt.Button.PrimaryLabelBrush` |
-| `actionPrimary` | hover | `NfcAccentStrongBrush` | `NfcAccentStrongBrush` | `Nvt.Button.PrimaryLabelBrush` |
-| `actionPrimary` | pressed | `NfcAccentStrongBrush` | `NfcAccentStrongBrush` | `Nvt.Button.PrimaryLabelBrush` |
-| `actionPrimary` | disabled | `NfcSurfaceSubtleBrush` | `NfcBorderMutedBrush` | `NfcTextDisabledBrush` |
-| `actionPrimary` | checked | `NfcAccentSurfaceBrush` | `NfcAccentBorderBrush` | `NfcAccentStrongBrush` |
-| `actionPrimary` | checked_hover | `NfcAccentSurfaceSubtleBrush` | `NfcAccentBorderStrongBrush` | `NfcAccentStrongBrush` |
-| `actionPrimary` | checked_pressed | `Nvt.Interaction.PressedFillBrush` | `NfcAccentBorderStrongBrush` | `NfcAccentStrongBrush` |
+| `actionPrimary` | hover / pressed | `NfcAccentStrongBrush` | `NfcAccentStrongBrush` | `Nvt.Button.PrimaryLabelBrush` |
 | `actionNeutral` | rest | `NfcSurfaceBrush` | `NfcBorderBrush` | `NfcTextBrush` |
 | `actionNeutral` | hover | `Nvt.Interaction.HoverFillBrush` | `NfcBorderBrush` | `NfcTextBrush` |
 | `actionNeutral` | pressed | `Nvt.Interaction.PressedFillBrush` | `NfcBorderBrush` | `NfcTextBrush` |
-| `actionNeutral` | disabled | `NfcSurfaceSubtleBrush` | `NfcBorderMutedBrush` | `NfcTextDisabledBrush` |
-| `actionNeutral` | checked | `NfcAccentSurfaceBrush` | `NfcAccentBorderBrush` | `NfcAccentStrongBrush` |
-| `actionNeutral` | checked_hover | `NfcAccentSurfaceSubtleBrush` | `NfcAccentBorderStrongBrush` | `NfcAccentStrongBrush` |
-| `actionNeutral` | checked_pressed | `Nvt.Interaction.PressedFillBrush` | `NfcAccentBorderStrongBrush` | `NfcAccentStrongBrush` |
 | `actionDanger` | rest | `NfcDangerSurfaceBrush` | `NfcDangerBorderBrush` | `NfcDangerTextBrush` |
 | `actionDanger` | hover | `NfcDangerSurfaceMutedBrush` | `NfcDangerBorderStrongBrush` | `NfcDangerTextBrush` |
 | `actionDanger` | pressed | `NfcCriticalSurfaceBrush` | `NfcCriticalBorderBrush` | `NfcDangerTextStrongBrush` |
-| `actionDanger` | disabled | `NfcSurfaceSubtleBrush` | `NfcBorderMutedBrush` | `NfcTextDisabledBrush` |
-| `actionDanger` | checked | `NfcDangerSurfaceMutedBrush` | `NfcDangerBorderStrongBrush` | `NfcDangerTextStrongBrush` |
-| `actionDanger` | checked_hover | `NfcDangerSurfaceMutedBrush` | `NfcDangerBorderStrongBrush` | `NfcDangerTextStrongBrush` |
-| `actionDanger` | checked_pressed | `NfcCriticalSurfaceBrush` | `NfcCriticalBorderBrush` | `NfcDangerTextStrongBrush` |
 | `actionGhost` | rest | `Nvt.Interaction.RestBrush` | `Transparent` | `NfcTextSecondaryBrush` |
 | `actionGhost` | hover | `Nvt.Interaction.HoverBrush` | `Transparent` | `NfcTextBrush` |
 | `actionGhost` | pressed | `Nvt.Interaction.PressedBrush` | `Transparent` | `NfcTextBrush` |
-| `actionGhost` | disabled | `NfcSurfaceSubtleBrush` | `NfcBorderMutedBrush` | `NfcTextDisabledBrush` |
-| `actionGhost` | checked | `NfcAccentSurfaceBrush` | `NfcAccentBorderBrush` | `NfcAccentStrongBrush` |
-| `actionGhost` | checked_hover | `NfcAccentSurfaceSubtleBrush` | `NfcAccentBorderStrongBrush` | `NfcAccentStrongBrush` |
-| `actionGhost` | checked_pressed | `Nvt.Interaction.PressedFillBrush` | `NfcAccentBorderStrongBrush` | `NfcAccentStrongBrush` |
+| All except `actionGhost.flat` | disabled | `NfcSurfaceSubtleBrush` | `NfcBorderMutedBrush` | `NfcTextDisabledBrush` |
 | `actionGhost.flat` | rest / hover / pressed | same as `actionGhost` | `Transparent` | same as `actionGhost` |
 | `actionGhost.flat` | disabled | `Transparent` | `Transparent` | `NfcTextDisabledBrush` |
 | `actionGhost.flat` | active / checked | `NfcAccentSurfaceBrush` | `Transparent` | `NfcAccentStrongBrush` |
@@ -208,13 +272,60 @@ Public classes are `actionPrimary`, `actionNeutral`, `actionDanger`, `actionGhos
 | `chipStatus.danger` | rest / disabled | `NfcDangerSurfaceBrush` | `NfcDangerBorderBrush` | `NfcDangerTextBrush` |
 | `chipStatus.success` | rest / disabled | `NfcSuccessSurfaceBrush` | `NfcSuccessBorderBrush` | `NfcSuccessTextBrush` |
 
-`actionIconButton` defaults to `actionNeutral` and composes with any of the four color roles, inheriting every state. `chipAction` follows neutral colors; `chipAction.active` and a ToggleButton's checked state follow the same selected rules. Selected hover uses the subtle accent surface; selected press uses the neutral pressed surface, retaining strong accent text and border. Ordinary Button has no checked state. Status warning/danger/success modifiers use the semantic surfaces, text and borders above. Statuses have no interactive, selected or focus state and retain informative colors and opacity 1 when disabled.
+### Selected and disabled buttons
 
-Without `marked`, `actionGhost.flat` is rectangular (corner radius 0) and has no border in any state (`BorderThickness` 0, so an auto-sized flat ghost is 2 DIP narrower than the pill), so a selected control shows only the accent surface and text. Use `Button.actionGhost.flat.active` or `ToggleButton.actionGhost.flat:checked`. The keyboard ring stays. Its corners follow the control radius plus 4, so it is 4 DIP at radius 0. Stack flat items with a gap of at least 4 DIP so the rings do not overlap. Disabled keeps no surface, unlike the other roles. The bordered `actionGhost:checked` pill is unchanged.
+| Selected control | State | Background | Border | Foreground |
+|---|---|---|---|---|
+| Checked toggle without `actionDanger`, and `chipAction.active` | selected | `NfcAccentSurfaceBrush` | `NfcAccentBorderBrush` | `NfcAccentStrongBrush` |
+| Same | selected_hover | `NfcAccentSurfaceSubtleBrush` | `NfcAccentBorderStrongBrush` | `NfcAccentStrongBrush` |
+| Same | selected_pressed | `Nvt.Interaction.PressedFillBrush` | `NfcAccentBorderStrongBrush` | `NfcAccentStrongBrush` |
+| Checked `actionDanger` toggle | checked / checked_hover | `NfcDangerSurfaceMutedBrush` | `NfcDangerBorderStrongBrush` | `NfcDangerTextStrongBrush` |
+| Checked `actionDanger` toggle | checked_pressed | `NfcCriticalSurfaceBrush` | `NfcCriticalBorderBrush` | `NfcDangerTextStrongBrush` |
 
-Disabled has highest priority: every interactive role uses `NfcSurfaceSubtleBrush`, `NfcBorderMutedBrush`, `NfcTextDisabledBrush` and opacity 1 over hover, press, checked and active. Disabled ghost buttons use the same subtle surface. The one exception is `actionGhost.flat`, which stays `Transparent` with no border. No double dimming remains.
+The table covers buttons outside `actionGhost.flat` and the toggle roles. An ordinary Button has no checked state. Status warning/danger/success modifiers use the semantic surfaces, text and borders above. Statuses have no interactive, selected or focus state and keep informative colors and opacity 1 when disabled.
 
-Background, border and foreground transitions last 120 ms. Pressing disables transitions; the primary pressed inner 2 px edge is an overlay that does not move content. Focus appears immediately. `.reducedMotion` on the control or any ancestor disables transitions.
+Without `marked`, `actionGhost.flat` is rectangular (corner radius 0) and has no border in any state (`BorderThickness` 0, so an auto-sized flat ghost is 2 DIP narrower than the pill), so a selected control shows only the accent surface and text. Use `Button.actionGhost.flat.active` or `ToggleButton.actionGhost.flat:checked`. The keyboard ring stays. Its corners follow the control radius plus 4, so it is 4 DIP at radius 0. Stack flat items with a gap of at least 4 DIP so the rings do not overlap. The bordered `actionGhost:checked` pill keeps its colors.
+
+Disabled has priority over hover, press, checked and active. Unselected toned buttons draw no fill and no border when disabled. `actionGhost.flat` also stays `Transparent`. Checked toggles, `chipAction.active` and the other buttons that keep their colours use `NfcSurfaceSubtleBrush` and `NfcBorderMutedBrush`. All use `NfcTextDisabledBrush` and opacity 1, so nothing is dimmed twice. Toggle roles follow `ToggleStyles.axaml`.
+
+Background, border and foreground transitions last 120 ms. Pressing disables transitions. The 2 px inner pressed edge of `actionPrimary` appears only on selected buttons and on buttons that keep their colours. It is an overlay that does not move content. Toned unselected buttons do not draw it. Focus appears immediately. `.reducedMotion` on the control or any ancestor disables transitions.
+
+### Default button
+
+A `Button` with `IsDefault="True"` and `actionPrimary`, `actionNeutral`, `actionDanger`, `actionGhost` or `chipAction` has a SemiBold label. The tone states add no filled look to it.
+
+`ConfirmDialog` and `WarningDialog` set a default button:
+
+- `WarningDialog` makes OK the default.
+- `ConfirmDialog` makes Confirm the default at first.
+- The optional property `ConfirmDialog.DefaultButton` accepts `ConfirmDialogButton.Confirm` or `ConfirmDialogButton.Cancel`. The chosen button becomes the default and moves to the rightmost position. An undefined value throws `ArgumentOutOfRangeException`.
+- `emphasizeCancel` does not change the default button.
+
+Enter runs the default button unless another button has keyboard focus. For a destructive confirmation, set `DefaultButton` to `ConfirmDialogButton.Cancel`. See [Dialogs](Dialogs.md).
+
+### Tone contrast
+
+`ButtonToneTests` enforces the floors below on `NfcSurfaceBrush` and `NfcSurfaceSubtleBrush`, in both themes, with the Core default, NFC, NFH and NFU accents. The minimum columns are computed from the token values for the NFC, NFH and NFU accents. They are not pinned by a test. The disabled row comes from `PaletteContrastTests`.
+
+| Measurement | Enforced floor | Computed minimum, Light | Computed minimum, Dark |
+|---|---|---:|---:|
+| Hover fill / surface | 1.25:1 | 1.259:1 | 1.263:1 |
+| Pressed fill / surface | Stronger than hover | 1.389:1 | 1.467:1 |
+| Accent, Danger and Neutral rest text / surface | 4.5:1 | 5.564:1 | 6.182:1 |
+| Ghost rest text / surface | 4.5:1 | 7.243:1 | 10.600:1 |
+| Hover text / hover fill | 4.5:1 | 5.722:1 | 6.413:1 |
+| Pressed text / pressed fill | 4.5:1 | 5.188:1 | 5.540:1 |
+| Hover border / surface | None | 1.898:1 | 2.622:1 |
+| Pressed border / surface | None | 2.481:1 | 3.569:1 |
+| Disabled text / surface | 3:1 | 4.358:1 | 4.599:1 |
+
+`ButtonToneTests` also composes the rest, hover and pressed text of `actionPrimary`, `actionNeutral`, `actionDanger`, `actionGhost` and `chipAction` with every `ButtonToneKind`, for both control types, at the same 4.5:1 floor.
+
+### Moving a host to the tone states
+
+- Add `floating` to an existing floating button that uses one of these roles. Without it, the button has no fill at rest.
+- `actionIconButton` with `actionNeutral` or `actionGhost` now draws the Accent tone. Set `ButtonTone.Tone="Neutral"` where it must stay neutral.
+- Make Cancel the default in destructive confirmations.
 
 ### Rail items
 
@@ -260,7 +371,15 @@ The button XML contract baseline includes only the new `marked` rules. Existing 
 | `Nvt.Focus.RingBrush` | `#1F6FD1` | `#4DA3FF` |
 | `Nvt.Focus.DangerRingBrush` | `#C62828` | `#FF6B6B` |
 
-`Nvt.Focus.RingThickness` is Thickness 2; all three focus tokens live in `ThemeTokens.axaml`. Every interactive role defaults to `FocusAdorner=null`, disabling the default rectangle. Only `:focus-visible` shows the Border adorner: real Tab traversal shows it, pointer focus does not. `Margin=-4` gives a 2 px ring and 2 px exterior gap; `IsHitTestVisible=False` and `AdornerLayer.IsClipEnabled=False`. Corners follow live control radius changes: pills retain 999; each rectangular corner adds 4. `actionDanger` text buttons and `actionIconButton.actionDanger` use the red ring; chips, including `chipAction.actionDanger`, and all other roles use blue. The style resource `Nvt.Focus.RingRadiusConverter` computes the ring corners. Focus changes no background, border or foreground at rest, hover, checked or active.
+`Nvt.Focus.RingThickness` is Thickness 2, and all three focus tokens live in `ThemeTokens.axaml`. Every interactive role defaults to `FocusAdorner=null`, disabling the default rectangle. Only `:focus-visible` shows the Border adorner. Keyboard navigation such as Tab shows it, and pointer focus does not. Focus moved by [reveal focus](Focus.md) shows no ring. `Margin=-4` gives a 2 px ring and 2 px exterior gap, with `IsHitTestVisible=False` and `AdornerLayer.IsClipEnabled=False`. Corners follow live control radius changes: pills keep 999 and each rectangular corner adds 4, so a toned icon button has 10. The style resource `Nvt.Focus.RingRadiusConverter` computes the ring corners. Focus changes no background, border or foreground at rest, hover, checked or active.
+
+The ring is red (`Nvt.Focus.DangerRingBrush`) in these cases. All other cases use blue.
+
+- `actionDanger` with `ButtonTone.Tone` unset. A chip must also draw the Danger tone.
+- `actionDanger` with `actionIconButton`, `floating`, `actionGhost.flat` or a toggle role, with any tone. This does not apply to chips.
+- `ButtonTone.Tone="Danger"` on any button that takes the tone states, with text or with an icon.
+
+So a toned `actionDanger` text button or chip with tone Accent or Neutral has a blue ring. Selected chips keep the blue ring.
 
 ## Breaking changes since core-v0.1.0
 
@@ -301,7 +420,7 @@ No existing `ThemeTokens.axaml` key or type is removed or renamed. Token and beh
 | Palette | Light/Dark neutral surfaces, state colors, text, borders, semantic colors and NFC's seven accent values now use the shared palette. Existing names are retained, including caution, critical and success-emphasis aliases |
 | Sizes and spacing | Role buttons are 32 px high with 14,0 padding; icon buttons are 32 × 32 with zero padding. Dialog actions previously used 36/40 px. `NfcFieldSpacing` changes from 3 to 4; `NfcSpace2/4/8/12/16/24` values are retained |
 | Radii | Token values remain `NfcCompactCornerRadius` = 6, `NfcSurfaceCornerRadius` = 8 and `NfcPillCornerRadius` = 999. Shared buttons and panel headers use pill corners; rectangular ring corners follow the control radius plus 4 |
-| Focus | Shared roles replace the suppressed default adorner with a keyboard-only 2 px ring and 2 px gap. Blue is `#1F6FD1` / `#4DA3FF` and danger red is `#C62828` / `#FF6B6B` in Light/Dark; danger chips keep blue. Unclassified buttons keep Fluent's focus visual |
+| Focus | Shared roles replace the suppressed default adorner with a keyboard-only 2 px ring and 2 px gap. Blue is `#1F6FD1` / `#4DA3FF` and danger red is `#C62828` / `#FF6B6B` in Light/Dark; selected danger chips keep blue. Unclassified buttons keep Fluent's focus visual |
 | New token keys | `NfcControlHeight` = 32; `Nvt.Focus.RingBrush`, `Nvt.Focus.DangerRingBrush`, `Nvt.Focus.RingThickness` = Thickness 2; `Nvt.Button.PrimaryLabelBrush` = `#FFFFFF` / `#0B1220` in Light/Dark |
 | New style resource | `Nvt.Focus.RingRadiusConverter` follows each control corner; color, size and radius tokens are referenced through `DynamicResource` |
 
@@ -500,7 +619,7 @@ The three approved `role_mapping` sections supply every NFC (59), NFH (105) and 
 
 Former Core `railActionIcon`, `railActionLabel`, `railActionIconSlot`, `NfcSemanticButtonTheme` and theme resources used only by old roles also leave Core: product role, kept in the tool. `codeBlockCopy` maps to `actionIconButton`; `primaryRailAction` and `fileRevealAction` are product roles. Tools remove the old file inclusion and layout classes; no compatibility aliases are supplied.
 
-Core consumers: ConfirmDialog uses primary for confirmation, neutral for cancel and danger for emphasized cancel; WarningDialog uses primary for OK. CollapsiblePanel uses ghost for its header by default (`UseGhostHeader`), retaining expansion binding, stretched content and chevron direction. The panel root does not clip the exterior focus ring.
+Core consumers: ConfirmDialog uses primary for confirmation, neutral for cancel and danger for emphasized cancel. WarningDialog uses primary for OK. Both set a [default button](#default-button). CollapsiblePanel uses ghost for its header by default (`UseGhostHeader`), retaining expansion binding, stretched content and chevron direction. The panel root does not clip the exterior focus ring. The Console jump button uses `actionPrimary floating` and stays filled.
 
 ## NFC legacy font extraction
 
@@ -555,6 +674,8 @@ The earlier NFC extraction and unchanged fonts came from `origin/1.2.x`, commit 
 - `PaletteContrastTests`: compiled tokens, all three accents in one data-driven test; body, placeholder, semantic and accent text and filled labels at 4.5:1; disabled text, input borders, rings and scroll thumbs at 3:1. All opaque neutral/semantic/accent-tint surfaces are checked, with no documented exceptions. Decorative boundaries and translucent scrims do not carry text.
 - Shown colours (`ShownColor`): both contrast guards measure what the screen shows. A translucent colour is painted over the layer under it, down to an opaque backdrop. The alpha of the colour, the brush opacity and the opacity of the element and its ancestors multiply. Avalonia applies an element opacity to every shape, not to the element as one layer, so a glyph on a faded fill blends with the faded fill. `ShownColorTests` pins this against rendered pixels. A tool that fades a control measures it the same way. The guards do not measure the 50% `Nvt.GridSplitter.PreviewBrush` drag preview.
 - `ThemeContractTests`: every Theme static/dynamic resource resolves in both variants; button selectors require roles; all three XML baseline comparisons remain.
+- `ButtonToneTests`: the 15 tone brushes against their blend amounts, application accent overrides across variants, the tone selector and the [tone contrast](#tone-contrast) floors.
+- `IconButtonThemeTests` and `TextButtonRoleTests`: tone precedence, `small`, `backed`, the combinations that keep their colours, selected states and the start of the hover fade.
 - `NfcLegacyFontTests` and resource resolver tests are unchanged; Dialogs/Panels tests now use shared roles and preserve the other behavior contracts.
 
 ```powershell
@@ -817,6 +938,7 @@ Adopters: none yet.
 `ListStyles.axaml` gives `ListBoxItem` and `ComboBoxItem` one shared look.
 The ListBox host has no background, border, or padding. The app supplies its surrounding surface.
 Rows have a 32 DIP minimum height and padding 10,5.
+`FormStyles.axaml` limits every ComboBox drop-down to `Nvt.ComboBox.DropDownMaxHeight`, ten standard rows. A longer list scrolls.
 Add `compact` to a ListBox or individual item for a 24 DIP row with padding 10,0.
 The ComboBox box keeps its existing theme and template.
 
@@ -845,6 +967,7 @@ Override the `Nvt.List.Selected*` resources together to replace the selected pal
 | `Nvt.List.SelectedLabelBrush` | `#113D9D`, `Nvt.Controls.SelectedForegroundBrush` | `#BEDAFB`, `Nvt.Controls.SelectedForegroundBrush` |
 | `Nvt.List.TransparentBrush` | `#00FFFFFF`, `Nvt.Toggle.TransparentBrush` | Same |
 | `Nvt.List.CompactHeight` | 24 | 24 |
+| `Nvt.ComboBox.DropDownMaxHeight` | 330 | 330 |
 
 Items use `Nvt.Shape.ControlCornerRadius`: Pill 999 and Square 6.
 The marker uses `Nvt.Shape.RoundCornerRadius`.
@@ -1831,19 +1954,19 @@ See [Post-adoption tuning](../post-adoption-tuning.md) for the token ownership a
 
 Hover, pressed and checked fills read these tokens. Two kinds of fill exist.
 
-- A translucent layer is a tint with an alpha. It follows the surface under it. Controls with no fill at rest use it: ghost buttons, toggle tabs and soft toggles, list and menu items, and Console buttons.
-- An opaque composite is the same tint flattened over `NfcSurfaceBrush`. Controls with an opaque rest fill use it: neutral, chip and icon buttons, toggle icons and segments, and checked buttons when pressed.
+- A translucent layer is a tint with an alpha. It follows the surface under it. Controls with no fill at rest use it: flat and floating ghost buttons, toggle tabs and soft toggles, list and menu items, and the checked Console search flag. Toned buttons use the opaque [derived tone tokens](#derived-tone-tokens) instead.
+- An opaque composite is the same tint flattened over `NfcSurfaceBrush`. Controls with an opaque rest fill use it: floating neutral, chip and icon buttons, toggle icons and segments, and checked buttons when pressed.
 - A fade needs the same RGB at both ends, or two opaque colours. A transparent rest colour carries the RGB of the fill it fades to, so no frame passes through white. `Nvt.Toggle.SegmentRestBrush` is the segment group surface at alpha 0. A test samples 14 controls at 25%, 50% and 75% of every fade and fails when a frame leaves the range between its two ends.
 
-A control that fades in a fill rests on `Nvt.Interaction.RestBrush`, the tint at alpha 0, so the fade changes only alpha and never passes through white.
+A control that fades in a translucent fill rests on `Nvt.Interaction.RestBrush`, the tint at alpha 0, so the fade changes only alpha and never passes through white. A toned button rests on its `Nvt.Button.<Tone>.RestBrush` for the same reason.
 
 | Token | Light | Dark | Use |
 | --- | --- | --- | --- |
-| `Nvt.Interaction.RestBrush` | `#001E293B` | `#00E2E8F0` | Rest fill of ghost, toggle, tab, list and menu items. Same RGB as the hover layer at alpha 0. |
-| `Nvt.Interaction.HoverBrush` | `#331E293B` | `#33E2E8F0` | Hover layer (20%) of ghost, toggle, tab, list and menu items. Choice rows and Expander headers use it in rest-fill mode None. |
+| `Nvt.Interaction.RestBrush` | `#001E293B` | `#00E2E8F0` | Rest fill of flat and floating ghost buttons, toggle, tab, list and menu items. Same RGB as the hover layer at alpha 0. |
+| `Nvt.Interaction.HoverBrush` | `#331E293B` | `#33E2E8F0` | Hover layer (20%) of flat and floating ghost buttons, toggle, tab, list and menu items. Choice rows and Expander headers use it in rest-fill mode None. |
 | `Nvt.Interaction.PressedBrush` | `#3D1E293B` | `#3DE2E8F0` | Pressed layer (24%) of the same controls. |
-| `Nvt.Interaction.HoverFillBrush` | `#D2D4D8` | `#3B424F` | Hover fill of neutral, chip and icon buttons. The hover layer over `NfcSurfaceBrush`. |
-| `Nvt.Interaction.PressedFillBrush` | `#C9CCD0` | `#434A57` | Pressed fill of neutral, chip and icon buttons, checked buttons, Choice rows and Expander headers. The pressed layer over `NfcSurfaceBrush`. |
+| `Nvt.Interaction.HoverFillBrush` | `#D2D4D8` | `#3B424F` | Hover fill of floating neutral, chip and icon buttons and of toggle icons. The hover layer over `NfcSurfaceBrush`. |
+| `Nvt.Interaction.PressedFillBrush` | `#C9CCD0` | `#434A57` | Pressed fill of floating neutral, chip and icon buttons, checked buttons, Choice rows and Expander headers. The pressed layer over `NfcSurfaceBrush`. |
 | `Nvt.Form.PressedFillBrush` | `#D3DDE8` | `#2A3B53` | Pressed fill of ComboBox (pressed and open) and the NumericUpDown spinner buttons. It keeps placeholder text at 4.5:1 and the error border at 3:1. |
 | `NfcSelectionSurfaceBrush` | `#DCE5EF` | `#26364D` | Hover fill of Choice rows, Expander headers and form fields in the Soft mode, and of active flat ghost buttons. It was `#E8EEF5` / `#1E293B`. |
 | `Nvt.Controls.SelectedBrush` | `#D5E1FB` | `#223755` | Checked and selected tint: surface blended toward the tool's accent, 18% in Light and 22% in Dark. |
@@ -2016,3 +2139,148 @@ Container borders and dividers keep their existing decorative ratios; they carry
 It keeps the two reference sets in separate directories because four ComboBox filenames overlap.
 `RenderRestFillNoneChoices` and `RenderRestFillNoneExpanders` reuse the existing state sheets and write to `NVT_RESTFILL_NONE_IMAGES_DIR`, so they never overwrite the Soft sheets.
 They export 12 English sheets at 100% scale, each 1200 pixels wide and below one megabyte.
+
+## Inline property-panel inputs (opt-in)
+
+Load `InlineInputStyles.axaml` after both `FormStyles.axaml` and `InputsStyles.axaml`.
+`ThemeTokens.axaml` merges `InlineInputTokens.axaml`. Add `Classes="inlineInput"` to a TextBox, ComboBox
+(including `IsEditable="True"`), NumericUpDown, or NumberScrubber. Controls without
+the class keep all existing styles.
+
+```xml
+<StyleInclude Source="avares://Nvt.Core.Avalonia/Theme/FormStyles.axaml" />
+<StyleInclude Source="avares://Nvt.Core.Avalonia/Inputs/InputsStyles.axaml" />
+<StyleInclude Source="avares://Nvt.Core.Avalonia/Theme/InlineInputStyles.axaml" />
+<TextBox Classes="inlineInput" Text="Current gain" />
+<NumericUpDown Classes="inlineInput" Value="4.125">
+  <NumericUpDown.InnerRightContent>
+    <TextBlock Classes="inlineInputUnit" Text="mm" />
+  </NumericUpDown.InnerRightContent>
+</NumericUpDown>
+```
+
+Rest uses a soft fill and transparent frame. Hover, pressed and drop-down open
+use the same deeper fill; popup rows keep their existing styles. Pointer or
+keyboard editing clears the fill and reveals `NfcBorderBrush`. Only keyboard
+focus adds the existing exterior 2 DIP ring with a 2 DIP gap. The frame always
+reserves 1 DIP so text does not move. Both Pill and Square use compact 6 DIP
+corners (10 DIP on the exterior ring), 8 DIP horizontal padding and the existing
+Core control height. Existing `reducedMotion` classes still remove transitions.
+Inline NumericUpDown buttons fill the existing 28 DIP spinner column, giving both placements a 9.25 DIP stroked-glyph edge inset and aligning the right glyph with the ComboBox chevron without reducing hit targets.
+NumberScrubber retains its 4 x 12 DIP edge grip: its right edge is 2 DIP inside the control, 7.25 DIP outside the chevron column.
+
+Read-only (`IsReadOnly` on TextBox/NumericUpDown; `readOnly` on ComboBox) uses
+transparent fill/frame and muted text even on hover or focus, with no ring.
+ComboBox's `readOnly` class is an appearance contract; the application controls
+whether selection/editing is allowed. Disabled uses the rest fill, disabled text
+and no ring. The `error` class or native `:error` always wins for the frame,
+including disabled/read-only combinations. Editable text uses the primary role;
+units are separate TextBlocks with `inlineInputUnit`, using the secondary role.
+
+NumberScrubber uses the same state table, 32 DIP height, 6 DIP corners, reserved
+1 DIP frame and 8 DIP editor padding. Its drag area keeps the existing 6 DIP hit
+target, cursor and tooltip but paints no separate fill or separator. A pill
+4 x 12 DIP grip is centered vertically, 1 DIP inside the drag area's right edge.
+The short wide shape keeps it from reading as a text caret.
+It uses the secondary text role `NfcTextSecondaryBrush`, because the frame color
+is below 3:1 on the hover fill; disabled uses `NfcTextDisabledBrush`, and
+read-only hides it. The unstyled child paints nothing without `inlineInput`.
+Hover uses the same inline hover fill as the other controls. Pressing has no fill of its own. Editing and dragging clear the fill and show the
+frame. Initial pointer focus has no ring; Tab focus shows one unclipped ring
+around the entire row. A pointer click on an already Tab-focused inline TextBox
+retains its ring (measured with native Tab, pointer down and pointer up events:
+visible in all three states). NumberScrubber follows the same framework behavior:
+dragging temporarily hides the ring; release or capture loss restores it if the
+keyboard-focused editor still has focus. `IsReadOnly` applies the read-only role.
+The `error` class, native `:error`, and `DataValidationErrors` on either the
+scrubber or its editor override the outer frame even when disabled or read-only.
+The embedded validation presenter does not reserve space for an error icon, so
+validation cannot move the text; validation errors remain available on the owner.
+
+For NumberScrubber, include order is required: **Fluent -> FormStyles -> InputsStyles
+-> InlineInputStyles**. `InlineScrubberStylesTests` exercises both orders. Loading
+InputsStyles after the inline sheet restores the legacy body fill, corners and
+editor padding because both sheets have active class selectors. The outer height
+still resolves to 32 DIP, so that order produces a mixed appearance.
+
+No new public C# API or tokens are needed. C# adds a private
+`scrubbing` class to the existing body in `SetFocused`: selectors cannot observe
+pointer capture or the scrub session, and `.focused` also covers text editing.
+The input handler does not set the framework `:focus-visible` pseudo-class;
+its original focus behavior is retained for classified and unclassified controls.
+XAML bridges the private editor's `:focus-visible` through its `Tag` to the sibling
+ring and the editor's validation errors through a private body class. These
+bridges avoid adding focus/validation properties to the public control. Drag,
+wheel, live edits, commit/cancel, read-only enforcement and automation retain
+their existing behavior.
+
+All keys below have prefix `Nvt.Input.Inline.`; existing `Nvt.Form.*` tokens are unchanged.
+
+| Suffix | Light | Dark |
+|---|---|---|
+| `FillBrush`, `DisabledFillBrush` | `#E6ECF4` | `#1E2A40` |
+| `HoverFillBrush` | `#D3DDE8` | `#2A3B53` |
+| `EditingFillBrush`, `ReadOnlyFillBrush` | Transparent | Transparent |
+| `BorderBrush`, `HoverBorderBrush` | Transparent | Transparent |
+| `EditingBorderBrush` | `NfcBorderBrush` | Same alias |
+| `ErrorBorderBrush` | `NfcDangerBorderBrush` | Same alias |
+| `FocusBrush` | `Nvt.Controls.FocusBrush` | Same alias |
+| `TextBrush` | `NfcTextBrush` | Same alias |
+| `SecondaryTextBrush` | `NfcTextSecondaryBrush` | Same alias |
+| `ReadOnlyTextBrush` | `NfcTextMutedBrush` | Same alias |
+| `DisabledTextBrush` | `NfcTextDisabledBrush` | Same alias |
+| `Padding` / `BorderThickness` | `8,0` / `1` | Same |
+| `CornerRadius` / `FocusCornerRadius` | `NfcCompactCornerRadius` / `10` | Same |
+
+Measured by `InlineInputContrastTests` after compositing transparent brushes over
+the parent surface. Rest fill is deliberately below 3:1 and has no 3:1 assertion.
+
+| Measurement | Light | Dark |
+|---|---:|---:|
+| Rest fill / `NfcSurfaceBrush` | 1.189:1 | 1.234:1 |
+| Rest fill / `NfcSurfaceSubtleBrush` | 1.136:1 | 1.094:1 |
+| Hover fill / `NfcSurfaceBrush` | 1.375:1 | 1.562:1 |
+| Primary text on rest / hover | 12.308 / 10.642:1 | 11.664 / 9.213:1 |
+| Disabled text on rest | 3.836:1 | 4.202:1 |
+| Editing frame, minimum over both surfaces | 3.838:1 | 3.959:1 |
+| Error frame, minimum over all fills and both surfaces | 3.492:1 | 3.040:1 |
+| Keyboard ring, minimum over both surfaces | 6.359:1 | 8.692:1 |
+
+NumberScrubber grip contrast is measured from its actual painted brush by
+`InlineScrubberContrastTests`. Both shapes yield the same values; the grip uses
+full opacity in all enabled states. Surface columns cover both supported panel
+backgrounds, including when the editing fill is transparent.
+
+| Grip measurement | Light | Dark |
+|---|---:|---:|
+| `NfcTextSecondaryBrush` / rest fill | 6.376:1 | 9.685:1 |
+| `NfcTextSecondaryBrush` / hover fill | 5.513:1 | 7.650:1 |
+| `NfcTextSecondaryBrush` / `NfcSurfaceBrush` | 7.578:1 | 11.948:1 |
+| `NfcTextSecondaryBrush` / `NfcSurfaceSubtleBrush` | 7.243:1 | 10.600:1 |
+| Disabled grip / rest fill | 3.836:1 | 4.202:1 |
+
+Reproduce the English before/after property panels and state strips from the repository root:
+
+```powershell
+$env:DOTNET_CLI_UI_LANGUAGE='en'
+$env:VSLANG='1033'
+$env:PreferredUILang='en-US'
+$env:AVALONIA_TELEMETRY_OPTOUT='1'
+$env:NVT_INLINE_IMAGES_DIR="$PWD/artifacts/inline-input"
+dotnet test tests/Nvt.Core.Avalonia.Tests --no-restore -p:UseSharedCompilation=false --filter FullyQualifiedName~InlineInputRenderer --logger 'console;verbosity=normal'
+```
+
+The renderer follows `FormSheets`: real Fluent + Core controls, headless Skia,
+100% scale, transitions frozen, deterministic state previews. Output files:
+`artifacts/inline-input/inline-input-before-after-{pill|square}-{light|dark}.png`.
+Native pointer/Tab focus, editing, error layout, and unclipped ring geometry are
+verified separately by `InlineInputStylesTests` and `InlineScrubberBehaviorTests`.
+The before/after panels include a resting NumberScrubber with its visible inline
+grip. The dragging row contains only NumberScrubber; cells for controls without
+drag behavior are empty.
+`InlineScrubberStylesTests` covers all 1,024 combinations of hover, press, editing,
+dragging, keyboard focus, disabled, read-only, error and four error sources in each
+palette/shape, including grip visibility, disabled color and fixed geometry.
+`InlineScrubberContrastTests` measures actual body, editor, grip and ring brushes
+over both surfaces. The shared contrast thresholds apply to NumberScrubber,
+including its transparent editor and drag area.

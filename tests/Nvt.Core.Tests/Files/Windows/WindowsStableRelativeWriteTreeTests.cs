@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
 using Nvt.Core.Files.Windows;
+using Nvt.Core.TestSupport;
 using Xunit;
 using Nvt.Core.Launcher.Contracts;
 
@@ -96,7 +97,7 @@ public sealed class WindowsStableRelativeWriteTreeTests
         string reusedStaging = tree.StagingPath;
         _ = Directory.CreateDirectory(reusedStaging);
         string foreign = Path.Combine(reusedStaging, "foreign.txt");
-        File.WriteAllText(foreign, "foreign");
+        TestFiles.WriteAllText(foreign, "foreign");
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         cancellation.Cancel();
 
@@ -105,7 +106,7 @@ public sealed class WindowsStableRelativeWriteTreeTests
 
         Assert.Equal(WindowsStableCustodyIssue.None, tree.RollbackPromotionAndCleanup());
         Assert.False(Directory.Exists(finalPath));
-        Assert.Equal("foreign", File.ReadAllText(foreign));
+        Assert.Equal("foreign", TestFiles.ReadAllText(foreign));
     }
 
     /// <summary>A released descendant replacement is never mistaken for an owned file.</summary>
@@ -144,8 +145,8 @@ public sealed class WindowsStableRelativeWriteTreeTests
         Assert.Equal(WindowsStableCustodyIssue.None, tree.PrepareForPromotion());
         string stagedPayload = Path.Combine(tree.StagingPath, "nested", "payload.bin");
         string releasedOriginal = workspace.PathFor("released-original.bin");
-        File.Move(stagedPayload, releasedOriginal);
-        File.WriteAllText(stagedPayload, "foreign");
+        TestFiles.Move(stagedPayload, releasedOriginal);
+        TestFiles.WriteAllText(stagedPayload, "foreign");
 
         Assert.Equal(WindowsStableCustodyIssue.None, tree.Promote());
         string finalPath = Path.Combine(managedRoot, "versions", "0.10.6");
@@ -155,8 +156,8 @@ public sealed class WindowsStableRelativeWriteTreeTests
         Assert.False(captured.IsAcquired);
         Assert.Equal(WindowsStableCustodyIssue.Changed, captured.Issue);
         Assert.Equal(WindowsStableCustodyIssue.Changed, tree.RollbackPromotionAndCleanup());
-        Assert.Equal("foreign", File.ReadAllText(Path.Combine(finalPath, "nested", "payload.bin")));
-        Assert.Equal([1, 2, 3, 4], File.ReadAllBytes(releasedOriginal));
+        Assert.Equal("foreign", TestFiles.ReadAllText(Path.Combine(finalPath, "nested", "payload.bin")));
+        Assert.Equal([1, 2, 3, 4], TestFiles.ReadAllBytes(releasedOriginal));
     }
 
 

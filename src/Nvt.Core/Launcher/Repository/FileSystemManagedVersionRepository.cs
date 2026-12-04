@@ -91,10 +91,6 @@ public sealed partial class FileSystemManagedVersionRepository : IManagedVersion
             await using FileStream stream = OpenStablePackage(packagePath, package.PackageSize);
             return await verifier.VerifyAsync(stream, package, cancellationToken).ConfigureAwait(false);
         }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
         {
             return new(null, ManagedVersionInstallIssue.PackageUnavailable);
@@ -147,4 +143,7 @@ internal sealed class RepositoryOperations
     internal Action<string>? AfterPromotion { get; init; }
     internal Action? BeforeExtraction { get; init; }
     internal Func<string, Stream, Stream>? WrapExtractionDestination { get; init; }
+    // The failing step of an installation and its underlying result or exception, which the returned issue does not
+    // carry. An exception message can hold a machine path, so the receiver chooses what to print.
+    internal Action<string, object>? InstallFailed { get; init; }
 }

@@ -73,17 +73,44 @@ This module does not install helpers or change credentials.
 
 ## Push-GhAppBranch
 
-This function recreates the local `LocalBase..HEAD` tree difference as one remote commit.
-It uses the Git data API for blobs, trees, commits, and refs.
-It reads committed Git objects, including binary files, executable modes, symlinks, gitlinks, and deletions.
-It leaves uncommitted changes out of the commit.
+This function publishes the committed `LocalBase..HEAD` change of a worktree on a remote branch, as the App.
+It leaves uncommitted changes out. It reads committed Git objects, including binary files, executable modes, symlinks, gitlinks, and deletions.
+
+`-Method` chooses the transport:
+
+- `Git` (default): one `git push` over HTTPS with the App token.
+- `Api`: the Git data API, one request per changed file. Keep it as the fallback. It is slow for a large branch.
+
+By default the result is one commit with the HEAD tree and the message of `-MessageFile`.
+`-KeepCommits` (Git method only, without `-MessageFile`) copies each commit of `LocalBase..HEAD` with its message and author date.
+With `-KeepCommits`, every intermediate state of every file is published, so check the whole series first, not only the final tree.
+A merge commit in the series needs `-ExtraParent`, which names the merged base commit. That commit must already be on GitHub and is not copied.
+The command asks GitHub for each parent that it does not copy, and refuses a parent that GitHub does not have.
+
+Commits pushed by the `Git` method have the App as author and committer, as API commits have. Local commits are never pushed as they are, so a local name and address stay local.
+They are not signed: GitHub shows no "Verified" mark on them. Use `-Method Api` where a signed commit is required.
+
+How the `Git` method keeps the token inside:
+
+- `git` runs in an empty bare repository in the temporary folder. It borrows the objects of the worktree and is deleted afterwards.
+- It reads no system or global Git setting. No setting of the worktree applies either.
+- It gets few environment variables of the caller: `PATH`, `PATHEXT`, the Windows system and temporary folder variables, and the proxy variables. So no `GIT_*` variable, shell option or TLS key log setting of the caller applies.
+- Its home folder is the empty temporary one, so no login from a netrc file replaces the App.
+- The helper answers only a question for `https://github.com`. git also asks it for a proxy password, and gets no answer. A proxy that needs a password must carry it in `HTTPS_PROXY`.
+- A one-use credential helper reads the token from the environment of that process. The token is on no command line, in no URL, file or setting.
+- No hook runs, and no redirect is followed.
+- No force option is used, so GitHub accepts only a new branch or a fast-forward. Branch rules apply as before.
+- After the push the function reads the branch through the API and compares the SHA.
+- An error shows only the ref status line or the HTTP status.
+
+Without the system Git settings, a proxy set only there is not used. A proxy in `HTTPS_PROXY` still applies.
 
 HEAD must contain `LocalBase`. A branch cut from an older base would otherwise delete every file the base gained since. The function checks this before any `gh` call, so rebase onto the remote base first.
 The local base tree must equal the remote parent's tree.
+One exception applies to a single Git commit after the review-content proof succeeds: with `-LocalBase B -RemoteParent S -ExtraParent B`, the commit keeps S as its first parent and B as its second, even when their trees differ. This keeps the push non-force. The API method and `-KeepCommits` retain the base-tree check.
 Every commit, blob, and tree SHA must contain exactly 40 lowercase hexadecimal characters.
-The created tree must match the local HEAD tree before any ref changes.
-An existing ref advances with `force=false`.
-Only an HTTP 404 permits creating a missing ref.
+The new commit must have the local HEAD tree before any ref changes.
+With the `Api` method an existing ref advances with `force=false`, and only an HTTP 404 permits creating a missing ref.
 
 An open PR blocks a push unless `-AllowOpenPr` is present.
 Any owner review blocks a push even with that switch, with two exceptions.
@@ -92,18 +119,21 @@ Both keep the content that the owner reviewed, and both still need `-AllowOpenPr
 - `base-merge`: the pushed commit is the old head plus one clean merge of the base branch. The old head is the review request head, or a clean chain from it. The second parent (`-ExtraParent`) is contained in the base branch. The pushed tree is the recomputed merge tree. This is the rule of the merge proof, and it needs no patch-id.
 - `rebase`: the pushed commit has the patch-id that the review request recorded and the tree of the request head once both are merged into the current base. A request recorded without a patch-id cannot prove this, so a legacy registration is refused.
 
+After an owner review, `-KeepCommits` requires exactly one rebuilt commit whose parents, including their order, match the proven parents. A mismatch is refused before the push log or any remote write.
+
 The pushed commit does not exist yet, so the function builds a local probe commit with the same tree and parents. The probe changes no ref.
 `rebase` needs the patch-id and also the same integrated tree: the request head and the probe, each merged into the current base, must give one tree. The patch-id alone is not enough, because it ignores white space and line numbers.
 The function reads `HEAD` once. The guard, the diff and the published commit all use that one commit, even if `HEAD` moves meanwhile.
 The function reads the review request from the ledger (`-LedgerPath`, default as for the other functions).
 When an exception applies, the function appends one line to the push log before it pushes: `<time> push after owner review kind=base-merge|rebase pr=#N branch=B parents=...`. The log is `-PushLogPath`, default `push-after-review.log` beside the ledger. The result has the kind in `OwnerReviewPush`.
-Every other push after an owner review is refused with `#N has an owner review; push refused. Open a follow-up PR instead.` That includes a push whose content changed, a PR with no ledger entry, and any failure to prove the content.
+Every other push after an owner review is refused with `#N has an owner review; push refused. Open a follow-up PR instead.` That includes a push whose content changed, a `-KeepCommits` push of more than one commit, a PR with no ledger entry, and any failure to prove the content.
 `-ExtraParent` adds a second parent for a merge commit.
 
 ### Pushing a workflow file
 
-GitHub needs the `workflows` permission to create a tree that changes a file under `.github/workflows/`.
+GitHub needs the `workflows` permission to publish a change to a file under `.github/workflows/`, with either method. It takes the change without that permission only when another branch already has the same file.
 The module does not request it by default. Every other push is unchanged.
+Path checks, file counts and patch-ids cover the whole repository even when `-Worktree` names a subfolder and `diff.relative=true`.
 Add `-IncludeWorkflowsWrite` and `-WorkflowsLogPath <FILE>` to ask for it for one push.
 
 - The switch is off by default and is chosen for each push.
@@ -111,6 +141,8 @@ Add `-IncludeWorkflowsWrite` and `-WorkflowsLogPath <FILE>` to ask for it for on
 - Each use appends one line to the log file: UTC time, branch, file count and workflow file count. The line holds no token.
 - The helper receives one more argument, `-IncludeWorkflowsWrite`, for the token requests of that push only. The stored configuration does not change and nothing is cached.
 - If GitHub did not grant `workflows` to the installation, the helper says so and the function shows that fixed sentence: `Installation token lacks the requested workflows permission.` The owner accepts the new permission on the installation page.
+
+Every push is checked, with or without the switch. When an open PR of the branch has auto-merge on, a push that changes a file under `.github/workflows/` is refused, also with `-AllowOpenPr`, and nothing is pushed. The pushed commit is compared with the current head of the branch, so a merge of the base branch or a rebase that brings a workflow change counts too. The switch cannot decide this, because GitHub takes a workflow file without the permission when another branch already has the same file.
 
 ```powershell
 Push-GhAppBranch -Worktree . -LocalBase '<LOCAL_BASE_SHA>' `
@@ -133,10 +165,11 @@ The function leaves that PR open for inspection by default.
 `-CloseOnWrongAuthor` closes it through the App before throwing when the author does not match.
 `-Base` defaults to `main`, and `-Draft` creates a draft.
 Head and base names must identify branches in the configured repository.
-A PR that opens ready (without `-Draft`) is registered for owner review at once, as `Request-GhAppOwnerReview` does.
-The returned object has a `ReviewRequest` property with the recorded entry, or `$null` for a draft.
-A draft is never registered.
-`-LedgerPath` selects the ledger, and `-Worktree` adds the patch-id described under `Request-GhAppOwnerReview`.
+Opening a PR does not register it for owner review.
+`-RequestOwnerReview` registers a PR that opens ready, at once, as `Request-GhAppOwnerReview` does.
+The returned object has a `ReviewRequest` property with the recorded entry. It is `$null` when the PR is not registered.
+A draft is never registered, and `-Draft` with `-RequestOwnerReview` stops before any write. Use `Set-GhAppPullRequestReady` for a draft.
+`-LedgerPath` selects the ledger, and `-Worktree` adds the patch-id described under `Request-GhAppOwnerReview`. Both apply only with `-RequestOwnerReview`.
 
 ```powershell
 New-GhAppPullRequest -Head 'feature/example' -Title 'Add shared behavior' `
@@ -234,6 +267,21 @@ Add-GhAppReviewRecord -Number 7 -ExpectedHeadSha '<REVIEWED_HEAD_SHA>' `
     -Verdict accept -BodyFile .\review-notes.txt
 ```
 
+## New-GhAppInternalTag
+
+This function creates an annotated tag for an internal milestone, such as `v1.0.0-g.4`. It makes no GitHub Release.
+
+It accepts only `v<x>.<y>.<z>-g.<n>`, without leading zeros, and a 40-character commit SHA of the repository.
+It refuses a tag that exists and never moves one. It writes one UTC line to `-LogPath` before it creates the tag.
+A workflow that runs on tag pushes also runs for this tag, so check the repository's workflows first.
+If the ref write fails, the error names the tag object that was created and says what the ref is now:
+absent, pointing to the new object, pointing to another object, or unknown. The function does not retry.
+
+```powershell
+New-GhAppInternalTag -Tag v1.0.0-g.4 -CommitSha '<COMMIT_SHA>' `
+    -Message '<milestone name>' -LogPath ..\tags.log
+```
+
 ## Sync-GhAppLabels
 
 This function makes the labels of a definition file exist in one repository.
@@ -320,6 +368,35 @@ Use the same optional `-LedgerPath` when recording requests and merging.
 Request-GhAppOwnerReview -Number 7 -Worktree .
 ```
 
+## Enable-GhAppOwnerAutoMerge
+
+This function turns on auto-merge for a pull request that was just registered for owner review. GitHub then merges it when the owner approves.
+The [owner gate](../../actions/owner-gate/README.md) holds the merge until then.
+Call `Request-GhAppOwnerReview` for the same head first.
+
+The PR must be open, not a draft, from this repository, authored by `botLogin`, on the expected head and on the registered base.
+The function writes nothing and returns `Enabled = $false` when the base ruleset does not require `governance / owner-gate` from GitHub Actions (integration ID `15368`). Without that rule GitHub would merge with no owner approval.
+
+It refuses a PR that changes a file under `.github/workflows/`, including a rename out of that folder. A workflow with `statuses: write` can report the gate status itself. Merge such a PR after the owner approves it.
+It also refuses when it cannot read the whole file list: the count differs from `changed_files`, the PR has more than 3,000 files, or the head moved.
+A refused PR keeps no auto-merge: one left on by an earlier registration is turned off first.
+
+Otherwise it does these steps as the App:
+
+1. It turns off auto-merge that an earlier registration left on, then posts the registration comment. Only an owner approval newer than this comment counts.
+2. It adds the label `owner-review`. A label from an earlier registration is removed first, so that the gate runs again.
+3. It waits until the gate reports `pending` twice with `Waiting for owner approval (registration <comment ID>)`, naming the comment of step 1. It stops with an error after `-TimeoutSeconds` (default 300), and auto-merge stays off.
+4. It turns on auto-merge with a merge commit, bound to the expected head.
+
+The repository must allow auto-merge, and the App must be able to merge.
+It returns `Number`, `Head`, `Enabled` and `Reason`.
+Auto-merge does not update a branch that is behind, delete the branch or write a merge log.
+
+```powershell
+Request-GhAppOwnerReview -Number 7 -ExpectedHeadSha $head -Worktree .
+Enable-GhAppOwnerAutoMerge -Number 7 -ExpectedHeadSha $head
+```
+
 ## Set-GhAppPullRequestReady
 
 This function marks a draft ready and registers the owner review request for its head in one call.
@@ -365,6 +442,8 @@ Set-GhAppPullRequestBase -Number 7 -NewBase main -ExpectedHeadSha '<HEAD_SHA>' -
 ## Merge-GhAppApprovedPullRequest
 
 This function processes PR numbers in the caller's order.
+Every number must be a positive integer, given as an integer or as a decimal string. A `[char]` such as `'f'` (which PowerShell would convert to 102), a double, a bool, `0` or a negative number stops the call before any request.
+Every number must also have an entry in the review ledger of this repository. If one has none, the call stops before it reads or merges any PR of the batch.
 It skips closed or merged PRs.
 It stops the batch at the first unsafe operation or failed request.
 
@@ -406,7 +485,7 @@ The record goes below the request it belongs to:
 - A record binds to the request by `oldHead` and `requestedAt`. A record that does not match the latest request is ignored.
 - A rebase to another head with an approval that a record already spent stops: `owner approval <id> was already reused for <head>; a new owner approval is required`.
 - A different patch-id stops with a message that asks for a new review request. So does a head whose merged tree differs from the approved commit's, for example a change of white space only.
-- One merge call per PR runs at a time. A lock file next to the ledger (`<ledger>.<owner>_<repo>_<number>.lock`) makes a second call stop with `another merge of this pull request is running`.
+- One merge or `Enable-GhAppOwnerAutoMerge` call per PR runs at a time. A lock file next to the ledger (`<ledger>.<owner>_<repo>_<number>.lock`) makes a second call stop with `another merge or registration of this pull request is running`.
 
 The merge log adds `#N owner approval <id> reused from <S> (tree-equal); merged head <H>`.
 
@@ -473,6 +552,7 @@ Merge-GhAppApprovedPullRequest -Numbers 7,8 -Worktree . -LogPath .\merge.log -De
 ## Merge-GhAppTierBPullRequest
 
 This function merges one tier B pull request. The owner does not approve a tier B pull request, so the tool proves every condition itself and refuses when one fails.
+`-Number` must be a positive integer, given as an integer or as a decimal string. Any other value, such as a `[char]`, stops the call before any request.
 It needs no review request and no owner approval. It reads the PR, its reviews, its workflow runs, its files and its review threads.
 
 The tool refuses unless all of these hold:

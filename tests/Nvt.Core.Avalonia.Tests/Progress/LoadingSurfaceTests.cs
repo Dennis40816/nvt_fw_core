@@ -13,7 +13,6 @@ using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Media;
 using Avalonia.Platform;
 using Avalonia.Styling;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Nvt.Core.Avalonia.Focus;
 using Nvt.Core.Avalonia.Progress;
@@ -102,7 +101,7 @@ public sealed class LoadingSurfaceTests
         finally { host.Close(); }
     }
 
-    /// <summary>Attachment and each reveal use the existing focus behavior with Tab navigation.</summary>
+    /// <summary>Attachment and each reveal move keyboard focus without a focus ring.</summary>
     [AvaloniaFact]
     public void SurfaceTakesFocusOnAttachmentAndReveal()
     {
@@ -116,15 +115,17 @@ public sealed class LoadingSurfaceTests
         Window host = CreateHost(new Grid { Children = { other, surface } }, false);
         try
         {
-            Dispatcher.UIThread.RunJobs();
+            UiTestDispatcher.Capture(host).RunJobs();
             Assert.Same(surface, host.FocusManager?.GetFocusedElement());
-            Assert.Equal(NavigationMethod.Tab, navigation);
+            Assert.Equal(NavigationMethod.Unspecified, navigation);
+            Assert.DoesNotContain(":focus-visible", surface.Classes);
             surface.IsVisible = false;
             Assert.True(other.Focus());
             surface.IsVisible = true;
             Assert.Same(other, host.FocusManager?.GetFocusedElement());
-            Dispatcher.UIThread.RunJobs();
+            UiTestDispatcher.Capture(host).RunJobs();
             Assert.Same(surface, host.FocusManager?.GetFocusedElement());
+            Assert.DoesNotContain(":focus-visible", surface.Classes);
         }
         finally { host.Close(); }
     }
@@ -146,7 +147,7 @@ public sealed class LoadingSurfaceTests
         host.UpdateLayout();
         try
         {
-            Dispatcher.UIThread.RunJobs();
+            UiTestDispatcher.Capture(host).RunJobs();
             using var visibleFrame = host.CaptureRenderedFrame();
             Assert.NotNull(visibleFrame);
             Assert.Same(FindScrim(surface), host.InputHitTest(new Point(5, 5)));
@@ -155,7 +156,7 @@ public sealed class LoadingSurfaceTests
             Assert.Equal(0, presses);
             surface.IsVisible = false;
             host.UpdateLayout();
-            Dispatcher.UIThread.RunJobs();
+            UiTestDispatcher.Capture(host).RunJobs();
             using var hiddenFrame = host.CaptureRenderedFrame();
             Assert.NotNull(hiddenFrame);
             host.MouseDown(new Point(5, 5), MouseButton.Left);
@@ -217,6 +218,7 @@ public sealed class LoadingSurfaceTests
             Background = Brushes.White,
             RequestedThemeVariant = dark ? ThemeVariant.Dark : ThemeVariant.Light,
         };
+        UiTestDispatcher.Capture(host);
         foreach (string source in new[]
         {
             "avares://Nvt.Core.Avalonia/Progress/ProgressStyles.axaml",
@@ -251,7 +253,7 @@ public sealed class LoadingSurfaceTests
         Window host = CreateHost(control, dark);
         try
         {
-            Dispatcher.UIThread.RunJobs();
+            UiTestDispatcher.Capture(host).RunJobs();
             host.UpdateLayout();
             if (control.IsVisible)
             {

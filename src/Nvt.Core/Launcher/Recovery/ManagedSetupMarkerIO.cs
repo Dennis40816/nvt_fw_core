@@ -1,8 +1,8 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
 using System.Text.Json;
-using Nvt.Core.Files;
 using Nvt.Core.Launcher.Contracts;
+using Nvt.Core.Launcher.Persistence;
 using Nvt.Core.Launcher.Repository;
 
 namespace Nvt.Core.Launcher.Recovery;
@@ -42,16 +42,9 @@ internal sealed class ManagedSetupMarkerIO
         if (!stream.CanRead || !stream.CanSeek || stream.Length < 1 || stream.Length > _maximumMarkerBytes) return null;
         long length = stream.Length;
         stream.Position = 0;
-        BoundedReadResult read;
-        try
-        {
-            read = await BoundedFileReader.ReadAndHashAsync(stream, length, FileCaptureMode.CaptureBytes,
-                cancellationToken).ConfigureAwait(false);
-        }
-        catch (FileChangedDuringReadException exception) when (exception.ChangeKind == FileChangeKind.ShortRead)
-        { throw new EndOfStreamException("Unable to read beyond the end of the stream."); }
-        catch (FileChangedDuringReadException) { return null; }
-        ManagedSetupMarker? marker = DecodeValidated(read.Bytes!);
+        byte[]? bytes = await BoundedStateFile.ReadContentAsync(stream, length, cancellationToken).ConfigureAwait(false);
+        if (bytes is null) return null;
+        ManagedSetupMarker? marker = DecodeValidated(bytes);
         return marker is not null && IsMechanicalIdentity(marker)
             ? marker with { OwnedPaths = Array.AsReadOnly(marker.OwnedPaths.ToArray()) } : null;
     }

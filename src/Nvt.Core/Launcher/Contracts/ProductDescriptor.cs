@@ -31,18 +31,12 @@ public sealed class ProductDescriptor
         ArgumentException.ThrowIfNullOrWhiteSpace(registryId);
         ArgumentNullException.ThrowIfNull(archiveRootName);
         ArgumentNullException.ThrowIfNull(protocolNames);
-        if (!ContractValidation.IsSafeRelativePath(applicationExecutableRelativePath))
-        {
-            throw new ArgumentException("Application executable path is unsafe.", nameof(applicationExecutableRelativePath));
-        }
-        if (!ContractValidation.IsSafeRelativePath(launcherExecutableRelativePath))
-        {
-            throw new ArgumentException("Launcher executable path is unsafe.", nameof(launcherExecutableRelativePath));
-        }
-        if (!ContractValidation.IsSafeFileName(bootstrapExecutableFileName))
-        {
-            throw new ArgumentException("Bootstrap executable filename is unsafe.", nameof(bootstrapExecutableFileName));
-        }
+        ContractValidation.Reject(!ContractValidation.IsSafeRelativePath(applicationExecutableRelativePath),
+            "Application executable path is unsafe.", nameof(applicationExecutableRelativePath));
+        ContractValidation.Reject(!ContractValidation.IsSafeRelativePath(launcherExecutableRelativePath),
+            "Launcher executable path is unsafe.", nameof(launcherExecutableRelativePath));
+        ContractValidation.Reject(!ContractValidation.IsSafeFileName(bootstrapExecutableFileName),
+            "Bootstrap executable filename is unsafe.", nameof(bootstrapExecutableFileName));
 
         ProductId = productId;
         RuntimeIdentifier = runtimeIdentifier;
@@ -82,9 +76,9 @@ public sealed class ProductDescriptor
     public string GetArchiveRootName(ManagedAppVersion version)
     {
         string name = archiveRootName(version);
-        return ContractValidation.IsSafeFileName(name)
-            ? name
-            : throw new ArgumentException("Archive root must be a safe single directory name.", nameof(version));
+        ContractValidation.Reject(!ContractValidation.IsSafeFileName(name),
+            "Archive root must be a safe single directory name.", nameof(version));
+        return name;
     }
 }
 

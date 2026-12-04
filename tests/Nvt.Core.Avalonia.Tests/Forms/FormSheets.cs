@@ -10,6 +10,7 @@ using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
+using Nvt.Core.Hosting;
 using Nvt.Core.Avalonia.Theme;
 using Xunit;
 using static Nvt.Core.Avalonia.Tests.Choice.ChoiceTestHost;
@@ -29,7 +30,7 @@ internal static class FormSheets
     internal static void Render(string name, string description, Func<Control> build, ITestOutputHelper output,
         bool textOnly = false, bool comparison = false)
     {
-        string? destination = Environment.GetEnvironmentVariable("NVT_FORMS_IMAGES_DIR");
+        string? destination = HostEnvironment.GetVariable("NVT_FORMS_IMAGES_DIR");
         foreach (bool dark in comparison ? new[] { false } : new[] { false, true })
             foreach (ThemeShape shape in textOnly || comparison ? new[] { ThemeShape.Pill } : new[] { ThemeShape.Pill, ThemeShape.Square })
             {

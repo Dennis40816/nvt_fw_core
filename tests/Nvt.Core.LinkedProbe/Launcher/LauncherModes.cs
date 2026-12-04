@@ -15,7 +15,7 @@ namespace Nvt.Core.LinkedProbe.Launcher;
 internal static class LauncherModes
 {
     internal const string JobNamePrefix = @"Local\CoreFixture.ManagedTree";
-    private static readonly byte[] StartBytes = "START\n"u8.ToArray();
+    private static readonly byte[] _startBytes = "START\n"u8.ToArray();
 
     internal static ProductDescriptor Descriptor(ProbeContext context) => new(
         "Fixture", "test-runtime", "test-registry", "Fixture.exe", "launcher/Fixture.Launcher.exe",
@@ -180,7 +180,7 @@ internal static class LauncherModes
     {
         string? before = Environment.GetEnvironmentVariable(context.ProtocolNames.BootstrapIdentity);
         ManagedImmutableBootstrapIdentity? identity = capture.Outcome == InheritedManagedProcessLifetimeOutcome.Captured
-            ? new InheritedManagedBootstrapIdentityContext(Descriptor(context), 128).CaptureAndClear() : null;
+            ? InheritedManagedProcessLifetime.CaptureAndClearBootstrapIdentity(Descriptor(context), 128) : null;
         string? after = Environment.GetEnvironmentVariable(context.ProtocolNames.BootstrapIdentity);
         await File.WriteAllLinesAsync(context.Inputs.Required("marker"),
             [capture.Outcome.ToString(), before ?? "<null>", after ?? "<null>", identity?.FileName ?? "<null>",
@@ -198,8 +198,8 @@ internal static class LauncherModes
 
     internal static async Task<bool> WaitForFileAsync(string path, CancellationToken cancellationToken)
     {
-        long deadline = Environment.TickCount64 + 5_000;
-        while (!File.Exists(path) && Environment.TickCount64 < deadline)
+        long startTimestamp = TimeProvider.System.GetTimestamp();
+        while (!File.Exists(path) && TimeProvider.System.GetElapsedTime(startTimestamp) < TimeSpan.FromMilliseconds(5_000))
         {
             await Task.Delay(10, cancellationToken).ConfigureAwait(false);
         }
@@ -210,7 +210,7 @@ internal static class LauncherModes
     {
         using BootstrapStartGate gate = BootstrapStartGate.Capture(context.ProtocolNames);
         if (gate.Outcome != BootstrapStartGateInheritanceOutcome.Inherited) { return false; }
-        return await gate.WaitForStartAsync(StartBytes, context.CancellationToken).ConfigureAwait(false);
+        return await gate.WaitForStartAsync(_startBytes, context.CancellationToken).ConfigureAwait(false);
     }
 
     [DllImport("kernel32.dll", SetLastError = true)]

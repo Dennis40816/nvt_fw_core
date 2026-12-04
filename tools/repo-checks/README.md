@@ -13,6 +13,14 @@ The caller imports the files from `tools/repo-checks`.
 The engines return measurements and diagnostics.
 The caller selects files, prints results, and sets the process exit code.
 
+## Duplicate-code ratchet
+
+`dup_ratchet.py` finds identical C# token runs of at least 75 tokens under `src/`.
+It uses the Python standard library and Git. The matching and file selection are copied from
+the source duplicate-code ratchet; comments and using directives do not count.
+[Repository health](repo-health.md#duplicate-code-ratchet) runs it when
+`eng/code-health/dup-baseline.json` exists. Its total may only go down.
+
 ## Test duration report
 
 `duration_report.py` reads TRX files and does three things:

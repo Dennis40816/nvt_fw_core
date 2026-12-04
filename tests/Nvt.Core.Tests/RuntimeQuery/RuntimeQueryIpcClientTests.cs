@@ -1,6 +1,5 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
-using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
 using Nvt.Core.RuntimeQuery;
@@ -94,10 +93,10 @@ public sealed class RuntimeQueryIpcClientTests
         var clientTask = Task.Run(() =>
         {
             started.SetResult();
-            var watch = Stopwatch.StartNew();
+            long startTimestamp = TimeProvider.System.GetTimestamp();
             var response = RuntimeQueryIpcClient.SendRequest(pipeName,
                 new RuntimeQueryRequest("1", "probe", null), 3000, RuntimeQueryTestValues.NfhError);
-            return (Response: response, Elapsed: watch.Elapsed);
+            return (Response: response, Elapsed: TimeProvider.System.GetElapsedTime(startTimestamp));
         });
         try
         {

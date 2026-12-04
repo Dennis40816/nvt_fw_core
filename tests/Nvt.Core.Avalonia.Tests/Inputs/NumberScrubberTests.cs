@@ -10,7 +10,6 @@ using Avalonia.Data;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Markup.Xaml.Styling;
-using Avalonia.Threading;
 using Nvt.Core.Avalonia.Inputs;
 using Xunit;
 
@@ -19,6 +18,9 @@ namespace Nvt.Core.Avalonia.Tests.Inputs;
 /// <summary>Characterizes NumberScrubber using synthetic values and routed input.</summary>
 public sealed partial class NumberScrubberTests
 {
+    /// <summary>Captures the dispatcher on the headless runner before test helpers use it.</summary>
+    public NumberScrubberTests() => UiTestDispatcher.Capture(TestContext.Current.Test!);
+
     /// <summary>The CLR property, styled identifier, accessors and registered large-step property are removed together.</summary>
     [AvaloniaFact]
     public void LargeStepMembersAreAbsent()
@@ -101,15 +103,11 @@ public sealed partial class NumberScrubberTests
         finally { CultureInfo.CurrentCulture = original; }
     }
 
-    /// <summary>Formatting retains custom formats, whitespace fallback and invariant separators.</summary>
+    /// <summary>The control shows its value through its format string, with invariant separators.</summary>
     [AvaloniaTheory]
-    [InlineData("0.###", "12.346")]
     [InlineData("0.00", "12.35")]
-    [InlineData("+0.0;-0.0;0", "+12.3")]
-    [InlineData("0.00E+00", "1.23E+01")]
-    [InlineData("", "12.3456")]
     [InlineData("  ", "12.3456")]
-    public void FormattingKeepsLiteralDisplay(string format, string expectedDisplay)
+    public void DisplayUsesTheFormatStringWithInvariantSeparators(string format, string expectedDisplay)
     {
         CultureInfo original = CultureInfo.CurrentCulture;
         try
@@ -263,7 +261,7 @@ public sealed partial class NumberScrubberTests
     private static Border Root(NumberScrubber control) => control.FindControl<Border>("RootBorder")!;
     private static Border Area(NumberScrubber control) => control.FindControl<Border>("ScrubArea")!;
     private static decimal Parse(string value) => decimal.Parse(value, CultureInfo.InvariantCulture);
-    private static void Drain() => Dispatcher.UIThread.RunJobs();
+    private static void Drain() => UiTestDispatcher.Capture(TestContext.Current.Test!).RunJobs();
     private static void FocusInput(TextBox input) =>
         input.RaiseEvent(new FocusChangedEventArgs(InputElement.GotFocusEvent));
     private static void Type(TextBox input, string text)

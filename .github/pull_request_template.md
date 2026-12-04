@@ -10,6 +10,15 @@ This pull request <what it changes, in one sentence, and why now>.
 
 <!-- Required for any visible change: Light and Dark, every state. Remove this section otherwise. -->
 
+## Duplication
+
+<!-- Count concepts, not lines: a button, a file row, a name parser, an output layout, a data load.
+     Look for an existing implementation first. Write "none" when a line does not apply. -->
+
+- New copies added: <none, or each concept that now has one more implementation, and why>
+- Copies removed: <none, or each concept and how many implementations remain>
+- Styles or animations removed: <none, or what a user can no longer see; UI changes only>
+
 ## Checks
 
 - Build: <whole solution, zero warnings and errors>

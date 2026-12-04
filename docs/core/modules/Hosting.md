@@ -28,3 +28,7 @@ New work for the NFH rewrite (owner 2026-11-09 17:34: 「core 部分可以再 pc
 ## Verification
 
 [`HostingTests`](../../../tests/Nvt.Core.Tests/Hosting/HostingTests.cs) covers an absolute folder path, a set variable, an unset variable and a null or empty name.
+
+## AppBuildChannel
+
+`AppBuildChannel.IsDevelopmentVersion(string? informationalVersion)` is the pure version-channel mechanism from NFH (`nvt-freeform-helper`), frozen `origin/main` commit `d5b5d131bb8b9a6d6aee37294c1c26226884b7c1`, `src/FreeformHelper.UI/Services/AppBuildChannel.cs`. Null or blank means development; metadata from the first `+` is ignored; a `-` in the remaining version means development. Core does not inspect its own assembly. The host supplies its informational version and retains page visibility policy. [`AppBuildChannelTests`](../../../tests/Nvt.Core.Tests/Hosting/AppBuildChannelTests.cs) ports all seven NFH cases. NFH can delete the classification helper after moving its assembly lookup to the host; adoption remains pending.

@@ -9,7 +9,6 @@ using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Xunit;
 
@@ -41,6 +40,7 @@ internal static class DividerTestHost
             FontFamily = new FontFamily("avares://Avalonia.Fonts.Inter/Assets#Inter"),
             FontSize = 13
         };
+        UiTestDispatcher.Capture(host);
         var fluent = new FluentTheme();
         host.Styles.Add(fluent);
         if (styles)
@@ -76,7 +76,7 @@ internal static class DividerTestHost
 
     internal static void Flush(Window host)
     {
-        Dispatcher.UIThread.RunJobs();
+        UiTestDispatcher.Capture(host).RunJobs();
         host.UpdateLayout();
     }
 

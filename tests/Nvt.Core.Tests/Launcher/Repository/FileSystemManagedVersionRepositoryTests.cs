@@ -6,6 +6,7 @@ using Nvt.Core.Launcher.Repository;
 using Nvt.Core.Tests.Launcher.Contracts;
 using Nvt.Core.Tests.Launcher.Verification;
 using Xunit;
+using TestFiles = Nvt.Core.TestSupport.TestFiles;
 
 namespace Nvt.Core.Tests.Launcher.Repository;
 
@@ -92,6 +93,7 @@ public sealed class FileSystemManagedVersionRepositoryTests
         await File.AppendAllTextAsync(fixture.InstalledPath("README.txt"), "tampered", TestContext.Current.CancellationToken);
         var damaged = await fixture.InventoryAsync(installed.Admission!);
         Assert.False(installed.WasAlreadyInstalled);
+        Assert.Null(installed.FailureDetail);
         Assert.Equal(1, healthy.Inventory!.HealthyCount);
         Assert.Equal(1, damaged.Inventory!.DamagedCount);
         Assert.Equal(ManagedVersionDamageReason.ContentMismatch, Assert.Single(damaged.Inventory.Versions).DamageReason);
@@ -110,7 +112,7 @@ public sealed class FileSystemManagedVersionRepositoryTests
         string otherSource = fixture.PathFor("other-source");
         string changedPath = Path.Combine(otherSource, Assert.IsType<string>(changed.Candidate.PackagePath.Value));
         Directory.CreateDirectory(Path.GetDirectoryName(changedPath)!);
-        await File.WriteAllBytesAsync(changedPath, changed.PackageBytes, TestContext.Current.CancellationToken);
+        await TestFiles.WriteAllBytesAsync(changedPath, changed.PackageBytes, TestContext.Current.CancellationToken);
         var conflict = await new FileSystemManagedVersionRepository(ContractFixture.Descriptor, changed.Policy,
             PackageFixture.FrozenLimits, fixture.Codec).InstallAsync(fixture.ManagedRoot, otherSource, changed.Candidate,
                 TestContext.Current.CancellationToken);
@@ -118,8 +120,10 @@ public sealed class FileSystemManagedVersionRepositoryTests
         Assert.True(second.IsSuccess, second.Issue.ToString());
         Assert.True(second.WasAlreadyInstalled);
         Assert.Equal(ManagedVersionInstallIssue.IdentityConflict, conflict.Issue);
+        Assert.Equal("admission-comparison", conflict.FailureDetail);
+        Assert.Null(second.FailureDetail);
         Assert.Equal(first.Admission, second.Admission);
-        Assert.Equal(fixture.Package.Files["README.txt"], await File.ReadAllBytesAsync(fixture.InstalledPath("README.txt"),
+        Assert.Equal(fixture.Package.Files["README.txt"], await TestFiles.ReadAllBytesAsync(fixture.InstalledPath("README.txt"),
             TestContext.Current.CancellationToken));
     }
 
@@ -145,7 +149,7 @@ public sealed class FileSystemManagedVersionRepositoryTests
     {
         using var fixture = new RepositoryFixture();
         Directory.CreateDirectory(fixture.VersionRoot);
-        await File.WriteAllTextAsync(fixture.InstalledPath("unknown.txt"), "unknown", TestContext.Current.CancellationToken);
+        await TestFiles.WriteAllTextAsync(fixture.InstalledPath("unknown.txt"), "unknown", TestContext.Current.CancellationToken);
         var observed = await fixture.Repository.InventoryAsync(fixture.ManagedRoot, [], null, null, null,
             TestContext.Current.CancellationToken);
         var deleted = await fixture.Repository.DeleteAsync(fixture.ManagedRoot,
@@ -192,7 +196,7 @@ public sealed class FileSystemManagedVersionRepositoryTests
         }
         else if (mutation == "extra")
         {
-            await File.WriteAllTextAsync(fixture.InstalledPath("extra.txt"), "extra", TestContext.Current.CancellationToken);
+            await TestFiles.WriteAllTextAsync(fixture.InstalledPath("extra.txt"), "extra", TestContext.Current.CancellationToken);
         }
         else if (mutation == "manifest")
         {
@@ -220,6 +224,48 @@ public sealed class FileSystemManagedVersionRepositoryTests
         Assert.False(Directory.Exists(fixture.VersionRoot));
         Assert.Equal(ManagedVersionDeleteIssue.NotInstalled, await fixture.Repository.DeleteAsync(fixture.ManagedRoot,
             installed.Admission, null, TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>A failed installation names its failing step, which the returned issue does not carry.</summary>
+    [Fact]
+    public async Task InstallNamesTheFailingStep()
+    {
+        RepositoryFixture.RequireWindows();
+        var steps = new List<string>();
+        using var fixture = new RepositoryFixture(operations: new RepositoryOperations
+        {
+            InstallFailed = (step, detail) => steps.Add(RepositoryCrashTests.DescribeFailedStep(step, detail)),
+        });
+
+        var result = await fixture.Repository.InstallAsync(fixture.PathFor("missing"), fixture.SourceRoot,
+            fixture.Package.Candidate, TestContext.Current.CancellationToken);
+
+        Assert.Equal(ManagedVersionInstallIssue.PromotionFailed, result.Issue);
+        Assert.StartsWith("AcquireManagedRoot: ", Assert.Single(steps), StringComparison.Ordinal);
+        Assert.StartsWith("managed-root-capture:", result.FailureDetail, StringComparison.Ordinal);
+    }
+
+    /// <summary>An installation stopped by an exception names the source lines that raised it, without a machine path.</summary>
+    [Fact]
+    public async Task InstallNamesTheLinesOfAnException()
+    {
+        RepositoryFixture.RequireWindows();
+        var steps = new List<string>();
+        using var fixture = new RepositoryFixture(operations: new RepositoryOperations
+        {
+            InstallFailed = (step, detail) => steps.Add(RepositoryCrashTests.DescribeFailedStep(step, detail)),
+        });
+        string packagePath = Path.Combine(fixture.SourceRoot, fixture.Package.Candidate.PackagePath.Value!);
+        using var held = new FileStream(packagePath, FileMode.Open, FileAccess.Read, FileShare.None);
+
+        var result = await fixture.InstallAsync();
+
+        Assert.Equal(ManagedVersionInstallIssue.PromotionFailed, result.Issue);
+        string step = Assert.Single(steps);
+        Assert.Equal("exception:IOException", result.FailureDetail);
+        Assert.StartsWith("IOException: 0x80070020 at ", step, StringComparison.Ordinal);
+        Assert.Contains("FileSystemManagedVersionRepository.cs:", step, StringComparison.Ordinal);
+        Assert.DoesNotContain(Path.DirectorySeparatorChar, step);
     }
 
     /// <summary>A missing managed root remains absent rather than being bootstrapped by an update.</summary>

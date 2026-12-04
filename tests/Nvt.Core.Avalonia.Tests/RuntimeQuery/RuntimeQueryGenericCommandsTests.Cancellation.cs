@@ -23,7 +23,7 @@ public sealed partial class RuntimeQueryGenericCommandsTests
     public async Task CancelledGenericHandlerNeverStartsWork(string name)
     {
         using var cancellation = new CancellationTokenSource();
-        cancellation.Cancel();
+        await cancellation.CancelAsync();
         var options = Options() with
         {
             GetMainWindow = () => throw new InvalidOperationException("Window lookup must not run."),

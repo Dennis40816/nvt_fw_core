@@ -111,11 +111,11 @@ public sealed class LauncherInstallationSelfTestTests
 
 internal sealed class SelfTestFixture : IDisposable
 {
-    private readonly TestWorkspace workspace = new();
+    private readonly TestWorkspace _workspace = new();
 
     internal SelfTestFixture()
     {
-        Root = Directory.CreateDirectory(workspace.PathFor("managed")).FullName;
+        Root = Directory.CreateDirectory(_workspace.PathFor("managed")).FullName;
         Admission = ContractFixture.Admission(ContractFixture.App100, "self-test-admission", 'c');
         Identity = ContractFixture.CreateIdentity(owner: Admission.Version, ownerAdmissionIdentity: Admission.AdmissionIdentity,
             ownerReleaseManifestSha256: Admission.ReleaseManifestSha256);
@@ -123,7 +123,7 @@ internal sealed class SelfTestFixture : IDisposable
             [Admission], null, null, false, managedRootIdentity: Root), VersionManagerStateLoadIssue.None) };
         LauncherStore = new() { Initial = new(LauncherBootstrapState.Create(Root, Identity, Identity, null, null),
             LauncherBootstrapStateLoadIssue.None) };
-        BootstrapPath = workspace.Write("managed/" + ContractFixture.BootstrapFileName, [1, 2, 3]);
+        BootstrapPath = _workspace.Write("managed/" + ContractFixture.BootstrapFileName, [1, 2, 3]);
     }
 
     internal string Root { get; }
@@ -134,7 +134,7 @@ internal sealed class SelfTestFixture : IDisposable
     internal SelfTestLauncherStore LauncherStore { get; }
     internal FileSystemLauncherInstallationSelfTest Query(int maximumBytes = 200_000_000) =>
         new(ContractFixture.Descriptor, maximumBytes, Root, AppReader, LauncherStore, new SelfTestLauncherRepository(Identity));
-    public void Dispose() => workspace.Dispose();
+    public void Dispose() => _workspace.Dispose();
 }
 
 internal sealed class SelfTestAppReader : IVersionManagerStateReader

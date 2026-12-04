@@ -6,6 +6,7 @@ using System.Reflection;
 using System.Text;
 using Nvt.Core.Launcher.Activation;
 using Nvt.Core.Launcher.Repository;
+using Nvt.Core.TestSupport;
 using Nvt.Core.Tests.Launcher.Contracts;
 using Nvt.Core.Tests.Launcher.Verification;
 using Xunit;
@@ -22,7 +23,11 @@ public sealed class RepositoryCrashTests
     public async Task HardStopAfterVerifiedStagingOrPromotionPreservesObservedPrefix(bool afterPromotion)
     {
         RepositoryFixture.RequireWindows();
-        using var fixture = new RepositoryFixture();
+        var failedSteps = new List<string>();
+        using var fixture = new RepositoryFixture(operations: new RepositoryOperations
+        {
+            InstallFailed = (step, detail) => failedSteps.Add(DescribeFailedStep(step, detail)),
+        });
         string marker = fixture.PathFor("installation-gate.txt");
         var start = new ProcessStartInfo("pwsh")
         {
@@ -47,8 +52,8 @@ public sealed class RepositoryCrashTests
         Task<string> stderr = process.StandardError.ReadToEndAsync(TestContext.Current.CancellationToken);
         try
         {
-            var elapsed = Stopwatch.StartNew();
-            while (!File.Exists(marker) && !process.HasExited && elapsed.Elapsed < TimeSpan.FromSeconds(60))
+            long elapsed = TimeProvider.System.GetTimestamp();
+            while (!File.Exists(marker) && !process.HasExited && TimeProvider.System.GetElapsedTime(elapsed) < TimeSpan.FromSeconds(60))
             {
                 await Task.Delay(25, TestContext.Current.CancellationToken);
             }
@@ -57,7 +62,7 @@ public sealed class RepositoryCrashTests
                 Assert.Fail("Repository probe exited before its physical gate: " + await stdout + await stderr);
             }
             Assert.True(File.Exists(marker), "Repository probe did not reach its physical gate.");
-            string observed = await File.ReadAllTextAsync(marker, TestContext.Current.CancellationToken);
+            string observed = await TestFiles.ReadAllTextAsync(marker, TestContext.Current.CancellationToken);
             Assert.Equal(afterPromotion, Directory.Exists(fixture.VersionRoot));
             Assert.True(Directory.Exists(observed));
             Assert.Equal(fixture.Package.Files.Count + 3,
@@ -67,7 +72,8 @@ public sealed class RepositoryCrashTests
             await Task.WhenAll(stdout, stderr);
             await AssertInventoryAfterHardStopAsync(fixture, observed, afterPromotion);
             var restarted = await fixture.InstallAsync();
-            Assert.True(restarted.IsSuccess, restarted.IsSuccess ? string.Empty : DescribeRestartFailure(fixture, process, restarted.Issue.ToString()));
+            Assert.True(restarted.IsSuccess, restarted.IsSuccess ? string.Empty
+                : DescribeRestartFailure(fixture, process, restarted.Issue + " at " + string.Join(", ", failedSteps)));
             Assert.Equal(afterPromotion, restarted.WasAlreadyInstalled);
         }
         finally
@@ -80,8 +86,15 @@ public sealed class RepositoryCrashTests
         }
     }
 
+    // An exception is reduced to its HResult and its source file names and lines. Its message can hold a machine path.
+    internal static string DescribeFailedStep(string step, object detail) => detail is Exception exception
+        ? $"{step}: 0x{exception.HResult:X8} at " + string.Join(" < ", new StackTrace(exception, fNeedFileInfo: true)
+            .GetFrames().Where(frame => frame.GetFileName() is not null)
+            .Select(frame => $"{Path.GetFileName(frame.GetFileName())}:{frame.GetFileLineNumber()}"))
+        : $"{step}: {detail}";
+
     /// <summary>
-    /// Names the evidence that a failed restart needs: the issue, whether the probe root has exited, and the names and
+    /// Names the evidence that a failed restart needs: the issue, the failing step, whether the probe root has exited, and the names and
     /// sizes of everything under the fixture root. Paths are relative, so the message holds no machine path.
     /// </summary>
     private static string DescribeRestartFailure(RepositoryFixture fixture, Process probe, string issue)
@@ -159,13 +172,13 @@ internal static class InstallationCrashProbe
         });
         // The parent wrote the source package; ZIP entry times differ between runs, so hash the parent's bytes.
         string sourcePackage = Path.Combine(fixtureRoot, "source", Assert.IsType<string>(package.Candidate.PackagePath.Value));
-        var candidate = package.CandidateFor(File.ReadAllBytes(sourcePackage));
+        var candidate = package.CandidateFor(TestFiles.ReadAllBytes(sourcePackage));
         void Hold(string path)
         {
             // Publish the complete marker atomically so the parent never reads a partial file.
             string pending = marker + ".pending";
-            File.WriteAllText(pending, path);
-            File.Move(pending, marker);
+            TestFiles.WriteAllText(pending, path);
+            TestFiles.Move(pending, marker);
             using var gate = new ManualResetEvent(false);
             gate.WaitOne();
         }

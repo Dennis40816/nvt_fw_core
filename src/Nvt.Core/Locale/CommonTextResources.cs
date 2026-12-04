@@ -162,8 +162,6 @@ public sealed class CommonTextResources
             : $"Load {next} more ({remaining} remaining)";
     }
 
-    private string Pick(string english, string traditionalChinese)
-    {
-        return Language == CommonLanguage.TraditionalChinese ? traditionalChinese : english;
-    }
+    private string Pick(string english, string traditionalChinese) =>
+        Language == CommonLanguage.TraditionalChinese ? traditionalChinese : english;
 }

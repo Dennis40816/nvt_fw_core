@@ -14,8 +14,8 @@ namespace Nvt.Core.Tests.Processes;
 [Collection(ProcessSerialCollection.Name)]
 public sealed class SystemExternalProcessRunnerLifetimeBoundaryTests
 {
-    private static readonly string[] ExitArguments = ["--mode", "exit"];
-    private static readonly TimeSpan Watchdog = TimeSpan.FromSeconds(40);
+    private static readonly string[] _exitArguments = ["--mode", "exit"];
+    private static readonly TimeSpan _watchdog = TimeSpan.FromSeconds(40);
     private static readonly ExternalProcessCleanupTiming Fast = new(
         TimeSpan.FromMilliseconds(1500), TimeSpan.FromMilliseconds(300), TimeSpan.FromMilliseconds(500));
 
@@ -47,7 +47,7 @@ public sealed class SystemExternalProcessRunnerLifetimeBoundaryTests
         var capacity = new ExternalProcessCapacity(limit);
         var invocations = new List<RetainedReaders>();
         var request = new ExternalProcessStartInfo(
-            ProcessProbe.Executable, workspace.RootPath, ExitArguments, TimeSpan.FromSeconds(30));
+            ProcessProbe.Executable, workspace.RootPath, _exitArguments, TimeSpan.FromSeconds(30));
         try
         {
             for (int count = 0; count < limit; count++)
@@ -106,7 +106,7 @@ public sealed class SystemExternalProcessRunnerLifetimeBoundaryTests
     /// </summary>
     private static async Task AdvancePastCleanupDeadlineAsync(ManualTimeProvider time, List<RetainedReaders> invocations)
     {
-        await time.WhenPendingAsync(invocations.Count, Fast.Deadline, TestToken).WaitAsync(Watchdog, TestToken);
+        await time.WhenPendingAsync(invocations.Count, Fast.Deadline, TestToken).WaitAsync(_watchdog, TestToken);
         time.Advance(Fast.Deadline);
         foreach (RetainedReaders invocation in invocations)
         {
@@ -117,15 +117,15 @@ public sealed class SystemExternalProcessRunnerLifetimeBoundaryTests
     private static async Task AssertRefusedAtCapacityAsync(SystemExternalProcessRunner runner, ExternalProcessStartInfo request, int limit)
     {
         ExternalProcessCleanupCapacityException refused = await Assert.ThrowsAsync<ExternalProcessCleanupCapacityException>(
-            () => runner.RunAsync(request, TestToken).AsTask().WaitAsync(Watchdog, TestToken));
+            () => runner.RunAsync(request, TestToken).AsTask().WaitAsync(_watchdog, TestToken));
         Assert.Equal(limit, refused.Limit);
         Assert.Equal(limit, refused.InUseInvocations);
     }
 
     private static async Task AssertDetachedWithHeldOutputAsync(RetainedReaders invocation)
     {
-        ExternalProcessResult result = await invocation.Run.WaitAsync(Watchdog, TestToken);
-        await invocation.Detached.WaitAsync(Watchdog, TestToken);
+        ExternalProcessResult result = await invocation.Run.WaitAsync(_watchdog, TestToken);
+        await invocation.Detached.WaitAsync(_watchdog, TestToken);
         Assert.Equal(0, result.ExitCode);
         Assert.False(result.TimedOut);
         Assert.Equal(ExternalProcessCleanup.OutputStreamHeldOpen, result.Cleanup);
@@ -142,10 +142,10 @@ public sealed class SystemExternalProcessRunnerLifetimeBoundaryTests
         int limit = invocations.Count;
         RetainedReaders first = invocations[0];
         Settle(first.Readers, settlement);
-        await first.Released.WaitAsync(Watchdog, TestToken);
+        await first.Released.WaitAsync(_watchdog, TestToken);
         Assert.Equal(limit - 1, capacity.InUse);
 
-        ExternalProcessResult accepted = await next.RunAsync(request, TestToken).AsTask().WaitAsync(Watchdog, TestToken);
+        ExternalProcessResult accepted = await next.RunAsync(request, TestToken).AsTask().WaitAsync(_watchdog, TestToken);
         Assert.Equal(0, accepted.ExitCode);
         Assert.Equal(ExternalProcessCleanup.Complete, accepted.Cleanup);
         Assert.Equal(limit - 1, capacity.InUse);
@@ -153,7 +153,7 @@ public sealed class SystemExternalProcessRunnerLifetimeBoundaryTests
         foreach (RetainedReaders invocation in invocations.Skip(1))
         {
             Settle(invocation.Readers, settlement);
-            await invocation.Released.WaitAsync(Watchdog, TestToken);
+            await invocation.Released.WaitAsync(_watchdog, TestToken);
         }
     }
 
@@ -165,8 +165,8 @@ public sealed class SystemExternalProcessRunnerLifetimeBoundaryTests
         }
         foreach (RetainedReaders invocation in invocations)
         {
-            _ = await invocation.Run.WaitAsync(Watchdog, TestToken);
-            await invocation.Released.WaitAsync(Watchdog, TestToken);
+            _ = await invocation.Run.WaitAsync(_watchdog, TestToken);
+            await invocation.Released.WaitAsync(_watchdog, TestToken);
         }
     }
 

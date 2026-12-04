@@ -8,6 +8,8 @@
 目標框架是 `net10.0`，沒有新增套件。
 控制器與控制項位於 `Nvt.Core.Avalonia.LogConsole`。控制器持有投影與持久狀態；列表見[列表檢視](#列表檢視)。
 
+`Nvt.Core.LogConsole` 的 internal 機制包含 `ConsoleRowSelection`（取代、加入、移除、切換、含端點範圍、群組成員與展開集合）、`ConsoleCopyText`（上限 65,536 個 UTF-16 字元、截斷時不切開 surrogate 的剪貼簿組字）及 `ConsoleLevelSummary`（等級集合分類與隱藏的錯誤數）。匯出與有上限的複製共用 `ConsoleExportFormatter.Prefix` 與 `Suffix`：以 invariant culture 表示的絕對本地時間、可省略的等級、固定的 source ID，以及 ` ×N`。複製保留字元上限，匯出保留完整內容。畫面的時間選項各自獨立。這些型別與輔助方法維持 internal；同版本的 Avalonia 套件透過 `InternalsVisibleTo` 使用，不增加公開 API。
+
 ## 設計與來源
 
 這是已核准 Console 設計的新實作，不是產品 console 的直接移植。
@@ -15,6 +17,14 @@
 NFH 量測包含產品投影與 UI 工作；不同 workload 不能作為直接的 UI 效能比較。
 此模組的效能測試只量測純投影，不能直接證明 UI 改善。
 非 UI 資料層沒有 UI 或產品邏輯。
+
+選取、複製文字與等級摘要的擷取：凍結基準記錄在擷取的 commit 訊息。擷取路徑：
+
+- `src/Nvt.Core.Avalonia/LogConsole/ConsoleRowInteraction.cs`
+- `src/Nvt.Core.Avalonia/LogConsole/ConsoleRowSelection.cs`
+- `src/Nvt.Core.Avalonia/LogConsole/ConsoleCopyText.cs`
+- `src/Nvt.Core.Avalonia/LogConsole/ConsoleLevelSummary.cs`
+- `src/Nvt.Core/LogConsole/ConsoleExportFormatter.cs`
 
 ## 狀態結構
 
@@ -182,7 +192,7 @@ RowCount 是投影列數，多行訊息不增加事件數。
 
 遵循已核准 Console redesign 的「v3 更新」、「由 app 注入／SourceRegistry」、
 「增量連結解析」與「去重與篩選的投影」。沒有 UI、產品型別、resource lookup、
-thread culture 讀取、本地時區查詢或檔案系統存取。Store admission、ownership、rejection、
+thread culture 讀取或檔案系統存取。只有 copy 與 export 讀取系統的本地時區。Store admission、ownership、rejection、
 dedupe 與 scanner grammar 維持不變。
 
 ### 來源 registry
@@ -217,8 +227,9 @@ App 傳入已解析的 template 與明確 `CultureInfo`，projection 期間不�
 是唯一時間格式計算路徑。Placeholder 0 接收依 culture 以 `"0.0"` 格式化的秒數，例如 `2.3` 或 `2,3`。範本只在 Relative 模式格式化：格式錯誤的範本在該模式下由投影拋出 `FormatException`，Absolute 與 Hidden 模式則忽略。
 暫停仍以 `PausedAt` 為基準，後續 capture 或 presentation 變更不會推進相對時間。
 Hidden 維持空字串；absolute 維持 invariant `HH:mm:ss.fff`，以明確 `TimeZoneInfo` 轉換。
-App 可傳自己選擇的本地時區或 UTC；Core 不自行取得本地時區。
-Copy 與 stream export 維持 store 的 UTC occurrence timestamp，不受畫面選項影響。
+App 可傳自己選擇的本地時區或 UTC；projection 不自行取得本地時區。
+Copy 與 stream export 把每筆 occurrence timestamp 轉成系統本地時區（`TimeZoneInfo.Local`），不受畫面選項影響。
+要讓畫面一致的 App，把 `TimeZoneInfo.Local` 傳給 `AbsoluteTimeZone`。
 
 ### 首行 metadata
 
@@ -297,7 +308,7 @@ Entry 數、span 數與 target 字元都有獨立 retention limit。
 Stream 匯出以有界 chunks 讀寫，不建立完整匯出字串或 byte array。
 回傳字串的複製方法只為呼叫端要求的最後輸出配置記憶體。
 IncludeTime 與 IncludeLevel 預設開啟，彼此獨立。
-匯出時間使用 UTC clock time，不受畫面時間模式影響。
+匯出時間是系統本地時區的 clock time，不受畫面時間模式影響。
 來源與完整訊息一定保留，原始換行不變，列間以 LF 分隔。
 重複列保留 `×N`，不讀取截斷畫面或舊格式化字串。
 宿主提供的 copy-visible 與檔案匯出須 await `CaptureLatestAsync(cancellationToken)`，再投影該固定版本。
@@ -382,6 +393,7 @@ Sources 只顯示圖示。休止動作沒有底色或外框；等級開關顯示
 的文案並隱藏 Reset filters；篩選後沒有符合項目時，顯示本地化篩選摘要與 Reset filters。
 Console 動作按鈕與選單項目以區域 DynamicResource 樣式，直接將字型 family、size、weight
 綁定 Core Body role，包含中文來源名稱；其他控制項保留既有字型角色。
+工具列與標題的動作按鈕使用 Core 的[按鈕色調](Theme.zh-TW.md)。清單的 Jump to latest 按鈕是 floating 主要按鈕，保留填色。
 
 標題的 `Title` 預設為 Console。App 綁定 `CopySelectedCommand`、`CopyVisibleCommand`、
 `SaveLogCommand`；選單提供獨立的 Include time 與 Include level。工具列以自己的

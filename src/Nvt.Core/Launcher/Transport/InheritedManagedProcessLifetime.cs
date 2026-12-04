@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
+using Nvt.Core.Hosting;
 using Nvt.Core.Launcher.Contracts;
 using Nvt.Core.Launcher.Coordination;
 
@@ -37,18 +38,18 @@ public sealed class InheritedManagedProcessLifetime
     /// <summary>Reports whether any lifetime field advertises a managed parent context.</summary>
     public bool IsContextAdvertised()
     {
-        return Environment.GetEnvironmentVariable(_protocol.Names.LifetimeContext) is not null ||
-               Environment.GetEnvironmentVariable(_protocol.Names.LifetimeHandle) is not null ||
-               Environment.GetEnvironmentVariable(_protocol.Names.LifetimeJob) is not null ||
-               Environment.GetEnvironmentVariable(_protocol.Names.LifetimeStatePath) is not null ||
-               Environment.GetEnvironmentVariable(_protocol.Names.LifetimeKind) is not null;
+        return HostEnvironment.ReadProcessVariable(_protocol.Names.LifetimeContext) is not null ||
+               HostEnvironment.ReadProcessVariable(_protocol.Names.LifetimeHandle) is not null ||
+               HostEnvironment.ReadProcessVariable(_protocol.Names.LifetimeJob) is not null ||
+               HostEnvironment.ReadProcessVariable(_protocol.Names.LifetimeStatePath) is not null ||
+               HostEnvironment.ReadProcessVariable(_protocol.Names.LifetimeKind) is not null;
     }
 
     /// <summary>Reports whether the application READY channel advertises managed startup.</summary>
     public bool IsApplicationReadyContextAdvertised()
     {
-        return Environment.GetEnvironmentVariable(_protocol.Names.ApplicationReadyHandle) is not null ||
-               Environment.GetEnvironmentVariable(_protocol.Names.ExpectedApplicationVersion) is not null;
+        return HostEnvironment.ReadProcessVariable(_protocol.Names.ApplicationReadyHandle) is not null ||
+               HostEnvironment.ReadProcessVariable(_protocol.Names.ExpectedApplicationVersion) is not null;
     }
 
     /// <summary>Consumes all lifetime fields, clears handle inheritance, and validates the exact state path and role before joining the Job.</summary>
@@ -58,6 +59,27 @@ public sealed class InheritedManagedProcessLifetime
         bool managedContextAdvertised)
     {
         return ManagedProcessLifetimeLease.CaptureInherited(_protocol, statePath, kind, managedContextAdvertised);
+    }
+
+    /// <summary>Reads the immutable Bootstrap identity inherited by this process and removes its environment variable.</summary>
+    /// <remarks>
+    /// The method does not check the lifetime capture. A managed application calls it at process entry, and only after
+    /// <see cref="Capture"/> reports <see cref="InheritedManagedProcessLifetimeOutcome.Captured"/>.
+    /// Only the descriptor's Bootstrap identity variable is removed. It is removed even when its value is rejected.
+    /// A later call therefore returns null.
+    /// </remarks>
+    /// <param name="descriptor">Product-supplied Bootstrap filename and protocol names.</param>
+    /// <param name="maximumBootstrapIdentityCharacters">Positive serialized Bootstrap identity ceiling.</param>
+    /// <returns>The inherited identity, or null when it is absent, invalid, oversized or cannot be read and removed.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="descriptor"/> is null.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="maximumBootstrapIdentityCharacters"/> is not positive.</exception>
+    public static ManagedImmutableBootstrapIdentity? CaptureAndClearBootstrapIdentity(
+        ProductDescriptor descriptor,
+        int maximumBootstrapIdentityCharacters)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumBootstrapIdentityCharacters);
+        return new InheritedManagedBootstrapIdentityContext(descriptor, maximumBootstrapIdentityCharacters)
+            .CaptureAndClear();
     }
 }
 

@@ -79,7 +79,7 @@ public sealed class BoundedFileReaderStreamTests
     public async Task ReadAndHashAsyncPropagatesCancellationForCancelledToken()
     {
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        cancellation.Cancel();
+        await cancellation.CancelAsync();
         await using var stream = new MemoryStream([1, 2, 3, 4]);
 
         _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
@@ -316,7 +316,7 @@ public sealed class BoundedFileReaderStreamTests
     public async Task ReadAndHashAsyncPropagatesCancellationBeforeReading(FileCaptureMode mode)
     {
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        cancellation.Cancel();
+        await cancellation.CancelAsync();
         long length = (long)Array.MaxLength + 1;
         await using var stream = new GeneratedReadStream(length);
 
@@ -375,7 +375,7 @@ public sealed class BoundedFileReaderStreamTests
     public async Task ReadAndHashAsyncRejectsNullStream()
     {
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        cancellation.Cancel();
+        await cancellation.CancelAsync();
 
         ArgumentNullException exception = await Assert.ThrowsAsync<ArgumentNullException>(() =>
             BoundedFileReader.ReadAndHashAsync(
@@ -406,7 +406,7 @@ public sealed class BoundedFileReaderStreamTests
         long length, int modeValue, string expectedParameter)
     {
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        cancellation.Cancel();
+        await cancellation.CancelAsync();
         await using var stream = new GeneratedReadStream(0);
 
         ArgumentOutOfRangeException exception = await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>

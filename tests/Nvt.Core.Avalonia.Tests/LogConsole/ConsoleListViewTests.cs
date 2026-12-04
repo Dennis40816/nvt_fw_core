@@ -332,6 +332,10 @@ public sealed partial class ConsoleListViewTests(IconSessionFixture fixture)
             Assert.IsType<ConsoleFollow.Paused>(view.ViewState.Follow);
             var jump = view.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "PART_Jump");
             Assert.True(jump.IsVisible);
+            Assert.Contains("floating", jump.Classes);
+            Theme.ButtonThemeTests.AssertBrush(jump, "NfcAccentBrush", jump.Background);
+            Theme.ButtonThemeTests.AssertBrush(jump, "NfcAccentBrush", jump.BorderBrush);
+            Theme.ButtonThemeTests.AssertBrush(jump, "Nvt.Button.PrimaryLabelBrush", jump.Foreground);
             jump.RaiseEvent(new global::Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent)); Flush(window);
             Assert.IsType<ConsoleFollow.Following>(view.ViewState.Follow);
             Assert.False(jump.IsVisible);

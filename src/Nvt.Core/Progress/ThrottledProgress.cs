@@ -11,7 +11,7 @@ public sealed class ThrottledProgress<T> : IProgress<T>
     private readonly TimeSpan _minimumInterval;
     private readonly Func<T, bool> _bypass;
     private readonly TimeProvider _timeProvider;
-    private readonly object _gate = new();
+    private readonly Lock _gate = new();
     private bool _hasForwarded;
     private long _lastTimestamp;
 
@@ -43,6 +43,8 @@ public sealed class ThrottledProgress<T> : IProgress<T>
     /// <remarks>
     /// Concurrent calls share the interval gate. The target runs outside the lock, so target calls can overlap.
     /// Dropped values are not saved or replayed.
+    /// A target that throws still uses up the interval: the exception reaches the caller, and the interval
+    /// counts from that attempt.
     /// </remarks>
     public void Report(T value)
     {

@@ -75,6 +75,10 @@ internal sealed class ConsoleInteractionScene : IDisposable
     internal ConsoleHeader? Header { get; }
     internal ConsoleToolbar? Toolbar { get; }
     internal ConsoleEmptyState? EmptyState { get; }
+    // Copied rows carry the local time of the machine. "{time}" stands for the 12:00 UTC of the test store.
+    internal static string WithLocalTime(string expected) => expected.Replace("{time}",
+        TimeZoneInfo.ConvertTime(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero), TimeZoneInfo.Local)
+            .ToString("HH:mm:ss.fff", System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal);
     internal ConsoleInteractionScene(int count = 4, string? message = null, bool clipboard = true, bool opener = true,
         ILogTextContent? content = null, bool composed = false, ConsoleTestStore? store = null, ConsoleController? controller = null)
     {

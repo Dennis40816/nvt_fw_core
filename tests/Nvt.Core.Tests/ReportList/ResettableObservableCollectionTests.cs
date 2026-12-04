@@ -10,11 +10,11 @@ namespace Nvt.Core.Tests.ReportList;
 /// <summary>Characterizes bulk notifications and synthetic report and memory publication.</summary>
 public sealed class ResettableObservableCollectionTests
 {
-    private static readonly string[] ReplacementNotifications = ["Count", "Item[]", "Reset"];
-    private static readonly string[] CountNotification = ["Count"];
-    private static readonly int[] FirstItem = [1];
-    private static readonly int[] SecondItem = [2];
-    private static readonly int[] TwoItems = [1, 2];
+    private static readonly string[] _replacementNotifications = ["Count", "Item[]", "Reset"];
+    private static readonly string[] _countNotification = ["Count"];
+    private static readonly int[] _firstItem = [1];
+    private static readonly int[] _secondItem = [2];
+    private static readonly int[] _twoItems = [1, 2];
 
     /// <summary>Replacement preserves identity and publishes complete contents in the frozen notification order.</summary>
     [Theory]
@@ -51,7 +51,7 @@ public sealed class ResettableObservableCollectionTests
 
         Assert.Same(original, collection);
         Assert.Equal(expected, collection);
-        Assert.Equal(ReplacementNotifications, notifications);
+        Assert.Equal(_replacementNotifications, notifications);
         for (int index = 0; index < count; index++)
         {
             Assert.Same(expected[index], collection[index]);
@@ -133,7 +133,7 @@ public sealed class ResettableObservableCollectionTests
         collection.ReplaceAll(expected);
 
         Assert.Equal(expected, collection);
-        Assert.Equal(ReplacementNotifications, notifications);
+        Assert.Equal(_replacementNotifications, notifications);
     }
 
     /// <summary>Null input fails before clearing or notifying.</summary>
@@ -166,7 +166,7 @@ public sealed class ResettableObservableCollectionTests
 
         Assert.Same(failure, Assert.Throws<InvalidOperationException>(() => collection.ReplaceAll(Items())));
 
-        Assert.Equal(yieldItem ? FirstItem : Array.Empty<int>(), collection);
+        Assert.Equal(yieldItem ? _firstItem : Array.Empty<int>(), collection);
         Assert.Empty(notifications);
 
         IEnumerable<int> Items()
@@ -236,8 +236,8 @@ public sealed class ResettableObservableCollectionTests
 
         Assert.Equal(2, Assert.Single(collection));
         Assert.Equal(2, snapshots.Count);
-        Assert.Equal(FirstItem, snapshots[0]);
-        Assert.Equal(SecondItem, snapshots[1]);
+        Assert.Equal(_firstItem, snapshots[0]);
+        Assert.Equal(_secondItem, snapshots[1]);
     }
 
     /// <summary>A property listener failure stops later notifications after replacement is complete.</summary>
@@ -256,8 +256,8 @@ public sealed class ResettableObservableCollectionTests
 
         Assert.Same(failure, Assert.Throws<InvalidOperationException>(() => collection.ReplaceAll([1, 2])));
 
-        Assert.Equal(TwoItems, collection);
-        Assert.Equal(CountNotification, notifications);
+        Assert.Equal(_twoItems, collection);
+        Assert.Equal(_countNotification, notifications);
     }
 
     private static void AssertOnlyResetsWithinBounds(List<NotifyCollectionChangedAction> actions, int maxNotifications)

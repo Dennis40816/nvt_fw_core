@@ -4,6 +4,7 @@ using System.Diagnostics;
 using Nvt.Core.Launcher.Coordination;
 using Nvt.Core.Launcher.Transport;
 using Nvt.Core.Processes;
+using Nvt.Core.TestSupport;
 using Nvt.Core.Tests.LinkedProbe;
 using Xunit;
 
@@ -53,14 +54,14 @@ internal static class LinkedLauncherProbe
 
     internal static async Task<string> MarkerAsync(string path)
     {
-        long deadline = Environment.TickCount64 + 5_000;
-        while (Environment.TickCount64 < deadline)
+        long started = TimeProvider.System.GetTimestamp();
+        while (TimeProvider.System.GetElapsedTime(started) < TimeSpan.FromSeconds(5))
         {
             try
             {
                 if (File.Exists(path))
                 {
-                    string value = await File.ReadAllTextAsync(path, TestContext.Current.CancellationToken);
+                    string value = await TestFiles.ReadAllTextAsync(path, TestContext.Current.CancellationToken);
                     if (value.Length > 0) { return value; }
                 }
             }

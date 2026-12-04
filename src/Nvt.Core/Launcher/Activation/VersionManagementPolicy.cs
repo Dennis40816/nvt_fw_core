@@ -112,22 +112,16 @@ public sealed class ManagedVersionInventory
     {
         ArgumentNullException.ThrowIfNull(versions);
         InstalledVersionSnapshot[] rows = [.. versions];
-        if (rows.GroupBy(row => row.Version).Any(group => group.Count() != 1))
-        {
-            throw new ArgumentException("Installed inventory versions must be unique.", nameof(versions));
-        }
-        if (rows.Count(row => row.IsActive) > 1)
-        {
-            throw new ArgumentException("Installed inventory can contain at most one active version.", nameof(versions));
-        }
-        if (rows.Any(row =>
+        ContractValidation.Reject(rows.GroupBy(row => row.Version).Any(group => group.Count() != 1),
+            "Installed inventory versions must be unique.", nameof(versions));
+        ContractValidation.Reject(rows.Count(row => row.IsActive) > 1,
+            "Installed inventory can contain at most one active version.", nameof(versions));
+        ContractValidation.Reject(rows.Any(row =>
                 string.IsNullOrWhiteSpace(row.AdmissionIdentity) ||
                 (row.AdmissionState == ManagedVersionAdmissionState.RecoveryCandidate && row.ObservedAdmission is null) ||
                 (row.Integrity == ManagedVersionIntegrity.Healthy && row.DamageReason is not null) ||
-                (row.Integrity == ManagedVersionIntegrity.Damaged && row.DamageReason is null)))
-        {
-            throw new ArgumentException("Installed inventory integrity facts are inconsistent.", nameof(versions));
-        }
+                (row.Integrity == ManagedVersionIntegrity.Damaged && row.DamageReason is null)),
+            "Installed inventory integrity facts are inconsistent.", nameof(versions));
 
         Array.Sort(rows, static (left, right) => right.Version.CompareTo(left.Version));
         return new(rows);

@@ -1,9 +1,54 @@
 #nullable enable
+Nvt.Core.Avalonia.Dialogs.ConfirmDialog.DefaultButton.get -> Nvt.Core.Avalonia.Dialogs.ConfirmDialogButton
+Nvt.Core.Avalonia.Dialogs.ConfirmDialog.DefaultButton.set -> void
+Nvt.Core.Avalonia.Dialogs.ConfirmDialogButton
+Nvt.Core.Avalonia.Dialogs.ConfirmDialogButton.Cancel = 1 -> Nvt.Core.Avalonia.Dialogs.ConfirmDialogButton
+Nvt.Core.Avalonia.Dialogs.ConfirmDialogButton.Confirm = 0 -> Nvt.Core.Avalonia.Dialogs.ConfirmDialogButton
 Nvt.Core.Avalonia.Panels.CollapsiblePanel.UseGhostHeader.get -> bool
 Nvt.Core.Avalonia.Panels.CollapsiblePanel.UseGhostHeader.set -> void
+Nvt.Core.Avalonia.Dialogs.FilePickerOptionFactory
+Nvt.Core.Avalonia.Dialogs.StoragePickerPaths
+Nvt.Core.Avalonia.Dialogs.TextExportHost
+Nvt.Core.Avalonia.Dialogs.TextExportOutcome
+Nvt.Core.Avalonia.Dialogs.TextExportOutcome.Cancelled = 1 -> Nvt.Core.Avalonia.Dialogs.TextExportOutcome
+Nvt.Core.Avalonia.Dialogs.TextExportOutcome.Saved = 2 -> Nvt.Core.Avalonia.Dialogs.TextExportOutcome
+Nvt.Core.Avalonia.Dialogs.TextExportOutcome.Unavailable = 0 -> Nvt.Core.Avalonia.Dialogs.TextExportOutcome
+static Nvt.Core.Avalonia.Dialogs.FilePickerOptionFactory.NormalizeExtension(string? extension, string! fallback) -> string!
+static Nvt.Core.Avalonia.Dialogs.FilePickerOptionFactory.Open(string! title, string! fileTypeName, System.Collections.Generic.IReadOnlyList<string!>! patterns, string? allFilesName = null) -> Avalonia.Platform.Storage.FilePickerOpenOptions!
+static Nvt.Core.Avalonia.Dialogs.FilePickerOptionFactory.Save(string! title, string? defaultExtension, string! suggestedFileName, string! fileTypeName, System.Collections.Generic.IReadOnlyList<string!>! patterns, string? allFilesName = null) -> Avalonia.Platform.Storage.FilePickerSaveOptions!
+static Nvt.Core.Avalonia.Dialogs.StoragePickerPaths.FirstLocalPath(System.Collections.Generic.IReadOnlyList<Avalonia.Platform.Storage.IStorageFile!>? files) -> string?
+static Nvt.Core.Avalonia.Dialogs.StoragePickerPaths.LocalPath(Avalonia.Platform.Storage.IStorageFile? file) -> string?
+static Nvt.Core.Avalonia.Dialogs.TextExportHost.SaveTextFileAsync(Avalonia.Platform.Storage.IStorageProvider? storageProvider, Avalonia.Platform.Storage.FilePickerSaveOptions! options, string! text, bool includeBom = true, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Nvt.Core.Avalonia.Dialogs.TextExportOutcome>!
+static Nvt.Core.Avalonia.Dialogs.TextExportHost.TrySetClipboardTextAsync(Avalonia.Input.Platform.IClipboard? clipboard, string! text) -> System.Threading.Tasks.Task<bool>!
 const Nvt.Core.Avalonia.Icons.NvtIcons.DarkMode = "" -> string!
 const Nvt.Core.Avalonia.Icons.NvtIcons.LightMode = "" -> string!
 const Nvt.Core.Avalonia.Icons.NvtIcons.Link = "" -> string!
 const Nvt.Core.Avalonia.Icons.NvtIcons.LinkOff = "" -> string!
+static Nvt.Core.Avalonia.Focus.FocusOnRevealBehavior.GetKeepsFocus(Avalonia.AvaloniaObject! element) -> bool
+static Nvt.Core.Avalonia.Focus.FocusOnRevealBehavior.SetKeepsFocus(Avalonia.AvaloniaObject! element, bool value) -> void
 static Nvt.Core.Avalonia.Threading.UiThread.RegisterCurrentDispatcher() -> Avalonia.Threading.Dispatcher!
+static readonly Nvt.Core.Avalonia.Focus.FocusOnRevealBehavior.KeepsFocusProperty -> Avalonia.AttachedProperty<bool>!
 static readonly Nvt.Core.Avalonia.Panels.CollapsiblePanel.UseGhostHeaderProperty -> Avalonia.StyledProperty<bool>!
+Nvt.Core.Avalonia.History.HistoryTreeView
+Nvt.Core.Avalonia.History.HistoryTreeView.HistoryTreeView() -> void
+Nvt.Core.Avalonia.History.HistoryTreeView.CurrentId.get -> string?
+Nvt.Core.Avalonia.History.HistoryTreeView.CurrentId.set -> void
+Nvt.Core.Avalonia.History.HistoryTreeView.CurrentLabel.get -> string!
+Nvt.Core.Avalonia.History.HistoryTreeView.CurrentLabel.set -> void
+Nvt.Core.Avalonia.History.HistoryTreeView.DetailsTemplate.get -> Avalonia.Controls.Templates.IDataTemplate?
+Nvt.Core.Avalonia.History.HistoryTreeView.DetailsTemplate.set -> void
+Nvt.Core.Avalonia.History.HistoryTreeView.Entries.get -> System.Collections.Generic.IReadOnlyList<Nvt.Core.History.HistoryEntry!>!
+Nvt.Core.Avalonia.History.HistoryTreeView.Entries.set -> void
+static readonly Nvt.Core.Avalonia.History.HistoryTreeView.CurrentIdProperty -> Avalonia.StyledProperty<string?>!
+static readonly Nvt.Core.Avalonia.History.HistoryTreeView.CurrentLabelProperty -> Avalonia.StyledProperty<string!>!
+static readonly Nvt.Core.Avalonia.History.HistoryTreeView.DetailsTemplateProperty -> Avalonia.StyledProperty<Avalonia.Controls.Templates.IDataTemplate?>!
+static readonly Nvt.Core.Avalonia.History.HistoryTreeView.EntriesProperty -> Avalonia.DirectProperty<Nvt.Core.Avalonia.History.HistoryTreeView!, System.Collections.Generic.IReadOnlyList<Nvt.Core.History.HistoryEntry!>!>!
+Nvt.Core.Avalonia.Theme.ButtonTone
+Nvt.Core.Avalonia.Theme.ButtonToneKind
+Nvt.Core.Avalonia.Theme.ButtonToneKind.Accent = 1 -> Nvt.Core.Avalonia.Theme.ButtonToneKind
+Nvt.Core.Avalonia.Theme.ButtonToneKind.Danger = 2 -> Nvt.Core.Avalonia.Theme.ButtonToneKind
+Nvt.Core.Avalonia.Theme.ButtonToneKind.Default = 0 -> Nvt.Core.Avalonia.Theme.ButtonToneKind
+Nvt.Core.Avalonia.Theme.ButtonToneKind.Neutral = 3 -> Nvt.Core.Avalonia.Theme.ButtonToneKind
+static Nvt.Core.Avalonia.Theme.ButtonTone.GetTone(Avalonia.Controls.Button! button) -> Nvt.Core.Avalonia.Theme.ButtonToneKind
+static Nvt.Core.Avalonia.Theme.ButtonTone.SetTone(Avalonia.Controls.Button! button, Nvt.Core.Avalonia.Theme.ButtonToneKind value) -> void
+static readonly Nvt.Core.Avalonia.Theme.ButtonTone.ToneProperty -> Avalonia.AttachedProperty<Nvt.Core.Avalonia.Theme.ButtonToneKind>!

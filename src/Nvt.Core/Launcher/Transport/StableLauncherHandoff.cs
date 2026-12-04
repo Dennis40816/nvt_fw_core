@@ -4,12 +4,12 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.IO.Pipes;
-using System.Text;
 using Nvt.Core.Launcher.Contracts;
 using Nvt.Core.Launcher.Coordination;
 using Nvt.Core.Launcher.Repository;
 using Nvt.Core.Launcher.Windows;
 using Nvt.Core.Processes;
+using static Nvt.Core.Launcher.Transport.AnonymousPipeCleanup;
 
 namespace Nvt.Core.Launcher.Transport;
 
@@ -402,17 +402,6 @@ public sealed class StableLauncherHandoff :
     private static ImmutableBootstrapStartResult StartFailure(ImmutableBootstrapStartIssue issue)
     {
         return new(null, issue);
-    }
-
-    private static void DisposeLocalClientHandle(AnonymousPipeServerStream pipe)
-    {
-        try
-        {
-            pipe.DisposeLocalCopyOfClientHandle();
-        }
-        catch (Exception exception) when (exception is IOException or InvalidOperationException)
-        {
-        }
     }
 
     private enum StartAdmissionPhase { Pending, Admitted, Cancelled }

@@ -91,10 +91,8 @@ public static class AtomicOutput
         File.Delete(fullSource);
     }
 
-    private static bool IsSameVolume(string fullSource, string fullTarget)
-    {
-        return string.Equals(Path.GetPathRoot(fullSource), Path.GetPathRoot(fullTarget), PathComparison);
-    }
+    private static bool IsSameVolume(string fullSource, string fullTarget) =>
+        string.Equals(Path.GetPathRoot(fullSource), Path.GetPathRoot(fullTarget), PathComparison);
 
     private static StringComparison PathComparison =>
         OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;

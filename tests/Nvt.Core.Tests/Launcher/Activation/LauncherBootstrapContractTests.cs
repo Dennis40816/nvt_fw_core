@@ -12,8 +12,8 @@ public sealed class LauncherBootstrapContractTests
 {
     private const string LauncherPath = ContractFixture.LauncherPath;
     private const string LauncherSha = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
-    private static readonly ManagedAppVersion App100 = ManagedAppVersion.Parse("1.0.0");
-    private static readonly ManagedAppVersion App101 = ManagedAppVersion.Parse("1.0.1");
+    private static readonly ManagedAppVersion _app100 = ManagedAppVersion.Parse("1.0.0");
+    private static readonly ManagedAppVersion _app101 = ManagedAppVersion.Parse("1.0.1");
 
     /// <summary>Missing owner admission identities never become launcher authority.</summary>
     [Theory]
@@ -106,12 +106,12 @@ public sealed class LauncherBootstrapContractTests
     public void LauncherIdentityMatchesOnlyItsExactOwnerAdmission()
     {
         ManagedLauncherIdentity identity = CreateIdentity();
-        ManagedVersionAdmission exact = Admission(App100, "admission-1.0.0", 'c');
+        ManagedVersionAdmission exact = Admission(_app100, "admission-1.0.0", 'c');
 
         Assert.True(identity.MatchesOwner(exact));
-        Assert.False(identity.MatchesOwner(Admission(App101, "admission-1.0.0", 'c')));
-        Assert.False(identity.MatchesOwner(Admission(App100, "other-admission", 'c')));
-        Assert.False(identity.MatchesOwner(Admission(App100, "admission-1.0.0", 'd')));
+        Assert.False(identity.MatchesOwner(Admission(_app101, "admission-1.0.0", 'c')));
+        Assert.False(identity.MatchesOwner(Admission(_app100, "other-admission", 'c')));
+        Assert.False(identity.MatchesOwner(Admission(_app100, "admission-1.0.0", 'd')));
         _ = Assert.Throws<ArgumentNullException>(() => identity.MatchesOwner(null!));
     }
 
@@ -130,7 +130,7 @@ public sealed class LauncherBootstrapContractTests
     public void LauncherStateRejectsSplitActivePairAndMismatchedPendingSnapshot()
     {
         ManagedLauncherIdentity active = CreateIdentity();
-        ManagedLauncherIdentity candidate = CreateIdentity(App101, "admission-1.0.1");
+        ManagedLauncherIdentity candidate = CreateIdentity(_app101, "admission-1.0.1");
 
         _ = Assert.Throws<ArgumentException>(() =>
             LauncherBootstrapState.Create(Root, active, null, pending: null, failed: null));
@@ -151,7 +151,7 @@ public sealed class LauncherBootstrapContractTests
     public void LauncherStateRejectsActiveGuardForDifferentCandidate()
     {
         ManagedLauncherIdentity active = CreateIdentity();
-        ManagedLauncherIdentity candidate = CreateIdentity(App101, "admission-1.0.1");
+        ManagedLauncherIdentity candidate = CreateIdentity(_app101, "admission-1.0.1");
         PendingLauncherActivation guard = PendingLauncherActivation.Create(
             candidate,
             active,
@@ -177,7 +177,7 @@ public sealed class LauncherBootstrapContractTests
         return ManagedLauncherIdentity.Create(
             ContractFixture.Descriptor,
             ManagedImmutableBootstrapIdentity.MaximumExecutableBytes,
-            owner ?? App100,
+            owner ?? _app100,
             ownerAdmissionIdentity,
             ownerReleaseManifestSha256,
             ManagedAppVersion.Parse("1.0.0"),

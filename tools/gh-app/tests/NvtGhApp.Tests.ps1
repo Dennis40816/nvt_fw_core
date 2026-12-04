@@ -360,14 +360,14 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
             $calls[2].AppToken | Should Be $true
             Assert-NoToken
         }
-        It 'leaves a correct-author PR open with CloseOnWrongAuthor and registers it, because it is not a draft' {
+        It 'leaves a correct-author PR open with CloseOnWrongAuthor and does not register it by default' {
             Set-Responses @((New-ApiStep pulls POST @{ number = 7 } -App),
-                (New-ApiStep pulls/7 -Value @{ user = @{ login = 'example-app[bot]' } }), (New-PrStep))
+                (New-ApiStep pulls/7 -Value @{ user = @{ login = 'example-app[bot]' } }))
             $result = New-GhAppPullRequest -Head test/module -Title title -BodyFile $script:BodyFile -CloseOnWrongAuthor
             $result.Number | Should Be 7
             $result.Url | Should Be "https://github.com/$script:RepositoryName/pull/7"
-            $result.ReviewRequest.head | Should Be $script:HeadSha
-            @(Get-Calls).Count | Should Be 3
+            $result.ReviewRequest | Should Be $null
+            @(Get-Calls).Count | Should Be 2
             Assert-NoToken ($result | Out-String)
         }
         It 'replaces a PR body from a file through the App' {
@@ -487,6 +487,84 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
             foreach ($record in $records) { $record.Arguments.IncludeIssuesWrite | Should Be $true }
             @(Get-Content -LiteralPath $script:IssuesLog).Count | Should Be 1
             Assert-NoToken $message
+        }
+    }
+
+    Describe 'Internal tags' {
+        BeforeEach {
+            Reset-Fixture; Import-Fixture; Mock Start-Sleep {}
+            $script:TagLog = Join-Path $script:FixtureRoot 'tags.log'
+            if ([IO.File]::Exists($script:TagLog)) { [IO.File]::Delete($script:TagLog) }
+            $script:NoTag = New-ApiStep git/ref/tags/v1.0.0-g.4 -ExitCode 1 -ErrorText 'HTTP 404' -RawOutput ''
+        }
+        It 'creates an annotated tag at the commit with one log line before the writes' {
+            Set-Responses @($script:NoTag, (New-ApiStep "git/commits/$script:HeadSha" -Value @{ sha = $script:HeadSha }),
+                (New-ApiStep git/tags POST @{ sha = $script:NextSha } -App),
+                (New-ApiStep git/refs POST @{ ref = 'refs/tags/v1.0.0-g.4' } -App))
+            $result = New-GhAppInternalTag -Tag v1.0.0-g.4 -CommitSha $script:HeadSha -Message 'milestone' -LogPath $script:TagLog
+            $result.TagObject | Should Be $script:NextSha
+            $calls = @(Get-Calls)
+            $calls.Count | Should Be 4
+            $tag = ConvertFrom-Json $calls[2].Input
+            $tag.tag | Should Be 'v1.0.0-g.4'
+            $tag.message | Should Be 'milestone'
+            $tag.object | Should Be $script:HeadSha
+            $tag.type | Should Be 'commit'
+            $ref = ConvertFrom-Json $calls[3].Input
+            $ref.ref | Should Be 'refs/tags/v1.0.0-g.4'
+            $ref.sha | Should Be $script:NextSha
+            $lines = @(Get-Content -LiteralPath $script:TagLog)
+            $lines.Count | Should Be 1
+            $lines[0] -match " tag-create repository=$script:RepositoryName tag=v1\.0\.0-g\.4 commit=$script:HeadSha`$" | Should Be $true
+            Assert-NoToken ($lines | Out-String)
+        }
+        It 'refuses an existing tag without a token or a write' {
+            Set-Responses @((New-ApiStep git/ref/tags/v1.0.0-g.4 -Value @{ ref = 'refs/tags/v1.0.0-g.4' }))
+            Get-Message { New-GhAppInternalTag -Tag v1.0.0-g.4 -CommitSha $script:HeadSha -Message 'milestone' -LogPath $script:TagLog } |
+                Should Be 'Tag v1.0.0-g.4 already exists.'
+            @(Get-Calls).Count | Should Be 1
+            @(Get-HelperRecords).Count | Should Be 0
+            [IO.File]::Exists($script:TagLog) | Should Be $false
+        }
+        It 'refuses a commit that is not in the repository' {
+            Set-Responses @($script:NoTag, (New-ApiStep "git/commits/$script:HeadSha" -ExitCode 1 -ErrorText 'HTTP 404' -RawOutput ''))
+            Get-Message { New-GhAppInternalTag -Tag v1.0.0-g.4 -CommitSha $script:HeadSha -Message 'milestone' -LogPath $script:TagLog } |
+                Should Be "Commit $script:HeadSha is not in the repository."
+            @(Get-HelperRecords).Count | Should Be 0
+            [IO.File]::Exists($script:TagLog) | Should Be $false
+        }
+        It 'reports the tag object and the ref state when the ref write fails' {
+            $cases = @(
+                @{ Read = $script:NoTag; State = 'absent' }
+                @{ Read = (New-ApiStep git/ref/tags/v1.0.0-g.4 -Value @{ object = @{ sha = $script:NextSha } }); State = 'pointing to the new tag object' }
+                @{ Read = (New-ApiStep git/ref/tags/v1.0.0-g.4 -Value @{ object = @{ sha = $script:HeadSha } }); State = 'pointing to another object' }
+                @{ Read = (New-ApiStep git/ref/tags/v1.0.0-g.4 -ExitCode 1 -ErrorText 'HTTP 403' -RawOutput ''); State = 'unknown' }
+            )
+            foreach ($case in $cases) {
+                # The fake gh answers by call order, so each case starts at the first step again.
+                if ([IO.File]::Exists($env:NVT_GHAPP_INDEX)) { [IO.File]::Delete($env:NVT_GHAPP_INDEX) }
+                Set-Responses @($script:NoTag, (New-ApiStep "git/commits/$script:HeadSha" -Value @{ sha = $script:HeadSha }),
+                    (New-ApiStep git/tags POST @{ sha = $script:NextSha } -App),
+                    (New-ApiStep git/refs POST -ExitCode 1 -ErrorText 'HTTP 403' -RawOutput '' -App), $case.Read)
+                $message = Get-Message { New-GhAppInternalTag -Tag v1.0.0-g.4 -CommitSha $script:HeadSha -Message 'milestone' -LogPath $script:TagLog }
+                $message | Should Be "HTTP 403 /repos/$script:RepositoryName/git/refs. Tag object $script:NextSha was created. refs/tags/v1.0.0-g.4 is $($case.State)."
+                Assert-NoToken $message
+            }
+        }
+        It 'accepts no other tag form and makes no call' {
+            foreach ($tag in @('v1.0.0', '1.0.0-g.4', 'core-v1.0.0-g.4', 'V1.0.0-g.4', 'v1.0.0-g.0', 'v01.0.0-g.4',
+                    'v1.0-g.4', 'v1.0.0-g.4 ', "v1.0.0-g.4`n", 'v1.0.0-rc.1')) {
+                Get-Message { New-GhAppInternalTag -Tag $tag -CommitSha $script:HeadSha -Message 'milestone' -LogPath $script:TagLog } |
+                    Should Be 'Tag must have the form v<x>.<y>.<z>-g.<n>.'
+            }
+            @(Get-Calls).Count | Should Be 0
+        }
+        It 'writes nothing to GitHub when the log cannot be written' {
+            Set-Responses @($script:NoTag, (New-ApiStep "git/commits/$script:HeadSha" -Value @{ sha = $script:HeadSha }))
+            Get-Message { New-GhAppInternalTag -Tag v1.0.0-g.4 -CommitSha $script:HeadSha -Message 'milestone' -LogPath $script:FixtureRoot } |
+                Should Be 'The tag log could not be written.'
+            @(Get-Calls).Count | Should Be 2
+            @(Get-HelperRecords).Count | Should Be 0
         }
     }
 
@@ -1108,6 +1186,214 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
     }
     New-GitFixture
 
+    # A local bare repository stands in for GitHub as the target of git push. It holds the base commit.
+    function New-RemoteFixture {
+        $script:RemoteBase = Join-Path $env:NVT_GHAPP_TEST_ROOT "remote-$([Guid]::NewGuid().ToString('N'))"
+        $script:RemoteRepo = Join-Path $script:RemoteBase "$script:RepositoryName.git"
+        $null = & git init --bare --quiet $script:RemoteRepo
+        $script:GitPushBase = $script:RemoteBase
+        $null = Invoke-GhAppGit $script:GitRoot @('push', '--quiet', $script:RemoteRepo, "$($script:BaseCommit):refs/heads/main")
+    }
+    function Mock-RemoteRef {
+        Mock Invoke-GhAppApi {
+            $name = [Uri]::UnescapeDataString($Suffix.Substring('git/ref/'.Length))
+            [pscustomobject]@{ object = [pscustomobject]@{ sha = [string](& git --git-dir $script:RemoteRepo rev-parse "refs/$name") } }
+        } -ParameterFilter { $Suffix -clike 'git/ref/heads/*' }
+    }
+    function New-GitPushSteps {
+        param([string[]]$Parents = @($script:BaseCommit))
+        New-ApiStep 'pulls?state=open&head=example-owner%3Atest%2Fmodule&per_page=100&page=1' -Value @()
+        foreach ($parent in $Parents) { New-ApiStep "git/commits/$parent" -Value @{ tree = @{ sha = $script:BaseTree } } }
+        @{ Arguments = @('api', '/users/example-app%5Bbot%5D', '--hostname', 'github.com', '--method', 'GET'); App = $false
+            Output = '{"id":42}'; Error = ''; ExitCode = 0 }
+    }
+    function Invoke-GitPushFixture {
+        param([switch]$KeepCommits, [string]$ExtraParent)
+        $parameters = @{ Worktree = $script:GitRoot; LocalBase = $script:BaseCommit; RemoteParent = $script:BaseCommit; Branch = 'test/module'; ExtraParent = $ExtraParent }
+        if ($KeepCommits) { $parameters.KeepCommits = $true } else { $parameters.MessageFile = $script:BodyFile }
+        Push-GhAppBranch @parameters
+    }
+    function Read-Remote {
+        param([string]$Format, [string]$Revision)
+        (& git --git-dir $script:RemoteRepo log -1 "--format=$Format" $Revision) -join "`n"
+    }
+    function Test-RemoteBranch {
+        $null = & git --git-dir $script:RemoteRepo rev-parse --verify --quiet refs/heads/test/module
+        $LASTEXITCODE -eq 0
+    }
+
+    Describe 'Git branch pushes' {
+        BeforeEach { Reset-Fixture; Import-Fixture; Mock Start-Sleep {}; New-RemoteFixture; Mock-RemoteRef }
+        AfterEach {
+            $script:GitPushBase = 'https://github.com'
+            $null = Invoke-GhAppGit $script:GitRoot @('update-ref', 'HEAD', $script:LocalHead)
+        }
+        $person = @('-c', 'user.name=Person', '-c', 'user.email=person@example.invalid', '-c', 'commit.gpgSign=false')
+
+        It 'pushes one commit of the HEAD tree with the App as author and committer, by default' {
+            Set-Responses @(New-GitPushSteps)
+            $result = Invoke-GitPushFixture
+            $result.Files | Should Be 5
+            $result.Tree | Should Be $script:HeadTree
+            [string](& git --git-dir $script:RemoteRepo rev-parse refs/heads/test/module) | Should Be $result.Commit
+            Read-Remote '%T %P' $result.Commit | Should Be "$script:HeadTree $script:BaseCommit"
+            Read-Remote '%an|%ae|%cn|%ce' $result.Commit |
+                Should Be 'example-app[bot]|42+example-app[bot]@users.noreply.github.com|example-app[bot]|42+example-app[bot]@users.noreply.github.com'
+            (Read-Remote '%B' $result.Commit).TrimEnd() | Should Be "A synthetic description.`nSecond line."
+            @(Get-HelperRecords).Count | Should Be 1
+            Assert-NoToken ($result | Out-String)
+        }
+        It 'answers the credential question of git from the environment only' {
+            $env:NVT_GHAPP_PUSH_TOKEN = 'synthetic-value'
+            try {
+                $answer = Invoke-GhAppGit -Worktree $script:GitRoot -InputBytes ([Text.Encoding]::ASCII.GetBytes("protocol=https`nhost=github.com`n`n")) `
+                    -Arguments @('-c', 'credential.helper=', '-c', "credential.helper=$script:GitCredentialHelper", 'credential', 'fill')
+            } finally { $env:NVT_GHAPP_PUSH_TOKEN = $null }
+            $answer | Should Match 'username=x-access-token'
+            $answer | Should Match 'password=synthetic-value'
+        }
+        It 'gives no answer to a proxy or to another host or protocol' {
+            # git asks the same helper for a proxy password, for example for HTTPS_PROXY=http://name@proxy:8080.
+            $env:NVT_GHAPP_PUSH_TOKEN = 'synthetic-value'
+            try {
+                foreach ($question in @("protocol=http`nhost=proxy.invalid:8080`nusername=name", "protocol=https`nhost=proxy.invalid:8080`nusername=name",
+                        "protocol=http`nhost=github.com", "protocol=https`nhost=github.com.example.invalid")) {
+                    $answer = Invoke-GhAppGit -Worktree $script:GitRoot -InputBytes ([Text.Encoding]::ASCII.GetBytes("$question`n`n")) `
+                        -Environment @{ GIT_TERMINAL_PROMPT = '0' } -AllowedExitCodes @(0, 128) -Result `
+                        -Arguments @('-c', 'credential.helper=', '-c', "credential.helper=$script:GitCredentialHelper", '-c', 'core.askPass=', 'credential', 'fill')
+                    $answer.ExitCode | Should Be 128
+                    [string]$answer.Output | Should Not Match 'synthetic-value'
+                }
+            } finally { $env:NVT_GHAPP_PUSH_TOKEN = $null }
+        }
+        It 'keeps the token out of the error and the files when the server refuses and prints it' {
+            [IO.File]::WriteAllText((Join-Path $script:RemoteRepo 'hooks/pre-receive'),
+                "#!/bin/sh`necho `"seen=`$NVT_GHAPP_PUSH_TOKEN`"`necho `"seen=`$NVT_GHAPP_PUSH_TOKEN`" >&2`nexit 1`n")
+            Set-Responses @(New-GitPushSteps)
+            $before = @([IO.Directory]::GetDirectories([IO.Path]::GetTempPath(), 'nvt-gh-app-push-*')).Count
+            $message = Get-Message { Invoke-GitPushFixture }
+            $message | Should Be 'git push failed (exit 1): [remote rejected] (pre-receive hook declined)'
+            Assert-NoToken $message
+            Test-RemoteBranch | Should Be $false
+            @([IO.Directory]::GetDirectories([IO.Path]::GetTempPath(), 'nvt-gh-app-push-*')).Count | Should Be $before
+        }
+        It 'refuses a push that is not a fast-forward and leaves the branch' {
+            $other = (Invoke-GhAppGit $script:GitRoot ($person + @('commit-tree', $script:BaseTree, '-p', $script:BaseCommit, '-m', 'other work'))).Trim()
+            $null = Invoke-GhAppGit $script:GitRoot @('push', '--quiet', $script:RemoteRepo, "${other}:refs/heads/test/module")
+            Set-Responses @(New-GitPushSteps)
+            Get-Message { Invoke-GitPushFixture } | Should Match '^git push failed \(exit 1\): \[rejected\] \('
+            [string](& git --git-dir $script:RemoteRepo rev-parse refs/heads/test/module) | Should Be $other
+        }
+        It 'reads no setting or hook of the worktree and passes no git trace variable to the push' {
+            $decoy = Join-Path $script:RemoteBase 'decoy'
+            $decoyRepo = Join-Path $decoy "$script:RepositoryName.git"
+            $null = & git init --bare --quiet $decoyRepo
+            $key = "url.$decoy/.insteadOf"
+            $null = Invoke-GhAppGit $script:GitRoot @('config', $key, "$script:RemoteBase/")
+            $mark = Join-Path $script:RemoteBase 'hook-ran'
+            $hook = Join-Path $script:GitRoot '.git/hooks/pre-push'
+            [IO.File]::WriteAllText($hook, "#!/bin/sh`necho ran > '$($mark.Replace('\', '/'))'`n")
+            $trace = Join-Path $script:RemoteBase 'trace.log'
+            Set-Responses @(New-GitPushSteps)
+            $env:GIT_TRACE = $trace
+            try { $result = Invoke-GitPushFixture }
+            finally {
+                $env:GIT_TRACE = $null
+                $null = Invoke-GhAppGit $script:GitRoot @('config', '--unset', $key)
+                [IO.File]::Delete($hook)
+            }
+            [string](& git --git-dir $script:RemoteRepo rev-parse refs/heads/test/module) | Should Be $result.Commit
+            @(& git --git-dir $decoyRepo for-each-ref).Count | Should Be 0
+            [IO.File]::Exists($mark) | Should Be $false
+            if ([IO.File]::Exists($trace)) { [IO.File]::ReadAllText($trace).Contains('push --porcelain') | Should Be $false }
+        }
+        It 'gives the push process only the listed variables of the caller, with an empty home folder' {
+            # The hook of the local remote runs below the push process and records what it inherited.
+            $record = Join-Path $script:RemoteBase 'environment.txt'
+            [IO.File]::WriteAllText((Join-Path $script:RemoteRepo 'hooks/pre-receive'),
+                "#!/bin/sh`nenv > '$($record.Replace('\', '/'))'`n")
+            $mark = Join-Path $script:RemoteBase 'trace-ran'
+            $hostile = @{ SHELLOPTS = 'xtrace'; PS4 = "`$(echo ran >> '$($mark.Replace('\', '/'))')"; BASH_ENV = $mark
+                SSLKEYLOGFILE = $mark; 'BASH_FUNC_printf%%' = '() { echo ran; }'; NVT_GHAPP_DECOY = 'decoy' }
+            Set-Responses @(New-GitPushSteps)
+            foreach ($name in $hostile.Keys) { [Environment]::SetEnvironmentVariable($name, $hostile[$name]) }
+            try { $result = Invoke-GitPushFixture }
+            finally { foreach ($name in $hostile.Keys) { [Environment]::SetEnvironmentVariable($name, $null) } }
+            $lines = [IO.File]::ReadAllLines($record)
+            [IO.File]::Delete($record)
+            [string](& git --git-dir $script:RemoteRepo rev-parse refs/heads/test/module) | Should Be $result.Commit
+            foreach ($name in @('PS4', 'BASH_ENV', 'SSLKEYLOGFILE', 'BASH_FUNC_printf%%', 'NVT_GHAPP_DECOY', 'USERPROFILE')) {
+                @($lines | Where-Object { $_.StartsWith("$name=") }).Count | Should Be 0
+            }
+            @($lines | Where-Object { $_ -cmatch '^SHELLOPTS=.*xtrace' }).Count | Should Be 0
+            @($lines | Where-Object { $_ -cmatch '^HOME=.*nvt-gh-app-push-[0-9a-f]{32}$' }).Count | Should Be 1
+            [IO.File]::Exists($mark) | Should Be $false
+        }
+        It 'takes the method name in any letter case' {
+            Set-Responses @(New-GitPushSteps)
+            $result = Push-GhAppBranch -Worktree $script:GitRoot -LocalBase $script:BaseCommit -RemoteParent $script:BaseCommit `
+                -Branch test/module -MessageFile $script:BodyFile -Method git
+            [string](& git --git-dir $script:RemoteRepo rev-parse refs/heads/test/module) | Should Be $result.Commit
+            Get-Message { Push-GhAppBranch -Worktree $script:GitRoot -LocalBase $script:BaseCommit -RemoteParent $script:BaseCommit `
+                -Branch test/module -KeepCommits -Method api } | Should Be 'KeepCommits needs the Git method.'
+        }
+        It 'keeps each commit, its message and its author date, and leaves the merged base commit alone' {
+            $main = (Invoke-GhAppGit $script:GitRoot ($person + @('commit-tree', $script:BaseTree, '-p', $script:BaseCommit, '-m', 'main moved'))).Trim()
+            $null = Invoke-GhAppGit $script:GitRoot @('push', '--quiet', $script:RemoteRepo, "${main}:refs/heads/main")
+            $first = (Invoke-GhAppGit $script:GitRoot ($person + @('commit-tree', $script:HeadTree, '-p', $script:BaseCommit, '-m', 'first step 中文'))).Trim()
+            $second = (Invoke-GhAppGit $script:GitRoot ($person + @('commit-tree', $script:HeadTree, '-p', $first, '-p', $main, '-m', 'merge main'))).Trim()
+            $null = Invoke-GhAppGit $script:GitRoot @('update-ref', 'HEAD', $second)
+            Set-Responses @(New-GitPushSteps -Parents @($script:BaseCommit, $main))
+            $result = Invoke-GitPushFixture -KeepCommits -ExtraParent $main
+            $copiedFirst = [string](& git --git-dir $script:RemoteRepo rev-parse "$($result.Commit)^1")
+            Read-Remote '%P' $result.Commit | Should Be "$copiedFirst $main"
+            Read-Remote '%P' $copiedFirst | Should Be $script:BaseCommit
+            Read-Remote '%s|%ae|%ce' $result.Commit | Should Be 'merge main|42+example-app[bot]@users.noreply.github.com|42+example-app[bot]@users.noreply.github.com'
+            Read-Remote '%ae|%ce' $copiedFirst | Should Be '42+example-app[bot]@users.noreply.github.com|42+example-app[bot]@users.noreply.github.com'
+            (Invoke-GhAppGit $script:GitRoot @('log', '-1', '--format=%ad|%B', '--date=raw', $copiedFirst)) |
+                Should Be (Invoke-GhAppGit $script:GitRoot @('log', '-1', '--format=%ad|%B', '--date=raw', $first))
+            Read-Remote '%ae' $main | Should Be 'person@example.invalid'
+        }
+        It 'refuses a parent that GitHub does not have, even when a graft file makes it look merged' {
+            $main = (Invoke-GhAppGit $script:GitRoot ($person + @('commit-tree', $script:BaseTree, '-p', $script:BaseCommit, '-m', 'main moved'))).Trim()
+            $null = Invoke-GhAppGit $script:GitRoot @('push', '--quiet', $script:RemoteRepo, "${main}:refs/heads/main")
+            $local = (Invoke-GhAppGit $script:GitRoot ($person + @('commit-tree', $script:HeadTree, '-p', $script:BaseCommit, '-m', 'never pushed'))).Trim()
+            $merge = (Invoke-GhAppGit $script:GitRoot ($person + @('commit-tree', $script:HeadTree, '-p', $local, '-p', $main, '-m', 'merge main'))).Trim()
+            $null = Invoke-GhAppGit $script:GitRoot @('update-ref', 'HEAD', $merge)
+            # The graft says that the pushed commit of main has the local commit as its parent.
+            $grafts = Join-Path $script:GitRoot '.git/info/grafts'
+            [IO.File]::WriteAllText($grafts, "$main $local`n")
+            Set-Responses @(@(New-GitPushSteps -Parents @($script:BaseCommit, $main)) +
+                (New-ApiStep "git/commits/$local" -ExitCode 1 -ErrorText 'HTTP 404'))
+            try {
+                Get-Message { Invoke-GitPushFixture -KeepCommits -ExtraParent $main } |
+                    Should Be "Commit $merge has the parent $local, which GitHub does not have."
+            } finally { [IO.File]::Delete($grafts) }
+            Test-RemoteBranch | Should Be $false
+        }
+        It 'refuses a series it cannot copy faithfully before the push' {
+            $main = (Invoke-GhAppGit $script:GitRoot ($person + @('commit-tree', $script:BaseTree, '-p', $script:BaseCommit, '-m', 'main moved'))).Trim()
+            $merge = (Invoke-GhAppGit $script:GitRoot ($person + @('commit-tree', $script:HeadTree, '-p', $script:LocalHead, '-p', $main, '-m', 'merge main'))).Trim()
+            $null = Invoke-GhAppGit $script:GitRoot @('update-ref', 'HEAD', $merge)
+            Set-Responses @(New-GitPushSteps)
+            Get-Message { Invoke-GitPushFixture -KeepCommits } | Should Be "Commit $merge is a merge. Pass the merged base commit as ExtraParent."
+            $null = Invoke-GhAppGit $script:GitRoot @('update-ref', 'HEAD', $script:LocalHead)
+            [IO.File]::Delete($env:NVT_GHAPP_INDEX)
+            Set-Responses @(New-GitPushSteps -Parents @($script:BaseCommit, $main))
+            Get-Message { Invoke-GitPushFixture -KeepCommits -ExtraParent $main } | Should Be 'ExtraParent is not merged by any pushed commit.'
+            Test-RemoteBranch | Should Be $false
+            @(Get-HelperRecords).Count | Should Be 0
+        }
+        It 'checks the parameters of the two ways before any call' {
+            $common = @{ Worktree = $script:GitRoot; LocalBase = $script:BaseCommit; RemoteParent = $script:BaseCommit; Branch = 'test/module' }
+            Get-Message { Push-GhAppBranch @common } | Should Be 'MessageFile is required without KeepCommits.'
+            Get-Message { Push-GhAppBranch @common -KeepCommits -MessageFile $script:BodyFile } |
+                Should Be 'KeepCommits uses the local commit messages. Do not pass MessageFile.'
+            Get-Message { Push-GhAppBranch @common -KeepCommits -Method Api } | Should Be 'KeepCommits needs the Git method.'
+            @(Get-Calls).Count | Should Be 0
+        }
+    }
+
     function New-PushSteps {
         param([switch]$ExistingRef, [object[]]$Open = @())
         New-ApiStep 'pulls?state=open&head=example-owner%3Atest%2Fmodule&per_page=100&page=1' -Value @($Open)
@@ -1127,7 +1413,7 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
     function Invoke-PushFixture {
         param([switch]$AllowOpenPr, [string]$ExtraParent)
         Push-GhAppBranch -Worktree $script:GitRoot -LocalBase $script:BaseCommit -RemoteParent $script:HeadSha `
-            -Branch test/module -MessageFile $script:BodyFile -AllowOpenPr:$AllowOpenPr -ExtraParent $ExtraParent
+            -Branch test/module -MessageFile $script:BodyFile -AllowOpenPr:$AllowOpenPr -ExtraParent $ExtraParent -Method Api
     }
 
     Describe 'Read retries' {
@@ -1224,7 +1510,7 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
             Push-Location -LiteralPath $script:GitRoot
             try {
                 $result = Push-GhAppBranch -Worktree . -LocalBase $script:LocalHead -RemoteParent $script:HeadSha `
-                    -Branch test/module -MessageFile $script:BodyFile
+                    -Branch test/module -MessageFile $script:BodyFile -Method Api
             } finally { Pop-Location }
             $result.Files | Should Be 0
             @((ConvertFrom-Json @(Get-Calls)[2].Input).tree).Count | Should Be 0
@@ -1353,6 +1639,12 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
             $null = Invoke-GhAppGit $script:GitRoot @('update-ref', 'HEAD', $script:LocalHead)
             $null = Invoke-GhAppGit $script:GitRoot @('read-tree', $script:HeadTree)
         }
+        function New-AutoMergeSteps {
+            # The open PR list with auto-merge on, then the current head of the branch.
+            New-ApiStep 'pulls?state=open&head=example-owner%3Atest%2Fmodule&per_page=100&page=1' -Value @(
+                @{ number = 7; auto_merge = @{ merge_method = 'merge' } })
+            New-ApiStep 'git/ref/heads/test%2Fmodule' -Value @{ object = @{ sha = $script:BaseCommit } }
+        }
         It 'keeps the flag off for an ordinary push' {
             Set-Responses @(New-PushSteps)
             $null = Invoke-PushFixture
@@ -1390,7 +1682,7 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
                     (New-ApiStep 'git/ref/heads/test%2Fmodule' -ExitCode 1 -ErrorText 'HTTP 404'),
                     (New-ApiStep git/refs POST @{} -App))
                 $result = Push-GhAppBranch -Worktree $script:GitRoot -LocalBase $script:BaseCommit -RemoteParent $script:HeadSha `
-                    -Branch test/module -MessageFile $script:BodyFile -IncludeWorkflowsWrite -WorkflowsLogPath $script:WorkflowsLog
+                    -Branch test/module -MessageFile $script:BodyFile -IncludeWorkflowsWrite -WorkflowsLogPath $script:WorkflowsLog -Method Api
             } finally { Restore-Head }
             $result.Files | Should Be 1
             $records = @(Get-HelperRecords)
@@ -1411,11 +1703,146 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
                     (New-ApiStep "git/commits/$script:HeadSha" -Value @{ tree = @{ sha = $script:BaseTree } }))
                 $message = Get-Message {
                     Push-GhAppBranch -Worktree $script:GitRoot -LocalBase $script:BaseCommit -RemoteParent $script:HeadSha `
-                        -Branch test/module -MessageFile $script:BodyFile -IncludeWorkflowsWrite -WorkflowsLogPath $script:WorkflowsLog
+                        -Branch test/module -MessageFile $script:BodyFile -IncludeWorkflowsWrite -WorkflowsLogPath $script:WorkflowsLog -Method Api
                 }
             } finally { Restore-Head }
             $message | Should Be "HTTP unknown /repos/$script:RepositoryName/git/blobs (token helper exit 1): Installation token lacks the requested workflows permission. (after 3 attempts)"
             Assert-NoToken $message
+        }
+        It 'refuses a workflow push to a branch whose pull request has auto-merge on, before any write' {
+            $null = Set-WorkflowHead
+            try {
+                Set-Responses (New-AutoMergeSteps)
+                $message = Get-Message {
+                    Push-GhAppBranch -Worktree $script:GitRoot -LocalBase $script:BaseCommit -RemoteParent $script:HeadSha `
+                        -Branch test/module -MessageFile $script:BodyFile -IncludeWorkflowsWrite -WorkflowsLogPath $script:WorkflowsLog -AllowOpenPr
+                }
+            } finally { Restore-Head }
+            $message | Should Be '#7 has auto-merge on; a push that changes a workflow file is refused.'
+            @(Get-Calls).Count | Should Be 2
+        }
+        It 'refuses a workflow change without the switch to a branch with auto-merge on' {
+            $null = Set-WorkflowHead
+            try {
+                Set-Responses (New-AutoMergeSteps)
+                $message = Get-Message {
+                    Push-GhAppBranch -Worktree $script:GitRoot -LocalBase $script:BaseCommit -RemoteParent $script:HeadSha `
+                        -Branch test/module -MessageFile $script:BodyFile -AllowOpenPr -Method Api
+                }
+            } finally { Restore-Head }
+            $message | Should Be '#7 has auto-merge on; a push that changes a workflow file is refused.'
+            @(Get-Calls).Count | Should Be 2
+        }
+        It 'sees a workflow change from a subfolder, with diff.relative and literal pathspecs set' {
+            $null = Set-WorkflowHead
+            $folder = Join-Path $script:GitRoot 'sub'
+            $null = [IO.Directory]::CreateDirectory($folder)
+            $null = Invoke-GhAppGit $script:GitRoot @('config', 'diff.relative', 'true')
+            $literal = $env:GIT_LITERAL_PATHSPECS
+            $env:GIT_LITERAL_PATHSPECS = '1'
+            try {
+                Set-Responses (New-AutoMergeSteps)
+                $message = Get-Message {
+                    Push-GhAppBranch -Worktree $folder -LocalBase $script:BaseCommit -RemoteParent $script:HeadSha `
+                        -Branch test/module -MessageFile $script:BodyFile -AllowOpenPr -Method Api
+                }
+            } finally {
+                $env:GIT_LITERAL_PATHSPECS = $literal
+                $null = Invoke-GhAppGit $script:GitRoot @('config', '--unset', 'diff.relative')
+                [IO.Directory]::Delete($folder)
+                Restore-Head
+            }
+            $message | Should Be '#7 has auto-merge on; a push that changes a workflow file is refused.'
+            @(Get-Calls).Count | Should Be 2
+        }
+        It 'compares with the branch head, not with a LocalBase that already holds the change' {
+            $null = Set-WorkflowHead
+            try {
+                # The shape of a base merge with the base as first parent: LocalBase has the workflow, the old head does not.
+                $newer = (Invoke-GhAppGit $script:GitRoot @('rev-parse', '--verify', 'HEAD')).Trim()
+                Set-Responses (New-AutoMergeSteps)
+                $message = Get-Message {
+                    Push-GhAppBranch -Worktree $script:GitRoot -LocalBase $newer -RemoteParent $newer -ExtraParent $script:BaseCommit `
+                        -Branch test/module -MessageFile $script:BodyFile -AllowOpenPr -Method Api
+                }
+            } finally { Restore-Head }
+            $message | Should Be '#7 has auto-merge on; a push that changes a workflow file is refused.'
+            @(Get-Calls).Count | Should Be 2
+        }
+        It 'keeps an ordinary push to a branch with auto-merge on' {
+            $steps = @(New-PushSteps -Open @(@{ number = 7; auto_merge = @{ merge_method = 'merge' } }))
+            $head = New-ApiStep 'git/ref/heads/test%2Fmodule' -Value @{ object = @{ sha = $script:BaseCommit } }
+            Set-Responses (@($steps[0], $head) + @($steps | Select-Object -Skip 1))
+            (Invoke-PushFixture -AllowOpenPr).Commit | Should Be $script:MergeSha
+        }
+        It 'allows a workflow push when the open pull request has auto-merge off' {
+            $workflow = Set-WorkflowHead
+            try {
+                Set-Responses @((New-ApiStep 'pulls?state=open&head=example-owner%3Atest%2Fmodule&per_page=100&page=1' -Value @(
+                        @{ number = 7; auto_merge = $null })),
+                    (New-ApiStep 'pulls/7/reviews?per_page=100&page=1' -Value @()),
+                    (New-ApiStep "git/commits/$script:HeadSha" -Value @{ tree = @{ sha = $script:BaseTree } }),
+                    (New-ApiStep git/blobs POST @{ sha = $workflow.Blob } -App),
+                    (New-ApiStep git/trees POST @{ sha = $workflow.Tree } -App),
+                    (New-ApiStep git/commits POST @{ sha = $script:MergeSha } -App),
+                    (New-ApiStep 'git/ref/heads/test%2Fmodule' -ExitCode 1 -ErrorText 'HTTP 404'),
+                    (New-ApiStep git/refs POST @{} -App))
+                $result = Push-GhAppBranch -Worktree $script:GitRoot -LocalBase $script:BaseCommit -RemoteParent $script:HeadSha `
+                    -Branch test/module -MessageFile $script:BodyFile -IncludeWorkflowsWrite -WorkflowsLogPath $script:WorkflowsLog -Method Api -AllowOpenPr
+            } finally { Restore-Head }
+            $result.Commit | Should Be $script:MergeSha
+        }
+        It 'publishes and counts a workflow from a subfolder with diff.relative enabled' {
+            $workflow = Set-WorkflowHead
+            $folder = Join-Path $script:GitRoot 'sub'
+            $null = [IO.Directory]::CreateDirectory($folder)
+            $null = Invoke-GhAppGit $script:GitRoot @('config', 'diff.relative', 'true')
+            Mock-RemoteRef
+            try {
+                New-RemoteFixture
+                Set-Responses @(New-GitPushSteps)
+                $result = Push-GhAppBranch -Worktree $folder -LocalBase $script:BaseCommit -RemoteParent $script:BaseCommit `
+                    -Branch test/module -MessageFile $script:BodyFile -IncludeWorkflowsWrite -WorkflowsLogPath $script:WorkflowsLog
+                $result.Files | Should Be 1
+                $result.Tree | Should Be $workflow.Tree
+                [IO.File]::ReadAllText($script:WorkflowsLog) | Should Match 'files=1 workflowFiles=1'
+                @(Get-HelperRecords).Count | Should Be 1
+            } finally {
+                $script:GitPushBase = 'https://github.com'
+                $null = Invoke-GhAppGit $script:GitRoot @('config', '--unset', 'diff.relative')
+                [IO.Directory]::Delete($folder)
+                Restore-Head
+            }
+        }
+        It 'still refuses workflows permission for ordinary changes from a relative subfolder' {
+            $folder = Join-Path $script:GitRoot 'sub'
+            $null = [IO.Directory]::CreateDirectory($folder)
+            $null = Invoke-GhAppGit $script:GitRoot @('config', 'diff.relative', 'true')
+            try {
+                Get-Message {
+                    Push-GhAppBranch -Worktree $folder -LocalBase $script:BaseCommit -RemoteParent $script:BaseCommit `
+                        -Branch test/module -MessageFile $script:BodyFile -IncludeWorkflowsWrite -WorkflowsLogPath $script:WorkflowsLog
+                } | Should Be 'IncludeWorkflowsWrite refused: the push changes no file under .github/workflows/.'
+                @(Get-Calls).Count | Should Be 0
+                @(Get-HelperRecords).Count | Should Be 0
+            } finally {
+                $null = Invoke-GhAppGit $script:GitRoot @('config', '--unset', 'diff.relative')
+                [IO.Directory]::Delete($folder)
+            }
+        }
+        It 'asks for the workflows permission for the token of a git push' {
+            $workflow = Set-WorkflowHead
+            Mock-RemoteRef
+            try {
+                New-RemoteFixture
+                Set-Responses @(New-GitPushSteps)
+                $result = Push-GhAppBranch -Worktree $script:GitRoot -LocalBase $script:BaseCommit -RemoteParent $script:BaseCommit `
+                    -Branch test/module -MessageFile $script:BodyFile -IncludeWorkflowsWrite -WorkflowsLogPath $script:WorkflowsLog
+            } finally { $script:GitPushBase = 'https://github.com'; Restore-Head }
+            $result.Tree | Should Be $workflow.Tree
+            $records = @(Get-HelperRecords)
+            $records.Count | Should Be 1
+            $records[0].Arguments.IncludeWorkflowsWrite | Should Be $true
         }
         It 'does not show any other helper error text' {
             $env:NVT_GHAPP_HELPER_MESSAGE = 'some other failure ghs_' + 'FAKE'
@@ -1443,6 +1870,43 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
             $log | Should Match 'done: 7,8'
             @(Get-Calls).Count | Should Be 22
             Assert-NoToken $log
+        }
+        foreach ($bad in @(
+            @{ Value = 'f'; Shown = "String 'f'" }, @{ Value = [char]'f'; Shown = "Char 'f'" }, @{ Value = 0; Shown = "Int32 '0'" },
+            @{ Value = '0'; Shown = "String '0'" }, @{ Value = -5; Shown = "Int32 '-5'" }, @{ Value = 'abc12'; Shown = "String 'abc12'" },
+            @{ Value = '7x'; Shown = "String '7x'" }, @{ Value = 7.5; Shown = "Double '7.5'" }, @{ Value = $true; Shown = "Boolean 'True'" },
+            @{ Value = '99999999999'; Shown = "String '99999999999'" }, @{ Value = "8`n"; Shown = "String '8`n'" },
+            @{ Value = ' 8'; Shown = "String ' 8'" }, @{ Value = '+8'; Shown = "String '+8'" }
+        )) {
+            It "rejects the PR number $($bad.Shown) before any call, and merges nothing from the same batch" {
+                Get-Message { Merge-GhAppApprovedPullRequest -Numbers @(7, $bad.Value) -Worktree $script:GitRoot -LogPath $script:LogFile -PollSeconds 1 } |
+                    Should Be "A PR number must be a positive integer. Got: $($bad.Shown)."
+                @(Get-Calls).Count | Should Be 0
+                [IO.File]::Exists($script:LogFile) | Should Be $false
+            }
+        }
+        It 'rejects a null element in the PR numbers before any call' {
+            Get-Message { Merge-GhAppApprovedPullRequest -Numbers @(7, $null) -Worktree $script:GitRoot -LogPath $script:LogFile -PollSeconds 1 } |
+                Should Not Be 'NO ERROR'
+            @(Get-Calls).Count | Should Be 0
+        }
+        It 'accepts an integer and a decimal string as PR numbers' {
+            Set-Responses @((New-MergeSteps 7) + (New-MergeSteps 8))
+            $results = @(Merge-GhAppApprovedPullRequest -Numbers @(7, '8') -Worktree $script:GitRoot -LogPath $script:LogFile -PollSeconds 1 -DeleteBranchPrefix 'test/')
+            @($results | ForEach-Object { $_.Number }) -join ',' | Should Be '7,8'
+        }
+        It 'refuses a PR number that is not in the review ledger before it reads or merges any PR' {
+            Get-Message { Merge-GhAppApprovedPullRequest -Numbers @(7, 9) -Worktree $script:GitRoot -LogPath $script:LogFile -PollSeconds 1 } |
+                Should Be "#9 stop: no review ledger entry for $script:RepositoryName; nothing was merged."
+            @(Get-Calls).Count | Should Be 0
+            [IO.File]::ReadAllText($script:LogFile) | Should Match '#9 error: #9 stop: no review ledger entry'
+            [IO.File]::ReadAllText($script:LogFile) | Should Not Match '#7 start'
+        }
+        It 'does not count a ledger entry of another repository' {
+            Add-LedgerFixture 9 -Repo 'other-repo'
+            Get-Message { Merge-GhAppApprovedPullRequest -Numbers @(9) -Worktree $script:GitRoot -LogPath $script:LogFile -PollSeconds 1 } |
+                Should Be "#9 stop: no review ledger entry for $script:RepositoryName; nothing was merged."
+            @(Get-Calls).Count | Should Be 0
         }
         It 'skips a PR that is already closed' {
             Set-Responses @((New-PrStep -Pr (New-Pr -State CLOSED)))
@@ -1738,7 +2202,7 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
             Set-Responses @((New-PrStep -Pr (New-Pr -Head $script:CleanMerge)),
                 (New-ReviewStep -Reviews @((New-Review -Head $script:CleanMerge))))
             Get-Message { Invoke-ReviewMergeFixture } | Should Match 'no review ledger entry'
-            @(Get-Calls).Count | Should Be 1
+            @(Get-Calls).Count | Should Be 0
             [IO.File]::Exists($env:NVT_GHAPP_HELPER_CALLS) | Should Be $false
         }
         It 'ignores entries for other repositories and PRs' {
@@ -1747,21 +2211,21 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
             Add-LedgerFixture -Number 8
             Set-Responses @((New-PrStep))
             Get-Message { Invoke-ReviewMergeFixture } | Should Match 'no review ledger entry'
-            @(Get-Calls).Count | Should Be 1
+            @(Get-Calls).Count | Should Be 0
         }
         It 'refuses to merge when the ledger cannot be opened, and does not call it a missing entry' {
             [void][IO.Directory]::CreateDirectory($script:LedgerFile)
             try {
                 Set-Responses @((New-PrStep))
                 Get-Message { Invoke-ReviewMergeFixture } | Should Match 'The review ledger contains an invalid entry or could not be read\.'
-                @(Get-Calls).Count | Should Be 1
+                @(Get-Calls).Count | Should Be 0
             } finally { [IO.Directory]::Delete($script:LedgerFile) }
         }
         It 'treats an empty ledger as no entry when it merges' {
             [IO.File]::WriteAllText($script:LedgerFile, '')
             Set-Responses @((New-PrStep))
             Get-Message { Invoke-ReviewMergeFixture } | Should Match 'no review ledger entry'
-            @(Get-Calls).Count | Should Be 1
+            @(Get-Calls).Count | Should Be 0
         }
         It 'uses the latest appended entry even when its timestamp is earlier' {
             Add-LedgerFixture -Head $script:NonMerge -RequestedAt '2026-01-01T01:00:00Z'
@@ -1950,7 +2414,7 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
             Mock Get-GhAppReviewRequest {
                 $script:LedgerReads++
                 [pscustomobject]@{ Head = $script:ReviewedSha; Base = 'main'; RequestedAt = [DateTimeOffset]$(
-                    if ($script:LedgerReads -eq 1) { '2025-12-31T23:00:00Z' } else { '2026-01-01T01:00:00Z' }) }
+                    if ($script:LedgerReads -le 2) { '2025-12-31T23:00:00Z' } else { '2026-01-01T01:00:00Z' }) }
             }
             Set-Responses @(New-ReviewMergeSteps)
             Get-Message { Invoke-ReviewMergeFixture } | Should Match 'no owner approval after review request'
@@ -2840,6 +3304,18 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
             Get-GhAppPatchId $script:ReviewGitRoot $script:BaseUpdateMerges[0] $script:BaseUpdateCommits[0] | Should Be $script:PatchId
             $script:OtherPatchId | Should Not Be $script:PatchId
         }
+        It 'keeps the whole-repository patch-id from a subfolder with diff.relative enabled' {
+            $folder = Join-Path $script:ReviewGitRoot 'sub'
+            $null = [IO.Directory]::CreateDirectory($folder)
+            $null = Invoke-GhAppGit $script:ReviewGitRoot @('config', 'diff.relative', 'true')
+            try {
+                Get-GhAppPatchId $folder $script:ReviewedSha $script:ReviewBase | Should Be $script:PatchId
+                Get-GhAppPatchId $folder $script:RebasedWhitespace $script:ReviewBase | Should Be $script:PatchId
+            } finally {
+                $null = Invoke-GhAppGit $script:ReviewGitRoot @('config', '--unset', 'diff.relative')
+                [IO.Directory]::Delete($folder)
+            }
+        }
         It 'refuses to identify an empty diff' {
             Get-Message { Get-GhAppPatchId $script:ReviewGitRoot $script:ReviewedSha $script:ReviewedSha } | Should Be 'The pull request has no diff to identify.'
         }
@@ -2853,19 +3329,32 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
             ($withoutTree.PSObject.Properties.Name -join ',') | Should Be 'owner,repo,number,head,requestedAt,base'
             @([IO.File]::ReadAllLines($script:LedgerFile)).Count | Should Be 2
         }
-        It 'registers a pull request that opens ready, with its patch-id' {
+        It 'registers a pull request that opens ready with -RequestOwnerReview, with its patch-id' {
             Set-Responses @((New-ApiStep pulls POST @{ number = 7 } -App), (New-ApiStep pulls/7 -Value @{ user = @{ login = 'example-app[bot]' } }),
                 (New-PrStep -Pr (New-Pr -Head $script:ReviewedSha -BaseHead $script:ReviewBase)))
-            $result = New-GhAppPullRequest -Head test/module -Title title -BodyFile $script:BodyFile -Worktree $script:ReviewGitRoot
+            $result = New-GhAppPullRequest -Head test/module -Title title -BodyFile $script:BodyFile -Worktree $script:ReviewGitRoot -RequestOwnerReview
             $result.ReviewRequest.head | Should Be $script:ReviewedSha
             $result.ReviewRequest.patchId | Should Be $script:PatchId
             @([IO.File]::ReadAllLines($script:LedgerFile)).Count | Should Be 1
         }
-        It 'registers a pull request that opens ready, without a patch-id when no worktree is given' {
+        It 'registers a pull request that opens ready with -RequestOwnerReview, without a patch-id when no worktree is given' {
             Set-Responses @((New-ApiStep pulls POST @{ number = 7 } -App), (New-ApiStep pulls/7 -Value @{ user = @{ login = 'example-app[bot]' } }), (New-PrStep))
-            $result = New-GhAppPullRequest -Head test/module -Title title -BodyFile $script:BodyFile
+            $result = New-GhAppPullRequest -Head test/module -Title title -BodyFile $script:BodyFile -RequestOwnerReview
             $result.ReviewRequest.head | Should Be $script:HeadSha
             ($result.ReviewRequest.PSObject.Properties.Name -join ',') | Should Be 'owner,repo,number,head,requestedAt,base'
+        }
+        It 'does not register a pull request that opens ready unless -RequestOwnerReview is given' {
+            Set-Responses @((New-ApiStep pulls POST @{ number = 7 } -App), (New-ApiStep pulls/7 -Value @{ user = @{ login = 'example-app[bot]' } }))
+            $result = New-GhAppPullRequest -Head test/module -Title title -BodyFile $script:BodyFile -Worktree $script:ReviewGitRoot
+            $result.Number | Should Be 7
+            $result.ReviewRequest | Should Be $null
+            @(Get-Calls).Count | Should Be 2
+            [IO.File]::Exists($script:LedgerFile) | Should Be $false
+        }
+        It 'refuses -Draft with -RequestOwnerReview before any write' {
+            Get-Message { New-GhAppPullRequest -Head test/module -Title title -BodyFile $script:BodyFile -Draft -RequestOwnerReview } |
+                Should Be 'A draft is never registered for owner review. Use Set-GhAppPullRequestReady when it is ready.'
+            @(Get-Calls).Count | Should Be 0
         }
         It 'does not register a draft pull request' {
             Set-Responses @((New-ApiStep pulls POST @{ number = 7 } -App), (New-ApiStep pulls/7 -Value @{ user = @{ login = 'example-app[bot]' } }))
@@ -2992,7 +3481,7 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
         It 'stops a merge when no review request is on file, even with a renamed base' {
             Set-Responses @((New-PrStep -Pr (New-Pr -Head $script:ReviewedSha -BaseHead $script:BaseUpdateCommits[0] -BaseName release)))
             Get-Message { Invoke-ReviewMergeFixture } | Should Match 'no review ledger entry'
-            @(Get-Calls).Count | Should Be 1
+            @(Get-Calls).Count | Should Be 0
         }
         It 'accepts a renamed base when the request has the same patch-id, without a new registration' {
             Add-LedgerFixture -Head $script:ReviewedSha -PatchId $script:PatchId
@@ -3213,7 +3702,7 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
             $lock = [IO.FileStream]::new("$script:LedgerFile.$($script:Owner)_$($script:RepoName)_7.lock", [IO.FileMode]::OpenOrCreate, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None)
             try {
                 Set-Responses @()
-                Get-Message { Invoke-ReviewMergeFixture } | Should Be '#7 stop: another merge of this pull request is running.'
+                Get-Message { Invoke-ReviewMergeFixture } | Should Be '#7 stop: another merge or registration of this pull request is running.'
                 @(Get-Calls).Count | Should Be 0
             } finally { $lock.Dispose() }
         }
@@ -3230,6 +3719,7 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
             Reset-Fixture; Import-Fixture
             # The fixtures already contain every object. Only fetching is replaced; the probe commit and patch-ids use real Git.
             Mock Sync-GhAppReviewCommits {}
+            $script:GuardGitPush = $false
             $script:PushLogFile = Join-Path $script:FixtureRoot 'push-after-review.log'
             if ([IO.File]::Exists($script:PushLogFile)) { [IO.File]::Delete($script:PushLogFile) }
             $script:PatchId = Get-GhAppPatchId $script:ReviewGitRoot $script:ReviewedSha $script:ReviewBase
@@ -3256,7 +3746,7 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
         function Invoke-GuardPush {
             param([string]$LocalBase, [string]$Remote, [string]$Extra, [switch]$NoAllow)
             Push-GhAppBranch -Worktree $script:ReviewGitRoot -LocalBase $LocalBase -RemoteParent $Remote -ExtraParent $Extra `
-                -Branch test/module -MessageFile $script:BodyFile -AllowOpenPr:(-not $NoAllow) -LedgerPath $script:LedgerFile -PushLogPath $script:PushLogFile
+                -Branch test/module -MessageFile $script:BodyFile -AllowOpenPr:(-not $NoAllow) -LedgerPath $script:LedgerFile -PushLogPath $script:PushLogFile -Method Api
         }
 
         It 'allows the old head plus one clean base merge, without a patch-id, and logs base-merge' {
@@ -3268,6 +3758,174 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
             $result.Commit | Should Be $script:MergeSha
             $log = [IO.File]::ReadAllText($script:PushLogFile)
             $log | Should Match "push after owner review kind=base-merge pr=#7 branch=test/module parents=$script:ReviewedSha,$script:ReviewBase"
+        }
+        function New-GuardGitSteps {
+            param([string[]]$Parents = @($script:ReviewedSha, $script:ReviewBase), [switch]$Unreviewed)
+            if ($Unreviewed) {
+                New-ApiStep 'pulls?state=open&head=example-owner%3Atest%2Fmodule&per_page=100&page=1' -Value @()
+            } else { New-GuardReadSteps }
+            foreach ($parent in $Parents) {
+                $tree = (Invoke-GhAppGit $script:ReviewGitRoot @('rev-parse', "$parent^{tree}")).Trim()
+                New-ApiStep "git/commits/$parent" -Value @{ tree = @{ sha = $tree } }
+            }
+            @{ Arguments = @('api', '/users/example-app%5Bbot%5D', '--hostname', 'github.com', '--method', 'GET'); App = $false
+                Output = '{"id":42}'; Error = ''; ExitCode = 0 }
+        }
+        function New-GuardRemote {
+            New-RemoteFixture
+            $script:GuardGitPush = $true
+            # Pester 3 keeps mocks for the whole block; API push tests must consume their fake ref responses.
+            Mock Invoke-GhAppApi {
+                $name = [Uri]::UnescapeDataString($Suffix.Substring('git/ref/'.Length))
+                [pscustomobject]@{ object = [pscustomobject]@{ sha = [string](& git --git-dir $script:RemoteRepo rev-parse "refs/$name") } }
+            } -ParameterFilter { $script:GuardGitPush -and $Suffix -clike 'git/ref/heads/*' }
+            $null = Invoke-GhAppGit $script:ReviewGitRoot @('push', '--quiet', $script:RemoteRepo,
+                "$($script:ReviewedSha):refs/heads/test/module", "$($script:ReviewBase):refs/heads/review-base")
+        }
+        It 'accepts the rebased tree with reviewed head first in the later approval proof' {
+            Add-LedgerFixture -Head $script:ReviewedSha -PatchId $script:PatchId
+            $tree = (Invoke-GhAppGit $script:ReviewGitRoot @('rev-parse', "$($script:Rebased)^{tree}")).Trim()
+            $probe = New-GhAppPushCommit $script:ReviewGitRoot @{ Name = 'Fixture'; Email = 'fixture@example.invalid' } `
+                $tree @($script:ReviewedSha, $script:ReviewBase) ([Text.Encoding]::UTF8.GetBytes('rebased publication'))
+            Set-Responses @((New-ReviewStep -Reviews @((New-Review -Head $script:ReviewedSha))))
+            $proof = Get-GhAppApprovedReviewRequest (Get-GhAppContext '') 7 $script:ReviewGitRoot `
+                (New-Pr -Head $probe -BaseHead $script:ReviewBase) $script:LedgerFile
+            $proof.Approval.commit_id | Should Be $script:ReviewedSha
+            $proof.Reuse | Should Be $null
+        }
+        It 'refuses a single KeepCommits merge whose rebuilt parent order differs from the proof' {
+            Add-LedgerFixture -Head $script:ReviewedSha
+            $tree = (Invoke-GhAppGit $script:ReviewGitRoot @('rev-parse', "$($script:CleanMerge)^{tree}")).Trim()
+            $reverse = New-GhAppPushCommit $script:ReviewGitRoot @{ Name = 'Fixture'; Email = 'fixture@example.invalid' } `
+                $tree @($script:ReviewBase, $script:ReviewedSha) ([Text.Encoding]::UTF8.GetBytes('reversed merge'))
+            Set-ReviewHead $reverse
+            New-GuardRemote
+            try {
+                Set-Responses @(New-GuardGitSteps)
+                Get-Message {
+                    Push-GhAppBranch -Worktree $script:ReviewGitRoot -LocalBase $script:ReviewedSha -RemoteParent $script:ReviewedSha `
+                        -ExtraParent $script:ReviewBase -Branch test/module -KeepCommits -AllowOpenPr `
+                        -LedgerPath $script:LedgerFile -PushLogPath $script:PushLogFile
+                } | Should Be '#7 has an owner review; push refused. Open a follow-up PR instead.'
+                Read-Remote '%H' refs/heads/test/module | Should Be $script:ReviewedSha
+                @(Get-HelperRecords).Count | Should Be 0
+                [IO.File]::Exists($script:PushLogFile) | Should Be $false
+            } finally { $script:GitPushBase = 'https://github.com' }
+        }
+        It 'allows a single KeepCommits merge whose rebuilt parents match the proof' {
+            Add-LedgerFixture -Head $script:ReviewedSha
+            Set-ReviewHead $script:CleanMerge
+            New-GuardRemote
+            try {
+                Set-Responses @(New-GuardGitSteps)
+                $result = Push-GhAppBranch -Worktree $script:ReviewGitRoot -LocalBase $script:ReviewedSha -RemoteParent $script:ReviewedSha `
+                    -ExtraParent $script:ReviewBase -Branch test/module -KeepCommits -AllowOpenPr `
+                    -LedgerPath $script:LedgerFile -PushLogPath $script:PushLogFile
+                Read-Remote '%P' $result.Commit | Should Be "$script:ReviewedSha $script:ReviewBase"
+                $result.OwnerReviewPush | Should Be 'base-merge'
+            } finally { $script:GitPushBase = 'https://github.com' }
+        }
+        It 'publishes a reviewed rebase onto a different base tree as a non-force merge and preserves approval' {
+            Add-LedgerFixture -Head $script:ReviewedSha -PatchId $script:PatchId
+            Set-ReviewHead $script:Rebased
+            New-GuardRemote
+            try {
+                $steps = @(New-GuardGitSteps)
+                $steps += New-ReviewStep -Reviews @((New-Review -Head $script:ReviewedSha))
+                Set-Responses $steps
+                $result = Push-GhAppBranch -Worktree $script:ReviewGitRoot -LocalBase $script:ReviewBase -RemoteParent $script:ReviewedSha `
+                    -ExtraParent $script:ReviewBase -Branch test/module -MessageFile $script:BodyFile -AllowOpenPr `
+                    -LedgerPath $script:LedgerFile -PushLogPath $script:PushLogFile
+                Read-Remote '%P' $result.Commit | Should Be "$script:ReviewedSha $script:ReviewBase"
+                Read-Remote '%T' $result.Commit | Should Be (Invoke-GhAppGit $script:ReviewGitRoot @('rev-parse', "$($script:Rebased)^{tree}")).Trim()
+                (Invoke-GhAppGit -Worktree $script:ReviewGitRoot -Arguments @('merge-base', '--is-ancestor', $script:ReviewedSha, $result.Commit) -Result).ExitCode | Should Be 0
+                $proof = Get-GhAppApprovedReviewRequest (Get-GhAppContext '') 7 $script:ReviewGitRoot `
+                    (New-Pr -Head $result.Commit -BaseHead $script:ReviewBase) $script:LedgerFile
+                $proof.Approval.commit_id | Should Be $script:ReviewedSha
+                $proof.Reuse | Should Be $null
+            } finally { $script:GitPushBase = 'https://github.com' }
+        }
+        It 'keeps the base tree check for an unreviewed Git push with two parents' {
+            Set-ReviewHead $script:Rebased
+            Set-Responses @(New-GuardGitSteps -Unreviewed)
+            Get-Message {
+                Push-GhAppBranch -Worktree $script:ReviewGitRoot -LocalBase $script:ReviewBase -RemoteParent $script:ReviewedSha `
+                    -ExtraParent $script:ReviewBase -Branch test/module -MessageFile $script:BodyFile
+            } | Should Match '^base tree mismatch:'
+            @(Get-HelperRecords).Count | Should Be 0
+        }
+        It 'keeps the base tree check when the proven second parent is not LocalBase' {
+            Add-LedgerFixture -Head $script:ReviewedSha -PatchId $script:PatchId
+            Set-ReviewHead $script:Rebased
+            Set-Responses @(New-GuardGitSteps)
+            Get-Message {
+                Push-GhAppBranch -Worktree $script:ReviewGitRoot -LocalBase $script:ReviewRoot -RemoteParent $script:ReviewedSha `
+                    -ExtraParent $script:ReviewBase -Branch test/module -MessageFile $script:BodyFile -AllowOpenPr `
+                    -LedgerPath $script:LedgerFile -PushLogPath $script:PushLogFile
+            } | Should Match '^base tree mismatch:'
+            @(Get-HelperRecords).Count | Should Be 0
+        }
+        It 'refuses a single KeepCommits rebase whose rebuilt parent count differs from the proof' {
+            Add-LedgerFixture -Head $script:ReviewedSha -PatchId $script:PatchId
+            Set-ReviewHead $script:Rebased
+            Set-Responses @(New-GuardGitSteps)
+            Get-Message {
+                Push-GhAppBranch -Worktree $script:ReviewGitRoot -LocalBase $script:ReviewBase -RemoteParent $script:ReviewedSha `
+                    -ExtraParent $script:ReviewBase -Branch test/module -KeepCommits -AllowOpenPr `
+                    -LedgerPath $script:LedgerFile -PushLogPath $script:PushLogFile
+            } | Should Be '#7 has an owner review; push refused. Open a follow-up PR instead.'
+            @(Get-HelperRecords).Count | Should Be 0
+            [IO.File]::Exists($script:PushLogFile) | Should Be $false
+        }
+        It 'refuses changed or whitespace-only content before a reviewed Git push' {
+            foreach ($head in @($script:RebasedChanged, $script:RebasedWhitespace)) {
+                Reset-Fixture; Import-Fixture
+                Add-LedgerFixture -Head $script:ReviewedSha -PatchId $script:PatchId
+                Set-ReviewHead $head
+                Set-Responses @(New-GuardReadSteps)
+                Get-Message {
+                    Push-GhAppBranch -Worktree $script:ReviewGitRoot -LocalBase $script:ReviewBase -RemoteParent $script:ReviewedSha `
+                        -ExtraParent $script:ReviewBase -Branch test/module -MessageFile $script:BodyFile -AllowOpenPr `
+                        -LedgerPath $script:LedgerFile -PushLogPath $script:PushLogFile
+                } | Should Be '#7 has an owner review; push refused. Open a follow-up PR instead.'
+                @(Get-Calls).Count | Should Be 2
+                @(Get-HelperRecords).Count | Should Be 0
+                [IO.File]::Exists($script:PushLogFile) | Should Be $false
+            }
+        }
+        It 'keeps the base tree check for the API after a successful reviewed content proof' {
+            Add-LedgerFixture -Head $script:ReviewedSha -PatchId $script:PatchId
+            Set-ReviewHead $script:Rebased
+            Set-Responses @(New-GuardGitSteps)
+            Get-Message { Invoke-GuardPush -LocalBase $script:ReviewBase -Remote $script:ReviewedSha -Extra $script:ReviewBase } |
+                Should Match '^base tree mismatch:'
+            @(Get-HelperRecords).Count | Should Be 0
+        }
+        It 'still refuses a non-fast-forward reviewed Git push with the base as its only parent' {
+            Add-LedgerFixture -Head $script:ReviewedSha -PatchId $script:PatchId
+            Set-ReviewHead $script:Rebased
+            New-GuardRemote
+            try {
+                Set-Responses @(New-GuardGitSteps -Parents @($script:ReviewBase))
+                Get-Message {
+                    Push-GhAppBranch -Worktree $script:ReviewGitRoot -LocalBase $script:ReviewBase -RemoteParent $script:ReviewBase `
+                        -Branch test/module -MessageFile $script:BodyFile -AllowOpenPr `
+                        -LedgerPath $script:LedgerFile -PushLogPath $script:PushLogFile
+                } | Should Match '^git push failed \(exit 1\): \[rejected\] \('
+                Read-Remote '%H' refs/heads/test/module | Should Be $script:ReviewedSha
+            } finally { $script:GitPushBase = 'https://github.com' }
+        }
+        It 'refuses KeepCommits with more than one new commit after an owner review' {
+            Add-LedgerFixture -Head $script:ReviewedSha
+            $tree = (Invoke-GhAppGit $script:ReviewGitRoot @('rev-parse', "$($script:CleanMerge)^{tree}")).Trim()
+            $later = (Invoke-GhAppGit $script:ReviewGitRoot @('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
+                '-c', 'commit.gpgSign=false', 'commit-tree', $tree, '-p', $script:CleanMerge, '-m', 'one more commit')).Trim()
+            Set-ReviewHead $later
+            Set-Responses @(New-GuardReadSteps)
+            Get-Message {
+                Push-GhAppBranch -Worktree $script:ReviewGitRoot -LocalBase $script:ReviewedSha -RemoteParent $script:ReviewedSha `
+                    -ExtraParent $script:ReviewBase -Branch test/module -KeepCommits -AllowOpenPr -LedgerPath $script:LedgerFile -PushLogPath $script:PushLogFile
+            } | Should Be '#7 has an owner review; push refused. Open a follow-up PR instead.'
         }
         It 'allows a rebase that keeps the recorded patch-id and logs rebase' {
             Add-LedgerFixture -Head $script:ReviewedSha -PatchId $script:PatchId
@@ -3815,9 +4473,201 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
                 Should Be 'DeleteBranchPrefix must be nonempty when given.'
             @(Get-Calls).Count | Should Be 0
         }
+        foreach ($bad in @(
+            @{ Value = 'f'; Shown = "String 'f'" }, @{ Value = [char]'f'; Shown = "Char 'f'" }, @{ Value = 0; Shown = "Int32 '0'" },
+            @{ Value = 'abc'; Shown = "String 'abc'" }, @{ Value = -1; Shown = "Int32 '-1'" }, @{ Value = 7.5; Shown = "Double '7.5'" },
+            @{ Value = "7`n"; Shown = "String '7`n'" }
+        )) {
+            It "rejects the PR number $($bad.Shown) before any call" {
+                Get-Message { Merge-GhAppTierBPullRequest -Number $bad.Value -ExpectedHeadSha $script:HeadSha -LogPath $script:LogFile } |
+                    Should Be "A PR number must be a positive integer. Got: $($bad.Shown)."
+                @(Get-Calls).Count | Should Be 0
+                [IO.File]::Exists($script:LogFile) | Should Be $false
+            }
+        }
+        It 'accepts a decimal string as the PR number' {
+            Get-Message { Merge-GhAppTierBPullRequest -Number '7' -ExpectedHeadSha 'abc123' -LogPath $script:LogFile } | Should Match 'ExpectedHeadSha'
+        }
         It 'rejects a head that is not a full SHA before any call' {
             Get-Message { Merge-GhAppTierBPullRequest -Number 7 -ExpectedHeadSha 'abc123' -LogPath $script:LogFile } | Should Match 'ExpectedHeadSha'
             @(Get-Calls).Count | Should Be 0
+        }
+    }
+
+    Describe 'Owner gate auto-merge' {
+        function New-GateRulesStep {
+            param($Check = @{ context = 'governance / owner-gate'; integration_id = 15368 })
+            New-ApiStep 'rules/branches/main?per_page=100&page=1' -Value @(
+                @{ type = 'required_status_checks'; parameters = @{ required_status_checks = @($Check) } })
+        }
+        function New-GateStatusStep {
+            param([string]$State = 'pending', [string]$Description = 'Waiting for owner approval (registration 11)')
+            New-ApiStep "commits/$script:HeadSha/statuses?per_page=100" -Value @(
+                @{ context = 'governance / owner-gate'; state = $State; description = $Description })
+        }
+        function New-GateFilesStep {
+            param([object[]]$Files = @(@{ filename = 'src/a.cs' }), [int]$Page = 1)
+            New-ApiStep "pulls/7/files?per_page=100&page=$Page" -Value @($Files)
+        }
+        function New-GatePrStep {
+            param([switch]$AutoMergeOn, [int]$ChangedFiles = 1, [string]$Head = $script:HeadSha)
+            New-ApiStep 'pulls/7' -Value @{ node_id = 'PR_node'; auto_merge = $(if ($AutoMergeOn) { @{ merge_method = 'merge' } })
+                changed_files = $ChangedFiles; head = @{ sha = $Head } }
+        }
+        function New-RegisterSteps {
+            param([object[]]$Labels = @(), [switch]$AutoMergeOn, [string]$DisableOutput = '{"data":{"disablePullRequestAutoMerge":{"pullRequest":{"number":7}}}}')
+            New-PrStep
+            New-GateRulesStep
+            New-GatePrStep -AutoMergeOn:$AutoMergeOn
+            if ($AutoMergeOn) { New-AutoMergeStep -Output $DisableOutput }
+            New-GateFilesStep
+            New-ApiStep 'issues/7/comments' POST -App -Value @{ id = 11 }
+            New-ApiStep 'issues/7/labels?per_page=100&page=1' -Value @($Labels)
+            if ($Labels.Count -gt 0) { New-ApiStep 'issues/7/labels/owner-review' DELETE -App -RawOutput '[]' }
+            New-ApiStep 'issues/7/labels' POST -App
+        }
+        function New-AutoMergeStep {
+            param([string]$Output = '{"data":{"enablePullRequestAutoMerge":{"pullRequest":{"autoMergeRequest":{"enabledAt":"2026-01-01T00:00:00Z"}}}}}')
+            @{ Arguments = @('api', 'graphql', '--hostname', 'github.com', '--method', 'POST', '--input', '-'); App = $true;
+                Output = $Output; Error = ''; ExitCode = 0 }
+        }
+        function Invoke-Enable { Enable-GhAppOwnerAutoMerge -Number 7 -ExpectedHeadSha $script:HeadSha -PollSeconds 0 }
+        BeforeEach { Reset-Fixture; Import-Fixture; Add-LedgerFixture }
+
+        It 'marks the registration, waits for the gate twice, then enables auto-merge as the App' {
+            Set-Responses (@(New-RegisterSteps) + @((New-GateStatusStep), (New-GateStatusStep),
+                (New-AutoMergeStep)))
+            $result = Invoke-Enable
+            $result.Enabled | Should Be $true
+            $calls = @(Get-Calls)
+            $calls.Count | Should Be 10
+            (ConvertFrom-Json $calls[4].Input).body.EndsWith("<!-- owner-gate head=$script:HeadSha base=main -->") | Should Be $true
+            (ConvertFrom-Json $calls[6].Input).labels -join ',' | Should Be 'owner-review'
+            $request = ConvertFrom-Json $calls[9].Input
+            $request.query | Should Match 'enablePullRequestAutoMerge'
+            $request.query | Should Match 'mergeMethod:MERGE'
+            $request.variables.head | Should Be $script:HeadSha
+            $request.variables.id | Should Be 'PR_node'
+        }
+        It 'removes an earlier label first so that adding it starts the gate' {
+            Set-Responses (@(New-RegisterSteps -Labels @(@{ name = 'owner-review' })) + @((New-GateStatusStep), (New-GateStatusStep),
+                (New-AutoMergeStep)))
+            (Invoke-Enable).Enabled | Should Be $true
+            @(Get-Calls).Count | Should Be 11
+        }
+        It 'refuses a pull request that changes a workflow file, with no write' {
+            $many = @(1..100 | ForEach-Object { @{ filename = "src/$_.cs" } })
+            $cases = @(
+                @{ Steps = @(New-GateFilesStep -Files @(@{ filename = '.github/workflows/ci.yml' })); Count = 1 },
+                @{ Steps = @(New-GateFilesStep -Files @(@{ filename = 'docs/ci.yml'; previous_filename = '.github/workflows/ci.yml' })); Count = 1 },
+                @{ Steps = @((New-GateFilesStep -Files $many), (New-GateFilesStep -Page 2 -Files @(@{ filename = '.github/workflows/ci.yml' }))); Count = 101 })
+            foreach ($case in $cases) {
+                Reset-Fixture; Import-Fixture; Add-LedgerFixture
+                Set-Responses (@((New-PrStep), (New-GateRulesStep), (New-GatePrStep -ChangedFiles $case.Count)) + @($case.Steps))
+                Get-Message { Invoke-Enable } |
+                    Should Be '#7 stop: it changes a file under .github/workflows/; auto-merge is not enabled. Merge it after the owner approves.'
+                @(Get-Calls | Where-Object AppToken).Count | Should Be 0
+            }
+        }
+        It 'refuses a file list that is not complete or is of another head, with no write' {
+            $cases = @(
+                (New-GatePrStep -ChangedFiles 2),
+                (New-GatePrStep -ChangedFiles 3001),
+                (New-GatePrStep -Head $script:NextSha),
+                (New-ApiStep 'pulls/7' -Value @{ node_id = 'PR_node'; auto_merge = $null; head = @{ sha = $script:HeadSha } }))
+            foreach ($case in $cases) {
+                Reset-Fixture; Import-Fixture; Add-LedgerFixture
+                Set-Responses @((New-PrStep), (New-GateRulesStep), $case, (New-GateFilesStep))
+                Get-Message { Invoke-Enable } |
+                    Should Be "#7 stop: the file list of $script:HeadSha could not be read in full; auto-merge is not enabled."
+                @(Get-Calls | Where-Object AppToken).Count | Should Be 0
+            }
+        }
+        It 'turns an earlier auto-merge off before it refuses a workflow change' {
+            Set-Responses @((New-PrStep), (New-GateRulesStep), (New-GatePrStep -AutoMergeOn),
+                (New-AutoMergeStep -Output '{"data":{"disablePullRequestAutoMerge":{"pullRequest":{"number":7}}}}'),
+                (New-GateFilesStep -Files @(@{ filename = '.github/workflows/ci.yml' })))
+            Get-Message { Invoke-Enable } | Should Match '^#7 stop: it changes a file under '
+            $calls = @(Get-Calls)
+            $calls.Count | Should Be 5
+            (ConvertFrom-Json $calls[3].Input).query | Should Match 'disablePullRequestAutoMerge'
+        }
+        It 'leaves an earlier auto-merge off when the file list cannot be read' {
+            Set-Responses @((New-PrStep), (New-GateRulesStep), (New-GatePrStep -AutoMergeOn),
+                (New-AutoMergeStep -Output '{"data":{"disablePullRequestAutoMerge":{"pullRequest":{"number":7}}}}'),
+                (New-ApiStep 'pulls/7/files?per_page=100&page=1' -ExitCode 1 -ErrorText 'HTTP 404'))
+            Get-Message { Invoke-Enable } | Should Match 'pulls/7/files'
+            $calls = @(Get-Calls)
+            (ConvertFrom-Json $calls[3].Input).query | Should Match 'disablePullRequestAutoMerge'
+            @($calls | Where-Object AppToken).Count | Should Be 1
+        }
+        It 'writes nothing when the base does not require the gate from GitHub Actions' {
+            foreach ($check in @(@{ context = 'required-ci'; integration_id = 15368 }, @{ context = 'governance / owner-gate' },
+                    @{ context = 'governance / owner-gate'; integration_id = 1 })) {
+                Reset-Fixture; Import-Fixture; Add-LedgerFixture
+                Set-Responses @((New-PrStep), (New-GateRulesStep -Check $check))
+                $result = Invoke-Enable
+                $result.Enabled | Should Be $false
+                $result.Reason | Should Be 'main does not require governance / owner-gate'
+                @(Get-Calls | Where-Object AppToken).Count | Should Be 0
+            }
+        }
+        It 'refuses a second registration while one holds the pull request' {
+            Set-Responses @(New-RegisterSteps)
+            $lockPath = "$($script:LedgerFile).$($script:Owner)_$($script:RepoName)_7.lock"
+            $held = [IO.FileStream]::new($lockPath, [IO.FileMode]::OpenOrCreate, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None)
+            try { Get-Message { Invoke-Enable } | Should Be '#7 stop: another merge or registration of this pull request is running.' }
+            finally { $held.Dispose() }
+            @(Get-Calls).Count | Should Be 0
+        }
+        It 'needs the review request for this head first' {
+            Reset-Fixture; Import-Fixture; Add-LedgerFixture -Head $script:NextSha
+            Set-Responses @((New-PrStep))
+            Get-Message { Invoke-Enable } | Should Be '#7 stop: record the owner review request for this head and base first.'
+            @(Get-Calls).Count | Should Be 1
+        }
+        It 'refuses a draft, a foreign author or a moved head before any write' {
+            foreach ($pr in @((New-Pr -Draft), (New-Pr -Author 'someone'), (New-Pr -Head $script:NextSha))) {
+                Reset-Fixture; Import-Fixture; Add-LedgerFixture
+                Set-Responses @((New-PrStep -Pr $pr))
+                Get-Message { Invoke-Enable } | Should Match '^#7 '
+                @(Get-Calls).Count | Should Be 1
+            }
+        }
+        # A mock lasts for its whole block in Pester 3, so the fake clock has a block of its own.
+        Context 'with a clock that runs out' {
+            It 'leaves auto-merge off when the gate does not hold the head' {
+                $script:GateClock = [DateTimeOffset]::UtcNow
+                Mock Get-GhAppUtcNow { $script:GateClock = $script:GateClock.AddSeconds(100); $script:GateClock }
+                Set-Responses (@(New-RegisterSteps) + @((New-GateStatusStep -State success -Description 'Not registered for owner approval')))
+                Get-Message { Enable-GhAppOwnerAutoMerge -Number 7 -ExpectedHeadSha $script:HeadSha -PollSeconds 0 -TimeoutSeconds 150 } |
+                    Should Be "#7 stop: the gate did not report 'Waiting for owner approval (registration 11)'; auto-merge is not enabled."
+                @(Get-Calls).Count | Should Be 8
+            }
+        }
+        It 'ignores a waiting status of an earlier registration of the same head' {
+            Set-Responses (@(New-RegisterSteps) + @((New-GateStatusStep -Description 'Waiting for owner approval (registration 10)'), (New-GateStatusStep),
+                (New-GateStatusStep), (New-AutoMergeStep)))
+            (Invoke-Enable).Enabled | Should Be $true
+            @(Get-Calls).Count | Should Be 11
+        }
+        It 'turns auto-merge of an earlier registration off before it posts the new one' {
+            Set-Responses (@(New-RegisterSteps -AutoMergeOn) + @((New-GateStatusStep), (New-GateStatusStep), (New-AutoMergeStep)))
+            (Invoke-Enable).Enabled | Should Be $true
+            $calls = @(Get-Calls)
+            $calls.Count | Should Be 11
+            (ConvertFrom-Json $calls[3].Input).query | Should Match 'disablePullRequestAutoMerge'
+            (ConvertFrom-Json $calls[5].Input).body | Should Match 'owner-gate head='
+        }
+        It 'registers nothing when GitHub does not confirm that auto-merge went off' {
+            Set-Responses @(New-RegisterSteps -AutoMergeOn -DisableOutput '{"errors":[{"message":"refused"}]}')
+            Get-Message { Invoke-Enable } | Should Be '#7 stop: disablePullRequestAutoMerge was not confirmed.'
+            @(Get-Calls).Count | Should Be 4
+        }
+        It 'stops when GitHub does not confirm auto-merge' {
+            Set-Responses (@(New-RegisterSteps) + @((New-GateStatusStep), (New-GateStatusStep),
+                (New-AutoMergeStep -Output '{"errors":[{"message":"refused"}]}')))
+            Get-Message { Invoke-Enable } | Should Be '#7 stop: enablePullRequestAutoMerge was not confirmed.'
         }
     }
 }

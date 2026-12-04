@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
 using System.Diagnostics;
+using Nvt.Core.Hosting;
 using Nvt.Core.Launcher.Coordination;
 using Nvt.Core.Launcher.Transport;
 using Nvt.Core.TestSupport;
@@ -15,7 +16,7 @@ public sealed class InheritedManagedProcessLifetimeTests
 {
     private static ManagedLifetimeProtocol Protocol { get; } =
         new(TransportFixture.Names, @"Local\CoreFixture.ManagedTree");
-    private static readonly string[] LifetimeKeys =
+    private static string[] LifetimeKeys { get; } =
     [
         TransportFixture.Names.LifetimeContext, TransportFixture.Names.LifetimeHandle,
         TransportFixture.Names.LifetimeJob, TransportFixture.Names.LifetimeStatePath,
@@ -46,7 +47,7 @@ public sealed class InheritedManagedProcessLifetimeTests
     public void PartialLifetimeContextIsAdvertisedConsumedAndRejected(int field)
     {
         using var environment = EmptyLifetime();
-        Environment.SetEnvironmentVariable(LifetimeKeys[field], " ");
+        environment.Set(LifetimeKeys[field], " ");
         var entry = Entry();
         Assert.True(entry.IsContextAdvertised());
         using IInheritedManagedProcessLifetimeCapture capture = entry.Capture(null, ManagedProcessLifetimeKind.Application, false);
@@ -65,9 +66,9 @@ public sealed class InheritedManagedProcessLifetimeTests
         var entry = Entry();
         Assert.False(entry.IsApplicationReadyContextAdvertised());
         string key = field == 0 ? TransportFixture.Names.ApplicationReadyHandle : TransportFixture.Names.ExpectedApplicationVersion;
-        Environment.SetEnvironmentVariable(key, " ");
+        environment.Set(key, " ");
         Assert.True(entry.IsApplicationReadyContextAdvertised());
-        Assert.Equal(" ", Environment.GetEnvironmentVariable(key));
+        Assert.Equal(" ", HostEnvironment.GetVariable(key));
     }
 
     /// <summary>Malformed handle text never confers native custody.</summary>
@@ -83,8 +84,8 @@ public sealed class InheritedManagedProcessLifetimeTests
     public void InvalidHandleTextIsConsumedAndRejected(string? handle)
     {
         using var environment = EmptyLifetime();
-        Environment.SetEnvironmentVariable(TransportFixture.Names.LifetimeContext, "v1");
-        Environment.SetEnvironmentVariable(TransportFixture.Names.LifetimeHandle, handle);
+        environment.Set(TransportFixture.Names.LifetimeContext, "v1");
+        environment.Set(TransportFixture.Names.LifetimeHandle, handle);
         using IInheritedManagedProcessLifetimeCapture capture = Entry().Capture(null, ManagedProcessLifetimeKind.Application, true);
         Assert.Equal(InheritedManagedProcessLifetimeOutcome.InvalidInheritedContext, capture.Outcome);
         AssertConsumed();
@@ -188,7 +189,7 @@ public sealed class InheritedManagedProcessLifetimeTests
     private static InheritedManagedProcessLifetime Entry() => new(TransportFixture.Names, Protocol.JobNamePrefix);
     private static ProtocolEnvironmentScope EmptyLifetime() => new(LifetimeKeys.Select(static key => (key, (string?)null)).ToArray());
     private static ProtocolEnvironmentScope ApplyLifetime(ProcessStartInfo start) => new(LifetimeKeys.Select(key => (key, start.Environment[key])).ToArray());
-    private static void AssertConsumed() => Assert.All(LifetimeKeys, static key => Assert.Null(Environment.GetEnvironmentVariable(key)));
+    private static void AssertConsumed() => Assert.All(LifetimeKeys, static key => Assert.Null(HostEnvironment.GetVariable(key)));
     private static ManagedProcessLifetimeLease Acquire(string state, ManagedProcessLifetimeKind kind) =>
         ManagedProcessLifetimeLease.TryAcquire(Protocol, state, kind) ?? throw new InvalidOperationException("Lifetime lease was not acquired.");
     private static void RequireWindows()

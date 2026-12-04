@@ -57,16 +57,48 @@ Owner 負責審查 helper、安裝於儲存庫之外，並限制 token 只能操
 
 ## 函式與範例
 
-`Push-GhAppBranch` 把本機 `LocalBase..HEAD` 的樹差異重建為一個遠端 commit。
+`Push-GhAppBranch` 以 App 身分，把 worktree 已提交的 `LocalBase..HEAD` 變更發布到遠端分支。
 它處理二進位檔案、Unicode 檔名、檔案模式、symlink、gitlink 和刪除。
-未提交的工作目錄變更不會進入 commit。
+未提交的工作目錄變更不會發布。
+
+`-Method` 選傳輸方式：
+
+- `Git`（預設）：用 App token 做一次 HTTPS `git push`。
+- `Api`：Git data API，每個改動檔案一個請求。保留作備用，大分支很慢。
+
+預設結果是一個 commit，tree 是 HEAD 的 tree，訊息取自 `-MessageFile`。
+`-KeepCommits`（只限 Git 方式，不給 `-MessageFile`）逐一複製 `LocalBase..HEAD` 的 commit，保留訊息與作者時間。
+用 `-KeepCommits` 時，每個檔案的每個中間狀態都會公開，所以要檢查整串 commit，不只看最後的 tree。
+串中有 merge commit 時要給 `-ExtraParent`，指明併入的 base commit。那個 commit 必須已在 GitHub 上，不會被複製。
+不複製的 parent，命令一律向 GitHub 查詢；GitHub 沒有就拒絕。
+
+`Git` 方式推出的 commit，作者與 committer 是 App，與 API commit 相同。本機 commit 不會原樣推出，本機的姓名與 email 不外流。
+這些 commit 沒有簽章，GitHub 不顯示「Verified」。需要簽章 commit 的地方用 `-Method Api`。
+
+`Git` 方式如何不讓 token 外流：
+
+- `git` 在暫存資料夾裡的空 bare repository 執行，借用 worktree 的物件，結束後刪除。
+- 不讀 system 與 global 的 Git 設定。worktree 的設定同樣不生效。
+- 呼叫端的環境變數只傳少數幾個：`PATH`、`PATHEXT`、Windows 系統與暫存資料夾變數、proxy 變數。所以呼叫端的 `GIT_*` 變數、shell 選項、TLS 金鑰記錄設定都不生效。
+- 行程的 home 資料夾是那個空的暫存資料夾，netrc 檔裡的登入不會取代 App。
+- 一次性的 credential helper 從該行程的環境變數讀 token。token 不在指令列、URL、檔案或設定裡。
+- helper 只回答 `https://github.com` 的詢問。git 向它要 proxy 密碼時拿不到答案。需要密碼的 proxy，密碼要寫在 `HTTPS_PROXY` 裡。
+- 不執行任何 hook，不跟隨 redirect。
+- 不用任何 force 選項，GitHub 只接受新分支或 fast-forward。分支規則照舊生效。
+- 推送後經 API 讀分支並比對 SHA。
+- 錯誤訊息只顯示 ref 狀態行或 HTTP 狀態。
+
+由於不讀 system 的 Git 設定，只寫在那裡的 proxy 不會使用。`HTTPS_PROXY` 的 proxy 仍有效。
+
 HEAD 必須包含 `LocalBase`。否則從較舊 base 切出的分支，會把 base 之後新增的檔案全部刪掉。函式在任何 `gh` 呼叫前檢查這點，所以請先 rebase 到遠端 base。
 本機 base tree 必須等於遠端 parent tree。所有 SHA 必須是 40 個小寫十六進位字元。
-更新 ref 前，產生的 tree 必須等於本機 HEAD tree。既有 ref 只允許非強制前進。
-只有 HTTP 404 允許建立缺少的 ref。`-ExtraParent` 加入第二個 parent。
+本機 base tree 與遠端 parent tree 相等的檢查只有一個例外：審查內容證明成功後，以 Git 發布單一 commit，傳入 `-LocalBase B -RemoteParent S -ExtraParent B`，即使兩者 tree 不同，仍以 S 為第一個 parent、B 為第二個 parent，維持非強制推送。API 與 `-KeepCommits` 保留原本的 base-tree 檢查。
+更新 ref 前，新 commit 的 tree 必須等於本機 HEAD tree。
+`Api` 方式下，既有 ref 只允許非強制前進，只有 HTTP 404 允許建立缺少的 ref。`-ExtraParent` 加入第二個 parent。
 
-推送 workflow 檔案：GitHub 要求 `workflows` 權限，才能建立改動 `.github/workflows/` 底下檔案的 tree。
+推送 workflow 檔案：兩種方式下，GitHub 都要求 `workflows` 權限，才能發布 `.github/workflows/` 底下檔案的改動。只有另一個分支已有相同檔案時，沒有這個權限也收。
 模組預設不要求這個權限，其他推送完全不變。
+即使 `-Worktree` 指向子目錄且設定 `diff.relative=true`，路徑檢查、檔案數與 patch-id 仍涵蓋整個儲存庫。
 加上 `-IncludeWorkflowsWrite` 與 `-WorkflowsLogPath <檔案>`，才為單次推送要求它。
 
 - 開關預設關閉，每次推送各自決定。
@@ -74,6 +106,8 @@ HEAD 必須包含 `LocalBase`。否則從較舊 base 切出的分支，會把 ba
 - 每次使用在紀錄檔追加一行：UTC 時間、分支、檔案數、workflow 檔案數。這行不含 token。
 - 只有該次推送的 token 請求，會多傳 `-IncludeWorkflowsWrite` 給 helper。儲存的設定不變，也不做快取。
 - GitHub 沒有把 `workflows` 授予安裝時，helper 會回報，函式只顯示這一句固定訊息：`Installation token lacks the requested workflows permission.` 這時由 owner 到安裝頁接受新權限。
+
+每一次推送都檢查，有沒有帶開關都一樣。分支開著的 PR 已開啟 auto-merge 時，改動 `.github/workflows/` 底下檔案的推送會被拒絕，即使帶了 `-AllowOpenPr`，而且什麼都不推送。比較的是推出的 commit 和分支目前的 head，所以合併 base 分支或 rebase 帶進的 workflow 改動也算。這件事不能靠開關判斷，因為另一個分支已有相同檔案時，GitHub 不需要這個權限就收下 workflow 檔。
 
 ```powershell
 Push-GhAppBranch -Worktree . -LocalBase '<LOCAL_BASE_SHA>' `
@@ -86,12 +120,14 @@ Push-GhAppBranch -Worktree . -LocalBase '<LOCAL_BASE_SHA>' `
 - `base-merge`：推出的 commit 是舊 head 加一個乾淨的 base merge。舊 head 是審核請求的 head，或從它出發的乾淨鏈。第二個 parent（`-ExtraParent`）已包含在 base 分支裡。推出的樹與重算的 merge 樹相同。這與合併證明的規則相同，不需要 patch-id。
 - `rebase`：推出的 commit 的 patch-id 等於審核請求記下的 patch-id，而且與請求 head 各自合併進目前 base 後的 tree 相同。沒有 patch-id 的舊登記無法證明，所以會被拒絕。
 
+Owner review 之後，`-KeepCommits` 只允許一個重建的 commit，而且 parents 的值與順序都必須符合證明。不同時在寫入 push log 或任何遠端資料前拒絕。
+
 推出的 commit 還不存在，所以函式在本機建立一個樹與 parent 相同的探測 commit。探測 commit 不改任何 ref。
 `rebase` 除了 patch-id 之外，還要求整合後的 tree 相同：請求的 head 與探測 commit 各自合併進目前 base，必須得到同一棵 tree。只比 patch-id 不夠，因為它忽略空白與行號。
 函式只讀一次 `HEAD`。檢查、diff 與發布的 commit 都用這一個 commit，即使 `HEAD` 在中途移動也一樣。
 函式從 ledger（`-LedgerPath`，預設值與其他函式相同）讀審核請求。
 符合例外時，函式在推送前往 push log 附加一行：`<時間> push after owner review kind=base-merge|rebase pr=#N branch=B parents=...`。檔案是 `-PushLogPath`，預設為 ledger 旁的 `push-after-review.log`。回傳物件的 `OwnerReviewPush` 帶有種類。
-其他在 owner review 之後的推送一律以 `#N has an owner review; push refused. Open a follow-up PR instead.` 拒絕，包括內容有改、ledger 沒有該 PR 的登記，以及任何無法證明內容的情況。
+其他在 owner review 之後的推送一律以 `#N has an owner review; push refused. Open a follow-up PR instead.` 拒絕，包括內容有改、用 `-KeepCommits` 推超過一個 commit、ledger 沒有該 PR 的登記，以及任何無法證明內容的情況。
 
 ```powershell
 Push-GhAppBranch -Worktree . -LocalBase '<LOCAL_BASE_SHA>' `
@@ -103,9 +139,11 @@ Push-GhAppBranch -Worktree . -LocalBase '<LOCAL_BASE_SHA>' `
 作者不等於 `botLogin` 時，它會傳回含完整 PR URL 的錯誤。PR 預設保持開啟。
 加上 `-CloseOnWrongAuthor` 時，作者不符會先透過 App 關閉 PR，再拋出錯誤。
 `-Base` 預設為 `main`。`-Draft` 建立草稿。Head 與 base 都必須是設定儲存庫中的分支。
-沒有加 `-Draft` 的 PR 一開出來就是 ready，函式會立刻登記 owner 審查請求，作法和 `Request-GhAppOwnerReview` 相同。
-傳回物件的 `ReviewRequest` 屬性是記錄的 entry；草稿是 `$null`。草稿一律不登記。
-`-LedgerPath` 指定 ledger；`-Worktree` 會加上 `Request-GhAppOwnerReview` 一節說明的 patch-id。
+開 PR 本身不會登記 owner 審查請求。
+加上 `-RequestOwnerReview` 時，一開出來就是 ready 的 PR 會立刻登記，作法和 `Request-GhAppOwnerReview` 相同。
+傳回物件的 `ReviewRequest` 屬性是記錄的 entry；沒有登記時是 `$null`。
+草稿一律不登記。`-Draft` 加 `-RequestOwnerReview` 會在任何寫入之前停止；草稿請用 `Set-GhAppPullRequestReady`。
+`-LedgerPath` 指定 ledger；`-Worktree` 會加上 `Request-GhAppOwnerReview` 一節說明的 patch-id。兩者只在加 `-RequestOwnerReview` 時有作用。
 
 ```powershell
 New-GhAppPullRequest -Head 'feature/example' -Title 'Add shared behavior' `
@@ -187,6 +225,21 @@ Add-GhAppReviewRecord -Number 7 -ExpectedHeadSha '<EXPECTED_HEAD_SHA>' `
 
 Add-GhAppReviewRecord -Number 7 -ExpectedHeadSha '<REVIEWED_HEAD_SHA>' `
     -Verdict accept -BodyFile .\review-notes.txt
+```
+
+## New-GhAppInternalTag
+
+為內部里程碑建立 annotated tag，例如 `v1.0.0-g.4`。不建立 GitHub Release。
+
+只接受沒有前導零的 `v<x>.<y>.<z>-g.<n>`，以及 repository 內的 40 碼 commit SHA。
+tag 已存在就拒絕，永遠不移動 tag。建立前先在 `-LogPath` 寫一行 UTC 紀錄。
+在 tag 推送時執行的 workflow，也會因這個 tag 執行，使用前先查該 repository 的 workflow。
+ref 寫入失敗時，錯誤訊息列出已建立的 tag object，並說明 ref 目前的狀態：
+不存在（absent）、指向新物件、指向其他物件，或無法確定（unknown）。函式不重試。
+
+```powershell
+New-GhAppInternalTag -Tag v1.0.0-g.4 -CommitSha '<COMMIT_SHA>' `
+    -Message '<milestone name>' -LogPath ..\tags.log
 ```
 
 ## Sync-GhAppLabels
@@ -273,6 +326,35 @@ Patch-id 是「head 與 base 的 merge base 到 head 的 diff」的 `git patch-i
 Request-GhAppOwnerReview -Number 7 -Worktree .
 ```
 
+## Enable-GhAppOwnerAutoMerge
+
+此函式替剛登記送審的 PR 開啟 auto-merge。owner 核准後，GitHub 會自動合併。
+核准之前由 [owner gate](../../actions/owner-gate/README.md) 擋住合併。
+同一個 head 要先呼叫 `Request-GhAppOwnerReview`。
+
+PR 必須保持開啟、不是草稿、來自同一個 repository、作者是 `botLogin`、head 與 base 和登記的相同。
+Base 的 ruleset 沒有要求來自 GitHub Actions（integration ID `15368`）的 `governance / owner-gate` 時，函式不做任何寫入，傳回 `Enabled = $false`。沒有這條規則，GitHub 不等 owner 核准就會合併。
+
+PR 改動 `.github/workflows/` 底下的檔案時，函式拒絕，改名移出該資料夾也算。具有 `statuses: write` 的 workflow 可以自己回報 gate 狀態。這種 PR 由 owner 核准後再合併。
+讀不到完整檔案清單時也拒絕：數量和 `changed_files` 不同、PR 超過 3,000 個檔案，或 head 已經移動。
+被拒絕的 PR 不會留著 auto-merge：上次登記留下的會先關掉。
+
+其他情況由 App 依序執行：
+
+1. 先關掉上次登記留下的 auto-merge，再留下登記留言。只有比這則留言新的 owner 核准才算數。
+2. 加上標籤 `owner-review`。上次登記留下的標籤會先移除，讓 gate 重新執行。
+3. 等 gate 連續兩次回報 `pending`，說明是 `Waiting for owner approval (registration <留言 ID>)`，留言 ID 要是第 1 步那一則。超過 `-TimeoutSeconds`（預設 300）就停止並報錯，auto-merge 保持關閉。
+4. 以 merge commit 開啟 auto-merge，綁定預期的 head。
+
+Repository 必須允許 auto-merge，App 也要有合併權限。
+傳回值有 `Number`、`Head`、`Enabled` 與 `Reason`。
+Auto-merge 不會更新落後的分支，不會刪除分支，也不寫 merge log。
+
+```powershell
+Request-GhAppOwnerReview -Number 7 -ExpectedHeadSha $head -Worktree .
+Enable-GhAppOwnerAutoMerge -Number 7 -ExpectedHeadSha $head
+```
+
 ## Set-GhAppPullRequestReady
 
 此函式一次完成「草稿轉 ready」與「登記 owner 審查請求」。
@@ -316,6 +398,8 @@ Set-GhAppPullRequestBase -Number 7 -NewBase main -ExpectedHeadSha '<HEAD_SHA>' -
 ## Merge-GhAppApprovedPullRequest
 
 `Merge-GhAppApprovedPullRequest` 依序處理 PR。已關閉或合併的 PR 會略過。
+每個編號都必須是正整數，可用整數或十進位字串給。`[char]` 例如 `'f'`（PowerShell 會轉成 102）、浮點數、布林、`0` 與負數，都會在任何請求之前停止整個呼叫。
+每個編號也必須在這個 repository 的 review ledger 有登記。有任何一個沒登記，就在讀取或合併這批的任何 PR 之前停止。
 遇到第一個不安全操作或失敗請求時，整批處理停止。
 10-05 規則允許在核准後乾淨合併 base，必要 checks 通過後保留原核准。
 人工解衝突必須重新取得 owner 核准並記錄新的送審 request。
@@ -354,7 +438,7 @@ GitHub 可能把 review 的 `commit_id` 移到新 head，因此不能用該欄�
 - 紀錄用 `oldHead` 與 `requestedAt` 綁定到請求。與最新請求不符的紀錄會被忽略。
 - 同一份核准已被紀錄用在別的 head，又要 rebase 到另一個 head 時停止：`owner approval <id> was already reused for <head>; a new owner approval is required`。
 - Patch-id 不同時停止，訊息要求新的送審紀錄。合併後的 tree 與核准 commit 不同（例如只改空白）也一樣停止。
-- 同一個 PR 同一時間只能有一個合併呼叫。ledger 旁的鎖檔（`<ledger>.<owner>_<repo>_<number>.lock`）讓第二個呼叫以 `another merge of this pull request is running` 停止。
+- 同一個 PR 同一時間只能有一個合併呼叫或 `Enable-GhAppOwnerAutoMerge` 呼叫。ledger 旁的鎖檔（`<ledger>.<owner>_<repo>_<number>.lock`）讓第二個呼叫以 `another merge or registration of this pull request is running` 停止。
 
 合併日誌多一行 `#N owner approval <id> reused from <S> (tree-equal); merged head <H>`。
 
@@ -449,6 +533,7 @@ Invoke-GhAppRead -Arguments @('pr', 'view', '7', '--json', 'state,headRefOid')
 ## Merge-GhAppTierBPullRequest
 
 這個函式合併一張 B 級 PR。B 級 PR 不經 owner 核准，所以工具自己證明每個條件，任一條件不成立就拒絕。
+`-Number` 必須是正整數，可用整數或十進位字串給。其他值（例如 `[char]`）會在任何請求之前停止呼叫。
 它不需要送審登記，也不需要 owner 核准。它讀 PR、review、workflow run、檔案與 review 討論串。
 
 下列條件全部成立才合併：

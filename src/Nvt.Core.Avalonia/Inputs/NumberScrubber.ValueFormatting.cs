@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
-using System.Globalization;
 using Avalonia.Markup.Xaml;
+using Nvt.Core.Inputs;
 
 namespace Nvt.Core.Avalonia.Inputs;
 
@@ -15,19 +15,10 @@ public sealed partial class NumberScrubber
             return;
         }
 
-        var text = _inputBox.Text?.Trim();
-        if (string.IsNullOrWhiteSpace(text))
+        if (DecimalInputRules.TryParseText(_inputBox.Text, SmallChange, SnapToStep,
+            Minimum, Maximum, out var value))
         {
-            UpdateTextFromValue(force: true);
-            return;
-        }
-
-        if (decimal.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed))
-        {
-            var normalized = NormalizeToStep(parsed);
-            SetCurrentValue(ValueProperty, Clamp(normalized));
-            UpdateTextFromValue(force: true);
-            return;
+            SetCurrentValue(ValueProperty, value);
         }
 
         UpdateTextFromValue(force: true);
@@ -55,52 +46,18 @@ public sealed partial class NumberScrubber
             return;
         }
 
-        var formatted = FormatValue(Value);
+        var formatted = DecimalInputRules.Format(Value, FormatString);
         if (_inputBox.Text != formatted)
         {
             _inputBox.Text = formatted;
         }
     }
 
-    private string FormatValue(decimal value)
-    {
-        if (string.IsNullOrWhiteSpace(FormatString))
-        {
-            return value.ToString(CultureInfo.InvariantCulture);
-        }
-
-        return value.ToString(FormatString, CultureInfo.InvariantCulture);
-    }
-
-    private decimal Clamp(decimal value)
-    {
-        if (value < Minimum)
-        {
-            return Minimum;
-        }
-
-        if (value > Maximum)
-        {
-            return Maximum;
-        }
-
-        return value;
-    }
-
-    private decimal NormalizeToStep(decimal value)
-    {
-        if (!SnapToStep || SmallChange <= 0)
-        {
-            return value;
-        }
-
-        var steps = Math.Round(value / SmallChange, 0, MidpointRounding.AwayFromZero);
-        return steps * SmallChange;
-    }
-
     private void SetFocused(bool focused)
     {
         _rootBorder?.Classes.Set("focused", focused);
+        // Pointer capture is not a selector state; expose it only to the private body styles.
+        _rootBorder?.Classes.Set("scrubbing", _scrubSession is not null);
     }
 
     private void InitializeComponent()

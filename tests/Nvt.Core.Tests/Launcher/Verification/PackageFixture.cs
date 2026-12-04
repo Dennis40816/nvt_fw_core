@@ -248,7 +248,7 @@ internal sealed class FixturePolicy(PackageManifest projection, Func<PackageMani
             // The frozen <=200 asset-name predicate belongs to strict manifest admission.
             if (root.EnumerateObject().Count() != 4 || root.GetProperty("schema").GetString() != "fixture-1" ||
                 root.GetProperty("role").GetString() != "reference" || string.IsNullOrWhiteSpace(assetName) ||
-                assetName.Length > 200 || assetName.Contains('/') || assetName.Contains('\\'))
+                assetName.Length > 200 || assetName.Contains('/', StringComparison.Ordinal) || assetName.Contains('\\', StringComparison.Ordinal))
             {
                 return false;
             }
