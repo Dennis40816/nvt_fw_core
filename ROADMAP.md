@@ -120,6 +120,7 @@ The whole list is in 1.0.0. Only "basic controls, set 3" is best effort.
 
 | Item | Target | Status | Link |
 | --- | --- | --- | --- |
+| History tree: modification records as lines with rows that open | 1.0.0 | In review | [History](docs/core/modules/History.md) |
 | Theme: one palette and one button style file | 1.0.0 | Merged | [#74](https://github.com/Dennis40816/nvt_fw_core/pull/74) |
 | Fonts with the Chinese fallback | 1.0.0 | Merged | [#47](https://github.com/Dennis40816/nvt_fw_core/pull/47) |
 | Shell page host | 1.0.0 | Merged | [#77](https://github.com/Dennis40816/nvt_fw_core/pull/77) |
