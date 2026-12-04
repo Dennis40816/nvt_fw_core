@@ -92,6 +92,7 @@ Each module document records its frozen source baseline and how a tool verifies 
 - `Nvt.Core.Processes`: [Processes](docs/core/modules/Processes.md)
 - `Nvt.Core.Locale`: [Locale](docs/core/modules/Locale.md)
 - `Nvt.Core.ReportList`: [ReportList](docs/core/modules/ReportList.md)
+- `Nvt.Core.History` and `Nvt.Core.Avalonia.History`: [History](docs/core/modules/History.md)
 - `Nvt.Core.Shell`: [Shell](docs/core/modules/Shell.md)
 - `Nvt.Core.MessageCenter`: [MessageCenter](docs/core/modules/MessageCenter.md)
 - `Nvt.Core.LogConsole`: [LogConsole](docs/core/modules/LogConsole.md)
