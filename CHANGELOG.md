@@ -12,6 +12,8 @@ Each `core-v*` release ships `Nvt.Core` and `Nvt.Core.Avalonia` with the same ve
 
 ## 0.9.12 - 2026-12-04
 
+Tag `core-v0.9.12` on commit `eeea66735a8ea4cf81b6fa29efcda1fb97497338` (#361).
+
 This release adds adoption APIs and changes the button appearance. It also fixes Log Console interaction. The three packages are `Nvt.Core`, `Nvt.Core.Avalonia` and `Nvt.Core.TestSupport`.
 The C# API additions stay in `PublicAPI.Unshipped.txt`. No existing public C# API is removed or changed. `Nvt.Core.TestSupport` has no public API change. The appearance and keyboard changes below require host review before adoption.
 
