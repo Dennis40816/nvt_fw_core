@@ -23,7 +23,7 @@ public sealed class InteractionContrastTests(ITestOutputHelper output)
     private const double DarkFillFloor = 1.25;
     private const double LightFillFloor = 1.2;
 
-    private static readonly string[] _parents = ["NfcSurfaceBrush", "NfcSurfaceSubtleBrush"];
+    private static readonly string[] _parents = ["NfcSurfaceBrush", "NfcSurfaceSubtleBrush", "ComboBoxDropDownBackground", "MenuFlyoutPresenterBackground", "FlyoutPresenterBackground"];
     // Translucent state layers: they are composited over the surface before any ratio is taken.
     private static readonly string[] _layers = ["Nvt.Interaction.HoverBrush", "Nvt.Interaction.PressedBrush"];
     // Opaque composites of the layers for roles whose rest background is an opaque surface.
@@ -32,6 +32,11 @@ public sealed class InteractionContrastTests(ITestOutputHelper output)
     // Text that stays on a state fill. Muted text and the accent link swap to the main text colour on hover.
     private static readonly string[] _textOnLayers = ["NfcTextBrush", "NfcTextSecondaryBrush"];
     private static readonly string[] _textOnFills = ["NfcTextBrush", "NfcTextSecondaryBrush", "NfcTextMutedBrush", "NfcAccentStrongBrush"];
+    private static readonly (string Fill, string[] Texts)[] _fluentRowLayers =
+    [
+        ("ComboBoxItemBackgroundPointerOver", ["ComboBoxItemForegroundPointerOver"]),
+        ("MenuFlyoutItemBackgroundPointerOver", ["MenuFlyoutItemForegroundPointerOver"]),
+    ];
 
     private static IBrush ResourceBrush(Control owner, string key)
     {
@@ -58,7 +63,7 @@ public sealed class InteractionContrastTests(ITestOutputHelper output)
     [InlineData(true)]
     public void StateFillsAreSeparatedFromTheirSurface(bool dark)
     {
-        Window host = FormsTestHost.Create(new TextBlock { Text = "Contrast" }, dark);
+        Window host = PopupSurfaceTestHost.CreateContrastWindow(dark);
         try
         {
             double floor = dark ? DarkFillFloor : LightFillFloor;
@@ -82,10 +87,12 @@ public sealed class InteractionContrastTests(ITestOutputHelper output)
     [InlineData(true)]
     public void TextIsReadableOnEveryStateFill(bool dark)
     {
-        Window host = FormsTestHost.Create(new TextBlock { Text = "Contrast" }, dark);
+        Window host = PopupSurfaceTestHost.CreateContrastWindow(dark);
         try
         {
-            foreach ((string fill, string[] texts) in _layers.Concat(_roleFills).Select(layer => (layer, _textOnLayers)).Concat(_fills.Select(fill => (fill, _textOnFills))))
+            foreach ((string fill, string[] texts) in _layers.Concat(_roleFills).Select(layer => (layer, _textOnLayers))
+                .Concat(_fills.Select(fill => (fill, _textOnFills)))
+                .Concat(_fluentRowLayers))
             {
                 foreach (string parent in _parents)
                 {
@@ -98,12 +105,21 @@ public sealed class InteractionContrastTests(ITestOutputHelper output)
                     }
                 }
             }
-            foreach (string fill in new[] { "Nvt.Controls.SelectedBrush", "Nvt.Controls.SelectedPointerOverBrush", "Nvt.Controls.SelectedPressedBrush" })
+            foreach ((string fill, string label) in new[]
+            {
+                ("Nvt.Controls.SelectedBrush", "Nvt.Controls.SelectedForegroundBrush"),
+                ("Nvt.Controls.SelectedPointerOverBrush", "Nvt.Controls.SelectedForegroundBrush"),
+                ("Nvt.Controls.SelectedPressedBrush", "Nvt.Controls.SelectedForegroundBrush"),
+                ("Nvt.List.SelectedBrush", "Nvt.List.SelectedLabelBrush"),
+                ("Nvt.List.SelectedPointerOverBrush", "Nvt.List.SelectedLabelBrush"),
+                ("Nvt.List.SelectedPressedBrush", "Nvt.List.SelectedLabelBrush"),
+                ("ComboBoxItemBackgroundSelected", "ComboBoxItemForegroundSelected"),
+            })
             {
                 foreach (string parent in _parents)
                 {
                     Color shownFill = Resolved(host, fill, parent);
-                    double ratio = ShownColor.Contrast(Over(host, "Nvt.Controls.SelectedForegroundBrush", shownFill), shownFill);
+                    double ratio = ShownColor.Contrast(Over(host, label, shownFill), shownFill);
                     Assert.True(ratio >= TextFloor, $"Selected label on {fill} over {parent}: {ratio:F3}:1 < {TextFloor}:1");
                 }
             }

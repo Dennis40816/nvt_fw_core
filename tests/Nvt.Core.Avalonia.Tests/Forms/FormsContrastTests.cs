@@ -2,6 +2,7 @@
 
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Nvt.Core.Avalonia.Tests.Theme;
 using Xunit;
 using static Nvt.Core.Avalonia.Tests.Choice.ChoiceTestHost;
 
@@ -29,6 +30,10 @@ public sealed class FormsContrastTests(ITestOutputHelper output)
         ("Form focus / pressed / open", "Nvt.Form.FocusBrush", "Nvt.Form.PressedFillBrush", 3),
         ("Form disabled text, placeholder, border and spinner glyph", "Nvt.Form.DisabledTextBrush", "Nvt.Form.DisabledFillBrush", 3),
         ("Form error border / disabled fill", "Nvt.Form.ErrorBorderBrush", "Nvt.Form.DisabledFillBrush", 3),
+        ("ComboBox popup text", "NfcTextBrush", "ComboBoxDropDownBackground", 4.5),
+        ("Fluent ComboBox popup text", "ComboBoxItemForeground", "ComboBoxDropDownBackground", 4.5),
+        ("Fluent menu item text / rest", "MenuFlyoutItemForeground", "MenuFlyoutPresenterBackground", 4.5),
+        ("Fluent flyout text", "SystemControlForegroundBaseHighBrush", "FlyoutPresenterBackground", 4.5),
         ("Form text selection", "Nvt.Form.SelectionTextBrush", "Nvt.Form.SelectionBrush", 4.5),
         ("Form and tab focus / application", "Nvt.Form.FocusBrush", "NfcAppBackgroundBrush", 3),
         ("Form rest border / application", "Nvt.Form.BorderBrush", "NfcAppBackgroundBrush", 3),
@@ -82,7 +87,7 @@ public sealed class FormsContrastTests(ITestOutputHelper output)
     [InlineData(true, true)]
     public void AllDocumentedPairsMeetContrastFloors(bool dark, bool square)
     {
-        Window host = FormsTestHost.Create(new TextBlock { Text = "Contrast" }, dark);
+        Window host = PopupSurfaceTestHost.CreateContrastWindow(dark);
         try
         {
             global::Nvt.Core.Avalonia.Theme.ThemeShapes.SetShape(host.Resources, square
