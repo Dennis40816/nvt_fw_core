@@ -6765,16 +6765,6 @@
     },
     {
       "rule": "IDE1006",
-      "syntaxHash": "6c923fa6a29dfcef903c05e0e959c362ec3d2e19fc4684ae0e24916a84c8f826",
-      "member": "Nvt.Core.Launcher.Persistence.FileSystemVersionManagerWriteLease.fields:RetryInterval",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "src/Nvt.Core/Launcher/Persistence/FileSystemVersionManagerWriteLease.cs"
-    },
-    {
-      "rule": "IDE1006",
       "syntaxHash": "09ff6be54839409f0c0c978aac22a7a854b679e3b944f40a0b5de5085cd9a8ff",
       "member": "Nvt.Core.Launcher.Repository.FileSystemInstalledLauncherRepository.fields:descriptor",
       "count": 1,
@@ -6835,36 +6825,6 @@
     },
     {
       "rule": "IDE1006",
-      "syntaxHash": "9a7cc703a8726bc8822531fd0dd282897a6f06f80ec602474a7de2b6d7653e81",
-      "member": "Nvt.Core.Launcher.Repository.FileSystemManagedVersionRepository.fields:admissionCodec",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "src/Nvt.Core/Launcher/Repository/FileSystemManagedVersionRepository.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "09ff6be54839409f0c0c978aac22a7a854b679e3b944f40a0b5de5085cd9a8ff",
-      "member": "Nvt.Core.Launcher.Repository.FileSystemManagedVersionRepository.fields:descriptor",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "src/Nvt.Core/Launcher/Repository/FileSystemManagedVersionRepository.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "226f016a8e14482ba161e2f81cdfe79e849ff3f70035f45dca380ae38f5954a1",
-      "member": "Nvt.Core.Launcher.Repository.FileSystemManagedVersionRepository.fields:limits",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "src/Nvt.Core/Launcher/Repository/FileSystemManagedVersionRepository.cs"
-    },
-    {
-      "rule": "IDE1006",
       "syntaxHash": "300c6832a6f58e92a68a5f4cd1261d802c7c18d4d96a5c1d00397936d392dce3",
       "member": "Nvt.Core.Launcher.Repository.FileSystemManagedVersionRepository.fields:operations",
       "count": 1,
@@ -6875,28 +6835,8 @@
     },
     {
       "rule": "IDE1006",
-      "syntaxHash": "c7d1a039830f627e376b13aa9628e746514f3c7b4f21c4b600a97fc6c0f0aaa0",
-      "member": "Nvt.Core.Launcher.Repository.FileSystemManagedVersionRepository.fields:policy",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "src/Nvt.Core/Launcher/Repository/FileSystemManagedVersionRepository.cs"
-    },
-    {
-      "rule": "IDE1006",
       "syntaxHash": "f1514a3218e504d197b12fce5bcee175e9851a491cdccb5477addaaafe6a1dee",
       "member": "Nvt.Core.Launcher.Repository.FileSystemManagedVersionRepository.fields:proof",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "src/Nvt.Core/Launcher/Repository/FileSystemManagedVersionRepository.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "41994f5905e69fe66c65774eb680638150e095f24a7ed23b7bec76b5afd183f2",
-      "member": "Nvt.Core.Launcher.Repository.FileSystemManagedVersionRepository.fields:verifier",
       "count": 1,
       "project": "Nvt.Core",
       "owner": "NVT CORE",
@@ -30812,26 +30752,6 @@
       "owner": "NVT CORE",
       "symbol": "VSTHRD103",
       "path": "src/Nvt.Core/Launcher/Windows/StableManagedExecutableLaunchLease.cs"
-    },
-    {
-      "rule": "VSTHRD103",
-      "syntaxHash": "342499ee7cf08f17baeeab6344fe97695f06b66eff6128d2b2baad1cd6ce7fc0",
-      "member": "Nvt.Core.Processes.SystemExternalProcessRunner.Invocation.WaitForTerminalSignalAsync(TimeSpan,CancellationToken)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "VSTHRD103",
-      "path": "src/Nvt.Core/Processes/SystemExternalProcessRunner.Invocation.cs"
-    },
-    {
-      "rule": "VSTHRD103",
-      "syntaxHash": "dcb5f1775a4559e13b0209f270afb89a8ed8f1d7aa8ee1648b12ac0fa2c605e2",
-      "member": "Nvt.Core.Processes.SystemExternalProcessRunner.Invocation.WaitUntilAsync(Task,long)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "VSTHRD103",
-      "path": "src/Nvt.Core/Processes/SystemExternalProcessRunner.Invocation.cs"
     },
     {
       "rule": "VSTHRD103",
