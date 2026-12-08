@@ -404,20 +404,6 @@
       }
     },
     {
-      "contentHash": "041ee3c16e3d412fc0e6d829b2c090ab98fd087c3f4eed9ac98219be9b05ebdd",
-      "project": "Nvt.Core",
-      "issue": "health-refactor/2026-10-31",
-      "owner": "NVT CORE",
-      "symbol": "Nvt.Core.RuntimeQuery.RuntimeQueryCommandLine.TryParseCommandLineCore(string[],IReadOnlyList<string>,bool,out string,out Dictionary<string, string>,out int,out bool,out int?,out string?)",
-      "locations": [
-        "src/Nvt.Core/RuntimeQuery/RuntimeQueryCommandLine.cs"
-      ],
-      "kind": "member",
-      "ceilings": {
-        "methodLines": 103
-      }
-    },
-    {
       "contentHash": "5db69ebfa1fe008f17cc1de074243164c1566bf6256ae29d484819c42e874418",
       "project": "Nvt.Core",
       "issue": "health-refactor/2026-10-31",
