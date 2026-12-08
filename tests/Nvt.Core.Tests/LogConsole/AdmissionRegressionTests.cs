@@ -172,19 +172,19 @@ public sealed class AdmissionRegressionTests
     public async Task WriterComparisonKeepsActiveContentInsidePendingBound()
     {
         using var waitCancellation = StoreRegressionSupport.CreateWaitCancellation();
-        using var entered = new ManualResetEventSlim();
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var release = new ManualResetEventSlim();
         using var store = LogStoreTests.CreateStore(entries: 2, pending: 4);
         var seed = new BlockingContent("same");
         store.Add(new LogWrite(LogLevel.Info, "app", seed));
         LogStoreTests.Flush(store);
-        seed.OnRead = () => { entered.Set(); release.Wait(waitCancellation.Token); };
+        seed.OnRead = () => { entered.TrySetResult(); release.Wait(waitCancellation.Token); };
         var candidate = new TestContent("same", 4);
         Assert.Equal(2, store.Add(new LogWrite(LogLevel.Info, "app", candidate)));
         var writer = Task.Run(() => LogStoreTests.Flush(store), waitCancellation.Token);
         try
         {
-            entered.Wait(waitCancellation.Token);
+            await entered.Task.WaitAsync(waitCancellation.Token);
             Assert.Equal((1, 4L), store.PendingUsage);
             Assert.Equal(0, store.Add(LogLevel.Info, "app", "next"));
             store.Clear();

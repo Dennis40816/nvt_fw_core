@@ -34,13 +34,17 @@ public sealed class SourceConsumptionTests
     public void ManifestMatchesCanonicalSource()
     {
         var directory = Path.Combine(AppContext.BaseDirectory, "canonical");
-        using var manifest = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(directory, "manifest.json")));
+        using var manifestStream = File.OpenRead(Path.Combine(directory, "manifest.json"));
+        using var manifest = JsonDocument.Parse(manifestStream);
         var root = manifest.RootElement;
         Assert.Equal(1, root.GetProperty("version").GetInt32());
         var entry = Assert.Single(root.GetProperty("files").EnumerateArray());
         Assert.Equal("src/Nvt.Core/Threading/UiEventRunner.cs", entry.GetProperty("path").GetString());
         Assert.Equal("NVT_CORE_SOURCE_CONSUMPTION", entry.GetProperty("compileSymbol").GetString());
-        var bytes = File.ReadAllBytes(Path.Combine(directory, "UiEventRunner.cs"));
+        using var source = File.OpenRead(Path.Combine(directory, "UiEventRunner.cs"));
+        using var content = new MemoryStream();
+        source.CopyTo(content);
+        var bytes = content.ToArray();
 
         Assert.DoesNotContain((byte)'\r', bytes);
         Assert.Equal(bytes.Length, entry.GetProperty("byteLength").GetInt32());

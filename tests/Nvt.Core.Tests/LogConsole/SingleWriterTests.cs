@@ -195,29 +195,29 @@ public sealed class SingleWriterTests
     public async Task InlineSchedulerAndBlockedCallbackNeverRunOnProducer()
     {
         using var waitCancellation = StoreRegressionSupport.CreateWaitCancellation();
-        using var entered = new ManualResetEventSlim();
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var release = new ManualResetEventSlim();
-        using var completed = new ManualResetEventSlim();
+        var completed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var producerThread = Environment.CurrentManagedThreadId;
         var callbackThread = producerThread;
         using var store = new LogStore(schedule: action => action());
         store.Changed += (_, _) =>
         {
             callbackThread = Environment.CurrentManagedThreadId;
-            entered.Set();
+            entered.TrySetResult();
             release.Wait(waitCancellation.Token);
-            completed.Set();
+            completed.TrySetResult();
         };
         store.SetReady(true);
         store.Add(LogLevel.Info, "app", "first");
-        entered.Wait(waitCancellation.Token);
+        await entered.Task.WaitAsync(waitCancellation.Token);
         try
         {
             await Task.Run(() => store.Add(LogLevel.Info, "app", "second"), waitCancellation.Token).WaitAsync(waitCancellation.Token);
             Assert.NotEqual(producerThread, callbackThread);
         }
         finally { release.Set(); }
-        completed.Wait(waitCancellation.Token);
+        await completed.Task.WaitAsync(waitCancellation.Token);
     }
 
     /// <summary>An empty or faulted empty enumerable cannot evict a retained entry or publish a version.</summary>
