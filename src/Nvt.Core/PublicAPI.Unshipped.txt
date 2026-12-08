@@ -719,3 +719,10 @@ Nvt.Core.Layout.WrapLayoutPlan.Height.get -> double
 Nvt.Core.Layout.WrapLayoutPlan.Positions.get -> System.Collections.Generic.IReadOnlyList<(double X, double Y)>!
 Nvt.Core.Layout.WrapLayoutPlan.Width.get -> double
 static Nvt.Core.Layout.BalancedWrapLayout.Calculate(System.Collections.Generic.IReadOnlyList<(double Width, double Height)>! itemSizes, double availableWidth, double itemSpacing, double lineSpacing, bool balanceLastRow) -> Nvt.Core.Layout.WrapLayoutPlan!
+Nvt.Core.RuntimeQuery.RuntimeQueryCommandDecision
+Nvt.Core.RuntimeQuery.RuntimeQueryCommandDecision.Accepted = 0 -> Nvt.Core.RuntimeQuery.RuntimeQueryCommandDecision
+Nvt.Core.RuntimeQuery.RuntimeQueryCommandDecision.NeedsConfirmation = 1 -> Nvt.Core.RuntimeQuery.RuntimeQueryCommandDecision
+Nvt.Core.RuntimeQuery.RuntimeQueryCommandDecision.Rejected = 2 -> Nvt.Core.RuntimeQuery.RuntimeQueryCommandDecision
+Nvt.Core.RuntimeQuery.RuntimeQueryCommandDecisions
+static Nvt.Core.RuntimeQuery.RuntimeQueryCommandDecisions.Page(System.Func<System.Collections.Generic.IReadOnlyList<string!>!>! getPages, System.Func<string!>! getCurrentPage, System.Func<string!, Nvt.Core.RuntimeQuery.RuntimeQueryCommandDecision>! switchPage, System.Collections.Generic.IReadOnlyDictionary<string!, string!>? args) -> Nvt.Core.RuntimeQuery.RuntimeQueryResponseEnvelope!
+static Nvt.Core.RuntimeQuery.RuntimeQueryCommandDecisions.Exit(System.Func<Nvt.Core.RuntimeQuery.RuntimeQueryCommandDecision>! decideExit, System.Func<bool, Nvt.Core.RuntimeQuery.RuntimeQueryCommandDecision>? decideExitRequest, System.Collections.Generic.IReadOnlyDictionary<string!, string!>? args) -> (Nvt.Core.RuntimeQuery.RuntimeQueryResponseEnvelope! Response, bool ShouldClose)
