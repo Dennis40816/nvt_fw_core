@@ -236,20 +236,6 @@
       }
     },
     {
-      "contentHash": "cda0e9be6c59b28cd64a93176860dbc196373c68f842de7c7fc1fd644d5531f9",
-      "project": "Nvt.Core",
-      "issue": "health-refactor/2026-10-31",
-      "owner": "NVT CORE",
-      "symbol": "Nvt.Core.Launcher.Repository.FileSystemManagedVersionRepository.InventoryAsync(string,IReadOnlyList<ManagedVersionAdmission>,ManagedAppVersion?,ManagedAppVersion?,ManagedAppVersion?,CancellationToken)",
-      "locations": [
-        "src/Nvt.Core/Launcher/Repository/FileSystemManagedVersionRepository.Inventory.cs"
-      ],
-      "kind": "member",
-      "ceilings": {
-        "methodLines": 110
-      }
-    },
-    {
       "contentHash": "3c39fae6be0e3d5e8e15724b0a63aab76515b6257a83f196cb04246b3851f79f",
       "project": "Nvt.Core",
       "issue": "health-refactor/2026-10-31",
