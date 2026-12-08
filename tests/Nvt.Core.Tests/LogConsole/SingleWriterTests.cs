@@ -198,26 +198,42 @@ public sealed class SingleWriterTests
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var release = new ManualResetEventSlim();
         var completed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var producerThread = Environment.CurrentManagedThreadId;
-        var callbackThread = producerThread;
+        var ranInsideAdd = false;
         using var store = new LogStore(schedule: action => action());
         store.Changed += (_, _) =>
         {
-            callbackThread = Environment.CurrentManagedThreadId;
+            ranInsideAdd |= _insideAdd;
             entered.TrySetResult();
             release.Wait(waitCancellation.Token);
             completed.TrySetResult();
         };
         store.SetReady(true);
-        store.Add(LogLevel.Info, "app", "first");
+        AddOnProducer(store, "first");
         await entered.Task.WaitAsync(waitCancellation.Token);
         try
         {
-            await Task.Run(() => store.Add(LogLevel.Info, "app", "second"), waitCancellation.Token).WaitAsync(waitCancellation.Token);
-            Assert.NotEqual(producerThread, callbackThread);
+            await Task.Run(() => AddOnProducer(store, "second"), waitCancellation.Token).WaitAsync(waitCancellation.Token);
+            Assert.False(ranInsideAdd);
         }
         finally { release.Set(); }
         await completed.Task.WaitAsync(waitCancellation.Token);
+    }
+
+    // True only while this thread is inside a producer Add call; thread ids are reused by the pool, so they cannot tell.
+    [ThreadStatic]
+    private static bool _insideAdd;
+
+    private static void AddOnProducer(LogStore store, string message)
+    {
+        _insideAdd = true;
+        try
+        {
+            store.Add(LogLevel.Info, "app", message);
+        }
+        finally
+        {
+            _insideAdd = false;
+        }
     }
 
     /// <summary>An empty or faulted empty enumerable cannot evict a retained entry or publish a version.</summary>
