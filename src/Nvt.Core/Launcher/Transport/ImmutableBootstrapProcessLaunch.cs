@@ -38,6 +38,15 @@ internal sealed class ImmutableBootstrapProcessLaunch : IImmutableBootstrapLaunc
 
     private Process? StartedProcess => _authority.StartTask.IsCompletedSuccessfully ? _authority.StartTask.Result : null;
 
+    // Configured by test scopes before the first wait; production uses the system clock.
+    internal TimeProvider CleanupObservationClock { private get; set; } = TimeProvider.System;
+
+    // Called after Dispose so a pending launch has already started its cleanup task.
+    internal Task WaitForCleanupAsync()
+    {
+        lock (_cleanupSync) { return _cleanupTask ?? Task.CompletedTask; }
+    }
+
     public void Dispose()
     {
         if (Volatile.Read(ref _state) != (int)LaunchPhase.Completed)
@@ -314,7 +323,7 @@ internal sealed class ImmutableBootstrapProcessLaunch : IImmutableBootstrapLaunc
         }
         try
         {
-            return await cleanup.WaitAsync(observation).ConfigureAwait(false);
+            return await cleanup.WaitAsync(observation, CleanupObservationClock).ConfigureAwait(false);
         }
         catch (TimeoutException)
         {

@@ -216,6 +216,49 @@ public sealed class WindowsStableRelativeWriteTreeEdgesTests
         Assert.Empty(Directory.EnumerateFileSystemEntries(managed));
     }
 
+    /// <summary>A staging directory that another handle holds exclusively is contended, not a reparse point.</summary>
+    [Fact]
+    public void ExclusivelyHeldStagingDirectoryIsReportedAsContended()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows native custody is required.");
+        using var workspace = new TestWorkspace();
+        string managed = Directory.CreateDirectory(workspace.PathFor("managed")).FullName;
+        string staging = Directory.CreateDirectory(Path.Combine(managed, ".staging")).FullName;
+        using WindowsStableRelativeWriteRoot root = Acquire(managed);
+        using var held = WindowsStablePathCustody.NativeMethods.CreateFile(
+            staging,
+            WindowsStablePathCustody.NativeMethods.ListDirectory | WindowsStablePathCustody.NativeMethods.Synchronize,
+            WindowsStablePathCustody.NativeMethods.ShareRead | WindowsStablePathCustody.NativeMethods.ShareDelete,
+            0,
+            WindowsStablePathCustody.NativeMethods.OpenExisting,
+            WindowsStablePathCustody.NativeMethods.BackupSemantics | WindowsStablePathCustody.NativeMethods.OpenReparsePoint,
+            0);
+        Assert.False(held.IsInvalid);
+
+        Assert.Equal(WindowsStableCustodyIssue.Contended, root.TryCreateVersionTree("1.0.0", ".staging", "versions",
+            new(1, 1, 1, new(1, 1, 1)), 512, ContractValidation.IsSafeRelativePath, null, out _));
+
+        held.Dispose();
+        Assert.Empty(Directory.EnumerateFileSystemEntries(staging));
+    }
+
+    /// <summary>A plain file where the staging directory belongs is still reported as the wrong type.</summary>
+    [Fact]
+    public void FileInPlaceOfStagingDirectoryIsReportedAsReparsePoint()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows native custody is required.");
+        using var workspace = new TestWorkspace();
+        string managed = Directory.CreateDirectory(workspace.PathFor("managed")).FullName;
+        string staging = workspace.Write("managed/.staging", [7]);
+        using WindowsStableRelativeWriteRoot root = Acquire(managed);
+
+        Assert.Equal(WindowsStableCustodyIssue.ReparsePoint, root.TryCreateVersionTree("1.0.0", ".staging", "versions",
+            new(1, 1, 1, new(1, 1, 1)), 512, ContractValidation.IsSafeRelativePath, null, out _));
+
+        Assert.True(File.Exists(staging));
+        Assert.False(Directory.Exists(staging));
+    }
+
     private static WindowsStableRelativeWriteRoot Acquire(string managed)
     {
         Assert.Equal(WindowsStableCustodyIssue.None,
