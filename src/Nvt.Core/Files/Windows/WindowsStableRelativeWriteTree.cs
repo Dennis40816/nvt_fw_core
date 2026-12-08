@@ -139,7 +139,7 @@ internal sealed class WindowsStableRelativeWriteRoot : IDisposable
                 !WindowsStablePathCustody.HasExpectedType(stagingParent, directory: true) ||
                 !WindowsStablePathCustody.HasExpectedType(versionsParent, directory: true))
             {
-                return WindowsStableCustodyIssue.ReparsePoint;
+                return MapOpenFailure(stagingStatus, versionsStatus);
             }
 
             string stagingName = Guid.NewGuid().ToString("N");
@@ -182,6 +182,15 @@ internal sealed class WindowsStableRelativeWriteRoot : IDisposable
         _rootHandle?.Dispose();
         _rootHandle = null;
         _custody?.Dispose();
+    }
+
+    /// <summary>A failed open keeps its own cause, such as a sharing violation; only a wrong type is a reparse point.</summary>
+    private static WindowsStableCustodyIssue MapOpenFailure(int stagingStatus, int versionsStatus)
+    {
+        int status = stagingStatus != WindowsStablePathCustody.NativeMethods.StatusSuccess ? stagingStatus : versionsStatus;
+        return status == WindowsStablePathCustody.NativeMethods.StatusSuccess
+            ? WindowsStableCustodyIssue.ReparsePoint
+            : WindowsStablePathCustody.MapStatus(status);
     }
 
     private static int OpenOrCreateDirectory(
