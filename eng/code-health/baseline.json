@@ -362,20 +362,6 @@
       }
     },
     {
-      "contentHash": "9bc2b9ce2e0282279a636a1368db1a098324a74a5790295958dc29f2ba8efa33",
-      "project": "Nvt.Core",
-      "issue": "health-refactor/2026-10-31",
-      "owner": "NVT CORE",
-      "symbol": "Nvt.Core.LogConsole.LogStore.Apply(LinkedList<Work>,Queue<Work>,long,long,List<ILogTextContent>)",
-      "locations": [
-        "src/Nvt.Core/LogConsole/LogStore.cs"
-      ],
-      "kind": "member",
-      "ceilings": {
-        "methodLines": 88
-      }
-    },
-    {
       "contentHash": "ca6536ac1328241cec98cd25f4bdcd396fabe55894a50a75a8e523b4db46967a",
       "project": "Nvt.Core",
       "issue": "health-refactor/2026-10-31",
