@@ -138,20 +138,6 @@
       }
     },
     {
-      "contentHash": "34fe71af324bc29d6263c74e97f6af2c9155698d70393c9c30c8ecab54c1a7ab",
-      "project": "Nvt.Core",
-      "issue": "health-refactor/2026-10-31",
-      "owner": "NVT CORE",
-      "symbol": "Nvt.Core.Launcher.Coordination.LauncherBootstrapCoordinator.RecoverActiveAttemptsAsync(VersionManagerState,LauncherBootstrapState,CancellationToken)",
-      "locations": [
-        "src/Nvt.Core/Launcher/Coordination/LauncherBootstrapCoordinator.ActiveAttemptRecovery.cs"
-      ],
-      "kind": "member",
-      "ceilings": {
-        "methodLines": 86
-      }
-    },
-    {
       "contentHash": "37ad004d9eec3cf1f6c22e6a81d894d81eeddf41ebde074d38a334c07f66bea9",
       "project": "Nvt.Core",
       "issue": "health-refactor/2026-10-31",
