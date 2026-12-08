@@ -430,6 +430,8 @@ NFC 保留 source selection／authority、嚴格 schema、embedded descriptor／
 
 Completion 以同一次 elapsed-time observation 判斷凍結的 cutoff 條件及其 issue／exit-code 組合；`FirstInstallationBudgetTests.CompletionSamplesElapsedOnceWhenClockCrossesCutoff` 以 manual clock 在原有讀取之間跨越 cutoff，分別驗證 rollback 與 failed completion。建構函式的 duration 例外使用公開參數名稱。
 
+Bootstrap launch 以內部時鐘等待背景清理。正式執行使用系統時鐘，上限不變。測試手動推進時鐘，因此忙碌的機器不會把已確認的清理變成未確認；`ImmutableBootstrapProcessLaunchTests` 涵蓋到期、上限內完成確認與剩餘總預算。
+
 ## L10 安裝具現化與唯讀復原診斷
 
 Frozen parent baseline: NFC (`nvt_fw_combiner`), ref `origin/1.2.x`, full commit `60e3f28e9c9f9926097e642e22e59d2a92ebc00e`. Extracted source paths:
