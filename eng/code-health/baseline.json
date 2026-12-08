@@ -124,20 +124,6 @@
       }
     },
     {
-      "contentHash": "02fd47e5f8576c925d7a79ed3a2c9d810b5333c7fbe6fdd72c951339ba09b6f9",
-      "project": "Nvt.Core",
-      "issue": "health-refactor/2026-10-31",
-      "owner": "NVT CORE",
-      "symbol": "Nvt.Core.Launcher.Activation.VersionManagerState.Create(string?,ManagedAppVersion?,ManagedAppVersion?,IEnumerable<ManagedVersionAdmission>,PendingVersionActivation?,ManagedAppVersion?,bool,PendingManagedVersionMutation?,string?,VersionSourceRegistryState?)",
-      "locations": [
-        "src/Nvt.Core/Launcher/Activation/VersionActivationPolicy.cs"
-      ],
-      "kind": "member",
-      "ceilings": {
-        "methodLines": 91
-      }
-    },
-    {
       "contentHash": "34fe71af324bc29d6263c74e97f6af2c9155698d70393c9c30c8ecab54c1a7ab",
       "project": "Nvt.Core",
       "issue": "health-refactor/2026-10-31",
