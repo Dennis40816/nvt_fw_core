@@ -250,34 +250,6 @@
       }
     },
     {
-      "contentHash": "3c39fae6be0e3d5e8e15724b0a63aab76515b6257a83f196cb04246b3851f79f",
-      "project": "Nvt.Core",
-      "issue": "health-refactor/2026-10-31",
-      "owner": "NVT CORE",
-      "symbol": "Nvt.Core.Launcher.Transport.AnonymousPipeManagedApplicationProcess.StartCoreAsync(string,ManagedAppVersion,IManagedExecutableLaunchLease,ManagedStartDeadline,CancellationToken)",
-      "locations": [
-        "src/Nvt.Core/Launcher/Transport/AnonymousPipeManagedApplicationProcess.cs"
-      ],
-      "kind": "member",
-      "ceilings": {
-        "methodLines": 145
-      }
-    },
-    {
-      "contentHash": "042f2b8b052bfa12c1bf4e98aa35051edc163cc79c333e6849c6675e093269ce",
-      "project": "Nvt.Core",
-      "issue": "health-refactor/2026-10-31",
-      "owner": "NVT CORE",
-      "symbol": "Nvt.Core.Launcher.Transport.AnonymousPipeManagedLauncherProcess.StartCoreAsync(string,string,ManagedLauncherIdentity,IManagedExecutableLaunchLease,ManagedStartDeadline,CancellationToken)",
-      "locations": [
-        "src/Nvt.Core/Launcher/Transport/AnonymousPipeManagedLauncherProcess.cs"
-      ],
-      "kind": "member",
-      "ceilings": {
-        "methodLines": 155
-      }
-    },
-    {
       "contentHash": "918e84a19b1d8cfb83c6bf081811f5d9433fb7865d1b15393655658de70fbff8",
       "project": "Nvt.Core",
       "issue": "health-refactor/2026-10-31",
@@ -532,26 +504,6 @@
       "owner": "NVT CORE",
       "symbol": "pragma:CA2000",
       "path": "src/Nvt.Core/Launcher/Persistence/FileSystemVersionManagerWriteLease.cs"
-    },
-    {
-      "rule": "blockingWait",
-      "syntaxHash": "8f388f89b90794be96df9679a50d234ce9fd0a2c30322d1b9d7ce7ea0d826e9f",
-      "member": "Nvt.Core.Launcher.Transport.AnonymousPipeManagedApplicationProcess.StartCoreAsync(string,ManagedAppVersion,IManagedExecutableLaunchLease,ManagedStartDeadline,CancellationToken)",
-      "count": 2,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "Result",
-      "path": "src/Nvt.Core/Launcher/Transport/AnonymousPipeManagedApplicationProcess.cs"
-    },
-    {
-      "rule": "blockingWait",
-      "syntaxHash": "8f388f89b90794be96df9679a50d234ce9fd0a2c30322d1b9d7ce7ea0d826e9f",
-      "member": "Nvt.Core.Launcher.Transport.AnonymousPipeManagedLauncherProcess.StartCoreAsync(string,string,ManagedLauncherIdentity,IManagedExecutableLaunchLease,ManagedStartDeadline,CancellationToken)",
-      "count": 2,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "Result",
-      "path": "src/Nvt.Core/Launcher/Transport/AnonymousPipeManagedLauncherProcess.cs"
     },
     {
       "rule": "suppressions",
@@ -30722,46 +30674,6 @@
       "owner": "NVT CORE",
       "symbol": "VSTHRD103",
       "path": "src/Nvt.Core/IO/AtomicOutput.cs"
-    },
-    {
-      "rule": "VSTHRD103",
-      "syntaxHash": "0f4a40d3a75580bce590b3740ba33eb0c92acdb0f1e385af26150a0cb19b9d82",
-      "member": "Nvt.Core.Launcher.Transport.AnonymousPipeManagedApplicationProcess.StartCoreAsync(string,ManagedAppVersion,IManagedExecutableLaunchLease,ManagedStartDeadline,CancellationToken)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "VSTHRD103",
-      "path": "src/Nvt.Core/Launcher/Transport/AnonymousPipeManagedApplicationProcess.cs"
-    },
-    {
-      "rule": "VSTHRD103",
-      "syntaxHash": "b501f88ae5d0a0834213ffb5de69f720ba5059c54b0cee2747edaf1aefa29f92",
-      "member": "Nvt.Core.Launcher.Transport.AnonymousPipeManagedApplicationProcess.StartCoreAsync(string,ManagedAppVersion,IManagedExecutableLaunchLease,ManagedStartDeadline,CancellationToken)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "VSTHRD103",
-      "path": "src/Nvt.Core/Launcher/Transport/AnonymousPipeManagedApplicationProcess.cs"
-    },
-    {
-      "rule": "VSTHRD103",
-      "syntaxHash": "2b4cd7ad3c32729755ffe8d7f4077f0d8aa1e5b6f83cefbcd8793aafb734a38f",
-      "member": "Nvt.Core.Launcher.Transport.AnonymousPipeManagedLauncherProcess.StartCoreAsync(string,string,ManagedLauncherIdentity,IManagedExecutableLaunchLease,ManagedStartDeadline,CancellationToken)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "VSTHRD103",
-      "path": "src/Nvt.Core/Launcher/Transport/AnonymousPipeManagedLauncherProcess.cs"
-    },
-    {
-      "rule": "VSTHRD103",
-      "syntaxHash": "fafbf9bed29fe897db70090ad6fdb4e6f6ae1c56f266f013bde0b64c587eb3a0",
-      "member": "Nvt.Core.Launcher.Transport.AnonymousPipeManagedLauncherProcess.StartCoreAsync(string,string,ManagedLauncherIdentity,IManagedExecutableLaunchLease,ManagedStartDeadline,CancellationToken)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "VSTHRD103",
-      "path": "src/Nvt.Core/Launcher/Transport/AnonymousPipeManagedLauncherProcess.cs"
     },
     {
       "rule": "VSTHRD103",
