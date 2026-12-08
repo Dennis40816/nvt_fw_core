@@ -954,46 +954,6 @@
       "path": "tests/Nvt.Core.Tests/Launcher/Transport/ManagedProcessLifetimeLeaseTests.cs"
     },
     {
-      "symbol": "ReadAllLinesAsync",
-      "syntaxHash": "2c8fbf530ac4c34de73172e96968d1cc24795f113cae0c42f40edb5ae7946f5c",
-      "member": "Nvt.Core.Tests.Launcher.Windows.StableManagedExecutableLaunchLeaseTests.SharedProbeStartsFromDescriptorPathWhileLeaseIsHeld()",
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "count": 1,
-      "rule": "sourceTextReadsInTests",
-      "path": "tests/Nvt.Core.Tests/Launcher/Windows/StableManagedExecutableLaunchLeaseTests.cs"
-    },
-    {
-      "symbol": "ReadAllLinesAsync",
-      "syntaxHash": "2c8fbf530ac4c34de73172e96968d1cc24795f113cae0c42f40edb5ae7946f5c",
-      "member": "Nvt.Core.Tests.LinkedProbe.LinkedProbeTests.ArgumentsOverrideEnvironmentInputs()",
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "count": 1,
-      "rule": "sourceTextReadsInTests",
-      "path": "tests/Nvt.Core.Tests/LinkedProbe/LinkedProbeTests.cs"
-    },
-    {
-      "symbol": "ReadAllLinesAsync",
-      "syntaxHash": "feab887dcf26092cf5cb862e06b74d080bd32a5d63a8852e623e3e177cd39a25",
-      "member": "Nvt.Core.Tests.LinkedProbe.LinkedProbeTests.ArgumentsOverrideEnvironmentInputs()",
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "count": 1,
-      "rule": "sourceTextReadsInTests",
-      "path": "tests/Nvt.Core.Tests/LinkedProbe/LinkedProbeTests.cs"
-    },
-    {
-      "symbol": "ReadAllLinesAsync",
-      "syntaxHash": "2c8fbf530ac4c34de73172e96968d1cc24795f113cae0c42f40edb5ae7946f5c",
-      "member": "Nvt.Core.Tests.LinkedProbe.LinkedProbeTests.SelfCheckAsync(LinkedProbeWorkspace,string,string[]?)",
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "count": 1,
-      "rule": "sourceTextReadsInTests",
-      "path": "tests/Nvt.Core.Tests/LinkedProbe/LinkedProbeTests.cs"
-    },
-    {
       "symbol": "ReadAllText",
       "syntaxHash": "db7f038aa72f3ae039f50f3c22ca79edd544c496b47dfebc14342a3a5958258c",
       "member": "Nvt.Core.Tests.LogConsole.ConsoleBehaviorTests.ReadModuleDocument(string,DirectoryInfo?)",
@@ -1007,16 +967,6 @@
       "symbol": "ReadAllTextAsync",
       "syntaxHash": "a442f0407a668342653e30faaf72bd78596654d619bbf0430080c8138ee0c9de",
       "member": "Nvt.Core.Tests.Processes.ProcessLaunchGateTests.ContainedChildExcludesUnstatedAmbientInheritableHandle()",
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "count": 1,
-      "rule": "sourceTextReadsInTests",
-      "path": "tests/Nvt.Core.Tests/Processes/ProcessLaunchGateTests.cs"
-    },
-    {
-      "symbol": "ReadAllLinesAsync",
-      "syntaxHash": "2c8fbf530ac4c34de73172e96968d1cc24795f113cae0c42f40edb5ae7946f5c",
-      "member": "Nvt.Core.Tests.Processes.ProcessLaunchGateTests.ContainedStartPreservesUnicodeArgumentsAndEnvironment()",
       "project": "Nvt.Core.Tests",
       "owner": "NVT CORE",
       "count": 1,
