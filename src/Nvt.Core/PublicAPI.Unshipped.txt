@@ -688,6 +688,25 @@ static Nvt.Core.Hosting.KnownFolders.GetLocalApplicationData() -> string!
 Nvt.Core.IO.TextExportWriter
 static Nvt.Core.IO.TextExportWriter.WriteAsync(string! path, string! text, bool includeBom, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 static Nvt.Core.IO.AtomicOutput.MoveAsync(string! source, string! target, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Nvt.Core.History.HistoryEntry
+Nvt.Core.History.HistoryEntry.HistoryEntry(string! id, string? parentId, string! title, string! meta, object? details) -> void
+Nvt.Core.History.HistoryEntry.Details.get -> object?
+Nvt.Core.History.HistoryEntry.Id.get -> string!
+Nvt.Core.History.HistoryEntry.Meta.get -> string!
+Nvt.Core.History.HistoryEntry.ParentId.get -> string?
+Nvt.Core.History.HistoryEntry.Title.get -> string!
+Nvt.Core.History.HistoryNode
+Nvt.Core.History.HistoryNode.HistoryNode(string! id, string? parentId = null) -> void
+Nvt.Core.History.HistoryNode.Id.get -> string!
+Nvt.Core.History.HistoryNode.ParentId.get -> string?
+Nvt.Core.History.HistoryRowLayout
+Nvt.Core.History.HistoryRowLayout.Down.get -> bool
+Nvt.Core.History.HistoryRowLayout.JoiningLanes.get -> System.Collections.Generic.IReadOnlyList<int>!
+Nvt.Core.History.HistoryRowLayout.Lane.get -> int
+Nvt.Core.History.HistoryRowLayout.PassingLanes.get -> System.Collections.Generic.IReadOnlyList<int>!
+Nvt.Core.History.HistoryRowLayout.Up.get -> bool
+Nvt.Core.History.HistoryLayout
+static Nvt.Core.History.HistoryLayout.Create(System.Collections.Generic.IReadOnlyList<Nvt.Core.History.HistoryNode!>! nodes) -> System.Collections.Generic.IReadOnlyList<Nvt.Core.History.HistoryRowLayout!>!
 Nvt.Core.Inputs.DecimalInputRules
 static Nvt.Core.Inputs.DecimalInputRules.ApplyDrag(decimal startValue, double deltaPixels, double pixelsPerStep, decimal step, bool snapToStep, decimal minimum, decimal maximum) -> decimal?
 static Nvt.Core.Inputs.DecimalInputRules.ApplySteps(decimal startValue, decimal steps, decimal step, bool snapToStep, decimal minimum, decimal maximum) -> decimal?
