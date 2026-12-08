@@ -166,20 +166,6 @@
       }
     },
     {
-      "contentHash": "c4544e546f926b9fa78fe8c655f83fba3b7e6132004be6419bc3677f212f4192",
-      "project": "Nvt.Core",
-      "issue": "health-refactor/2026-10-31",
-      "owner": "NVT CORE",
-      "symbol": "Nvt.Core.Launcher.Coordination.ManagedActivationCoordinator.RunAsync(CancellationToken)",
-      "locations": [
-        "src/Nvt.Core/Launcher/Coordination/ManagedActivationCoordinator.cs"
-      ],
-      "kind": "member",
-      "ceilings": {
-        "methodLines": 142
-      }
-    },
-    {
       "contentHash": "70a9c6f543200ebd98596c445d9f4c0517156bab4abc81c9088423653312e00a",
       "project": "Nvt.Core",
       "issue": "health-refactor/2026-10-31",
@@ -4682,16 +4668,6 @@
       "owner": "NVT CORE",
       "symbol": "IDE0005",
       "path": "tests/Nvt.Core.Tests/Launcher/Coordination/LauncherBootstrapCoordinatorTests.ActiveRecoveryMatrix.cs"
-    },
-    {
-      "rule": "FORMAT:IDE0005",
-      "syntaxHash": "e51025927e9066381db5ef36169a07d641333f4cc1f5532899da94e480d5f718",
-      "member": "<global>",
-      "count": 3,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE0005",
-      "path": "tests/Nvt.Core.Tests/Launcher/Coordination/ManagedActivationCoordinatorTests.ActiveLaunchAttemptRecovery.cs"
     },
     {
       "rule": "FORMAT:WHITESPACE",
