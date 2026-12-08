@@ -8,9 +8,51 @@ Each `core-v*` release ships `Nvt.Core` and `Nvt.Core.Avalonia` with the same ve
 
 ### Changed
 
-- `Nvt.Core`: adds `Nvt.Core.Inputs.DecimalInputRules` for invariant decimal parsing, step snapping, clamping, step/drag arithmetic and formatting. `NumberScrubber` delegates its numeric decisions to these rules with the same public control API, rounding/clamping order, overflow and no-op behavior. Pure numeric cases now have plain xUnit coverage in Core; UI lifecycle and event-order tests remain in the Avalonia project.
-- `Nvt.Core.Avalonia`: a `ComboBox` drop-down now shows ten standard rows before it scrolls. The new token `Nvt.ComboBox.DropDownMaxHeight` is 330. Before, the drop-down used the Avalonia default of 200 DIP, about six rows. A `MaxDropDownHeight` set on a control still wins.
 - `Nvt.Core.Fonts` 0.1.2 carries the new component `LICENSE` (Part 1 grant, MIT text and third-party notices) in its package. The font files, the font license texts and the C# API are the same as in 0.1.1. The release tag will be `core-fonts-v0.1.2`.
+
+## 0.9.12 - 2026-12-04
+
+Tag `core-v0.9.12` on commit `eeea66735a8ea4cf81b6fa29efcda1fb97497338` (#361).
+
+This release adds adoption APIs and changes the button appearance. It also fixes Log Console interaction. The three packages are `Nvt.Core`, `Nvt.Core.Avalonia` and `Nvt.Core.TestSupport`.
+The C# API additions stay in `PublicAPI.Unshipped.txt`. No existing public C# API is removed or changed. `Nvt.Core.TestSupport` has no public API change. The appearance and keyboard changes below require host review before adoption.
+
+### Added
+
+- `Nvt.Core`: `CsvQuoting.QuoteAlways(string)` encloses every field in double quotes. It doubles embedded double quotes. It rejects null with `ArgumentNullException`. `Quote` reuses it when quoting is needed.
+- `Nvt.Core`: `InheritedManagedProcessLifetime.CaptureAndClearBootstrapIdentity(ProductDescriptor, int)` reads and removes the inherited Bootstrap identity variable. It returns null for absent, invalid or oversized values. It also returns null if the variable cannot be read and removed. The application calls it only after lifetime capture reports `Captured`. The method does not enforce that order.
+- `Nvt.Core`: `ManagedAppVersion.FromAssembly(Assembly)` reads the single `VersionCore` assembly metadata value. It uses the canonical stable version parser. Missing or duplicate metadata throws `InvalidOperationException`. Invalid version text throws `FormatException`. It does not use the informational or file version.
+- `Nvt.Core.Avalonia`: `ButtonTone` exposes the attached `ToneProperty`, `GetTone(Button)` and `SetTone(Button, ButtonToneKind)`. `ButtonToneKind` has `Default`, `Accent`, `Danger` and `Neutral` values. `Default` lets the role classes choose the tone. An explicit tone changes enabled, unselected toned buttons.
+- `Nvt.Core.Avalonia`: `ConfirmDialog.DefaultButton` has a getter and setter. `ConfirmDialogButton` has `Confirm = 0` and `Cancel = 1`. The chosen button becomes the default and moves to the rightmost position. Undefined values throw `ArgumentOutOfRangeException`. The host stores any remembered choice.
+- Theme: `ButtonToneTokens.axaml` supplies 15 derived brushes through `ThemeTokens.axaml`. The keys are `Nvt.Button.<Tone>.RestBrush`, `HoverFillBrush`, `HoverBorderBrush`, `PressedFillBrush` and `PressedBorderBrush`. `<Tone>` is `Accent`, `Danger` or `Neutral`. Accent brushes follow the application accent. The `small` icon modifier uses `Nvt.Button.SmallIconSize` (26 DIP). The `backed` icon modifier adds `NfcSurfaceBrush` at rest. The `floating` modifier retains the previous role colors and ignores tone colors, `small`, `backed` and compact icon corners.
+- `Nvt.Core`: `Nvt.Core.Inputs.DecimalInputRules` holds invariant decimal parsing, step snapping, clamping, step and drag arithmetic and formatting.
+- `Nvt.Core`: `ManagedVersionInstallResult.FailureDetail` can name the step that failed an install. It is a stable diagnostic string without paths, exception messages or UI text. It is null on success and when the failure records no step.
+- `Nvt.Core`: `TextExportWriter.WriteAsync` writes UTF-8 text through `AtomicOutput`, with a BOM only on request. A missing parent folder throws `DirectoryNotFoundException`. `AppBuildChannel.IsDevelopmentVersion` classifies an informational version.
+- `Nvt.Core.Avalonia`: `StoragePickerPaths` returns the local path of a picker result. `FilePickerOptionFactory` builds open and save options from caller-supplied labels and patterns. `TextExportHost` writes text to the clipboard and saves it through the save picker, with the outcome `Unavailable`, `Cancelled` or `Saved`.
+- `Nvt.Core.Avalonia`: the attached property `FocusOnRevealBehavior.KeepsFocus` marks a surface that keeps the keyboard. While the surface is visible and enabled, reveals outside it do not take focus.
+- `Nvt.Core`: `MemoizedIndexedReadOnlyList<T>.MaterializedCount` is public again. It returns the number of rows created.
+
+### Changed
+
+- `Nvt.Core.Avalonia`: `NumberScrubber` takes its numeric decisions from `DecimalInputRules`. Its public API and behavior are unchanged.
+- `Nvt.Core.Avalonia`: a `ComboBox` drop-down now shows ten standard rows before it scrolls. The new token `Nvt.ComboBox.DropDownMaxHeight` is 330. Before, the drop-down used the Avalonia default of 200 DIP, about six rows. A `MaxDropDownHeight` set on a control still wins.
+- Theme: toolbar and header actions in the Log Console use button tones. The list's Jump to latest button keeps its filled primary appearance through `floating`.
+- Theme: toned Danger buttons use the red focus ring. An explicit Accent or Neutral tone on a toned danger text button uses the blue ring. Selected chips keep the blue ring.
+- `FocusOnRevealBehavior` moves focus without showing a keyboard focus ring. Tab and arrow-key navigation still show the ring.
+- `Nvt.Core`: native imports on Windows now use an assembly-wide System32 search path.
+
+### Fixed
+
+- Log Console: keyboard navigation finds the target row again after revealing it. Selection and focus stay on that entry when revealing changes the projection.
+- Log Console: clearing a paused view resumes following. A later pause counts new events from the new pause point.
+- Log Console: copied text no longer ends with a lone high surrogate when the 65,536-character limit splits a surrogate pair.
+
+### Breaking changes
+
+- Theme: enabled, unselected `actionPrimary`, `actionNeutral`, `actionDanger`, non-flat `actionGhost`, `actionIconButton` and `chipAction` buttons now have no visible fill or border at rest. Hover and open flyouts use tone fills and borders. Press uses stronger tone fills and borders. Disabled, unselected toned buttons also have no fill or border. The primary pressed inner edge is absent on unselected toned buttons. Add `floating` where a host needs the previous role colors.
+- Theme: `actionIconButton` now defaults to Accent, including with `actionNeutral` or `actionGhost`. `actionDanger` selects Danger. Set `ButtonTone.Tone="Neutral"` where an icon must remain neutral. Toned icon corners change from pill corners to 6 DIP. Text buttons and chips keep pill corners.
+- Theme: checked toggles and `chipAction.active` keep their selected colors. `actionGhost.flat`, toggle roles, `floating` buttons and the Console search flag keep their previous colors. `ButtonTone.Tone` does not override those colors.
+- Dialogs: Enter now invokes OK in `WarningDialog`. It invokes Confirm in `ConfirmDialog` by default. Enter invokes another button when that button has keyboard focus. `emphasizeCancel` does not change the default. Set `DefaultButton = ConfirmDialogButton.Cancel` for a destructive confirmation. Role buttons with `IsDefault="True"` now have a SemiBold label. Being the default adds no filled appearance.
 
 ## 0.9.11 - 2026-11-30
 
