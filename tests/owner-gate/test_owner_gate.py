@@ -281,6 +281,97 @@ class ReportTests(unittest.TestCase):
             gate.report(self.api, FixedHistory(), 7, OWNER, APP, "")
         self.assertEqual(["pending", "pending"], [state for state, _ in self.api.statuses()])
 
+    def shared_head_world(self, heads, verdicts):
+        """Open pull requests `heads` (number -> head), listed in this order. `verdicts` maps a number to a function.
+
+        The function receives the call count of that number and returns a Result. It may call `move` to give
+        a pull request another head, as a push does while the gate runs.
+        """
+        calls: dict[int, int] = {}
+
+        def move(number, head):
+            for entry in self.api.open_pulls:
+                if entry["number"] == number:
+                    entry["head"]["sha"] = head
+            pull = self.api.pr if number == 7 else self.api.others[(REPOSITORY, number)]
+            pull["head"]["sha"] = head
+
+        for number, head in heads.items():
+            pull = {**copy.deepcopy(self.api.pr), "number": number, "head": {"sha": head}}
+            if number == 7:
+                self.api.pr = pull
+            else:
+                self.api.others[(REPOSITORY, number)] = pull
+        self.api.open_pulls = [{"number": number, "head": {"sha": head}} for number, head in heads.items()]
+
+        def evaluate_by_number(api, history, number, owner, app):
+            calls[number] = calls.get(number, 0) + 1
+            return verdicts[number](calls[number], move)
+
+        return mock.patch.object(gate, "evaluate", evaluate_by_number)
+
+    def run_report(self):
+        with redirect_stdout(io.StringIO()):
+            return gate.report(self.api, FixedHistory(), 7, OWNER, APP, "")
+
+    def written(self, head):
+        return [(body["state"], body["description"]) for path, body in self.api.posts if path == f"statuses/{head}"]
+
+    @staticmethod
+    def stays(head, passed=True, reason="ok"):
+        return lambda call, move: gate.Result(head, passed, True, reason)
+
+    def test_a_head_that_moved_during_the_run_is_judged_again_for_the_pull_request_that_keeps_it(self):
+        def seven(call, move):
+            if call == 3:
+                move(7, OTHER)
+            return gate.Result(HEAD if call < 3 else OTHER, call < 3, True, "ok" if call < 3 else "The head moved")
+
+        with self.shared_head_world({7: HEAD, 8: HEAD}, {7: seven, 8: self.stays(HEAD, False, "The approval was dismissed")}):
+            result = self.run_report()
+        self.assertEqual(OTHER, result.head)
+        # The success of pull request 7 stays on HEAD for the moment; the run then writes the verdict of pull request 8.
+        self.assertEqual([("pending", "Evaluating"), ("success", "ok"), ("pending", "Evaluating"),
+                          ("pending", "The approval was dismissed")], self.written(HEAD))
+        self.assertEqual([("pending", "The head moved")], self.written(OTHER))
+
+    def test_a_head_that_did_not_move_is_not_judged_again_for_other_pull_requests(self):
+        with self.shared_head_world({7: HEAD, 8: HEAD}, {7: self.stays(HEAD), 8: self.stays(HEAD, False, "held")}):
+            self.run_report()
+        self.assertEqual([("pending", "Evaluating"), ("success", "ok")], self.written(HEAD))
+
+    def test_a_pull_request_that_moves_while_it_is_judged_again_leaves_the_head_to_the_next_one(self):
+        third = "d" * 40
+
+        def seven(call, move):
+            if call == 3:
+                move(7, OTHER)
+            return gate.Result(HEAD if call < 3 else OTHER, call < 3, True, "ok" if call < 3 else "The head moved")
+
+        def nine(call, move):
+            move(9, third)
+            return gate.Result(third, False, True, "The head moved again")
+
+        heads = {9: HEAD, 8: HEAD, 7: HEAD}
+        with self.shared_head_world(heads, {7: seven, 8: self.stays(HEAD, False, "The approval was dismissed"), 9: nine}):
+            self.run_report()
+        self.assertEqual([("pending", "Evaluating"), ("success", "ok"), ("pending", "Evaluating"),
+                          ("pending", "Evaluating"), ("pending", "The approval was dismissed")], self.written(HEAD))
+        self.assertEqual([("pending", "The head moved again")], self.written(third))
+
+    def test_an_error_while_the_old_head_is_judged_again_closes_that_head(self):
+        def seven(call, move):
+            if call == 3:
+                move(7, OTHER)
+            return gate.Result(HEAD if call < 3 else OTHER, call < 3, True, "ok" if call < 3 else "The head moved")
+
+        with self.shared_head_world({7: HEAD, 8: HEAD}, {7: seven, 8: self.stays(HEAD)}):
+            self.api.pages = mock.Mock(side_effect=gate.GateError("offline"))
+            with self.assertRaises(gate.GateError):
+                self.run_report()
+        self.assertEqual("pending", self.written(HEAD)[-1][0])
+        self.assertEqual([("pending", "Evaluating"), ("success", "ok")], self.written(HEAD)[:2])
+
     def test_an_error_leaves_the_head_pending(self):
         self.api.unresolved_threads = mock.Mock(side_effect=gate.GateError("offline"))
         with self.assertRaises(gate.GateError):
