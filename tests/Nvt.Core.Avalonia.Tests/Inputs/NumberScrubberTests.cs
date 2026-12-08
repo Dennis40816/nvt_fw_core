@@ -279,13 +279,16 @@ public sealed partial class NumberScrubberTests
     {
         var window = new Window
         {
-            Content = content, Width = 320, Height = 120,
+            Content = content,
+            Width = 320,
+            Height = 120,
             Template = new FuncControlTemplate<Window>((_, scope) => new VisualLayerManager
             {
                 Name = "PART_VisualLayerManager",
                 Child = new ContentPresenter
                 {
-                    Name = "PART_ContentPresenter", Content = content,
+                    Name = "PART_ContentPresenter",
+                    Content = content,
                 }.RegisterInNameScope(scope),
             }.RegisterInNameScope(scope)),
         };

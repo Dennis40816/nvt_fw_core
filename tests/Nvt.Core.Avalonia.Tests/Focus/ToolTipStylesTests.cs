@@ -71,16 +71,16 @@ public sealed class ToolTipStylesTests
             Flush(window);
             object? template = tip.Template;
             foreach (bool dark in new[] { true, false })
-            foreach (ThemeShape shape in new[] { ThemeShape.Square, ThemeShape.Pill })
-            {
-                window.RequestedThemeVariant = dark ? ThemeVariant.Dark : ThemeVariant.Light;
-                ThemeShapes.SetShape(window.Resources, shape);
-                Flush(window);
-                Assert.Equal(new CornerRadius(shape == ThemeShape.Square ? 6 : 8), tip.CornerRadius);
-                Assert.Equal(Color.Parse(dark ? "#111827" : "#FFFFFF"), ColorOf(tip.Background));
-                Assert.Equal(Color.Parse(dark ? "#475569" : "#94A3B8"), ColorOf(tip.BorderBrush));
-                Assert.Same(template, tip.Template);
-            }
+                foreach (ThemeShape shape in new[] { ThemeShape.Square, ThemeShape.Pill })
+                {
+                    window.RequestedThemeVariant = dark ? ThemeVariant.Dark : ThemeVariant.Light;
+                    ThemeShapes.SetShape(window.Resources, shape);
+                    Flush(window);
+                    Assert.Equal(new CornerRadius(shape == ThemeShape.Square ? 6 : 8), tip.CornerRadius);
+                    Assert.Equal(Color.Parse(dark ? "#111827" : "#FFFFFF"), ColorOf(tip.Background));
+                    Assert.Equal(Color.Parse(dark ? "#475569" : "#94A3B8"), ColorOf(tip.BorderBrush));
+                    Assert.Same(template, tip.Template);
+                }
             window.Resources["Nvt.ToolTip.CornerRadius"] = new CornerRadius(4, 3, 2, 1);
             window.Resources["Nvt.ToolTip.Padding"] = new Thickness(12, 6);
             window.Resources["Nvt.ToolTip.BorderThickness"] = new Thickness(2);

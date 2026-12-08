@@ -68,7 +68,7 @@ public sealed class RuntimeQueryCancellationTests
         });
         var execution = router.RouteAsync("probe", null, cancellation.Token);
         Assert.Same(completion.Task, execution);
-        cancellation.Cancel();
+        await cancellation.CancelAsync();
         Assert.False(execution.IsCompleted);
         completion.SetResult(expected);
         Assert.Same(expected, await execution.WaitAsync(TimeSpan.FromSeconds(3), TestContext.Current.CancellationToken));
@@ -87,7 +87,7 @@ public sealed class RuntimeQueryCancellationTests
             return RuntimeQueryResponseEnvelope.Success(null);
         });
         var execution = router.ExecuteAsync(new("1", "probe", null), "1", cancellation.Token);
-        cancellation.Cancel();
+        await cancellation.CancelAsync();
         var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => execution);
         Assert.Equal(cancellation.Token, error.CancellationToken);
     }
