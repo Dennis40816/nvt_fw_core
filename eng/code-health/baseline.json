@@ -26,20 +26,6 @@
       }
     },
     {
-      "contentHash": "aed54c098d6a366058bb6721f0704c83e7d384c3379c7ba15aa0653ae88e1c80",
-      "project": "Nvt.Core",
-      "issue": "health-refactor/2026-10-31",
-      "owner": "NVT CORE",
-      "symbol": "Nvt.Core.Files.Windows.WindowsStablePathCustody.CaptureTree(string,SafeFileHandle,List<SafeFileHandle>,Dictionary<string, HeldEntry>,List<(string Path, SafeFileHandle Handle)>,Dictionary<string, string[]>,WindowsStableTreeLimits,bool,bool,CancellationToken)",
-      "locations": [
-        "src/Nvt.Core/Files/Windows/WindowsStablePathCustody.cs"
-      ],
-      "kind": "member",
-      "ceilings": {
-        "methodLines": 99
-      }
-    },
-    {
       "contentHash": "3d922dd21f23bc8c1663371503a6e25cfdb5c934e8cc810a35e59e5d5de87284",
       "project": "Nvt.Core",
       "issue": "health-refactor/2026-10-31",
