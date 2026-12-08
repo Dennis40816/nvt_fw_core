@@ -72,6 +72,7 @@ public sealed class PaletteContrastTests
             foreach (string background in _neutralSurfaces)
             {
                 foreach (string foreground in _semanticText) Check("semantic text", foreground, background, 4.5);
+                Check("history lines and nodes", "NfcTextSecondaryBrush", background, 3);
                 Check("scroll thumb", "NfcTextDisabledBrush", background, 3);
                 Check("scroll thumb hover", "NfcTextMutedBrush", background, 3);
             }
