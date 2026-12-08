@@ -28,18 +28,38 @@ public sealed class InheritedManagedBootstrapIdentityContextTests
         Assert.Null(InheritedManagedProcessLifetime.CaptureAndClearBootstrapIdentity(TransportFixture.Descriptor, 128));
     }
 
-    /// <summary>The public entry removes a rejected value, but an invalid ceiling fails before the variable is touched.</summary>
+    /// <summary>The public entry rejects a null descriptor with the public parameter name.</summary>
     [Fact]
-    public void PublicCaptureClearsRejectedValueAndLeavesItForAnInvalidCeiling()
+    public void PublicCaptureRejectsNullDescriptor()
+    {
+        var exception = Assert.Throws<ArgumentNullException>(() =>
+            InheritedManagedProcessLifetime.CaptureAndClearBootstrapIdentity(null!, 128));
+
+        Assert.Equal("descriptor", exception.ParamName);
+    }
+
+    /// <summary>The public entry removes a rejected value.</summary>
+    [Fact]
+    public void PublicCaptureClearsRejectedValue()
+    {
+        string key = TransportFixture.Names.BootstrapIdentity;
+        using var environment = new ProtocolEnvironmentScope((key, "rejected"));
+        Assert.Null(InheritedManagedProcessLifetime.CaptureAndClearBootstrapIdentity(TransportFixture.Descriptor, 128));
+        Assert.Null(HostEnvironment.GetVariable(key));
+    }
+
+    /// <summary>The public entry rejects an invalid ceiling before touching the process variable.</summary>
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(0)]
+    public void PublicCaptureLeavesProcessVariableForAnInvalidCeiling(int maximum)
     {
         string key = TransportFixture.Names.BootstrapIdentity;
         using var environment = new ProtocolEnvironmentScope((key, "rejected"));
         ArgumentOutOfRangeException exception = Assert.Throws<ArgumentOutOfRangeException>(() =>
-            InheritedManagedProcessLifetime.CaptureAndClearBootstrapIdentity(TransportFixture.Descriptor, 0));
+            InheritedManagedProcessLifetime.CaptureAndClearBootstrapIdentity(TransportFixture.Descriptor, maximum));
         Assert.Equal("maximumBootstrapIdentityCharacters", exception.ParamName);
         Assert.Equal("rejected", HostEnvironment.GetVariable(key));
-        Assert.Null(InheritedManagedProcessLifetime.CaptureAndClearBootstrapIdentity(TransportFixture.Descriptor, 128));
-        Assert.Null(HostEnvironment.GetVariable(key));
     }
 
     /// <summary>The exact descriptor-bound identity survives serialization without loss.</summary>

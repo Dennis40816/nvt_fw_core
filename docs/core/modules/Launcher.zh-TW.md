@@ -48,6 +48,8 @@ Frozen parent baseline: NFC (`nvt_fw_combiner`), ref `origin/1.2.x`, full commit
 
 [ManagedAppVersion](../../../src/Nvt.Core/Launcher/Contracts/ManagedAppVersion.cs) 保留 canonical stable 三段版本解析、數值排序及 invariant 格式。`ManagedAppVersion.FromAssembly` 解析 assembly 唯一的 `VersionCore` metadata；缺少或重複時會失敗。[UpdateCatalogVersionSnapshot.Create](../../../src/Nvt.Core/Launcher/Contracts/UpdateCatalogVersionSnapshot.cs) 要求明確且為正數的套件與 UTF-8 notes 上限、UTC metadata、最多 512 字元的安全相對套件路徑、上限內的正套件長度、小寫 SHA-256、存在且符合上限的 notes 及已定義的通知政策。NFC 凍結上限為 134,217,728 套件 bytes 與 65,536 notes bytes；嚴格 ZIP 與 timestamp wire 文法仍由 NFC 驗證。
 
+凍結的 `ManagedAppVersion.FromAssembly` NFC 來源：`nvt_fw_combiner`、ref `origin/feature/1.3.0/version-g0`、完整 commit `704d37a8dc75ae00474d55b0491440e938fb6430`、`src/NvtFwCombiner.VersionManagement.Application/VersionManagement/ManagedAppVersion.cs`。Core 保留其行為：拒絕 null、要求恰好一個以 ordinal 比對的 `VersionCore` key，並將其值交給 canonical stable parser，不依賴 informational version。沒有行為差異；Core 使用 static predicate 並擴充 XML 文件註解。
+
 Catalog admission identity 保留 `version|relative-package-path|invariant-package-size|package-sha256|release-manifest-sha256`。來源根目錄、發布時間、notes 與通知政策不納入 identity。`VerifiedUpdateCandidate` 保留版本、admission identity 與 notes；`ManagedVersionAdmission` 另保留精確 manifest digest。不得由路徑推導 admission。
 
 [IProductPackagePolicy](../../../src/Nvt.Core/Launcher/Contracts/PackageContracts.cs) 接收精確 manifest bytes，回傳產品已驗證的正規化事實。`archivePaths: null` 保留已安裝驗證模式。必要 NFC adapter 驗證嚴格 schema、精確 product/runtime 與封閉 payload，才回傳 `PackageManifest`。`PackageLauncher` 是尚未綁定 owner 的解析宣告；沒有預設接受的 policy 或 fallback adapter。
