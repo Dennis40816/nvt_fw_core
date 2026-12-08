@@ -222,20 +222,6 @@
       }
     },
     {
-      "contentHash": "1d8604b22b7ba5c93742cdde1da77de307a0bcc005f73772f72e2b4f3246323a",
-      "project": "Nvt.Core",
-      "issue": "health-refactor/2026-10-31",
-      "owner": "NVT CORE",
-      "symbol": "Nvt.Core.Launcher.Repository.FileSystemLauncherInstallationSelfTest.QueryAsync(CancellationToken)",
-      "locations": [
-        "src/Nvt.Core/Launcher/Repository/FileSystemLauncherInstallationSelfTest.cs"
-      ],
-      "kind": "member",
-      "ceilings": {
-        "methodLines": 95
-      }
-    },
-    {
       "contentHash": "cda0e9be6c59b28cd64a93176860dbc196373c68f842de7c7fc1fd644d5531f9",
       "project": "Nvt.Core",
       "issue": "health-refactor/2026-10-31",
