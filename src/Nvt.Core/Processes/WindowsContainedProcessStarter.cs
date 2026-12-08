@@ -183,6 +183,7 @@ internal static partial class WindowsContainedProcessStarter
             if (attributeList != IntPtr.Zero)
             {
                 DeleteProcThreadAttributeList(attributeList);
+                Marshal.FreeHGlobal(attributeList);
             }
             if (handleList != IntPtr.Zero)
             {
