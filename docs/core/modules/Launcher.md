@@ -432,6 +432,8 @@ NFC retains source selection and authority, strict schemas, embedded descriptor/
 
 Completion uses one elapsed-time observation for the frozen cutoff predicate and the resulting issue/exit-code pair; `FirstInstallationBudgetTests.CompletionSamplesElapsedOnceWhenClockCrossesCutoff` drives the manual clock across the cutoff between the former reads for both rollback and failed completion. Constructor duration exceptions name the public parameters.
 
+The Bootstrap launch waits for background cleanup on an internal clock. Production uses the system clock and the same cap. Tests advance a manual clock, so a busy machine cannot turn a confirmed cleanup into an unconfirmed one; `ImmutableBootstrapProcessLaunchTests` covers expiry, confirmation just inside the cap and the remaining total budget.
+
 ## L10 setup materialization and read-only recovery diagnosis
 
 Frozen parent baseline: NFC (`nvt_fw_combiner`), ref `origin/1.2.x`, full commit `60e3f28e9c9f9926097e642e22e59d2a92ebc00e`. Extracted source paths:

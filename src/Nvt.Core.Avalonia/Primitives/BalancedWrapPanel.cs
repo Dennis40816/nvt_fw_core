@@ -2,6 +2,7 @@
 
 using Avalonia;
 using Avalonia.Controls;
+using Nvt.Core.Layout;
 
 namespace Nvt.Core.Avalonia.Primitives;
 
@@ -54,26 +55,21 @@ public sealed class BalancedWrapPanel : Panel
             child.Measure(Size.Infinity);
         }
 
-        var rows = BuildRows(GetVisibleChildren(), availableSize.Width);
-        return BuildDesiredSize(rows);
+        var plan = CalculateLayout(GetVisibleChildren(), availableSize.Width);
+        return new Size(plan.Width, plan.Height);
     }
 
     /// <inheritdoc />
     protected override Size ArrangeOverride(Size finalSize)
     {
-        var rows = BuildRows(GetVisibleChildren(), finalSize.Width);
-        var y = 0d;
-        foreach (var row in rows)
+        var children = GetVisibleChildren();
+        var plan = CalculateLayout(children, finalSize.Width);
+        for (var index = 0; index < plan.Positions.Count; index++)
         {
-            var x = 0d;
-            foreach (var child in row.Children)
-            {
-                var desired = child.DesiredSize;
-                child.Arrange(new Rect(x, y, desired.Width, desired.Height));
-                x += desired.Width + ItemSpacing;
-            }
-
-            y += row.Height + LineSpacing;
+            var child = children[index];
+            var position = plan.Positions[index];
+            var desired = child.DesiredSize;
+            child.Arrange(new Rect(position.X, position.Y, desired.Width, desired.Height));
         }
 
         return finalSize;
@@ -86,110 +82,9 @@ public sealed class BalancedWrapPanel : Panel
             .ToList();
     }
 
-    private List<Row> BuildRows(IReadOnlyList<Control> children, double availableWidth)
+    private WrapLayoutPlan CalculateLayout(IReadOnlyList<Control> children, double availableWidth)
     {
-        var maxWidth = double.IsInfinity(availableWidth) || double.IsNaN(availableWidth)
-            ? double.PositiveInfinity
-            : Math.Max(0, availableWidth);
-        var rows = new List<Row>();
-        var current = new Row();
-
-        foreach (var child in children)
-        {
-            var desired = child.DesiredSize;
-            var nextWidth = current.Children.Count == 0
-                ? desired.Width
-                : current.Width + ItemSpacing + desired.Width;
-            if (current.Children.Count > 0 && nextWidth > maxWidth)
-            {
-                rows.Add(current);
-                current = new Row();
-            }
-
-            current.Add(child, ItemSpacing);
-        }
-
-        if (current.Children.Count > 0)
-        {
-            rows.Add(current);
-        }
-
-        BalanceRows(rows, maxWidth);
-        return rows;
-    }
-
-    private void BalanceRows(List<Row> rows, double maxWidth)
-    {
-        if (!BalanceLastRow || rows.Count < 2 || double.IsInfinity(maxWidth))
-        {
-            return;
-        }
-
-        var last = rows[^1];
-        var previous = rows[^2];
-        if (last.Children.Count != 1 || previous.Children.Count <= 1)
-        {
-            return;
-        }
-
-        var moved = previous.Children[^1];
-        var balancedLastWidth = last.Width + ItemSpacing + moved.DesiredSize.Width;
-        if (balancedLastWidth > maxWidth)
-        {
-            return;
-        }
-
-        previous.RemoveLast(ItemSpacing);
-        last.InsertFirst(moved, ItemSpacing);
-    }
-
-    private Size BuildDesiredSize(IReadOnlyList<Row> rows)
-    {
-        if (rows.Count == 0)
-        {
-            return default;
-        }
-
-        var width = rows.Max(static row => row.Width);
-        var height = rows.Sum(static row => row.Height) + (rows.Count - 1) * LineSpacing;
-        return new Size(width, height);
-    }
-
-    private sealed class Row
-    {
-        public List<Control> Children { get; } = new();
-
-        public double Width { get; private set; }
-
-        public double Height { get; private set; }
-
-        public void Add(Control child, double itemSpacing)
-        {
-            Width += Children.Count == 0 ? child.DesiredSize.Width : itemSpacing + child.DesiredSize.Width;
-            Height = Math.Max(Height, child.DesiredSize.Height);
-            Children.Add(child);
-        }
-
-        public void InsertFirst(Control child, double itemSpacing)
-        {
-            Width += Children.Count == 0 ? child.DesiredSize.Width : itemSpacing + child.DesiredSize.Width;
-            Height = Math.Max(Height, child.DesiredSize.Height);
-            Children.Insert(0, child);
-        }
-
-        public void RemoveLast(double itemSpacing)
-        {
-            if (Children.Count == 0)
-            {
-                return;
-            }
-
-            var child = Children[^1];
-            Children.RemoveAt(Children.Count - 1);
-            Width -= Children.Count == 0 ? child.DesiredSize.Width : itemSpacing + child.DesiredSize.Width;
-            Height = Children.Count == 0
-                ? 0
-                : Children.Max(static item => item.DesiredSize.Height);
-        }
+        var sizes = children.Select(static child => (child.DesiredSize.Width, child.DesiredSize.Height)).ToArray();
+        return BalancedWrapLayout.Calculate(sizes, availableWidth, ItemSpacing, LineSpacing, BalanceLastRow);
     }
 }
