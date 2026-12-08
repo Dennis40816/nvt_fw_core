@@ -4645,16 +4645,6 @@
     },
     {
       "rule": "FORMAT:IDE0005",
-      "syntaxHash": "8587cb27cdb4d2e0850af2e5b54b14f03ac80e4e2bc7e2536b17ed9db78ab30d",
-      "member": "<global>",
-      "count": 6,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE0005",
-      "path": "tests/Nvt.Core.Tests/Launcher/Coordination/LauncherBootstrapCoordinatorTests.Stores.cs"
-    },
-    {
-      "rule": "FORMAT:IDE0005",
       "syntaxHash": "a26f5f581efcf5514433ebdb16eb907e24b4de62c38f6e3686a21d8f0335a478",
       "member": "<global>",
       "count": 3,
