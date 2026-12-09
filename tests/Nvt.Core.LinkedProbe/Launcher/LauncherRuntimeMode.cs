@@ -2,6 +2,7 @@
 
 using System.Globalization;
 using System.Runtime.InteropServices;
+using Nvt.Core.Hosting;
 using Nvt.Core.Launcher.Activation;
 using Nvt.Core.Launcher.Contracts;
 using Nvt.Core.Launcher.Persistence;
@@ -17,13 +18,13 @@ internal static class LauncherRuntimeMode
         string marker = context.Inputs.Required("marker");
         string state = context.Inputs.Required("state-path");
         string root = context.Inputs.Optional("managed-root") ?? Environment.CurrentDirectory;
-        string? startHandle = Environment.GetEnvironmentVariable(context.ProtocolNames.BootstrapStartHandle);
-        string? admissionHandle = Environment.GetEnvironmentVariable(context.ProtocolNames.BootstrapAdmissionHandle);
+        string? startHandle = HostEnvironment.GetVariable(context.ProtocolNames.BootstrapStartHandle);
+        string? admissionHandle = HostEnvironment.GetVariable(context.ProtocolNames.BootstrapAdmissionHandle);
         var runtime = new LauncherBootstrapRuntime(LauncherModes.Descriptor(context), 4096, 128,
             LauncherModes.JobNamePrefix, (actualRoot, actualState) =>
             {
                 if (actualRoot != Path.GetFullPath(root) || actualState != Path.GetFullPath(state) ||
-                    Environment.GetEnvironmentVariable(context.ProtocolNames.BootstrapIdentity) is not null)
+                    HostEnvironment.GetVariable(context.ProtocolNames.BootstrapIdentity) is not null)
                 {
                     throw new InvalidOperationException("Runtime composition context differs.");
                 }

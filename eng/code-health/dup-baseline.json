@@ -8,11 +8,10 @@
  },
  "repos": {
   "core": {
-   "tokens": 1590,
+   "tokens": 1204,
    "commit": "85e871f5bbda6bc4dabd79dcdc56b23d1fadad5a",
    "files": {
-    "src/Nvt.Core/Files/Windows/Setup/WindowsSetupPathCustody.EmptyChild.cs": 204,
-    "src/Nvt.Core/Files/Windows/WindowsStablePathCustody.Promotion.cs": 638,
+    "src/Nvt.Core/Files/Windows/WindowsStablePathCustody.Promotion.cs": 456,
     "src/Nvt.Core/Launcher/Coordination/LauncherBootstrapCoordinator.cs": 182,
     "src/Nvt.Core/Launcher/Coordination/ManagedMutationCoordinator.Install.cs": 81,
     "src/Nvt.Core/Launcher/Coordination/ManagedMutationCoordinator.cs": 81,

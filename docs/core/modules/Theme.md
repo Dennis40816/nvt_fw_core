@@ -20,6 +20,46 @@ Theme defines one neutral and semantic palette, radii, sizes, states and focus r
 
 Every existing key and type is retained. `Nfc*` names provide compatibility and do not imply an NFC-only look. Data colors stay in tools; Core adds none.
 
+### Theme seeds
+
+Merge `ThemeSeeds` after `ThemeTokens.axaml` in `Application.Resources.MergedDictionaries` (namespace `theme="using:Nvt.Core.Avalonia.Theme"`):
+
+```xml
+<theme:ThemeSeeds LightAccent="#2967A9" DarkAccent="#53A6FF"
+                  LightNeutral="#64748B" DarkNeutral="#94A3B8" />
+```
+
+`LightAccent`, `DarkAccent`, `LightNeutral`, `DarkNeutral`, `LightDanger`, `DarkDanger`, `LightSuccess`, `DarkSuccess`, `LightWarning`, and `DarkWarning` are optional `Color?` properties. No seeds means no overrides. An explicit application key, flat or in its Light/Dark dictionary, wins. Normal merged-dictionary ordering applies to other providers. Both application and independent window variant switches resolve the matching seeds.
+
+Accent replaces only `NfcAccentBrush`. It ignores the seed alpha, because the contrast floors cannot hold for a translucent accent, and adjusts lightness only when a floor requires it; existing `AccentBrush` derivation supplies the other roles. Other families use `ColorSeed.Derive`, preserving token lightness and alpha unless a contrast floor adjusts lightness, with default seeds read from `NfcBorderSoftBrush`, `NfcDangerTextBrush`, `NfcSuccessTextBrush`, and `NfcWarningTextBrush`. Defaults remain in compiled Core AXAML. Button tones follow the existing derivation.
+
+Membership uses `NfcAccent*`, `NfcDanger*`/`NfcCritical*`/`Nvt.Toggle.DangerFill*`, `NfcSuccess*`, and `NfcWarning*`/`NfcCaution*`. Neutral includes `NfcText*`, `NfcBorder*`, `Nvt.Interaction.*`, the inline-owned fills and transparent borders, the app/surface/selection/secondary-pressed/divider/scrim brushes, form pressed fill, segment rest, and choice/expander foregrounds. Static aliases inherit the family of the brush owner, regardless of key enumeration order. In particular, inline error borders follow Danger and inline focus stays fixed with control focus; aliases do not classify the shared object again. Tests walk every merged token dictionary and reject a classified alias that disagrees with its target. Dynamic derived brushes keep their existing sources. Info, both focus rings, control focus, primary labels, toggle knobs, and the named transparent toggle/divider brushes stay fixed. Compiled-resource tests reject any unclassified color.
+
+Set properties at XAML load time. The first seeded lookup captures both palettes; later property changes raise no resource notifications and are unsupported. Replace the provider to apply new seeds. Public provider members also include the default constructor, `HasResources`, and `TryGetResource`.
+
+The compiled Slate and Earth demos, NFC/NFH/NFU accent seeds alone and with Slate neutrals, cool/pure/warm gray neutrals, saturated yellow (`#FACC15`) and very dark navy (`#172554`) accents use the same palette, interaction and button blend checks in Light and Dark. Gray (`#808080`), very light (`#F8FAFC`) and very dark (`#080B10`) seeds of each of the five families also run these shared contrast tables in both variants. One internal floor table uses `ColorContrast.EnsureRatio` to change only lightness to reach 4.5:1; aliases share the corrected brush:
+
+- `NfcTextSecondaryBrush` on `Nvt.Interaction.PressedBrush` over `NfcSurfaceSubtleBrush` (Earth Light: about 4.486:1 before adjustment).
+- `NfcAccentBrush` on `NfcSelectionSurfaceBrush` (yellow Light: 1.203057:1; navy Dark: 1.201646:1). Existing accent derivatives follow the corrected seed.
+- `NfcTextMutedBrush` on `Nvt.Controls.SelectedBrush` (navy Light: 4.422477:1). An accent seed can require this correction even without a neutral seed; the selected blend amount is read from the compiled token.
+- The three `Nvt.Toggle.DangerFill*` brushes against the fixed white `Nvt.Toggle.KnobBrush`. The same fills carry white checked danger toggle text and switch knobs. Gray Danger in Dark was 4.353203:1 before adjustment. In Light, aliases share the corrected Danger text brush.
+
+The fixed-foreground audit covers these pairs in both variants (rest, hover and pressed where listed):
+
+| Foreground / use | Fill brushes | Protection |
+|---|---|---|
+| `Nvt.Button.PrimaryLabelBrush`, primary buttons | `NfcAccentBrush`, `NfcAccentStrongBrush` | Accent contrast floor against selection; strong tint moves toward black in Light and white in Dark. |
+| Same fixed label via `Nvt.Toggle.SelectedLabelBrush`, filled toggles and choice glyphs | `Nvt.Toggle.SelectedBrush`, `SelectedPointerOverBrush`, `SelectedPressedBrush` | Follow the guarded accent/strong pair; pressed blends toward strong neutral text. |
+| Same fixed label, checked ordinary switch knobs | `Nvt.Toggle.SwitchOnBrush`, `SwitchPointerOverBrush`, `SwitchPressedBrush` | Same guarded sources and pressed blend. |
+| White danger labels and knobs | `Nvt.Toggle.DangerFillBrush`, `DangerFillPointerOverBrush`, `DangerFillPressedBrush` | Explicit 4.5:1 seed floors. |
+| White off/disabled switch knobs and disabled choice glyphs | `NfcBorderBrush`, `NfcTextDisabledBrush` | Neutral derivation retains their lightness; checked at the 3:1 graphic floor. |
+
+The first four rows are checked at 4.5:1. Button tones and action chips use adaptive foregrounds: `NfcAccentStrongBrush`, `NfcDangerTextStrongBrush` or `NfcTextBrush` on the corresponding `Nvt.Button.<Tone>.HoverFillBrush` and `PressedFillBrush`; all six pairs are also checked at 4.5:1. Status chips/badges use `NfcTextSecondaryBrush` on `NfcSurfaceSubtleBrush`, or the Danger/Warning/Success text on its family surface. Soft/list/tab/form selection labels derive from the accent and strong neutral text on the three `Nvt.Controls.Selected*` fills; they have no fixed white foreground. These pairs retain the existing palette and interaction checks. There is no separate Core badge style.
+
+Set `NVT_THEME_SEEDS_IMAGES_DIR` to an output folder when running `ThemeSeedsRenderer` to export six English PNGs, 1200 pixels wide: Default (no provider), Slate and Earth, each in Light and Dark. Every run compares all raw pixels of the same page without a provider and with an empty `ThemeSeeds`, even when no images are requested.
+
+No seed still means no override, and default token colors remain unchanged.
+
 ### Neutral colors
 
 | Token | Light | Dark |
@@ -137,6 +177,7 @@ including when Core styles load globally in `Application.Styles` and the applica
 
 The internal `AccentBrush` adapter blends brush-valued `From` and `To` sources, both bound with `DynamicResource`.
 Each ARGB channel is `From + Amount * (To - From)`, rounded to the nearest integer (ties to even).
+The adapter takes this math from `ColorMix.Blend` in [Theming](Theming.md).
 With only `From`, it forwards that brush's color and opacity; `Transparent` sets the resulting alpha to zero.
 List, Tab, Form and Soft tokens retain their `StaticResource` aliases to the adapted `Nvt.Controls.*` brush objects.
 In Dark, filled selections change from deep blue with white labels to the application accent with dark labels (`#0B1220`).
