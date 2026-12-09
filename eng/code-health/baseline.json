@@ -208,34 +208,6 @@
       }
     },
     {
-      "contentHash": "27bc79b2abbb7221226e2ed5d77594225eb1d206e7076a4519b1ba2eddb8962c",
-      "project": "Nvt.Core",
-      "issue": "health-refactor/2026-10-31",
-      "owner": "NVT CORE",
-      "symbol": "Nvt.Core.Launcher.Coordination.ManagedVersionSeedBootstrapper.EnsureInitializedAsync(TimeSpan,CancellationToken)",
-      "locations": [
-        "src/Nvt.Core/Launcher/Coordination/ManagedVersionSeedBootstrapper.cs"
-      ],
-      "kind": "member",
-      "ceilings": {
-        "methodLines": 81
-      }
-    },
-    {
-      "contentHash": "1d8604b22b7ba5c93742cdde1da77de307a0bcc005f73772f72e2b4f3246323a",
-      "project": "Nvt.Core",
-      "issue": "health-refactor/2026-10-31",
-      "owner": "NVT CORE",
-      "symbol": "Nvt.Core.Launcher.Repository.FileSystemLauncherInstallationSelfTest.QueryAsync(CancellationToken)",
-      "locations": [
-        "src/Nvt.Core/Launcher/Repository/FileSystemLauncherInstallationSelfTest.cs"
-      ],
-      "kind": "member",
-      "ceilings": {
-        "methodLines": 95
-      }
-    },
-    {
       "contentHash": "cda0e9be6c59b28cd64a93176860dbc196373c68f842de7c7fc1fd644d5531f9",
       "project": "Nvt.Core",
       "issue": "health-refactor/2026-10-31",
@@ -334,20 +306,6 @@
       }
     },
     {
-      "contentHash": "9bc2b9ce2e0282279a636a1368db1a098324a74a5790295958dc29f2ba8efa33",
-      "project": "Nvt.Core",
-      "issue": "health-refactor/2026-10-31",
-      "owner": "NVT CORE",
-      "symbol": "Nvt.Core.LogConsole.LogStore.Apply(LinkedList<Work>,Queue<Work>,long,long,List<ILogTextContent>)",
-      "locations": [
-        "src/Nvt.Core/LogConsole/LogStore.cs"
-      ],
-      "kind": "member",
-      "ceilings": {
-        "methodLines": 88
-      }
-    },
-    {
       "contentHash": "391ebb5b8938b62f3ad9f7eb72034a723041fa4677c5ead35638e1bd6f8d4563",
       "project": "Nvt.Core",
       "issue": "health-refactor/2026-10-31",
@@ -358,21 +316,7 @@
       ],
       "kind": "member",
       "ceilings": {
-        "methodLines": 177
-      }
-    },
-    {
-      "contentHash": "5db69ebfa1fe008f17cc1de074243164c1566bf6256ae29d484819c42e874418",
-      "project": "Nvt.Core",
-      "issue": "health-refactor/2026-10-31",
-      "owner": "NVT CORE",
-      "symbol": "Nvt.Core.RuntimeQuery.RuntimeQueryCommandRouter.ParseStartupArguments(IReadOnlyList<string>)",
-      "locations": [
-        "src/Nvt.Core/RuntimeQuery/RuntimeQueryCommandRouter.Startup.cs"
-      ],
-      "kind": "member",
-      "ceilings": {
-        "methodLines": 100
+        "methodLines": 122
       }
     }
   ],
