@@ -431,27 +431,7 @@ public sealed class LogStore : IDisposable
 
     private void Apply(LinkedList<Work> work, Queue<Work> discarded, long generation, long admission, List<ILogTextContent> released)
     {
-        // Internal fault injection runs before any ownership transfer in this step.
-        _beforeApply?.Invoke();
-        while (discarded.TryDequeue(out var item))
-        {
-            _lastSequence = Math.Max(_lastSequence, item.Id);
-            released.Add(item.Write!.Owner.TakeInitialLease());
-        }
-        for (var node = work.First; node is not null;)
-        {
-            var next = node.Next;
-            if (node.Value.Generation != generation)
-            {
-                if (node.Value.Write is { } stale)
-                {
-                    _lastSequence = Math.Max(_lastSequence, node.Value.Id);
-                    released.Add(stale.Owner.TakeInitialLease());
-                }
-                work.Remove(node);
-            }
-            node = next;
-        }
+        ReleaseDiscardedAndStaleWork(work, discarded, generation, released);
         if (work.Count == 0) return;
         if (work.First!.Value.Write is null)
         {
@@ -499,23 +479,53 @@ public sealed class LogStore : IDisposable
             group.Members.Enqueue(stored);
             work.RemoveFirst();
             retained += prepared.Owner.ResidentCharacters;
-            while (_entries.Count > _maxEntries || retained > _maxCharacters)
-            {
-                var evicted = _entries.Dequeue();
-                retained -= evicted.Owner.ResidentCharacters;
-                evicted.Group.Members.Dequeue();
-                if (evicted.Group.Members.Count == 0)
-                {
-                    var bucket = _groups[evicted.Group.Key];
-                    bucket.Remove(evicted.Group);
-                    if (bucket.Count == 0) _groups.Remove(evicted.Group.Key);
-                }
-                released.Add(evicted.Entry.TextContent);
-                if (removed.Count <= _maxEntries) removed.Add(evicted.Entry.EntryId);
-                _evictedCount++;
-            }
+            EvictOverCapacity(ref retained, released, removed);
         }
         if (hasWrites) Publish(removed, false, admission);
+    }
+
+    private void ReleaseDiscardedAndStaleWork(LinkedList<Work> work, Queue<Work> discarded, long generation, List<ILogTextContent> released)
+    {
+        // Internal fault injection runs before any ownership transfer in this step.
+        _beforeApply?.Invoke();
+        while (discarded.TryDequeue(out var item))
+        {
+            _lastSequence = Math.Max(_lastSequence, item.Id);
+            released.Add(item.Write!.Owner.TakeInitialLease());
+        }
+        for (var node = work.First; node is not null;)
+        {
+            var next = node.Next;
+            if (node.Value.Generation != generation)
+            {
+                if (node.Value.Write is { } stale)
+                {
+                    _lastSequence = Math.Max(_lastSequence, node.Value.Id);
+                    released.Add(stale.Owner.TakeInitialLease());
+                }
+                work.Remove(node);
+            }
+            node = next;
+        }
+    }
+
+    private void EvictOverCapacity(ref long retained, List<ILogTextContent> released, List<long> removed)
+    {
+        while (_entries.Count > _maxEntries || retained > _maxCharacters)
+        {
+            var evicted = _entries.Dequeue();
+            retained -= evicted.Owner.ResidentCharacters;
+            evicted.Group.Members.Dequeue();
+            if (evicted.Group.Members.Count == 0)
+            {
+                var bucket = _groups[evicted.Group.Key];
+                bucket.Remove(evicted.Group);
+                if (bucket.Count == 0) _groups.Remove(evicted.Group.Key);
+            }
+            released.Add(evicted.Entry.TextContent);
+            if (removed.Count <= _maxEntries) removed.Add(evicted.Entry.EntryId);
+            _evictedCount++;
+        }
     }
 
     private void Publish(List<long> removed, bool reset, long admission)
