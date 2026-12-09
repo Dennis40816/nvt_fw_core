@@ -27,7 +27,7 @@
     <HealthBaselineWarningIds>CA1031;IDE1006;RS0030;VSTHRD200</HealthBaselineWarningIds>
   </PropertyGroup>
   <PropertyGroup Condition="'$(MSBuildProjectName)' == 'Nvt.Core.Avalonia.Tests'">
-    <HealthBaselineWarningIds>CA1031;EnableGenerateDocumentationFile;IDE1006;RS0030;VSTHRD003;VSTHRD103;VSTHRD200</HealthBaselineWarningIds>
+    <HealthBaselineWarningIds>EnableGenerateDocumentationFile;IDE1006;RS0030;VSTHRD003;VSTHRD103;VSTHRD200</HealthBaselineWarningIds>
   </PropertyGroup>
   <PropertyGroup Condition="'$(MSBuildProjectName)' == 'Nvt.Core.Fonts.Tests'">
     <HealthBaselineWarningIds>EnableGenerateDocumentationFile</HealthBaselineWarningIds>

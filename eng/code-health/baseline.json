@@ -2489,16 +2489,6 @@
     },
     {
       "rule": "suppressions",
-      "syntaxHash": "babcd6d0cf0c6c732cbdf22149224aa4dbb4af9a2a9273d689b97b880080f066",
-      "member": "MSBuild",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "WarningsNotAsErrors:CA1031",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Nvt.Core.Avalonia.Tests.csproj"
-    },
-    {
-      "rule": "suppressions",
       "syntaxHash": "bb1ca5f022100d02ffa0107a5dda01b003a67f3a1e6d59ad9c3313f91cd2ed1d",
       "member": "MSBuild",
       "count": 1,
