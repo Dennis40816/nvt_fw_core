@@ -118,17 +118,10 @@ public sealed class ManagedVersionSeedBootstrapper
         CancellationToken cancellationToken)
     {
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(writerLeaseTimeout, TimeSpan.Zero);
-        VersionManagerStateLoadResult preflight = await _destinationStateStore.LoadAsync(cancellationToken)
-            .ConfigureAwait(false);
-        if (preflight.IsSuccess)
+        if (ClassifyExistingState(await _destinationStateStore.LoadAsync(cancellationToken)
+            .ConfigureAwait(false)) is { } preflight)
         {
-            return preflight.State!.IsBoundToManagedRoot(_managedRoot)
-                ? ManagedVersionSeedOutcome.ExistingState
-                : ManagedVersionSeedOutcome.ManagedRootMismatch;
-        }
-        if (preflight.Issue != VersionManagerStateLoadIssue.Missing)
-        {
-            return ManagedVersionSeedOutcome.InvalidExistingState;
+            return preflight;
         }
 
         using VersionManagerWriteLeaseResult lease = await _destinationStateStore.TryAcquireWriteLeaseAsync(
@@ -140,31 +133,55 @@ public sealed class ManagedVersionSeedBootstrapper
                 ? ManagedVersionSeedOutcome.Busy
                 : ManagedVersionSeedOutcome.StateUnavailable;
         }
-        VersionManagerStateLoadResult existing = await _destinationStateStore.LoadAsync(cancellationToken)
-            .ConfigureAwait(false);
-        if (existing.IsSuccess)
+        if (ClassifyExistingState(await _destinationStateStore.LoadAsync(cancellationToken)
+            .ConfigureAwait(false)) is { } existing)
         {
-            return existing.State!.IsBoundToManagedRoot(_managedRoot)
+            return existing;
+        }
+
+        (VersionManagerState? state, ManagedVersionSeedOutcome? seedOutcome) =
+            await LoadAndValidateSeedAsync(cancellationToken).ConfigureAwait(false);
+        if (seedOutcome is { } outcome)
+        {
+            return outcome;
+        }
+
+        VersionManagerStateSaveResult saved = await _destinationStateStore.TrySaveAsync(
+            state!.BindToManagedRoot(_managedRoot),
+            cancellationToken).ConfigureAwait(false);
+        return saved.IsSuccess
+            ? ManagedVersionSeedOutcome.Seeded
+            : ManagedVersionSeedOutcome.StateUnavailable;
+    }
+
+    private ManagedVersionSeedOutcome? ClassifyExistingState(VersionManagerStateLoadResult loaded)
+    {
+        if (loaded.IsSuccess)
+        {
+            return loaded.State!.IsBoundToManagedRoot(_managedRoot)
                 ? ManagedVersionSeedOutcome.ExistingState
                 : ManagedVersionSeedOutcome.ManagedRootMismatch;
         }
-        if (existing.Issue != VersionManagerStateLoadIssue.Missing)
-        {
-            return ManagedVersionSeedOutcome.InvalidExistingState;
-        }
+        return loaded.Issue == VersionManagerStateLoadIssue.Missing
+            ? null
+            : ManagedVersionSeedOutcome.InvalidExistingState;
+    }
 
+    private async ValueTask<(VersionManagerState? State, ManagedVersionSeedOutcome? Outcome)>
+        LoadAndValidateSeedAsync(CancellationToken cancellationToken)
+    {
         VersionManagerStateLoadResult seed = await _seedStateStore.LoadAsync(cancellationToken)
             .ConfigureAwait(false);
         if (!seed.IsSuccess)
         {
-            return seed.Issue == VersionManagerStateLoadIssue.Missing
+            return (null, seed.Issue == VersionManagerStateLoadIssue.Missing
                 ? ManagedVersionSeedOutcome.MissingSeed
-                : ManagedVersionSeedOutcome.InvalidSeed;
+                : ManagedVersionSeedOutcome.InvalidSeed);
         }
         VersionManagerState state = seed.State!;
         if (!ManagedVersionSeedPolicy.IsCanonicalFirstRunSeed(state))
         {
-            return ManagedVersionSeedOutcome.InvalidSeed;
+            return (null, ManagedVersionSeedOutcome.InvalidSeed);
         }
 
         ManagedVersionInventoryReadResult inventoryResult = await _repository.InventoryAsync(
@@ -176,22 +193,15 @@ public sealed class ManagedVersionSeedBootstrapper
             cancellationToken).ConfigureAwait(false);
         if (!inventoryResult.IsSuccess)
         {
-            return ManagedVersionSeedOutcome.StateUnavailable;
+            return (null, ManagedVersionSeedOutcome.StateUnavailable);
         }
         ManagedVersionInventory inventory = inventoryResult.Inventory!;
         if (inventory.Versions.Count != 1 ||
             inventory.HealthyCount != 1 ||
             inventory.DamagedCount != 0)
         {
-            return ManagedVersionSeedOutcome.DamagedSeedPayload;
+            return (null, ManagedVersionSeedOutcome.DamagedSeedPayload);
         }
-
-        VersionManagerState bound = state.BindToManagedRoot(_managedRoot);
-        VersionManagerStateSaveResult saved = await _destinationStateStore.TrySaveAsync(
-            bound,
-            cancellationToken).ConfigureAwait(false);
-        return saved.IsSuccess
-            ? ManagedVersionSeedOutcome.Seeded
-            : ManagedVersionSeedOutcome.StateUnavailable;
+        return (state, null);
     }
 }
