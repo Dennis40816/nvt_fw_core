@@ -2,7 +2,6 @@
 
 using System.Reflection;
 using Avalonia.Headless.XUnit;
-using Avalonia.Threading;
 using Nvt.Core.Avalonia.RuntimeQuery;
 using Nvt.Core.Avalonia.Threading;
 using Nvt.Core.RuntimeQuery;
@@ -42,25 +41,18 @@ public sealed partial class RuntimeQueryGenericCommandsTests
         var responseProduced = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var releaseResponse = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var closeStarted = new TaskCompletionSource<Task>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var closeFinished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Task closeFinished = Task.CompletedTask;
         RuntimeQueryHost? host = null;
+        async Task CloseAsync()
+        {
+            Assert.True(UiThread.IsCurrent(out _, out _));
+            var stopTask = host!.StopAsync();
+            closeStarted.SetResult(stopTask);
+            await stopTask;
+        }
         var options = Options() with
         {
-            Close = async () =>
-            {
-                try
-                {
-                    Assert.True(Dispatcher.UIThread.CheckAccess());
-                    var stopTask = host!.StopAsync();
-                    closeStarted.SetResult(stopTask);
-                    await stopTask;
-                    closeFinished.SetResult();
-                }
-                catch (Exception exception)
-                {
-                    closeFinished.TrySetException(exception);
-                }
-            }
+            Close = () => closeFinished = CloseAsync()
         };
         var router = Router(options);
         var handler = RuntimeQueryUiThread.Wrap(async (request, version, token) =>
@@ -80,12 +72,12 @@ public sealed partial class RuntimeQueryGenericCommandsTests
             await responseProduced.Task.WaitAsync(RuntimeQueryTestValues.WaitBound, TestContext.Current.CancellationToken);
             var stopTask = await closeStarted.Task.WaitAsync(RuntimeQueryTestValues.WaitBound, TestContext.Current.CancellationToken);
             Assert.False(stopTask.IsCompleted);
-            Assert.False(closeFinished.Task.IsCompleted);
+            Assert.False(closeFinished.IsCompleted);
             Assert.False(clientTask.IsCompleted);
             releaseResponse.SetResult();
             AssertSuccess(await clientTask.WaitAsync(RuntimeQueryTestValues.WaitBound, TestContext.Current.CancellationToken),
                 """{"closing":true}""");
-            await closeFinished.Task.WaitAsync(RuntimeQueryTestValues.WaitBound, TestContext.Current.CancellationToken);
+            await closeFinished.WaitAsync(RuntimeQueryTestValues.WaitBound, TestContext.Current.CancellationToken);
             Assert.True(stopTask.IsCompletedSuccessfully);
         }
         finally
