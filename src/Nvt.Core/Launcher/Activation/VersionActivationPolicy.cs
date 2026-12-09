@@ -140,6 +140,31 @@ public sealed class VersionManagerState
         string? managedRootIdentity = null,
         VersionSourceRegistryState? sourceRegistryState = null)
     {
+        (string? normalizedUpdateSource, ManagedVersionAdmission[] installed) =
+            NormalizeSourceAndAdmissions(updateSource, admissions, sourceRegistryState);
+        HashSet<ManagedAppVersion> versions = ValidateActivationReferences(
+            installed, activeVersion, lastKnownGoodVersion, pendingActivation, failedActivationVersion);
+        ValidatePendingMutation(installed, versions, pendingActivation, pendingMutation);
+
+        Array.Sort(installed, static (left, right) => right.Version.CompareTo(left.Version));
+        return new(
+            managedRootIdentity is null ? null : ManagedRootPathIdentity.Normalize(managedRootIdentity),
+            normalizedUpdateSource,
+            activeVersion,
+            lastKnownGoodVersion,
+            installed,
+            pendingActivation,
+            failedActivationVersion,
+            retentionReviewDue,
+            pendingMutation,
+            sourceRegistryState);
+    }
+
+    private static (string? UpdateSource, ManagedVersionAdmission[] Installed) NormalizeSourceAndAdmissions(
+        string? updateSource,
+        IEnumerable<ManagedVersionAdmission> admissions,
+        VersionSourceRegistryState? sourceRegistryState)
+    {
         ArgumentNullException.ThrowIfNull(admissions);
         string? normalizedUpdateSource = string.IsNullOrWhiteSpace(updateSource)
             ? null
@@ -160,7 +185,16 @@ public sealed class VersionManagerState
         {
             throw new ArgumentException("Installed admissions are inconsistent.", nameof(admissions));
         }
+        return (normalizedUpdateSource, installed);
+    }
 
+    private static HashSet<ManagedAppVersion> ValidateActivationReferences(
+        ManagedVersionAdmission[] installed,
+        ManagedAppVersion? activeVersion,
+        ManagedAppVersion? lastKnownGoodVersion,
+        PendingVersionActivation? pendingActivation,
+        ManagedAppVersion? failedActivationVersion)
+    {
         HashSet<ManagedAppVersion> versions = [.. installed.Select(admission => admission.Version)];
         if ((activeVersion is not null && !versions.Contains(activeVersion.Value)) ||
             (lastKnownGoodVersion is not null && !versions.Contains(lastKnownGoodVersion.Value)) ||
@@ -191,6 +225,15 @@ public sealed class VersionManagerState
                 throw new ArgumentException("Pending activation identity differs from installed admission.");
             }
         }
+        return versions;
+    }
+
+    private static void ValidatePendingMutation(
+        ManagedVersionAdmission[] installed,
+        HashSet<ManagedAppVersion> versions,
+        PendingVersionActivation? pendingActivation,
+        PendingManagedVersionMutation? pendingMutation)
+    {
         if (pendingMutation is { } mutation)
         {
             if (!Enum.IsDefined(mutation.Kind) ||
@@ -205,19 +248,6 @@ public sealed class VersionManagerState
                 throw new ArgumentException("Pending managed-version mutation is inconsistent.", nameof(pendingMutation));
             }
         }
-
-        Array.Sort(installed, static (left, right) => right.Version.CompareTo(left.Version));
-        return new(
-            managedRootIdentity is null ? null : ManagedRootPathIdentity.Normalize(managedRootIdentity),
-            normalizedUpdateSource,
-            activeVersion,
-            lastKnownGoodVersion,
-            installed,
-            pendingActivation,
-            failedActivationVersion,
-            retentionReviewDue,
-            pendingMutation,
-            sourceRegistryState);
     }
 
     /// <summary>Creates the first durable root binding after its packaged seed payload was verified.</summary>

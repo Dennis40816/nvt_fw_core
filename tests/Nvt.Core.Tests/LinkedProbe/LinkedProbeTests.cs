@@ -3,6 +3,7 @@
 using System.Reflection;
 using Nvt.Core.Launcher.Contracts;
 using Xunit;
+using TestFiles = Nvt.Core.TestSupport.TestFiles;
 
 namespace Nvt.Core.Tests.LinkedProbe;
 
@@ -81,7 +82,7 @@ public sealed class LinkedProbeTests
             info.Environment["CORE_LINKED_PROBE_PROTOCOL_PREFIX"] = "CORE_ENV_";
         });
         await LinkedProbeWorkspace.ExitAsync(environmentProcess, 0);
-        string[] environmentLines = await File.ReadAllLinesAsync(environmentMarker, TestContext.Current.CancellationToken);
+        string[] environmentLines = await TestFiles.ReadLinesAsync(environmentMarker, TestContext.Current.CancellationToken);
         Assert.Equal(NamesWithPrefix("CORE_ENV_"), environmentLines[2..15]);
         Assert.Empty(await LinkedProbeWorkspace.ReadAsync(environmentProcess.StandardOutput));
         Assert.Empty(await LinkedProbeWorkspace.ReadAsync(environmentProcess.StandardError));
@@ -96,7 +97,7 @@ public sealed class LinkedProbeTests
                 info.Environment["CORE_LINKED_PROBE_PROTOCOL_PREFIX"] = "CORE_ENV_";
             });
         await LinkedProbeWorkspace.ExitAsync(process, 0);
-        string[] lines = await File.ReadAllLinesAsync(marker, TestContext.Current.CancellationToken);
+        string[] lines = await TestFiles.ReadLinesAsync(marker, TestContext.Current.CancellationToken);
         Assert.Equal(NamesWithPrefix("CORE_ARGUMENT_"), lines[2..15]);
         Assert.False(File.Exists(unused));
         Assert.Empty(await LinkedProbeWorkspace.ReadAsync(process.StandardOutput));
@@ -197,6 +198,6 @@ public sealed class LinkedProbeTests
         await LinkedProbeWorkspace.ExitAsync(process, 0);
         Assert.Empty(await LinkedProbeWorkspace.ReadAsync(process.StandardOutput));
         Assert.Empty(await LinkedProbeWorkspace.ReadAsync(process.StandardError));
-        return await File.ReadAllLinesAsync(marker, TestContext.Current.CancellationToken);
+        return await TestFiles.ReadLinesAsync(marker, TestContext.Current.CancellationToken);
     }
 }
