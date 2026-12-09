@@ -2489,6 +2489,16 @@
     },
     {
       "rule": "suppressions",
+      "syntaxHash": "babcd6d0cf0c6c732cbdf22149224aa4dbb4af9a2a9273d689b97b880080f066",
+      "member": "MSBuild",
+      "count": 1,
+      "project": "Nvt.Core.Avalonia.Tests",
+      "owner": "NVT CORE",
+      "symbol": "WarningsNotAsErrors:CA1031",
+      "path": "tests/Nvt.Core.Avalonia.Tests/Nvt.Core.Avalonia.Tests.csproj"
+    },
+    {
+      "rule": "suppressions",
       "syntaxHash": "bb1ca5f022100d02ffa0107a5dda01b003a67f3a1e6d59ad9c3313f91cd2ed1d",
       "member": "MSBuild",
       "count": 1,
@@ -2766,6 +2776,16 @@
       "owner": "NVT CORE",
       "symbol": "WarningsNotAsErrors:VSTHRD200",
       "path": "tests/Nvt.Core.Tests/Nvt.Core.Tests.csproj"
+    },
+    {
+      "rule": "CA1031",
+      "syntaxHash": "c540d763b86b2d64b516eea8b2d9194af1f51a42d6f8f5ea20166d06b28271e4",
+      "member": "Nvt.Core.Avalonia.Tests.MessageCenter.PresentationTestValues.Facade.Observe(Action)",
+      "count": 1,
+      "project": "Nvt.Core.Avalonia.Tests",
+      "owner": "NVT CORE",
+      "symbol": "CA1031",
+      "path": "tests/Nvt.Core.Avalonia.Tests/MessageCenter/PresentationTestValues.cs"
     },
     {
       "rule": "CA1031",
