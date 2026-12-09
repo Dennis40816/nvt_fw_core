@@ -3,6 +3,7 @@
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
+using Nvt.Core.Theming;
 using Xunit;
 using static Nvt.Core.Avalonia.Tests.Toggle.ToggleTestHost;
 using Kind = Nvt.Core.Avalonia.Theme.ButtonToneKind;
@@ -160,7 +161,7 @@ public sealed class ButtonToneTests(ITestOutputHelper output)
         finally { host.Close(); }
     }
 
-    private static void AssertBlends(Control consumer, bool dark)
+    internal static void AssertBlends(Control consumer, bool dark)
     {
         (double accentHover, double hover, double pressed, double hoverBorder, double pressedBorder) =
             dark ? (0.21, 0.18, 0.28, 0.55, 0.70) : (0.20, 0.16, 0.26, 0.45, 0.60);
@@ -171,8 +172,7 @@ public sealed class ButtonToneTests(ITestOutputHelper output)
             Color Actual(string state) => ResourceColor(consumer, $"Nvt.Button.{tone}.{state}");
             Color Blend(double amount)
             {
-                byte Channel(byte from, byte to) => (byte)Math.Round(from + amount * (to - from));
-                return Color.FromRgb(Channel(surface.R, target.R), Channel(surface.G, target.G), Channel(surface.B, target.B));
+                return Color.FromUInt32(ColorMix.Blend(surface.ToUInt32(), target.ToUInt32(), amount));
             }
 
             Color fill = Blend(tone == "Accent" ? accentHover : hover);

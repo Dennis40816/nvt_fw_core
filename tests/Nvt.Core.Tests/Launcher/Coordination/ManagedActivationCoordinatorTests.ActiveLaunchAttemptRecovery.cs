@@ -61,6 +61,44 @@ public sealed partial class ManagedActivationCoordinatorTests
         Assert.Equal(["0.10.5", "0.10.5"], process.Starts);
         Assert.Null(store.State.PendingActivation);
     }
+
+    /// <summary>Failed active-launch saves preserve the durable guard and never start an unrecorded process.</summary>
+    [Theory]
+    [InlineData(true, 1, ManagedProcessStartOutcome.Ready)]
+    [InlineData(false, 1, ManagedProcessStartOutcome.Ready)]
+    [InlineData(false, 2, ManagedProcessStartOutcome.Ready)]
+    [InlineData(false, 2, ManagedProcessStartOutcome.StartFailed)]
+    public async Task ActiveLaunchSaveFailurePreservesDurableState(
+        bool recovering,
+        int failOnSave,
+        ManagedProcessStartOutcome outcome)
+    {
+        VersionManagerState initial = State();
+        VersionManagerState recorded = VersionActivationPolicy.RecordActiveLaunch(initial);
+        var store = new FailingStateStore(recovering ? recorded : initial, failOnSave);
+        var process = new FakeProcess(outcome);
+        process.LifetimeStatuses.Enqueue(ManagedProcessLifetimeStatus.Exited);
+
+        ManagedLauncherResult result = await new ManagedActivationCoordinator(
+            "managed", store, new HealthyRepository(), process)
+            .RunAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(ManagedLauncherOutcome.StateUnavailable, result.Outcome);
+        bool ready = failOnSave == 2 && outcome == ManagedProcessStartOutcome.Ready;
+        Assert.Equal(ready ? initial.ActiveVersion : null, result.RunningVersion);
+        Assert.Equal(ready ? null : initial.ActiveVersion, result.FailedVersion);
+        if (failOnSave == 2)
+        {
+            Assert.Equal("0.10.5", Assert.Single(process.Starts));
+        }
+        else
+        {
+            Assert.Empty(process.Starts);
+        }
+        Assert.Equal(
+            CoordinationStateCodec.Encode(recovering || failOnSave == 2 ? recorded : initial),
+            CoordinationStateCodec.Encode(store.State));
+    }
 }
 
 public sealed partial class LauncherBootstrapCoordinatorTests

@@ -16,6 +16,7 @@ using Avalonia.VisualTree;
 using Nvt.Core.Hosting;
 using Nvt.Core.Avalonia.ReportList;
 using Xunit;
+using TestFiles = Nvt.Core.TestSupport.TestFiles;
 
 namespace Nvt.Core.Avalonia.Tests.ReportList;
 
@@ -162,7 +163,7 @@ public sealed class ReportPagerCoreThemeGeometryTests(ITestOutputHelper output)
         string name = $"pager-{(windowed ? "windowed" : "paged")}-{stage}.png";
         string path = System.IO.Path.Combine(destination, name);
         frame.Save(path, PngBitmapEncoderOptions.Default);
-        output.WriteLine($"Image {name} SHA-256 {Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path)))}");
+        output.WriteLine($"Image {name} SHA-256 {Convert.ToHexString(SHA256.HashData(TestFiles.ReadAllBytes(path)))}");
     }
 
     private static object CreateModel(int count, int pageSize, bool windowed, ReportListLabels labels) => windowed
