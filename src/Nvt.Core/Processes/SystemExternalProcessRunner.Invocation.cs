@@ -206,7 +206,7 @@ public sealed partial class SystemExternalProcessRunner
                         Task.Delay(timeout, seams.Time, timeoutStop.Token),
                         _cancellationSignal.Task)
                     .ConfigureAwait(false);
-                timeoutStop.Cancel();
+                await timeoutStop.CancelAsync().ConfigureAwait(false);
             }
 
             // Caller cancellation observed at this point wins over an exit or timeout that completed together.
@@ -360,7 +360,7 @@ public sealed partial class SystemExternalProcessRunner
 
             using var delayStop = new CancellationTokenSource();
             _ = await Task.WhenAny(work, Task.Delay(remaining, seams.Time, delayStop.Token)).ConfigureAwait(false);
-            delayStop.Cancel();
+            await delayStop.CancelAsync().ConfigureAwait(false);
         }
     }
 }
