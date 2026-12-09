@@ -21,7 +21,7 @@
   </PropertyGroup>
   <!-- BEGIN GENERATED HEALTH WARNING IDS -->
   <PropertyGroup Condition="'$(MSBuildProjectName)' == 'Nvt.Core'">
-    <HealthBaselineWarningIds>CA1031;CA1307;CA2000;IDE0005;IDE0330;IDE1006;RS0030;VSTHRD002;VSTHRD003;VSTHRD103;VSTHRD200</HealthBaselineWarningIds>
+    <HealthBaselineWarningIds>CA1031;CA2000;IDE0005;IDE0330;IDE1006;RS0030;VSTHRD002;VSTHRD003;VSTHRD103;VSTHRD200</HealthBaselineWarningIds>
   </PropertyGroup>
   <PropertyGroup Condition="'$(MSBuildProjectName)' == 'Nvt.Core.Avalonia'">
     <HealthBaselineWarningIds>CA1031;IDE1006;RS0030;VSTHRD200</HealthBaselineWarningIds>

@@ -3168,16 +3168,6 @@
       "path": "src/Nvt.Core/Threading/UiEventRunner.cs"
     },
     {
-      "rule": "CA1307",
-      "syntaxHash": "bcc3a89396e9de4908b99aeb0a28d6142a55dc0b9e4dd09b87cb421ea0908c96",
-      "member": "Nvt.Core.RuntimeQuery.RuntimeQueryCommandLine.TryParseCommandLineCore(string[],IReadOnlyList<string>,bool,out string,out Dictionary<string, string>,out int,out bool,out int?,out string?)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "CA1307",
-      "path": "src/Nvt.Core/RuntimeQuery/RuntimeQueryCommandLine.cs"
-    },
-    {
       "rule": "CA2000",
       "syntaxHash": "b0f610e00cc0585d4f6ed34088701e2b6c4e49c4fbf16f7fd5274d271e91ded1",
       "member": "Nvt.Core.TestProbe.Probe.HoldLockAsync(ProbeInputs)",
