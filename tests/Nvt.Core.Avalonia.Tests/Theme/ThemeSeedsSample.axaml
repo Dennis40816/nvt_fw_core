@@ -1,0 +1,10 @@
+<!-- Copyright (c) 2026 Dennis Liu -->
+<!-- SPDX-License-Identifier: MIT -->
+<ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:theme="using:Nvt.Core.Avalonia.Theme">
+  <theme:ThemeSeeds x:Key="Slate" LightAccent="#2967A9" DarkAccent="#53A6FF"
+                    LightNeutral="#64748B" DarkNeutral="#94A3B8" LightDanger="#B91C1C" DarkDanger="#FCA5A5"
+                    LightSuccess="#15803D" DarkSuccess="#86EFAC" LightWarning="#B45309" DarkWarning="#FCD34D" />
+  <theme:ThemeSeeds x:Key="Earth" LightAccent="#4A6F00" DarkAccent="#82B11A"
+                    LightNeutral="#78716C" DarkNeutral="#A8A29E" LightDanger="#BE123C" DarkDanger="#FDA4AF"
+                    LightSuccess="#047857" DarkSuccess="#6EE7B7" LightWarning="#A16207" DarkWarning="#FDE047" />
+</ResourceDictionary>
