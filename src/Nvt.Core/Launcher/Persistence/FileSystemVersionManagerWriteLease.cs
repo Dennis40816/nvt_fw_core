@@ -9,7 +9,7 @@ namespace Nvt.Core.Launcher.Persistence;
 /// <summary>OS-backed exclusive writer for one exact canonical application-state path.</summary>
 public static class FileSystemVersionManagerWriteLease
 {
-    private static readonly TimeSpan RetryInterval = TimeSpan.FromMilliseconds(50);
+    private static readonly TimeSpan _retryInterval = TimeSpan.FromMilliseconds(50);
 
     /// <summary>Tries to acquire the single writer handle, with a bounded contention wait.</summary>
     /// <param name="statePath">The nonblank application-state path.</param>
@@ -61,7 +61,7 @@ public static class FileSystemVersionManagerWriteLease
                     return new(VersionManagerWriteLeaseIssue.Busy);
                 }
                 TimeSpan remaining = waitTimeout - elapsed;
-                await operations.Delay(remaining < RetryInterval ? remaining : RetryInterval,
+                await operations.Delay(remaining < _retryInterval ? remaining : _retryInterval,
                     cancellationToken).ConfigureAwait(false);
             }
             catch (IOException)

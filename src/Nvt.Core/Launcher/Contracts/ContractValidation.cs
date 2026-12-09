@@ -18,6 +18,13 @@ internal static class ContractValidation
         }
     }
 
+    internal static T RejectOrReturn<T>(
+        [DoesNotReturnIf(true)] bool condition, T value, string message, string? parameterName = null)
+    {
+        Reject(condition, message, parameterName);
+        return value;
+    }
+
     internal static bool IsLowerSha256(string? value) =>
         value is { Length: 64 } &&
         value.All(static character => character is (>= '0' and <= '9') or (>= 'a' and <= 'f'));

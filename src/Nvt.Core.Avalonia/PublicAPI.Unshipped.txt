@@ -49,6 +49,30 @@ Nvt.Core.Avalonia.Theme.ButtonToneKind.Accent = 1 -> Nvt.Core.Avalonia.Theme.But
 Nvt.Core.Avalonia.Theme.ButtonToneKind.Danger = 2 -> Nvt.Core.Avalonia.Theme.ButtonToneKind
 Nvt.Core.Avalonia.Theme.ButtonToneKind.Default = 0 -> Nvt.Core.Avalonia.Theme.ButtonToneKind
 Nvt.Core.Avalonia.Theme.ButtonToneKind.Neutral = 3 -> Nvt.Core.Avalonia.Theme.ButtonToneKind
+Nvt.Core.Avalonia.Theme.ThemeSeeds
+Nvt.Core.Avalonia.Theme.ThemeSeeds.DarkAccent.get -> Avalonia.Media.Color?
+Nvt.Core.Avalonia.Theme.ThemeSeeds.DarkAccent.set -> void
+Nvt.Core.Avalonia.Theme.ThemeSeeds.DarkDanger.get -> Avalonia.Media.Color?
+Nvt.Core.Avalonia.Theme.ThemeSeeds.DarkDanger.set -> void
+Nvt.Core.Avalonia.Theme.ThemeSeeds.DarkNeutral.get -> Avalonia.Media.Color?
+Nvt.Core.Avalonia.Theme.ThemeSeeds.DarkNeutral.set -> void
+Nvt.Core.Avalonia.Theme.ThemeSeeds.DarkSuccess.get -> Avalonia.Media.Color?
+Nvt.Core.Avalonia.Theme.ThemeSeeds.DarkSuccess.set -> void
+Nvt.Core.Avalonia.Theme.ThemeSeeds.DarkWarning.get -> Avalonia.Media.Color?
+Nvt.Core.Avalonia.Theme.ThemeSeeds.DarkWarning.set -> void
+Nvt.Core.Avalonia.Theme.ThemeSeeds.LightAccent.get -> Avalonia.Media.Color?
+Nvt.Core.Avalonia.Theme.ThemeSeeds.LightAccent.set -> void
+Nvt.Core.Avalonia.Theme.ThemeSeeds.LightDanger.get -> Avalonia.Media.Color?
+Nvt.Core.Avalonia.Theme.ThemeSeeds.LightDanger.set -> void
+Nvt.Core.Avalonia.Theme.ThemeSeeds.LightNeutral.get -> Avalonia.Media.Color?
+Nvt.Core.Avalonia.Theme.ThemeSeeds.LightNeutral.set -> void
+Nvt.Core.Avalonia.Theme.ThemeSeeds.LightSuccess.get -> Avalonia.Media.Color?
+Nvt.Core.Avalonia.Theme.ThemeSeeds.LightSuccess.set -> void
+Nvt.Core.Avalonia.Theme.ThemeSeeds.LightWarning.get -> Avalonia.Media.Color?
+Nvt.Core.Avalonia.Theme.ThemeSeeds.LightWarning.set -> void
+Nvt.Core.Avalonia.Theme.ThemeSeeds.ThemeSeeds() -> void
+override Nvt.Core.Avalonia.Theme.ThemeSeeds.HasResources.get -> bool
+override Nvt.Core.Avalonia.Theme.ThemeSeeds.TryGetResource(object! key, Avalonia.Styling.ThemeVariant? theme, out object? value) -> bool
 static Nvt.Core.Avalonia.Theme.ButtonTone.GetTone(Avalonia.Controls.Button! button) -> Nvt.Core.Avalonia.Theme.ButtonToneKind
 static Nvt.Core.Avalonia.Theme.ButtonTone.SetTone(Avalonia.Controls.Button! button, Nvt.Core.Avalonia.Theme.ButtonToneKind value) -> void
 static readonly Nvt.Core.Avalonia.Theme.ButtonTone.ToneProperty -> Avalonia.AttachedProperty<Nvt.Core.Avalonia.Theme.ButtonToneKind>!
