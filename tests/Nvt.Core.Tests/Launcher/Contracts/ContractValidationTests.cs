@@ -5,10 +5,27 @@ using Xunit;
 
 namespace Nvt.Core.Tests.Launcher.Contracts;
 
-/// <summary>Checks the shared Launcher lowercase-hex helpers directly.</summary>
+/// <summary>Checks the shared Launcher guard and lowercase-hex helpers directly.</summary>
 public sealed class ContractValidationTests
 {
     private const string LowerSha256 = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+
+    /// <summary>An accepted condition returns the value, not the message or the parameter name.</summary>
+    [Fact]
+    public void RejectOrReturnReturnsTheValueWhenTheConditionIsFalse()
+    {
+        Assert.Equal("value", ContractValidation.RejectOrReturn(false, "message", "parameter", "value"));
+    }
+
+    /// <summary>A rejected condition throws with the given message and parameter name.</summary>
+    [Fact]
+    public void RejectOrReturnThrowsTheMessageAndParameterWhenTheConditionIsTrue()
+    {
+        ArgumentException error = Assert.Throws<ArgumentException>(
+            () => ContractValidation.RejectOrReturn(true, "message", "parameter", "value"));
+        Assert.Equal("parameter", error.ParamName);
+        Assert.StartsWith("message", error.Message, StringComparison.Ordinal);
+    }
 
     /// <summary>A SHA-256 digest is exactly 64 lowercase hex characters.</summary>
     [Theory]
