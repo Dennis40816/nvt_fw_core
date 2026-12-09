@@ -48,24 +48,7 @@ internal static partial class WindowsContainedProcessStarter
             var inheritedEnvironment = new Dictionary<string, string?>(
                 startInfo.Environment,
                 StringComparer.OrdinalIgnoreCase);
-            foreach (ProcessInheritedHandle binding in inheritedHandles)
-            {
-                if (!DuplicateHandle(
-                        GetCurrentProcess(),
-                        binding.Handle,
-                        GetCurrentProcess(),
-                        out SafeFileHandle duplicate,
-                        desiredAccess: 0,
-                        inheritHandle: true,
-                        DuplicateSameAccess))
-                {
-                    throw new Win32Exception(Marshal.GetLastPInvokeError());
-                }
-                duplicates.Add(duplicate);
-                inheritedEnvironment[binding.EnvironmentVariable!] = duplicate.DangerousGetHandle()
-                    .ToInt64()
-                    .ToString(CultureInfo.InvariantCulture);
-            }
+            DuplicateInheritedHandles(inheritedHandles, duplicates, inheritedEnvironment);
 
             bool inheritHandles = duplicates.Count != 0;
             var startupInfo = new StartupInfoEx
@@ -84,45 +67,7 @@ internal static partial class WindowsContainedProcessStarter
             }
             if (inheritHandles)
             {
-                nuint attributeListSize = 0;
-                _ = InitializeProcThreadAttributeList(
-                    IntPtr.Zero,
-                    attributeCount: 1,
-                    flags: 0,
-                    ref attributeListSize);
-                int sizingError = Marshal.GetLastPInvokeError();
-                if (attributeListSize == 0 || sizingError != 122)
-                {
-                    throw new Win32Exception(sizingError);
-                }
-                attributeList = Marshal.AllocHGlobal(checked((nint)attributeListSize));
-                if (!InitializeProcThreadAttributeList(
-                        attributeList,
-                        attributeCount: 1,
-                        flags: 0,
-                        ref attributeListSize))
-                {
-                    throw new Win32Exception(Marshal.GetLastPInvokeError());
-                }
-                handleList = Marshal.AllocHGlobal(checked(IntPtr.Size * duplicates.Count));
-                for (int index = 0; index < duplicates.Count; index++)
-                {
-                    Marshal.WriteIntPtr(
-                        handleList,
-                        checked(index * IntPtr.Size),
-                        duplicates[index].DangerousGetHandle());
-                }
-                if (!UpdateProcThreadAttribute(
-                        attributeList,
-                        flags: 0,
-                        ProcThreadAttributeHandleList,
-                        handleList,
-                        checked((nuint)(IntPtr.Size * duplicates.Count)),
-                        IntPtr.Zero,
-                        IntPtr.Zero))
-                {
-                    throw new Win32Exception(Marshal.GetLastPInvokeError());
-                }
+                InitializeHandleAttributes(duplicates, ref attributeList, ref handleList);
                 startupInfo.AttributeList = attributeList;
                 creationFlags |= ExtendedStartupInfoPresent;
             }
@@ -209,6 +154,79 @@ internal static partial class WindowsContainedProcessStarter
     {
         DeleteProcThreadAttributeList(attributeList);
         Marshal.FreeHGlobal(attributeList);
+    }
+
+    [SupportedOSPlatform("windows")]
+    private static void DuplicateInheritedHandles(
+        IReadOnlyList<ProcessInheritedHandle> inheritedHandles,
+        List<SafeFileHandle> duplicates,
+        Dictionary<string, string?> inheritedEnvironment)
+    {
+        foreach (ProcessInheritedHandle binding in inheritedHandles)
+        {
+            if (!DuplicateHandle(
+                    GetCurrentProcess(),
+                    binding.Handle,
+                    GetCurrentProcess(),
+                    out SafeFileHandle duplicate,
+                    desiredAccess: 0,
+                    inheritHandle: true,
+                    DuplicateSameAccess))
+            {
+                throw new Win32Exception(Marshal.GetLastPInvokeError());
+            }
+            duplicates.Add(duplicate);
+            inheritedEnvironment[binding.EnvironmentVariable!] = duplicate.DangerousGetHandle()
+                .ToInt64()
+                .ToString(CultureInfo.InvariantCulture);
+        }
+    }
+
+    [SupportedOSPlatform("windows")]
+    private static void InitializeHandleAttributes(
+        List<SafeFileHandle> duplicates,
+        ref IntPtr attributeList,
+        ref IntPtr handleList)
+    {
+        nuint attributeListSize = 0;
+        _ = InitializeProcThreadAttributeList(
+            IntPtr.Zero,
+            attributeCount: 1,
+            flags: 0,
+            ref attributeListSize);
+        int sizingError = Marshal.GetLastPInvokeError();
+        if (attributeListSize == 0 || sizingError != 122)
+        {
+            throw new Win32Exception(sizingError);
+        }
+        attributeList = Marshal.AllocHGlobal(checked((nint)attributeListSize));
+        if (!InitializeProcThreadAttributeList(
+                attributeList,
+                attributeCount: 1,
+                flags: 0,
+                ref attributeListSize))
+        {
+            throw new Win32Exception(Marshal.GetLastPInvokeError());
+        }
+        handleList = Marshal.AllocHGlobal(checked(IntPtr.Size * duplicates.Count));
+        for (int index = 0; index < duplicates.Count; index++)
+        {
+            Marshal.WriteIntPtr(
+                handleList,
+                checked(index * IntPtr.Size),
+                duplicates[index].DangerousGetHandle());
+        }
+        if (!UpdateProcThreadAttribute(
+                attributeList,
+                flags: 0,
+                ProcThreadAttributeHandleList,
+                handleList,
+                checked((nuint)(IntPtr.Size * duplicates.Count)),
+                IntPtr.Zero,
+                IntPtr.Zero))
+        {
+            throw new Win32Exception(Marshal.GetLastPInvokeError());
+        }
     }
 
     [SupportedOSPlatform("windows")]
