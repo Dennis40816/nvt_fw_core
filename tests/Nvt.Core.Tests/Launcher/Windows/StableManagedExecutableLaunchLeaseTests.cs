@@ -9,6 +9,7 @@ using Nvt.Core.Launcher.Windows;
 using Nvt.Core.Tests.Files;
 using Nvt.Core.Tests.Launcher.Contracts;
 using Xunit;
+using TestFiles = Nvt.Core.TestSupport.TestFiles;
 
 namespace Nvt.Core.Tests.Launcher.Windows;
 
@@ -38,8 +39,8 @@ public sealed class StableManagedExecutableLaunchLeaseTests
         Assert.Throws<IOException>(() => Directory.Move(workspace.PathFor("version"), workspace.PathFor("replacement")));
         Assert.True(lease.TryValidateForStart());
         lease.Dispose();
-        File.Move(executable, executable + ".displaced");
-        File.Move(executable + ".displaced", executable);
+        TestFiles.Move(executable, executable + ".displaced");
+        TestFiles.Move(executable + ".displaced", executable);
         Assert.True(File.Exists(executable));
     }
 
@@ -53,14 +54,14 @@ public sealed class StableManagedExecutableLaunchLeaseTests
         string executable = workspace.Write("version/" + ContractFixture.LauncherPath, bytes);
         WindowsStablePathCustody custody = Acquire(workspace.PathFor("version"));
         string unexpected = workspace.PathFor("version/unexpected.dll");
-        File.WriteAllText(unexpected, "foreign");
+        TestFiles.WriteAllText(unexpected, "foreign");
         var acquired = await StableManagedExecutableLaunchLease.TryCreateFromVerifiedTreeAsync(custody,
             ContractFixture.Descriptor.LauncherExecutableRelativePath, bytes.Length, Hash(bytes), 200000000,
             TestContext.Current.CancellationToken);
         Assert.Null(acquired.Lease);
         Assert.Equal(ManagedExecutableLaunchIssue.UnsafePath, acquired.Issue);
         File.Delete(unexpected);
-        File.Move(executable, executable + ".released");
+        TestFiles.Move(executable, executable + ".released");
         Directory.Move(workspace.PathFor("version"), workspace.PathFor("released"));
     }
 
@@ -110,7 +111,7 @@ public sealed class StableManagedExecutableLaunchLeaseTests
             Hash(expected), 200000000, TestContext.Current.CancellationToken);
         Assert.Null(acquired.Lease);
         Assert.Equal(ManagedExecutableLaunchIssue.Tampered, acquired.Issue);
-        File.Move(executable, executable + ".released");
+        TestFiles.Move(executable, executable + ".released");
     }
 
     /// <summary>Full verified content and outer-launcher topology retain distinct admission responsibilities.</summary>
@@ -122,7 +123,7 @@ public sealed class StableManagedExecutableLaunchLeaseTests
         byte[] bytes = PortableExecutable();
         string executable = workspace.Write("version/probe.exe", bytes);
         string other = workspace.Write("version/other.dll", [1]);
-        File.WriteAllBytes(other, [9]);
+        TestFiles.WriteAllBytes(other, [9]);
         string anotherDigest = new string('a', 64);
         var fullyVerified = await StableManagedExecutableLaunchLease.TryCreateFromVerifiedTreeAsync(
             Acquire(workspace.PathFor("version")), "probe.exe", bytes.Length, anotherDigest, 200000000,
@@ -137,7 +138,7 @@ public sealed class StableManagedExecutableLaunchLeaseTests
             "probe.exe", bytes.Length, anotherDigest, 200000000, TestContext.Current.CancellationToken);
         Assert.Null(outer.Lease);
         Assert.Equal(ManagedExecutableLaunchIssue.Tampered, outer.Issue);
-        File.WriteAllBytes(executable, bytes);
+        TestFiles.WriteAllBytes(executable, bytes);
     }
 
     /// <summary>Frozen DOS and PE predicates keep minimum-size and header-offset boundaries.</summary>
@@ -166,7 +167,7 @@ public sealed class StableManagedExecutableLaunchLeaseTests
             Assert.Equal(valid, acquired.IsAcquired);
             Assert.Equal(valid ? ManagedExecutableLaunchIssue.None : ManagedExecutableLaunchIssue.Tampered, acquired.Issue);
         }
-        File.WriteAllBytes(executable, bytes);
+        TestFiles.WriteAllBytes(executable, bytes);
     }
 
     /// <summary>Invalid signatures reject before accepting a digest, with no surviving handle.</summary>
@@ -188,7 +189,7 @@ public sealed class StableManagedExecutableLaunchLeaseTests
             TestContext.Current.CancellationToken);
         Assert.False(measured.IsMeasured);
         Assert.Equal(ManagedExecutableLaunchIssue.Tampered, measured.Issue);
-        File.Move(executable, executable + ".released");
+        TestFiles.Move(executable, executable + ".released");
     }
 
     /// <summary>Measured reads admit the frozen launcher ceiling and reject the immediately larger sparse PE.</summary>
@@ -210,7 +211,7 @@ public sealed class StableManagedExecutableLaunchLeaseTests
         Assert.Equal(accepted, measured.IsMeasured);
         Assert.Equal(accepted ? length : 0, measured.Length);
         Assert.Equal(accepted ? 64 : 0, measured.Sha256.Length);
-        File.Move(executable, executable + ".released");
+        TestFiles.Move(executable, executable + ".released");
     }
 
     /// <summary>Every measuring and acquisition entry point requires an explicit positive ceiling.</summary>
@@ -258,7 +259,7 @@ public sealed class StableManagedExecutableLaunchLeaseTests
         using StableManagedExecutableLaunchLease lease = Assert.IsType<StableManagedExecutableLaunchLease>(acquired.Lease);
         string destination = workspace.PathFor("copied.exe");
         await lease.CopyToAsync(destination, TestContext.Current.CancellationToken);
-        Assert.Equal(bytes, File.ReadAllBytes(destination));
+        Assert.Equal(bytes, TestFiles.ReadAllBytes(destination));
         await Assert.ThrowsAsync<IOException>(async () =>
             await lease.CopyToAsync(destination, TestContext.Current.CancellationToken));
         Assert.True(lease.TryValidateForStart());
@@ -278,7 +279,7 @@ public sealed class StableManagedExecutableLaunchLeaseTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
             await StableManagedExecutableLaunchLease.TryCreateAsync(custody, "probe.exe", 68, Hash(bytes),
                 200000000, cancellation.Token));
-        File.WriteAllBytes(executable, bytes);
+        TestFiles.WriteAllBytes(executable, bytes);
         Directory.Move(workspace.PathFor("version"), workspace.PathFor("released"));
     }
 
@@ -289,7 +290,7 @@ public sealed class StableManagedExecutableLaunchLeaseTests
         RequireWindows();
         using var workspace = new TestWorkspace();
         string root = CopyProbe(workspace);
-        var acquired = await AcquireProbe(root);
+        var acquired = await AcquireProbeAsync(root);
         using IManagedExecutableLaunchLease lease = acquired.Lease!;
         Assert.True(acquired.IsAcquired, acquired.Issue.ToString());
         string marker = workspace.PathFor("started.txt");
@@ -300,7 +301,7 @@ public sealed class StableManagedExecutableLaunchLeaseTests
             await process.WaitForExitAsync(TestContext.Current.CancellationToken)
                 .WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
             Assert.Equal(0, process.ExitCode);
-            string[] output = await File.ReadAllLinesAsync(marker, TestContext.Current.CancellationToken);
+            string[] output = await TestFiles.ReadLinesAsync(marker, TestContext.Current.CancellationToken);
             Assert.Equal(["held-start", lease.WorkingDirectory], output);
             Assert.True(lease.TryValidateForStart());
             Assert.Throws<IOException>(() => File.Move(lease.ExecutablePath, lease.ExecutablePath + ".swapped"));
@@ -322,12 +323,12 @@ public sealed class StableManagedExecutableLaunchLeaseTests
         RequireWindows();
         using var workspace = new TestWorkspace();
         string root = CopyProbe(workspace);
-        var acquired = await AcquireProbe(root);
+        var acquired = await AcquireProbeAsync(root);
         using IManagedExecutableLaunchLease lease = acquired.Lease!;
         Assert.True(acquired.IsAcquired);
         string marker = workspace.PathFor("never-started.txt");
         using Process? process = StartAtValidation(lease, marker,
-            () => File.WriteAllText(Path.Combine(root, "late-child.dll"), "foreign"));
+            () => TestFiles.WriteAllText(Path.Combine(root, "late-child.dll"), "foreign"));
         Assert.Null(process);
         Assert.False(lease.TryValidateForStart());
         Assert.False(File.Exists(marker));
@@ -362,7 +363,7 @@ public sealed class StableManagedExecutableLaunchLeaseTests
             }
         });
         Assert.Equal("maximumExecutableBytes", error.ParamName);
-        File.WriteAllBytes(executable, bytes);
+        TestFiles.WriteAllBytes(executable, bytes);
         Directory.Move(workspace.PathFor("version"), workspace.PathFor("released"));
     }
 
@@ -411,15 +412,15 @@ public sealed class StableManagedExecutableLaunchLeaseTests
         {
             File.Copy(file, Path.Combine(target, Path.GetRelativePath(source, file)));
         }
-        File.Move(Path.Combine(target, "Nvt.Core.TestProbe.exe"),
+        TestFiles.Move(Path.Combine(target, "Nvt.Core.TestProbe.exe"),
             Path.Combine(root, ContractFixture.Descriptor.LauncherExecutableRelativePath.Replace('/', Path.DirectorySeparatorChar)));
         return root;
     }
 
-    private static async ValueTask<ManagedExecutableLaunchLeaseResult> AcquireProbe(string root)
+    private static async ValueTask<ManagedExecutableLaunchLeaseResult> AcquireProbeAsync(string root)
     {
         string path = Path.Combine(root, ContractFixture.LauncherPath.Replace('/', Path.DirectorySeparatorChar));
-        byte[] bytes = await File.ReadAllBytesAsync(path, TestContext.Current.CancellationToken);
+        byte[] bytes = await TestFiles.ReadAllBytesAsync(path, TestContext.Current.CancellationToken);
         ManagedLauncherIdentity identity = ManagedLauncherIdentity.Create(ContractFixture.Descriptor, 200000000,
             ContractFixture.App100, "synthetic-admission", ContractFixture.ManifestSha, ContractFixture.App100,
             1, ContractFixture.LauncherPath, bytes.Length, Hash(bytes));
