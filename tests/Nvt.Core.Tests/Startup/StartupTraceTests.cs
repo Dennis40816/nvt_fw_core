@@ -179,6 +179,26 @@ public sealed class StartupTraceTests
         }
     }
 
+    /// <summary>An empty variable name disables file output while retaining the active recorder.</summary>
+    [Fact]
+    public void StartFromEnvironmentAcceptsEmptyVariableName()
+    {
+        StartupTrace trace = StartupTrace.StartFromEnvironment(string.Empty);
+
+        Assert.False(trace.IsEnabled);
+        Assert.NotSame(StartupTrace.Disabled, trace);
+        Assert.False(trace.Complete("ready", "test-trace-v1"));
+    }
+
+    /// <summary>A null variable name preserves the environment API's exception type and parameter name.</summary>
+    [Fact]
+    public void StartFromEnvironmentRejectsNullVariableName()
+    {
+        var error = Assert.Throws<ArgumentNullException>(() => StartupTrace.StartFromEnvironment(null!));
+
+        Assert.Equal("variable", error.ParamName);
+    }
+
     /// <summary>A missing destination directory returns false without creating a directory or permitting a retry.</summary>
     [Fact]
     public void MissingParentDirectoryDoesNotBlockStartup()
