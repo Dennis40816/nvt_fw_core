@@ -2389,16 +2389,6 @@
     },
     {
       "rule": "suppressions",
-      "syntaxHash": "11296c0397a890e23ef507ec0659e1184f2e4bd21bfa743070e05f95234b6dbe",
-      "member": "MSBuild",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "WarningsNotAsErrors:CA1307",
-      "path": "src/Nvt.Core/Nvt.Core.csproj"
-    },
-    {
-      "rule": "suppressions",
       "syntaxHash": "bad626465c6a54682188a75adf07a18ca66f6624c5be8c66a41b3700de43aa1b",
       "member": "MSBuild",
       "count": 1,
