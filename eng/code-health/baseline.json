@@ -320,20 +320,6 @@
       }
     },
     {
-      "contentHash": "94229d3c48c32fe7b1c759c63e09cbfb015627f337b677a1992161abdaf42908",
-      "project": "Nvt.Core",
-      "issue": "health-refactor/2026-10-31",
-      "owner": "NVT CORE",
-      "symbol": "Nvt.Core.LogConsole.ConsoleProjector.Project(LogSnapshot,ConsoleFilter,ConsoleViewState,ConsoleProjectionOptions)",
-      "locations": [
-        "src/Nvt.Core/LogConsole/ConsoleProjector.cs"
-      ],
-      "kind": "member",
-      "ceilings": {
-        "methodLines": 101
-      }
-    },
-    {
       "contentHash": "330a0a4d606c2e57bda7d8fa20b0168321a0525c5348939ffcaa47add41d7cda",
       "project": "Nvt.Core",
       "issue": "health-refactor/2026-10-31",
@@ -359,20 +345,6 @@
       "kind": "member",
       "ceilings": {
         "methodLines": 88
-      }
-    },
-    {
-      "contentHash": "ca6536ac1328241cec98cd25f4bdcd396fabe55894a50a75a8e523b4db46967a",
-      "project": "Nvt.Core",
-      "issue": "health-refactor/2026-10-31",
-      "owner": "NVT CORE",
-      "symbol": "Nvt.Core.Processes.BoundedProcessOutputReader.DrainAsync(TextReader,WindowsSynchronousReadCancellation?,CancellationToken)",
-      "locations": [
-        "src/Nvt.Core/Processes/BoundedProcessOutputReader.cs"
-      ],
-      "kind": "member",
-      "ceilings": {
-        "methodLines": 82
       }
     },
     {
