@@ -90,9 +90,9 @@ public sealed class ProcessLaunchGateBoundaryTests
     {
         using var workspace = TestWorkspace.Create();
         string marker = workspace.GetPath("ordinary.txt");
-        using var entered = new ManualResetEventSlim();
+        var entered = new SignalWait("entered", TimeSpan.FromSeconds(2));
         using var release = new ManualResetEventSlim();
-        using var attempting = new ManualResetEventSlim();
+        var attempting = new SignalWait("attempting", TimeSpan.FromSeconds(2));
         Task<Process?> contained = Task.Factory.StartNew(() =>
             ProcessLaunchGate.StartContained(ProcessProbe.Create("exit"), [], () =>
             {
@@ -103,7 +103,7 @@ public sealed class ProcessLaunchGateBoundaryTests
         Task<Process?>? ordinary = null;
         try
         {
-            Assert.True(entered.Wait(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
+            await entered.WaitAsync(TestContext.Current.CancellationToken);
             Task nullChecks = Task.Run(PublicNullChecksPreserveOrder, TestContext.Current.CancellationToken);
             await nullChecks.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
             ordinary = Task.Factory.StartNew(() =>
@@ -111,7 +111,7 @@ public sealed class ProcessLaunchGateBoundaryTests
                 attempting.Set();
                 return ProcessLaunchGate.Start(ArgumentProbe(marker, workspace.RootPath));
             }, TestContext.Current.CancellationToken, TaskCreationOptions.LongRunning, TaskScheduler.Default);
-            Assert.True(attempting.Wait(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
+            await attempting.WaitAsync(TestContext.Current.CancellationToken);
             await Task.Delay(TimeSpan.FromMilliseconds(200), TestContext.Current.CancellationToken);
             Assert.False(ordinary.IsCompleted);
             Assert.False(File.Exists(marker));
