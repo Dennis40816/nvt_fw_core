@@ -5,6 +5,7 @@ using Nvt.Core.Launcher.Repository;
 using Nvt.Core.TestSupport;
 using Nvt.Core.Tests.Launcher.Verification;
 using Xunit;
+using TestSymbolicLinks = Nvt.Core.Tests.Files.TestSymbolicLinks;
 
 namespace Nvt.Core.Tests.Launcher.Repository;
 
@@ -99,15 +100,8 @@ public sealed class RepositoryWriteCustodyTests
             {
                 if (Path.GetFileName(directory) == "reference")
                 {
-                    try
-                    {
-                        Directory.CreateSymbolicLink(Path.Combine(directory, "nested"), outside!);
-                        linkBlocked = false;
-                    }
-                    catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-                    {
-                        Assert.Skip("Windows directory symbolic links are unavailable: " + exception.Message);
-                    }
+                    TestSymbolicLinks.CreateDirectoryOrSkip(Path.Combine(directory, "nested"), outside!);
+                    linkBlocked = false;
                 }
             },
         });

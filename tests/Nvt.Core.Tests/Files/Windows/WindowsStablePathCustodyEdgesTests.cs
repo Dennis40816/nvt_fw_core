@@ -151,14 +151,7 @@ public sealed class WindowsStablePathCustodyEdgesTests
         string target = Directory.CreateDirectory(workspace.PathFor("target")).FullName;
         workspace.Write("target/leaf", [1]);
         string link = workspace.PathFor("link");
-        try
-        {
-            Directory.CreateSymbolicLink(link, target);
-        }
-        catch (UnauthorizedAccessException error)
-        {
-            Assert.Skip($"Symbolic-link privilege is unavailable: {error.Message}");
-        }
+        TestSymbolicLinks.CreateDirectoryOrSkip(link, target);
         var acquired = WindowsStablePathCustody.TryAcquireFile(Path.Combine(link, "leaf"),
             cancellationToken: TestContext.Current.CancellationToken);
         Assert.Null(acquired.Custody);
