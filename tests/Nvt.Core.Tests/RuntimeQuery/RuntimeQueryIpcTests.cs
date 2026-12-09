@@ -56,12 +56,14 @@ public sealed class RuntimeQueryIpcTests
     {
         var pipeName = RuntimeQueryTestValues.NewPipeName();
         var entered = new TaskCompletionSource<CancellationToken>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var release = new TaskCompletionSource<RuntimeQueryResponseEnvelope>(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource<RuntimeQueryResponseEnvelope> release = null!;
         var events = new ConcurrentQueue<RuntimeQueryDiagnostic>();
         await using var server = RuntimeQueryTestValues.CreateServer(pipeName, (_, _, token) =>
         {
+            var completion = new TaskCompletionSource<RuntimeQueryResponseEnvelope>(TaskCreationOptions.RunContinuationsAsynchronously);
+            release = completion;
             entered.SetResult(token);
-            return release.Task;
+            return completion.Task;
         }, diagnostic: (kind, _) => events.Enqueue(kind));
         await using var client = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
@@ -102,7 +104,7 @@ public sealed class RuntimeQueryIpcTests
         const int shutdownTimeoutMs = 100;
         var pipeName = RuntimeQueryTestValues.NewPipeName();
         var entered = new TaskCompletionSource<CancellationToken>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var release = new TaskCompletionSource<RuntimeQueryResponseEnvelope>(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource<RuntimeQueryResponseEnvelope> release = null!;
         var timedOut = new TaskCompletionSource<Exception>(TaskCreationOptions.RunContinuationsAsynchronously);
         await using var server = new RuntimeQueryIpcServer(pipeName, "1", 5000, shutdownTimeoutMs, RuntimeQueryTestValues.NfhError,
             (kind, exception) =>
@@ -113,8 +115,10 @@ public sealed class RuntimeQueryIpcTests
                 }
             }, (_, _, token) =>
             {
+                var completion = new TaskCompletionSource<RuntimeQueryResponseEnvelope>(TaskCreationOptions.RunContinuationsAsynchronously);
+                release = completion;
                 entered.SetResult(token);
-                return release.Task;
+                return completion.Task;
             });
         await using var client = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
@@ -168,11 +172,13 @@ public sealed class RuntimeQueryIpcTests
     {
         var pipeName = RuntimeQueryTestValues.NewPipeName();
         var entered = new TaskCompletionSource<CancellationToken>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var release = new TaskCompletionSource<RuntimeQueryResponseEnvelope>(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource<RuntimeQueryResponseEnvelope> release = null!;
         await using var server = RuntimeQueryTestValues.CreateServer(pipeName, (_, _, token) =>
         {
+            var completion = new TaskCompletionSource<RuntimeQueryResponseEnvelope>(TaskCreationOptions.RunContinuationsAsynchronously);
+            release = completion;
             entered.SetResult(token);
-            return release.Task;
+            return completion.Task;
         });
         await using var client = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
         server.Start();

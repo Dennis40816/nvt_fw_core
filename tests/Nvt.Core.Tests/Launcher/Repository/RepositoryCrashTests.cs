@@ -4,6 +4,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Reflection;
 using System.Text;
+using Nvt.Core.Files.Windows;
 using Nvt.Core.Launcher.Activation;
 using Nvt.Core.Launcher.Repository;
 using Nvt.Core.TestSupport;
@@ -70,6 +71,11 @@ public sealed class RepositoryCrashTests
             process.Kill(entireProcessTree: true);
             await process.WaitForExitAsync(TestContext.Current.CancellationToken);
             await Task.WhenAll(stdout, stderr);
+            await WaitForTreeAsync(fixture, process, Path.Combine(fixture.ManagedRoot, ".staging"), TestContext.Current.CancellationToken);
+            if (afterPromotion)
+            {
+                await WaitForTreeAsync(fixture, process, fixture.VersionRoot, TestContext.Current.CancellationToken);
+            }
             await AssertInventoryAfterHardStopAsync(fixture, observed, afterPromotion);
             var restarted = await fixture.InstallAsync();
             Assert.True(restarted.IsSuccess, restarted.IsSuccess ? string.Empty
@@ -84,6 +90,30 @@ public sealed class RepositoryCrashTests
                 await process.WaitForExitAsync(TestContext.Current.CancellationToken);
             }
         }
+    }
+
+    private static async Task WaitForTreeAsync(RepositoryFixture fixture, Process probe, string root, CancellationToken cancellationToken)
+    {
+        long started = TimeProvider.System.GetTimestamp();
+        WindowsStableCustodyResult acquired;
+        do
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            acquired = WindowsStablePathCustody.TryAcquireImmutableTree(root,
+                fixture.Repository.TreeLimits, cancellationToken);
+            if (acquired.IsAcquired)
+            {
+                acquired.Custody!.Dispose();
+                return;
+            }
+            if (acquired.Issue != WindowsStableCustodyIssue.Contended)
+            {
+                Assert.Fail(DescribeRestartFailure(fixture, probe, "Tree acquisition failed: " + acquired.Issue));
+            }
+            await Task.Yield();
+        }
+        while (TimeProvider.System.GetElapsedTime(started) < SignalWait.DefaultWatchdog);
+        Assert.Fail(DescribeRestartFailure(fixture, probe, "Tree acquisition timed out: " + acquired.Issue));
     }
 
     // An exception is reduced to its HResult and its source file names and lines. Its message can hold a machine path.
