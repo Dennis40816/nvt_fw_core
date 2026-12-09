@@ -70,7 +70,8 @@ public sealed class StartupTraceTests
     {
         using var workspace = new TestWorkspace();
         string outputPath = workspace.PathFor("startup.json");
-        await File.WriteAllTextAsync(outputPath, "owner data", Encoding.UTF8, TestContext.Current.CancellationToken);
+        await TestFiles.WriteAllBytesAsync(outputPath, [.. Encoding.UTF8.Preamble, .. Encoding.UTF8.GetBytes("owner data")],
+            TestContext.Current.CancellationToken);
         byte[] original = await TestFiles.ReadAllBytesAsync(outputPath, TestContext.Current.CancellationToken);
         StartupTrace trace = StartupTrace.Create(outputPath);
 
