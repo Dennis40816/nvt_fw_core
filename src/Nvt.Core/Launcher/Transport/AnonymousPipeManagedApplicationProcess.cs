@@ -6,8 +6,6 @@ using System.IO.Pipes;
 using System.Text;
 using Nvt.Core.Launcher.Contracts;
 using Nvt.Core.Launcher.Coordination;
-using Nvt.Core.Processes;
-using static Nvt.Core.Launcher.Transport.AnonymousPipeCleanup;
 
 namespace Nvt.Core.Launcher.Transport;
 
@@ -105,48 +103,23 @@ public sealed class AnonymousPipeManagedApplicationProcess : IManagedApplication
             using var pipe = new AnonymousPipeServerStream(
                 PipeDirection.In,
                 HandleInheritability.None);
-            var startInfo = new ProcessStartInfo
-            {
-                FileName = executableLease.ExecutablePath,
-                WorkingDirectory = executableLease.WorkingDirectory,
-                UseShellExecute = false,
-                CreateNoWindow = false,
-            };
-            startInfo.ArgumentList.Add("--managed-root");
-            startInfo.ArgumentList.Add(Path.GetFullPath(managedRoot));
-            startInfo.ArgumentList.Add("--state-path");
-            startInfo.ArgumentList.Add(_protocol.StatePath);
+            ProcessStartInfo startInfo = ManagedReadyPipeStart.CreateStartInfo(
+                executableLease,
+                Path.GetFullPath(managedRoot),
+                _protocol.StatePath);
             startInfo.Environment[_protocol.Lifetime.Names.ApplicationReadyHandle] = pipe.GetClientHandleAsString();
             startInfo.Environment[_protocol.Lifetime.Names.ExpectedApplicationVersion] = version.ToString();
             lifetime.ApplyInheritedContext(startInfo);
-            try
-            {
-                process = ProcessLaunchGate.StartContained(
-                    startInfo,
-                    [
-                        ProcessInheritedHandle.Parse(
-                            _protocol.Lifetime.Names.ApplicationReadyHandle,
-                            pipe.GetClientHandleAsString()),
-                        new ProcessInheritedHandle(
-                            _protocol.Lifetime.Names.LifetimeHandle,
-                            lifetime.InheritedHandleValue),
-                    ],
-                    () =>
-                    {
-                        if (deadline.Token.IsCancellationRequested)
-                        {
-                            return false;
-                        }
-                        _hooks.BeforeStartValidation?.Invoke(startInfo);
-                        return !deadline.Token.IsCancellationRequested &&
-                            executableLease.TryValidateForStart() &&
-                            deadline.TryBeginCreation();
-                    });
-            }
-            finally
-            {
-                DisposeLocalClientHandle(pipe);
-            }
+            ManagedReadyPipeStart.StartContained(
+                startInfo,
+                executableLease,
+                pipe,
+                _protocol.Lifetime.Names.ApplicationReadyHandle,
+                _protocol.Lifetime,
+                lifetime,
+                deadline,
+                _hooks.BeforeStartValidation,
+                out process);
             if (process is not null)
             {
                 _hooks.AfterProcessCreation?.Invoke();
@@ -222,7 +195,7 @@ public sealed class AnonymousPipeManagedApplicationProcess : IManagedApplication
         }
         finally
         {
-            DisposeProcess(process);
+            ManagedReadyPipeStart.DisposeProcess(process);
             lifetime?.Dispose();
         }
     }
@@ -239,16 +212,6 @@ public sealed class AnonymousPipeManagedApplicationProcess : IManagedApplication
             : new(ManagedProcessStartOutcome.TerminationUnconfirmed, null);
     }
 
-    private static void DisposeProcess(Process? process)
-    {
-        try
-        {
-            process?.Dispose();
-        }
-        catch (Exception exception) when (exception is InvalidOperationException or Win32Exception)
-        {
-        }
-    }
     private sealed record ApplicationProtocol(
         ManagedLifetimeProtocol Lifetime,
         string StatePath,
