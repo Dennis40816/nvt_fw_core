@@ -197,15 +197,18 @@ public sealed class BoundedProcessOutputReaderBoundaryTests
     [Fact]
     public async Task DrainAsyncRejectsNullReaderWhenAwaited()
     {
-        Task<BoundedProcessOutput>? drain = null;
-        Exception? synchronousFailure = Record.Exception(() =>
+        ArgumentNullException exception = await Assert.ThrowsAsync<ArgumentNullException>(async () =>
         {
-            drain = BoundedProcessOutputReader.DrainAsync(null!, TestContext.Current.CancellationToken);
-        });
+            Task<BoundedProcessOutput>? drain = null;
+            Exception? synchronousFailure = Record.Exception(() =>
+            {
+                drain = BoundedProcessOutputReader.DrainAsync(null!, TestContext.Current.CancellationToken);
+            });
 
-        Assert.Null(synchronousFailure);
-        Assert.NotNull(drain);
-        ArgumentNullException exception = await Assert.ThrowsAsync<ArgumentNullException>(() => drain);
+            Assert.Null(synchronousFailure);
+            Assert.NotNull(drain);
+            await drain;
+        });
         Assert.Equal("reader", exception.ParamName);
     }
 
@@ -241,15 +244,15 @@ public sealed class BoundedProcessOutputReaderBoundaryTests
         var failure = new IOException("Synthetic read failure.", unchecked((int)0x80070000) | errorCode);
         using var reader = new FailingReader(failure, stopBeforeFailure ? () => stop.Cancel() : null);
 
-        Task<BoundedProcessOutput> drain = BoundedProcessOutputReader.DrainAsync(reader, stop.Token);
-
         if (OperatingSystem.IsWindows() && errorCode == 995 && stopBeforeFailure)
         {
-            Assert.Equal(new BoundedProcessOutput(string.Empty, false), await drain);
+            Assert.Equal(new BoundedProcessOutput(string.Empty, false),
+                await BoundedProcessOutputReader.DrainAsync(reader, stop.Token));
         }
         else
         {
-            Assert.Same(failure, await Assert.ThrowsAsync<IOException>(() => drain));
+            Assert.Same(failure, await Assert.ThrowsAsync<IOException>(() =>
+                BoundedProcessOutputReader.DrainAsync(reader, stop.Token)));
         }
     }
 

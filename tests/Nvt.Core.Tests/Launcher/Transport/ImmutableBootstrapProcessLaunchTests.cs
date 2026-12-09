@@ -17,7 +17,7 @@ namespace Nvt.Core.Tests.Launcher.Transport;
 
 /// <summary>Ports parent-side immutable admission, completion, and actual Windows Job cleanup assertions.</summary>
 [Collection(ProcessSerialCollection.Name)]
-public sealed class ImmutableBootstrapProcessLaunchTests
+public sealed partial class ImmutableBootstrapProcessLaunchTests
 {
     private static readonly ImmutableBootstrapWaitBudget _admissionBudget = new(TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(5_500));
     private static readonly ImmutableBootstrapWaitBudget _completionBudget = new(TimeSpan.FromMilliseconds(44_500), TimeSpan.FromSeconds(45));
