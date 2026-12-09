@@ -15,6 +15,38 @@ public static class ConsoleProjector
     public static ConsoleProjection Project(LogSnapshot snapshot, ConsoleFilter filter, ConsoleViewState viewState,
         ConsoleProjectionOptions options)
     {
+        var (currentPause, timeBase, levels, sources, catalog) = ValidateInputsAndCatalog(snapshot, filter, viewState, options);
+        var (membership, groups) = BuildMembershipAndCounts(snapshot, filter, levels, sources, catalog);
+        var context = (options, currentPause, timeBase);
+        var (rows, newEvents) = ProjectRows(snapshot, filter, groups, in context);
+        var anchor = ResolvePausedAnchor(rows, currentPause);
+        // Acquire leases only after all app reads and projection validation succeed.
+        var leased = new List<ConsoleRow>();
+        try
+        {
+            foreach (var row in rows) leased.Add(row with { TextContent = ContentOwner.Retain(row.TextContent) });
+        }
+        catch
+        {
+            foreach (var row in leased) row.TextContent.Dispose();
+            throw;
+        }
+        return new ConsoleProjection
+        {
+            Version = snapshot.Version, Generation = snapshot.Generation, LastSequence = snapshot.LastSequence,
+            CapturedAt = snapshot.CapturedAt, TimeBase = timeBase, Rows = leased.ToImmutableArray(),
+            LevelCounts = levels.ToImmutableDictionary(), SourceCounts = sources.ToImmutableDictionary(StringComparer.Ordinal),
+            Sources = catalog.ToImmutable(),
+            RetainedMembership = membership.ToImmutable(), EventCount = snapshot.EventCount,
+            NewSincePauseCount = newEvents, EvictedCount = snapshot.EvictedCount, Deduplicate = filter.Deduplicate,
+            ResolvedAnchorId = anchor,
+        };
+    }
+
+    private static (ConsoleFollow.Paused? CurrentPause, DateTimeOffset TimeBase, Dictionary<LogLevel, int> Levels,
+        Dictionary<string, int> Sources, ImmutableArray<ConsoleSource>.Builder Catalog) ValidateInputsAndCatalog(
+        LogSnapshot snapshot, ConsoleFilter filter, ConsoleViewState viewState, ConsoleProjectionOptions options)
+    {
         ArgumentNullException.ThrowIfNull(snapshot);
         ArgumentNullException.ThrowIfNull(filter);
         ArgumentNullException.ThrowIfNull(viewState);
@@ -38,6 +70,13 @@ public static class ConsoleProjector
                 throw new ArgumentException("Source IDs must be unique.", nameof(options));
             catalog.Add(source);
         }
+        return (currentPause, timeBase, levels, sources, catalog);
+    }
+
+    private static (ImmutableDictionary<ConsoleRowId, ImmutableArray<long>>.Builder Membership,
+        IGrouping<long, LogEntry>[] Groups) BuildMembershipAndCounts(LogSnapshot snapshot, ConsoleFilter filter,
+        Dictionary<LogLevel, int> levels, Dictionary<string, int> sources, ImmutableArray<ConsoleSource>.Builder catalog)
+    {
         var membership = ImmutableDictionary.CreateBuilder<ConsoleRowId, ImmutableArray<long>>();
         foreach (var entry in snapshot.Entries)
         {
@@ -49,7 +88,14 @@ public static class ConsoleProjector
         var groups = snapshot.Entries.GroupBy(entry => entry.GroupId).ToArray();
         foreach (var group in groups)
             membership[new ConsoleRowId(group.Key, true)] = group.Select(e => e.Sequence).ToImmutableArray();
+        return (membership, groups);
+    }
 
+    private static (List<ConsoleRow> Rows, int NewEvents) ProjectRows(LogSnapshot snapshot, ConsoleFilter filter,
+        IGrouping<long, LogEntry>[] groups,
+        in (ConsoleProjectionOptions Options, ConsoleFollow.Paused? CurrentPause, DateTimeOffset TimeBase) context)
+    {
+        var (options, currentPause, timeBase) = context;
         var rows = new List<ConsoleRow>();
         var newEvents = 0;
         IEnumerable<IEnumerable<LogEntry>> candidates = filter.Deduplicate
@@ -69,7 +115,8 @@ public static class ConsoleProjector
                 hits, ConsoleTimeFormatter.Format(last.Timestamp, timeBase, filter.TimeMode,
                     options.RelativeTimeTemplate, options.Culture, options.AbsoluteTimeZone)));
             if (currentPause is not null)
-                newEvents += entries.Count(e => e.Sequence > currentPause.Anchor.ThroughSequence);
+                foreach (var entry in entries)
+                    if (entry.Sequence > currentPause.Anchor.ThroughSequence) newEvents++;
         }
         if (currentPause is not null)
         {
@@ -78,7 +125,11 @@ public static class ConsoleProjector
                 .ThenBy(row => row.Id.Value).ToList();
         }
         else rows.Sort(static (a, b) => a.LastSequence.CompareTo(b.LastSequence));
+        return (rows, newEvents);
+    }
 
+    private static ConsoleRowId? ResolvePausedAnchor(List<ConsoleRow> rows, ConsoleFollow.Paused? currentPause)
+    {
         ConsoleRowId? anchor = null;
         if (currentPause?.Anchor.RowId is { } requested)
         {
@@ -91,27 +142,7 @@ public static class ConsoleProjector
                     .MinBy(r => r.LastSequence)?.Id
                 ?? rows.LastOrDefault()?.Id;
         }
-        // Acquire leases only after all app reads and projection validation succeed.
-        var leased = new List<ConsoleRow>();
-        try
-        {
-            foreach (var row in rows) leased.Add(row with { TextContent = ContentOwner.Retain(row.TextContent) });
-        }
-        catch
-        {
-            foreach (var row in leased) row.TextContent.Dispose();
-            throw;
-        }
-        return new ConsoleProjection
-        {
-            Version = snapshot.Version, Generation = snapshot.Generation, LastSequence = snapshot.LastSequence,
-            CapturedAt = snapshot.CapturedAt, TimeBase = timeBase, Rows = leased.ToImmutableArray(),
-            LevelCounts = levels.ToImmutableDictionary(), SourceCounts = sources.ToImmutableDictionary(StringComparer.Ordinal),
-            Sources = catalog.ToImmutable(),
-            RetainedMembership = membership.ToImmutable(), EventCount = snapshot.EventCount,
-            NewSincePauseCount = newEvents, EvictedCount = snapshot.EvictedCount, Deduplicate = filter.Deduplicate,
-            ResolvedAnchorId = anchor,
-        };
+        return anchor;
     }
 
     private static bool MatchesSource(string source, ConsoleFilter filter)

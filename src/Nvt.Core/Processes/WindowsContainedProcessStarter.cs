@@ -127,7 +127,7 @@ internal static partial class WindowsContainedProcessStarter
             }
             if (attributeList != IntPtr.Zero)
             {
-                DeleteProcThreadAttributeList(attributeList);
+                ReleaseAttributeList(attributeList);
             }
             if (handleList != IntPtr.Zero)
             {
@@ -146,6 +146,14 @@ internal static partial class WindowsContainedProcessStarter
                 duplicate.Dispose();
             }
         }
+    }
+
+    // Deletes the attribute list while its buffer is still valid, then frees the buffer.
+    [SupportedOSPlatform("windows")]
+    private static void ReleaseAttributeList(IntPtr attributeList)
+    {
+        DeleteProcThreadAttributeList(attributeList);
+        Marshal.FreeHGlobal(attributeList);
     }
 
     [SupportedOSPlatform("windows")]
