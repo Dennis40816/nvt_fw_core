@@ -12,6 +12,33 @@ public sealed partial class LauncherBootstrapCoordinator
         LauncherBootstrapState launcherState,
         CancellationToken cancellationToken)
     {
+        if (HasConflictingActiveAttempts(appState, launcherState))
+        {
+            return new(
+                LauncherBootstrapOutcome.AppMutationPending,
+                appState,
+                launcherState,
+                Failed: null);
+        }
+        (VersionManagerState recoveredAppState, ActiveAttemptRecovery? failure) =
+            await RecoverAppActiveAttemptAsync(
+                appState,
+                launcherState,
+                cancellationToken).ConfigureAwait(false);
+        if (failure is not null)
+        {
+            return failure;
+        }
+        return await RecoverLauncherActiveAttemptAsync(
+            recoveredAppState,
+            launcherState,
+            cancellationToken).ConfigureAwait(false);
+    }
+
+    private static bool HasConflictingActiveAttempts(
+        VersionManagerState appState,
+        LauncherBootstrapState launcherState)
+    {
         bool appActiveAttempt = appState.PendingActivation is
         {
             Phase: VersionActivationPhase.ActiveLaunchRecorded,
@@ -25,16 +52,16 @@ public sealed partial class LauncherBootstrapCoordinator
             Phase: VersionActivationPhase.CandidateLaunchRecorded or
                 VersionActivationPhase.RollbackLaunchRecorded,
         };
-        if ((appState.PendingMutation is not null && (appActiveAttempt || launcherActiveAttempt)) ||
+        return (appState.PendingMutation is not null && (appActiveAttempt || launcherActiveAttempt)) ||
             (appActiveAttempt && launcherState.Pending is not null) ||
-            (launcherActiveAttempt && !launcherActiveMayOverlapAppRecovery))
-        {
-            return new(
-                LauncherBootstrapOutcome.AppMutationPending,
-                appState,
-                launcherState,
-                Failed: null);
-        }
+            (launcherActiveAttempt && !launcherActiveMayOverlapAppRecovery);
+    }
+
+    private async ValueTask<(VersionManagerState AppState, ActiveAttemptRecovery? Failure)> RecoverAppActiveAttemptAsync(
+        VersionManagerState appState,
+        LauncherBootstrapState launcherState,
+        CancellationToken cancellationToken)
+    {
         if (appState.PendingActivation is
             { Phase: VersionActivationPhase.ActiveLaunchRecorded } appGuard)
         {
@@ -44,11 +71,11 @@ public sealed partial class LauncherBootstrapCoordinator
                 cancellationToken).ConfigureAwait(false);
             if (lifetime != ManagedProcessLifetimeStatus.Exited)
             {
-                return new(
+                return (appState, new(
                     LauncherBootstrapOutcome.TerminationUnconfirmed,
                     appState,
                     launcherState,
-                    launcherState.Active);
+                    launcherState.Active));
             }
             appState = VersionActivationPolicy.ClearActiveLaunch(
                 appState,
@@ -58,13 +85,21 @@ public sealed partial class LauncherBootstrapCoordinator
                 cancellationToken).ConfigureAwait(false);
             if (!appSaved.IsSuccess)
             {
-                return new(
+                return (appState, new(
                     LauncherBootstrapOutcome.StateUnavailable,
                     appState,
                     launcherState,
-                    Failed: null);
+                    Failed: null));
             }
         }
+        return (appState, null);
+    }
+
+    private async ValueTask<ActiveAttemptRecovery> RecoverLauncherActiveAttemptAsync(
+        VersionManagerState appState,
+        LauncherBootstrapState launcherState,
+        CancellationToken cancellationToken)
+    {
         if (launcherState.Pending is
             { Phase: LauncherActivationPhase.ActiveLaunchRecorded } launcherGuard)
         {

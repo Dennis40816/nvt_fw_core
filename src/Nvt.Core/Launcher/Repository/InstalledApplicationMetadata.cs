@@ -33,7 +33,7 @@ public sealed partial class FileSystemManagedVersionRepository
         ArgumentException.ThrowIfNullOrWhiteSpace(launchEntryPoint);
         ContractValidation.Reject(!Path.IsPathFullyQualified(launchEntryPoint),
             "Launch entry point must be fully qualified.", nameof(launchEntryPoint));
-        ContractValidation.Reject(!ContractValidation.IsSafeRelativePath(iconRelativePath) || !policy.IsSafeRelativePayloadPath(iconRelativePath),
+        ContractValidation.Reject(!ContractValidation.IsSafeRelativePath(iconRelativePath) || !_policy.IsSafeRelativePayloadPath(iconRelativePath),
             "Icon path is unsafe.", nameof(iconRelativePath));
         var acquired = await AcquireApplicationLaunchLeaseAsync(managedRoot, admission, cancellationToken).ConfigureAwait(false);
         using IManagedExecutableLaunchLease? lease = acquired.Lease;
@@ -45,7 +45,7 @@ public sealed partial class FileSystemManagedVersionRepository
             Path.Combine(Path.GetFullPath(managedRoot), VersionsDirectoryName), admission.Version);
         return RepositoryPathSafety.TryResolveRelativeFile(versionRoot, iconRelativePath, out string iconPath) &&
             lease!.TryValidateForStart()
-            ? new(admission.Version, descriptor.ProductId, displayName, lease.ExecutablePath,
+            ? new(admission.Version, _descriptor.ProductId, displayName, lease.ExecutablePath,
                 Path.GetFullPath(launchEntryPoint), iconPath) : null;
     }
 }

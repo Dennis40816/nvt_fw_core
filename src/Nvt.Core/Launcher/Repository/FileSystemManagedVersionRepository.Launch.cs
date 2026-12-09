@@ -37,14 +37,14 @@ public sealed partial class FileSystemManagedVersionRepository
                 return new(null, ManagedExecutableLaunchIssue.Tampered);
             }
             byte[]? bytes = await ReadHeldFileAsync(custody, ManagedPackageVerifier.ManifestFileName,
-                limits.MaximumManifestBytes, cancellationToken).ConfigureAwait(false);
+                _limits.MaximumManifestBytes, cancellationToken).ConfigureAwait(false);
             if (bytes is null || !string.Equals(InstalledPayloadProof.Hash(bytes), admission.ReleaseManifestSha256,
                 StringComparison.Ordinal) || !proof.TryReadManifest(bytes, admission, out PackageManifest? manifest))
             {
                 return new(null, ManagedExecutableLaunchIssue.Tampered);
             }
             PackageFile[] applications = [.. manifest!.Files.Where(file =>
-                string.Equals(file.Path, descriptor.ApplicationExecutableRelativePath, StringComparison.Ordinal))];
+                string.Equals(file.Path, _descriptor.ApplicationExecutableRelativePath, StringComparison.Ordinal))];
             if (applications is not [var application])
             {
                 return new(null, ManagedExecutableLaunchIssue.Tampered);
@@ -53,7 +53,7 @@ public sealed partial class FileSystemManagedVersionRepository
             WindowsStablePathCustody ownedCustody = custody;
             custody = null;
             return await StableManagedExecutableLaunchLease.TryCreateFromVerifiedTreeAsync(ownedCustody,
-                application.Path, application.Size, application.Sha256, limits.MaximumExpandedBytes,
+                application.Path, application.Size, application.Sha256, _limits.MaximumExpandedBytes,
                 cancellationToken).ConfigureAwait(false);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
