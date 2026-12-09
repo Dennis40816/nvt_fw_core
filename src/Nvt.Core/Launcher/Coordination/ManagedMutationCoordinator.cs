@@ -105,48 +105,15 @@ public sealed partial class ManagedMutationCoordinator : IManagedApplicationInit
                     RepositoryIssue: null,
                     unavailable);
             }
-            ManagedMutationSnapshot current = await ReloadDurableCurrentWithoutLockAsync(cancellationToken)
-                .ConfigureAwait(false);
-            if (current.State is not { } state)
+            (ManagedMutationSnapshot current, VersionManagerState? reconciled) =
+                await LoadReconciledStateAsync(cancellationToken).ConfigureAwait(false);
+            if (reconciled is not { } state)
             {
                 return new(
                     new(ManagedVersionDeleteBlock.RecoveryRequired, RequiresRollbackLossWarning: false),
                     VersionDeleteOperationIssue.StateUnavailable,
                     RepositoryIssue: null,
                     current);
-            }
-            if (current.InventoryIssue != ManagedVersionInventoryReadIssue.None)
-            {
-                return new(
-                    new(ManagedVersionDeleteBlock.RecoveryRequired, RequiresRollbackLossWarning: false),
-                    VersionDeleteOperationIssue.StateUnavailable,
-                    RepositoryIssue: null,
-                    current);
-            }
-            if (state.PendingActivation is not null)
-            {
-                return new(
-                    new(ManagedVersionDeleteBlock.RecoveryRequired, RequiresRollbackLossWarning: false),
-                    VersionDeleteOperationIssue.StateUnavailable,
-                    RepositoryIssue: null,
-                    current);
-            }
-            if (state.PendingMutation is not null)
-            {
-                state = await ReconcilePendingMutationAsync(state, cancellationToken).ConfigureAwait(false);
-                ManagedVersionInventoryReadResult recoveredInventory = await InventoryAsync(
-                    state,
-                    cancellationToken).ConfigureAwait(false);
-                current = WithInventory(current, state, recoveredInventory);
-                _current = current;
-                if (!recoveredInventory.IsSuccess || state.PendingMutation is not null)
-                {
-                    return new(
-                        new(ManagedVersionDeleteBlock.RecoveryRequired, RequiresRollbackLossWarning: false),
-                        VersionDeleteOperationIssue.StateUnavailable,
-                        RepositoryIssue: null,
-                        current);
-                }
             }
             ManagedVersionInventoryReadResult inventoryResult = await InventoryAsync(
                 state,

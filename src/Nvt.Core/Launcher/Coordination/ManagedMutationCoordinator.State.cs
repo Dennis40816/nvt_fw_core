@@ -51,6 +51,36 @@ public sealed partial class ManagedMutationCoordinator
         return ObserveReloadedSnapshot(_current, context);
     }
 
+    // Install and delete share this precondition. It writes _current, which _mutation guards.
+    // The caller must hold _mutation and the write lease. A null State means refuse with Current.
+    private async ValueTask<ReconciledMutationState> LoadReconciledStateAsync(CancellationToken cancellationToken)
+    {
+        ManagedMutationSnapshot current = await ReloadDurableCurrentWithoutLockAsync(cancellationToken)
+            .ConfigureAwait(false);
+        if (current.State is not { } state ||
+            current.InventoryIssue != ManagedVersionInventoryReadIssue.None ||
+            state.PendingActivation is not null)
+        {
+            return new(current, null);
+        }
+        if (state.PendingMutation is not null)
+        {
+            state = await ReconcilePendingMutationAsync(state, cancellationToken).ConfigureAwait(false);
+            ManagedVersionInventoryReadResult recoveredInventory = await InventoryAsync(
+                state,
+                cancellationToken).ConfigureAwait(false);
+            current = WithInventory(current, state, recoveredInventory);
+            _current = current;
+            if (!recoveredInventory.IsSuccess || state.PendingMutation is not null)
+            {
+                return new(current, null);
+            }
+        }
+        return new(current, state);
+    }
+
+    private readonly record struct ReconciledMutationState(ManagedMutationSnapshot Current, VersionManagerState? State);
+
     private ManagedMutationSnapshot PublishStateUnavailable()
     {
         _current = new(_current?.State, ManagedVersionInventory.Create([]),

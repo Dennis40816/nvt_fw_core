@@ -59,17 +59,8 @@ public sealed partial class ManagedMutationCoordinator
         try
         {
             using VersionManagerWriteLeaseResult lease = await AcquireSupersedingWriteLeaseAsync(cancellationToken).ConfigureAwait(false);
-            if (!lease.IsAcquired)
-            {
-                throw new InvalidOperationException("Another version-management writer is active.");
-            }
-            if (await LoadClearLauncherFenceAsync(cancellationToken).ConfigureAwait(false) is null)
-            {
-                throw new InvalidOperationException("Launcher activation fences managed-version mutation.");
-            }
-            ManagedMutationSnapshot current = await ReloadDurableCurrentWithoutLockAsync(cancellationToken)
-                .ConfigureAwait(false);
-            VersionManagerState state = current.State ?? throw InvalidState();
+            (ManagedMutationSnapshot current, VersionManagerState state) =
+                await ReloadUnderClearFenceOrThrowAsync(lease, cancellationToken).ConfigureAwait(false);
             if (current.InventoryIssue != ManagedVersionInventoryReadIssue.None)
             {
                 throw new InvalidOperationException("Installed-version inventory is unavailable.");
@@ -117,17 +108,8 @@ public sealed partial class ManagedMutationCoordinator
             using VersionManagerWriteLeaseResult lease = await AcquireWriteLeaseAsync(
                 TimeSpan.Zero,
                 cancellationToken).ConfigureAwait(false);
-            if (!lease.IsAcquired)
-            {
-                throw new InvalidOperationException("Another version-management writer is active.");
-            }
-            if (await LoadClearLauncherFenceAsync(cancellationToken).ConfigureAwait(false) is null)
-            {
-                throw new InvalidOperationException("Launcher activation fences managed-version mutation.");
-            }
-            ManagedMutationSnapshot current = await ReloadDurableCurrentWithoutLockAsync(cancellationToken)
-                .ConfigureAwait(false);
-            VersionManagerState state = current.State ?? throw InvalidState();
+            (ManagedMutationSnapshot current, VersionManagerState state) =
+                await ReloadUnderClearFenceOrThrowAsync(lease, cancellationToken).ConfigureAwait(false);
             state = VersionActivationPolicy.CancelRequestedActivation(state);
             await SaveOrThrowAsync(state, cancellationToken).ConfigureAwait(false);
             ManagedVersionInventoryReadResult inventoryResult = await InventoryAsync(
@@ -142,4 +124,21 @@ public sealed partial class ManagedMutationCoordinator
         }
     }
 
+    // Activation changes refuse by throwing. The reload writes _current, which _mutation guards.
+    // The caller must hold _mutation. Each caller acquires the lease its own way and keeps it.
+    private async ValueTask<(ManagedMutationSnapshot Current, VersionManagerState State)>
+        ReloadUnderClearFenceOrThrowAsync(VersionManagerWriteLeaseResult lease, CancellationToken cancellationToken)
+    {
+        if (!lease.IsAcquired)
+        {
+            throw new InvalidOperationException("Another version-management writer is active.");
+        }
+        if (await LoadClearLauncherFenceAsync(cancellationToken).ConfigureAwait(false) is null)
+        {
+            throw new InvalidOperationException("Launcher activation fences managed-version mutation.");
+        }
+        ManagedMutationSnapshot current = await ReloadDurableCurrentWithoutLockAsync(cancellationToken)
+            .ConfigureAwait(false);
+        return (current, current.State ?? throw InvalidState());
+    }
 }
