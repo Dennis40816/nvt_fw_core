@@ -72,7 +72,7 @@ public sealed partial class FileSystemManagedVersionRepository
             {
                 WindowsStableCustodyIssue created = writeRoot.TryCreateVersionTree(package.Version.ToString(),
                     StagingDirectoryName, VersionsDirectoryName, reservation, ContractValidation.MaximumRelativePathCharacters,
-                    policy.IsSafeRelativePayloadPath, operations.AfterPackageDirectoryCreated, out ownedTree);
+                    _policy.IsSafeRelativePayloadPath, operations.AfterPackageDirectoryCreated, out ownedTree);
                 if (created != WindowsStableCustodyIssue.None || ownedTree is null)
                 {
                     string detail = Observe("CreateVersionTree", created, $"version-tree-creation:{created}");
@@ -127,7 +127,7 @@ public sealed partial class FileSystemManagedVersionRepository
 
     private ReadOnlyMemory<byte> EncodeAdmission(ManagedPackagePlan plan, ManagedVersionAdmission admission)
     {
-        ReadOnlyMemory<byte> admissionBytes = admissionCodec.Encode(admission);
+        ReadOnlyMemory<byte> admissionBytes = _admissionCodec.Encode(admission);
         if (!plan.AdmitsAdmissionLength(admissionBytes.Length))
         {
             throw new InvalidDataException("Managed admission metadata exceeded its declared bound.");
@@ -248,7 +248,7 @@ public sealed partial class FileSystemManagedVersionRepository
         Observe(exception.GetType().Name, exception, $"exception:{exception.GetType().Name}");
 
     // Each held-root operation creates its own stage counters, so a percentage never carries over between calls.
-    private ManagedPackageVerifier ProgressVerifier() => verifier.WithProgress(
+    private ManagedPackageVerifier ProgressVerifier() => _verifier.WithProgress(
         StageProgress(ManagedFirstInstallationProgressStage.ReadingPackage),
         StageProgress(ManagedFirstInstallationProgressStage.VerifyingPackage));
 

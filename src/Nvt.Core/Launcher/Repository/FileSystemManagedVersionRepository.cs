@@ -16,11 +16,11 @@ public sealed partial class FileSystemManagedVersionRepository : IManagedVersion
     internal const string VersionsDirectoryName = "versions";
     internal const string StagingDirectoryName = ".staging";
     internal const string AdmissionFileName = ManagedPackageVerifier.AdmissionFileName;
-    private readonly ProductDescriptor descriptor;
-    private readonly IProductPackagePolicy policy;
-    private readonly PackageVerificationLimits limits;
-    private readonly IManagedVersionAdmissionCodec admissionCodec;
-    private readonly ManagedPackageVerifier verifier;
+    private readonly ProductDescriptor _descriptor;
+    private readonly IProductPackagePolicy _policy;
+    private readonly PackageVerificationLimits _limits;
+    private readonly IManagedVersionAdmissionCodec _admissionCodec;
+    private readonly ManagedPackageVerifier _verifier;
     private readonly InstalledPayloadProof proof;
     private readonly RepositoryOperations operations;
     private readonly IProgress<ManagedFirstInstallationProgress>? _installationProgress;
@@ -39,26 +39,26 @@ public sealed partial class FileSystemManagedVersionRepository : IManagedVersion
     internal FileSystemManagedVersionRepository(ProductDescriptor descriptor, IProductPackagePolicy productPolicy,
         PackageVerificationLimits limits, IManagedVersionAdmissionCodec admissionCodec, RepositoryOperations operations)
     {
-        verifier = new ManagedPackageVerifier(descriptor, productPolicy, limits);
+        _verifier = new ManagedPackageVerifier(descriptor, productPolicy, limits);
         ArgumentNullException.ThrowIfNull(admissionCodec);
         ArgumentNullException.ThrowIfNull(operations);
-        this.descriptor = descriptor;
-        policy = productPolicy;
-        this.limits = limits;
-        this.admissionCodec = admissionCodec;
+        _descriptor = descriptor;
+        _policy = productPolicy;
+        _limits = limits;
+        _admissionCodec = admissionCodec;
         this.operations = operations;
-        proof = new InstalledPayloadProof(this, descriptor, productPolicy, limits, verifier);
+        proof = new InstalledPayloadProof(this, descriptor, productPolicy, limits, _verifier);
     }
 
     // Shares every adapter, ceiling and hook with the source. Only the progress sink differs.
     private FileSystemManagedVersionRepository(FileSystemManagedVersionRepository source,
         IProgress<ManagedFirstInstallationProgress> installationProgress)
     {
-        descriptor = source.descriptor;
-        policy = source.policy;
-        limits = source.limits;
-        admissionCodec = source.admissionCodec;
-        verifier = source.verifier;
+        _descriptor = source._descriptor;
+        _policy = source._policy;
+        _limits = source._limits;
+        _admissionCodec = source._admissionCodec;
+        _verifier = source._verifier;
         proof = source.proof;
         operations = source.operations;
         _installationProgress = installationProgress;
@@ -70,8 +70,8 @@ public sealed partial class FileSystemManagedVersionRepository : IManagedVersion
         IProgress<ManagedFirstInstallationProgress>? progress) => progress is null ? this : new(this, progress);
 
     internal WindowsStableTreeLimits TreeLimits => WindowsStableTreeLimits.ForInstalledVersion(
-        checked(limits.MaximumArchiveEntries + 1), limits.MaximumInstalledDirectories,
-        limits.MaximumExpandedBytes, limits.MaximumAdmissionBytes);
+        checked(_limits.MaximumArchiveEntries + 1), _limits.MaximumInstalledDirectories,
+        _limits.MaximumExpandedBytes, _limits.MaximumAdmissionBytes);
 
     /// <inheritdoc />
     public async ValueTask<ManagedPackageVerificationResult> VerifyPackageAsync(string sourceRoot,
@@ -89,7 +89,7 @@ public sealed partial class FileSystemManagedVersionRepository : IManagedVersion
                 return new(null, ManagedVersionInstallIssue.PackageUnavailable);
             }
             await using FileStream stream = OpenStablePackage(packagePath, package.PackageSize);
-            return await verifier.VerifyAsync(stream, package, cancellationToken).ConfigureAwait(false);
+            return await _verifier.VerifyAsync(stream, package, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
         {
@@ -101,14 +101,14 @@ public sealed partial class FileSystemManagedVersionRepository : IManagedVersion
         CancellationToken cancellationToken)
     {
         byte[]? bytes = await RepositoryPathSafety.ReadBoundedFileAsync(Path.Combine(versionRoot, AdmissionFileName),
-            limits.MaximumAdmissionBytes, cancellationToken).ConfigureAwait(false);
+            _limits.MaximumAdmissionBytes, cancellationToken).ConfigureAwait(false);
         if (bytes is null)
         {
             return null;
         }
         try
         {
-            return admissionCodec.TryDecode(bytes, out ManagedVersionAdmission? admission) &&
+            return _admissionCodec.TryDecode(bytes, out ManagedVersionAdmission? admission) &&
                 admission is not null && !string.IsNullOrWhiteSpace(admission.AdmissionIdentity) &&
                 ContractValidation.IsLowerSha256(admission.ReleaseManifestSha256)
                 ? admission : null;
