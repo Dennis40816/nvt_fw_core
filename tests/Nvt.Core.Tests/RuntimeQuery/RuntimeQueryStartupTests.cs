@@ -2,6 +2,7 @@
 
 using System.Text.Json;
 using Nvt.Core.RuntimeQuery;
+using Nvt.Core.TestSupport;
 using Xunit;
 
 namespace Nvt.Core.Tests.RuntimeQuery;
@@ -168,10 +169,15 @@ public sealed class RuntimeQueryStartupTests
     public async Task PhaseRunAwaitsEachHandler(string[] arguments, string[] pendingNames, string[] completedNames)
     {
         var executed = new List<string>();
-        var release = new TaskCompletionSource<RuntimeQueryResponseEnvelope>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new SignalWait("startup handler release");
         var router = new RuntimeQueryCommandRouter(
         [
-            new("first", RuntimeQueryCommandRisk.ReadOnly, (_, _, _) => { executed.Add("first"); return release.Task; },
+            new("first", RuntimeQueryCommandRisk.ReadOnly, async (_, _, _) =>
+            {
+                executed.Add("first");
+                await release.WaitAsync(CancellationToken.None);
+                return RuntimeQueryResponseEnvelope.Success(null);
+            },
                 RuntimeQueryStartupPhase.AfterStartup),
             new("second", RuntimeQueryCommandRisk.ReadOnly, (_, _, _) =>
             {
@@ -183,7 +189,7 @@ public sealed class RuntimeQueryStartupTests
         var task = router.ExecuteStartupPhaseAsync(parsed.Calls, RuntimeQueryStartupPhase.AfterStartup, TestContext.Current.CancellationToken);
         Assert.False(task.IsCompleted);
         Assert.Equal(pendingNames, executed);
-        release.SetResult(RuntimeQueryResponseEnvelope.Success(null));
+        release.Set();
         Assert.Equal(2, (await task).Count);
         Assert.Equal(completedNames, executed);
     }
