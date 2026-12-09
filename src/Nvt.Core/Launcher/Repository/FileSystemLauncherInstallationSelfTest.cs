@@ -48,97 +48,138 @@ public sealed class FileSystemLauncherInstallationSelfTest : ILauncherInstallati
     public async ValueTask<LauncherInstallationSelfTestResult> QueryAsync(
         CancellationToken cancellationToken)
     {
-        VersionManagerStateLoadResult appLoaded = await _appStateStore.LoadAsync(cancellationToken)
+        var (activeAdmission, admissionIssue) = await ReadActiveAdmissionAsync(cancellationToken)
             .ConfigureAwait(false);
-        if (!appLoaded.IsSuccess || appLoaded.State is not { } appState)
+        if (activeAdmission is not { } app)
         {
-            return Failure(Map(appLoaded.Issue));
+            return Failure(admissionIssue);
         }
-        if (!appState.IsBoundToManagedRoot(_managedRoot))
+        var (activeLauncher, launcherIssue) = await ReadActiveLauncherAsync(app.Admission, cancellationToken)
+            .ConfigureAwait(false);
+        if (activeLauncher is not { } launcher)
         {
-            return Failure(LauncherInstallationSelfTestIssue.ManagedRootMismatch);
+            return Failure(launcherIssue);
         }
-        if (appState.PendingActivation is not null || appState.PendingMutation is not null)
+        var (verifiedLauncher, verificationIssue) = await VerifyActiveLauncherAsync(
+            app.Admission, launcher.Identity, cancellationToken).ConfigureAwait(false);
+        if (verifiedLauncher is null)
         {
-            return Failure(LauncherInstallationSelfTestIssue.AppTransactionPending);
+            return Failure(verificationIssue);
         }
-        if (appState.ActiveVersion is not { } activeVersion)
-        {
-            return Failure(LauncherInstallationSelfTestIssue.NoActiveVersion);
-        }
-        ManagedVersionAdmission? admission = appState.Admissions.SingleOrDefault(
-            item => item.Version == activeVersion);
-        if (admission is null)
-        {
-            return Failure(LauncherInstallationSelfTestIssue.ActiveAdmissionMissing);
-        }
-        VersionManagerState.DurableSnapshotToken appSnapshot = appState.CreateDurableSnapshotToken();
-
-        LauncherBootstrapStateLoadResult launcherLoaded = await _launcherStateStore.LoadAsync(
-            cancellationToken).ConfigureAwait(false);
-        if (!launcherLoaded.IsSuccess || launcherLoaded.State is not { } launcherState)
-        {
-            return Failure(Map(launcherLoaded.Issue));
-        }
-        if (!launcherState.IsBoundToManagedRoot(_managedRoot))
-        {
-            return Failure(LauncherInstallationSelfTestIssue.ManagedRootMismatch);
-        }
-        if (launcherState.Pending is not null)
-        {
-            return Failure(LauncherInstallationSelfTestIssue.LauncherActivationPending);
-        }
-        if (launcherState.Active is not { } activeLauncher || !activeLauncher.MatchesOwner(admission))
-        {
-            return Failure(LauncherInstallationSelfTestIssue.ActiveLauncherMismatch);
-        }
-        LauncherBootstrapState.DurableSnapshotToken launcherSnapshot =
-            launcherState.CreateDurableSnapshotToken();
-
-        InstalledLauncherResult verified = await _launcherRepository.VerifyAsync(
-            _managedRoot,
-            admission,
-            cancellationToken).ConfigureAwait(false);
-        if (!verified.IsVerified || verified.Identity is not { } verifiedLauncher)
-        {
-            return Failure(Map(verified.Issue));
-        }
-        if (verifiedLauncher != activeLauncher)
-        {
-            return Failure(LauncherInstallationSelfTestIssue.ActiveLauncherMismatch);
-        }
-
-        (ImmutableBootstrapObservation? bootstrap, LauncherInstallationSelfTestIssue bootstrapIssue) =
-            await ObserveBootstrapAsync(cancellationToken).ConfigureAwait(false);
+        var (bootstrap, bootstrapIssue) = await ObserveBootstrapAsync(cancellationToken).ConfigureAwait(false);
         if (bootstrap is null)
         {
             return Failure(bootstrapIssue);
         }
-
-        VersionManagerStateLoadResult terminalApp = await _appStateStore.LoadAsync(cancellationToken)
-            .ConfigureAwait(false);
-        if (!terminalApp.IsSuccess || terminalApp.State is not { } terminalAppState)
-        {
-            return Failure(LauncherInstallationSelfTestIssue.StateChanged);
-        }
-        LauncherBootstrapStateLoadResult terminalLauncher = await _launcherStateStore.LoadAsync(
-            cancellationToken).ConfigureAwait(false);
-        bool snapshotStable = terminalLauncher.IsSuccess &&
-            terminalLauncher.State is { } terminalLauncherState &&
-            appSnapshot.Matches(terminalAppState.CreateDurableSnapshotToken()) &&
-            launcherSnapshot.Matches(terminalLauncherState.CreateDurableSnapshotToken());
+        bool snapshotStable = await CheckTerminalSnapshotsAsync(
+            app.Snapshot, launcher.Snapshot, cancellationToken).ConfigureAwait(false);
         return snapshotStable
-            ? new(
-                LauncherInstallationSelfTestIssue.None,
-                bootstrap,
+            ? new(LauncherInstallationSelfTestIssue.None, bootstrap,
                 new ActiveLauncherAdmission(
-                    admission,
+                    app.Admission,
                     verifiedLauncher.LauncherVersion,
                     verifiedLauncher.ProtocolVersion,
                     verifiedLauncher.ExecutableRelativePath,
                     verifiedLauncher.Size,
                     verifiedLauncher.Sha256))
             : Failure(LauncherInstallationSelfTestIssue.StateChanged);
+    }
+
+    private async ValueTask<(
+        (ManagedVersionAdmission Admission, VersionManagerState.DurableSnapshotToken Snapshot)? Active,
+        LauncherInstallationSelfTestIssue Issue)> ReadActiveAdmissionAsync(CancellationToken cancellationToken)
+    {
+        VersionManagerStateLoadResult appLoaded = await _appStateStore.LoadAsync(cancellationToken)
+            .ConfigureAwait(false);
+        if (!appLoaded.IsSuccess || appLoaded.State is not { } appState)
+        {
+            return (null, Map(appLoaded.Issue));
+        }
+        if (!appState.IsBoundToManagedRoot(_managedRoot))
+        {
+            return (null, LauncherInstallationSelfTestIssue.ManagedRootMismatch);
+        }
+        if (appState.PendingActivation is not null || appState.PendingMutation is not null)
+        {
+            return (null, LauncherInstallationSelfTestIssue.AppTransactionPending);
+        }
+        if (appState.ActiveVersion is not { } activeVersion)
+        {
+            return (null, LauncherInstallationSelfTestIssue.NoActiveVersion);
+        }
+        ManagedVersionAdmission? admission = appState.Admissions.SingleOrDefault(
+            item => item.Version == activeVersion);
+        if (admission is null)
+        {
+            return (null, LauncherInstallationSelfTestIssue.ActiveAdmissionMissing);
+        }
+        return ((admission, appState.CreateDurableSnapshotToken()), LauncherInstallationSelfTestIssue.None);
+    }
+
+    private async ValueTask<(
+        (ManagedLauncherIdentity Identity, LauncherBootstrapState.DurableSnapshotToken Snapshot)? Active,
+        LauncherInstallationSelfTestIssue Issue)> ReadActiveLauncherAsync(
+        ManagedVersionAdmission admission,
+        CancellationToken cancellationToken)
+    {
+        LauncherBootstrapStateLoadResult launcherLoaded = await _launcherStateStore.LoadAsync(
+            cancellationToken).ConfigureAwait(false);
+        if (!launcherLoaded.IsSuccess || launcherLoaded.State is not { } launcherState)
+        {
+            return (null, Map(launcherLoaded.Issue));
+        }
+        if (!launcherState.IsBoundToManagedRoot(_managedRoot))
+        {
+            return (null, LauncherInstallationSelfTestIssue.ManagedRootMismatch);
+        }
+        if (launcherState.Pending is not null)
+        {
+            return (null, LauncherInstallationSelfTestIssue.LauncherActivationPending);
+        }
+        if (launcherState.Active is not { } activeLauncher || !activeLauncher.MatchesOwner(admission))
+        {
+            return (null, LauncherInstallationSelfTestIssue.ActiveLauncherMismatch);
+        }
+        return ((activeLauncher, launcherState.CreateDurableSnapshotToken()), LauncherInstallationSelfTestIssue.None);
+    }
+
+    private async ValueTask<(ManagedLauncherIdentity?, LauncherInstallationSelfTestIssue)> VerifyActiveLauncherAsync(
+        ManagedVersionAdmission admission,
+        ManagedLauncherIdentity activeLauncher,
+        CancellationToken cancellationToken)
+    {
+        InstalledLauncherResult verified = await _launcherRepository.VerifyAsync(
+            _managedRoot,
+            admission,
+            cancellationToken).ConfigureAwait(false);
+        if (!verified.IsVerified || verified.Identity is not { } verifiedLauncher)
+        {
+            return (null, Map(verified.Issue));
+        }
+        if (verifiedLauncher != activeLauncher)
+        {
+            return (null, LauncherInstallationSelfTestIssue.ActiveLauncherMismatch);
+        }
+        return (verifiedLauncher, LauncherInstallationSelfTestIssue.None);
+    }
+
+    private async ValueTask<bool> CheckTerminalSnapshotsAsync(
+        VersionManagerState.DurableSnapshotToken appSnapshot,
+        LauncherBootstrapState.DurableSnapshotToken launcherSnapshot,
+        CancellationToken cancellationToken)
+    {
+        VersionManagerStateLoadResult terminalApp = await _appStateStore.LoadAsync(cancellationToken)
+            .ConfigureAwait(false);
+        if (!terminalApp.IsSuccess || terminalApp.State is not { } terminalAppState)
+        {
+            return false;
+        }
+        LauncherBootstrapStateLoadResult terminalLauncher = await _launcherStateStore.LoadAsync(
+            cancellationToken).ConfigureAwait(false);
+        return terminalLauncher.IsSuccess &&
+            terminalLauncher.State is { } terminalLauncherState &&
+            appSnapshot.Matches(terminalAppState.CreateDurableSnapshotToken()) &&
+            launcherSnapshot.Matches(terminalLauncherState.CreateDurableSnapshotToken());
     }
 
     private async ValueTask<(ImmutableBootstrapObservation?, LauncherInstallationSelfTestIssue)>
