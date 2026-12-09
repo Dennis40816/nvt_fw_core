@@ -206,11 +206,8 @@ internal static class PresentationTestValues
             }
         }
 
-        private static void Observe(Action action)
-        {
-            try { action(); }
-            catch (Exception) { /* Matches isolation of committed host progress/reset and diagnostic sites. */ }
-        }
+        // Matches isolation of committed host progress/reset and diagnostic sites.
+        private static void Observe(Action action) => _ = Record.Exception(action);
     }
 }
 
