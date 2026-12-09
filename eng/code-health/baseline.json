@@ -25809,26 +25809,6 @@
     },
     {
       "rule": "VSTHRD003",
-      "syntaxHash": "ba473ef38815906ad088b366e8f17291e5fc9db1d9ce7539d5a4eeb22b5ff3d4",
-      "member": "Nvt.Core.Tests.Processes.BoundedProcessOutputReaderBoundaryTests.DrainAsyncRejectsNullReaderWhenAwaited()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "VSTHRD003",
-      "path": "tests/Nvt.Core.Tests/Processes/BoundedProcessOutputReaderBoundaryTests.cs"
-    },
-    {
-      "rule": "VSTHRD003",
-      "syntaxHash": "f96bb9080c39e24c247ca6091e7b4c6f662a75102208dd870701105c198739a4",
-      "member": "Nvt.Core.Tests.Processes.BoundedProcessOutputReaderBoundaryTests.OperationAbortedRequiresWindowsAndStoppedToken(int,bool)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "VSTHRD003",
-      "path": "tests/Nvt.Core.Tests/Processes/BoundedProcessOutputReaderBoundaryTests.cs"
-    },
-    {
-      "rule": "VSTHRD003",
       "syntaxHash": "044250fcddf845c1da323dc07c83466e12b2f0dd9ec6489cc391d11b1562720b",
       "member": "Nvt.Core.Tests.Processes.BoundedProcessOutputReaderTests.ProductionDrainStartupFailureReturnsFaultedTask()",
       "count": 1,
@@ -26066,36 +26046,6 @@
       "owner": "NVT CORE",
       "symbol": "VSTHRD003",
       "path": "tests/Nvt.Core.Tests/RuntimeQuery/RuntimeQueryIpcCancellationTests.cs"
-    },
-    {
-      "rule": "VSTHRD003",
-      "syntaxHash": "3b6421fc15215755c677fb1b09729801077628164155c5d4107074401d7fda7c",
-      "member": "Nvt.Core.Tests.RuntimeQuery.RuntimeQueryIpcTests.DisposeAsyncLetsBlockedHandlerFinishAndFlushResponse()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "VSTHRD003",
-      "path": "tests/Nvt.Core.Tests/RuntimeQuery/RuntimeQueryIpcTests.cs"
-    },
-    {
-      "rule": "VSTHRD003",
-      "syntaxHash": "3b6421fc15215755c677fb1b09729801077628164155c5d4107074401d7fda7c",
-      "member": "Nvt.Core.Tests.RuntimeQuery.RuntimeQueryIpcTests.DisposeAsyncTimesOutBlockedHandlerAndSendsNoResponse()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "VSTHRD003",
-      "path": "tests/Nvt.Core.Tests/RuntimeQuery/RuntimeQueryIpcTests.cs"
-    },
-    {
-      "rule": "VSTHRD003",
-      "syntaxHash": "3b6421fc15215755c677fb1b09729801077628164155c5d4107074401d7fda7c",
-      "member": "Nvt.Core.Tests.RuntimeQuery.RuntimeQueryIpcTests.DisposeAsyncWhenHandlerIgnoresCancellationCompletesWithinTimeout()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "VSTHRD003",
-      "path": "tests/Nvt.Core.Tests/RuntimeQuery/RuntimeQueryIpcTests.cs"
     },
     {
       "rule": "VSTHRD003",
