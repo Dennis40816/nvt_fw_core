@@ -2,6 +2,7 @@
 
 using System.Collections.Concurrent;
 using Nvt.Core.Progress;
+using Nvt.Core.TestSupport;
 using Xunit;
 
 namespace Nvt.Core.Tests.Progress;
@@ -28,12 +29,12 @@ public sealed class LoadingScopeCoordinatorTests
             yieldFrameAsync: static () => Task.CompletedTask,
             minimumVisibleDuration: TimeSpan.Zero);
 
-        await coordinator.RunAsync(
-            action: async () =>
-            {
-                await Task.Delay(10, TestContext.Current.CancellationToken);
-            },
+        var release = new SignalWait("loading action release");
+        Task run = coordinator.RunAsync(
+            action: () => release.WaitAsync(TestContext.Current.CancellationToken),
             setVisible: states.Add);
+        release.Set();
+        await run;
 
         Assert.Equal(_shownThenHidden, states);
     }
@@ -231,7 +232,7 @@ public sealed class LoadingScopeCoordinatorTests
     {
         var token = TestContext.Current.CancellationToken;
         var states = new ConcurrentQueue<bool>();
-        using var showEntered = new ManualResetEventSlim();
+        var showEntered = new SignalWait("show callback entered", WaitLimit);
         using var releaseShow = new ManualResetEventSlim();
         var coordinator = new LoadingScopeCoordinator(static () => Task.CompletedTask, TimeSpan.Zero);
 
@@ -247,7 +248,7 @@ public sealed class LoadingScopeCoordinatorTests
 
         try
         {
-            Assert.True(showEntered.Wait(WaitLimit, token));
+            await showEntered.WaitAsync(token);
             await coordinator.EndAsync(states.Enqueue);
         }
         finally
