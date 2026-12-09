@@ -176,39 +176,13 @@ public sealed class ManagedActivationCoordinator
                 null,
                 null);
         }
-        VersionManagerStateLoadResult loaded = await _stateStore.LoadAsync(cancellationToken).ConfigureAwait(false);
-        if (!loaded.IsSuccess)
+        var loaded = await LoadAndRecoverActivationStateAsync(cancellationToken).ConfigureAwait(false);
+        if (loaded.EarlyResult is not null)
         {
-            return new(ManagedLauncherOutcome.InvalidState, null, null);
+            return loaded.EarlyResult;
         }
         VersionManagerState state = loaded.State!;
-        if (!state.IsBoundToManagedRoot(_managedRoot))
-        {
-            return new(ManagedLauncherOutcome.InvalidState, null, null);
-        }
         PendingVersionActivation? pending = state.PendingActivation;
-        if (pending?.Phase == VersionActivationPhase.ActiveLaunchRecorded)
-        {
-            ManagedProcessLifetimeStatus lifetime = await _process.GetLifetimeStatusAsync(
-                _managedRoot,
-                cancellationToken).ConfigureAwait(false);
-            if (lifetime != ManagedProcessLifetimeStatus.Exited)
-            {
-                return new(
-                    ManagedLauncherOutcome.TerminationUnconfirmed,
-                    null,
-                    pending.CandidateVersion);
-            }
-            state = VersionActivationPolicy.ClearActiveLaunch(state, pending.CandidateVersion);
-            if (!await TrySaveAsync(state, cancellationToken).ConfigureAwait(false))
-            {
-                return new(
-                    ManagedLauncherOutcome.StateUnavailable,
-                    null,
-                    pending.CandidateVersion);
-            }
-            pending = null;
-        }
         if (pending?.Phase == VersionActivationPhase.RollbackLaunchRecorded)
         {
             return await LaunchRecordedRollbackAsync(state, cancellationToken).ConfigureAwait(false);
@@ -226,24 +200,82 @@ public sealed class ManagedActivationCoordinator
         {
             return new(ManagedLauncherOutcome.NoActiveVersion, null, null);
         }
+        var assessment = await AssessTargetLaunchAsync(state, target.Value, cancellationToken).ConfigureAwait(false);
+        if (assessment.EarlyResult is not null)
+        {
+            return assessment.EarlyResult;
+        }
+        using IManagedExecutableLaunchLease executableLease = assessment.Lease!;
 
-        ManagedVersionHealth targetHealth = await GetHealthAsync(
-            state,
-            target.Value,
-            cancellationToken).ConfigureAwait(false);
-        if (targetHealth == ManagedVersionHealth.Unavailable)
+        var attempt = await RecordLaunchAttemptAsync(state, target.Value, cancellationToken).ConfigureAwait(false);
+        if (!attempt.IsSaved)
         {
             return new(ManagedLauncherOutcome.StateUnavailable, null, target);
         }
+        return await CompleteLaunchAttemptAsync(
+            attempt.State, target.Value, executableLease, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask<(VersionManagerState? State, ManagedLauncherResult? EarlyResult)> LoadAndRecoverActivationStateAsync(
+        CancellationToken cancellationToken)
+    {
+        VersionManagerStateLoadResult loaded = await _stateStore.LoadAsync(cancellationToken).ConfigureAwait(false);
+        if (!loaded.IsSuccess)
+        {
+            return (null, new(ManagedLauncherOutcome.InvalidState, null, null));
+        }
+        VersionManagerState state = loaded.State!;
+        if (!state.IsBoundToManagedRoot(_managedRoot))
+        {
+            return (null, new(ManagedLauncherOutcome.InvalidState, null, null));
+        }
+        PendingVersionActivation? pending = state.PendingActivation;
+        if (pending?.Phase == VersionActivationPhase.ActiveLaunchRecorded)
+        {
+            ManagedProcessLifetimeStatus lifetime = await _process.GetLifetimeStatusAsync(
+                _managedRoot,
+                cancellationToken).ConfigureAwait(false);
+            if (lifetime != ManagedProcessLifetimeStatus.Exited)
+            {
+                return (null, new(
+                    ManagedLauncherOutcome.TerminationUnconfirmed,
+                    null,
+                    pending.CandidateVersion));
+            }
+            state = VersionActivationPolicy.ClearActiveLaunch(state, pending.CandidateVersion);
+            if (!await TrySaveAsync(state, cancellationToken).ConfigureAwait(false))
+            {
+                return (null, new(
+                    ManagedLauncherOutcome.StateUnavailable,
+                    null,
+                    pending.CandidateVersion));
+            }
+        }
+        return (state, null);
+    }
+
+    private async ValueTask<(IManagedExecutableLaunchLease? Lease, ManagedLauncherResult? EarlyResult)> AssessTargetLaunchAsync(
+        VersionManagerState state,
+        ManagedAppVersion target,
+        CancellationToken cancellationToken)
+    {
+        ManagedVersionHealth targetHealth = await GetHealthAsync(
+            state,
+            target,
+            cancellationToken).ConfigureAwait(false);
+        if (targetHealth == ManagedVersionHealth.Unavailable)
+        {
+            return (null, new(ManagedLauncherOutcome.StateUnavailable, null, target));
+        }
         if (targetHealth == ManagedVersionHealth.Unhealthy)
         {
-            return pending?.CandidateVersion == target
-                ? await RecordAndLaunchRollbackAsync(state, target.Value, cancellationToken).ConfigureAwait(false)
-                : new(ManagedLauncherOutcome.DamagedVersion, null, target);
+            return (null, state.PendingActivation?.CandidateVersion == target
+                ? await RecordAndLaunchRollbackAsync(state, target, cancellationToken).ConfigureAwait(false)
+                : new(ManagedLauncherOutcome.DamagedVersion, null, target));
         }
 
         ManagedVersionAdmission? targetAdmission = state.Admissions.SingleOrDefault(
-            admission => admission.Version == target.Value);
+            admission => admission.Version == target);
         ManagedExecutableLaunchLeaseResult launchLease = targetAdmission is null
             ? new(null, ManagedExecutableLaunchIssue.Unavailable)
             : await _repository.AcquireApplicationLaunchLeaseAsync(
@@ -252,39 +284,40 @@ public sealed class ManagedActivationCoordinator
                 cancellationToken).ConfigureAwait(false);
         if (!launchLease.IsAcquired)
         {
-            return new(ManagedLauncherOutcome.StateUnavailable, null, target);
+            return (null, new(ManagedLauncherOutcome.StateUnavailable, null, target));
         }
-        using IManagedExecutableLaunchLease executableLease = launchLease.Lease!;
+        return (launchLease.Lease!, null);
+    }
 
-        if (pending?.CandidateVersion == target)
-        {
-            state = VersionActivationPolicy.RecordCandidateLaunch(state);
-            if (!await TrySaveAsync(state, cancellationToken).ConfigureAwait(false))
-            {
-                return new(ManagedLauncherOutcome.StateUnavailable, null, target);
-            }
-        }
-        else
-        {
-            state = VersionActivationPolicy.RecordActiveLaunch(state);
-            if (!await TrySaveAsync(state, cancellationToken).ConfigureAwait(false))
-            {
-                return new(ManagedLauncherOutcome.StateUnavailable, null, target);
-            }
-        }
+    private async ValueTask<(VersionManagerState State, bool IsSaved)> RecordLaunchAttemptAsync(
+        VersionManagerState state,
+        ManagedAppVersion target,
+        CancellationToken cancellationToken)
+    {
+        state = state.PendingActivation?.CandidateVersion == target
+            ? VersionActivationPolicy.RecordCandidateLaunch(state)
+            : VersionActivationPolicy.RecordActiveLaunch(state);
+        return (state, await TrySaveAsync(state, cancellationToken).ConfigureAwait(false));
+    }
 
+    private async ValueTask<ManagedLauncherResult> CompleteLaunchAttemptAsync(
+        VersionManagerState state,
+        ManagedAppVersion target,
+        IManagedExecutableLaunchLease executableLease,
+        CancellationToken cancellationToken)
+    {
         ManagedProcessStartResult start = await _process.StartUntilReadyAsync(
             _managedRoot,
-            target.Value,
+            target,
             executableLease,
             _readyDeadline,
             cancellationToken).ConfigureAwait(false);
         if (start.Outcome == ManagedProcessStartOutcome.Ready)
         {
             state = state.PendingActivation?.Phase == VersionActivationPhase.CandidateLaunchRecorded
-                ? VersionActivationPolicy.CommitReady(state, target.Value)
+                ? VersionActivationPolicy.CommitReady(state, target)
                 : state.PendingActivation?.Phase == VersionActivationPhase.ActiveLaunchRecorded
-                    ? VersionActivationPolicy.ClearActiveLaunch(state, target.Value)
+                    ? VersionActivationPolicy.ClearActiveLaunch(state, target)
                     : throw new InvalidOperationException("Ready process has no matching durable launch phase.");
             return await TrySaveAsync(state, cancellationToken).ConfigureAwait(false)
                 ? new(ManagedLauncherOutcome.Ready, target, null)
@@ -297,12 +330,12 @@ public sealed class ManagedActivationCoordinator
         }
         if (state.PendingActivation?.Phase == VersionActivationPhase.ActiveLaunchRecorded)
         {
-            VersionManagerState cleared = VersionActivationPolicy.ClearActiveLaunch(state, target.Value);
+            VersionManagerState cleared = VersionActivationPolicy.ClearActiveLaunch(state, target);
             return await TrySaveAsync(cleared, cancellationToken).ConfigureAwait(false)
                 ? new(ManagedLauncherOutcome.StartFailed, null, target)
                 : new(ManagedLauncherOutcome.StateUnavailable, null, target);
         }
-        return await RecordAndLaunchRollbackAsync(state, target.Value, cancellationToken).ConfigureAwait(false);
+        return await RecordAndLaunchRollbackAsync(state, target, cancellationToken).ConfigureAwait(false);
     }
 
     private async ValueTask<ManagedLauncherResult> RecordAndLaunchRollbackAsync(

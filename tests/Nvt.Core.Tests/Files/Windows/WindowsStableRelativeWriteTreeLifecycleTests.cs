@@ -106,7 +106,7 @@ public sealed class WindowsStableRelativeWriteTreeLifecycleTests
         fixture.Tree.Dispose();
         AssertPayload(fixture.FinalPath);
         // Ordinary writes are possible once all promotion custody has been released.
-        File.WriteAllBytes(Path.Combine(fixture.FinalPath, "nested", "first.bin"), Payload);
+        TestFiles.WriteAllBytes(Path.Combine(fixture.FinalPath, "nested", "first.bin"), Payload);
     }
 
     /// <summary>Cleanup caches its result in every owning phase and disposal releases the parents.</summary>
@@ -147,7 +147,7 @@ public sealed class WindowsStableRelativeWriteTreeLifecycleTests
         fixture.Tree.Dispose();
 
         Assert.Equal(before, fixture.SnapshotPaths());
-        Assert.Equal("foreign", File.ReadAllText(Path.Combine(fixture.StagingPath, "foreign.txt")));
+        Assert.Equal("foreign", TestFiles.ReadAllText(Path.Combine(fixture.StagingPath, "foreign.txt")));
         if (phase == "Promoted")
         {
             AssertPayload(fixture.FinalPath);
@@ -241,14 +241,14 @@ public sealed class WindowsStableRelativeWriteTreeLifecycleTests
         fixture.EnterPhase(phase);
         string ownedPath = phase == "Promoted" ? fixture.FinalPath : fixture.StagingPath;
         string foreign = Path.Combine(ownedPath, "foreign.txt");
-        File.WriteAllText(foreign, "foreign");
+        TestFiles.WriteAllText(foreign, "foreign");
         Assert.Equal(WindowsStableCustodyIssue.Changed, fixture.Tree.Cleanup());
         Assert.Equal(WindowsStableCustodyIssue.Changed, fixture.Tree.Cleanup());
         Assert.Equal(WindowsStableCustodyIssue.Changed, fixture.Tree.RollbackPromotionAndCleanup());
 
         fixture.Tree.Dispose();
 
-        Assert.Equal("foreign", File.ReadAllText(foreign));
+        Assert.Equal("foreign", TestFiles.ReadAllText(foreign));
     }
 
     private static void AssertPayload(string root)
