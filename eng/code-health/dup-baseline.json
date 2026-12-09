@@ -8,13 +8,12 @@
  },
  "repos": {
   "core": {
-   "tokens": 2159,
+   "tokens": 1773,
    "commit": "7fbca42dbd0b21402fcd2c2f9001be1e9c5aa347",
    "files": {
     "src/Nvt.Core.Avalonia/LogConsole/ConsoleListAutomationPeer.cs": 377,
     "src/Nvt.Core.Avalonia/LogConsole/ConsoleRowAutomationPeer.cs": 374,
-    "src/Nvt.Core/Files/Windows/Setup/WindowsSetupPathCustody.EmptyChild.cs": 204,
-    "src/Nvt.Core/Files/Windows/WindowsStablePathCustody.Promotion.cs": 638,
+    "src/Nvt.Core/Files/Windows/WindowsStablePathCustody.Promotion.cs": 456,
     "src/Nvt.Core/Launcher/Coordination/ManagedMutationCoordinator.Install.cs": 81,
     "src/Nvt.Core/Launcher/Coordination/ManagedMutationCoordinator.cs": 81,
     "src/Nvt.Core/Launcher/Transport/AnonymousPipeManagedApplicationProcess.cs": 202,

@@ -45,7 +45,7 @@ public sealed class ProcessLaunchGateTests
 
         Assert.Equal(0, process.ExitCode);
         Assert.Empty(leaked);
-        Assert.Equal("started", await File.ReadAllTextAsync(
+        Assert.Equal("started", await TestFiles.ReadAllTextAsync(
             marker,
             TestContext.Current.CancellationToken));
     }
@@ -101,7 +101,7 @@ public sealed class ProcessLaunchGateTests
 
         Assert.Equal(0, recovered.ExitCode);
         Assert.Empty(leaked);
-        Assert.Equal("started", await File.ReadAllTextAsync(
+        Assert.Equal("started", await TestFiles.ReadAllTextAsync(
             recoveredMarker,
             TestContext.Current.CancellationToken));
     }
@@ -203,7 +203,7 @@ public sealed class ProcessLaunchGateTests
         string[] expected = [environmentValue, Path.GetFullPath(workingDirectory), .. arguments];
         Assert.Equal(
             expected,
-            await File.ReadAllLinesAsync(marker, TestContext.Current.CancellationToken));
+            await TestFiles.ReadLinesAsync(marker, TestContext.Current.CancellationToken));
     }
 
     /// <summary>Final validation runs after native preparation and rejects changed custody.</summary>
