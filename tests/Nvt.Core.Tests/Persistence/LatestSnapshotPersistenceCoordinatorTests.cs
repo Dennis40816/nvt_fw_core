@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
 using Nvt.Core.Persistence;
+using Nvt.Core.TestSupport;
 using Xunit;
 
 namespace Nvt.Core.Tests.Persistence;
@@ -14,7 +15,7 @@ public sealed class LatestSnapshotPersistenceCoordinatorTests
     public async Task CoordinatorKeepsLatestQueuedSnapshot()
     {
         TaskCompletionSource firstStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        TaskCompletionSource releaseFirst = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseFirst = new SignalWait("releaseFirst");
         List<string> savedSources = [];
         LatestSnapshotPersistenceCoordinator<IReadOnlyList<Snapshot>> coordinator =
             CreateCoordinator(async (snapshots, _) =>
@@ -28,7 +29,7 @@ public sealed class LatestSnapshotPersistenceCoordinatorTests
             if (string.Equals(source, "first.json", StringComparison.Ordinal))
             {
                 firstStarted.SetResult();
-                await releaseFirst.Task;
+                await releaseFirst.WaitAsync(CancellationToken.None);
             }
         });
 
@@ -36,7 +37,7 @@ public sealed class LatestSnapshotPersistenceCoordinatorTests
         await firstStarted.Task.WaitAsync(TestContext.Current.CancellationToken);
         coordinator.Queue([CreateSnapshot("superseded.json")]);
         coordinator.Queue([CreateSnapshot("latest.json")]);
-        releaseFirst.SetResult();
+        releaseFirst.Set();
 
         await coordinator.WaitForIdleAsync().WaitAsync(TestContext.Current.CancellationToken);
 
@@ -49,12 +50,12 @@ public sealed class LatestSnapshotPersistenceCoordinatorTests
     {
         IReadOnlyList<Snapshot> persisted = [];
         TaskCompletionSource saveStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        TaskCompletionSource releaseSave = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseSave = new SignalWait("releaseSave");
         LatestSnapshotPersistenceCoordinator<IReadOnlyList<Snapshot>> coordinator =
             CreateCoordinator(async (snapshots, cancellationToken) =>
         {
             saveStarted.SetResult();
-            await releaseSave.Task;
+            await releaseSave.WaitAsync(CancellationToken.None);
             cancellationToken.ThrowIfCancellationRequested();
             persisted = snapshots;
         });
@@ -64,7 +65,7 @@ public sealed class LatestSnapshotPersistenceCoordinatorTests
         Task completion = coordinator.CompleteAsync();
 
         Assert.False(completion.IsCompleted);
-        releaseSave.SetResult();
+        releaseSave.Set();
         await completion.WaitAsync(TestContext.Current.CancellationToken);
         Assert.Equal(
             "latest-before-close.json",
@@ -78,7 +79,7 @@ public sealed class LatestSnapshotPersistenceCoordinatorTests
     public async Task CoordinatorReopenSerializesNewSnapshotAfterDelayedOldSave()
     {
         TaskCompletionSource oldStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        TaskCompletionSource releaseOld = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseOld = new SignalWait("releaseOld");
         List<string> persisted = [];
         LatestSnapshotPersistenceCoordinator<IReadOnlyList<Snapshot>> coordinator =
             CreateCoordinator(async (snapshots, _) =>
@@ -87,7 +88,7 @@ public sealed class LatestSnapshotPersistenceCoordinatorTests
                 if (name == "old.json")
                 {
                     oldStarted.SetResult();
-                    await releaseOld.Task;
+                    await releaseOld.WaitAsync(CancellationToken.None);
                 }
                 lock (persisted)
                 {
@@ -100,7 +101,7 @@ public sealed class LatestSnapshotPersistenceCoordinatorTests
         Task sealedTail = coordinator.CompleteAsync();
         coordinator.Reopen();
         coordinator.Queue([CreateSnapshot("new.json")]);
-        releaseOld.SetResult();
+        releaseOld.Set();
         await Task.WhenAll(sealedTail, coordinator.CompleteAsync())
             .WaitAsync(TestContext.Current.CancellationToken);
 
@@ -141,7 +142,7 @@ public sealed class LatestSnapshotPersistenceCoordinatorTests
     public async Task CoordinatorReportsTerminalSavesButNotSupersededOnes()
     {
         TaskCompletionSource firstStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        TaskCompletionSource releaseFirst = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseFirst = new SignalWait("releaseFirst");
         List<string> saved = [];
         List<string> outcomes = [];
         var coordinator = new LatestSnapshotPersistenceCoordinator<string>(
@@ -156,7 +157,7 @@ public sealed class LatestSnapshotPersistenceCoordinatorTests
                 {
                     firstStarted.SetResult();
                     // The write ignores its cancellation and finishes after it was superseded.
-                    await releaseFirst.Task;
+                    await releaseFirst.WaitAsync(CancellationToken.None);
                 }
                 else if (snapshot == "failed")
                 {
@@ -176,7 +177,7 @@ public sealed class LatestSnapshotPersistenceCoordinatorTests
         await firstStarted.Task.WaitAsync(TestContext.Current.CancellationToken);
         coordinator.Queue("superseded");
         coordinator.Queue("failed");
-        releaseFirst.SetResult();
+        releaseFirst.Set();
         await coordinator.WaitForIdleAsync().WaitAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(["first", "failed"], saved);
@@ -194,7 +195,7 @@ public sealed class LatestSnapshotPersistenceCoordinatorTests
     public async Task GenerationStaysCurrentOnlyUntilANewerSnapshotIsQueued()
     {
         TaskCompletionSource bStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        TaskCompletionSource releaseB = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseB = new SignalWait("releaseB");
         List<(Exception? Failure, long Generation)> reported = [];
         var coordinator = new LatestSnapshotPersistenceCoordinator<string>(
             async (snapshot, _) =>
@@ -202,7 +203,7 @@ public sealed class LatestSnapshotPersistenceCoordinatorTests
                 if (snapshot == "B")
                 {
                     bStarted.SetResult();
-                    await releaseB.Task;
+                    await releaseB.WaitAsync(CancellationToken.None);
                 }
             },
             static snapshot => snapshot,
@@ -229,7 +230,7 @@ public sealed class LatestSnapshotPersistenceCoordinatorTests
         // a terminal, non-superseded save; only B's own future report may still clear a notice for this state.
         Assert.False(coordinator.IsCurrentGeneration(aGeneration));
 
-        releaseB.SetResult();
+        releaseB.Set();
         await coordinator.WaitForIdleAsync().WaitAsync(TestContext.Current.CancellationToken);
         Assert.Equal(2, reported.Count);
         (Exception? bFailure, long bGeneration) = reported[1];
@@ -310,7 +311,7 @@ public sealed class LatestSnapshotPersistenceCoordinatorTests
     public async Task ShutdownRejectsSnapshotStillBeingCaptured()
     {
         TaskCompletionSource saveStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        TaskCompletionSource releaseSave = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseSave = new SignalWait("releaseSave");
         TaskCompletionSource captureStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
         using var releaseCapture = new ManualResetEventSlim();
         List<string> saved = [];
@@ -319,7 +320,7 @@ public sealed class LatestSnapshotPersistenceCoordinatorTests
             async (snapshot, cancellationToken) =>
             {
                 saveStarted.SetResult();
-                await releaseSave.Task;
+                await releaseSave.WaitAsync(CancellationToken.None);
                 cancellationToken.ThrowIfCancellationRequested();
                 saved.Add(snapshot);
             },
@@ -350,7 +351,7 @@ public sealed class LatestSnapshotPersistenceCoordinatorTests
             InvalidOperationException rejected = await racingQueue.WaitAsync(TestContext.Current.CancellationToken);
             Assert.Equal("Local-state persistence is already completing.", rejected.Message);
 
-            releaseSave.SetResult();
+            releaseSave.Set();
             await completion.WaitAsync(TestContext.Current.CancellationToken);
 
             Assert.Equal(["admitted"], saved);
@@ -363,7 +364,7 @@ public sealed class LatestSnapshotPersistenceCoordinatorTests
         finally
         {
             releaseCapture.Set();
-            _ = releaseSave.TrySetResult();
+            _ = releaseSave.Set();
             await racingQueue.WaitAsync(TestContext.Current.CancellationToken);
             await coordinator.CompleteAsync().WaitAsync(TestContext.Current.CancellationToken);
         }
@@ -424,7 +425,7 @@ public sealed class LatestSnapshotPersistenceCoordinatorTests
     public async Task QueueCapturesMutableInputBeforeBackgroundSave()
     {
         TaskCompletionSource firstStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        TaskCompletionSource releaseFirst = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseFirst = new SignalWait("releaseFirst");
         List<string> saved = [];
         LatestSnapshotPersistenceCoordinator<IReadOnlyList<Snapshot>> coordinator =
             CreateCoordinator(async (snapshots, _) =>
@@ -434,7 +435,7 @@ public sealed class LatestSnapshotPersistenceCoordinatorTests
                 if (name == "first")
                 {
                     firstStarted.SetResult();
-                    await releaseFirst.Task;
+                    await releaseFirst.WaitAsync(CancellationToken.None);
                 }
             });
 
@@ -443,7 +444,7 @@ public sealed class LatestSnapshotPersistenceCoordinatorTests
         List<Snapshot> mutable = [CreateSnapshot("captured")];
         coordinator.Queue(mutable);
         mutable[0] = CreateSnapshot("mutated");
-        releaseFirst.SetResult();
+        releaseFirst.Set();
         await coordinator.CompleteAsync().WaitAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(["first", "captured"], saved);
