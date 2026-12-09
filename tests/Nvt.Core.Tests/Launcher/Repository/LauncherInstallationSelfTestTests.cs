@@ -70,6 +70,53 @@ public sealed class LauncherInstallationSelfTestTests
         Assert.Equal(0, fixture.LauncherStore.Reads);
     }
 
+    /// <summary>A launcher-state read failure stops before Bootstrap observation or terminal reads.</summary>
+    /// <param name="input">The launcher-state read failure.</param>
+    /// <param name="expected">The corresponding self-test issue.</param>
+    [Theory]
+    [InlineData(LauncherBootstrapStateLoadIssue.Missing, LauncherInstallationSelfTestIssue.LauncherStateMissing)]
+    [InlineData(LauncherBootstrapStateLoadIssue.Invalid, LauncherInstallationSelfTestIssue.LauncherStateInvalid)]
+    [InlineData(LauncherBootstrapStateLoadIssue.Unavailable, LauncherInstallationSelfTestIssue.LauncherStateUnavailable)]
+    public async Task LauncherReadFailurePrecedesBootstrapObservation(
+        LauncherBootstrapStateLoadIssue input, LauncherInstallationSelfTestIssue expected)
+    {
+        using var fixture = new SelfTestFixture();
+        fixture.LauncherStore.Initial = new(null, input);
+        File.Delete(fixture.BootstrapPath);
+        var result = await fixture.Query().QueryAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(expected, result.Issue);
+        Assert.Null(result.Bootstrap);
+        Assert.Null(result.ActiveLauncher);
+        Assert.Equal(1, fixture.AppReader.Reads);
+        Assert.Equal(1, fixture.LauncherStore.Reads);
+        Assert.Equal(0, fixture.LauncherStore.Writes);
+    }
+
+    /// <summary>An unreadable terminal app snapshot stops before the terminal launcher read.</summary>
+    /// <param name="launcherUnreadable">Whether the launcher rather than the app becomes unreadable.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task TerminalReadFailurePublishesNoPartialFacts(bool launcherUnreadable)
+    {
+        using var fixture = new SelfTestFixture();
+        if (launcherUnreadable)
+        {
+            fixture.LauncherStore.Terminal = new(null, LauncherBootstrapStateLoadIssue.Unavailable);
+        }
+        else
+        {
+            fixture.AppReader.Terminal = new(null, VersionManagerStateLoadIssue.Unavailable);
+        }
+        var result = await fixture.Query().QueryAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(LauncherInstallationSelfTestIssue.StateChanged, result.Issue);
+        Assert.Null(result.Bootstrap);
+        Assert.Null(result.ActiveLauncher);
+        Assert.Equal(2, fixture.AppReader.Reads);
+        Assert.Equal(launcherUnreadable ? 2 : 1, fixture.LauncherStore.Reads);
+        Assert.Equal(0, fixture.LauncherStore.Writes);
+    }
+
     /// <summary>The fixed executable ceiling rejects zero, negative and one byte above the frozen maximum.</summary>
     [Theory]
     [InlineData(-1)]
