@@ -392,17 +392,23 @@ public sealed partial class ManagedFirstInstallationBootstrapOutcomeTests : Firs
                 (ManagedFirstInstallationOutcome)999,
                 Root("undefined-outcome"),
                 ManagedAppVersion.Parse("1.0.7")));
-        _ = Assert.Throws<ArgumentException>(() =>
+        var resultException = Assert.Throws<ArgumentException>(() =>
             _ = new ManagedFirstInstallationResult(
                 ManagedFirstInstallationOutcome.InstalledButLaunchFailed,
                 Root("invalid-result"),
                 ManagedAppVersion.Parse("1.0.7")));
-        _ = Assert.Throws<ArgumentException>(() =>
+        Assert.Equal("LaunchFailure", resultException.ParamName);
+        Assert.Equal("First-install result carries an invalid launch-failure shape. (Parameter 'LaunchFailure')",
+            resultException.Message);
+        var exitCodeException = Assert.Throws<ArgumentException>(() =>
             _ = new ManagedFirstInstallationLaunchFailure(
                 ManagedFirstInstallationLaunchStage.ApplicationReady,
                 ManagedFirstInstallationLaunchIssue.Busy,
                 ImmutableBootstrapExitCodeCodec.EncodeFailure(
                     ImmutableBootstrapExitIssue.StartFailed)));
+        Assert.Equal("ExitCode", exitCodeException.ParamName);
+        Assert.Equal("Bootstrap boundary, issue, and exit code contradict one another. (Parameter 'ExitCode')",
+            exitCodeException.Message);
         _ = Assert.Throws<ArgumentException>(() =>
             _ = new ManagedFirstInstallationLaunchFailure(
                 ManagedFirstInstallationLaunchStage.ApplicationReady,
