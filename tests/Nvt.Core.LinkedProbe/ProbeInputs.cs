@@ -1,5 +1,7 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
+using Nvt.Core.Hosting;
+
 namespace Nvt.Core.LinkedProbe;
 
 internal sealed class ProbeInputs
@@ -36,7 +38,7 @@ internal sealed class ProbeInputs
 
     internal string? Optional(string name) => _values.TryGetValue(name, out string? value)
         ? value
-        : Environment.GetEnvironmentVariable("CORE_LINKED_PROBE_" + name.Replace('-', '_').ToUpperInvariant());
+        : HostEnvironment.GetVariable("CORE_LINKED_PROBE_" + name.Replace('-', '_').ToUpperInvariant());
 
     internal string Required(string name) => Optional(name) ??
         throw new ProbeInputException("Missing input: " + name);
