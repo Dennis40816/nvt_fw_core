@@ -19,7 +19,7 @@ public sealed class RepositoryOpenFailureTests
     [InlineData("..", true)]
     [InlineData(".", true)]
     [InlineData("reference/nested/data.bin", false)]
-    public async Task HeldInstalledEntryNamesItsSharingViolation(string relativePath, bool directory)
+    public async Task HeldInstalledEntryNamesItsSharingViolationAsync(string relativePath, bool directory)
     {
         RepositoryFixture.RequireWindows();
         var steps = new List<string>();
@@ -42,7 +42,7 @@ public sealed class RepositoryOpenFailureTests
 
     /// <summary>A held staging directory makes the version-tree creation name the staging open and the sharing violation.</summary>
     [Fact]
-    public async Task HeldStagingDirectoryNamesItsSharingViolation()
+    public async Task HeldStagingDirectoryNamesItsSharingViolationAsync()
     {
         RepositoryFixture.RequireWindows();
         var steps = new List<string>();
@@ -61,7 +61,7 @@ public sealed class RepositoryOpenFailureTests
 
     /// <summary>A file where the staging directory belongs names the status behind the ReparsePoint issue.</summary>
     [Fact]
-    public async Task StagingFileNamesTheStatusBehindReparsePoint()
+    public async Task StagingFileNamesTheStatusBehindReparsePointAsync()
     {
         RepositoryFixture.RequireWindows();
         var steps = new List<string>();
