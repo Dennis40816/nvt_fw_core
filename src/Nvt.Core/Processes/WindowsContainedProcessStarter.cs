@@ -7,6 +7,7 @@ using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using System.Text;
 using Microsoft.Win32.SafeHandles;
+using static Nvt.Core.WindowsNativeMethods;
 
 namespace Nvt.Core.Processes;
 
@@ -397,9 +398,6 @@ internal static partial class WindowsContainedProcessStarter
         private uint _threadId;
     }
 #pragma warning restore IDE0044
-
-    [LibraryImport("kernel32.dll", EntryPoint = "GetCurrentProcess")]
-    private static partial IntPtr GetCurrentProcess();
 
     [LibraryImport("kernel32.dll", EntryPoint = "DuplicateHandle", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]

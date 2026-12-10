@@ -18,7 +18,7 @@ internal sealed class ProbeJob : IDisposable
         {
             throw new PlatformNotSupportedException("Named Jobs require Windows.");
         }
-        _handle = CreateJobObject(IntPtr.Zero, Name);
+        _handle = new SafeFileHandle(WindowsNativeMethods.CreateJobObject(IntPtr.Zero, Name), ownsHandle: true);
         if (_handle.IsInvalid)
         {
             int error = Marshal.GetLastPInvokeError();
@@ -46,7 +46,8 @@ internal sealed class ProbeJob : IDisposable
         {
             throw new PlatformNotSupportedException("Named Jobs require Windows.");
         }
-        if (!TerminateJobObject(_handle, code))
+        // ProbeJob owns _handle until Dispose, so the raw handle stays valid for this call.
+        if (!WindowsNativeMethods.TerminateJobObject(_handle.DangerousGetHandle(), code))
         {
             throw new Win32Exception(Marshal.GetLastPInvokeError());
         }
@@ -63,13 +64,6 @@ internal sealed class ProbeJob : IDisposable
             _handle.Dispose();
         }
     }
-
-    [DllImport("kernel32.dll", EntryPoint = "CreateJobObjectW", CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern SafeFileHandle CreateJobObject(IntPtr attributes, string name);
-
-    [DllImport("kernel32.dll", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool TerminateJobObject(SafeFileHandle job, uint code);
 
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]

@@ -216,5 +216,5 @@ internal static class LauncherModes
 
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool GetHandleInformation(IntPtr handle, out uint flags);
+    internal static extern bool GetHandleInformation(IntPtr handle, out uint flags);
 }
