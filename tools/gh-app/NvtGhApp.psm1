@@ -214,6 +214,17 @@ function Invoke-GhAppGh {
     }
 }
 
+# The first 300 characters of gh's error text as ": <text>", or '' when there is none. The caller removes its own
+# token first. Any other GitHub token pattern is also removed, and line breaks become spaces.
+function Get-GhAppErrorDetail {
+    param([AllowNull()][string]$ErrorText)
+    if ([string]::IsNullOrWhiteSpace($ErrorText)) { return '' }
+    $text = $ErrorText -replace '(gh[opsur]_|github_pat_)[A-Za-z0-9_]+', '[redacted]'
+    $text = ($text -replace '[\x00-\x20\x7f]+', ' ').Trim()
+    if ($text.Length -gt 300) { $text = $text.Substring(0, 300) }
+    ": $text"
+}
+
 function Invoke-GhAppGhOnce {
     param([hashtable]$Context, [string[]]$Arguments, [string]$ApiPath,
         [AllowNull()][string]$InputText, [switch]$AsApp, [int[]]$AllowedExitCodes = @(0), [switch]$AllowNotFound,
@@ -257,6 +268,8 @@ function Invoke-GhAppGhOnce {
         if ($process.ExitCode -notin $AllowedExitCodes) {
             if ($AllowNotFound -and $status -eq '404') { return $null }
             $failure = "HTTP $status $ApiPath"
+            # With no status the message alone cannot show the cause, so add the start of gh's error text.
+            if ($status -eq 'unknown') { $failure += Get-GhAppErrorDetail $errorText }
             throw 'Child failed.'
         }
         [pscustomobject]@{ Output = $output; ExitCode = $process.ExitCode; ErrorText = $errorText }

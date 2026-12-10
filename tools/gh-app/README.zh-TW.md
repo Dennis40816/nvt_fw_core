@@ -583,8 +583,11 @@ Merge-GhAppTierBPullRequest -Number 7 -ExpectedHeadSha $head -LogPath .\merge.lo
 - 只有一個 `gh` 子程序透過 `GH_TOKEN` 取得 token。父程序環境不變。
 - 設定檔、review ledger、helper、DPAPI 檔和 `gh` 都必須在所有 repository 之外。helper 失敗時，錯誤訊息只多加 helper 的結束碼。
 - 請求內容透過 stdin 傳遞，不建立暫存 payload 檔案。
-- 意外回顯的 token 會替換為 `[redacted]`。捕捉的錯誤內容不會傳給呼叫端或紀錄。
-- 程序或 API 錯誤只包含 `HTTP <status> <API path>`。無法取得 status 時使用 `unknown`。
+- 意外回顯的 token 會替換為 `[redacted]`。捕捉的錯誤內容只在 gh 失敗且沒有印出 HTTP status 時，傳給呼叫端與 merge log。
+- 程序或 API 錯誤包含 `HTTP <status> <API path>`。無法取得 status 時使用 `unknown`。
+- gh 失敗且沒有印出 HTTP status 時，訊息再加上 `: ` 與 gh 錯誤內容的前 300 個字元。
+- 其他 unknown 失敗不加內容，例如 token helper 失敗、找不到 gh、回應不是 JSON。
+- 加上之前，App token 與其他符合 GitHub token 格式的字串都換成 `[redacted]`，換行換成空白。
 - 讀取在 status 為 unknown、429 或 5xx 時重試，最多 3 次，間隔 2 秒與 4 秒。第三次失敗後，訊息結尾加上 `(after 3 attempts)`。
 - 寫入一律不重試，因為 GitHub 可能已經套用。例如留言、更新 ref、更新分支與合併。
 - 寫入仍會重試 App token 的申請，最多 3 次。這一步在 gh 啟動前失敗，不會有任何請求送到 GitHub。

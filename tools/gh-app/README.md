@@ -654,10 +654,13 @@ A failed run on a head cannot be repaired from here. The owner re-runs it, or th
 - The parent environment never receives the App token.
 - Request bodies travel through stdin, without temporary payload files.
 - Captured output replaces an accidentally echoed token with `[redacted]`.
-- Captured error text never reaches callers or logs.
-- Process and API failures report only `HTTP <status> <API path>`. A helper failure adds only the helper's exit code.
+- Captured error text reaches callers and the merge log only when gh fails and prints no HTTP status.
+- Process and API failures report `HTTP <status> <API path>`. A helper failure adds only the helper's exit code.
 - The config file, review ledger, helper, DPAPI file and `gh` must all be outside every repository.
 - An unavailable HTTP status appears as `unknown`.
+- When gh fails and prints no HTTP status, the message adds `: ` and the first 300 characters of gh's error text.
+- Other unknown failures add nothing. Examples are a token helper failure, a missing gh and an answer that is not JSON.
+- Before that, the App token and any other GitHub token pattern become `[redacted]`, and line breaks become spaces.
 - A read retries up to three attempts, after 2 and 4 seconds, when its status is unknown, 429 or 5xx. After the third failure the message ends with `(after 3 attempts)`.
 - A write never retries, because GitHub may have applied it. Examples are comments, ref updates, branch updates and merges.
 - A write still retries its App token request up to three attempts. That step fails before gh starts, so nothing reaches GitHub.

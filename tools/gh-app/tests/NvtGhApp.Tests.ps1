@@ -1062,6 +1062,19 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
             $message | Should Be "HTTP 403 /repos/$script:RepositoryName/issues/7/comments"
             Assert-NoToken $message
         }
+        It 'adds the redacted start of gh error text when the status is unknown' {
+            $otherToken = 'ghp_' + 'OTHER123'
+            $errorText = "connect failed __TOKEN__`r`nsaw $otherToken " + ('x' * 400)
+            Set-Responses @((New-ApiStep issues/7/comments POST -App -ExitCode 1 -ErrorText $errorText))
+            $message = Get-Message { Add-GhAppComment 7 $script:BodyFile }
+            $prefix = "HTTP unknown /repos/$script:RepositoryName/issues/7/comments: "
+            $message.StartsWith($prefix) | Should Be $true
+            $detail = $message.Substring($prefix.Length)
+            $detail.StartsWith('connect failed [redacted] saw [redacted] xxx') | Should Be $true
+            $detail.Length | Should Be 300
+            $message.Contains($otherToken) | Should Be $false
+            Assert-NoToken $message
+        }
         It 'reports an unknown status without returning malformed JSON' {
             Set-Responses @((New-ApiStep issues/7/comments POST -App -RawOutput '__TOKEN__'))
             $message = Get-Message { Add-GhAppComment 7 $script:BodyFile }
