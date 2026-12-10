@@ -25,15 +25,8 @@ public sealed class WindowsStableRelativeWriteTreeEdgesTests
         {
             if (Path.GetFileName(directory) == "external-tools")
             {
-                try
-                {
-                    Directory.CreateSymbolicLink(Path.Combine(directory, "worker"), outside);
-                    injected = true;
-                }
-                catch (UnauthorizedAccessException error)
-                {
-                    Assert.Skip($"Symbolic-link privilege is unavailable: {error.Message}");
-                }
+                TestSymbolicLinks.CreateDirectoryOrSkip(Path.Combine(directory, "worker"), outside);
+                injected = true;
             }
         });
         var error = Assert.Throws<IOException>(() => tree.CreateFile("external-tools/worker/probe.exe"));
