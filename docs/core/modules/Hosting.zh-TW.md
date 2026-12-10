@@ -1,8 +1,8 @@
 [English](Hosting.md) | [中文](Hosting.zh-TW.md)
 
-# Hosting：KnownFolders 與 HostEnvironment
+# Hosting：KnownFolders、HostEnvironment 與 AppBuildChannel
 
-`Nvt.Core.Hosting` 有兩個靜態讀取器，讓應用程式問作業系統自己在哪裡執行。每個讀取器是 Core 內該項禁用呼叫的唯一位置。應用程式呼叫讀取器，自己的程式碼不再直接呼叫 `Environment.GetFolderPath` 與 `Environment.GetEnvironmentVariable`。兩個讀取器都列在 `eng/code-health/seam-owners.json` 的永久 seam。
+`Nvt.Core.Hosting` 有兩個靜態讀取器，讓應用程式問作業系統自己在哪裡執行。另有一個純版本判定類別 [`AppBuildChannel`](#appbuildchannel)。每個讀取器是 Core 內該項禁用呼叫的唯一位置。應用程式呼叫讀取器，自己的程式碼不再直接呼叫 `Environment.GetFolderPath` 與 `Environment.GetEnvironmentVariable`。兩個讀取器都列在 `eng/code-health/seam-owners.json` 的永久 seam。
 
 ## 公開 API
 
@@ -15,6 +15,11 @@ public static class KnownFolders
 public static class HostEnvironment
 {
     public static string? GetVariable(string name);
+}
+
+public static class AppBuildChannel
+{
+    public static bool IsDevelopmentVersion(string? informationalVersion);
 }
 ```
 

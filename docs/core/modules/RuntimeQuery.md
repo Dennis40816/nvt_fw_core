@@ -495,10 +495,19 @@ The request carries null arguments when no command arguments remain.
 ### Command-line verification
 
 `RuntimeQueryCommandLineCases` holds all 40 frozen input and expected-output rows in one reusable test table.
-Four added rows cover `--=x`, `--a=b=c`, an empty command, and a command with surrounding spaces.
+Fourteen added rows cover these inputs:
+
+- `--=x`, `--=x value` and `--a=b=c`.
+- An empty command and a command with surrounding spaces.
+- Empty and overflowing `--timeout-ms` values.
+- A bad timeout and a token without `--`, in both orders.
+- `--` with an empty value.
+- JSON switches given with `=`, and a valueless key before an output switch.
+- A padded upper-case `--TIMEOUT-MS=` value, and a repeated timeout where the last value wins.
+
 The frozen query-only row covers an empty argument list after `query`.
 Tests compare exact stdout strings and request frames with `Environment.NewLine`.
-The three timeout rows inspect the private parser, as the source tests do.
+The five timeout rows (three frozen, two added) inspect the private parser, as the source tests do.
 The Program row reproduces the caller's exit-code assignment without starting a UI.
 All pipe tests share one collection with parallel execution disabled.
 Tests use unique pipe names for connections and bounded waits.

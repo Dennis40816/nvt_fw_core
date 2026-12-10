@@ -1,8 +1,8 @@
 [English](Hosting.md) | [中文](Hosting.zh-TW.md)
 
-# Hosting: KnownFolders and HostEnvironment
+# Hosting: KnownFolders, HostEnvironment and AppBuildChannel
 
-`Nvt.Core.Hosting` holds the two static readers that a host uses to ask the operating system where it runs. Each reader is the one place in Core for its banned call. A host calls the reader and keeps `Environment.GetFolderPath` and `Environment.GetEnvironmentVariable` out of its own code. Both readers are listed as permanent seams in `eng/code-health/seam-owners.json`.
+`Nvt.Core.Hosting` holds two static readers that a host uses to ask the operating system where it runs. It also holds one pure version classifier, [`AppBuildChannel`](#appbuildchannel). Each reader is the one place in Core for its banned call. A host calls the reader and keeps `Environment.GetFolderPath` and `Environment.GetEnvironmentVariable` out of its own code. Both readers are listed as permanent seams in `eng/code-health/seam-owners.json`.
 
 ## Public API
 
@@ -15,6 +15,11 @@ public static class KnownFolders
 public static class HostEnvironment
 {
     public static string? GetVariable(string name);
+}
+
+public static class AppBuildChannel
+{
+    public static bool IsDevelopmentVersion(string? informationalVersion);
 }
 ```
 
