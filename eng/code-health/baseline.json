@@ -3596,16 +3596,6 @@
       "path": "src/Nvt.Core/Threading/UiEventRunner.cs"
     },
     {
-      "rule": "FORMAT:IDE0005",
-      "syntaxHash": "8587cb27cdb4d2e0850af2e5b54b14f03ac80e4e2bc7e2536b17ed9db78ab30d",
-      "member": "<global>",
-      "count": 6,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE0005",
-      "path": "tests/Nvt.Core.Tests/Launcher/Coordination/LauncherBootstrapCoordinatorTests.Stores.cs"
-    },
-    {
       "rule": "FORMAT:WHITESPACE",
       "syntaxHash": "d902839e326c2bede596e0c7df72aa18e0c68c4d210731edbd48b966e80a39c2",
       "member": "Nvt.Core.Avalonia.Tests.Panels.WorkspaceShellTests.EveryContentSlotAppearsInItsFrozenRegion()",
