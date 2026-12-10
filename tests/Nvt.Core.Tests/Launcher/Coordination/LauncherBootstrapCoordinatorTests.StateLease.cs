@@ -65,11 +65,13 @@ public sealed partial class LauncherBootstrapCoordinatorTests
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         var launcherStore = new RecordingLauncherStateStore(FollowUpLauncherState(path));
         var process = FollowUpProcess(path, app);
+        int launcherLoadsAtCancel = -1;
         Action cancelLoad = () =>
         {
             if (app.WriteLeaseCount == 2)
             {
                 Assert.True(app.HoldsWriter);
+                launcherLoadsAtCancel = launcherStore.LoadCount;
                 cancellation.Cancel();
             }
         };
@@ -81,6 +83,8 @@ public sealed partial class LauncherBootstrapCoordinatorTests
             coordinator.RunAsync(cancellation.Token).AsTask());
 
         Assert.Equal(cancellation.Token, observed.CancellationToken);
+        // The re-read itself observes the token: no launcher journal is read after the cancel.
+        Assert.Equal(launcherLoadsAtCancel, launcherStore.LoadCount);
         Assert.Equal(2, app.WriteLeaseCount);
         Assert.Equal(FollowUpPhase(path), launcherStore.Current!.Pending!.Phase);
         await AssertWriterReleasedAsync(app);
@@ -234,6 +238,24 @@ public sealed partial class LauncherBootstrapCoordinatorTests
             app.Trace.Where(entry => entry.StartsWith("process:", StringComparison.Ordinal)));
         Assert.Null(launcherStore.Current!.Pending);
         Assert.Equal(3, app.WriteLeaseCount);
+        await AssertWriterReleasedAsync(app);
+    }
+
+    // The serialized launcher store asserts that the writer is still held when it saves.
+    [Fact]
+    public async Task ExistingLaunchFailureClearsGuardUnderWriter()
+    {
+        using var app = new CoordinationStateStore(FollowUpAppState(4));
+        var launcherStore = new CoordinationLauncherStateStore(app, FollowUpLauncherState(4));
+        var coordinator = new LauncherBootstrapCoordinator(Root, app.StatePath, app, launcherStore,
+            new TraceLauncherRepository(app, _launcher100, _launcher101), FollowUpProcess(4, app));
+
+        LauncherBootstrapResult result = await coordinator.RunAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(LauncherBootstrapOutcome.StartFailed, result.Outcome);
+        Assert.Equal(_launcher100, result.FailedLauncher);
+        Assert.Null(launcherStore.State!.Pending);
+        Assert.Equal(2, app.WriteLeaseCount);
         await AssertWriterReleasedAsync(app);
     }
 

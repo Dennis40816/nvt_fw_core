@@ -28,6 +28,8 @@ internal static partial class ManagedMutationTestSupport
 
         internal Action? BeforeInstall { get; set; }
 
+        internal Action<CancellationToken>? BeforeInventory { get; set; }
+
         internal int DeleteCalls { get; private set; }
 
         internal ManagedVersionDeleteIssue DeleteIssue { get; set; }
@@ -94,6 +96,7 @@ internal static partial class ManagedMutationTestSupport
             CancellationToken cancellationToken)
         {
             InventoryCalls++;
+            BeforeInventory?.Invoke(cancellationToken);
             if (InventoryResultOverride is { } result)
             {
                 return ValueTask.FromResult(result);

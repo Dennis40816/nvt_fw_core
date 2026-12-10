@@ -168,6 +168,73 @@ public sealed class ManagedMutationRecoveryStepTests
         fixture.AssertStillPending(result.Snapshot);
     }
 
+    /// <summary>The inventory refresh after the retry still observes the caller's cancellation.</summary>
+    [Theory]
+    [InlineData(ManagedVersionMutationKind.Install)]
+    [InlineData(ManagedVersionMutationKind.Delete)]
+    public async Task InstallRetryInventoryRefreshObservesCancellation(ManagedVersionMutationKind kind)
+    {
+        using var fixture = new RecoveryFixture(kind);
+        bool refreshSawCancellation = false;
+        fixture.Repository.BeforeInventory = token =>
+        {
+            // Call 4 is the refresh inside the shared recovery step (see the traces above).
+            if (fixture.Repository.InventoryCalls != 4) { return; }
+            fixture.Cancellation.Cancel();
+            refreshSawCancellation = token.IsCancellationRequested;
+            token.ThrowIfCancellationRequested();
+        };
+
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => fixture.InstallAsync().AsTask());
+
+        Assert.True(refreshSawCancellation);
+        Assert.Equal(2, fixture.Store.SaveCount);
+        Assert.Null(fixture.Store.State.PendingMutation);
+        Assert.False(fixture.Store.HoldsWriter);
+    }
+
+    /// <summary>Install after the retry starts from the recovered state, not from the journal it replaced.</summary>
+    [Fact]
+    public async Task InstallAfterRetryStartsFromRecoveredState()
+    {
+        using var fixture = new RecoveryFixture(ManagedVersionMutationKind.Delete);
+
+        VersionInstallOperationResult result = await fixture.InstallAsync("0.10.6");
+
+        Assert.Equal(ManagedVersionInstallIssue.None, result.Install.Issue);
+        Assert.Null(fixture.Store.State.PendingMutation);
+        Assert.Contains(fixture.Store.State.Admissions, item => item.Version == ManagedAppVersion.Parse("0.10.6"));
+        Assert.DoesNotContain(fixture.Store.State.Admissions, item => item.Version == ManagedAppVersion.Parse("0.10.4"));
+    }
+
+    /// <summary>A failed install stays StateUnavailable when its journal clears but the refresh cannot read inventory.</summary>
+    [Fact]
+    public async Task FailedInstallRefreshFailureMapsToStateUnavailable()
+    {
+        VersionManagerState initial = State([Admission("0.10.5")], "0.10.5", "0.10.5");
+        using var store = new MemoryStateStore(initial);
+        var repository = new TransactionRepository(initial.Admissions)
+        {
+            InstallIssue = ManagedVersionInstallIssue.PromotionFailed,
+        };
+        store.BeforeSave = saved =>
+        {
+            if (repository.InstallCalls == 1 && saved.PendingMutation is null)
+            {
+                repository.InventoryResultOverride = ManagedVersionInventoryReadResult.Unavailable();
+            }
+        };
+        using ManagedMutationCoordinator coordinator = ManagedMutationTestFactory.Create("managed-root", store,
+            new FixedPackageSelection(Catalog("0.10.6")), repository);
+
+        VersionInstallOperationResult result = await coordinator.InstallAsync(
+            ManagedAppVersion.Parse("0.10.6"), TestContext.Current.CancellationToken);
+
+        Assert.Equal(ManagedVersionInstallIssue.StateUnavailable, result.Install.Issue);
+        Assert.Null(store.State.PendingMutation);
+        Assert.Equal(ManagedVersionInventoryReadIssue.Unavailable, result.Snapshot.InventoryIssue);
+    }
+
     private static void AssertDeleteUnavailable(VersionDeleteOperationResult result)
     {
         Assert.Equal(VersionDeleteOperationIssue.StateUnavailable, result.OperationIssue);
@@ -232,8 +299,8 @@ public sealed class ManagedMutationRecoveryStepTests
         internal NotSupportedException Failure { get; } = new("Injected recovery failure.");
         internal List<string> Trace { get; } = [];
 
-        internal ValueTask<VersionInstallOperationResult> InstallAsync() =>
-            _coordinator.InstallAsync(ManagedAppVersion.Parse("0.10.7"), Cancellation.Token);
+        internal ValueTask<VersionInstallOperationResult> InstallAsync(string version = "0.10.7") =>
+            _coordinator.InstallAsync(ManagedAppVersion.Parse(version), Cancellation.Token);
 
         internal ValueTask<VersionDeleteOperationResult> DeleteAsync() =>
             _coordinator.DeleteAsync(ManagedAppVersion.Parse("0.10.5"), false, Cancellation.Token);
