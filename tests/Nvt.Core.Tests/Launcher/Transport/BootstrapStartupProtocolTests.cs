@@ -52,7 +52,7 @@ public sealed class BootstrapStartupProtocolTests
         AssertStartEnvironmentCleared();
         Assert.Equal(0u, WindowsPipeHandles.Flags(duplicate) & 1u);
         pipe.Write("START\n"u8);
-        pipe.Flush();
+        await pipe.FlushAsync(CancellationToken.None);
         Assert.True(await gate.WaitForStartAsync(TestContext.Current.CancellationToken));
         Assert.False(await gate.WaitForStartAsync(TestContext.Current.CancellationToken));
     }
@@ -92,7 +92,7 @@ public sealed class BootstrapStartupProtocolTests
         caller.CancelAfter(TimeSpan.FromSeconds(5));
         Task<bool> pending = gate.WaitForStartAsync(caller.Token).AsTask();
         Assert.False(pending.IsCompleted);
-        caller.Cancel();
+        await caller.CancelAsync();
         _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => await pending);
         Assert.False(WindowsPipeHandles.IsOpen(duplicate));
         Assert.False(await gate.WaitForStartAsync(TestContext.Current.CancellationToken));
@@ -114,7 +114,7 @@ public sealed class BootstrapStartupProtocolTests
         using var environment = StartEnvironment("v1", duplicate);
         using BootstrapStartGate gate = BootstrapStartGate.Capture(TransportFixture.Names);
         pipe.Write(Encoding.UTF8.GetBytes(text));
-        pipe.Dispose();
+        await pipe.DisposeAsync();
         Assert.Equal(accepted, await gate.WaitForStartAsync(TestContext.Current.CancellationToken));
     }
 
@@ -128,7 +128,7 @@ public sealed class BootstrapStartupProtocolTests
         using var environment = StartEnvironment("v1", duplicate);
         using BootstrapStartGate gate = BootstrapStartGate.Capture(TransportFixture.Names);
         pipe.Write(Convert.FromHexString("C328"));
-        pipe.Dispose();
+        await pipe.DisposeAsync();
         Assert.False(await gate.WaitForStartAsync(TestContext.Current.CancellationToken));
     }
 
@@ -161,7 +161,7 @@ public sealed class BootstrapStartupProtocolTests
         using var environment = StartEnvironment("v1", duplicate);
         using BootstrapStartGate gate = BootstrapStartGate.Capture(TransportFixture.Names);
         using var caller = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        caller.Cancel();
+        await caller.CancelAsync();
         _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
             await gate.WaitForStartAsync(caller.Token));
         Assert.False(WindowsPipeHandles.IsOpen(duplicate));
@@ -273,7 +273,7 @@ public sealed class BootstrapStartupProtocolTests
         string duplicate = WindowsPipeHandles.DuplicateClient(pipe);
         using var environment = AdmissionEnvironment(duplicate);
         using BootstrapAdmissionSignal signal = BootstrapAdmissionSignal.Capture(TransportFixture.Names);
-        pipe.Dispose();
+        await pipe.DisposeAsync();
         Assert.False(await signal.ReportAdmittedAsync(TestContext.Current.CancellationToken));
         Assert.False(await signal.ReportAdmittedAsync(TestContext.Current.CancellationToken));
         Assert.False(WindowsPipeHandles.IsOpen(duplicate));

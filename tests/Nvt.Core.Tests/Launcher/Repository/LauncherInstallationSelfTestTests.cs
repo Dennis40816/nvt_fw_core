@@ -166,10 +166,16 @@ internal sealed class SelfTestFixture : IDisposable
         Admission = ContractFixture.Admission(ContractFixture.App100, "self-test-admission", 'c');
         Identity = ContractFixture.CreateIdentity(owner: Admission.Version, ownerAdmissionIdentity: Admission.AdmissionIdentity,
             ownerReleaseManifestSha256: Admission.ReleaseManifestSha256);
-        AppReader = new() { Initial = new(VersionManagerState.Create(null, Admission.Version, Admission.Version,
-            [Admission], null, null, false, managedRootIdentity: Root), VersionManagerStateLoadIssue.None) };
-        LauncherStore = new() { Initial = new(LauncherBootstrapState.Create(Root, Identity, Identity, null, null),
-            LauncherBootstrapStateLoadIssue.None) };
+        AppReader = new()
+        {
+            Initial = new(VersionManagerState.Create(null, Admission.Version, Admission.Version,
+            [Admission], null, null, false, managedRootIdentity: Root), VersionManagerStateLoadIssue.None)
+        };
+        LauncherStore = new()
+        {
+            Initial = new(LauncherBootstrapState.Create(Root, Identity, Identity, null, null),
+            LauncherBootstrapStateLoadIssue.None)
+        };
         BootstrapPath = _workspace.Write("managed/" + ContractFixture.BootstrapFileName, [1, 2, 3]);
     }
 

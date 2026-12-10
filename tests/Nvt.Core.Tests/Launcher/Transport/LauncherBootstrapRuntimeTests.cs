@@ -19,7 +19,7 @@ namespace Nvt.Core.Tests.Launcher.Transport;
 public sealed class LauncherBootstrapRuntimeTests
 {
     private const string JobNamePrefix = @"Local\CoreFixture.ManagedTree";
-    private static readonly string[] ContextKeys =
+    private static readonly string[] _contextKeys =
     [
         TransportFixture.Names.LifetimeContext, TransportFixture.Names.LifetimeHandle,
         TransportFixture.Names.LifetimeJob, TransportFixture.Names.LifetimeStatePath,
@@ -71,7 +71,7 @@ public sealed class LauncherBootstrapRuntimeTests
         environment.Set(TransportFixture.Names.BootstrapIdentity, SerializedIdentity());
         var runtime = Runtime(static (_, _) => throw new InvalidOperationException("Managed state must not be accessed."));
         Assert.Equal(22, await runtime.RunEntryAsync(string.Empty, workspace.GetPath("state.json"), TestContext.Current.CancellationToken));
-        Assert.All(ContextKeys, static name => Assert.Null(HostEnvironment.GetVariable(name)));
+        Assert.All(_contextKeys, static name => Assert.Null(HostEnvironment.GetVariable(name)));
     }
 
     /// <summary>Identity clearing follows lifetime capture, and managed state remains inaccessible until exact START authorization.</summary>
@@ -301,7 +301,7 @@ public sealed class LauncherBootstrapRuntimeTests
         using LauncherReadyInheritance context = runtime.CaptureNestedReadyContext();
         pipe.DisposeLocalCopyOfClientHandle();
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        if (mismatch == "cancelled") { cancellation.Cancel(); }
+        if (mismatch == "cancelled") { await cancellation.CancelAsync(); }
         Assert.False(await runtime.ReportNestedReadyAsync(context, workspace.RootPath, workspace.GetPath("state.json"), cancellation.Token));
         Assert.True(WindowsPipeHandles.IsOpen(handle));
         context.Dispose();
@@ -338,7 +338,7 @@ public sealed class LauncherBootstrapRuntimeTests
     private static LauncherBootstrapRuntimeServices Services(StateStore app, LauncherStore? launcher = null) =>
         new(app, new StateStore(new(null, VersionManagerStateLoadIssue.Missing), new TraceLog()),
             launcher ?? new LauncherStore(new(null, LauncherBootstrapStateLoadIssue.Invalid), new TraceLog()), new UnusedRepositories(), new UnusedRepositories());
-    private static ProtocolEnvironmentScope EmptyContext() => new(ContextKeys.Select(static key => (key, (string?)null)).ToArray());
+    private static ProtocolEnvironmentScope EmptyContext() => new(_contextKeys.Select(static key => (key, (string?)null)).ToArray());
     private static string DuplicateStart(BootstrapStartAuthorization start) => WindowsPipeHandles.Duplicate(start.InheritedHandle.Handle);
     private static string SerializedIdentity() => $"1|{TransportFixture.Descriptor.BootstrapExecutableFileName}|1|{new string('a', 64)}";
     private static ManagedLauncherIdentity Launcher(char digest) => ManagedLauncherIdentity.Create(TransportFixture.Descriptor, 200_000_000,
