@@ -24,20 +24,13 @@
 
 ## 純數值排列計畫
 
-`src/Nvt.Core/Layout/`（命名空間 `Nvt.Core.Layout`）負責換行、末列平衡與項目位置計算。已搜尋 Core 的換行規劃器及數值尺寸／座標型別，沒有符合此契約的既有型別，因此使用數值 tuple，避免另增幾何型別。
-
-- `BalancedWrapLayout.Calculate(IReadOnlyList<(double Width, double Height)> itemSizes, double availableWidth, double itemSpacing, double lineSpacing, bool balanceLastRow)` 回傳 `WrapLayoutPlan`。所有參數由面板傳入，不重複定義預設值。
-- `WrapLayoutPlan.Positions` 是依輸入順序排列、自有儲存空間的唯讀 `(double X, double Y)` 清單；`Width` 與 `Height` 為總尺寸。計畫沒有公開建構函式，也不保留輸入尺寸或列資料。
-- 可用寬度為 NaN、正無限或負無限時皆視為無限寬；有限負值視為零。其他尺寸與間距直接使用輸入值，包含零尺寸、負間距與非有限間距。空輸入一律回傳零尺寸。
-- 寬度比較、列寬逐次累加、平衡時的減法、位置遞增與總高度加總，都保留原本的浮點運算順序。總高度先加總列高再加入所有列間距；位置則逐列累加列高與間距。
+換行、末列平衡與項目位置計算由 [Layout](Layout.zh-TW.md) 負責，契約記錄在該文件。
 
 面板維持公開 API，並以 `Size.Infinity` 量測每個子項目。面板篩選可見子項目、收集數值期望尺寸，再依位置清單的順序對應回可見子項目清單，使用原期望尺寸呼叫 `Arrange`。量測與排列分別依各自寬度產生計畫，不快取計畫。
 
 ## 來源
 
 凍結的父專案基準：儲存庫 `Dennis40816/nvt-freeform-helper`、ref `1.3.x`、完整 commit `e01e07a361b8dc264a06b3741f40274feeeace2d`。來源使用 Avalonia 11.3.12 與 xUnit 2；Core 使用 Avalonia 12.1.1 與 xUnit v3。
-
-純數值排列擷取基準：儲存庫 `Dennis40816/nvt_fw_core`、ref `origin/main`、完整 commit `0e9214f711367103400057be3bce1ecba5dbb2f7`，擷取自 `src/Nvt.Core.Avalonia/Primitives/BalancedWrapPanel.cs`。
 
 從上述父專案 commit 擷取的檔案路徑：
 

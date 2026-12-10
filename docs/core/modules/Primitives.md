@@ -24,20 +24,13 @@ Load `Theme/ThemeTokens.axaml` into the application's resources and add the defa
 
 ## Numeric layout plan
 
-`src/Nvt.Core/Layout/`, namespace `Nvt.Core.Layout`, owns the wrapping, last-row balancing and item placement algorithm. Core was searched for wrapping planners and numeric size/point types; none fit this contract. Numeric tuples avoid adding separate geometry types.
-
-- `BalancedWrapLayout.Calculate(IReadOnlyList<(double Width, double Height)> itemSizes, double availableWidth, double itemSpacing, double lineSpacing, bool balanceLastRow)` returns `WrapLayoutPlan`. All arguments are supplied by the panel; there are no duplicated defaults.
-- `WrapLayoutPlan.Positions` is an owned read-only list of `(double X, double Y)` in input order. `Width` and `Height` give the total size. It has no public constructor and retains neither input sizes nor rows.
-- NaN and either infinite available width mean unlimited width. Negative finite widths become zero. Sizes and spacing are otherwise used as supplied, including zero sizes and negative or non-finite spacing. Empty input always returns zero size.
-- Width comparisons, incremental row widths, balancing subtraction, position increments and total-height summation keep the original floating-point operation order. In particular, total height sums row heights before adding all inter-row spacing; positions add each row height and spacing incrementally.
+[Layout](Layout.md) owns the wrapping, last-row balancing and item placement algorithm and documents its contract.
 
 The panel keeps its public API and measures every child with `Size.Infinity`. It filters visible children, collects numeric desired sizes and maps positions back to that visible list by list position for `Arrange`, keeping each child's desired size. Measure and arrange calculate separate plans using their respective widths; neither caches a plan.
 
 ## Provenance
 
 Frozen parent baseline: repository `Dennis40816/nvt-freeform-helper`, ref `1.3.x`, full commit `e01e07a361b8dc264a06b3741f40274feeeace2d`. Source uses Avalonia 11.3.12 and xUnit 2; Core uses Avalonia 12.1.1 and xUnit v3.
-
-Numeric layout extraction baseline: repository `Dennis40816/nvt_fw_core`, ref `origin/main`, full commit `0e9214f711367103400057be3bce1ecba5dbb2f7`, extracted from `src/Nvt.Core.Avalonia/Primitives/BalancedWrapPanel.cs`.
 
 Extracted file paths at the parent commit above:
 

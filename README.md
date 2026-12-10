@@ -97,6 +97,7 @@ Each module document records its frozen source baseline and how a tool verifies 
 - `Nvt.Core.MessageCenter`: [MessageCenter](docs/core/modules/MessageCenter.md)
 - `Nvt.Core.LogConsole`: [LogConsole](docs/core/modules/LogConsole.md)
 - `Nvt.Core.Theming`: [Theming](docs/core/modules/Theming.md)
+- `Nvt.Core.Layout`: [Layout](docs/core/modules/Layout.md)
 
 ## Who maintains this
 
