@@ -92,34 +92,39 @@ public sealed class SnapshotPublicationTests
         using var store = LogStoreTests.CreateStore(entries: 1);
         var observed = new ConcurrentQueue<long>();
         var failures = new ConcurrentQueue<Exception>();
-        var content = new TestContent("first", 5, () =>
+        TestContent? unowned = new TestContent("first", 5, () =>
         {
             store.Clear();
             using var snapshot = store.CaptureSnapshot();
             observed.Enqueue(snapshot.Version);
         });
-        store.Changed += (_, changes) =>
+        var content = unowned;
+        try
         {
-            if (changes.Version != 1) return;
-            try
+            store.Changed += (_, changes) =>
             {
-                store.Add(LogLevel.Info, "app", "next");
-                using var snapshot = store.CaptureSnapshot();
-                Assert.Equal(changes.Version, snapshot.Version);
-                observed.Enqueue(snapshot.Version);
-            }
-            catch (Exception exception) { failures.Enqueue(exception); }
-        };
-        store.SetReady(true);
-        store.Add(new LogWrite(LogLevel.Info, "app", content));
-        await Task.Run(() => LogStoreTests.Flush(store), waitCancellation.Token)
-            .WaitAsync(waitCancellation.Token);
-        Assert.Empty(failures);
-        Assert.Null(content.Failure);
-        Assert.Equal(new long[] { 1, 2 }, observed);
-        Assert.Equal(1, content.Disposals);
-        using var latest = store.CaptureSnapshot();
-        Assert.Equal(store.Generation, latest.Generation);
-        Assert.Empty(latest.Entries);
+                if (changes.Version != 1) return;
+                var failure = Record.Exception(() =>
+                {
+                    store.Add(LogLevel.Info, "app", "next");
+                    using var snapshot = store.CaptureSnapshot();
+                    Assert.Equal(changes.Version, snapshot.Version);
+                    observed.Enqueue(snapshot.Version);
+                });
+                if (failure is not null) failures.Enqueue(failure);
+            };
+            store.SetReady(true);
+            if (store.Add(new LogWrite(LogLevel.Info, "app", content)) != 0) unowned = null;
+            await Task.Run(() => LogStoreTests.Flush(store), waitCancellation.Token)
+                .WaitAsync(waitCancellation.Token);
+            Assert.Empty(failures);
+            Assert.Null(content.Failure);
+            Assert.Equal(new long[] { 1, 2 }, observed);
+            Assert.Equal(1, content.Disposals);
+            using var latest = store.CaptureSnapshot();
+            Assert.Equal(store.Generation, latest.Generation);
+            Assert.Empty(latest.Entries);
+        }
+        finally { unowned?.Dispose(); }
     }
 }

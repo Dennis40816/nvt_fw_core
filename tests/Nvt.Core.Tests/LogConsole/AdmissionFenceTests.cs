@@ -25,28 +25,28 @@ public sealed class AdmissionFenceTests
         using var waitCancellation = StoreRegressionSupport.CreateWaitCancellation();
         var callbacks = new ConcurrentQueue<Action>();
         using var store = new LogStore(maxPendingCharacters: 8, clock: LogStoreTests.FixedClock(), schedule: callbacks.Enqueue);
-        await VerifyLatest(0, 0, [], false);
+        await VerifyLatestAsync(0, 0, [], false);
         Assert.Equal(1, store.Add(LogLevel.Info, "app", "first"));
-        var version = await VerifyLatest(0, 1, ["first"], true);
+        var version = await VerifyLatestAsync(0, 1, ["first"], true);
         Assert.Equal(0, store.Add(LogLevel.Info, "app", "oversized"));
-        Assert.Equal(version, await VerifyLatest(0, 1, ["first"], false));
+        Assert.Equal(version, await VerifyLatestAsync(0, 1, ["first"], false));
         Assert.True(store.AddBatch(store.Generation, [LogStoreTests.Write("two"), LogStoreTests.Write("three")]));
-        await VerifyLatest(0, 3, ["first", "two", "three"], true);
+        await VerifyLatestAsync(0, 3, ["first", "two", "three"], true);
         store.Clear();
-        await VerifyLatest(1, 3, [], true);
+        await VerifyLatestAsync(1, 3, [], true);
         store.Clear();
-        await VerifyLatest(2, 3, [], true);
+        await VerifyLatestAsync(2, 3, [], true);
         Assert.Equal(4, store.Add(LogLevel.Info, "app", "last"));
-        version = await VerifyLatest(2, 4, ["last"], true);
+        version = await VerifyLatestAsync(2, 4, ["last"], true);
         Assert.False(store.AddBatch(0, [LogStoreTests.Write("stale")]));
-        Assert.Equal(version, await VerifyLatest(2, 4, ["last"], false));
+        Assert.Equal(version, await VerifyLatestAsync(2, 4, ["last"], false));
         Assert.True(store.AddBatch(store.Generation, []));
-        Assert.Equal(version, await VerifyLatest(2, 4, ["last"], false));
+        Assert.Equal(version, await VerifyLatestAsync(2, 4, ["last"], false));
         Assert.Equal(2, store.RejectedCount);
         store.Dispose();
         TakeWriter()();
 
-        async Task<long> VerifyLatest(long generation, long sequence, string[] messages, bool pending)
+        async Task<long> VerifyLatestAsync(long generation, long sequence, string[] messages, bool pending)
         {
             var capture = store.CaptureLatestAsync(waitCancellation.Token).AsTask();
             if (pending)

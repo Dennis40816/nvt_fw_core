@@ -3,7 +3,6 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.IO.Pipes;
-using System.Runtime.InteropServices;
 using System.Text;
 using Microsoft.Win32.SafeHandles;
 using Nvt.Core.Processes;
@@ -26,10 +25,9 @@ internal enum BootstrapStartGateInheritanceOutcome
 }
 
 /// <summary>One-use parent authorization captured before Root Bootstrap may inspect managed state.</summary>
-internal sealed partial class BootstrapStartGate : IDisposable
+internal sealed class BootstrapStartGate : IDisposable
 {
     internal const string ContextVersion = "v1";
-    private const uint HandleFlagInherit = 1;
     // Guard: the claimed operation owns the handle; Dispose is caller-serialized, as in the frozen source.
     private SafePipeHandle? _handle;
 
@@ -60,7 +58,7 @@ internal sealed partial class BootstrapStartGate : IDisposable
 #pragma warning disable CA2000 // Ownership transfers into the returned one-use gate.
         var ownedHandle = new SafePipeHandle(new IntPtr(rawHandle), ownsHandle: true);
 #pragma warning restore CA2000
-        if (!SetHandleInformation(ownedHandle.DangerousGetHandle(), HandleFlagInherit, flags: 0))
+        if (!ProcessLaunchGate.TryClearInheritance(ownedHandle.DangerousGetHandle()))
         {
             ownedHandle.Dispose();
             return new(BootstrapStartGateInheritanceOutcome.Invalid, null);
@@ -127,10 +125,6 @@ internal sealed partial class BootstrapStartGate : IDisposable
         Environment.SetEnvironmentVariable(key, null);
         return value;
     }
-
-    [LibraryImport("kernel32.dll", EntryPoint = "SetHandleInformation", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static partial bool SetHandleInformation(IntPtr handle, uint mask, uint flags);
 }
 
 /// <summary>Parent-owned one-use START authority. Pending may become Authorized or Aborted once.</summary>
@@ -200,10 +194,9 @@ internal sealed class BootstrapStartAuthorization : IDisposable
     private enum AuthorizationPhase { Pending, Authorized, Aborted }
 }
 
-internal sealed partial class BootstrapAdmissionSignal : IDisposable
+internal sealed class BootstrapAdmissionSignal : IDisposable
 {
     private const string AdmittedLine = "ADMITTED\n";
-    private const uint HandleFlagInherit = 1;
     // Guard: the claimed operation owns the handle; Dispose is caller-serialized, as in the frozen source.
     private SafePipeHandle? _handle;
     // Guard: Interlocked claims reporting; Volatile publishes the terminal AdmissionPhase.
@@ -240,10 +233,7 @@ internal sealed partial class BootstrapAdmissionSignal : IDisposable
 #pragma warning disable CA2000 // Ownership transfers into the returned one-use admission signal.
         var ownedHandle = new SafePipeHandle(new IntPtr(rawHandle), ownsHandle: true);
 #pragma warning restore CA2000
-        if (!SetHandleInformation(
-                ownedHandle.DangerousGetHandle(),
-                HandleFlagInherit,
-                flags: 0))
+        if (!ProcessLaunchGate.TryClearInheritance(ownedHandle.DangerousGetHandle()))
         {
             ownedHandle.Dispose();
             return new(BootstrapAdmissionInheritanceOutcome.Invalid, null);
@@ -297,8 +287,4 @@ internal sealed partial class BootstrapAdmissionSignal : IDisposable
     }
 
     private enum AdmissionPhase { Reporting = -1, Pending, Reported, Failed }
-
-    [LibraryImport("kernel32.dll", EntryPoint = "SetHandleInformation", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static partial bool SetHandleInformation(IntPtr handle, uint mask, uint flags);
 }
