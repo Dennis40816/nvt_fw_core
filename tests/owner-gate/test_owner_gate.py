@@ -9,6 +9,7 @@ import io
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import tempfile
 import unittest
@@ -561,6 +562,40 @@ class CallerExampleTests(unittest.TestCase):
         caller = (ROOT / ".github" / "workflows" / "owner-gate.yml").read_text(encoding="utf-8")
         self.assertIn(self.GROUP, caller)
         self.assertNotIn("actions/checkout", caller)
+
+
+class PinnedActionTests(unittest.TestCase):
+    """The repository caller runs the action code that these tests load, not an older version."""
+
+    PIN = re.compile(r"^ +(?:- )?uses: Dennis40816/nvt_fw_core/actions/owner-gate@(\S+)$", re.MULTILINE)
+    RUNTIME = ("actions/owner-gate/action.yml", "actions/owner-gate/owner_gate.py")
+    BASE = "origin/main"
+
+    def git(self, *arguments):
+        result = subprocess.run(["git", "-C", str(ROOT), *arguments], capture_output=True, text=True)
+        return result.stdout.strip() if result.returncode == 0 else None
+
+    def blobs(self, revision):
+        return tuple(self.git("rev-parse", "--verify", "--quiet", f"{revision}:{path}") for path in self.RUNTIME)
+
+    def test_the_repository_caller_pins_the_tested_action(self):
+        caller = (ROOT / ".github" / "workflows" / "owner-gate.yml").read_text(encoding="utf-8")
+        pins = set(self.PIN.findall(caller))
+        self.assertEqual(1, len(pins), "every step of the caller must use the same pin")
+        pin = pins.pop()
+        self.assertRegex(pin, r"\A[0-9a-f]{40}\Z", "pin a full commit SHA")
+        self.assertIsNotNone(self.git("merge-base", "--is-ancestor", pin, "HEAD"),
+                             f"{pin} is not in the tested history. Pin a merged commit, and fetch the full history.")
+        pinned = self.blobs(pin)
+        tested = tuple(self.git("hash-object", "--", path) for path in self.RUNTIME)
+        if tested == pinned:
+            return
+        # A pull request that changes the action cannot pin its own code. Its base must still run the pinned code,
+        # and the next pull request pins the merge commit.
+        base = self.git("merge-base", "HEAD", self.BASE)
+        self.assertEqual(pinned, base and self.blobs(base),
+                         f"The caller runs the action of {pin}, which differs from the tested code. "
+                         "Pin the merge commit that holds the tested code.")
 
 
 class ActionTests(unittest.TestCase):

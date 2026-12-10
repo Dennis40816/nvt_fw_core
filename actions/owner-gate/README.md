@@ -154,3 +154,7 @@ The output `refresh` is `true` when a registered pull request passes.
 ```shell
 python -B -m unittest discover -s tests/owner-gate
 ```
+
+`PinnedActionTests` checks the caller in `.github/workflows/owner-gate.yml`. It must pin a merged commit whose `action.yml` and `owner_gate.py` equal the tested files.
+A pull request that changes those files passes while its base still equals the pin. Pin its merge commit in the next pull request.
+The test reads the pinned commit and `origin/main` from Git, so run it in a clone with the full history.
