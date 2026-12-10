@@ -39,19 +39,19 @@ public sealed partial class RuntimeQueryCommandRouter
                 continue;
             }
 
-            var grammarValid = seen.Add(name);
-            if (!grammarValid)
+            var repeated = !seen.Add(name);
+            if (repeated)
             {
                 issues.Add(new(option, $"{option} is given more than once."));
             }
 
-            var parsed = ParseStartupValue((token, separator, option, isConfirmation, command),
-                arguments, ref index, grammarValid, issues);
+            // Past the check above, command is null only for the --confirm flag.
+            var parsed = ParseStartupValue((token, separator, option, command), arguments, ref index, issues);
             confirmed |= parsed.Confirmed;
 
-            if (!isConfirmation)
+            if (command is not null)
             {
-                pending.Add((new(command!, parsed.Args), parsed.GrammarValid));
+                pending.Add((new(command, parsed.Args), !repeated && parsed.ValueValid));
             }
         }
 
@@ -60,48 +60,40 @@ public sealed partial class RuntimeQueryCommandRouter
         return new(calls.AsReadOnly(), remaining.AsReadOnly(), issues.AsReadOnly());
     }
 
-    private static (IReadOnlyDictionary<string, string>? Args, bool GrammarValid, bool Confirmed) ParseStartupValue(
-        (string Token, int Separator, string Option, bool IsConfirmation, RuntimeQueryCommand? Command) description,
-        IReadOnlyList<string> arguments, ref int index, bool grammarValid, List<RuntimeQueryStartupIssue> issues)
+    /// <summary>Reads the value or flag of one startup option. A null command is the --confirm flag.</summary>
+    private static (IReadOnlyDictionary<string, string>? Args, bool ValueValid, bool Confirmed) ParseStartupValue(
+        (string Token, int Separator, string Option, RuntimeQueryCommand? Command) description,
+        IReadOnlyList<string> arguments, ref int index, List<RuntimeQueryStartupIssue> issues)
     {
-        var confirmed = false;
-        IReadOnlyDictionary<string, string>? args = null;
-        if (description.IsConfirmation || description.Command!.StartupValueKey is null)
+        var valueKey = description.Command?.StartupValueKey;
+        if (valueKey is null)
         {
             if (description.Separator >= 0)
             {
-                grammarValid = false;
                 issues.Add(new(description.Option, $"{description.Option} does not take a value."));
+                return (null, false, false);
             }
-            else if (description.IsConfirmation)
-            {
-                confirmed = true;
-            }
+
+            return (null, true, description.Command is null);
         }
-        else
+
+        string? value = null;
+        if (description.Separator >= 0)
         {
-            string? value = null;
-            if (description.Separator >= 0)
-            {
-                value = description.Token[(description.Separator + 1)..];
-            }
-            else if (index + 1 < arguments.Count && !arguments[index + 1].StartsWith("--", StringComparison.Ordinal))
-            {
-                value = arguments[++index];
-            }
-
-            if (string.IsNullOrWhiteSpace(value))
-            {
-                grammarValid = false;
-                issues.Add(new(description.Option, $"{description.Option} requires a value."));
-            }
-            else
-            {
-                args = new Dictionary<string, string>(StringComparer.Ordinal) { [description.Command.StartupValueKey] = value };
-            }
+            value = description.Token[(description.Separator + 1)..];
+        }
+        else if (index + 1 < arguments.Count && !arguments[index + 1].StartsWith("--", StringComparison.Ordinal))
+        {
+            value = arguments[++index];
         }
 
-        return (args, grammarValid, confirmed);
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            issues.Add(new(description.Option, $"{description.Option} requires a value."));
+            return (null, false, false);
+        }
+
+        return (new Dictionary<string, string>(StringComparer.Ordinal) { [valueKey] = value }, true, false);
     }
 
     private List<RuntimeQueryStartupCall> ValidateStartupCalls(
