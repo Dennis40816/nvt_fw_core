@@ -8389,16 +8389,6 @@
     },
     {
       "rule": "RS0030",
-      "syntaxHash": "4bd2e436727be880b25b82c56e081445a6d28d98ab4093a1fbfd3b922d3c87e9",
-      "member": "Nvt.Core.Tests.Startup.StartupTraceTests.TraceNeverOverwritesAnExistingFileOrBlocksStartup()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.IO.File.WriteAllTextAsync(System.String,System.String,System.Text.Encoding,System.Threading.CancellationToken)",
-      "path": "tests/Nvt.Core.Tests/Startup/StartupTraceTests.cs"
-    },
-    {
-      "rule": "RS0030",
       "syntaxHash": "a5876c2372d06881b1b287bc2257b27603856eac1785e9aaf922792e677c913a",
       "member": "Nvt.Core.Tests.Startup.TestWorkspace.Dispose()",
       "count": 1,
@@ -8446,16 +8436,6 @@
       "owner": "NVT CORE",
       "symbol": "M:System.Threading.Tasks.Task.Delay(System.Int32,System.Threading.CancellationToken)",
       "path": "tests/Nvt.Core.Tests/TestProbe/ProbeDualOutputTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "fe16dc4947a4d9cd1d09f9fd913d5acfa98599a1be2f4ea26cd6db62b62f3fce",
-      "member": "Nvt.Core.Tests.TestProbe.ProbeInputTests.EnvironmentInputsPreserveUnicodeAndArgumentInputsWin()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.Environment.GetEnvironmentVariable(System.String)",
-      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
     },
     {
       "rule": "RS0030",
@@ -8866,16 +8846,6 @@
       "owner": "NVT CORE",
       "symbol": "M:System.Diagnostics.Process.Start(System.Diagnostics.ProcessStartInfo)",
       "path": "src/Nvt.Core/SourceFileNavigation/SourceFileNavigator.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "d496877e8a13f1a12a35ba22ec37e75dd424b5a54ebd6274e9ddc57aa86836c9",
-      "member": "Nvt.Core.Startup.StartupTrace.StartFromEnvironment(string)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "M:System.Environment.GetEnvironmentVariable(System.String)",
-      "path": "src/Nvt.Core/Startup/StartupTrace.cs"
     },
     {
       "rule": "RS0030",
