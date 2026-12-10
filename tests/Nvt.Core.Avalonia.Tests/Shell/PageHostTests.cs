@@ -12,7 +12,7 @@ namespace Nvt.Core.Avalonia.Tests.Shell;
 /// <summary>Characterizes the frozen synchronous page-host admission and materialization contracts.</summary>
 public sealed partial class PageHostTests
 {
-    private static readonly string[] MaterializationOrder = ["Build", "DataContext", "ContentTemplate", "Content"];
+    private static readonly string[] _materializationOrder = ["Build", "DataContext", "ContentTemplate", "Content"];
 
     /// <summary>Both admission values retain template and host context identities without building.</summary>
     /// <param name="shouldLoad">Whether the caller admits content.</param>
@@ -222,7 +222,7 @@ public sealed partial class PageHostTests
         PageHost.MaterializeContent(host, new object());
         PageHost.EnsureContent(host, shouldLoad: true, new object());
 
-        Assert.Equal(MaterializationOrder, events);
+        Assert.Equal(_materializationOrder, events);
         Assert.Equal(1, template.BuildCount);
         Assert.Equal(0, template.MatchCount);
         Assert.Same(content, host.Content);

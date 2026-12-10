@@ -31,9 +31,15 @@ internal sealed class TraceLauncherRepository(CoordinationStateStore app, params
     {
         app.Trace.Add($"repository:launcher:{admission.Version}");
         InstalledLauncherResult verified = await VerifyAsync(managedRoot, admission, cancellationToken);
-        return verified.IsVerified ? new(verified.Identity,
-            new TraceExecutableLease(Path.Combine(managedRoot, admission.Version.ToString(), "SyntheticApp.Launcher.exe")), InstalledLauncherIssue.None)
-            : new(null, null, verified.Issue);
+        if (!verified.IsVerified) return new(null, null, verified.Issue);
+        TraceExecutableLease? lease = new(Path.Combine(managedRoot, admission.Version.ToString(), "SyntheticApp.Launcher.exe"));
+        try
+        {
+            var acquired = new InstalledLauncherLaunchResult(verified.Identity, lease, InstalledLauncherIssue.None);
+            lease = null; // The result owns the executable lease.
+            return acquired;
+        }
+        finally { lease?.Dispose(); }
     }
 }
 
