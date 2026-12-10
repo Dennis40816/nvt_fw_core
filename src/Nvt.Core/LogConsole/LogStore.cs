@@ -16,6 +16,7 @@ public sealed class LogStore : IDisposable
     private readonly Action<Action> _schedule;
     private readonly Func<ILogTextContent, ulong> _fingerprint;
     private readonly Action? _beforeApply;
+    private readonly LogStoreSeams? _seams;
     // _gate protects admission, ownership collections, reader fences, generation, subscriptions,
     // readiness, notification requests and the published reference. Ownership moves from queues
     // to _inFlight until successful publication or completed disposal, including deferred unpublished cleanup.
@@ -40,7 +41,8 @@ public sealed class LogStore : IDisposable
     // Only the writer accesses the ring, groups, history and publication cursor below.
     private readonly Queue<StoredEntry> _entries = new();
     private readonly Dictionary<GroupKey, List<Group>> _groups = [];
-    private readonly Queue<ChangeMarker> _history = new();
+    private ImmutableArray<ChangeMarker> _history = [];
+    private bool _resetRequired;
     private long _writerGeneration;
     private long _version;
     private long _lastSequence;
@@ -61,7 +63,7 @@ public sealed class LogStore : IDisposable
         : this(maxEntries, maxCharacters, maxPendingCharacters, clock, schedule, LogText.Fingerprint) { }
 
     internal LogStore(int maxEntries, long maxCharacters, long maxPendingCharacters, TimeProvider? clock,
-        Action<Action>? schedule, Func<ILogTextContent, ulong> fingerprint, Action? beforeApply = null)
+        Action<Action>? schedule, Func<ILogTextContent, ulong> fingerprint, Action? beforeApply = null, LogStoreSeams? seams = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxEntries);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxCharacters);
@@ -69,10 +71,11 @@ public sealed class LogStore : IDisposable
         _maxEntries = maxEntries;
         _maxCharacters = maxCharacters;
         _maxPendingCharacters = maxPendingCharacters;
-        _clock = clock ?? TimeProvider.System;
+        _clock = seams?.TimeProvider ?? clock ?? TimeProvider.System;
         _schedule = schedule ?? (static action => action());
         _fingerprint = fingerprint;
         _beforeApply = beforeApply;
+        _seams = seams;
     }
 
     /// <summary>Delivers a scoped delta after publication, outside every lock.</summary>
@@ -84,6 +87,7 @@ public sealed class LogStore : IDisposable
 
     // Observe the actual delegate list under its existing gate for composed lifecycle tests.
     internal int ChangedSubscriberCount { get { lock (_gate) return _changed?.GetInvocationList().Length ?? 0; } }
+    internal bool WriterScheduled => Volatile.Read(ref _writerScheduled) != 0;
 
     /// <summary>Gets the immediate generation fence for queued and asynchronous work.</summary>
     public long Generation { get { lock (_gate) return _generation.Value; } }
@@ -366,11 +370,9 @@ public sealed class LogStore : IDisposable
                 }
                 if (disposed)
                 {
-                    foreach (var item in work.Concat(discarded)) if (item.Write is { } write) released.Add(write.Owner.TakeInitialLease());
-                    work.Clear();
-                    discarded.Clear();
+                    ReleaseWork(work, discarded, released);
                     DetachEntries(released);
-                    _history.Clear();
+                    _history = [];
                     PublishedState old;
                     lock (_gate) { old = _published; _published = new(_version, generation, _lastSequence, 0, [], []); }
                     old.Release();
@@ -422,7 +424,7 @@ public sealed class LogStore : IDisposable
                 _cleanup = new Queue<(ContentOwner Owner, Action Dispose)>(cleanup.Concat(_cleanup));
                 Interlocked.Exchange(ref _writerScheduled, 0);
                 Volatile.Write(ref _writerThreadId, 0);
-                if (_disposed || _pending.Count != 0 || _discarded.Count != 0 || _cleanup.Count != 0
+                if (_disposed || _resetRequired || _pending.Count != 0 || _discarded.Count != 0 || _cleanup.Count != 0
                     || _ready && !_disposed && _generation.IsCurrent(_published.Generation)
                     && _published.Version != _notifiedVersion) WakeWriter();
             }
@@ -431,124 +433,234 @@ public sealed class LogStore : IDisposable
 
     private void Apply(LinkedList<Work> work, Queue<Work> discarded, long generation, long admission, List<ILogTextContent> released)
     {
-        // Internal fault injection runs before any ownership transfer in this step.
-        _beforeApply?.Invoke();
-        while (discarded.TryDequeue(out var item))
+        _beforeApply?.Invoke(); // This seam precedes all mutation, so untouched work can simply retry.
+        try
         {
-            _lastSequence = Math.Max(_lastSequence, item.Id);
-            released.Add(item.Write!.Owner.TakeInitialLease());
-        }
-        for (var node = work.First; node is not null;)
-        {
-            var next = node.Next;
-            if (node.Value.Generation != generation)
+            while (discarded.TryDequeue(out var item))
             {
-                if (node.Value.Write is { } stale)
+                _lastSequence = Math.Max(_lastSequence, item.Id);
+                ReleaseInitial(item.Write!.Owner, released);
+            }
+            for (var node = work.First; node is not null;)
+            {
+                var next = node.Next;
+                if (node.Value.Generation != generation)
                 {
-                    _lastSequence = Math.Max(_lastSequence, node.Value.Id);
-                    released.Add(stale.Owner.TakeInitialLease());
+                    work.Remove(node);
+                    if (node.Value.Write is { } stale)
+                    {
+                        _lastSequence = Math.Max(_lastSequence, node.Value.Id);
+                        ReleaseInitial(stale.Owner, released);
+                    }
                 }
-                work.Remove(node);
+                node = next;
             }
-            node = next;
-        }
-        if (work.Count == 0) return;
-        if (work.First!.Value.Write is null)
-        {
-            var reset = work.First.Value;
-            work.RemoveFirst();
-            _lastSequence = Math.Max(_lastSequence, reset.Id);
-            DetachEntries(released);
-            _history.Clear();
-            _writerGeneration = generation;
-            _evictedCount = 0;
-            Publish([], true, reset.Admission);
-        }
-        var hasWrites = work.Count != 0;
-        if (hasWrites) _lastSequence = Math.Max(_lastSequence, work.Last!.Value.Id);
-        var removed = new List<long>();
-        var retained = _entries.Sum(item => (long)item.Owner.ResidentCharacters);
-        while (work.First is { } node)
-        {
-            var item = node.Value;
-            var prepared = item.Write!;
-            Group? group = null;
-            try
+            if (work.Count == 0 && !_resetRequired) return;
+            if (work.First is { Value.Write: null } resetNode)
             {
-                if (_groups.TryGetValue(prepared.Key, out var bucket))
-                    group = bucket.Find(candidate => LogText.Equal(candidate.Members.Peek().Entry.TextContent, prepared.Write.TextContent));
+                var reset = resetNode.Value;
+                work.RemoveFirst();
+                _lastSequence = Math.Max(_lastSequence, reset.Id);
+                _writerGeneration = generation;
+                _evictedCount = 0;
+                _resetRequired = true;
+                DetachEntries(released);
+                _history = [];
+                Publish([], true, reset.Admission);
             }
-            catch (Exception exception)
+            // A failed Clear may have consumed its command before finishing the old ring.
+            if (_entries.TryPeek(out var oldest) && oldest.Entry.Generation != generation) DetachEntries(released);
+            var hasWrites = work.Count != 0;
+            if (hasWrites) _lastSequence = Math.Max(_lastSequence, work.Last!.Value.Id);
+            var removed = new List<long>();
+            var retained = _entries.Sum(item => (long)item.Owner.ResidentCharacters);
+            while (work.First is { } node)
             {
-                // A faulty comparison cannot drop an accepted write or count as ring eviction.
-                // Keep it in a separate group when equality cannot be established.
-                TraceError("LogStore comparison callback threw", exception);
+                work.RemoveFirst(); // Once detached, this owner can never be retried.
+                var prepared = node.Value.Write!;
+                Group? group = null;
+                try
+                {
+                    if (_groups.TryGetValue(prepared.Key, out var bucket))
+                        group = bucket.Find(candidate => LogText.Equal(candidate.Members.Peek().Entry.TextContent, prepared.Write.TextContent));
+                }
+                catch (Exception exception)
+                {
+                    // A faulty comparison cannot drop an accepted write or count as ring eviction.
+                    // Keep it in a separate group when equality cannot be established.
+                    TraceError("LogStore comparison callback threw", exception);
+                }
+                Install(node.Value, generation, group);
+                retained += node.Value.Write!.Owner.ResidentCharacters;
+                TrimEntries(ref retained, removed, released);
             }
+            TrimEntries(ref retained, removed, released);
+            if (hasWrites || _resetRequired) Publish(removed, false, admission);
+        }
+        catch
+        {
+            // The publication may still describe the ring before an interrupted mutation.
+            _resetRequired = true;
+            throw;
+        }
+    }
+
+    private void TrimEntries(ref long retained, List<long> removed, List<ILogTextContent> released)
+    {
+        while (_entries.Count > _maxEntries || retained > _maxCharacters)
+        {
+            var evicted = _entries.Dequeue();
+            retained -= evicted.Owner.ResidentCharacters;
+            try { _seams?.ApplyStep(LogStoreStep.AfterRingDequeue); }
+            finally
+            {
+                evicted.Group.Members.Dequeue();
+                RemoveEmptyGroup(evicted.Group);
+                _evictedCount++;
+                ReleaseLater(evicted.Entry.TextContent, released);
+            }
+            _seams?.ApplyStep(LogStoreStep.BeforeRemovalRegistration);
+            if (removed.Count <= _maxEntries) removed.Add(evicted.Entry.EntryId);
+        }
+    }
+
+    private void Install(Work item, long generation, Group? group)
+    {
+        var prepared = item.Write!;
+        ILogTextContent? lease = null;
+        StoredEntry? installed = null;
+        try
+        {
             if (group is null)
             {
                 group = new Group(item.Id, prepared.Key);
                 if (!_groups.TryGetValue(prepared.Key, out var bucket)) _groups.Add(prepared.Key, bucket = []);
                 bucket.Add(group);
             }
+            // Reserve both queues before transfer. Completing group membership cannot allocate.
+            group.Members.EnsureCapacity(group.Members.Count + 1);
+            _entries.EnsureCapacity(_entries.Count + 1);
+            _seams?.ApplyStep(LogStoreStep.BeforeInitialLease);
+            lease = prepared.Owner.TakeInitialLease();
+            _seams?.ApplyStep(LogStoreStep.AfterInitialLease);
             var input = prepared.Write;
             var entry = new LogEntry(item.Id, generation, item.Id, prepared.Timestamp, input.Level, input.SourceId,
-                prepared.Owner.TakeInitialLease(), input.LinkSpans, group.Id);
+                lease, input.LinkSpans, group.Id);
             Debug.Assert(entry.EntryId == entry.Sequence, "EntryId equals Sequence for store-created entries.");
             var stored = new StoredEntry(entry, _version + 1, group, prepared.Owner);
+            _seams?.ApplyStep(LogStoreStep.BeforeRingEnqueue);
             _entries.Enqueue(stored);
-            group.Members.Enqueue(stored);
-            work.RemoveFirst();
-            retained += prepared.Owner.ResidentCharacters;
-            while (_entries.Count > _maxEntries || retained > _maxCharacters)
-            {
-                var evicted = _entries.Dequeue();
-                retained -= evicted.Owner.ResidentCharacters;
-                evicted.Group.Members.Dequeue();
-                if (evicted.Group.Members.Count == 0)
-                {
-                    var bucket = _groups[evicted.Group.Key];
-                    bucket.Remove(evicted.Group);
-                    if (bucket.Count == 0) _groups.Remove(evicted.Group.Key);
-                }
-                released.Add(evicted.Entry.TextContent);
-                if (removed.Count <= _maxEntries) removed.Add(evicted.Entry.EntryId);
-                _evictedCount++;
-            }
+            installed = stored;
+            lease = null; // The ring now owns the initial lease.
+            _seams?.ApplyStep(LogStoreStep.AfterRingEnqueue);
         }
-        if (hasWrites) Publish(removed, false, admission);
+        finally
+        {
+            if (installed is not null) group!.Members.Enqueue(installed);
+            else
+            {
+                if (group is not null) RemoveEmptyGroup(group);
+                if (lease is null) prepared.Owner.Release();
+            }
+            lease?.Dispose();
+        }
+        _seams?.ApplyStep(LogStoreStep.AfterGroupEnqueue);
+    }
+
+    private void RemoveEmptyGroup(Group group)
+    {
+        if (group.Members.Count != 0 || !_groups.TryGetValue(group.Key, out var bucket)) return;
+        bucket.Remove(group);
+        if (bucket.Count == 0) _groups.Remove(group.Key);
+    }
+
+    private void ReleaseInitial(ContentOwner owner, List<ILogTextContent> released)
+    {
+        ILogTextContent lease;
+        try { lease = owner.TakeInitialLease(); }
+        catch { owner.Release(); throw; }
+        ReleaseLater(lease, released);
+    }
+
+    private void ReleaseWork(LinkedList<Work> work, Queue<Work> discarded, List<ILogTextContent> released)
+    {
+        while (work.First is { } node)
+        {
+            work.RemoveFirst();
+            if (node.Value.Write is { } write) ReleaseInitial(write.Owner, released);
+        }
+        while (discarded.TryDequeue(out var item)) ReleaseInitial(item.Write!.Owner, released);
+    }
+
+    private void ReleaseLater(ILogTextContent lease, List<ILogTextContent> released)
+    {
+        try
+        {
+            _seams?.ApplyStep(LogStoreStep.BeforeReleaseRegistration);
+            released.Add(lease);
+        }
+        catch { lease.Dispose(); throw; } // Registration failed; this local still owns the release.
+    }
+
+    private PublishedState BuildPublication(long version, ImmutableArray<ChangeMarker> history, long admission)
+    {
+        var entries = ImmutableArray.CreateBuilder<PublishedEntry>(_entries.Count);
+        try
+        {
+            foreach (var entry in _entries)
+            {
+                var lease = entry.Owner.Lease();
+                try { entries.Add(new PublishedEntry(entry.Entry with { TextContent = lease }, entry.AddedVersion)); }
+                catch { lease.Dispose(); throw; }
+                _seams?.ApplyStep(LogStoreStep.AfterPublicationLease);
+            }
+            return new PublishedState(version, _writerGeneration, _lastSequence, _evictedCount,
+                entries.ToImmutable(), history, admission);
+        }
+        catch
+        {
+            foreach (var entry in entries) entry.Entry.TextContent.Dispose();
+            throw;
+        }
     }
 
     private void Publish(List<long> removed, bool reset, long admission)
     {
         var version = _version + 1;
-        var marker = new ChangeMarker(version, reset || removed.Count > _maxEntries,
-            removed.Count > _maxEntries ? [] : removed.ToImmutableArray());
+        var requiresReset = reset || _resetRequired || removed.Count > _maxEntries;
+        var marker = new ChangeMarker(version, requiresReset, requiresReset ? [] : removed.ToImmutableArray());
         var history = _history.Append(marker).ToList();
         while (history.Count > _maxEntries || history.Sum(m => (long)m.Removed.Length) > _maxEntries) history.RemoveAt(0);
-        var state = new PublishedState(version, _writerGeneration, _lastSequence, _evictedCount,
-            _entries.Select(e => new PublishedEntry(e.Entry with { TextContent = e.Owner.Lease() }, e.AddedVersion)).ToImmutableArray(),
-            history.ToImmutableArray(), admission);
+        var committedHistory = history.ToImmutableArray();
+        var state = BuildPublication(version, committedHistory, admission);
         PublishedState? old = null;
-        lock (_gate)
+        try
         {
-            // Clear/Dispose may occur inside a content comparison. Discard this step; never retry it.
-            if (!_disposed && _generation.IsCurrent(_writerGeneration))
+            _seams?.ApplyStep(LogStoreStep.BeforePublicationInstallation);
+            lock (_gate)
             {
-                old = _published; _published = state;
-                foreach (var entry in _entries) _inFlight.Remove(entry.Owner);
-                while (_snapshotWaiters.First is { Value: var waiter } && waiter.Admission <= admission)
+                // Clear/Dispose may occur inside callbacks. Only installation acknowledges recovery.
+                if (!_disposed && _generation.IsCurrent(_writerGeneration))
                 {
-                    _snapshotWaiters.RemoveFirst();
-                    state.Retain();
-                    waiter.Completion.SetResult(state);
+                    old = _published; _published = state;
+                    _version = version;
+                    _history = committedHistory;
+                    _resetRequired = false;
+                    foreach (var entry in _entries) _inFlight.Remove(entry.Owner);
+                    while (_snapshotWaiters.First is { Value: var waiter } && waiter.Admission <= admission)
+                    {
+                        _snapshotWaiters.RemoveFirst();
+                        state.Retain();
+                        waiter.Completion.SetResult(state);
+                    }
                 }
             }
         }
-        if (old is null) { state.Release(); return; }
-        _version = version;
-        _history.Clear();
-        foreach (var change in history) _history.Enqueue(change);
-        old.Release();
+        finally
+        {
+            if (old is null) { _resetRequired = true; state.Release(); }
+            else old.Release();
+        }
     }
 
     private bool Notify()
@@ -588,9 +700,12 @@ public sealed class LogStore : IDisposable
 
     private void DetachEntries(List<ILogTextContent> released)
     {
-        foreach (var entry in _entries) released.Add(entry.Entry.TextContent);
-        _entries.Clear();
-        _groups.Clear();
+        while (_entries.TryDequeue(out var entry))
+        {
+            entry.Group.Members.Dequeue();
+            RemoveEmptyGroup(entry.Group);
+            ReleaseLater(entry.Entry.TextContent, released);
+        }
     }
 
     private static void RunCallback(Action callback)

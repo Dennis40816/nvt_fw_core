@@ -148,7 +148,7 @@ public sealed class LogChangeSet : IDisposable
     public long Version => Snapshot.Version;
     /// <summary>Gets the ending generation.</summary>
     public long Generation => Snapshot.Generation;
-    /// <summary>Gets whether bounded history was lost or Clear intervened.</summary>
+    /// <summary>Gets whether history was lost, Clear intervened, or an interrupted writer mutation requires recovery.</summary>
     public bool RequiresReset { get; }
     /// <summary>Gets new retained entries. On reset this contains all retained entries.</summary>
     public ImmutableArray<LogEntry> AddedEntries { get; }
