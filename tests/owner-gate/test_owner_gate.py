@@ -9,6 +9,7 @@ import io
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import tempfile
 import unittest
@@ -561,6 +562,55 @@ class CallerExampleTests(unittest.TestCase):
         caller = (ROOT / ".github" / "workflows" / "owner-gate.yml").read_text(encoding="utf-8")
         self.assertIn(self.GROUP, caller)
         self.assertNotIn("actions/checkout", caller)
+
+
+class PinnedActionTests(unittest.TestCase):
+    """The repository caller runs the action code that these tests load, not an older version."""
+
+    CALLER = ".github/workflows/owner-gate.yml"
+    PIN = re.compile(r"^ +(?:- )?uses: Dennis40816/nvt_fw_core/actions/owner-gate@(\S+)$", re.MULTILINE)
+    RUNTIME = ("actions/owner-gate/action.yml", "actions/owner-gate/owner_gate.py")
+    MAIN = "origin/main"
+
+    def git(self, *arguments):
+        return subprocess.run(["git", "-C", str(ROOT), *arguments], capture_output=True, text=True)
+
+    def output(self, *arguments):
+        result = self.git(*arguments)
+        return result.stdout.strip() if result.returncode == 0 else None
+
+    def blobs(self, revision):
+        return tuple(self.output("rev-parse", "--verify", "--quiet", f"{revision}:{path}") for path in self.RUNTIME)
+
+    def changes_owner_gate(self, main):
+        """True when this branch or the working tree changes the caller or the action, or the base is unknown."""
+        base = self.output("merge-base", "HEAD", main)
+        return base is None or self.git("diff", "--quiet", base, "--", self.CALLER, "actions/owner-gate").returncode != 0
+
+    def test_the_repository_caller_pins_the_tested_action(self):
+        caller = (ROOT / self.CALLER).read_text(encoding="utf-8")
+        pins = set(self.PIN.findall(caller))
+        self.assertEqual(1, len(pins), "every step of the caller must use the same pin")
+        pin = pins.pop()
+        self.assertRegex(pin, r"\A[0-9a-f]{40}\Z", "pin a full commit SHA")
+        main = self.output("rev-parse", "--verify", "--quiet", f"{self.MAIN}^{{commit}}")
+        self.assertIsNotNone(main, f"{self.MAIN} is missing. Fetch the full history of main.")
+        self.assertEqual(0, self.git("merge-base", "--is-ancestor", pin, main).returncode,
+                         f"{pin} is not in {self.MAIN}. Pin a commit that main holds.")
+        pinned = self.blobs(pin)
+        tested = tuple(self.output("hash-object", "--", path) for path in self.RUNTIME)
+        # A pull request that changes the action cannot pin its own code. It passes while main still runs the
+        # pinned code, and the next pull request pins the merge commit.
+        if pinned in (tested, self.blobs(main)):
+            return
+        line = next(number for number, text in enumerate(caller.splitlines(), 1) if pin in text)
+        message = (f"The owner-gate pin {pin[:8]} is behind actions/owner-gate on {self.MAIN}. Open a pull request "
+                   f"that changes line {line} of {self.CALLER} to pin {main}.")
+        if self.changes_owner_gate(main):
+            self.fail(message)
+        # Other pull requests only warn: the deployed gate keeps the code it already ran.
+        print(f"::warning file={self.CALLER},line={line}::{message}")
+        self.skipTest(message)
 
 
 class ActionTests(unittest.TestCase):
