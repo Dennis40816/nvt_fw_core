@@ -136,9 +136,9 @@ public sealed class WriterFailureTests
         long newer = 0;
         (int Handles, long Characters) usageAtFailure = default;
         using var store = new LogStore(4, 6, 6, LogStoreTests.FixedClock(), callbacks.Enqueue, LogText.Fingerprint,
-            beforeApply: () =>
+            writerStep: step =>
             {
-                if (!fail) return;
+                if (step != LogStore.WriterStep.BeforeApply || !fail) return;
                 fail = false;
                 Assert.Equal((2, 2L), current!.PendingUsage);
                 newer = current.Add(LogLevel.Info, "app", "c");
