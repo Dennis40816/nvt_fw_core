@@ -40,7 +40,7 @@ public sealed partial class RuntimeQueryGenericCommandsTests
         var probe = new StartupLayoutProbe(() => new Size(window.Width, window.Height));
         window.Content = probe;
         var received = new List<RuntimeQueryInvocation>();
-        Task<RuntimeQueryResponseEnvelope> ApplySize(RuntimeQueryInvocation invocation, IReadOnlyDictionary<string, string>? args, CancellationToken cancellationToken)
+        Task<RuntimeQueryResponseEnvelope> ApplySizeAsync(RuntimeQueryInvocation invocation, IReadOnlyDictionary<string, string>? args, CancellationToken cancellationToken)
         {
             Assert.True(RuntimeQueryArgumentParser.TryGetIntListArg(args, "size", 1, 8192, out var dimensions, out var error));
             Assert.Null(error);
@@ -56,7 +56,7 @@ public sealed partial class RuntimeQueryGenericCommandsTests
             return Task.FromResult(RuntimeQueryResponseEnvelope.Success(null));
         }
         var command = new RuntimeQueryCommand("window-size", RuntimeQueryCommandRisk.ChangesState,
-            ApplySize,
+            ApplySizeAsync,
             RuntimeQueryStartupPhase.BeforeFirstFrameAndRuntime, "size");
         var router = new RuntimeQueryCommandRouter([command], requireConfirmation: true);
         try

@@ -96,7 +96,7 @@ public sealed class SystemExternalProcessRunnerTests
                 run,
                 TestContext.Current.CancellationToken);
 
-            cancellation.Cancel();
+            await cancellation.CancelAsync();
 
             _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run);
             await AssertProcessExitedAsync(parentProcess.Value, TestContext.Current.CancellationToken);
@@ -104,7 +104,7 @@ public sealed class SystemExternalProcessRunnerTests
         }
         finally
         {
-            cancellation.Cancel();
+            await cancellation.CancelAsync();
 
             // Kill first so the join cannot wait on pending cleanup timers of a frozen manual clock.
             KillTestProcessTree(parentProcess ?? (parentReady.Task.IsCompletedSuccessfully ? await parentReady.Task : null));
@@ -170,7 +170,7 @@ public sealed class SystemExternalProcessRunnerTests
         }
         finally
         {
-            cancellation.Cancel();
+            await cancellation.CancelAsync();
 
             // Kill first so the join cannot wait on pending cleanup timers of a frozen manual clock.
             KillTestProcessTree(parentProcess ?? (parentReady.Task.IsCompletedSuccessfully ? await parentReady.Task : null));
@@ -269,7 +269,7 @@ public sealed class SystemExternalProcessRunnerTests
         }
         finally
         {
-            cancellation.Cancel();
+            await cancellation.CancelAsync();
             try
             {
                 _ = await run.WaitAsync(ProcessProbe.FixtureBound, TestContext.Current.CancellationToken);

@@ -111,7 +111,8 @@ internal sealed class AdmissionCodec : IManagedVersionAdmissionCodec
         }
         byte[] bytes = JsonSerializer.SerializeToUtf8Bytes(new
         {
-            version = admission.Version.ToString(), admissionIdentity = admission.AdmissionIdentity,
+            version = admission.Version.ToString(),
+            admissionIdentity = admission.AdmissionIdentity,
             releaseManifestSha256 = admission.ReleaseManifestSha256,
         });
         if (PadToBytes is { } length)

@@ -187,7 +187,7 @@ kernel 讀取前的競態測試使用真正的 Windows 匿名管線及確定性�
 
 ## 受控建立行為
 
-`Start` 與兩個 `StartContained` 多載透過同一個 private static `object` 鎖序列化。只有經過此 API 的啟動才參與閘門。一般啟動在鎖定前檢查 `startInfo`；受控啟動依序檢查 `startInfo`、`inheritedHandles` 及 `validateImmediatelyBeforeStart` 是否為 null，接著以 `ArgumentException`（`ParamName == "inheritedHandles"`）拒絕任何未初始化的控制代碼。這些檢查都在鎖定前完成。兩參數多載提供永遠回傳 true 的回呼。
+`Start` 與兩個 `StartContained` 多載透過同一個 private static `Lock` 序列化。只有經過此 API 的啟動才參與閘門。一般啟動在鎖定前檢查 `startInfo`；受控啟動依序檢查 `startInfo`、`inheritedHandles` 及 `validateImmediatelyBeforeStart` 是否為 null，接著以 `ArgumentException`（`ParamName == "inheritedHandles"`）拒絕任何未初始化的控制代碼。這些檢查都在鎖定前完成。兩參數多載提供永遠回傳 true 的回呼。
 
 `ProcessInheritedHandle` 依序拒絕空白名稱、含 `=` 的名稱，以及有號 `ToInt64()` 值非正的控制代碼。其餘名稱和值保持原樣。`Parse` 使用 `NumberStyles.None` 及 invariant culture；解析失敗保留 `ParamName == "handle"` 與 `Inherited handle must be a positive decimal value.`。解析成功的零值由建構函式拒絕。Record 相等性包含完整名稱及控制代碼；default record 保留 null／零欄位。
 
@@ -199,7 +199,7 @@ Windows 僅由一個 internal `WindowsContainedProcessStarter` 執行下列步�
 4. 環境項目以 ordinal 忽略大小寫排序，省略 null 值、保留空值及凍結的 NUL 結尾。執行檔及各個 `ArgumentList` 項目保留空格／tab／引號及反斜線 quoting 規則；沒有 argument list 時逐字附加原始 `Arguments`。
 5. 準備原生緩衝區後，在仍持有閘門時執行最後 custody 驗證；拒絕時回傳 null 且不建立子程序。驗證例外在清理後原樣傳播。`CreateProcessW` 使用 suspended 及 Unicode environment 旗標，並依要求使用 no-window。先查找 managed process 並取得其 handle，再恢復原生執行緒。
 6. 建立後、恢復前失敗時，釋放 managed process，以 exit code 1 終止暫停子程序，最多等待 5,000 ms 確認。確認終止後傳播原始失敗；終止或確認失敗時，以原生錯誤或有界 timeout 包裝原始失敗。
-7. `finally` 依凍結順序關閉原生執行緒／程序控制代碼、刪除 attribute list、釋放 handle-list／environment／command-line 緩衝區，並釋放所有副本。凍結函式本身未釋放 attribute-list 的配置；此配置行為保持原樣。
+7. `finally` 依凍結順序關閉原生執行緒與程序控制代碼、刪除 attribute list 並釋放其緩衝區、釋放 handle-list、environment 與 command-line 緩衝區，並釋放所有副本。
 
 原生拒絕訊息逐字保留：
 
@@ -210,16 +210,18 @@ Windows 僅由一個 internal `WindowsContainedProcessStarter` 執行下列步�
 
 建立後失敗保留 `Contained process creation failed and the suspended child could not be terminated.`、`Contained process creation failed and child termination could not be confirmed.` 及 `The suspended child did not terminate within the bounded confirmation deadline.`。其他原生失敗維持使用最後原生錯誤的 `Win32Exception`。
 
-非 Windows 受控啟動在同一閘門內執行最後驗證，再呼叫 `Process.Start` 或回傳 null；不套用 Windows 限制及控制代碼允許清單。`TryClearInheritance` 在其他平台回傳 true；Windows 在 `SetHandleInformation` 前拒絕 0 與 -1。原生成員保留 Windows 平台屬性及 mutable-layout 警告抑制。Core 將 net9 鎖改為 `object`，並將相同 quoting 字元存入 static readonly 陣列以符合分析器要求。
+非 Windows 受控啟動在同一閘門內執行最後驗證，再呼叫 `Process.Start` 或回傳 null；不套用 Windows 限制及控制代碼允許清單。`TryClearInheritance` 在其他平台回傳 true；Windows 在 `SetHandleInformation` 前拒絕 0 與 -1。原生成員保留 Windows 平台屬性及 mutable-layout 警告抑制。Core 將相同 quoting 字元存入 static readonly 陣列以符合分析器要求。
 
 ### 與凍結來源的刻意差異
 
-Core 在一處與凍結的 NFC 受控啟動不同：它拒絕來源接受或太晚才失敗的輸入。
+Core 在兩處與凍結的 NFC 受控啟動不同。第一，它拒絕來源接受或太晚才失敗的輸入。
 
 - 未初始化的繼承控制代碼（null 名稱或零控制代碼）現在於所有平台丟出 `ArgumentException`。檢查在回呼與任何原生作業之前執行。
 - 在 Windows，來源會嘗試複製零控制代碼並以 `Win32Exception` 失敗。在非 Windows，來源忽略該控制代碼並啟動程序。兩種情況現在都會丟出例外。
 - 此檢查也早於原生設定檢查，因此 `UseShellExecute = true` 搭配預設控制代碼現在丟出 `ArgumentException`，不再是 `InvalidOperationException`。
 - 有效繫結、回呼順序與其他所有拒絕條件維持凍結行為。
+
+第二，Core 在每次受控啟動後釋放 attribute-list 緩衝區。凍結函式會洩漏這塊緩衝區。
 
 ## 受控啟動測試對應
 
@@ -269,7 +271,7 @@ Core 在一處與凍結的 NFC 受控啟動不同：它拒絕來源接受或太�
 
 清理優先順序維持 `TerminationUnconfirmed`、`OutputStreamHeldOpen`、`OutputReadFailed`，最後為 `Complete`。aggregate、Win32、invalid-operation 及 unsupported 終止失敗使用既有外部清理結果。Timeout 回傳 exit code -1 及 `TimedOut == true`；自然退出保留直接子程序的 exit code。取消使用呼叫者 token 並保留完整文字 `The external process run was canceled; observed cleanup: {cleanup}.`。
 
-只要任何追蹤工作尚未完成，`Release` 就保留原有容量。完成後先觀察所有晚到的 fault，個別釋放 stdout、stderr、process、reader-stop source 及 exit-observation source，最後歸還容量。全部釋放成功送出 `ResourcesReleased`；任一釋放失敗送出 `ResourcesReleaseFailed`。net8.0 移植以 private `object` 作為 invocation gate，保留兩個 lock statement。Runner 不承接 Launcher Job 或 READY 狀態。未持有任何重新導向串流的後代仍不在其觀察契約內。
+只要任何追蹤工作尚未完成，`Release` 就保留原有容量。完成後先觀察所有晚到的 fault，個別釋放 stdout、stderr、process、reader-stop source 及 exit-observation source，最後歸還容量。全部釋放成功送出 `ResourcesReleased`；任一釋放失敗送出 `ResourcesReleaseFailed`。Invocation gate 是 private `System.Threading.Lock`，兩個 lock statement 皆保留。Runner 不承接 Launcher Job 或 READY 狀態。未持有任何重新導向串流的後代仍不在其觀察契約內。
 
 內部契約為 `ExternalProcessCleanupTiming`、`CleanupSchedule`、`ExternalProcessCapacity`、`ExternalProcessRunnerPhase` 及 `ExternalProcessRunnerSeams`。時間驗證依序保留：正值 deadline、正值 grace、正值 reserve、grace 加 reserve 不超過 deadline，最後 deadline 不超過 `int.MaxValue` 毫秒。總和超限維持 `ParamName == "HeldOutputGrace"`。Schedule 保留 `(long)(span.TotalSeconds * Stopwatch.Frequency)`，並以終止訊號建立絕對時間戳。內部測試容量必須為正；正式容量仍為八個。
 
@@ -302,7 +304,7 @@ Core 在一處與凍結的 NFC 受控啟動不同：它拒絕來源接受或太�
 
 ## Runner 生命週期測試對應
 
-26 個凍結生命週期情境中，Core 包含其中 25 個。這些測試 runner、排程、容量及取消機制的方法，在 `SystemExternalProcessRunnerLifetimeTests` 保留原名及來源順序。NFC 保留 `CleanupDiagnosticsDescribeOnlyTheObservation` 及其三組 theory 案例，因為它們測試 NFC 的產品 formatter `ExternalProcessCleanupText.Describe`。Core 沒有清理文字 API，也不複製該 formatter；精確文字斷言留在 NFC。
+26 個凍結生命週期情境中，Core 包含其中 24 個。這些測試 runner、排程、容量及取消機制的方法，在 `SystemExternalProcessRunnerLifetimeTests` 保留原名及來源順序。NFC 保留 `CleanupDiagnosticsDescribeOnlyTheObservation` 及其三組 theory 案例，因為它們測試 NFC 的產品 formatter `ExternalProcessCleanupText.Describe`。Core 沒有清理文字 API，也不複製該 formatter；精確文字斷言留在 NFC。
 
 | 凍結來源方法 | Core 方法或保留擁有者 | 共用 probe 及凍結證據 |
 | --- | --- | --- |
@@ -326,14 +328,14 @@ Core 在一處與凍結的 NFC 受控啟動不同：它拒絕來源接受或太�
 | `DescendantWithoutRedirectedStreamIsNotObserved` | 同名方法 | `detached-descendant-root`；完整清理可與無法觀察的存活後代同時存在。 |
 | `CleanupScheduleKeepsReaderStopWithinTheSingleDeadline` | 同名方法 | 不建立子程序；精確正式 schedule 及期限內的 reserve。 |
 | `CleanupDiagnosticsDescribeOnlyTheObservation` | NFC 產品 formatter | 三組 theory 案例測試 `ExternalProcessCleanupText.Describe`；NFC 保留精確文字及禁止歸因於未觀察原因的兩個斷言。 |
-| `CancelWithinGuardFailsPromptlyOnBlockingCancel` | 同名方法 | 不建立子程序；一秒阻擋取消 guard 及十秒回報上限。 |
+| `CancelWithinGuardFailsPromptlyOnBlockingCancel` | 未移植 | Core 在 13e9c9d7 為符合檔案大小上限刪除此測試。`CancelWithinAsync` 仍限制每次取消的時間。 |
 | `DetachedCleanupIsBoundedAndRefusesNewRunsAtTheLimit` | 同名方法 | 先 `silent-wait` 再 `exit`；單槽拒絕及晚到終止後重用。 |
 | `CapacityIsAHardCapUnderConcurrentStarts` | 同名方法 | `exit`；八個專用執行緒以 barrier 爭取三槽，共十輪。 |
 | `TryReserveIsAtomicUnderContention` | 同名方法 | 不建立子程序；32 個專用競爭者、八槽及 200 輪。 |
 | `DisposalFailureStillReturnsSlotAndSignalsFailure` | 同名方法 | `exit`；全部五次釋放、失敗通知及槽位重用。 |
 | `DetachedDisposalFailureStillReturnsSlotAndSignalsFailure` | 同名方法 | `silent-wait`；脫離終止後執行五次釋放及失敗通知。 |
 
-類別保留來源沒有 collection attribute 的選擇。所有原生案例需要真正的 Windows 程序，並在其他作業系統透過 xUnit skip 略過。Schedule、原子保留及阻擋取消 guard 案例可跨平台執行。`TestToken` 為 `TestContext.Current.CancellationToken`；排序由 phase hooks、阻擋終止、被阻擋的 readers 及專用執行緒 barrier 驅動。每個原有執行皆在 40 秒 watchdog 下等待，計時從觸發呼叫之前開始，包括 `Cancel()`。
+類別屬於 `ProcessSerial` 測試集合，不會和其他程序啟動與生命週期測試平行執行。所有原生案例需要真正的 Windows 程序，並在其他作業系統透過 xUnit skip 略過。Schedule 與原子保留案例可跨平台執行。`TestToken` 為 `TestContext.Current.CancellationToken`；排序由 phase hooks、阻擋終止、被阻擋的 readers 及專用執行緒 barrier 驅動。每個原有執行皆在 40 秒 watchdog 下等待，計時從觸發呼叫之前開始，包括 `Cancel()`。
 
 | 凍結測試界限 | 值及意義 |
 | --- | --- |
@@ -344,7 +346,7 @@ Core 在一處與凍結的 NFC 受控啟動不同：它拒絕來源接受或太�
 | Fast 清理 | Deadline 1,500 ms；held-output grace 300 ms；reader-stop reserve 500 ms。 |
 | 正式清理 | Deadline 五秒；grace 兩秒；reserve 一秒。 |
 | Timeout fixtures | 慢 runner 案例為 300 ms；orphan-chain 父程序退出交握為三秒；原有 30 秒及 60 秒啟動 timeout 全數保持不變。 |
-| Guard fixture | 阻擋取消界限一秒；嚴格在十秒前回報。 |
+| Guard fixture | 阻擋取消界限一秒；嚴格在十秒前回報。只有已刪除的 `CancelWithinGuardFailsPromptlyOnBlockingCancel` 使用它，所以 Core 沒有 guard fixture。 |
 | 容量競爭 | 三槽／八次啟動／十輪；八槽／32 個競爭者／200 輪。 |
 | Marker 及競爭輪詢 | 原有就緒輪詢 100 ms、predicate 輪詢 20 ms。Probe 另使用文件指定的五秒交握及 10-ms 輪詢。 |
 

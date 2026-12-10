@@ -28,7 +28,8 @@ internal sealed class SingleThreadPump : SynchronizationContext, IDisposable
                     Interlocked.CompareExchange(ref _failure, ExceptionDispatchInfo.Capture(exception), null);
                 }
             }
-        }) { IsBackground = true };
+        })
+        { IsBackground = true };
         _thread.Start();
     }
 

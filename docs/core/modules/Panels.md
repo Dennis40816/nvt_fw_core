@@ -73,7 +73,6 @@ Every resource reference in `PanelsStyles.axaml` uses an existing `Nfc*` key thr
 | `BrushBgPanel` | `NfcSurfaceBrush` |
 | `BrushBorder` | `NfcBorderBrush` |
 | `BrushTextPrimary` | `NfcTextStrongBrush` |
-| `BrushTextSubtle` | `NfcTextSecondaryBrush` |
 | `BrushTextMuted` | `NfcTextMutedBrush` |
 | `RadiusSm` | `NfcCompactCornerRadius` |
 | `Space2` | `NfcSpace2` |
@@ -111,6 +110,7 @@ NFH adoption is outside this extraction. Its adoption PR verifies zero differenc
 - Generic names replace `HidePanelBlock` and `ReviewWorkspaceShell`. The shell's only new properties are its two `GridLength` widths.
 - NFH uses the icon font's `ExpandMore` and `ExpandLess` glyphs. Core draws a vector `Path`, down when collapsed and up when expanded, in the same 20-by-20 host. Its fixed 12-by-6 layout, centered in the host, and 1.5 stroke replace the `IconSizeSm=12` font glyph; no suitable icon size/geometry token exists. There is no icon property or icon-font dependency.
 - By default, the panel header uses Core's shared `actionGhost` role with 32 px height, pill corners and 14,0 padding. Local background/border/state/template overrides are removed; stretched content, selectable-text hit testing and expansion/chevron behavior remain. The panel root does not clip the exterior focus ring; focus, disabled and checked follow the shared rules.
+- NFH's `BrushTextSubtle` header text and chevron color become the header button's foreground. With the default `UseGhostHeader=true`, that is the `actionGhost` role.
 - NFH sets `IsHitTestVisible=False` and `Focusable=False` on every `SelectableTextBlock` inside a toggle button through a global rule. Core applies the same two setters only inside the panel header, so selectable header content does not block toggling.
 - Workspace content retains the host font; the shared button role supplies the panel header's existing Core font aliases.
 - Core's mapped brush values can differ from NFH's palette. The mapping is semantic, not a claim of pixel equality. NFH adopts Core's colors and reviews adoption images.
