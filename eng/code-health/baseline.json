@@ -1948,26 +1948,6 @@
     {
       "rule": "nativeImportDuplicates",
       "syntaxHash": "4cdddcdb179407e3221cf93473501f970197da637296dbf3476c8e9cbdc4be20",
-      "member": "Nvt.Core.Launcher.Transport.BootstrapStartGate.SetHandleInformation(IntPtr,uint,uint)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "kernel32.dll|SetHandleInformation",
-      "path": "src/Nvt.Core/Launcher/Transport/BootstrapStartupProtocol.cs"
-    },
-    {
-      "rule": "nativeImportDuplicates",
-      "syntaxHash": "4cdddcdb179407e3221cf93473501f970197da637296dbf3476c8e9cbdc4be20",
-      "member": "Nvt.Core.Launcher.Transport.BootstrapAdmissionSignal.SetHandleInformation(IntPtr,uint,uint)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "kernel32.dll|SetHandleInformation",
-      "path": "src/Nvt.Core/Launcher/Transport/BootstrapStartupProtocol.cs"
-    },
-    {
-      "rule": "nativeImportDuplicates",
-      "syntaxHash": "4cdddcdb179407e3221cf93473501f970197da637296dbf3476c8e9cbdc4be20",
       "member": "Nvt.Core.Launcher.Transport.ManagedProcessLifetimeLease.SetHandleInformation(IntPtr,uint,uint)",
       "count": 1,
       "project": "Nvt.Core",
