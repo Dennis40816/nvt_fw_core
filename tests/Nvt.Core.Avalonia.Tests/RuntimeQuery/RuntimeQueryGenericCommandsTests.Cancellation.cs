@@ -55,7 +55,7 @@ public sealed partial class RuntimeQueryGenericCommandsTests
         };
         var execution = Router(options).RouteAsync("screenshot", Arg("path", workspace.PathFor("capture.png")), cancellation.Token);
         await entered.Task.WaitAsync(RuntimeQueryTestValues.WaitBound, TestContext.Current.CancellationToken);
-        cancellation.Cancel();
+        await cancellation.CancelAsync();
         var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => execution);
         Assert.Equal(cancellation.Token, error.CancellationToken);
         Assert.Empty(Directory.GetFiles(workspace.DirectoryPath));
@@ -87,7 +87,7 @@ public sealed partial class RuntimeQueryGenericCommandsTests
         try
         {
             await committed.Task.WaitAsync(RuntimeQueryTestValues.WaitBound, TestContext.Current.CancellationToken);
-            cancellation.Cancel();
+            await cancellation.CancelAsync();
             Assert.False(execution.IsCompleted);
             release.SetResult();
             var response = await execution.WaitAsync(RuntimeQueryTestValues.WaitBound, TestContext.Current.CancellationToken);

@@ -156,7 +156,9 @@ public sealed class RepositoryBoundaryTests
         string zeroHash = new('0', 64);
         byte[] Manifest(long size, string hash) => JsonSerializer.SerializeToUtf8Bytes(new
         {
-            schema = "fixture-1", role = "reference", assetName = "fixture.spdx.json",
+            schema = "fixture-1",
+            role = "reference",
+            assetName = "fixture.spdx.json",
             files = new[] { new { path, size, sha256 = hash } },
         });
         int checksumLength = Encoding.UTF8.GetByteCount($"{zeroHash}  {path}\n{zeroHash}  RELEASE-MANIFEST.json\n");
