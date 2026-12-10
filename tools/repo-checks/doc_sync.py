@@ -409,7 +409,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--base", required=True)
     parser.add_argument("--head", default="HEAD")
     parser.add_argument("--pr-body-file", type=Path)
-    parser.add_argument("--mode", choices=("warn", "enforce"), default="warn")
+    parser.add_argument("--mode", choices=("warn", "enforce"), default="enforce")
     parser.add_argument("--all-links", action="store_true")
     args = parser.parse_args(argv)
     try:

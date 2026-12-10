@@ -8,7 +8,7 @@ This plan combines the module inventory with the accelerated assignments. NVT CO
 
 ## Roadmap
 
-Dates, versions and the status of planned work are in [ROADMAP.md](../ROADMAP.md). This file records where each module lives and where it came from.
+Planned work, target versions and their order are in the private roadmap, linked from [ROADMAP.md](../ROADMAP.md). This file records where each module lives and where it came from.
 
 ## Components
 
@@ -51,7 +51,7 @@ For shared-CI progress, use the [single status table](shared-ci/README.md#curren
 
 | Module | Source tool | Owning session | Target library | Target folder | Stage | Status |
 |---|---|---|---|---|---|---|
-| Codex dispatch queue | Commander; NVT Core | NVT CORE | Tool scripts | `tools/codex-queue/` | 1 → 2 | Merged into `main`; uses Codex defaults for model and effort, and the fast service tier on every run. |
+| Codex dispatch queue | Commander; NVT Core | NVT CORE | Tool scripts | `tools/codex-queue/` | 1 → 2 | Merged into `main`; uses Codex defaults for model and effort, and the standard service tier unless a run passes `-Fast`. |
 | Windows scheduler | Commander; NVT Core | NVT CORE | Tool scripts | `tools/nvt-sched/` | 1 → 2 | Merged into `main`; the owner registered the task on a real machine. |
 | Repository checker engines | NFC; NFH; NFU | NVT CORE | Checker scripts | `tools/repo-checks/` | 1 → 2 | Merged into `main` with NFC's engines; tools supply their own policy values. |
 | GitHub App writes | NVT Core; NFC | NVT CORE | PowerShell module | `tools/gh-app/` | 1 → 2 | Module added with offline tests; repository adoption follows separately. |
