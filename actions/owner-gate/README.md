@@ -69,9 +69,9 @@ jobs:
     # A fork has a read-only token and cannot write the status.
     if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
-    # One writer at a time in the repository, so that an older run cannot write after a newer one.
+    # One writer at a time per pull request, so that an older run cannot write after a newer one.
     concurrency:
-      group: owner-gate
+      group: owner-gate-${{ github.event.pull_request.number }}
       cancel-in-progress: false
       queue: max
     permissions:
@@ -103,7 +103,9 @@ jobs:
 ```
 
 - Keep the job names different from `governance / owner-gate`. A job name is a check name.
-- Keep the one `concurrency` group for the whole repository. A run reads the current head and writes statuses of other pull requests, so a group per pull request or per commit is not enough.
+- Keep one `concurrency` group per pull request, keyed by the pull request number. Runs of one pull request then still run one at a time, in the order GitHub created them.
+- Do not key the group by the head SHA. Two events of one pull request can carry different heads, and both write the status of the current head.
+- Runs of different pull requests can now write at the same time. Two cases touch another pull request: two open pull requests with the same head share one status, and a merged pull request re-evaluates the pull requests that name it in `Merge after`. In both cases each run reads the live state again after it writes and rewrites a changed result, and it fails towards pending. A single repository-wide group avoids even that short overlap, but every run then waits for the runners of all the others.
 - Keep `queue: max`. Without it GitHub drops all but the newest waiting run, and that run is for one pull request only. GitHub holds up to 100 waiting runs and cancels the ones beyond that.
 - Keep the group on the job, not on the workflow. A skipped job takes no place in the queue.
 - Do not add a checkout step. The job has a write token.
