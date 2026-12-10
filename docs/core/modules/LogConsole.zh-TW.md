@@ -94,6 +94,9 @@ Producer 不等待容量、writer 或 callback。
 Admission fence 在 `_gate` 內由 next sequence 加 generation 推導；拒絕與空 batch 不推進此 fence。
 取消 token 或 Dispose store 會取消尚未完成的 barrier，不阻塞執行緒。
 Writer 失敗會以原始例外結束等待中的 barrier，將未套用的 ownership 排回 queue，並透過 diagnostic trace 回報。
+一筆寫入只會與它的 ring 項目及群組成員資格一起離開 queue，所以重試不會套用兩次。
+Ring 已變動後才失敗時，下一輪 writer 會發布 reset，並帶上完整的保留快照。
+這些 ring 項目不再計入 pending 用量，所以之後的寫入仍會被接受，並啟動那一輪。
 Callback 若 Dispose store，writer 會在停止前完成剩餘清理。內容 Dispose 拋出例外時仍會繼續清理其他內容，每個內容只呼叫一次。
 Dispose 後再呼叫 CaptureLatestAsync 會拋出 ObjectDisposedException。
 在 writer 執行緒，包括 Changed 與 content Dispose callback，兩種 Capture 都立即回傳目前 publication。

@@ -5,6 +5,7 @@ using System.Globalization;
 using System.IO.Pipes;
 using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
+using static Nvt.Core.WindowsNativeMethods;
 
 namespace Nvt.Core.Tests.Launcher.Transport;
 
@@ -49,8 +50,5 @@ internal static class WindowsPipeHandles
 
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool GetHandleInformation(IntPtr handle, out uint flags);
-
-    [DllImport("kernel32.dll")]
-    private static extern IntPtr GetCurrentProcess();
+    internal static extern bool GetHandleInformation(IntPtr handle, out uint flags);
 }

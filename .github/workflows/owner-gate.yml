@@ -28,7 +28,7 @@ jobs:
       statuses: write
     steps:
       - name: Report the owner-gate status
-        uses: Dennis40816/nvt_fw_core/actions/owner-gate@8a545525c25c87892d21fdec5c54b16f3495f88f
+        uses: Dennis40816/nvt_fw_core/actions/owner-gate@48f4699a490bae5c4d9e495977a545f1fd5ebeba
         with:
           app-login: nfc-agent-dennis40816[bot]
           owner-login: Dennis40816
