@@ -2,6 +2,7 @@
 
 using System.IO.Pipes;
 using System.Text;
+using Nvt.Core.Hosting;
 using Nvt.Core.Tests.Launcher.Transport;
 using Xunit;
 using TestFiles = Nvt.Core.TestSupport.TestFiles;
@@ -63,7 +64,7 @@ public sealed class ProbeInputTests
             {
                 foreach (string key in keys)
                 {
-                    info.Environment[key] = Environment.GetEnvironmentVariable(key);
+                    info.Environment[key] = HostEnvironment.GetVariable(key);
                 }
             });
             await ProbeWorkspace.ExitAsync(process, 0);
