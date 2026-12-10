@@ -156,6 +156,12 @@ python -B -m unittest discover -s tests/owner-gate
 ```
 
 `PinnedActionTests` checks the caller in `.github/workflows/owner-gate.yml`. It must pin a commit of `origin/main` whose `action.yml` and `owner_gate.py` equal the tested files.
-A pull request that changes those files passes while `origin/main` still equals the pin. Pin its merge commit in the next pull request.
 The test reads the pinned commit and `origin/main` from Git, so run it in a clone with the full history.
 CI runs these tests in the `shared-ci / approval-check self-test` job on every pull request and every push to main.
+
+A change to the action takes two pull requests:
+
+1. The first pull request changes `actions/owner-gate`. Its test passes while `origin/main` still equals the pin.
+2. Merge a second pull request right after it. It changes the pin in `.github/workflows/owner-gate.yml` to the new main commit. The test message names the line and the SHA.
+
+Between the two merges the pin is behind main. The test then fails on each pull request that changes the caller or `actions/owner-gate`, and only warns on the others.
