@@ -1,10 +1,7 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
 using Nvt.Core.Launcher.Activation;
-using Nvt.Core.Launcher.Contracts;
 using Nvt.Core.Launcher.Persistence;
-
-using Nvt.Core.Launcher.Coordination;
 
 namespace Nvt.Core.Tests.Launcher.Coordination;
 
@@ -67,17 +64,28 @@ public sealed partial class LauncherBootstrapCoordinatorTests
     private sealed class RecordingLauncherStateStore(LauncherBootstrapState? load) : ILauncherBootstrapStateStore
     {
         public int FailSaveAt { get; init; } = int.MaxValue;
+        public Action? BeforeLoad { get; set; }
+        public LauncherBootstrapStateLoadIssue LoadIssue { get; set; }
+        public LauncherBootstrapState? StateAfterFirstLoad { get; init; }
         public LauncherBootstrapState? Current { get; private set; } = load;
         public int LoadCount { get; private set; }
         public int SaveCount { get; private set; }
 
         public ValueTask<LauncherBootstrapStateLoadResult> LoadAsync(CancellationToken cancellationToken)
         {
+            BeforeLoad?.Invoke();
             cancellationToken.ThrowIfCancellationRequested();
             LoadCount++;
-            return ValueTask.FromResult(Current is null
+            if (LoadIssue != LauncherBootstrapStateLoadIssue.None)
+            {
+                return ValueTask.FromResult(new LauncherBootstrapStateLoadResult(null, LoadIssue));
+            }
+            LauncherBootstrapState? published = LoadCount > 1 && StateAfterFirstLoad is not null
+                ? StateAfterFirstLoad
+                : Current;
+            return ValueTask.FromResult(published is null
                 ? new LauncherBootstrapStateLoadResult(null, LauncherBootstrapStateLoadIssue.Missing)
-                : new LauncherBootstrapStateLoadResult(Current, LauncherBootstrapStateLoadIssue.None));
+                : new LauncherBootstrapStateLoadResult(published, LauncherBootstrapStateLoadIssue.None));
         }
 
         public ValueTask<LauncherBootstrapStateSaveResult> TrySaveAsync(

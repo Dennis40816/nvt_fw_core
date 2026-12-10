@@ -151,7 +151,7 @@ public sealed class RegularFileGuardTests
         using var workspace = new TestWorkspace();
         string file = workspace.Write("input.bin", [1]);
         string link = workspace.PathFor("link.bin");
-        CreateFileLinkOrSkip(link, file);
+        TestSymbolicLinks.CreateFileOrSkip(link, file);
 
         UnauthorizedAccessException exception = Assert.Throws<UnauthorizedAccessException>(() => RegularFileGuard.RequirePath(link));
         Assert.Equal($"File '{link}' must be a regular filesystem file.", exception.Message);
@@ -180,7 +180,7 @@ public sealed class RegularFileGuardTests
         using var workspace = new TestWorkspace();
         string file = workspace.Write("input.bin", [1]);
         string link = workspace.PathFor("link.bin");
-        CreateFileLinkOrSkip(link, file);
+        TestSymbolicLinks.CreateFileOrSkip(link, file);
 
         (long Device, long Inode)? expected = RegularFileGuard.ReadUnixIdentity(file);
         Assert.NotNull(expected);
@@ -197,17 +197,5 @@ public sealed class RegularFileGuardTests
 
         Assert.Null(RegularFileGuard.ReadUnixIdentity(workspace.PathFor("missing.bin")));
         Assert.Null(RegularFileGuard.ReadUnixIdentity(Path.Combine(file, "child.bin")));
-    }
-
-    private static void CreateFileLinkOrSkip(string link, string target)
-    {
-        try
-        {
-            _ = File.CreateSymbolicLink(link, target);
-        }
-        catch (Exception exception) when (exception is UnauthorizedAccessException or IOException or PlatformNotSupportedException)
-        {
-            Assert.Skip("Symbolic links are not available in this environment.");
-        }
     }
 }

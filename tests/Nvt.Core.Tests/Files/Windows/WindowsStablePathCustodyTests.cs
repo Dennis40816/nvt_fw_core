@@ -238,14 +238,7 @@ public sealed class WindowsStablePathCustodyTests
         string target = workspace.PathFor("target.json");
         TestFiles.WriteAllText(target, "{}");
         string marker = Path.Combine(parent, "marker.json");
-        try
-        {
-            _ = File.CreateSymbolicLink(marker, target);
-        }
-        catch (UnauthorizedAccessException exception)
-        {
-            Assert.Skip($"Symbolic-link privilege is unavailable: {exception.Message}");
-        }
+        TestSymbolicLinks.CreateFileOrSkip(marker, target);
 
         WindowsStableCustodyResult acquired = WindowsStablePathCustody.TryAcquireFile(
             marker,
@@ -266,14 +259,7 @@ public sealed class WindowsStablePathCustodyTests
         string target = workspace.PathFor("target.txt");
         _ = Directory.CreateDirectory(root);
         TestFiles.WriteAllText(target, "target");
-        try
-        {
-            _ = File.CreateSymbolicLink(Path.Combine(root, "linked.txt"), target);
-        }
-        catch (UnauthorizedAccessException exception)
-        {
-            Assert.Skip($"Symbolic-link privilege is unavailable: {exception.Message}");
-        }
+        TestSymbolicLinks.CreateFileOrSkip(Path.Combine(root, "linked.txt"), target);
 
         WindowsStableCustodyResult acquired =
             WindowsStablePathCustody.TryAcquireImmutableTree(

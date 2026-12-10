@@ -164,7 +164,7 @@ It never changes a file.
 Run this command from the repository root:
 
 ```text
-python tools/repo-checks/doc_sync.py --repo . --config tools/repo-checks/doc-sync.core.json --base <ref> [--head <ref>] [--pr-body-file <path>] [--mode warn|enforce] [--all-links]
+python tools/repo-checks/doc_sync.py --repo . --config tools/repo-checks/doc-sync.core.json --base <ref> [--head <ref>] [--pr-body-file <path>] [--mode enforce|warn] [--all-links]
 ```
 
 `--head` defaults to `HEAD`.
@@ -225,12 +225,14 @@ The line stays readable outside CI.
 Every finding names a file and a line; a file-wide finding uses line 1.
 A missing exemption reason has no location, because the PR body is not a repository file.
 An accepted exemption prints a `::notice::` line.
+Enforce is the default mode.
 Warn mode prints `::warning` findings and exits 0.
 Enforce mode prints `::error` findings and exits 1 when findings exist.
 Both modes exit 2 for usage, config, file, or Git errors.
 The final summary counts mapping, bilingual, module-list, and links findings.
-The owner chose one week of warnings before enforcement.
-Core integration owns rollout timing and CI wiring.
+The `Core / doc sync` CI job runs enforce mode on every pull request.
+It compares the pull request with its base branch and reads the PR body.
+Editing the PR body runs the job again, so a `Docs: none` line needs no new commit.
 This tool is new code with no frozen source baseline.
 
 ## Handoff report

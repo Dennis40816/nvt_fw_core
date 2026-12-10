@@ -78,6 +78,12 @@ Lowering debt is allowed. If the change removes the finding, the ledger goes dow
 reshapes the finding, the old fingerprint is removed and a new one is added, and the new one is new
 debt. Revert the reshape, or fix the finding in the same change.
 
+Merge a duplicate native import group (`nativeImportDuplicates`, rule R9) only when one declaration can
+remain in the scanned sources. Every declaration in a group has a fingerprint, and the shared declaration
+that a merge creates is a new member. If any copy must stay, for example in a project that cannot see the
+shared home, the group is still a finding and the shared declaration adds a new fingerprint. Leave such a
+group as it is, and name it in the task brief and the PR.
+
 ## Order of work
 
 1. Fetch the base: `git fetch origin main`. Verify with `-BaseRef origin/main` needs that ref.

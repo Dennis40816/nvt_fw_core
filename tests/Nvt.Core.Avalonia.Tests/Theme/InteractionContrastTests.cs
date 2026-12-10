@@ -24,6 +24,8 @@ public sealed class InteractionContrastTests(ITestOutputHelper output)
     private const double LightFillFloor = 1.2;
 
     private static readonly string[] _parents = ["NfcSurfaceBrush", "NfcSurfaceSubtleBrush"];
+    // The popup presenters resolve to theme surfaces only when the host loads the opt-in PopupSurfaceTokens dictionary.
+    private static readonly string[] _popupParents = [.. _parents, "ComboBoxDropDownBackground", "MenuFlyoutPresenterBackground", "FlyoutPresenterBackground"];
     // Translucent state layers: they are composited over the surface before any ratio is taken.
     private static readonly string[] _layers = ["Nvt.Interaction.HoverBrush", "Nvt.Interaction.PressedBrush"];
     // Opaque composites of the layers for roles whose rest background is an opaque surface.
@@ -32,6 +34,19 @@ public sealed class InteractionContrastTests(ITestOutputHelper output)
     // Text that stays on a state fill. Muted text and the accent link swap to the main text colour on hover.
     private static readonly string[] _textOnLayers = ["NfcTextBrush", "NfcTextSecondaryBrush"];
     private static readonly string[] _textOnFills = ["NfcTextBrush", "NfcTextSecondaryBrush", "NfcTextMutedBrush", "NfcAccentStrongBrush"];
+    // Rows that the popup contrast host also checks, over every popup parent.
+    private static readonly (string Fill, string[] Texts)[] _fluentRowLayers =
+    [
+        ("ComboBoxItemBackgroundPointerOver", ["ComboBoxItemForegroundPointerOver"]),
+        ("MenuFlyoutItemBackgroundPointerOver", ["MenuFlyoutItemForegroundPointerOver"]),
+    ];
+    private static readonly (string Fill, string Label)[] _popupSelectedLabels =
+    [
+        ("Nvt.List.SelectedBrush", "Nvt.List.SelectedLabelBrush"),
+        ("Nvt.List.SelectedPointerOverBrush", "Nvt.List.SelectedLabelBrush"),
+        ("Nvt.List.SelectedPressedBrush", "Nvt.List.SelectedLabelBrush"),
+        ("ComboBoxItemBackgroundSelected", "ComboBoxItemForegroundSelected"),
+    ];
 
     private static IBrush ResourceBrush(Control owner, string key)
     {
@@ -58,13 +73,13 @@ public sealed class InteractionContrastTests(ITestOutputHelper output)
     [InlineData(true)]
     public void StateFillsAreSeparatedFromTheirSurface(bool dark)
     {
-        Window host = FormsTestHost.Create(new TextBlock { Text = "Contrast" }, dark);
+        Window host = PopupSurfaceTestHost.CreateContrastWindow(dark);
         try
         {
             double floor = dark ? DarkFillFloor : LightFillFloor;
             foreach (string fill in _layers.Concat(_roleFills).Concat(_fills))
             {
-                foreach (string parent in _parents)
+                foreach (string parent in _popupParents)
                 {
                     Color surface = ParentSurface(host, parent);
                     double ratio = ShownColor.Contrast(Over(host, fill, surface), surface);
@@ -82,16 +97,18 @@ public sealed class InteractionContrastTests(ITestOutputHelper output)
     [InlineData(true)]
     public void TextIsReadableOnEveryStateFill(bool dark)
     {
-        Window host = FormsTestHost.Create(new TextBlock { Text = "Contrast" }, dark);
+        Window host = PopupSurfaceTestHost.CreateContrastWindow(dark);
         try
         {
-            CheckText(host);
+            CheckText(host, popupSurfaces: true);
         }
         finally { host.Close(); }
     }
 
-    internal static void CheckText(Window host)
+    /// <summary>Checks text on state fills. <paramref name="popupSurfaces"/> adds the popup parents and rows, so the host must load PopupSurfaceTokens.</summary>
+    internal static void CheckText(Window host, bool popupSurfaces = false)
     {
+        string[] parents = popupSurfaces ? _popupParents : _parents;
         // Fixed primary labels also paint checked choice glyphs and ordinary switch knobs.
         foreach ((string foreground, string[] fills) in new (string, string[])[]
         {
@@ -116,9 +133,11 @@ public sealed class InteractionContrastTests(ITestOutputHelper output)
             double ratio = ShownColor.Contrast(Over(host, "Nvt.Toggle.KnobBrush", shownFill), shownFill);
             Assert.True(ratio >= GraphicFloor, $"White off/disabled knob on {fill}: {ratio:F6}:1 < {GraphicFloor}:1");
         }
-        foreach ((string fill, string[] texts) in _layers.Concat(_roleFills).Select(layer => (layer, _textOnLayers)).Concat(_fills.Select(fill => (fill, _textOnFills))))
+        foreach ((string fill, string[] texts) in _layers.Concat(_roleFills).Select(layer => (layer, _textOnLayers))
+            .Concat(_fills.Select(fill => (fill, _textOnFills)))
+            .Concat(popupSurfaces ? _fluentRowLayers : []))
         {
-            foreach (string parent in _parents)
+            foreach (string parent in parents)
             {
                 foreach (string text in texts)
                 {
@@ -128,12 +147,17 @@ public sealed class InteractionContrastTests(ITestOutputHelper output)
                 }
             }
         }
-        foreach (string fill in new[] { "Nvt.Controls.SelectedBrush", "Nvt.Controls.SelectedPointerOverBrush", "Nvt.Controls.SelectedPressedBrush" })
+        foreach ((string fill, string label) in new[]
         {
-            foreach (string parent in _parents)
+            ("Nvt.Controls.SelectedBrush", "Nvt.Controls.SelectedForegroundBrush"),
+            ("Nvt.Controls.SelectedPointerOverBrush", "Nvt.Controls.SelectedForegroundBrush"),
+            ("Nvt.Controls.SelectedPressedBrush", "Nvt.Controls.SelectedForegroundBrush"),
+        }.Concat(popupSurfaces ? _popupSelectedLabels : []))
+        {
+            foreach (string parent in parents)
             {
                 Color shownFill = Resolved(host, fill, parent);
-                double ratio = ShownColor.Contrast(Over(host, "Nvt.Controls.SelectedForegroundBrush", shownFill), shownFill);
+                double ratio = ShownColor.Contrast(Over(host, label, shownFill), shownFill);
                 Assert.True(ratio >= TextFloor, $"Selected label on {fill} over {parent}: {ratio:F3}:1 < {TextFloor}:1");
             }
         }

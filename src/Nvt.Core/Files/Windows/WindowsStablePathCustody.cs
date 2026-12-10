@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
 
@@ -28,6 +29,8 @@ internal sealed record WindowsStableCustodyResult(
     bool IsExactChildMissing = false)
 {
     internal bool IsAcquired => Custody is not null && Issue == WindowsStableCustodyIssue.None;
+    /// <summary>Names the failed open behind a failed acquisition, for diagnostics only.</summary>
+    internal WindowsStableOpenFailure? OpenFailure { get; init; }
     internal static WindowsStableCustodyResult Failure(WindowsStableCustodyIssue issue)
     {
         return new(null, issue);
@@ -40,6 +43,17 @@ internal sealed record WindowsStableCustodyResult(
             Issue: WindowsStableCustodyIssue.Unavailable,
             IsExactChildMissing: true);
     }
+}
+/// <summary>
+/// One failed no-follow open. RelativePath is relative to the operation root, with '/' separators. Status is the NTSTATUS
+/// of the open, or the Win32 error of a CreateFile open or of the attribute query behind a failed type check. It is 0 when
+/// an attribute query succeeded but named a reparse point or the wrong type.
+/// </summary>
+internal readonly record struct WindowsStableOpenFailure(string Step, string RelativePath, int Status)
+{
+    // Test and CI output prints this text, so it holds no machine path.
+    public override string ToString() =>
+        string.Create(CultureInfo.InvariantCulture, $"{Step} {RelativePath}: 0x{Status:X8}");
 }
 internal readonly record struct WindowsStableTreeLimits
 {
@@ -381,9 +395,16 @@ internal sealed partial class WindowsStablePathCustody : IDisposable
         WindowsStableTreeLimits? treeLimits,
         CancellationToken cancellationToken)
     {
-        return OperatingSystem.IsWindows()
-            ? TryAcquireWindows(rootPath, relativeFileName, kind, testHook, treeLimits, cancellationToken)
-            : WindowsStableCustodyResult.Failure(WindowsStableCustodyIssue.Unavailable);
+        if (!OperatingSystem.IsWindows())
+        {
+            return WindowsStableCustodyResult.Failure(WindowsStableCustodyIssue.Unavailable);
+        }
+        using var observation = new OpenFailureObservation(rootPath);
+        WindowsStableCustodyResult acquired =
+            TryAcquireWindows(rootPath, relativeFileName, kind, testHook, treeLimits, cancellationToken);
+        return acquired.IsAcquired || observation.Failure is not { } failure
+            ? acquired
+            : acquired with { OpenFailure = failure };
     }
 
     private static partial WindowsStableCustodyResult TryAcquireWindows(
@@ -414,10 +435,12 @@ internal sealed partial class WindowsStablePathCustody : IDisposable
         {
             int error = Marshal.GetLastPInvokeError();
             volume.Dispose();
+            OpenFailureObservation.Record("Open", volumeRoot, error);
             return MapWin32Error(error);
         }
         if (!HasExpectedType(volume, directory: true))
         {
+            OpenFailureObservation.RecordTypeCheck(volumeRoot);
             volume.Dispose();
             return WindowsStableCustodyIssue.ReparsePoint;
         }
@@ -445,10 +468,12 @@ internal sealed partial class WindowsStablePathCustody : IDisposable
             if (status != NativeMethods.StatusSuccess)
             {
                 handle.Dispose();
+                OpenFailureObservation.Record("Open", Path.Combine(current, component), status);
                 return MapStatus(status);
             }
             if (!HasExpectedType(handle, directory: true))
             {
+                OpenFailureObservation.RecordTypeCheck(Path.Combine(current, component));
                 handle.Dispose();
                 return WindowsStableCustodyIssue.ReparsePoint;
             }
@@ -519,6 +544,7 @@ internal sealed partial class WindowsStablePathCustody : IDisposable
                 }
                 if (!HasExpectedType(child, entry.IsDirectory))
                 {
+                    OpenFailureObservation.RecordTypeCheck(entry.Path);
                     child.Dispose();
                     return WindowsStableCustodyIssue.ReparsePoint;
                 }
@@ -571,6 +597,7 @@ internal sealed partial class WindowsStablePathCustody : IDisposable
         if ((attributes & FileAttributes.ReparsePoint) != 0)
         {
             child = null;
+            OpenFailureObservation.Record("ReparseAttribute", absolute, 0);
             return WindowsStableCustodyIssue.ReparsePoint;
         }
         int status = OpenRelative(
@@ -582,7 +609,12 @@ internal sealed partial class WindowsStablePathCustody : IDisposable
             capture.AllowDeleteShare,
             capture.RequestDeleteAccess,
             out child);
-        return status == NativeMethods.StatusSuccess ? WindowsStableCustodyIssue.None : MapStatus(status);
+        if (status == NativeMethods.StatusSuccess)
+        {
+            return WindowsStableCustodyIssue.None;
+        }
+        OpenFailureObservation.Record("Open", absolute, status);
+        return MapStatus(status);
     }
 
     private static WindowsStableCustodyIssue RecordCapturedChild(
