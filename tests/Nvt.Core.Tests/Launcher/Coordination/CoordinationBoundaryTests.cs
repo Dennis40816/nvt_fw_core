@@ -3,7 +3,6 @@
 using Nvt.Core.Launcher.Activation;
 using Nvt.Core.Launcher.Contracts;
 using Nvt.Core.Launcher.Coordination;
-using Nvt.Core.Launcher.Persistence;
 using Xunit;
 
 namespace Nvt.Core.Tests.Launcher.Coordination;
@@ -11,12 +10,12 @@ namespace Nvt.Core.Tests.Launcher.Coordination;
 /// <summary>Characterizes frozen READY and writer budgets and every allowed positive timeout override.</summary>
 public sealed class CoordinationBoundaryTests
 {
-    private static readonly ManagedAppVersion Version = ManagedAppVersion.Parse("1.0.0");
-    private static readonly ManagedVersionAdmission Admission = new(Version, "synthetic", new string('a', 64));
-    private static readonly ManagedLauncherIdentity Launcher = ManagedLauncherIdentity.Create(CoordinationFixture.Product,
-        200_000_000, Version, Admission.AdmissionIdentity, Admission.ReleaseManifestSha256, Version, 1,
+    private static readonly ManagedAppVersion _version = ManagedAppVersion.Parse("1.0.0");
+    private static readonly ManagedVersionAdmission _admission = new(_version, "synthetic", new string('a', 64));
+    private static readonly ManagedLauncherIdentity _launcher = ManagedLauncherIdentity.Create(CoordinationFixture.Product,
+        200_000_000, _version, _admission.AdmissionIdentity, _admission.ReleaseManifestSha256, _version, 1,
         CoordinationFixture.Product.LauncherExecutableRelativePath, 1, new string('b', 64));
-    private static readonly ManagedLauncherIdentity[] Launchers = [Launcher];
+    private static readonly ManagedLauncherIdentity[] _launchers = [_launcher];
 
     /// <summary>The one-tick positive minimum and neighbors of the 20-second default reach both process ports unchanged.</summary>
     [Theory]
@@ -39,7 +38,7 @@ public sealed class CoordinationBoundaryTests
         var launcherState = new CoordinationLauncherStateStore(app);
         var launcherProcess = new TraceLauncherProcess(app);
         LauncherBootstrapResult launcherResult = await new LauncherBootstrapCoordinator(root, app.StatePath, app, launcherState,
-            new TraceLauncherRepository(app, Launchers), launcherProcess, TimeSpan.FromTicks(ticks))
+            new TraceLauncherRepository(app, _launchers), launcherProcess, TimeSpan.FromTicks(ticks))
             .RunAsync(TestContext.Current.CancellationToken);
         Assert.Equal(LauncherBootstrapOutcome.Ready, launcherResult.Outcome);
         Assert.Equal(TimeSpan.FromTicks(ticks), Assert.Single(launcherProcess.Deadlines));
@@ -61,7 +60,7 @@ public sealed class CoordinationBoundaryTests
             .RunAsync(TestContext.Current.CancellationToken);
         var launcherProcess = new TraceLauncherProcess(app);
         _ = await new LauncherBootstrapCoordinator(root, app.StatePath, app, new CoordinationLauncherStateStore(app),
-            new TraceLauncherRepository(app, Launchers), launcherProcess).RunAsync(TestContext.Current.CancellationToken);
+            new TraceLauncherRepository(app, _launchers), launcherProcess).RunAsync(TestContext.Current.CancellationToken);
         Assert.Equal(TimeSpan.FromSeconds(20), Assert.Single(process.Deadlines));
         Assert.Equal(TimeSpan.FromSeconds(20), Assert.Single(launcherProcess.Deadlines));
         Assert.Equal(TimeSpan.FromSeconds(5), app.Waits[0]);
@@ -84,13 +83,13 @@ public sealed class CoordinationBoundaryTests
             new ManagedActivationCoordinator(root, app, repo, process, TimeSpan.FromTicks(ticks))).ParamName);
         Assert.Equal("_readyDeadline", Assert.Throws<ArgumentOutOfRangeException>(() =>
             new LauncherBootstrapCoordinator(root, app.StatePath, app, new CoordinationLauncherStateStore(app),
-                new TraceLauncherRepository(app, Launchers), new TraceLauncherProcess(app), TimeSpan.FromTicks(ticks))).ParamName);
+                new TraceLauncherRepository(app, _launchers), new TraceLauncherProcess(app), TimeSpan.FromTicks(ticks))).ParamName);
         Assert.Empty(app.Waits);
         Assert.Equal("stateStore", Assert.Throws<ArgumentNullException>(() =>
             new ManagedActivationCoordinator(root, null!, repo, process, TimeSpan.FromTicks(ticks))).ParamName);
         Assert.Equal("appStateStore", Assert.Throws<ArgumentNullException>(() =>
             new LauncherBootstrapCoordinator(root, app.StatePath, null!, new CoordinationLauncherStateStore(app),
-                new TraceLauncherRepository(app, Launchers), new TraceLauncherProcess(app), TimeSpan.FromTicks(ticks))).ParamName);
+                new TraceLauncherRepository(app, _launchers), new TraceLauncherProcess(app), TimeSpan.FromTicks(ticks))).ParamName);
     }
 
     /// <summary>Seed writer waits reject zero and negative values before their read-only preflight.</summary>
@@ -125,7 +124,7 @@ public sealed class CoordinationBoundaryTests
         string root = Path.GetFullPath("synthetic-boundary-root");
         using var destination = new CoordinationStateStore(State(root));
         destination.LoadIssue = VersionManagerStateLoadIssue.Missing;
-        using var seed = new CoordinationStateStore(ManagedVersionSeedPolicy.CreateCanonicalFirstRunSeed(Admission));
+        using var seed = new CoordinationStateStore(ManagedVersionSeedPolicy.CreateCanonicalFirstRunSeed(_admission));
         var bootstrapper = new ManagedVersionSeedBootstrapper(root, destination, seed,
             new TraceApplicationRepository(destination, CoordinationFixture.Product));
         Assert.Equal(ManagedVersionSeedOutcome.Seeded, await bootstrapper.EnsureInitializedAsync(
@@ -142,8 +141,8 @@ public sealed class CoordinationBoundaryTests
     public void CanonicalSeedAdmissionCountHasExactBoundary(int count)
     {
         ManagedVersionAdmission second = new(ManagedAppVersion.Parse("1.0.1"), "second", new string('b', 64));
-        ManagedVersionAdmission[] admissions = count switch { 0 => [], 1 => [Admission], _ => [Admission, second] };
-        VersionManagerState state = VersionManagerState.Create(null, count == 0 ? null : Version, count == 0 ? null : Version,
+        ManagedVersionAdmission[] admissions = count switch { 0 => [], 1 => [_admission], _ => [_admission, second] };
+        VersionManagerState state = VersionManagerState.Create(null, count == 0 ? null : _version, count == 0 ? null : _version,
             admissions, null, null, false);
         Assert.Equal(count == 1, ManagedVersionSeedPolicy.IsCanonicalFirstRunSeed(state));
     }
@@ -157,11 +156,11 @@ public sealed class CoordinationBoundaryTests
     {
         string root = Path.GetFullPath("synthetic-boundary-root");
         using var destination = new CoordinationStateStore(State(root)) { LoadIssue = VersionManagerStateLoadIssue.Missing };
-        using var seed = new CoordinationStateStore(ManagedVersionSeedPolicy.CreateCanonicalFirstRunSeed(Admission));
+        using var seed = new CoordinationStateStore(ManagedVersionSeedPolicy.CreateCanonicalFirstRunSeed(_admission));
         ManagedVersionAdmission second = new(ManagedAppVersion.Parse("1.0.1"), "second", new string('b', 64));
-        ManagedVersionAdmission[] admissions = count switch { 0 => [], 1 => [Admission], _ => [Admission, second] };
+        ManagedVersionAdmission[] admissions = count switch { 0 => [], 1 => [_admission], _ => [_admission, second] };
         ManagedVersionInventory inventory = ManagedVersionInventory.Create(admissions.Select(a => new InstalledVersionSnapshot(
-            a.Version, a.AdmissionIdentity, ManagedVersionIntegrity.Healthy, null, a.Version == Version, a.Version == Version,
+            a.Version, a.AdmissionIdentity, ManagedVersionIntegrity.Healthy, null, a.Version == _version, a.Version == _version,
             ManagedVersionAdmissionState.Admitted, a)));
         var bootstrapper = new ManagedVersionSeedBootstrapper(root, destination, seed, new FixedInventoryRepository(inventory));
         Assert.Equal(count == 1 ? ManagedVersionSeedOutcome.Seeded : ManagedVersionSeedOutcome.DamagedSeedPayload,
@@ -182,6 +181,6 @@ public sealed class CoordinationBoundaryTests
             CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 
-    private static VersionManagerState State(string root) => VersionManagerState.Create(null, Version, Version,
-        [Admission], null, null, false, managedRootIdentity: root);
+    private static VersionManagerState State(string root) => VersionManagerState.Create(null, _version, _version,
+        [_admission], null, null, false, managedRootIdentity: root);
 }
