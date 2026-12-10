@@ -2879,16 +2879,6 @@
     },
     {
       "rule": "CA1031",
-      "syntaxHash": "b1b27edf9f2bcfd22a34f044439bf151f253add5f008f703448d2e851098cb21",
-      "member": "Nvt.Core.Tests.LogConsole.SnapshotPublicationTests.CaptureInsideChangedAndContentDisposeDoesNotWaitForItself()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "CA1031",
-      "path": "tests/Nvt.Core.Tests/LogConsole/SnapshotPublicationTests.cs"
-    },
-    {
-      "rule": "CA1031",
       "syntaxHash": "a5dfbe72a33680ea28c17eeca81cf4900060f2ccfce872ce9e3af55a8a052daa",
       "member": "Nvt.Core.Tests.TestProbe.ProbeWorkspace.DisposeAsync()",
       "count": 1,
@@ -3269,26 +3259,6 @@
     },
     {
       "rule": "CA2000",
-      "syntaxHash": "335c5c13973b8ac38d17b7c0dd2253426bd6bf508b6f92d8203945fdb2d0e5c6",
-      "member": "Nvt.Core.Tests.Launcher.Coordination.TraceLauncherRepository.AcquireLaunchLeaseAsync(string,ManagedVersionAdmission,CancellationToken)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "CA2000",
-      "path": "tests/Nvt.Core.Tests/Launcher/Coordination/CoordinationProcessTestSupport.cs"
-    },
-    {
-      "rule": "CA2000",
-      "syntaxHash": "324d133b71a735624a83d32713e865e488ab756952a8a07d9146538f07888235",
-      "member": "Nvt.Core.Tests.Launcher.Coordination.VersionManagerWriteLeaseTestSupport.Acquired()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "CA2000",
-      "path": "tests/Nvt.Core.Tests/Launcher/Coordination/CoordinationFixture.cs"
-    },
-    {
-      "rule": "CA2000",
       "syntaxHash": "40d8777617959f9286eee86ec5ddf06bc3002e70295b52ffea79030a9227cbf5",
       "member": "Nvt.Core.Tests.Launcher.Persistence.FileSystemVersionManagerWriteLeaseTests.RecoveryCapabilityIsLiveExactAndNotForgeable()",
       "count": 1,
@@ -3519,56 +3489,6 @@
     },
     {
       "rule": "CA2000",
-      "syntaxHash": "db33fb14e0a1a6af86b734d1d5eb027dd55153098a4d8ddbdbdbe37c4345906c",
-      "member": "Nvt.Core.Tests.LogConsole.ConsoleLinkTests.CacheReusesLiveEntriesAndRejectsStaleSnapshots()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "CA2000",
-      "path": "tests/Nvt.Core.Tests/LogConsole/ConsoleLinkTests.cs"
-    },
-    {
-      "rule": "CA2000",
-      "syntaxHash": "a471ebc47b412459c1104195e56c924dd09df690aaf062c3a32291e7c33a08e3",
-      "member": "Nvt.Core.Tests.LogConsole.ConsoleLinkTests.SegmentedScannerFindsLinksAcrossChunkBoundaries(int,string)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "CA2000",
-      "path": "tests/Nvt.Core.Tests/LogConsole/ConsoleLinkTests.cs"
-    },
-    {
-      "rule": "CA2000",
-      "syntaxHash": "7d9087ca452cbbcab362c43d672bc04fe98457054c88899d24a9fe411482c0d6",
-      "member": "Nvt.Core.Tests.LogConsole.ConsoleLinkTests.StructuredSpansWinOverScanning()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "CA2000",
-      "path": "tests/Nvt.Core.Tests/LogConsole/ConsoleLinkTests.cs"
-    },
-    {
-      "rule": "CA2000",
-      "syntaxHash": "b478b2b69a5bea06e90151fd64b91a7b8e3aa71af201704f072c91922811b9ec",
-      "member": "Nvt.Core.Tests.LogConsole.ConsoleLinkTests.StructuredSpansWinOverScanning()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "CA2000",
-      "path": "tests/Nvt.Core.Tests/LogConsole/ConsoleLinkTests.cs"
-    },
-    {
-      "rule": "CA2000",
-      "syntaxHash": "49d00b63c31c36b57aa7c1862da93449615ef487fbc759164055ff013ec3a25a",
-      "member": "Nvt.Core.Tests.LogConsole.FirstLineTests.RowFirstLineUsesLeasedContentOnDemandAfterEviction()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "CA2000",
-      "path": "tests/Nvt.Core.Tests/LogConsole/FirstLineTests.cs"
-    },
-    {
-      "rule": "CA2000",
       "syntaxHash": "c374f96a1681c32168ea640bc8d8f4e7ce2561044acfc5644480aa75f41ad303",
       "member": "Nvt.Core.Tests.LogConsole.LogStoreTests.FrozenSnapshotRetainsContentUntilDisposed()",
       "count": 1,
@@ -3629,76 +3549,6 @@
     },
     {
       "rule": "CA2000",
-      "syntaxHash": "60da0b294e505d104c170dc6e918be9c94f7bfc13d46ada2f2a87ef5d90e4a28",
-      "member": "Nvt.Core.Tests.LogConsole.ProjectedLinkTests.DedupeRowLinksSurviveOriginalMemberEviction()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "CA2000",
-      "path": "tests/Nvt.Core.Tests/LogConsole/ProjectedLinkTests.cs"
-    },
-    {
-      "rule": "CA2000",
-      "syntaxHash": "0917326d1883ac4782f2b6dd473fe764afc918e435d8d2699840ba10e596e054",
-      "member": "Nvt.Core.Tests.LogConsole.ProjectedLinkTests.GroupCacheHonorsChangedStructuredSpansAtSameTextVersion()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "CA2000",
-      "path": "tests/Nvt.Core.Tests/LogConsole/ProjectedLinkTests.cs"
-    },
-    {
-      "rule": "CA2000",
-      "syntaxHash": "a3a41383cb4079ec73596a21fb8fb76e464e43df5a0c0bb71797e024e2d47389",
-      "member": "Nvt.Core.Tests.LogConsole.ProjectedLinkTests.GroupCacheTracksRepresentativeTextVersion()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "CA2000",
-      "path": "tests/Nvt.Core.Tests/LogConsole/ProjectedLinkTests.cs"
-    },
-    {
-      "rule": "CA2000",
-      "syntaxHash": "a4172925dd45a02c65815b7da2adadbe1e79c8caf5b5302c171323cdd6254487",
-      "member": "Nvt.Core.Tests.LogConsole.ProjectedLinkTests.GroupCacheTracksRepresentativeTextVersion()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "CA2000",
-      "path": "tests/Nvt.Core.Tests/LogConsole/ProjectedLinkTests.cs"
-    },
-    {
-      "rule": "CA2000",
-      "syntaxHash": "ebe6b5fe4816daf4c0af96de66842da87eaea8d9fd6c8fc1469334252bfc5480",
-      "member": "Nvt.Core.Tests.LogConsole.ProjectedLinkTests.NormalRowUsesSegmentedScannerAndSharesEntryCache()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "CA2000",
-      "path": "tests/Nvt.Core.Tests/LogConsole/ProjectedLinkTests.cs"
-    },
-    {
-      "rule": "CA2000",
-      "syntaxHash": "a2bb8bc32d716440cc5b19a8121f7a4bee468dbd636dbef13038b3256dd3dc8d",
-      "member": "Nvt.Core.Tests.LogConsole.ProjectedLinkTests.RowCacheHitIgnoresSearchAndSourceNames()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "CA2000",
-      "path": "tests/Nvt.Core.Tests/LogConsole/ProjectedLinkTests.cs"
-    },
-    {
-      "rule": "CA2000",
-      "syntaxHash": "5516e09d140836adeee302e4cae6685dbceb3093729542025057db0291599f70",
-      "member": "Nvt.Core.Tests.LogConsole.SingleThreadPumpTests.PostedAssertionFailureIsRethrownOnJoinOrDispose(bool)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "CA2000",
-      "path": "tests/Nvt.Core.Tests/LogConsole/SingleThreadPumpTests.cs"
-    },
-    {
-      "rule": "CA2000",
       "syntaxHash": "dafb2b0c9c3873ce2bd9fb525e99189e0ee526f3af2abfa8af917b9cec632def",
       "member": "Nvt.Core.Tests.LogConsole.SingleWriterTests.ChangedAndContentDisposeCanAddWithoutDeadlock()",
       "count": 1,
@@ -3739,16 +3589,6 @@
     },
     {
       "rule": "CA2000",
-      "syntaxHash": "f20ff25c4e63662d0e351d03153b4202ba54f171092be47a2c1d99ebd6df8dce",
-      "member": "Nvt.Core.Tests.LogConsole.SnapshotPublicationTests.CaptureInsideChangedAndContentDisposeDoesNotWaitForItself()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "CA2000",
-      "path": "tests/Nvt.Core.Tests/LogConsole/SnapshotPublicationTests.cs"
-    },
-    {
-      "rule": "CA2000",
       "syntaxHash": "b64d9079581bf2e70a8a57b9d3c145e449bdccb4a7c37446cdf3258c8cd68b06",
       "member": "Nvt.Core.Tests.LogConsole.SnapshotReaderTests.LatestCaptureInsideChangedAndContentDisposeCompletesImmediately()",
       "count": 1,
@@ -3756,56 +3596,6 @@
       "owner": "NVT CORE",
       "symbol": "CA2000",
       "path": "tests/Nvt.Core.Tests/LogConsole/SnapshotReaderTests.cs"
-    },
-    {
-      "rule": "CA2000",
-      "syntaxHash": "463840e8d59143e8dd39c991e347f4e6628420d8800c55063143b80026496577",
-      "member": "Nvt.Core.Tests.LogConsole.StructuredLinkAdmissionTests.InvalidLinkSpansFailAtAdmissionWithoutTransferringAnyContent(bool,int,int)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "CA2000",
-      "path": "tests/Nvt.Core.Tests/LogConsole/StructuredLinkAdmissionTests.cs"
-    },
-    {
-      "rule": "CA2000",
-      "syntaxHash": "d3fc7b3c54e354713c97188786460d5a694041f6ee59f39654564323d284c836",
-      "member": "Nvt.Core.Tests.LogConsole.StructuredLinkAdmissionTests.InvalidLinkSpansFailAtAdmissionWithoutTransferringAnyContent(bool,int,int)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "CA2000",
-      "path": "tests/Nvt.Core.Tests/LogConsole/StructuredLinkAdmissionTests.cs"
-    },
-    {
-      "rule": "CA2000",
-      "syntaxHash": "463840e8d59143e8dd39c991e347f4e6628420d8800c55063143b80026496577",
-      "member": "Nvt.Core.Tests.LogConsole.StructuredLinkAdmissionTests.MissingLinkSpanValuesThrowArgumentExceptionBeforeOwnershipTransfer(bool,int)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "CA2000",
-      "path": "tests/Nvt.Core.Tests/LogConsole/StructuredLinkAdmissionTests.cs"
-    },
-    {
-      "rule": "CA2000",
-      "syntaxHash": "d3fc7b3c54e354713c97188786460d5a694041f6ee59f39654564323d284c836",
-      "member": "Nvt.Core.Tests.LogConsole.StructuredLinkAdmissionTests.MissingLinkSpanValuesThrowArgumentExceptionBeforeOwnershipTransfer(bool,int)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "CA2000",
-      "path": "tests/Nvt.Core.Tests/LogConsole/StructuredLinkAdmissionTests.cs"
-    },
-    {
-      "rule": "CA2000",
-      "syntaxHash": "ab1ac6137bae30e62d36fdd7f4688a97f1c4074b5eb21353aa488b5e110df6bf",
-      "member": "Nvt.Core.Tests.LogConsole.StructuredLinkAdmissionTests.UnsortedValidLinkSpansRetainTheirSuppliedOrder()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "CA2000",
-      "path": "tests/Nvt.Core.Tests/LogConsole/StructuredLinkAdmissionTests.cs"
     },
     {
       "rule": "CA2000",
@@ -3831,36 +3621,6 @@
       "rule": "CA2000",
       "syntaxHash": "c598a75cc2e2be63f763d883e2b71459eb13432e830adf6cba046f191e7b5cc4",
       "member": "Nvt.Core.Tests.LogConsole.WriterFailureTests.ApplyFailureFaultsWaiterAndRecoversWorkAndCleanupInOrder()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "CA2000",
-      "path": "tests/Nvt.Core.Tests/LogConsole/WriterFailureTests.cs"
-    },
-    {
-      "rule": "CA2000",
-      "syntaxHash": "2df17319f5fbbd0d8ac433f5b82c97fb6ab51b9171fe2a7abcfccd31ecb74d65",
-      "member": "Nvt.Core.Tests.LogConsole.WriterFailureTests.NotificationClockDisposalFailureRearmsCleanup(bool)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "CA2000",
-      "path": "tests/Nvt.Core.Tests/LogConsole/WriterFailureTests.cs"
-    },
-    {
-      "rule": "CA2000",
-      "syntaxHash": "658b6c5828e271a8b390f577608d4cc2fb7803a45faf3405168fe1937057a420",
-      "member": "Nvt.Core.Tests.LogConsole.WriterFailureTests.NotificationClockDisposalFailureRearmsCleanup(bool)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "CA2000",
-      "path": "tests/Nvt.Core.Tests/LogConsole/WriterFailureTests.cs"
-    },
-    {
-      "rule": "CA2000",
-      "syntaxHash": "7885433f778653db57125b764e854fbee6cc19229178c05769dea6eeb6b0279c",
-      "member": "Nvt.Core.Tests.LogConsole.WriterFailureTests.NotificationClockFaultDoesNotRequeueWorkOrFaultBarrier(bool)",
       "count": 1,
       "project": "Nvt.Core.Tests",
       "owner": "NVT CORE",
