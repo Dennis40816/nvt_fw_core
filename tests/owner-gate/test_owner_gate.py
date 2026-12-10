@@ -569,7 +569,7 @@ class PinnedActionTests(unittest.TestCase):
 
     PIN = re.compile(r"^ +(?:- )?uses: Dennis40816/nvt_fw_core/actions/owner-gate@(\S+)$", re.MULTILINE)
     RUNTIME = ("actions/owner-gate/action.yml", "actions/owner-gate/owner_gate.py")
-    BASE = "origin/main"
+    MAIN = "origin/main"
 
     def git(self, *arguments):
         result = subprocess.run(["git", "-C", str(ROOT), *arguments], capture_output=True, text=True)
@@ -584,18 +584,19 @@ class PinnedActionTests(unittest.TestCase):
         self.assertEqual(1, len(pins), "every step of the caller must use the same pin")
         pin = pins.pop()
         self.assertRegex(pin, r"\A[0-9a-f]{40}\Z", "pin a full commit SHA")
-        self.assertIsNotNone(self.git("merge-base", "--is-ancestor", pin, "HEAD"),
-                             f"{pin} is not in the tested history. Pin a merged commit, and fetch the full history.")
+        self.assertIsNotNone(self.git("rev-parse", "--verify", "--quiet", f"{self.MAIN}^{{commit}}"),
+                             f"{self.MAIN} is missing. Fetch the full history of main.")
+        self.assertIsNotNone(self.git("merge-base", "--is-ancestor", pin, self.MAIN),
+                             f"{pin} is not in {self.MAIN}. Pin a commit that main holds.")
         pinned = self.blobs(pin)
         tested = tuple(self.git("hash-object", "--", path) for path in self.RUNTIME)
         if tested == pinned:
             return
-        # A pull request that changes the action cannot pin its own code. Its base must still run the pinned code,
-        # and the next pull request pins the merge commit.
-        base = self.git("merge-base", "HEAD", self.BASE)
-        self.assertEqual(pinned, base and self.blobs(base),
-                         f"The caller runs the action of {pin}, which differs from the tested code. "
-                         "Pin the merge commit that holds the tested code.")
+        # A pull request that changes the action cannot pin its own code. Main must still run the pinned code, and
+        # the next pull request pins the merge commit.
+        self.assertEqual(pinned, self.blobs(self.MAIN),
+                         f"The caller runs the action of {pin}, which differs from the tested code and from "
+                         f"{self.MAIN}. Pin the merge commit that holds the tested code.")
 
 
 class ActionTests(unittest.TestCase):
