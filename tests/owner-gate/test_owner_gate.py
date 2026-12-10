@@ -544,10 +544,22 @@ class HistoryTests(unittest.TestCase):
 
 
 class CallerExampleTests(unittest.TestCase):
-    def test_the_documented_caller_runs_one_evaluation_at_a_time(self):
+    GROUP = (
+        "    concurrency:\n"
+        "      group: owner-gate-${{ github.event.pull_request.number }}\n"
+        "      cancel-in-progress: false\n"
+        "      queue: max\n"
+    )
+
+    def test_the_documented_caller_runs_one_evaluation_at_a_time_per_pull_request(self):
         readme = (ROOT / "actions" / "owner-gate" / "README.md").read_text(encoding="utf-8")
         caller = readme.split("```yaml\n", 1)[1].split("```", 1)[0]
-        self.assertIn("    concurrency:\n      group: owner-gate\n      cancel-in-progress: false\n      queue: max\n", caller)
+        self.assertIn(self.GROUP, caller)
+        self.assertNotIn("actions/checkout", caller)
+
+    def test_the_repository_caller_runs_one_evaluation_at_a_time_per_pull_request(self):
+        caller = (ROOT / ".github" / "workflows" / "owner-gate.yml").read_text(encoding="utf-8")
+        self.assertIn(self.GROUP, caller)
         self.assertNotIn("actions/checkout", caller)
 
 

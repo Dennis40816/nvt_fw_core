@@ -16,9 +16,10 @@ jobs:
     if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    # One writer at a time in the repository, so that an older run cannot write after a newer one.
+    # One writer at a time per pull request, so that an older run cannot write after a newer one.
+    # The key is the pull request number, not the head SHA: two events of one pull request can carry different heads.
     concurrency:
-      group: owner-gate
+      group: owner-gate-${{ github.event.pull_request.number }}
       cancel-in-progress: false
       queue: max
     permissions:
