@@ -3,6 +3,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using Xunit;
+using TestFiles = Nvt.Core.TestSupport.TestFiles;
 
 namespace Nvt.Core.Tests.TestProbe;
 
@@ -57,7 +58,7 @@ public sealed class ProbeLifetimeTests
         else if (mode != "silent-wait")
         {
             await ProbeWorkspace.MarkerAsync(marker);
-            string pid = await File.ReadAllTextAsync(marker, TestContext.Current.CancellationToken);
+            string pid = await TestFiles.ReadAllTextAsync(marker, TestContext.Current.CancellationToken);
             Assert.True(int.TryParse(pid, NumberStyles.None, CultureInfo.InvariantCulture, out int id));
             Assert.Equal(id.ToString(CultureInfo.InvariantCulture), pid);
             if (mode == "tree-grandchild")
@@ -74,7 +75,7 @@ public sealed class ProbeLifetimeTests
             {
                 await ProbeWorkspace.MarkerAsync(marker + ".ready");
                 await ProbeWorkspace.FileAsync(marker + ".ready", "ready");
-                int middleId = int.Parse(await File.ReadAllTextAsync(marker + ".middle", TestContext.Current.CancellationToken), CultureInfo.InvariantCulture);
+                int middleId = int.Parse(await TestFiles.ReadAllTextAsync(marker + ".middle", TestContext.Current.CancellationToken), CultureInfo.InvariantCulture);
                 try
                 {
                     using var middle = Process.GetProcessById(middleId);

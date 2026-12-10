@@ -91,7 +91,7 @@ public sealed class RepositoryInventoryReadTests
         using var fixture = new RepositoryFixture();
         var admission = await fixture.SeedInstalledAsync();
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        cancellation.Cancel();
+        await cancellation.CancelAsync();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => await fixture.Repository.InventoryAsync(
             fixture.ManagedRoot, [admission], null, null, null, cancellation.Token));
     }

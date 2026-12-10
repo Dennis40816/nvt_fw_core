@@ -185,7 +185,7 @@ public sealed class RefreshCoordinatorTests
         Task owner = context.Invoke(() => coordinator.RefreshAsync(activeReload, ownerToken.Token));
         Task waiter = coordinator.RefreshAsync(false, waiterToken.Token);
 
-        waiterToken.Cancel();
+        await waiterToken.CancelAsync();
         await LogOutcomeAsync(script.Log, "waiter", waiter);
         Assert.False(ownerToken.IsCancellationRequested);
         Assert.False(owner.IsCompleted);
@@ -352,7 +352,7 @@ public sealed class RefreshCoordinatorTests
         Task waiter = waiterContext.Invoke(
             () => Request(coordinator, afterCurrent, !afterCurrent, waiterToken.Token));
 
-        waiterToken.Cancel();
+        await waiterToken.CancelAsync();
         await waiterContext.CompleteAsync(waiter);
         await LogOutcomeAsync(script.Log, "waiter", waiter);
         Assert.False(owner.IsCompleted);
@@ -532,7 +532,7 @@ public sealed class RefreshCoordinatorTests
     public async Task AlreadyCanceledTokenIsForwardedOnIdleAdmission(bool afterCurrent, bool reloadSources)
     {
         using var cancellation = new CancellationTokenSource();
-        cancellation.Cancel();
+        await cancellation.CancelAsync();
         var script = new RefreshScript(Task.CompletedTask);
         var coordinator = new MessageCenterRefreshCoordinator(script.Refresh);
 
@@ -564,7 +564,7 @@ public sealed class RefreshCoordinatorTests
 
         gate.SetResult();
         await nextContext.WaitForPostAsync();
-        nextToken.Cancel();
+        await nextToken.CancelAsync();
         await nextContext.CompleteAsync(next);
         await ownerContext.CompleteAsync(owner);
         await LogOutcomeAsync(script.Log, "owner", owner);

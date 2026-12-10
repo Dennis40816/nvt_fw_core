@@ -146,15 +146,9 @@ public static class RuntimeQueryCommandLine
         for (var i = 2; i < args.Length; i++)
         {
             var token = args[i];
-            if (string.Equals(token, "--json-compact", StringComparison.OrdinalIgnoreCase))
+            if (ParseJsonPresentation(token) is { } presentation)
             {
-                prettyJson = false;
-                continue;
-            }
-
-            if (string.Equals(token, "--json-pretty", StringComparison.OrdinalIgnoreCase))
-            {
-                prettyJson = true;
+                prettyJson = presentation;
                 continue;
             }
 
@@ -164,55 +158,80 @@ public static class RuntimeQueryCommandLine
                 return false;
             }
 
-            string key;
-            string value;
-            var equalIndex = token.IndexOf('=');
-            if (equalIndex > 2)
+            var equalIndex = token.IndexOf('=', StringComparison.Ordinal);
+            var option = ReadOptionValue(args, ref i, equalIndex);
+            error = ApplyOption(option, perWindow, commandArgs, ref timeoutMs, ref processId);
+            if (error is not null)
             {
-                key = token.Substring(2, equalIndex - 2);
-                value = token[(equalIndex + 1)..];
+                return false;
             }
-            else
-            {
-                key = token[2..];
-                if (i + 1 < args.Length && !args[i + 1].StartsWith("--", StringComparison.Ordinal))
-                {
-                    value = args[++i];
-                }
-                else
-                {
-                    value = "true";
-                }
-            }
-
-            if (perWindow && string.Equals(key, "pid", StringComparison.OrdinalIgnoreCase))
-            {
-                if (!int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsedProcessId) || parsedProcessId <= 0)
-                {
-                    error = "--pid must be a positive process ID.";
-                    return false;
-                }
-
-                processId = parsedProcessId;
-                continue;
-            }
-
-            if (string.Equals(key, "timeout-ms", StringComparison.OrdinalIgnoreCase))
-            {
-                if (!int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsedTimeout) ||
-                    parsedTimeout <= 0 || parsedTimeout > 120000)
-                {
-                    error = "--timeout-ms must be in [1, 120000].";
-                    return false;
-                }
-
-                timeoutMs = parsedTimeout;
-                continue;
-            }
-
-            commandArgs[key] = value;
         }
 
         return true;
+    }
+
+    private static bool? ParseJsonPresentation(string token)
+    {
+        if (string.Equals(token, "--json-compact", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        if (string.Equals(token, "--json-pretty", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        return null;
+    }
+
+    private static (string Key, string Value) ReadOptionValue(string[] args, ref int index, int equalIndex)
+    {
+        var token = args[index];
+        if (equalIndex > 2)
+        {
+            return (token.Substring(2, equalIndex - 2), token[(equalIndex + 1)..]);
+        }
+
+        var key = token[2..];
+        var value = index + 1 < args.Length && !args[index + 1].StartsWith("--", StringComparison.Ordinal)
+            ? args[++index]
+            : "true";
+        return (key, value);
+    }
+
+    private static string? ApplyOption(
+        (string Key, string Value) option,
+        bool perWindow,
+        Dictionary<string, string> commandArgs,
+        ref int timeoutMs,
+        ref int? processId)
+    {
+        var (key, value) = option;
+        if (perWindow && string.Equals(key, "pid", StringComparison.OrdinalIgnoreCase))
+        {
+            if (!int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsedProcessId) || parsedProcessId <= 0)
+            {
+                return "--pid must be a positive process ID.";
+            }
+
+            processId = parsedProcessId;
+            return null;
+        }
+
+        if (string.Equals(key, "timeout-ms", StringComparison.OrdinalIgnoreCase))
+        {
+            if (!int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsedTimeout) ||
+                parsedTimeout <= 0 || parsedTimeout > 120000)
+            {
+                return "--timeout-ms must be in [1, 120000].";
+            }
+
+            timeoutMs = parsedTimeout;
+            return null;
+        }
+
+        commandArgs[key] = value;
+        return null;
     }
 }

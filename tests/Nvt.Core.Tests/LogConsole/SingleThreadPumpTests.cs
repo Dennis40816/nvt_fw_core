@@ -16,7 +16,7 @@ public sealed class SingleThreadPumpTests
     {
         using var waitCancellation = StoreRegressionSupport.CreateWaitCancellation();
         var expected = new Xunit.Sdk.XunitException("posted assertion failed");
-        var pump = new SingleThreadPump(waitCancellation.Token);
+        using var pump = new SingleThreadPump(waitCancellation.Token);
         var continued = false;
         pump.Schedule(() => throw expected);
         pump.Schedule(() => throw new InvalidOperationException("later callback failed"));

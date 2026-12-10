@@ -3,6 +3,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO.Pipes;
+using System.Runtime.CompilerServices;
 using System.Text;
 
 namespace Nvt.Core.Launcher.Transport;
@@ -68,49 +69,17 @@ internal sealed class ImmutableBootstrapProcessLaunch : IImmutableBootstrapLaunc
         }
         using var operationDeadline = new CancellationTokenSource(budget.RemainingOperation);
         using var operation = CancellationTokenSource.CreateLinkedTokenSource(
-            cancellationToken,
-            operationDeadline.Token);
-        Process? process;
+            cancellationToken, operationDeadline.Token);
         try
         {
-            try
-            {
-                process = await _authority.StartTask.WaitAsync(operation.Token).ConfigureAwait(false);
-            }
-            catch (Exception exception) when (exception is
-                IOException or UnauthorizedAccessException or InvalidOperationException or Win32Exception)
-            {
-                return await FailBeforeAdmissionAsync(
-                    ImmutableBootstrapAdmissionOutcome.LaunchFailed,
-                    exitCode: null,
-                    budgetStarted,
-                    budget.RemainingTotal,
-                    ImmutableBootstrapExitIssue.StartFailed).ConfigureAwait(false);
-            }
+            (Process? process, ImmutableBootstrapAdmissionResult? failure) =
+                await AwaitAndAuthorizeProcessAsync(budgetStarted, budget, operation.Token).ConfigureAwait(false);
             if (process is null)
             {
-                return await FailBeforeAdmissionAsync(
-                    ImmutableBootstrapAdmissionOutcome.LaunchFailed,
-                    exitCode: null,
-                    budgetStarted,
-                    budget.RemainingTotal,
-                    ImmutableBootstrapExitIssue.StartFailed).ConfigureAwait(false);
-            }
-            if (operation.IsCancellationRequested ||
-                Stopwatch.GetElapsedTime(budgetStarted) >= budget.RemainingOperation ||
-                !_authority.StartGate.TryAuthorize())
-            {
-                return await FailBeforeAdmissionAsync(
-                    ImmutableBootstrapAdmissionOutcome.HealthUnavailable,
-                    exitCode: null,
-                    budgetStarted,
-                    budget.RemainingTotal).ConfigureAwait(false);
+                return failure!;
             }
             Task<string?> signalTask = BoundedUtf8LineReader.ReadAsync(
-                _authority.AdmissionPipe,
-                MaximumAdmissionLineCharacters,
-                bufferSize: 64,
-                operation.Token);
+                _authority.AdmissionPipe, MaximumAdmissionLineCharacters, bufferSize: 64, operation.Token);
             Task exitTask = process.WaitForExitAsync(operation.Token);
             Task completed = await Task.WhenAny(signalTask, exitTask).ConfigureAwait(false);
             if (signalTask.IsCompletedSuccessfully && IsAdmitted(signalTask.Result) &&
@@ -121,67 +90,113 @@ internal sealed class ImmutableBootstrapProcessLaunch : IImmutableBootstrapLaunc
             }
             if (exitTask.IsCompletedSuccessfully)
             {
-                string? signal = await signalTask.ConfigureAwait(false);
-                if (IsAdmitted(signal) &&
-                    !operation.IsCancellationRequested &&
-                    IsWithinBudget(budgetStarted, budget.RemainingOperation))
-                {
-                    return AcceptAdmission();
-                }
-                int exitCode = process.ExitCode;
-                ImmutableBootstrapAdmissionResult exited = MapExitBeforeAdmission(exitCode);
-                return await FailBeforeAdmissionAsync(
-                    exited.Outcome,
-                    exited.ExitCode,
-                    budgetStarted,
-                    budget.RemainingTotal,
-                    exited.ExitIssue).ConfigureAwait(false);
+                return await HandleExitedBeforeAdmissionAsync(
+                    process, signalTask.ConfigureAwait(false), budgetStarted, budget, operation.Token).ConfigureAwait(false);
             }
             if (signalTask.IsCompletedSuccessfully)
             {
                 string? signal = signalTask.Result;
-                if (signal is { Length: 0 })
-                {
-                    await exitTask.ConfigureAwait(false);
-                    int exitCode = process.ExitCode;
-                    ImmutableBootstrapAdmissionResult exited = MapExitBeforeAdmission(exitCode);
-                    return await FailBeforeAdmissionAsync(
-                        exited.Outcome,
-                        exited.ExitCode,
-                        budgetStarted,
-                        budget.RemainingTotal,
-                        exited.ExitIssue).ConfigureAwait(false);
-                }
-                return await FailBeforeAdmissionAsync(
-                    ImmutableBootstrapAdmissionOutcome.HealthUnavailable,
-                    exitCode: null,
-                    budgetStarted,
-                    budget.RemainingTotal).ConfigureAwait(false);
+                return await HandleCompletedSignalAsync(
+                    process, exitTask.ConfigureAwait(false), signal, budgetStarted, budget).ConfigureAwait(false);
             }
             await completed.ConfigureAwait(false);
             return await FailBeforeAdmissionAsync(
-                ImmutableBootstrapAdmissionOutcome.HealthUnavailable,
-                exitCode: null,
-                budgetStarted,
-                budget.RemainingTotal).ConfigureAwait(false);
+                ImmutableBootstrapAdmissionOutcome.HealthUnavailable, exitCode: null, budgetStarted, budget.RemainingTotal).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
             return await FailBeforeAdmissionAsync(
-                ImmutableBootstrapAdmissionOutcome.HealthUnavailable,
-                exitCode: null,
-                budgetStarted,
-                budget.RemainingTotal).ConfigureAwait(false);
+                ImmutableBootstrapAdmissionOutcome.HealthUnavailable, exitCode: null, budgetStarted, budget.RemainingTotal).ConfigureAwait(false);
         }
         catch (Exception exception) when (exception is
             DecoderFallbackException or IOException or InvalidOperationException or Win32Exception)
         {
             return await FailBeforeAdmissionAsync(
+                ImmutableBootstrapAdmissionOutcome.HealthUnavailable, exitCode: null, budgetStarted, budget.RemainingTotal).ConfigureAwait(false);
+        }
+    }
+
+    private async ValueTask<(Process? Process, ImmutableBootstrapAdmissionResult? Failure)> AwaitAndAuthorizeProcessAsync(
+        long budgetStarted, ImmutableBootstrapWaitBudget budget, CancellationToken cancellationToken)
+    {
+        Process? process;
+        try
+        {
+            process = await _authority.StartTask.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is
+            IOException or UnauthorizedAccessException or InvalidOperationException or Win32Exception)
+        {
+            return (null, await FailBeforeAdmissionAsync(
+                ImmutableBootstrapAdmissionOutcome.LaunchFailed,
+                exitCode: null,
+                budgetStarted,
+                budget.RemainingTotal,
+                ImmutableBootstrapExitIssue.StartFailed).ConfigureAwait(false));
+        }
+        if (process is null)
+        {
+            return (null, await FailBeforeAdmissionAsync(
+                ImmutableBootstrapAdmissionOutcome.LaunchFailed,
+                exitCode: null,
+                budgetStarted,
+                budget.RemainingTotal,
+                ImmutableBootstrapExitIssue.StartFailed).ConfigureAwait(false));
+        }
+        if (cancellationToken.IsCancellationRequested ||
+            Stopwatch.GetElapsedTime(budgetStarted) >= budget.RemainingOperation ||
+            !_authority.StartGate.TryAuthorize())
+        {
+            return (null, await FailBeforeAdmissionAsync(
                 ImmutableBootstrapAdmissionOutcome.HealthUnavailable,
                 exitCode: null,
                 budgetStarted,
-                budget.RemainingTotal).ConfigureAwait(false);
+                budget.RemainingTotal).ConfigureAwait(false));
         }
+        return (process, null);
+    }
+
+    private async ValueTask<ImmutableBootstrapAdmissionResult> HandleExitedBeforeAdmissionAsync(
+        Process process, ConfiguredTaskAwaitable<string?> signalTask, long budgetStarted,
+        ImmutableBootstrapWaitBudget budget, CancellationToken cancellationToken)
+    {
+        string? signal = await signalTask;
+        if (IsAdmitted(signal) &&
+            !cancellationToken.IsCancellationRequested &&
+            IsWithinBudget(budgetStarted, budget.RemainingOperation))
+        {
+            return AcceptAdmission();
+        }
+        int exitCode = process.ExitCode;
+        ImmutableBootstrapAdmissionResult exited = MapExitBeforeAdmission(exitCode);
+        return await FailBeforeAdmissionAsync(
+            exited.Outcome,
+            exited.ExitCode,
+            budgetStarted,
+            budget.RemainingTotal,
+            exited.ExitIssue).ConfigureAwait(false);
+    }
+
+    private async ValueTask<ImmutableBootstrapAdmissionResult> HandleCompletedSignalAsync(
+        Process process, ConfiguredTaskAwaitable exitTask, string? signal, long budgetStarted, ImmutableBootstrapWaitBudget budget)
+    {
+        if (signal is { Length: 0 })
+        {
+            await exitTask;
+            int exitCode = process.ExitCode;
+            ImmutableBootstrapAdmissionResult exited = MapExitBeforeAdmission(exitCode);
+            return await FailBeforeAdmissionAsync(
+                exited.Outcome,
+                exited.ExitCode,
+                budgetStarted,
+                budget.RemainingTotal,
+                exited.ExitIssue).ConfigureAwait(false);
+        }
+        return await FailBeforeAdmissionAsync(
+            ImmutableBootstrapAdmissionOutcome.HealthUnavailable,
+            exitCode: null,
+            budgetStarted,
+            budget.RemainingTotal).ConfigureAwait(false);
     }
 
     public async ValueTask<ImmutableBootstrapCompletionResult> WaitForCompletionAsync(
@@ -359,8 +374,10 @@ internal sealed class ImmutableBootstrapProcessLaunch : IImmutableBootstrapLaunc
             {
                 process = _authority.StartTask.GetAwaiter().GetResult();
             }
+            // A refused final custody check throws InvalidDataException. It is not an IOException, so it is named here;
+            // otherwise the cleanup task faults, skips the tree termination, and Dispose leaves the fault unobserved.
             catch (Exception exception) when (exception is
-                AggregateException or IOException or UnauthorizedAccessException or
+                AggregateException or IOException or InvalidDataException or UnauthorizedAccessException or
                 InvalidOperationException or Win32Exception)
             {
                 process = null;
