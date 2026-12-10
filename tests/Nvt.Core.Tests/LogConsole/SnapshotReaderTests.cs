@@ -119,7 +119,7 @@ public sealed class SnapshotReaderTests
             Take(callbacks)();
         }
         using var alreadyCancelled = new CancellationTokenSource();
-        alreadyCancelled.Cancel();
+        await alreadyCancelled.CancelAsync();
         if (dispose) await Assert.ThrowsAsync<ObjectDisposedException>(() => Latest(store, alreadyCancelled.Token));
         else await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Latest(store, alreadyCancelled.Token));
     }

@@ -60,7 +60,10 @@ public static partial class RuntimeQueryGenericCommands
             ? new RuntimeQueryResponseEnvelope(false, null, error)
             : RuntimeQueryResponseEnvelope.Success(new
             {
-                path, pixelWidth = result.PixelWidth, pixelHeight = result.PixelHeight, fileSize = result.FileSize
+                path,
+                pixelWidth = result.PixelWidth,
+                pixelHeight = result.PixelHeight,
+                fileSize = result.FileSize
             });
     }
 
