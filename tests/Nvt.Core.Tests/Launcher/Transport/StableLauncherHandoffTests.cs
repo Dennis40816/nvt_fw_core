@@ -140,7 +140,8 @@ public sealed class StableLauncherHandoffTests
                 TestContext.Current.CancellationToken));
         Assert.Equal("Bootstrap tree changed after executable verification.", exception.Message);
         Assert.Equal(1, lease.DisposeCount);
-        _ = await Assert.ThrowsAsync<InvalidDataException>(() => launch.DisposeAsync().AsTask());
+        // The background cleanup treats the refused start as "no process" and still empties the tree.
+        await launch.DisposeAsync();
         using ManagedProcessLifetimeLease? released = ManagedProcessLifetimeLease.TryAcquire(
             new ManagedLifetimeProtocol(TransportFixture.Names, JobNamePrefix), state,
             Nvt.Core.Launcher.Coordination.ManagedProcessLifetimeKind.Bootstrap);
@@ -406,9 +407,10 @@ public sealed class StableLauncherHandoffTests
         string statePath = workspace.GetPath("state.json");
         string marker = workspace.GetPath("owned-child.txt");
         var lease = new CountingLease(executable, root);
+        var termination = new SignaledRootTermination();
         using var environment = new ProtocolEnvironmentScope(
             ("CORE_TEST_PROBE_MODE", "tree-root-wait"), ("CORE_TEST_PROBE_TREE_MARKER", marker));
-        ImmutableBootstrapStartResult start = await Create(root, statePath).StartAsync(
+        ImmutableBootstrapStartResult start = await Create(root, statePath, termination: termination).StartAsync(
             root, Measure(executable), lease, TestContext.Current.CancellationToken);
         Assert.True(start.IsStarted);
         Assert.True(start.HasValidShape);
@@ -422,6 +424,7 @@ public sealed class StableLauncherHandoffTests
         Assert.Equal(ImmutableBootstrapAdmissionOutcome.HealthUnavailable, admission.Outcome);
         Assert.True(admission.HasValidShape);
         Assert.True(child.WaitForExit(5_000));
+        Assert.True(termination.RootSignaled);
         Assert.Equal(1, lease.DisposeCount);
         Assert.Equal(ManagedProcessLifetimeLeaseAcquisitionOutcome.Acquired,
             ManagedProcessLifetimeLease.Acquire(new ManagedLifetimeProtocol(TransportFixture.Names, JobNamePrefix),
@@ -453,9 +456,10 @@ public sealed class StableLauncherHandoffTests
         ManagedImmutableBootstrapIdentity? identity = null, Action<string>? beforeProcessStart = null,
         Action? afterExecutableAcquired = null, Func<IManagedExecutableLaunchLease, bool>? validateLauncherForStart = null,
         Func<Process, bool>? hasExited = null, Func<Process, int>? getExitCode = null,
-        long maximumExecutableBytes = 200_000_000, int maximumIdentityCharacters = 128, TimeSpan? maximumCleanupObservation = null) =>
+        long maximumExecutableBytes = 200_000_000, int maximumIdentityCharacters = 128, TimeSpan? maximumCleanupObservation = null,
+        IManagedProcessTermination? termination = null) =>
         new(TransportFixture.Descriptor, maximumExecutableBytes, maximumIdentityCharacters, JobNamePrefix,
-            root, state, maximumCleanupObservation ?? TimeSpan.FromMilliseconds(500), ManagedProcessTermination.Instance,
+            root, state, maximumCleanupObservation ?? TimeSpan.FromMilliseconds(500), termination ?? ManagedProcessTermination.Instance,
             beforeProcessStart, afterExecutableAcquired, identity, validateLauncherForStart, hasExited, getExitCode);
     private static ManagedImmutableBootstrapIdentity Identity(long length = 1) =>
         ManagedImmutableBootstrapIdentity.Create(TransportFixture.Descriptor, TransportFixture.Descriptor.BootstrapExecutableFileName, length, new string('a', 64));
@@ -485,5 +489,21 @@ public sealed class StableLauncherHandoffTests
         public string WorkingDirectory => directory;
         public bool TryValidateForStart() => valid;
         public void Dispose() => Interlocked.Increment(ref _disposals);
+    }
+
+    // Windows sets the exit code and empties the Job before it closes the root's handles. One of them is the
+    // inherited lifetime lease. The process object is signaled only after the handles are closed. Cleanup releases
+    // its process handle right after this call, so the wait runs here.
+    private sealed class SignaledRootTermination : IManagedProcessTermination
+    {
+        // The cleanup worker writes; assertions read only after the admission result.
+        internal bool RootSignaled { get; private set; }
+
+        public ManagedProcessTerminationResult ConfirmExited(Process process)
+        {
+            ManagedProcessTerminationResult result = ManagedProcessTermination.Instance.ConfirmExited(process);
+            RootSignaled = process.WaitForExit(5_000);
+            return result;
+        }
     }
 }

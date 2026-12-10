@@ -80,8 +80,10 @@ public sealed class ConsoleProjectionTests
         using var snapshot = LogStoreTests.Capture(store);
         var filter = new ConsoleFilter
         {
-            EnabledLevels = [LogLevel.Info], SelectedSources = ["app"],
-            SearchText = "absent", Deduplicate = true,
+            EnabledLevels = [LogLevel.Info],
+            SelectedSources = ["app"],
+            SearchText = "absent",
+            Deduplicate = true,
         };
         using var projection = ConsoleProjector.Project(snapshot, filter, new ConsoleViewState());
         Assert.True(projection.IsEmpty);

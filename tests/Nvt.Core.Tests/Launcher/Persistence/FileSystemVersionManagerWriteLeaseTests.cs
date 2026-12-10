@@ -245,7 +245,7 @@ public sealed class FileSystemVersionManagerWriteLeaseTests
             path, TimeSpan.Zero, operations, Token);
         Assert.True(result.HoldsStatePath(path));
         Assert.NotNull(opened);
-        opened.Dispose();
+        await opened.DisposeAsync();
         Assert.False(result.HoldsStatePath(path));
     }
 
@@ -331,7 +331,7 @@ public sealed class FileSystemVersionManagerWriteLeaseTests
     {
         using var workspace = new StateFileWorkspace();
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(Token);
-        cancellation.Cancel();
+        await cancellation.CancelAsync();
         string path = workspace.PathFor("nested/state.bin");
         await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
             await FileSystemVersionManagerWriteLease.TryAcquireAsync(path, TimeSpan.Zero, cancellation.Token));

@@ -618,8 +618,10 @@ public sealed class ConsoleBehaviorTests
         internal static char CharacterAt(int offset) => offset switch
         {
             >= 1021 and < 1027 => "needle"[offset - 1021],
-            2047 => '\ud83d', 2048 => '\ude00',
-            4094 => '\r', 4095 => '\n',
+            2047 => '\ud83d',
+            2048 => '\ude00',
+            4094 => '\r',
+            4095 => '\n',
             _ => 'x',
         };
         public void Dispose() => Disposals++;

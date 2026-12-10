@@ -105,16 +105,7 @@ internal sealed class WindowsStableRelativeWriteRoot : IDisposable
         tree = null;
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumRelativePathCharacters);
         ArgumentNullException.ThrowIfNull(isSafeRelativePayloadPath);
-        try
-        {
-            _ = RootedPathGuard.ResolveFileNameUnderRoot(stagingDirectoryName, RootPath);
-            _ = RootedPathGuard.ResolveFileNameUnderRoot(versionsDirectoryName, RootPath);
-        }
-        catch (ArgumentException)
-        {
-            return WindowsStableCustodyIssue.InvalidPath;
-        }
-        if (!reservation.IsWithinLimits || !WindowsStablePathCustody.IsSingleComponent(versionName))
+        if (!ValidateVersionTreeNames(versionName, stagingDirectoryName, versionsDirectoryName, reservation))
         {
             return WindowsStableCustodyIssue.InvalidPath;
         }
@@ -124,22 +115,11 @@ internal sealed class WindowsStableRelativeWriteRoot : IDisposable
         SafeFileHandle? stagingRoot = null;
         try
         {
-            int stagingStatus = OpenOrCreateDirectory(
-                RootHandle,
-                stagingDirectoryName,
-                allowWriteShare: false,
-                out stagingParent);
-            int versionsStatus = OpenOrCreateDirectory(
-                RootHandle,
-                versionsDirectoryName,
-                allowWriteShare: true,
-                out versionsParent);
-            if (stagingStatus != WindowsStablePathCustody.NativeMethods.StatusSuccess ||
-                versionsStatus != WindowsStablePathCustody.NativeMethods.StatusSuccess ||
-                !WindowsStablePathCustody.HasExpectedType(stagingParent, directory: true) ||
-                !WindowsStablePathCustody.HasExpectedType(versionsParent, directory: true))
+            WindowsStableCustodyIssue parentsIssue = OpenVersionParents(
+                stagingDirectoryName, versionsDirectoryName, out stagingParent, out versionsParent);
+            if (parentsIssue != WindowsStableCustodyIssue.None)
             {
-                return MapOpenFailure(stagingStatus, versionsStatus);
+                return parentsIssue;
             }
 
             string stagingName = Guid.NewGuid().ToString("N");
@@ -149,21 +129,12 @@ internal sealed class WindowsStableRelativeWriteRoot : IDisposable
             {
                 return WindowsStablePathCustody.MapStatus(rootStatus);
             }
-            string stagingPath = Path.Combine(
-                RootPath,
-                stagingDirectoryName,
-                stagingName);
+            string stagingPath = Path.Combine(RootPath, stagingDirectoryName, stagingName);
             tree = new(
                 stagingPath,
                 Path.Combine(RootPath, versionsDirectoryName, versionName),
-                versionName,
-                reservation,
-                maximumRelativePathCharacters,
-                isSafeRelativePayloadPath,
-                stagingParent,
-                versionsParent,
-                stagingRoot,
-                afterDirectoryCreated);
+                versionName, reservation, maximumRelativePathCharacters, isSafeRelativePayloadPath,
+                stagingParent, versionsParent, stagingRoot, afterDirectoryCreated);
             stagingParent = null;
             versionsParent = null;
             stagingRoot = null;
@@ -182,6 +153,50 @@ internal sealed class WindowsStableRelativeWriteRoot : IDisposable
         _rootHandle?.Dispose();
         _rootHandle = null;
         _custody?.Dispose();
+    }
+
+    private bool ValidateVersionTreeNames(
+        string versionName,
+        string stagingDirectoryName,
+        string versionsDirectoryName,
+        WindowsStableTreeReservation reservation)
+    {
+        try
+        {
+            _ = RootedPathGuard.ResolveFileNameUnderRoot(stagingDirectoryName, RootPath);
+            _ = RootedPathGuard.ResolveFileNameUnderRoot(versionsDirectoryName, RootPath);
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
+        return reservation.IsWithinLimits && WindowsStablePathCustody.IsSingleComponent(versionName);
+    }
+
+    private WindowsStableCustodyIssue OpenVersionParents(
+        string stagingDirectoryName,
+        string versionsDirectoryName,
+        out SafeFileHandle stagingParent,
+        out SafeFileHandle versionsParent)
+    {
+        int stagingStatus = OpenOrCreateDirectory(
+            RootHandle,
+            stagingDirectoryName,
+            allowWriteShare: false,
+            out stagingParent);
+        int versionsStatus = OpenOrCreateDirectory(
+            RootHandle,
+            versionsDirectoryName,
+            allowWriteShare: true,
+            out versionsParent);
+        if (stagingStatus != WindowsStablePathCustody.NativeMethods.StatusSuccess ||
+            versionsStatus != WindowsStablePathCustody.NativeMethods.StatusSuccess ||
+            !WindowsStablePathCustody.HasExpectedType(stagingParent, directory: true) ||
+            !WindowsStablePathCustody.HasExpectedType(versionsParent, directory: true))
+        {
+            return MapOpenFailure(stagingStatus, versionsStatus);
+        }
+        return WindowsStableCustodyIssue.None;
     }
 
     /// <summary>A failed open keeps its own cause, such as a sharing violation; only a wrong type is a reparse point.</summary>

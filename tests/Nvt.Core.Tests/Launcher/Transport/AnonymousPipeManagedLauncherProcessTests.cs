@@ -213,7 +213,7 @@ public sealed class AnonymousPipeManagedLauncherProcessTests
         using var receiptDeadline = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         receiptDeadline.CancelAfter(TimeSpan.FromSeconds(10));
         string? admitted = await reader.ReadLineAsync(receiptDeadline.Token);
-        expiry.Cancel();
+        await expiry.CancelAsync();
         LauncherProcessStartResult failed = await candidateStart;
         using var ready = ProbeEnvironment("ready");
         LauncherProcessStartResult result = await fallback.StartUntilReadyAsync(workspace.RootPath,

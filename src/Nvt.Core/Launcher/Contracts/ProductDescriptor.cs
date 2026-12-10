@@ -5,7 +5,7 @@ namespace Nvt.Core.Launcher.Contracts;
 /// <summary>Product-supplied runtime names; this is not a serialized manifest or schema.</summary>
 public sealed class ProductDescriptor
 {
-    private readonly Func<ManagedAppVersion, string> archiveRootName;
+    private readonly Func<ManagedAppVersion, string> _archiveRootName;
 
     /// <summary>Creates the runtime descriptor without supplying product-specific defaults.</summary>
     /// <param name="productId">Exact product identity supplied by the adapter.</param>
@@ -45,7 +45,7 @@ public sealed class ProductDescriptor
         LauncherExecutableRelativePath = launcherExecutableRelativePath;
         BootstrapExecutableFileName = bootstrapExecutableFileName;
         ProtocolNames = protocolNames;
-        this.archiveRootName = archiveRootName;
+        this._archiveRootName = archiveRootName;
     }
 
     /// <summary>Gets the exact product identity.</summary>
@@ -75,7 +75,7 @@ public sealed class ProductDescriptor
     /// <exception cref="ArgumentException">The callback returned a blank or unsafe name.</exception>
     public string GetArchiveRootName(ManagedAppVersion version)
     {
-        string name = archiveRootName(version);
+        string name = _archiveRootName(version);
         ContractValidation.Reject(!ContractValidation.IsSafeFileName(name),
             "Archive root must be a safe single directory name.", nameof(version));
         return name;

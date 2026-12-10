@@ -43,7 +43,10 @@ public sealed partial class NumberScrubberTests
     {
         var control = new NumberScrubber
         {
-            Value = 4m, SmallChange = 0.5m, RequireAltForWheel = requireAlt, SnapToStep = snap,
+            Value = 4m,
+            SmallChange = 0.5m,
+            RequireAltForWheel = requireAlt,
+            SnapToStep = snap,
         };
         PointerWheelEventArgs args = Wheel(control, delta, modifiers);
         Assert.Equal(Parse(expectedValue), control.Value);
@@ -105,7 +108,10 @@ public sealed partial class NumberScrubberTests
     {
         var control = new NumberScrubber
         {
-            Value = 4m, SmallChange = 0.5m, SnapToStep = snap, ScrubPixelsPerStep = pixelsPerStep,
+            Value = 4m,
+            SmallChange = 0.5m,
+            SnapToStep = snap,
+            ScrubPixelsPerStep = pixelsPerStep,
         };
         using var host = new ScrubberHost(control);
         using var pointer = new Pointer(1, PointerType.Mouse, true);
