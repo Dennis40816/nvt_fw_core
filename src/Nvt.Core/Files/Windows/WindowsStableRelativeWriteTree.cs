@@ -134,10 +134,8 @@ internal sealed class WindowsStableRelativeWriteRoot : IDisposable
             {
                 return MapFailedStatus("Create", stagingRelative, rootStatus);
             }
-            if (!HasPlainDirectoryType(stagingRoot, stagingRelative))
+            if (!KeepNewEntry(stagingRoot, HasPlainDirectoryType(stagingRoot, stagingRelative)))
             {
-                // FILE_CREATE made this entry and no tree owns it yet, so remove it when the handle closes.
-                _ = WindowsStablePathCustody.MarkDeleteOnClose(stagingRoot);
                 return WindowsStableCustodyIssue.ReparsePoint;
             }
             string stagingPath = Path.Combine(RootPath, stagingDirectoryName, stagingName);
@@ -291,6 +289,17 @@ internal sealed class WindowsStableRelativeWriteRoot : IDisposable
             WindowsStablePathCustody.NativeMethods.FileCreate,
             out handle);
     }
+
+    // FILE_CREATE made the entry under this handle and nothing owns it yet. A failed type check marks it for deletion,
+    // so closing the handle removes it. The type check stays the reported failure even if the mark fails.
+    internal static bool KeepNewEntry(SafeFileHandle created, bool typeMatches)
+    {
+        if (!typeMatches)
+        {
+            _ = WindowsStablePathCustody.MarkDeleteOnClose(created);
+        }
+        return typeMatches;
+    }
 }
 
 /// <summary>Creates and promotes one exact no-follow staged package tree.</summary>
@@ -396,7 +405,8 @@ internal sealed class WindowsStableRelativeWriteTree : IDisposable
                 }
                 int status = WindowsStableRelativeWriteRoot.CreateDirectory(parent, components[index], out child);
                 if (status != WindowsStablePathCustody.NativeMethods.StatusSuccess ||
-                    !WindowsStablePathCustody.HasExpectedType(child, directory: true))
+                    !WindowsStableRelativeWriteRoot.KeepNewEntry(
+                        child, WindowsStablePathCustody.HasExpectedType(child, directory: true)))
                 {
                     child.Dispose();
                     throw new IOException("A package directory changed during relative creation.");
@@ -413,7 +423,8 @@ internal sealed class WindowsStableRelativeWriteTree : IDisposable
 
         int fileStatus = CreateNewFile(parent, components[^1], out SafeFileHandle fileHandle);
         if (fileStatus != WindowsStablePathCustody.NativeMethods.StatusSuccess ||
-            !WindowsStablePathCustody.HasExpectedType(fileHandle, directory: false))
+            !WindowsStableRelativeWriteRoot.KeepNewEntry(
+                fileHandle, WindowsStablePathCustody.HasExpectedType(fileHandle, directory: false)))
         {
             fileHandle.Dispose();
             throw new IOException("A package file changed during relative creation.");
