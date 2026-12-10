@@ -2,7 +2,6 @@
 
 using Nvt.Core.Launcher.Activation;
 using Nvt.Core.Launcher.Contracts;
-using Nvt.Core.Launcher.Persistence;
 
 using Nvt.Core.Launcher.Coordination;
 
@@ -227,17 +226,17 @@ public sealed partial class LauncherBootstrapCoordinatorTests
     public async Task CandidateTerminationUnconfirmedPreservesJournalWithoutStartingFallback()
     {
         var launcherStore = new RecordingLauncherStateStore(
-            LauncherBootstrapState.Create(Root, Launcher100, Launcher100, pending: null, failed: null));
+            LauncherBootstrapState.Create(Root, _launcher100, _launcher100, pending: null, failed: null));
         var process = new RecordingLauncherProcess(LauncherProcessStartOutcome.TerminationUnconfirmed);
 
         LauncherBootstrapResult result = await Create(
-            new RecordingAppStateStore(AppState(App101, App100)),
+            new RecordingAppStateStore(AppState(_app101, _app100)),
             launcherStore,
-            new RecordingLauncherRepository(Launcher101, Launcher100),
+            new RecordingLauncherRepository(_launcher101, _launcher100),
             process).RunAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(LauncherBootstrapOutcome.TerminationUnconfirmed, result.Outcome);
-        Assert.Equal([Launcher101], process.Started);
+        Assert.Equal([_launcher101], process.Started);
         Assert.Equal(LauncherActivationPhase.CandidateLaunchRecorded, launcherStore.Current!.Pending!.Phase);
     }
 }

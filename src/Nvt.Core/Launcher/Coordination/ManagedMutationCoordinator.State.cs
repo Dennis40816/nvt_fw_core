@@ -68,8 +68,12 @@ public sealed partial class ManagedMutationCoordinator
     private static ManagedMutationSnapshot WithInventory(
         ManagedMutationSnapshot snapshot, VersionManagerState state, ManagedVersionInventoryReadResult result)
     {
-        return snapshot with { State = state, Inventory = result.Inventory ?? ManagedVersionInventory.Create([]),
-            InventoryIssue = result.Issue };
+        return snapshot with
+        {
+            State = state,
+            Inventory = result.Inventory ?? ManagedVersionInventory.Create([]),
+            InventoryIssue = result.Issue
+        };
     }
 
     private async ValueTask<ManagedVersionInventoryReadResult> InventoryAsync(
