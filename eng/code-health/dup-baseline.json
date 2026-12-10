@@ -8,11 +8,9 @@
  },
  "repos": {
   "core": {
-   "tokens": 1551,
-   "commit": "99d497f3d769d1e163f6cffa0c7068b94983b2c0",
+   "tokens": 800,
+   "commit": "a3789ef9ccf71033180690c2ee23f16c468f74ff",
    "files": {
-    "src/Nvt.Core.Avalonia/LogConsole/ConsoleListAutomationPeer.cs": 377,
-    "src/Nvt.Core.Avalonia/LogConsole/ConsoleRowAutomationPeer.cs": 374,
     "src/Nvt.Core/Files/Windows/WindowsStablePathCustody.Promotion.cs": 456,
     "src/Nvt.Core/Launcher/Coordination/LauncherBootstrapCoordinator.cs": 182,
     "src/Nvt.Core/Launcher/Coordination/ManagedMutationCoordinator.Install.cs": 81,
