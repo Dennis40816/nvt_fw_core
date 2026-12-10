@@ -130,10 +130,15 @@ internal sealed class WindowsStableRelativeWriteRoot : IDisposable
             string stagingName = Guid.NewGuid().ToString("N");
             string stagingRelative = stagingDirectoryName + "/" + stagingName;
             int rootStatus = CreateDirectory(stagingParent, stagingName, out stagingRoot);
-            if (rootStatus != WindowsStablePathCustody.NativeMethods.StatusSuccess ||
-                !HasPlainDirectoryType(stagingRoot, stagingRelative))
+            if (rootStatus != WindowsStablePathCustody.NativeMethods.StatusSuccess)
             {
                 return MapFailedStatus("Create", stagingRelative, rootStatus);
+            }
+            if (!HasPlainDirectoryType(stagingRoot, stagingRelative))
+            {
+                // FILE_CREATE made this entry and no tree owns it yet, so remove it when the handle closes.
+                _ = WindowsStablePathCustody.MarkDeleteOnClose(stagingRoot);
+                return WindowsStableCustodyIssue.ReparsePoint;
             }
             string stagingPath = Path.Combine(RootPath, stagingDirectoryName, stagingName);
             tree = new(
