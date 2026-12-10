@@ -37,7 +37,7 @@ public sealed partial class LauncherBootstrapCoordinatorTests
         };
         SetFollowUpLoadHook(app, launcherStore, launcherLoad, failLoad);
         var coordinator = new LauncherBootstrapCoordinator(Root, app.StatePath, app, launcherStore,
-            new TraceLauncherRepository(app, Launcher100, Launcher101), process);
+            new TraceLauncherRepository(app, _launcher100, _launcher101), process);
 
         InvalidOperationException observed = await Assert.ThrowsAsync<InvalidOperationException>(() =>
             coordinator.RunAsync(TestContext.Current.CancellationToken).AsTask());
@@ -75,7 +75,7 @@ public sealed partial class LauncherBootstrapCoordinatorTests
         };
         SetFollowUpLoadHook(app, launcherStore, launcherLoad, cancelLoad);
         var coordinator = new LauncherBootstrapCoordinator(Root, app.StatePath, app, launcherStore,
-            new TraceLauncherRepository(app, Launcher100, Launcher101), process);
+            new TraceLauncherRepository(app, _launcher100, _launcher101), process);
 
         OperationCanceledException observed = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
             coordinator.RunAsync(cancellation.Token).AsTask());
@@ -116,12 +116,12 @@ public sealed partial class LauncherBootstrapCoordinatorTests
             }
         };
         var coordinator = new LauncherBootstrapCoordinator(Root, app.StatePath, app, launcherStore,
-            new TraceLauncherRepository(app, Launcher100, Launcher101), FollowUpProcess(path, app));
+            new TraceLauncherRepository(app, _launcher100, _launcher101), FollowUpProcess(path, app));
 
         LauncherBootstrapResult result = await coordinator.RunAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(expected, result.Outcome);
-        Assert.Equal(path < 3 ? Launcher101 : Launcher100, result.FailedLauncher);
+        Assert.Equal(path < 3 ? _launcher101 : _launcher100, result.FailedLauncher);
         Assert.Null(result.RunningLauncher);
         Assert.Equal(FollowUpPhase(path), launcherStore.Current!.Pending!.Phase);
         Assert.Equal(2, app.WriteLeaseCount);
@@ -159,12 +159,12 @@ public sealed partial class LauncherBootstrapCoordinatorTests
             }
         };
         var coordinator = new LauncherBootstrapCoordinator(Root, app.StatePath, app, launcherStore,
-            new TraceLauncherRepository(app, Launcher100, Launcher101), FollowUpProcess(path, app));
+            new TraceLauncherRepository(app, _launcher100, _launcher101), FollowUpProcess(path, app));
 
         LauncherBootstrapResult result = await coordinator.RunAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(expected, result.Outcome);
-        Assert.Equal(path < 3 ? Launcher101 : Launcher100, result.FailedLauncher);
+        Assert.Equal(path < 3 ? _launcher101 : _launcher100, result.FailedLauncher);
         Assert.Equal(FollowUpPhase(path), launcherStore.Current!.Pending!.Phase);
         Assert.Equal(2, app.WriteLeaseCount);
         await AssertWriterReleasedAsync(app);
@@ -188,8 +188,8 @@ public sealed partial class LauncherBootstrapCoordinatorTests
         var launcherStore = new RecordingLauncherStateStore(FollowUpLauncherState(path))
         {
             StateAfterFirstLoad = journalConflict
-                ? LauncherBootstrapState.Create(Root, Launcher100, Launcher100,
-                    PendingLauncherActivation.Create(Launcher101, Launcher100, Launcher100,
+                ? LauncherBootstrapState.Create(Root, _launcher100, _launcher100,
+                    PendingLauncherActivation.Create(_launcher101, _launcher100, _launcher100,
                         LauncherActivationPhase.CandidateLaunchRecorded), failed: null)
                 : null,
         };
@@ -199,16 +199,16 @@ public sealed partial class LauncherBootstrapCoordinatorTests
             {
                 Assert.True(app.HoldsWriter);
                 app.ReplaceState(journalConflict ? AppStateWithPendingMutation()
-                    : AppState(App101, App100, managedRoot: Root + "-other"));
+                    : AppState(_app101, _app100, managedRoot: Root + "-other"));
             }
         };
         var coordinator = new LauncherBootstrapCoordinator(Root, app.StatePath, app, launcherStore,
-            new TraceLauncherRepository(app, Launcher100, Launcher101), FollowUpProcess(path, app));
+            new TraceLauncherRepository(app, _launcher100, _launcher101), FollowUpProcess(path, app));
 
         LauncherBootstrapResult result = await coordinator.RunAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(expected, result.Outcome);
-        Assert.Equal(path < 3 ? Launcher101 : Launcher100, result.FailedLauncher);
+        Assert.Equal(path < 3 ? _launcher101 : _launcher100, result.FailedLauncher);
         Assert.Equal(FollowUpPhase(path), launcherStore.Current!.Pending!.Phase);
         Assert.Equal(2, app.WriteLeaseCount);
         await AssertWriterReleasedAsync(app);
@@ -217,18 +217,18 @@ public sealed partial class LauncherBootstrapCoordinatorTests
     [Fact]
     public async Task RecordedRollbackReleasesWriterBeforeStartingFallbackProcess()
     {
-        using var app = new CoordinationStateStore(AppState(App101, App100));
+        using var app = new CoordinationStateStore(AppState(_app101, _app100));
         var launcherStore = new RecordingLauncherStateStore(FollowUpLauncherState(0));
         var process = new TraceLauncherProcess(app);
         process.AtReady = () => process.Outcome = process.Starts.Count == 1
             ? LauncherProcessStartOutcome.StartFailed : LauncherProcessStartOutcome.Ready;
         var coordinator = new LauncherBootstrapCoordinator(Root, app.StatePath, app, launcherStore,
-            new TraceLauncherRepository(app, Launcher100, Launcher101), process);
+            new TraceLauncherRepository(app, _launcher100, _launcher101), process);
 
         LauncherBootstrapResult result = await coordinator.RunAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(LauncherBootstrapOutcome.RolledBack, result.Outcome);
-        Assert.Equal([Launcher101, Launcher100], process.Starts);
+        Assert.Equal([_launcher101, _launcher100], process.Starts);
         Assert.Equal(
             ["process:launcher:1.0.1", "process:writer:released", "process:launcher:1.0.0", "process:writer:released"],
             app.Trace.Where(entry => entry.StartsWith("process:", StringComparison.Ordinal)));
@@ -238,11 +238,11 @@ public sealed partial class LauncherBootstrapCoordinatorTests
     }
 
     private static VersionManagerState FollowUpAppState(int path) =>
-        path < 3 ? AppState(App101, App100) : AppState(App100);
+        path < 3 ? AppState(_app101, _app100) : AppState(_app100);
 
     private static LauncherBootstrapState FollowUpLauncherState(int path) => LauncherBootstrapState.Create(
-        Root, Launcher100, Launcher100,
-        path == 2 ? PendingLauncherActivation.Create(Launcher101, Launcher100, Launcher100,
+        Root, _launcher100, _launcher100,
+        path == 2 ? PendingLauncherActivation.Create(_launcher101, _launcher100, _launcher100,
             LauncherActivationPhase.RollbackLaunchRecorded) : null, failed: null);
 
     private static LauncherActivationPhase FollowUpPhase(int path) => path switch

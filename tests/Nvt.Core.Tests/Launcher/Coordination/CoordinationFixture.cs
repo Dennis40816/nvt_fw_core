@@ -18,7 +18,17 @@ internal static class CoordinationFixture
 // These disposables characterize the state-port contract only. Physical capability tests use L04 directly.
 internal static class VersionManagerWriteLeaseTestSupport
 {
-    internal static VersionManagerWriteLeaseResult Acquired() => new(VersionManagerWriteLeaseIssue.None, new NoOpLease());
+    internal static VersionManagerWriteLeaseResult Acquired()
+    {
+        NoOpLease? lease = new();
+        try
+        {
+            var acquired = new VersionManagerWriteLeaseResult(VersionManagerWriteLeaseIssue.None, lease);
+            lease = null; // The result owns the handle.
+            return acquired;
+        }
+        finally { lease?.Dispose(); }
+    }
     internal static VersionManagerWriteLeaseResult Busy() => new(VersionManagerWriteLeaseIssue.Busy);
     private sealed class NoOpLease : IDisposable
     {

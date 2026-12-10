@@ -87,12 +87,12 @@ namespace Nvt.Core.TestProbe
             }
             catch (ProbeInputException error)
             {
-                Console.Error.WriteLine(error.Message);
+                await Console.Error.WriteLineAsync(error.Message);
                 return 64;
             }
             catch (JobJoinException error)
             {
-                Console.Error.WriteLine(error.Message);
+                await Console.Error.WriteLineAsync(error.Message);
                 return 24;
             }
         }
@@ -219,8 +219,8 @@ namespace Nvt.Core.TestProbe
             string? stdout = inputs.Optional("stdout-text");
             if (mode is "tree-root-exit" or "orphan-chain-exit" && stdout is not null)
             {
-                Console.Out.WriteLine(stdout);
-                Console.Out.Flush();
+                await Console.Out.WriteLineAsync(stdout);
+                await Console.Out.FlushAsync();
             }
             bool chain = mode is "orphan-chain-root" or "orphan-chain-exit";
             using var child = WindowsProcess.StartDescendant(
@@ -249,8 +249,8 @@ namespace Nvt.Core.TestProbe
         {
             string path = inputs.Required("lock-path");
             string ready = inputs.Required("lock-ready");
-            Console.Out.WriteLine("STARTED");
-            Console.Out.Flush();
+            await Console.Out.WriteLineAsync("STARTED");
+            await Console.Out.FlushAsync();
             FileStream file;
             try
             {
@@ -258,14 +258,14 @@ namespace Nvt.Core.TestProbe
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
-                Console.Error.WriteLine(error.Message);
+                await Console.Error.WriteLineAsync(error.Message);
                 return 1;
             }
             await using (file)
             {
                 await File.WriteAllTextAsync(ready, "ready");
-                Console.Out.WriteLine("LOCK_HELD");
-                Console.Out.Flush();
+                await Console.Out.WriteLineAsync("LOCK_HELD");
+                await Console.Out.FlushAsync();
                 await WaitAsync(inputs);
             }
             return 0;

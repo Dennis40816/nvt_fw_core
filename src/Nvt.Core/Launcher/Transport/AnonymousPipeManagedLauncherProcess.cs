@@ -6,8 +6,6 @@ using System.IO.Pipes;
 using System.Text;
 using Nvt.Core.Launcher.Contracts;
 using Nvt.Core.Launcher.Coordination;
-using Nvt.Core.Processes;
-using static Nvt.Core.Launcher.Transport.AnonymousPipeCleanup;
 
 namespace Nvt.Core.Launcher.Transport;
 
@@ -137,104 +135,12 @@ public sealed class AnonymousPipeManagedLauncherProcess : IManagedLauncherProces
                 return Failure(LauncherProcessStartOutcome.TerminationUnconfirmed);
             }
             using var pipe = new AnonymousPipeServerStream(PipeDirection.In, HandleInheritability.None);
-            var startInfo = new ProcessStartInfo
-            {
-                FileName = executableLease.ExecutablePath,
-                WorkingDirectory = executableLease.WorkingDirectory,
-                UseShellExecute = false,
-                CreateNoWindow = false,
-            };
-            startInfo.ArgumentList.Add("--managed-root");
-            startInfo.ArgumentList.Add(Path.GetFullPath(managedRoot));
-            startInfo.ArgumentList.Add("--state-path");
-            startInfo.ArgumentList.Add(Path.GetFullPath(statePath));
-            string expected = LauncherReadyProtocol.CreateExpectedPrefix(launcher);
-            startInfo.Environment[_protocol.Lifetime.Names.LauncherReadyHandle] = pipe.GetClientHandleAsString();
-            startInfo.Environment[_protocol.Lifetime.Names.ExpectedLauncherReady] = expected;
-            lifetime.ApplyInheritedContext(startInfo);
-            _ = startInfo.Environment.Remove(
-                _protocol.Lifetime.Names.BootstrapIdentity);
-            if (_inheritedBootstrapIdentity is not null)
-            {
-                _protocol.BootstrapIdentity.Apply(
-                    startInfo,
-                    _inheritedBootstrapIdentity);
-            }
-            try
-            {
-                process = ProcessLaunchGate.StartContained(
-                    startInfo,
-                    [
-                        ProcessInheritedHandle.Parse(
-                            _protocol.Lifetime.Names.LauncherReadyHandle,
-                            pipe.GetClientHandleAsString()),
-                        new ProcessInheritedHandle(
-                            _protocol.Lifetime.Names.LifetimeHandle,
-                            lifetime.InheritedHandleValue),
-                    ],
-                    () =>
-                    {
-                        if (deadline.Token.IsCancellationRequested)
-                        {
-                            return false;
-                        }
-                        _hooks.BeforeStartValidation?.Invoke(startInfo);
-                        return !deadline.Token.IsCancellationRequested &&
-                            executableLease.TryValidateForStart() &&
-                            deadline.TryBeginCreation();
-                    });
-            }
-            finally
-            {
-                DisposeLocalClientHandle(pipe);
-            }
-            if (process is not null)
-            {
-                _hooks.AfterProcessCreation?.Invoke();
-            }
-            deadline.Token.ThrowIfCancellationRequested();
+            string expected = StartChild(managedRoot, statePath, launcher, executableLease, lifetime, pipe, deadline, out process);
             if (process is null)
             {
                 return Failure(LauncherProcessStartOutcome.StartFailed);
             }
-            if (!await _admission.ReportAdmittedAsync(deadline.Token).ConfigureAwait(false))
-            {
-                return Terminate(process, lifetime, LauncherProcessStartOutcome.StartFailed);
-            }
-            deadline.Token.ThrowIfCancellationRequested();
-
-            Task<string?> readyTask = BoundedUtf8LineReader.ReadAsync(
-                pipe,
-                _protocol.MaximumReadyLineCharacters,
-                bufferSize: 512,
-                deadline.Token);
-            Task exitTask = process.WaitForExitAsync(deadline.Token);
-            Task completed = await Task.WhenAny(readyTask, exitTask).ConfigureAwait(false);
-            deadline.Token.ThrowIfCancellationRequested();
-            if (readyTask.IsCompletedSuccessfully)
-            {
-                if (LauncherReadyProtocol.TryParse(
-                        readyTask.Result,
-                        expected,
-                        out ManagedVersionAdmission? readyAdmission))
-                {
-                    return lifetime.TryReleaseAcceptedTree()
-                        ? new(LauncherProcessStartOutcome.Ready, null, readyAdmission)
-                        : Terminate(process, lifetime, LauncherProcessStartOutcome.StartFailed);
-                }
-                if (readyTask.Result is { Length: 0 })
-                {
-                    await exitTask.ConfigureAwait(false);
-                    return Exited(process, lifetime);
-                }
-                return Terminate(process, lifetime, LauncherProcessStartOutcome.InvalidReadySignal);
-            }
-            if (completed == exitTask && exitTask.IsCompletedSuccessfully)
-            {
-                return Exited(process, lifetime);
-            }
-            await completed.ConfigureAwait(false);
-            return Terminate(process, lifetime, LauncherProcessStartOutcome.ReadyTimeout);
+            return await ReadReadyAsync(process, lifetime, pipe, expected, deadline).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
@@ -264,6 +170,77 @@ public sealed class AnonymousPipeManagedLauncherProcess : IManagedLauncherProces
             DisposeProcess(process);
             lifetime?.Dispose();
         }
+    }
+
+    private string StartChild(
+        string managedRoot, string statePath, ManagedLauncherIdentity launcher,
+        IManagedExecutableLaunchLease executableLease, ManagedProcessLifetimeLease lifetime,
+        AnonymousPipeServerStream pipe, ManagedStartDeadline deadline, out Process? process)
+    {
+        ProcessStartInfo startInfo = AnonymousPipeProcessStart.CreateStartInfo(
+            executableLease.ExecutablePath, executableLease.WorkingDirectory,
+            Path.GetFullPath(managedRoot), Path.GetFullPath(statePath));
+        string expected = LauncherReadyProtocol.CreateExpectedPrefix(launcher);
+        startInfo.Environment[_protocol.Lifetime.Names.LauncherReadyHandle] = pipe.GetClientHandleAsString();
+        startInfo.Environment[_protocol.Lifetime.Names.ExpectedLauncherReady] = expected;
+        lifetime.ApplyInheritedContext(startInfo);
+        _ = startInfo.Environment.Remove(
+            _protocol.Lifetime.Names.BootstrapIdentity);
+        if (_inheritedBootstrapIdentity is not null)
+        {
+            _protocol.BootstrapIdentity.Apply(
+                startInfo,
+                _inheritedBootstrapIdentity);
+        }
+        AnonymousPipeProcessStart.Start(startInfo, pipe,
+            _protocol.Lifetime.Names.LauncherReadyHandle, _protocol.Lifetime,
+            lifetime, executableLease, deadline, _hooks, out process);
+        return expected;
+    }
+
+    private async Task<LauncherProcessStartResult> ReadReadyAsync(
+        Process process, ManagedProcessLifetimeLease lifetime, AnonymousPipeServerStream pipe,
+        string expected, ManagedStartDeadline deadline)
+    {
+        if (!await _admission.ReportAdmittedAsync(deadline.Token).ConfigureAwait(false))
+        {
+            return Terminate(process, lifetime, LauncherProcessStartOutcome.StartFailed);
+        }
+        deadline.Token.ThrowIfCancellationRequested();
+
+        Task<string?> readyTask = BoundedUtf8LineReader.ReadAsync(
+            pipe,
+            _protocol.MaximumReadyLineCharacters,
+            bufferSize: 512,
+            deadline.Token);
+        Task exitTask = process.WaitForExitAsync(deadline.Token);
+        Task completed = await Task.WhenAny(readyTask, exitTask).ConfigureAwait(false);
+        deadline.Token.ThrowIfCancellationRequested();
+        if (readyTask.IsCompletedSuccessfully)
+        {
+            string? ready = await readyTask.ConfigureAwait(false);
+            if (LauncherReadyProtocol.TryParse(
+                    ready,
+                    expected,
+                    out ManagedVersionAdmission? readyAdmission))
+            {
+                return lifetime.TryReleaseAcceptedTree()
+                    ? new(LauncherProcessStartOutcome.Ready, null, readyAdmission)
+                    : Terminate(process, lifetime, LauncherProcessStartOutcome.StartFailed);
+            }
+            if (ready is { Length: 0 })
+            {
+                await exitTask.ConfigureAwait(false);
+                return Exited(process, lifetime);
+            }
+            return Terminate(process, lifetime, LauncherProcessStartOutcome.InvalidReadySignal);
+        }
+        if (completed == exitTask && exitTask.IsCompletedSuccessfully)
+        {
+            return Exited(process, lifetime);
+        }
+        await completed.ConfigureAwait(false);
+        return Terminate(process, lifetime, LauncherProcessStartOutcome.ReadyTimeout);
     }
 
     private static LauncherProcessStartResult Failure(LauncherProcessStartOutcome outcome)
