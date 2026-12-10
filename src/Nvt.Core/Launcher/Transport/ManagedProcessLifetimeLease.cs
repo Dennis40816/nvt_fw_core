@@ -13,6 +13,7 @@ using Nvt.Core.Hosting;
 using Nvt.Core.Launcher.Contracts;
 using Nvt.Core.Launcher.Coordination;
 using Nvt.Core.Launcher.Persistence;
+using static Nvt.Core.WindowsNativeMethods;
 
 namespace Nvt.Core.Launcher.Transport;
 
@@ -500,10 +501,6 @@ internal sealed partial class ManagedProcessLifetimeLease : IDisposable
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool SetHandleInformation(IntPtr handle, uint mask, uint flags);
 
-    [LibraryImport("kernel32.dll", EntryPoint = "CreateJobObjectW", SetLastError = true,
-        StringMarshalling = StringMarshalling.Utf16)]
-    private static partial IntPtr CreateJobObject(IntPtr securityAttributes, string name);
-
     [LibraryImport("kernel32.dll", EntryPoint = "OpenJobObjectW", SetLastError = true,
         StringMarshalling = StringMarshalling.Utf16)]
     private static partial IntPtr OpenJobObject(
@@ -531,13 +528,6 @@ internal sealed partial class ManagedProcessLifetimeLease : IDisposable
         int informationClass,
         in JobExtendedLimitInformation information,
         int informationLength);
-
-    [LibraryImport("kernel32.dll", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static partial bool TerminateJobObject(IntPtr job, uint exitCode);
-
-    [LibraryImport("kernel32.dll")]
-    private static partial IntPtr GetCurrentProcess();
 }
 
 internal enum ManagedProcessLifetimeLeaseAcquisitionOutcome
