@@ -4,6 +4,7 @@ using Nvt.Core.Launcher.Activation;
 using Nvt.Core.Launcher.Persistence;
 using Xunit;
 using TestFiles = Nvt.Core.TestSupport.TestFiles;
+using TestSymbolicLinks = Nvt.Core.Tests.Files.TestSymbolicLinks;
 
 namespace Nvt.Core.Tests.Launcher.Persistence;
 
@@ -221,11 +222,7 @@ public sealed class StateFileTests
         string target = workspace.PathFor("target.bin");
         string link = workspace.PathFor("link.bin");
         await TestFiles.WriteAllBytesAsync(target, new byte[1], Token);
-        try { File.CreateSymbolicLink(link, target); }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
-        {
-            Assert.Skip($"Symbolic link creation is unsupported: {error.GetType().Name}.");
-        }
+        TestSymbolicLinks.CreateFileOrSkip(link, target);
         Assert.Null(await new VersionManagerStateFile(link, 1).ReadAsync(Token));
     }
 

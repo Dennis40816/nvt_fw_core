@@ -77,8 +77,8 @@ public sealed partial class WindowsStablePathCustodyAcquisitionContractTests
         string target = Directory.CreateDirectory(workspace.GetPath("target")).FullName;
         string descendant = workspace.GetPath("case/tree/a-directory/child-link");
         string link = workspace.GetPath("case/tree/z-link");
-        CreateDirectoryLink(descendant, target);
-        CreateDirectoryLink(link, target);
+        TestSymbolicLinks.CreateDirectoryOrSkip(descendant, target);
+        TestSymbolicLinks.CreateDirectoryOrSkip(link, target);
         using (var blocker = new FileStream(sibling, FileMode.Open, FileAccess.Write, FileShare.Read))
         {
             WindowsStableCustodyResult acquired = Acquire("immutable", root, TestContext.Current.CancellationToken);

@@ -10,6 +10,7 @@ using System.Text;
 using Microsoft.Win32.SafeHandles;
 using Nvt.Core.Files.Windows;
 using Nvt.Core.Hosting;
+using Nvt.Core.Launcher.Contracts;
 using Nvt.Core.Launcher.Coordination;
 using Nvt.Core.Launcher.Persistence;
 using static Nvt.Core.WindowsNativeMethods;
@@ -384,9 +385,7 @@ internal sealed partial class ManagedProcessLifetimeLease : IDisposable
         const string invocationMarker = ".Invocation.";
         return jobName is not null &&
             jobName.StartsWith(expected + invocationMarker, StringComparison.Ordinal) &&
-            jobName.Length == expected.Length + invocationMarker.Length + 32 &&
-            jobName[(expected.Length + invocationMarker.Length)..].All(
-                static character => character is (>= '0' and <= '9') or (>= 'a' and <= 'f'));
+            ContractValidation.IsLowerHex(jobName[(expected.Length + invocationMarker.Length)..], 32);
     }
 
     private static ManagedProcessLifetimeKind GetKind(string suffix)
