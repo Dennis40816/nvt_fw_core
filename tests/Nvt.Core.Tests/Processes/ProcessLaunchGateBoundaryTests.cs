@@ -3,10 +3,10 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO.Pipes;
-using System.Runtime.InteropServices;
 using System.Security;
 using System.Text;
 using Nvt.Core.Processes;
+using Nvt.Core.Tests.Launcher.Transport;
 using Nvt.Core.TestSupport;
 using Xunit;
 
@@ -393,10 +393,10 @@ public sealed class ProcessLaunchGateBoundaryTests
         }
         using var pipe = new AnonymousPipeServerStream(PipeDirection.In, HandleInheritability.Inheritable);
         IntPtr handle = ProcessInheritedHandle.Parse("HANDLE", pipe.GetClientHandleAsString()).Handle;
-        Assert.NotEqual(0, GetHandleInformation(handle, out uint before));
+        Assert.True(WindowsPipeHandles.GetHandleInformation(handle, out uint before));
         Assert.Equal(1u, before & 1u);
         Assert.True(ProcessLaunchGate.TryClearInheritance(handle));
-        Assert.NotEqual(0, GetHandleInformation(handle, out uint after));
+        Assert.True(WindowsPipeHandles.GetHandleInformation(handle, out uint after));
         Assert.Equal(0u, after & 1u);
         Assert.True(ProcessLaunchGate.TryClearInheritance(handle));
     }
@@ -497,9 +497,4 @@ public sealed class ProcessLaunchGateBoundaryTests
 
     private static Task ExitAsync(Process child) => child.WaitForExitAsync(TestContext.Current.CancellationToken)
         .WaitAsync(ProcessProbe.FixtureBound, TestContext.Current.CancellationToken);
-
-#pragma warning disable SYSLIB1054 // This test-only query needs no unsafe code or shared project change.
-    [DllImport("kernel32.dll", SetLastError = true)]
-    private static extern int GetHandleInformation(IntPtr handle, out uint flags);
-#pragma warning restore SYSLIB1054
 }

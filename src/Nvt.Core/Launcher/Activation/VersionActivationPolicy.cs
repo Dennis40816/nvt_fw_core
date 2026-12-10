@@ -181,7 +181,7 @@ public sealed class VersionManagerState
         if (installed.GroupBy(admission => admission.Version).Any(group => group.Count() != 1) ||
             installed.Any(admission =>
                 string.IsNullOrWhiteSpace(admission.AdmissionIdentity) ||
-                !IsLowerSha256(admission.ReleaseManifestSha256)))
+                !ContractValidation.IsLowerSha256(admission.ReleaseManifestSha256)))
         {
             throw new ArgumentException("Installed admissions are inconsistent.", nameof(admissions));
         }
@@ -239,7 +239,7 @@ public sealed class VersionManagerState
             if (!Enum.IsDefined(mutation.Kind) ||
                 pendingActivation is not null ||
                 string.IsNullOrWhiteSpace(mutation.Admission.AdmissionIdentity) ||
-                !IsLowerSha256(mutation.Admission.ReleaseManifestSha256) ||
+                !ContractValidation.IsLowerSha256(mutation.Admission.ReleaseManifestSha256) ||
                 (mutation.Kind == ManagedVersionMutationKind.Delete &&
                  !installed.Contains(mutation.Admission)) ||
                 (mutation.Kind == ManagedVersionMutationKind.Install &&
@@ -309,12 +309,6 @@ public sealed class VersionManagerState
                RetentionReviewDue == other.RetentionReviewDue &&
                PendingMutation == other.PendingMutation &&
                SourceRegistryState == other.SourceRegistryState;
-    }
-
-    private static bool IsLowerSha256(string? value)
-    {
-        return value is { Length: 64 } &&
-               value.All(static character => character is (>= '0' and <= '9') or (>= 'a' and <= 'f'));
     }
 
     internal static string NormalizeRegistrySource(
