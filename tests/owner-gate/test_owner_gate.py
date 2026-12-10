@@ -548,28 +548,34 @@ def parse_mappings(text):
     """Parse the block mappings of a workflow into nested dicts, without PyYAML.
 
     Only the subset that the callers use: plain keys, one-line values, flow lists and nested mappings.
-    A sequence or a block scalar is skipped with every line below it. A duplicate key or any other line raises.
+    A sequence is skipped with every line below it. Steps are sequences, so their content is not checked.
+    Anything else raises, so that YAML cannot read a line differently from this parser:
+    - a line below a one-line value, because YAML folds it into the value (for example `|| true` under `if:`);
+    - a quoted or other key that is not plain, because YAML decodes escapes in it;
+    - a duplicate key.
     """
     root = {}
     stack = [(-1, root)]
-    skip = None
+    sequence = scalar = None
     for line in text.splitlines():
         content = re.sub(r"(?:^|\s)#.*", "", line).rstrip()
         if not content:
             continue
         indent = len(content) - len(content.lstrip(" "))
         item = content.strip()
-        if skip is not None and (indent > skip or indent == skip and item.startswith("-")):
+        if sequence is not None and (indent > sequence or indent == sequence and item.startswith("-")):
             continue
-        skip = None
+        if scalar is not None and indent > scalar:
+            raise ValueError(f"line below a one-line value: {line!r}")
+        sequence = scalar = None
         while stack[-1][0] >= indent:
             stack.pop()
         if item.startswith("-"):
-            skip = indent
+            sequence = indent
             continue
         key, colon, value = item.partition(":")
-        key, value = key.strip().strip("\"'"), value.strip()
-        if not colon or not key or key in stack[-1][1]:
+        key, value = key.rstrip(), value.strip()
+        if not colon or not re.fullmatch(r"[A-Za-z0-9_-]+", key) or key in stack[-1][1]:
             raise ValueError(f"unsupported or duplicate line: {line!r}")
         if not value:
             stack[-1][1][key] = {}
@@ -578,7 +584,7 @@ def parse_mappings(text):
         if value.startswith("[") and value.endswith("]"):
             value = [part.strip() for part in value[1:-1].split(",") if part.strip()]
         stack[-1][1][key] = value
-        skip = indent
+        scalar = indent
     return root
 
 
@@ -588,6 +594,23 @@ def key_paths(tree, key, prefix=()):
             yield prefix + (name,)
         if isinstance(value, dict):
             yield from key_paths(value, key, prefix + (name,))
+
+
+class ParseMappingsTests(unittest.TestCase):
+    def test_a_line_below_a_one_line_value_raises(self):
+        # YAML folds `|| true` into the fork check, so the check is always true.
+        text = ("jobs:\n"
+                "  evaluate:\n"
+                "    if: github.event.pull_request.head.repo.full_name == github.repository\n"
+                "      || true\n")
+        with self.assertRaises(ValueError):
+            parse_mappings(text)
+
+    def test_a_key_that_is_not_plain_raises(self):
+        # YAML reads each of these keys as `concurrency`.
+        for key in ('"concurrency"', "'concurrency'", r'"concurrency"', r'"concurrenc\x79"'):
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                parse_mappings(f"{key}: owner-gate\n")
 
 
 class CallerExampleTests(unittest.TestCase):
