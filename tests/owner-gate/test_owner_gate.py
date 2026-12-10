@@ -676,8 +676,10 @@ class CallerExampleTests(unittest.TestCase):
                 self.assertEqual(self.GROUP, workflow["jobs"]["evaluate"]["concurrency"])
 
     def test_the_callers_never_check_out_code(self):
+        # The text checks read the file as written. A YAML escape such as o would hide a name from them.
         for name, caller in self.callers():
             with self.subTest(caller=name):
+                self.assertNotIn("\\", caller, "the callers use no escapes")
                 self.assertNotIn("actions/checkout", caller)
 
 
