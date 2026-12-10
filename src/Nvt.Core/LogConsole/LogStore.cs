@@ -15,7 +15,8 @@ public sealed class LogStore : IDisposable
     private readonly TimeProvider _clock;
     private readonly Action<Action> _schedule;
     private readonly Func<ILogTextContent, ulong> _fingerprint;
-    private readonly Action? _beforeApply;
+    // Internal fault injection at the writer steps that can fail. Null in production.
+    private readonly Action<WriterStep>? _writerStep;
     // _gate protects admission, ownership collections, reader fences, generation, subscriptions,
     // readiness, notification requests and the published reference. Ownership moves from queues
     // to _inFlight until successful publication or completed disposal, including deferred unpublished cleanup.
@@ -41,6 +42,9 @@ public sealed class LogStore : IDisposable
     private readonly Queue<StoredEntry> _entries = new();
     private readonly Dictionary<GroupKey, List<Group>> _groups = [];
     private readonly Queue<ChangeMarker> _history = new();
+    // Set when an Apply step fails after the ring may have changed; cleared when a publication is installed.
+    // The next writer turn then publishes a reset, because the failed step lost its removal IDs.
+    private bool _resetRequired;
     private long _writerGeneration;
     private long _version;
     private long _lastSequence;
@@ -61,7 +65,7 @@ public sealed class LogStore : IDisposable
         : this(maxEntries, maxCharacters, maxPendingCharacters, clock, schedule, LogText.Fingerprint) { }
 
     internal LogStore(int maxEntries, long maxCharacters, long maxPendingCharacters, TimeProvider? clock,
-        Action<Action>? schedule, Func<ILogTextContent, ulong> fingerprint, Action? beforeApply = null)
+        Action<Action>? schedule, Func<ILogTextContent, ulong> fingerprint, Action<WriterStep>? writerStep = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxEntries);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxCharacters);
@@ -72,7 +76,7 @@ public sealed class LogStore : IDisposable
         _clock = clock ?? TimeProvider.System;
         _schedule = schedule ?? (static action => action());
         _fingerprint = fingerprint;
-        _beforeApply = beforeApply;
+        _writerStep = writerStep;
     }
 
     /// <summary>Delivers a scoped delta after publication, outside every lock.</summary>
@@ -414,8 +418,8 @@ public sealed class LogStore : IDisposable
             TraceError("LogStore writer failed", exception);
             lock (_gate)
             {
-                // Return unconsumed ownership ahead of newer admissions. In-flight owners already
-                // transferred to ring/cleanup remain charged until publication or final disposal.
+                // Return unconsumed ownership ahead of newer admissions. Owners transferred to cleanup remain
+                // charged until disposal. A failed Apply has already stopped charging the owners in the ring.
                 foreach (var item in work.Concat(discarded)) if (item.Write is { } write) _inFlight.Remove(write.Owner);
                 while (work.Last is { } last) { _pending.AddFirst(last.Value); work.RemoveLast(); }
                 _discarded = new Queue<Work>(discarded.Concat(_discarded));
@@ -432,66 +436,91 @@ public sealed class LogStore : IDisposable
     private void Apply(LinkedList<Work> work, Queue<Work> discarded, long generation, long admission, List<ILogTextContent> released)
     {
         ReleaseDiscardedAndStaleWork(work, discarded, generation, released);
-        if (work.Count == 0) return;
-        if (work.First!.Value.Write is null)
+        if (work.Count == 0 && !_resetRequired) return;
+        try
         {
-            var reset = work.First.Value;
-            work.RemoveFirst();
-            _lastSequence = Math.Max(_lastSequence, reset.Id);
-            DetachEntries(released);
-            _history.Clear();
-            _writerGeneration = generation;
-            _evictedCount = 0;
-            Publish([], true, reset.Admission);
-        }
-        var hasWrites = work.Count != 0;
-        if (hasWrites) _lastSequence = Math.Max(_lastSequence, work.Last!.Value.Id);
-        var removed = new List<long>();
-        var retained = _entries.Sum(item => (long)item.Owner.ResidentCharacters);
-        while (work.First is { } node)
-        {
-            var item = node.Value;
-            var prepared = item.Write!;
-            Group? group = null;
-            try
+            if (work.First is { Value.Write: null })
             {
-                if (_groups.TryGetValue(prepared.Key, out var bucket))
-                    group = bucket.Find(candidate => LogText.Equal(candidate.Members.Peek().Entry.TextContent, prepared.Write.TextContent));
+                var reset = work.First.Value;
+                _lastSequence = Math.Max(_lastSequence, reset.Id);
+                // The reset leaves the work list only after the old ring has left in full.
+                DetachEntries(released);
+                work.RemoveFirst();
+                _history.Clear();
+                _writerGeneration = generation;
+                _evictedCount = 0;
+                Publish([], true, reset.Admission);
             }
-            catch (Exception exception)
-            {
-                // A faulty comparison cannot drop an accepted write or count as ring eviction.
-                // Keep it in a separate group when equality cannot be established.
-                TraceError("LogStore comparison callback threw", exception);
-            }
-            if (group is null)
-            {
-                group = new Group(item.Id, prepared.Key);
-                if (!_groups.TryGetValue(prepared.Key, out var bucket)) _groups.Add(prepared.Key, bucket = []);
-                bucket.Add(group);
-            }
-            var input = prepared.Write;
-            var entry = new LogEntry(item.Id, generation, item.Id, prepared.Timestamp, input.Level, input.SourceId,
-                prepared.Owner.TakeInitialLease(), input.LinkSpans, group.Id);
-            Debug.Assert(entry.EntryId == entry.Sequence, "EntryId equals Sequence for store-created entries.");
-            var stored = new StoredEntry(entry, _version + 1, group, prepared.Owner);
-            _entries.Enqueue(stored);
-            group.Members.Enqueue(stored);
-            work.RemoveFirst();
-            retained += prepared.Owner.ResidentCharacters;
+            var hasWrites = work.Count != 0;
+            if (hasWrites) _lastSequence = Math.Max(_lastSequence, work.Last!.Value.Id);
+            var removed = new List<long>();
+            var retained = _entries.Sum(item => (long)item.Owner.ResidentCharacters);
+            // Completes an eviction that a failed step interrupted. Otherwise the ring is already within its limits.
             EvictOverCapacity(ref retained, released, removed);
+            while (work.First is { } node)
+            {
+                var item = node.Value;
+                var prepared = item.Write!;
+                Group? group = null;
+                try
+                {
+                    if (_groups.TryGetValue(prepared.Key, out var bucket))
+                        group = bucket.Find(candidate => LogText.Equal(candidate.Members.Peek().Entry.TextContent, prepared.Write.TextContent));
+                }
+                catch (Exception exception)
+                {
+                    // A faulty comparison cannot drop an accepted write or count as ring eviction.
+                    // Keep it in a separate group when equality cannot be established.
+                    TraceError("LogStore comparison callback threw", exception);
+                }
+                // Allocate first, then commit without allocating, so the ring, the group and the work list change
+                // together or not at all. A failure before the commit keeps the write queued for one retry.
+                List<Group>? newGroupBucket = null;
+                if (group is null)
+                {
+                    group = new Group(item.Id, prepared.Key);
+                    // A failure can leave this bucket empty. Find skips it, and the retry adds the group to it.
+                    if (!_groups.TryGetValue(prepared.Key, out newGroupBucket)) _groups.Add(prepared.Key, newGroupBucket = []);
+                    newGroupBucket.EnsureCapacity(newGroupBucket.Count + 1);
+                }
+                _entries.EnsureCapacity(_entries.Count + 1);
+                group.Members.EnsureCapacity(group.Members.Count + 1);
+                var input = prepared.Write;
+                var entry = new LogEntry(item.Id, generation, item.Id, prepared.Timestamp, input.Level, input.SourceId,
+                    prepared.Owner.TakeInitialLease(), input.LinkSpans, group.Id);
+                Debug.Assert(entry.EntryId == entry.Sequence, "EntryId equals Sequence for store-created entries.");
+                var stored = new StoredEntry(entry, _version + 1, group, prepared.Owner);
+                _writerStep?.Invoke(WriterStep.BeforeCommit);
+                newGroupBucket?.Add(group);
+                _entries.Enqueue(stored);
+                group.Members.Enqueue(stored);
+                work.RemoveFirst();
+                retained += prepared.Owner.ResidentCharacters;
+                EvictOverCapacity(ref retained, released, removed);
+            }
+            if (hasWrites || _resetRequired) Publish(removed, false, admission);
         }
-        if (hasWrites) Publish(removed, false, admission);
+        catch
+        {
+            // The ring may now be ahead of the publication, and the removal IDs of this step are lost.
+            // The next writer turn publishes a reset, even when it has no work. Ring owners stop counting
+            // as pending, so admission stays open and a new write can start that turn.
+            _resetRequired = true;
+            lock (_gate) foreach (var entry in _entries) _inFlight.Remove(entry.Owner);
+            throw;
+        }
     }
 
     private void ReleaseDiscardedAndStaleWork(LinkedList<Work> work, Queue<Work> discarded, long generation, List<ILogTextContent> released)
     {
         // Internal fault injection runs before any ownership transfer in this step.
-        _beforeApply?.Invoke();
-        while (discarded.TryDequeue(out var item))
+        _writerStep?.Invoke(WriterStep.BeforeApply);
+        // Each lease is registered for release before its work leaves, so a failure retries the work instead of losing it.
+        while (discarded.TryPeek(out var item))
         {
             _lastSequence = Math.Max(_lastSequence, item.Id);
             released.Add(item.Write!.Owner.TakeInitialLease());
+            discarded.Dequeue();
         }
         for (var node = work.First; node is not null;)
         {
@@ -513,7 +542,11 @@ public sealed class LogStore : IDisposable
     {
         while (_entries.Count > _maxEntries || retained > _maxCharacters)
         {
-            var evicted = _entries.Dequeue();
+            _writerStep?.Invoke(WriterStep.BeforeEviction);
+            // The release is registered before the ring changes, so a failure cannot strand the ring lease.
+            var evicted = _entries.Peek();
+            released.Add(evicted.Entry.TextContent);
+            _entries.Dequeue();
             retained -= evicted.Owner.ResidentCharacters;
             evicted.Group.Members.Dequeue();
             if (evicted.Group.Members.Count == 0)
@@ -522,43 +555,70 @@ public sealed class LogStore : IDisposable
                 bucket.Remove(evicted.Group);
                 if (bucket.Count == 0) _groups.Remove(evicted.Group.Key);
             }
-            released.Add(evicted.Entry.TextContent);
-            if (removed.Count <= _maxEntries) removed.Add(evicted.Entry.EntryId);
             _evictedCount++;
+            _writerStep?.Invoke(WriterStep.BeforeRemovalRecord);
+            if (removed.Count <= _maxEntries) removed.Add(evicted.Entry.EntryId);
         }
     }
 
     private void Publish(List<long> removed, bool reset, long admission)
     {
         var version = _version + 1;
-        var marker = new ChangeMarker(version, reset || removed.Count > _maxEntries,
-            removed.Count > _maxEntries ? [] : removed.ToImmutableArray());
+        var requiresReset = reset || _resetRequired || removed.Count > _maxEntries;
+        var marker = new ChangeMarker(version, requiresReset, requiresReset ? [] : removed.ToImmutableArray());
         var history = _history.Append(marker).ToList();
         while (history.Count > _maxEntries || history.Sum(m => (long)m.Removed.Length) > _maxEntries) history.RemoveAt(0);
-        var state = new PublishedState(version, _writerGeneration, _lastSequence, _evictedCount,
-            _entries.Select(e => new PublishedEntry(e.Entry with { TextContent = e.Owner.Lease() }, e.AddedVersion)).ToImmutableArray(),
-            history.ToImmutableArray(), admission);
+        var committed = history.ToImmutableArray();
+        _history.EnsureCapacity(committed.Length);
+        var state = CreatePublication(version, committed, admission);
         PublishedState? old = null;
-        lock (_gate)
+        try
         {
-            // Clear/Dispose may occur inside a content comparison. Discard this step; never retry it.
-            if (!_disposed && _generation.IsCurrent(_writerGeneration))
+            lock (_gate)
             {
-                old = _published; _published = state;
-                foreach (var entry in _entries) _inFlight.Remove(entry.Owner);
-                while (_snapshotWaiters.First is { Value: var waiter } && waiter.Admission <= admission)
+                // Clear/Dispose may occur inside a content comparison. Discard this step; never retry it.
+                if (!_disposed && _generation.IsCurrent(_writerGeneration))
                 {
-                    _snapshotWaiters.RemoveFirst();
-                    state.Retain();
-                    waiter.Completion.SetResult(state);
+                    old = _published; _published = state;
+                    _version = version; _resetRequired = false;
+                    // The capacity is reserved above, so the history copy cannot fail after the swap.
+                    _history.Clear();
+                    foreach (var change in committed) _history.Enqueue(change);
+                    foreach (var entry in _entries) _inFlight.Remove(entry.Owner);
+                    while (_snapshotWaiters.First is { Value: var waiter } && waiter.Admission <= admission)
+                    {
+                        _snapshotWaiters.RemoveFirst();
+                        state.Retain();
+                        waiter.Completion.SetResult(state);
+                    }
                 }
             }
         }
-        if (old is null) { state.Release(); return; }
-        _version = version;
-        _history.Clear();
-        foreach (var change in history) _history.Enqueue(change);
-        old.Release();
+        finally { (old ?? state).Release(); }
+    }
+
+    // A failure releases the leases taken so far, so the ring keeps the only reference to each entry.
+    private PublishedState CreatePublication(long version, ImmutableArray<ChangeMarker> history, long admission)
+    {
+        var entries = ImmutableArray.CreateBuilder<PublishedEntry>(_entries.Count);
+        ILogTextContent? lease = null;
+        try
+        {
+            foreach (var e in _entries)
+            {
+                lease = e.Owner.Lease();
+                entries.Add(new PublishedEntry(e.Entry with { TextContent = lease }, e.AddedVersion));
+                lease = null;
+            }
+            _writerStep?.Invoke(WriterStep.AfterPublicationLeases);
+            return new PublishedState(version, _writerGeneration, _lastSequence, _evictedCount, entries.ToImmutable(), history, admission);
+        }
+        catch
+        {
+            lease?.Dispose();
+            foreach (var e in entries) e.Entry.TextContent.Dispose();
+            throw;
+        }
     }
 
     private bool Notify()
@@ -598,6 +658,8 @@ public sealed class LogStore : IDisposable
 
     private void DetachEntries(List<ILogTextContent> released)
     {
+        // Reserved first, so registration cannot stop halfway and leave a released lease in the ring.
+        released.EnsureCapacity(released.Count + _entries.Count);
         foreach (var entry in _entries) released.Add(entry.Entry.TextContent);
         _entries.Clear();
         _groups.Clear();
@@ -642,6 +704,9 @@ public sealed class LogStore : IDisposable
         var key = new GroupKey(write.SourceId, write.Level, _fingerprint(write.TextContent));
         return new PreparedWrite(write, timestamp, key, new ContentOwner(write.TextContent, length, resident, textVersion, QueueCleanup));
     }
+
+    // Writer steps where tests inject a failure. Each step precedes work that can throw, such as an allocation.
+    internal enum WriterStep { BeforeApply, BeforeCommit, BeforeEviction, BeforeRemovalRecord, AfterPublicationLeases }
 
     private sealed record Work(long Generation, long Id, long Admission, PreparedWrite? Write);
     private sealed record SnapshotWaiter(long Admission, TaskCompletionSource<PublishedState> Completion);
