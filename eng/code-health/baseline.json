@@ -3447,16 +3447,6 @@
     },
     {
       "rule": "CA2000",
-      "syntaxHash": "905faa97ec45b6c70878a6e1ac5750fb5b7afa8fe9382613a6c053494cb18bb6",
-      "member": "Nvt.Core.LogConsole.ConsoleLinkScanner.Scan(string)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "CA2000",
-      "path": "src/Nvt.Core/LogConsole/ConsoleLinks.cs"
-    },
-    {
-      "rule": "CA2000",
       "syntaxHash": "53a00eb501ee7fe2ae7811c5faaf75fa9f9cc0631ca42c5f74e9b94a9054eb06",
       "member": "Nvt.Core.LogConsole.LogStore.Add(LogLevel,string,string,DateTimeOffset?)",
       "count": 1,
@@ -3474,16 +3464,6 @@
       "owner": "NVT CORE",
       "symbol": "CA2000",
       "path": "src/Nvt.Core/LogConsole/LogStore.cs"
-    },
-    {
-      "rule": "CA2000",
-      "syntaxHash": "14bada96afc20853e5cca7754dcec92e43d86778c23559c41e770c3901a82323",
-      "member": "Nvt.Core.Progress.BackgroundJobService`2.Start(Func<CancellationToken, IProgress<TProgress>, Task<TResult>>,TProgress?,IProgress<BackgroundJobSnapshot<TProgress, TResult>>?)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "CA2000",
-      "path": "src/Nvt.Core/Progress/BackgroundJobService.cs"
     },
     {
       "rule": "CA2000",
@@ -3684,16 +3664,6 @@
       "owner": "NVT CORE",
       "symbol": "IDE0330",
       "path": "src/Nvt.Core/LogConsole/LogStore.cs"
-    },
-    {
-      "rule": "IDE0330",
-      "syntaxHash": "328c44c570991f9ebb517fb0c5b223572925e5f814f18ee36fcc02dfdf0583af",
-      "member": "Nvt.Core.Progress.BackgroundJobService`2.fields:gate",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "IDE0330",
-      "path": "src/Nvt.Core/Progress/BackgroundJobService.cs"
     },
     {
       "rule": "IDE1006",
@@ -4154,26 +4124,6 @@
       "owner": "NVT CORE",
       "symbol": "IDE1006",
       "path": "src/Nvt.Core/Processes/WindowsContainedProcessStarter.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "328c44c570991f9ebb517fb0c5b223572925e5f814f18ee36fcc02dfdf0583af",
-      "member": "Nvt.Core.Progress.BackgroundJobService`2.fields:gate",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "src/Nvt.Core/Progress/BackgroundJobService.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "8cdf97c4479b4d3d848ee0e76b722005022824a634413e50fb9e4d0bd732bbf1",
-      "member": "Nvt.Core.Progress.BackgroundJobService`2.fields:nextJobId",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "src/Nvt.Core/Progress/BackgroundJobService.cs"
     },
     {
       "rule": "IDE1006",
