@@ -547,11 +547,14 @@ class HistoryTests(unittest.TestCase):
 def parse_mappings(text):
     """Parse the block mappings of a workflow into nested dicts, without PyYAML.
 
-    Only the subset that the callers use: plain keys, one-line values, flow lists and nested mappings.
-    A sequence is skipped with every line below it. Steps are sequences, so their content is not checked.
+    Only the subset that the callers use: plain keys, one-line values, `{}`, flow lists of plain words and nested
+    mappings. A sequence is skipped with every line below it. Steps are sequences, so their content is not checked.
     Anything else raises, so that YAML cannot read a line differently from this parser:
     - a line below a one-line value, because YAML folds it into the value (for example `|| true` under `if:`);
     - a quoted or other key that is not plain, because YAML decodes escapes in it;
+    - a value that starts with `{`, `[`, `&`, `*`, `!`, `|` or `>`, because a flow mapping, an anchor, an alias,
+      a tag or a block scalar can hide keys from this parser;
+    - a sequence under `jobs`, because GitHub requires a mapping there;
     - a duplicate key.
     """
     root = {}
@@ -568,6 +571,8 @@ def parse_mappings(text):
         if scalar is not None and indent > scalar:
             raise ValueError(f"line below a one-line value: {line!r}")
         sequence = scalar = None
+        if item.startswith("-") and stack[-1][1] is root.get("jobs"):
+            raise ValueError(f"sequence under jobs: {line!r}")
         while stack[-1][0] >= indent:
             stack.pop()
         if item.startswith("-"):
@@ -577,11 +582,14 @@ def parse_mappings(text):
         key, value = key.rstrip(), value.strip()
         if not colon or not re.fullmatch(r"[A-Za-z0-9_-]+", key) or key in stack[-1][1]:
             raise ValueError(f"unsupported or duplicate line: {line!r}")
+        if (value.startswith(tuple("{[&*!|>")) and value != "{}"
+                and not re.fullmatch(r"\[[A-Za-z0-9_, -]*\]", value)):
+            raise ValueError(f"unsupported value: {line!r}")
         if not value:
             stack[-1][1][key] = {}
             stack.append((indent, stack[-1][1][key]))
             continue
-        if value.startswith("[") and value.endswith("]"):
+        if value.startswith("["):
             value = [part.strip() for part in value[1:-1].split(",") if part.strip()]
         stack[-1][1][key] = value
         scalar = indent
@@ -607,10 +615,26 @@ class ParseMappingsTests(unittest.TestCase):
             parse_mappings(text)
 
     def test_a_key_that_is_not_plain_raises(self):
-        # YAML reads each of these keys as `concurrency`.
-        for key in ('"concurrency"', "'concurrency'", r'"concurrency"', r'"concurrenc\x79"'):
+        # YAML reads each of these keys as `concurrency`. \x5c is a backslash.
+        for key in ('"concurrency"', "'concurrency'", '"concurrenc\x5cu0079"', '"concurrenc\x5cx79"'):
             with self.subTest(key=key), self.assertRaises(ValueError):
                 parse_mappings(f"{key}: owner-gate\n")
+
+    def test_a_value_that_can_hide_keys_raises(self):
+        # Each text adds a second concurrency block that the parser would read as a string.
+        texts = (
+            "jobs:\n  extra: {runs-on: ubuntu-latest, concurrency: owner-gate, steps: [{run: 'true'}]}\n",
+            "jobs:\n  extra: &job {runs-on: ubuntu-latest, concurrency: owner-gate}\n",
+            "jobs:\n  evaluate:\n    concurrency: *group\n",
+        )
+        for text in texts:
+            with self.subTest(text=text), self.assertRaises(ValueError):
+                parse_mappings(text)
+
+    def test_a_sequence_under_jobs_raises(self):
+        for text in ("jobs:\n  - evaluate\n", "jobs:\n- evaluate\n"):
+            with self.subTest(text=text), self.assertRaises(ValueError):
+                parse_mappings(text)
 
 
 class CallerExampleTests(unittest.TestCase):
