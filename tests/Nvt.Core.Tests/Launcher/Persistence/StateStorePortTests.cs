@@ -45,7 +45,7 @@ public sealed class StateStorePortTests
     public async Task TrySavePropagatesCancellation()
     {
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        cancellation.Cancel();
+        await cancellation.CancelAsync();
         var error = new OperationCanceledException(cancellation.Token);
         IVersionManagerStateStore store = new SyntheticPort(error);
         VersionManagerState state = VersionManagerState.Create(null, null, null, [], null, null, false);

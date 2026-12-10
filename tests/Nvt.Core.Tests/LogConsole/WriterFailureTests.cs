@@ -31,33 +31,43 @@ public sealed class WriterFailureTests
         }), schedule: callbacks.Enqueue);
         owner = store;
         var disposals = new int[2];
-        var first = new TestContent("first", 5, () =>
+        TestContent? unownedFirst = new TestContent("first", 5, () =>
         {
             disposals[0]++;
             if (throwOnDispose) throw new InvalidOperationException("content disposal failed");
         });
-        var second = new TestContent("second", 6, () => disposals[1]++);
-        store.Add(new LogWrite(LogLevel.Info, "app", first, DateTimeOffset.UnixEpoch));
-        store.Add(new LogWrite(LogLevel.Info, "app", second, DateTimeOffset.UnixEpoch));
-        Take(callbacks)();
-        using (var published = store.CaptureSnapshot()) Assert.Equal(2, published.EventCount);
-        Assert.Equal(0, (int)StoreRegressionSupport.Field(store, "_writerScheduled")!);
+        TestContent? unownedSecond = new TestContent("second", 6, () => disposals[1]++);
+        var first = unownedFirst;
+        var second = unownedSecond;
+        try
+        {
+            if (store.Add(new LogWrite(LogLevel.Info, "app", first, DateTimeOffset.UnixEpoch)) != 0) unownedFirst = null;
+            if (store.Add(new LogWrite(LogLevel.Info, "app", second, DateTimeOffset.UnixEpoch)) != 0) unownedSecond = null;
+            Take(callbacks)();
+            using (var published = store.CaptureSnapshot()) Assert.Equal(2, published.EventCount);
+            Assert.Equal(0, (int)StoreRegressionSupport.Field(store, "_writerScheduled")!);
 
-        fail = true;
-        store.Changed += (_, _) => { };
-        store.SetReady(true);
-        Take(callbacks)();
-        Assert.Equal(0, (int)StoreRegressionSupport.Field(store, "_writerScheduled")!);
+            fail = true;
+            store.Changed += (_, _) => { };
+            store.SetReady(true);
+            Take(callbacks)();
+            Assert.Equal(0, (int)StoreRegressionSupport.Field(store, "_writerScheduled")!);
 
-        Assert.All(disposals, count => Assert.Equal(1, count));
-        Assert.Equal((0, 0L), store.PendingUsage);
-        Assert.Empty((System.Collections.IEnumerable)StoreRegressionSupport.Field(store, "_entries")!);
-        Assert.Empty((System.Collections.IEnumerable)StoreRegressionSupport.Field(store, "_cleanup")!);
-        Assert.Equal(0, (int)StoreRegressionSupport.Field(store, "_writerScheduled")!);
-        Assert.Empty(callbacks);
-        store.Dispose();
-        Assert.All(disposals, count => Assert.Equal(1, count));
-        Assert.Empty(callbacks);
+            Assert.All(disposals, count => Assert.Equal(1, count));
+            Assert.Equal((0, 0L), store.PendingUsage);
+            Assert.Empty((System.Collections.IEnumerable)StoreRegressionSupport.Field(store, "_entries")!);
+            Assert.Empty((System.Collections.IEnumerable)StoreRegressionSupport.Field(store, "_cleanup")!);
+            Assert.Equal(0, (int)StoreRegressionSupport.Field(store, "_writerScheduled")!);
+            Assert.Empty(callbacks);
+            store.Dispose();
+            Assert.All(disposals, count => Assert.Equal(1, count));
+            Assert.Empty(callbacks);
+        }
+        finally
+        {
+            unownedFirst?.Dispose();
+            unownedSecond?.Dispose();
+        }
     }
 
     /// <summary>Notification faults leave publication barriers and pending ownership independent of app time.</summary>
@@ -84,28 +94,33 @@ public sealed class WriterFailureTests
         current = store;
         store.Changed += (_, _) => { };
         store.SetReady(true);
-        var content = new TestContent("seed", 4);
-        store.Add(new LogWrite(LogLevel.Info, "app", content, DateTimeOffset.UnixEpoch));
-        if (clear) store.Clear();
-        var capture = Latest(store, waitCancellation.Token);
-        Assert.False(capture.IsCompleted);
-        Take(callbacks)();
-        Assert.Equal(1, Volatile.Read(ref reads));
-        Assert.Equal((0, 0L), store.PendingUsage);
-        Assert.Equal(0, (int)StoreRegressionSupport.Field(store, "_writerScheduled")!);
-        Assert.Empty(callbacks);
-        using (var recovered = await capture.WaitAsync(waitCancellation.Token))
+        TestContent? unowned = new TestContent("seed", 4);
+        var content = unowned;
+        try
         {
-            if (clear) Assert.Empty(recovered.Entries); else Assert.Single(recovered.Entries);
-            Assert.Equal(store.Generation, recovered.Generation);
+            if (store.Add(new LogWrite(LogLevel.Info, "app", content, DateTimeOffset.UnixEpoch)) != 0) unowned = null;
+            if (clear) store.Clear();
+            var capture = Latest(store, waitCancellation.Token);
+            Assert.False(capture.IsCompleted);
+            Take(callbacks)();
+            Assert.Equal(1, Volatile.Read(ref reads));
+            Assert.Equal((0, 0L), store.PendingUsage);
+            Assert.Equal(0, (int)StoreRegressionSupport.Field(store, "_writerScheduled")!);
+            Assert.Empty(callbacks);
+            using (var recovered = await capture.WaitAsync(waitCancellation.Token))
+            {
+                if (clear) Assert.Empty(recovered.Entries); else Assert.Single(recovered.Entries);
+                Assert.Equal(store.Generation, recovered.Generation);
+            }
+            Assert.Equal(2, store.Add(LogLevel.Info, "app", "next", DateTimeOffset.UnixEpoch));
+            var next = Latest(store, waitCancellation.Token);
+            Take(callbacks)();
+            using (var snapshot = await next.WaitAsync(waitCancellation.Token)) Assert.Equal(2, Assert.Single(snapshot.Entries).EntryId);
+            Assert.Equal(1, content.Disposals);
+            store.Dispose();
+            Take(callbacks)();
         }
-        Assert.Equal(2, store.Add(LogLevel.Info, "app", "next", DateTimeOffset.UnixEpoch));
-        var next = Latest(store, waitCancellation.Token);
-        Take(callbacks)();
-        using (var snapshot = await next.WaitAsync(waitCancellation.Token)) Assert.Equal(2, Assert.Single(snapshot.Entries).EntryId);
-        Assert.Equal(1, content.Disposals);
-        store.Dispose();
-        Take(callbacks)();
+        finally { unowned?.Dispose(); }
     }
     /// <summary>An Apply failure preserves queued ownership and cleanup order until a successful retry.</summary>
     [Fact]

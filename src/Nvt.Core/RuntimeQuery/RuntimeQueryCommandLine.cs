@@ -158,7 +158,7 @@ public static class RuntimeQueryCommandLine
                 return false;
             }
 
-            var equalIndex = token.IndexOf('=');
+            var equalIndex = token.IndexOf('=', StringComparison.Ordinal);
             var option = ReadOptionValue(args, ref i, equalIndex);
             error = ApplyOption(option, perWindow, commandArgs, ref timeoutMs, ref processId);
             if (error is not null)

@@ -157,10 +157,10 @@ public sealed class VersionActivationPolicyTests
             sourceRegistryState: new(revision, digest, isManualPin: false));
     }
 
-private static VersionManagerState State(
-        string active,
-        string lastKnownGood,
-        params string[] versions)
+    private static VersionManagerState State(
+            string active,
+            string lastKnownGood,
+            params string[] versions)
     {
         return VersionManagerState.Create(
             updateSource: null,
