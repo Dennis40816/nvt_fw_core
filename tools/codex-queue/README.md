@@ -44,7 +44,7 @@ Replace all angle-bracket placeholders with reviewed paths before running. Use G
 | `PROJECT_PREFIX` | Default `Project`; name prefix of the .NET projects that `Prebuild:` builds, for example `NvtFwCombiner` for `src/NvtFwCombiner.Desktop/NvtFwCombiner.Desktop.csproj`. Must be a plain project name (letters, digits, `_`, `.`). |
 | `EXTRA_ADD_DIRS` | Legacy setting; worker ignores shared directories and grants only the task's temporary directory. |
 
-The worker sets `QUEUE_BUILD_NOTES` to `<QUEUE>/build-notes.md`; direct `q.py prompt` callers may set that environment variable to an optional notes file. The wrapper sets no-bytecode/no-pytest-cache and existing telemetry/language environment settings; they are not caller configuration. Every wrapper run also passes `-c service_tier="standard"`, or `-c service_tier="fast"` with `-Fast` (owner decision of 2026-11-15: fast only for work that blocks the critical path); the wrapper does not change `~/.codex/config.toml`.
+The worker sets `QUEUE_BUILD_NOTES` to `<QUEUE>/build-notes.md`; direct `q.py prompt` callers may set that environment variable to an optional notes file. The wrapper sets no-bytecode/no-pytest-cache and existing telemetry/language environment settings; they are not caller configuration. Every wrapper run also passes `-c service_tier="standard"`, or `-c service_tier="fast"` with `-Fast` (owner decision of 2026-11-15: fast only for work that blocks the critical path); the wrapper does not change `~/.codex/config.toml`. After each run the wrapper logs `cache-residue-count=<n>` for `.pytest_cache` and `pytest-of-*` folders under the task folder, and `unreadable-count=<n>` with one `unreadable=<path>` line for each folder this account cannot list; it changes none of them.
 
 Minimal local `queue.env` (replace placeholders; do not commit the filled file):
 
@@ -129,11 +129,11 @@ Every imported script adds the owner-required copyright notice. Text changes use
 - `qrefill.sh`: Adds a copyright header and required TRUNK_WT/BASE checks. Removes the product queue example. No deployed logic refresh.
 - `qworker.sh`: Adds a copyright header. Requires REPO, WT, BASE and explicit quota configuration. Removes the local quota default and path comment.
 - `restart-pool.sh`: Adds a copyright header. Takes the queue as an argument. Uses generic pool instructions instead of deployment history.
-- `run-codex-ws.ps1`: Adds a copyright header, the `-Fast` switch and the service tier argument (`standard` by default).
+- `run-codex-ws.ps1`: Adds a copyright header, the `-Fast` switch and the service tier argument (`standard` by default). Reports `pytest-of-*` folders and unreadable folders with the cache residue.
 - `tests/test-gate.sh`: Adds a copyright header. Uses a synthetic Git identity and explicit mock quota command. Tests missing quota configuration.
 - `tests/test-p0.py`: Adds a copyright header. Removes both product audit modes. Uses synthetic queue rules, example files, anonymous projects and derived absolute-path negatives.
 - `tests/test-p0.sh`: Adds a copyright header. Uses synthetic queue rules and fixture-derived shared paths.
-- `tests/test-wrapper.ps1`: Adds a copyright header and checks the `standard` default and the `-Fast` service tier argument.
+- `tests/test-wrapper.ps1`: Adds a copyright header and checks the `standard` default and the `-Fast` service tier argument. Checks the residue report with a `pytest-of-*` folder this account cannot list.
 
 The two READMEs and four example files are repository-authored. Per-tool configurations, compatibility reports, backups, and runtime state are excluded.
 

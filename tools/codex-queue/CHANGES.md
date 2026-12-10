@@ -14,6 +14,7 @@ Internal deployment records, product plans, compatibility inventories, and histo
 - Host acceptance removes common credential environment variables. Host programs still use the operator's account permissions.
 - Refill splits validated briefs from the final report. Report-only output creates no tasks.
 - The wrapper uses caller-selected model and effort values. Empty values use Codex defaults. Every run also passes the standard service tier, or the fast tier with `-Fast`.
+- After each run the wrapper reports `.pytest_cache` and `pytest-of-*` folders and every folder this account cannot list. The sandbox can leave such a folder with an access list that blocks removing the worktree.
 - Offline suites use synthetic queues, mocked programs, and disposable Git repositories.
 
 Use the README source hashes to compare this copy with the deployed queue tools.

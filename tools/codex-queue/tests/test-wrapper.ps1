@@ -18,23 +18,50 @@ function Assert-Tier([string]$Tier) {
     $index = [array]::IndexOf($global:CodexArgs, $tierArgs[0])
     if ($index -lt 1 -or $global:CodexArgs[$index - 1] -cne '-c') { throw "missing -c before the $Tier service tier" }
 }
-foreach ($mode in 'read-only', 'workspace-write') {
-    $dir = Join-Path $root $mode
-    $cache = Join-Path $dir '.pytest_cache'
-    New-Item -ItemType Directory -Path $cache -Force | Out-Null
-    $sentinel = Join-Path $cache 'sentinel.txt'
-    Set-Content -LiteralPath $sentinel -Value 'preserve existing cache' -Encoding utf8
-    $before = (Get-FileHash -LiteralPath $sentinel -Algorithm SHA256).Hash
-    $log = Join-Path $dir 'wrapper.log'
-    & $Wrapper -PromptFile $prompt -Out (Join-Path $dir 'out.md') -Log $log -Sandbox $mode -Dir $dir
-    if ((Get-FileHash -LiteralPath $sentinel -Algorithm SHA256).Hash -ne $before) { throw 'cache changed' }
-    if (-not (Select-String -LiteralPath $log -Pattern '^cache-residue-count=1$' -Quiet)) { throw 'missing cache report' }
-    Assert-Tier 'standard'
+function Assert-LogLine([string]$LogPath, [string]$Line) {
+    if (-not @(Get-Content -LiteralPath $LogPath -Encoding utf8).Contains($Line)) { throw "missing log line: $Line" }
+}
+# The sandbox can leave pytest's temp root with an access list that denies this account even listing it. This rule
+# rebuilds that state, and the finally block removes it so the fixture stays deletable.
+$deny = [Security.AccessControl.FileSystemAccessRule]::new(
+    [Security.Principal.WindowsIdentity]::GetCurrent().Name, 'ListDirectory', 'Deny')
+$lockedFolders = @()
+try {
+    foreach ($mode in 'read-only', 'workspace-write') {
+        $dir = Join-Path $root $mode
+        $cache = Join-Path $dir '.pytest_cache'
+        New-Item -ItemType Directory -Path $cache -Force | Out-Null
+        $sentinel = Join-Path $cache 'sentinel.txt'
+        Set-Content -LiteralPath $sentinel -Value 'preserve existing cache' -Encoding utf8
+        $before = (Get-FileHash -LiteralPath $sentinel -Algorithm SHA256).Hash
+        $pytestTemp = Join-Path $dir 'pytest-of-tester'
+        New-Item -ItemType Directory -Path (Join-Path $pytestTemp 'pytest-0') -Force | Out-Null
+        $acl = Get-Acl -LiteralPath $pytestTemp
+        $acl.AddAccessRule($deny)
+        Set-Acl -LiteralPath $pytestTemp -AclObject $acl
+        $lockedFolders += $pytestTemp
+        $log = Join-Path $dir 'wrapper.log'
+        & $Wrapper -PromptFile $prompt -Out (Join-Path $dir 'out.md') -Log $log -Sandbox $mode -Dir $dir
+        if ((Get-FileHash -LiteralPath $sentinel -Algorithm SHA256).Hash -ne $before) { throw 'cache changed' }
+        Assert-LogLine $log 'cache-residue-count=2'
+        Assert-LogLine $log 'unreadable-count=1'
+        Assert-LogLine $log "unreadable=$pytestTemp"
+        Assert-Tier 'standard'
+    }
+}
+finally {
+    foreach ($folder in $lockedFolders) {
+        $acl = Get-Acl -LiteralPath $folder
+        $null = $acl.RemoveAccessRule($deny)
+        Set-Acl -LiteralPath $folder -AclObject $acl
+    }
 }
 $dir = Join-Path $root 'fast'
 New-Item -ItemType Directory -Path $dir | Out-Null
-& $Wrapper -PromptFile $prompt -Out (Join-Path $dir 'out.md') -Log (Join-Path $dir 'wrapper.log') -Dir $dir -Fast
+$log = Join-Path $dir 'wrapper.log'
+& $Wrapper -PromptFile $prompt -Out (Join-Path $dir 'out.md') -Log $log -Dir $dir -Fast
 Assert-Tier 'fast'
+if (Select-String -LiteralPath $log -Pattern '^(cache-residue|unreadable)' -Quiet) { throw 'clean folder reported residue' }
 Remove-Item Function:\codex
 Remove-Variable -Name CodexArgs -Scope Global
-Write-Output 'PASS wrapper cache hashes unchanged, standard tier by default and fast tier with -Fast'
+Write-Output 'PASS wrapper keeps caches, reports pytest residue and unreadable folders, standard tier by default, fast with -Fast'

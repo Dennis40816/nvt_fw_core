@@ -47,12 +47,17 @@ for ($attempt = 2; $attempt -le 4 -and $code -ne 0 -and -not (Test-Path -Literal
     ($resume + $prompt) | codex exec @modelArgs @sandboxEnv -s $Sandbox @extra -C $Dir --skip-git-repo-check -o $Out *>> $Log
     $code = $LASTEXITCODE
 }
-# Report existing caches without changing them, including in read-only tasks.
-$left = @()
-foreach ($name in '.pytest_cache') {
-    Get-ChildItem -LiteralPath $Dir -Force -Recurse -Directory -Filter $name -ErrorAction SilentlyContinue | ForEach-Object {
-        $left += $_.FullName
-    }
-}
+# Report pytest residue and unreadable folders without changing them, including in read-only tasks. The sandbox can give
+# a folder it creates (.pytest_cache, or pytest's temp root pytest-of-<user>) an access list that denies this account
+# even read access. Such a folder blocks removing the worktree, so the log names it for the commander.
+$denied = @()
+$folders = @(Get-ChildItem -LiteralPath $Dir -Force -Recurse -Directory -ErrorAction SilentlyContinue -ErrorVariable denied)
+$left = @($folders | Where-Object { $_.Name -eq '.pytest_cache' -or $_.Name -like 'pytest-of-*' })
 if ($left.Count) { "cache-residue-count=$($left.Count)" | Out-File -Encoding utf8 -Append $Log }
+$unreadable = @($denied | Where-Object { $_.Exception -is [UnauthorizedAccessException] } |
+    ForEach-Object { [string]$_.TargetObject } | Sort-Object -Unique)
+if ($unreadable.Count) {
+    "unreadable-count=$($unreadable.Count)" | Out-File -Encoding utf8 -Append $Log
+    $unreadable | ForEach-Object { "unreadable=$_" } | Out-File -Encoding utf8 -Append $Log
+}
 "exit=$code end $(Get-Date -Format o)" | Out-File -Encoding utf8 -Append $Log
