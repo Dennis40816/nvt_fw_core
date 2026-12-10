@@ -35,13 +35,24 @@ public sealed class TestSymbolicLinksTests
         Assert.Fail("A refused symbolic link must skip the test.");
     }
 
-    /// <summary>A fault that is not a refused link still fails the test.</summary>
-    [Fact]
-    public void OtherFaultFailsTest()
+    /// <summary>A fault that is not a refused link still fails the test, including other I/O faults.</summary>
+    [Theory]
+    [InlineData("setup")]
+    [InlineData("io")]
+    [InlineData("folder")]
+    [InlineData("path")]
+    public void OtherFaultFailsTest(string kind)
     {
-        var fault = new InvalidOperationException("Synthetic setup fault.");
+        // 0x80070020 is Win32 error 32 (ERROR_SHARING_VIOLATION), an I/O fault that is not a refusal.
+        Exception fault = kind switch
+        {
+            "setup" => new InvalidOperationException("Synthetic setup fault."),
+            "io" => new IOException("The file is in use.", unchecked((int)0x80070020)),
+            "folder" => new DirectoryNotFoundException("The link folder is missing."),
+            _ => new PathTooLongException("The link path is too long."),
+        };
 
-        Assert.Same(fault, Assert.Throws<InvalidOperationException>(() =>
+        Assert.Same(fault, Assert.Throws(fault.GetType(), () =>
             TestSymbolicLinks.CreateOrSkip(() => throw fault)));
     }
 }
