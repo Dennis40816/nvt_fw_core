@@ -257,6 +257,16 @@ function Invoke-GhAppGhOnce {
         if ($process.ExitCode -notin $AllowedExitCodes) {
             if ($AllowNotFound -and $status -eq '404') { return $null }
             $failure = "HTTP $status $ApiPath"
+            # Without a status the message alone cannot explain the failure (NFC #892 failed to merge three times with
+            # only "HTTP unknown"). Add the first line of the redacted error text: printable ASCII only, 200 characters at most.
+            if ($status -eq 'unknown') {
+                $line = @($errorText -split '\r?\n' | Where-Object { $_.Trim() } | Select-Object -First 1)
+                if ($line) {
+                    $detail = ($line[0] -replace '[^\x20-\x7e]', '?').Trim()
+                    if ($detail.Length -gt 200) { $detail = $detail.Substring(0, 200) + '...' }
+                    $failure = "$failure ($detail)"
+                }
+            }
             throw 'Child failed.'
         }
         [pscustomobject]@{ Output = $output; ExitCode = $process.ExitCode; ErrorText = $errorText }
