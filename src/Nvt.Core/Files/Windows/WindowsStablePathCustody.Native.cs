@@ -210,7 +210,64 @@ internal sealed partial class WindowsStablePathCustody
         uint options = (directory ? NativeMethods.DirectoryFile : NativeMethods.NonDirectoryFile) |
             NativeMethods.SynchronousIoNonAlert |
             NativeMethods.OpenReparsePoint;
-        return CreateRelative(parent, name, access, share, options, NativeMethods.FileOpen, out handle);
+        int status = CreateRelative(parent, name, access, share, options, NativeMethods.FileOpen, out handle);
+        OpenFailureObservation.RecordRootOpen(name, status);
+        return status;
+    }
+
+    /// <summary>
+    /// Keeps the last failed open of one acquisition on this thread for diagnostics. TryAcquireWindows gives its helpers no
+    /// carrier for it, so they record here and TryAcquire adds the value to the failed result. Acquisition is synchronous.
+    /// </summary>
+    private sealed class OpenFailureObservation : IDisposable
+    {
+        [ThreadStatic]
+        private static OpenFailureObservation? _current;
+        private readonly OpenFailureObservation? _prior;
+        private readonly string _rootPath;
+        // Guard: written only on the thread that set _current, and read there after TryAcquireWindows returns.
+        private (string Step, string Path, int Status)? _failure;
+
+        internal OpenFailureObservation(string rootPath)
+        {
+            _rootPath = rootPath;
+            _prior = _current;
+            _current = this;
+        }
+
+        internal WindowsStableOpenFailure? Failure =>
+            _failure is { } failure ? new(failure.Step, RelativeName(failure.Path), failure.Status) : null;
+
+        internal static void Record(string step, string absolutePath, int status)
+        {
+            if (_current is { } current)
+            {
+                current._failure = (step, absolutePath, status);
+            }
+        }
+
+        // Call right after HasExpectedType returned false: the last P/Invoke error is that of its attribute query.
+        internal static void RecordTypeCheck(string absolutePath) =>
+            Record("CheckType", absolutePath, Marshal.GetLastPInvokeError());
+
+        // TryAcquireWindows opens the root itself. An ancestor or child with the same name records again after this.
+        internal static void RecordRootOpen(string name, int status)
+        {
+            if (status != NativeMethods.StatusSuccess && _current is { } current &&
+                string.Equals(name, Path.GetFileName(current._rootPath), StringComparison.Ordinal))
+            {
+                current._failure = ("Open", current._rootPath, status);
+            }
+        }
+
+        public void Dispose() => _current = _prior;
+
+        // Names the entry relative to the acquired root ("." the root, ".." its parent), so no machine path remains.
+        private string RelativeName(string absolutePath)
+        {
+            string relative = Path.GetRelativePath(_rootPath, absolutePath);
+            return Path.IsPathRooted(relative) ? Path.GetFileName(absolutePath) : relative.Replace('\\', '/');
+        }
     }
 
     internal static int CreateRelative(
@@ -336,7 +393,7 @@ internal sealed partial class WindowsStablePathCustody
 
     internal static SafeFileHandle Duplicate(SafeFileHandle source)
     {
-        nint process = NativeMethods.GetCurrentProcess();
+        nint process = WindowsNativeMethods.GetCurrentProcess();
         if (!NativeMethods.DuplicateHandle(
                 process,
                 source,
@@ -592,8 +649,5 @@ internal sealed partial class WindowsStablePathCustody
             uint desiredAccess,
             [MarshalAs(UnmanagedType.Bool)] bool inheritHandle,
             uint options);
-
-        [LibraryImport("kernel32.dll")]
-        internal static partial nint GetCurrentProcess();
     }
 }

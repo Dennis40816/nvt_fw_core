@@ -10,8 +10,10 @@ using System.Text;
 using Microsoft.Win32.SafeHandles;
 using Nvt.Core.Files.Windows;
 using Nvt.Core.Hosting;
+using Nvt.Core.Launcher.Contracts;
 using Nvt.Core.Launcher.Coordination;
 using Nvt.Core.Launcher.Persistence;
+using static Nvt.Core.WindowsNativeMethods;
 
 namespace Nvt.Core.Launcher.Transport;
 
@@ -383,9 +385,7 @@ internal sealed partial class ManagedProcessLifetimeLease : IDisposable
         const string invocationMarker = ".Invocation.";
         return jobName is not null &&
             jobName.StartsWith(expected + invocationMarker, StringComparison.Ordinal) &&
-            jobName.Length == expected.Length + invocationMarker.Length + 32 &&
-            jobName[(expected.Length + invocationMarker.Length)..].All(
-                static character => character is (>= '0' and <= '9') or (>= 'a' and <= 'f'));
+            ContractValidation.IsLowerHex(jobName[(expected.Length + invocationMarker.Length)..], 32);
     }
 
     private static ManagedProcessLifetimeKind GetKind(string suffix)
@@ -501,10 +501,6 @@ internal sealed partial class ManagedProcessLifetimeLease : IDisposable
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool SetHandleInformation(IntPtr handle, uint mask, uint flags);
 
-    [LibraryImport("kernel32.dll", EntryPoint = "CreateJobObjectW", SetLastError = true,
-        StringMarshalling = StringMarshalling.Utf16)]
-    private static partial IntPtr CreateJobObject(IntPtr securityAttributes, string name);
-
     [LibraryImport("kernel32.dll", EntryPoint = "OpenJobObjectW", SetLastError = true,
         StringMarshalling = StringMarshalling.Utf16)]
     private static partial IntPtr OpenJobObject(
@@ -532,13 +528,6 @@ internal sealed partial class ManagedProcessLifetimeLease : IDisposable
         int informationClass,
         in JobExtendedLimitInformation information,
         int informationLength);
-
-    [LibraryImport("kernel32.dll", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static partial bool TerminateJobObject(IntPtr job, uint exitCode);
-
-    [LibraryImport("kernel32.dll")]
-    private static partial IntPtr GetCurrentProcess();
 }
 
 internal enum ManagedProcessLifetimeLeaseAcquisitionOutcome

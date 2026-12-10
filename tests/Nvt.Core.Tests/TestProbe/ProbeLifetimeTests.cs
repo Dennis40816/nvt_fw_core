@@ -167,4 +167,14 @@ public sealed class ProbeLifetimeTests
         Assert.Empty(await ProbeWorkspace.ReadAsync(root.StandardOutput));
         Assert.Empty(await ProbeWorkspace.ReadAsync(root.StandardError));
     }
+
+    [Fact]
+    public void DisposedJobAllowsAnotherDisposeButRefusesTerminate()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Named Jobs require Windows.");
+        using var job = new ProbeJob();
+        job.Dispose();
+        job.Dispose();
+        Assert.Throws<ObjectDisposedException>(() => job.Terminate(42));
+    }
 }

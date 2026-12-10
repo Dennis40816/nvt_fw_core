@@ -103,9 +103,9 @@ jobs:
 ```
 
 - Keep the job names different from `governance / owner-gate`. A job name is a check name.
-- Keep one `concurrency` group per pull request, keyed by the pull request number. Runs of one pull request then still run one at a time, in the order GitHub created them.
+- Keep one `concurrency` group per pull request, keyed by the pull request number. Runs of one pull request then still run one at a time, in the order they joined the queue. That order can differ from the order of the events, so each run judges the live state of the pull request, not the state in its event.
 - Do not key the group by the head SHA. Two events of one pull request can carry different heads, and both write the status of the current head.
-- Runs of different pull requests can now write at the same time. Two cases touch another pull request: two open pull requests with the same head share one status, and a merged pull request re-evaluates the pull requests that name it in `Merge after`. In both cases each run reads the live state again after it writes and rewrites a changed result, and it fails towards pending. A single repository-wide group avoids even that short overlap, but every run then waits for the runners of all the others.
+- Runs of different pull requests can now write at the same time. Two cases touch another pull request: two open pull requests with the same head share one status, and a merged pull request re-evaluates the pull requests that name it in `Merge after`. In both cases each run reads the live state again after it writes and rewrites a changed result, and it fails towards pending. Callers that run groups per pull request need a version of this action that judges again the heads a run left (from #379). A single repository-wide group avoids even that short overlap, but every run then waits for the runners of all the others.
 - Keep `queue: max`. Without it GitHub drops all but the newest waiting run, and that run is for one pull request only. GitHub holds up to 100 waiting runs and cancels the ones beyond that.
 - Keep the group on the job, not on the workflow. A skipped job takes no place in the queue.
 - Do not add a checkout step. The job has a write token.
@@ -154,3 +154,14 @@ The output `refresh` is `true` when a registered pull request passes.
 ```shell
 python -B -m unittest discover -s tests/owner-gate
 ```
+
+`PinnedActionTests` checks the caller in `.github/workflows/owner-gate.yml`. It must pin a commit of `origin/main` whose `action.yml` and `owner_gate.py` equal the tested files.
+The test reads the pinned commit and `origin/main` from Git, so run it in a clone with the full history.
+CI runs these tests in the `shared-ci / approval-check self-test` job on every pull request and every push to main.
+
+A change to the action takes two pull requests:
+
+1. The first pull request changes `actions/owner-gate`. Its test passes while `origin/main` still equals the pin.
+2. Merge a second pull request right after it. It changes the pin in `.github/workflows/owner-gate.yml` to the new main commit. The test message names the line and the SHA.
+
+Between the two merges the pin is behind main. The test then fails on each pull request that changes the caller or `actions/owner-gate`, and only warns on the others.

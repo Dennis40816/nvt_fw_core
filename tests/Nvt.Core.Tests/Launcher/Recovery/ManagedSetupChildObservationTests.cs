@@ -6,6 +6,7 @@ using Nvt.Core.Files.Windows;
 using Nvt.Core.Tests.Files.Windows;
 using Xunit;
 using Native = Nvt.Core.Files.Windows.WindowsStablePathCustody.NativeMethods;
+using TestSymbolicLinks = Nvt.Core.Tests.Files.TestSymbolicLinks;
 
 namespace Nvt.Core.Tests.Launcher.Recovery;
 
@@ -115,14 +116,7 @@ public sealed class ManagedSetupChildObservationTests
         using var custody = Acquire(fixture);
         string path = Path.Combine(CreateStaging(custody, fixture), ".staging");
         string target = Directory.CreateDirectory(Path.Combine(fixture.Parent, "target")).FullName;
-        try
-        {
-            Directory.CreateSymbolicLink(path, target);
-        }
-        catch (UnauthorizedAccessException exception)
-        {
-            Assert.Skip($"Symbolic-link privilege is unavailable: {exception.Message}");
-        }
+        TestSymbolicLinks.CreateDirectoryOrSkip(path, target);
 
         AssertBothUnsafe(custody, path, default);
         Directory.Delete(path);
