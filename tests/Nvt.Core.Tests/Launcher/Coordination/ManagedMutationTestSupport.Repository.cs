@@ -2,9 +2,6 @@
 
 using Nvt.Core.Launcher.Activation;
 using Nvt.Core.Launcher.Contracts;
-using Nvt.Core.Launcher.Persistence;
-using Nvt.Core.Launcher.Coordination;
-using Xunit;
 
 namespace Nvt.Core.Tests.Launcher.Coordination;
 

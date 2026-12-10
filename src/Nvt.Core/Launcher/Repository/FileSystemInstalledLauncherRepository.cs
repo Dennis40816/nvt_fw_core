@@ -12,10 +12,10 @@ namespace Nvt.Core.Launcher.Repository;
 /// <summary>Verifies one launcher against its exact admitted application owner.</summary>
 public sealed class FileSystemInstalledLauncherRepository : IInstalledLauncherRepository
 {
-    private readonly ProductDescriptor descriptor;
-    private readonly PackageVerificationLimits limits;
-    private readonly FileSystemManagedVersionRepository repository;
-    private readonly RepositoryOperations operations;
+    private readonly ProductDescriptor _descriptor;
+    private readonly PackageVerificationLimits _limits;
+    private readonly FileSystemManagedVersionRepository _repository;
+    private readonly RepositoryOperations _operations;
 
     /// <summary>Creates a launcher repository with explicit product identity, strict adapters and positive limits.</summary>
     /// <param name="descriptor">The caller's exact application and launcher identity.</param>
@@ -31,10 +31,10 @@ public sealed class FileSystemInstalledLauncherRepository : IInstalledLauncherRe
     internal FileSystemInstalledLauncherRepository(ProductDescriptor descriptor, IProductPackagePolicy productPolicy,
         PackageVerificationLimits limits, IManagedVersionAdmissionCodec admissionCodec, RepositoryOperations operations)
     {
-        repository = new(descriptor, productPolicy, limits, admissionCodec, operations);
-        this.descriptor = descriptor;
-        this.limits = limits;
-        this.operations = operations;
+        _repository = new(descriptor, productPolicy, limits, admissionCodec, operations);
+        this._descriptor = descriptor;
+        this._limits = limits;
+        this._operations = operations;
     }
 
     /// <inheritdoc />
@@ -56,11 +56,11 @@ public sealed class FileSystemInstalledLauncherRepository : IInstalledLauncherRe
                 return new(null, null, verified.Issue);
             }
             ManagedLauncherIdentity identity = verified.Identity!;
-            operations.BeforeLeaseCreation?.Invoke();
+            _operations.BeforeLeaseCreation?.Invoke();
             WindowsStablePathCustody ownedCustody = custody;
             custody = null;
             var acquired = await StableManagedExecutableLaunchLease.TryCreateAsync(ownedCustody,
-                identity.ExecutableRelativePath, identity.Size, identity.Sha256, limits.MaximumExecutableBytes,
+                identity.ExecutableRelativePath, identity.Size, identity.Sha256, _limits.MaximumExecutableBytes,
                 cancellationToken).ConfigureAwait(false);
             InstalledLauncherIssue issue = acquired.Issue switch
             {
@@ -98,10 +98,10 @@ public sealed class FileSystemInstalledLauncherRepository : IInstalledLauncherRe
         try
         {
             byte[]? bytes = await RepositoryPathSafety.ReadBoundedFileAsync(
-                custody.GetAbsoluteFilePath(ManagedPackageVerifier.ManifestFileName), limits.MaximumManifestBytes,
+                custody.GetAbsoluteFilePath(ManagedPackageVerifier.ManifestFileName), _limits.MaximumManifestBytes,
                 cancellationToken).ConfigureAwait(false);
             if (bytes is null || !string.Equals(InstalledPayloadProof.Hash(bytes), admission.ReleaseManifestSha256,
-                StringComparison.Ordinal) || !repository.InstalledProof.TryReadManifest(bytes, admission, out PackageManifest? manifest))
+                StringComparison.Ordinal) || !_repository.InstalledProof.TryReadManifest(bytes, admission, out PackageManifest? manifest))
             {
                 return new(null, InstalledLauncherIssue.InvalidManifest);
             }
@@ -113,14 +113,14 @@ public sealed class FileSystemInstalledLauncherRepository : IInstalledLauncherRe
             {
                 return new(null, InstalledLauncherIssue.Tampered);
             }
-            ManagedLauncherIdentity identity = ManagedLauncherIdentity.Create(descriptor, limits.MaximumExecutableBytes,
+            ManagedLauncherIdentity identity = ManagedLauncherIdentity.Create(_descriptor, _limits.MaximumExecutableBytes,
                 admission.Version, admission.AdmissionIdentity, admission.ReleaseManifestSha256,
                 launcher.LauncherVersion, launcher.ProtocolVersion, launcher.ExecutableRelativePath, launcher.Size, launcher.Sha256);
             if (!verifyExecutableBytes)
             {
                 return new(identity, InstalledLauncherIssue.None);
             }
-            if (await repository.InstalledProof.VerifyAsync(custody.RootPath, admission,
+            if (await _repository.InstalledProof.VerifyAsync(custody.RootPath, admission,
                 cancellationToken).ConfigureAwait(false) is not null)
             {
                 return new(null, InstalledLauncherIssue.Tampered);
@@ -152,7 +152,7 @@ public sealed class FileSystemInstalledLauncherRepository : IInstalledLauncherRe
         }
         string target = RepositoryPathSafety.GetExactVersionDirectory(
             Path.Combine(Path.GetFullPath(managedRoot), FileSystemManagedVersionRepository.VersionsDirectoryName), admission.Version);
-        return WindowsStablePathCustody.TryAcquireImmutableTree(target, repository.TreeLimits, cancellationToken, operations.CustodyHook);
+        return WindowsStablePathCustody.TryAcquireImmutableTree(target, _repository.TreeLimits, cancellationToken, _operations.CustodyHook);
     }
 
     private static InstalledLauncherIssue MapCustodyIssue(WindowsStableCustodyIssue issue) =>

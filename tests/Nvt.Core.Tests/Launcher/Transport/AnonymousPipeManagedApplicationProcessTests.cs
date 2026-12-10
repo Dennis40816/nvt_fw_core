@@ -162,7 +162,7 @@ public sealed class AnonymousPipeManagedApplicationProcessTests
         RequireWindows();
         using var fixture = ApplicationProbe.Create();
         using var caller = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        caller.Cancel();
+        await caller.CancelAsync();
         bool created = false;
         var hooks = new ManagedProcessStartHooks(AfterProcessCreation: () => created = true);
         _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
