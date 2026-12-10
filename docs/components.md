@@ -8,7 +8,7 @@ This plan combines the module inventory with the accelerated assignments. NVT CO
 
 ## Roadmap
 
-Dates, versions and the status of planned work are in [ROADMAP.md](../ROADMAP.md). This file records where each module lives and where it came from.
+Planned work, target versions and their order are in the private roadmap, linked from [ROADMAP.md](../ROADMAP.md). This file records where each module lives and where it came from.
 
 ## Components
 
