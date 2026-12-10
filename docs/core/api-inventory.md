@@ -16,19 +16,26 @@ The Launcher coordination, transport and repository slice (394 entries) was prod
 
 ## Namespaces
 
-Types and entries count the public API of the namespace. Consumers count source files that reference the namespace.
+Types and entries count the public API of the namespace. Entries count the lines of both `PublicAPI.Shipped.txt` and `PublicAPI.Unshipped.txt`. Types count top-level types only. Consumers count source files that reference the namespace.
 
 | Namespace | Types | Entries | In-repo consumers | External consumers | Verdict |
 |---|---:|---:|---|---|---|
-| `Nvt.Core.Csv` | 1 | 2 | Core tests only | none found | internalize-candidate: no consumer outside its tests |
+| `Nvt.Core.Csv` | 1 | 3 | Core tests only | none found | internalize-candidate: no consumer outside its tests |
 | `Nvt.Core.Files` | 8 | 41 | 14 Core files (Launcher, Processes) | none found | keep |
-| `Nvt.Core.IO` | 1 | 3 | 2 Core files | NFH (2 files) | keep |
+| `Nvt.Core.History` | 4 | 19 | Avalonia (2), other tests (1) | none found | keep: the Avalonia history view consumes it |
+| `Nvt.Core.Hosting` | 3 | 6 | 3 Core files (Launcher), other tests (15) | NFH (3 files) | keep: NFH uses it |
+| `Nvt.Core.IO` | 2 | 6 | 2 Core files, Avalonia (1) | NFH (2 files) | keep |
+| `Nvt.Core.Inputs` | 1 | 6 | Avalonia (4) | none found | keep: the Avalonia inputs consume it |
 | `Nvt.Core.Launcher.Activation` | 37 | 227 | 24 Core files (Coordination, Transport, Repository), other tests (1) | none found (NFC adopts the Launcher host in a later slice) | review: policy, decision and result types may not all need to be public once the Launcher host is adopted |
-| `Nvt.Core.Launcher.Contracts` | 24 | 222 | 48 Core files (every Launcher namespace), other tests (5) | none found (NFC adopts the Launcher host in a later slice) | keep: the identity, admission and result types that every Launcher namespace shares |
+| `Nvt.Core.Launcher.Contracts` | 24 | 225 | 90 Core files (every Launcher namespace), other tests (5) | none found (NFC adopts the Launcher host in a later slice) | keep: the identity, admission and result types that every Launcher namespace shares |
 | `Nvt.Core.Launcher.Persistence` | 6 | 28 | 17 Core files (Coordination, Transport, Repository), other tests (1) | none found (NFC adopts the Launcher host in a later slice) | keep: the state store contracts and the file-system store |
 | `Nvt.Core.Launcher.Coordination` | 30 | 177 | 7 Core files, other tests (1) | none found (NFC adopts the Launcher host in a later slice) | review: coordinators and results are the host entry points. 15 of the 30 types have no other consumer yet |
 | `Nvt.Core.Launcher.Repository` | 10 | 72 | 1 Core file, other tests (0) | none found (NFC adopts the Launcher host in a later slice) | review: the file-system repositories are the host entry points. all 10 types have no other consumer yet |
-| `Nvt.Core.Launcher.Transport` | 26 | 145 | other tests (2) | none found (NFC adopts the Launcher host in a later slice) | review: the process and handoff adapters are the host entry points. 20 of the 26 types have no other consumer yet |
+| `Nvt.Core.Launcher.Transport` | 26 | 146 | 9 Core files (Setup, Recovery, Repository), other tests (2) | none found (NFC adopts the Launcher host in a later slice) | review: the process and handoff adapters are the host entry points |
+| `Nvt.Core.Launcher.Integration` | 26 | 212 | Core tests only | none found | review: no consumer outside its tests yet |
+| `Nvt.Core.Launcher.Recovery` | 36 | 207 | Core tests only | none found | review: no consumer outside its tests yet |
+| `Nvt.Core.Launcher.Setup` | 34 | 254 | 15 Core files (Recovery, Repository, Integration) | none found | review |
+| `Nvt.Core.Layout` | 2 | 6 | Avalonia (1) | none found | keep: the Avalonia `BalancedWrapPanel` consumes it |
 | `Nvt.Core.Lifecycle` | 3 | 15 | Core tests only | NFH (5 files) | keep |
 | `Nvt.Core.Locale` | 2 | 32 | Core tests only | none found | internalize-candidate: no consumer outside its tests |
 | `Nvt.Core.LogConsole` | 31 | 296 | Avalonia (17), other tests (68) | none found (NFH plans to adopt the Console in Core 0.9.1) | keep: the Avalonia Console consumes the data layer |
@@ -36,14 +43,15 @@ Types and entries count the public API of the namespace. Consumers count source 
 | `Nvt.Core.Persistence` | 2 | 13 | Core tests only | none found | internalize-candidate: no consumer outside its tests |
 | `Nvt.Core.Processes` | 9 | 45 | 6 Core files (Launcher), other tests (1) | none found | keep |
 | `Nvt.Core.Progress` | 7 | 48 | Avalonia (1), other tests (4) | NFH (4 files) | keep |
-| `Nvt.Core.ReportList` | 4 | 18 | Avalonia (1), other tests (3) | none found | keep |
-| `Nvt.Core.RuntimeQuery` | 20 | 132 | Avalonia (6), other tests (10) | NFH (15 files) | keep |
+| `Nvt.Core.ReportList` | 4 | 19 | Avalonia (1), other tests (3) | none found | keep |
+| `Nvt.Core.RuntimeQuery` | 22 | 139 | Avalonia (6), other tests (11) | NFH (15 files) | keep |
 | `Nvt.Core.Shell` | 1 | 5 | Core tests only | none found | internalize-candidate: no consumer outside its tests |
 | `Nvt.Core.SourceFileNavigation` | 2 | 13 | Core tests only | none found | internalize-candidate: no consumer outside its tests |
 | `Nvt.Core.Startup` | 1 | 8 | Core tests only | none found | internalize-candidate: no consumer outside its tests |
+| `Nvt.Core.Theming` | 3 | 7 | Avalonia (2), other tests (2) | none found | keep: the Avalonia theme consumes it |
 | `Nvt.Core.Threading` | 1 | 4 | other tests (1) | none found (NFH uses `Nvt.Core.Avalonia.Threading`) | review |
 | `Nvt.Core.Time` | 1 | 6 | Core tests only | none found | internalize-candidate: no consumer outside its tests |
-| **Total** | **237** | **1,616** | | | |
+| **Total** | **349** | **2,349** | | | |
 
 `Nvt.Core.Files.Windows`, `Nvt.Core.Launcher.Verification` and `Nvt.Core.Launcher.Windows` have no public API.
 
@@ -51,14 +59,15 @@ Types and entries count the public API of the namespace. Consumers count source 
 
 The three projects have their own `PublicAPI.Shipped.txt` and `PublicAPI.Unshipped.txt` next to their project files:
 
-- `Nvt.Core.Avalonia`: 515 entries.
+- `Nvt.Core.Avalonia`: 584 entries.
 - `Nvt.Core.Fonts`: 3 entries.
 - `Nvt.Core.TestSupport`: 50 entries.
 
 | Namespace | Types | Entries | In-repo consumers | External consumers | Verdict |
 |---|---:|---:|---|---|---|
-| `Nvt.Core.Avalonia.Dialogs` | 2 | 8 | Avalonia tests (2) | none found | review: no tool consumes it yet. Adoption is part of the 1.0.0 plan |
-| `Nvt.Core.Avalonia.Focus` | 3 | 11 | Avalonia tests (5) | none found | review: no tool consumes it yet. Adoption is part of the 1.0.0 plan |
+| `Nvt.Core.Avalonia.Dialogs` | 7 | 27 | Avalonia tests (3) | none found | review: no tool consumes it yet. Adoption is part of the 1.0.0 plan |
+| `Nvt.Core.Avalonia.Focus` | 3 | 14 | Avalonia tests (5) | none found | review: no tool consumes it yet. Adoption is part of the 1.0.0 plan |
+| `Nvt.Core.Avalonia.History` | 1 | 14 | Avalonia tests (1) | none found | review |
 | `Nvt.Core.Avalonia.Icons` | 1 | 77 | Avalonia tests (2) | none found | review: no tool consumes it yet. Adoption is part of the 1.0.0 plan |
 | `Nvt.Core.Avalonia.Inputs` | 1 | 36 | Avalonia tests (6) | none found | review: no tool consumes it yet. Adoption is part of the 1.0.0 plan |
 | `Nvt.Core.Avalonia.LogConsole` | 7 | 98 | Avalonia tests (36) | none found (NFH plans to adopt the Console in Core 0.9.1) | keep: Console controls and host adapter contracts |
@@ -69,11 +78,11 @@ The three projects have their own `PublicAPI.Shipped.txt` and `PublicAPI.Unshipp
 | `Nvt.Core.Avalonia.ReportList` | 3 | 43 | Avalonia tests (6) | none found | review: no tool consumes it yet. Adoption is part of the 1.0.0 plan |
 | `Nvt.Core.Avalonia.RuntimeQuery` | 10 | 62 | Avalonia tests (10) | none found | review: no tool consumes it yet. Adoption is part of the 1.0.0 plan |
 | `Nvt.Core.Avalonia.Shell` | 1 | 3 | Avalonia tests (3) | none found | review: no tool consumes it yet. Adoption is part of the 1.0.0 plan |
-| `Nvt.Core.Avalonia.Theme` | 5 | 17 | Avalonia tests (32) | NFH (7 files) | keep: NFH uses it |
+| `Nvt.Core.Avalonia.Theme` | 8 | 50 | Avalonia (5), Avalonia tests (47) | NFH (7 files) | keep: NFH uses it |
 | `Nvt.Core.Avalonia.Threading` | 1 | 5 | Avalonia tests (8) | NFH (22 files) | keep: NFH uses it |
 | `Nvt.Core.Fonts` | 1 | 3 | Avalonia tests (1), Fonts tests (2) | NFH (1 files) | keep: NFH uses it |
 | `Nvt.Core.TestSupport` | 7 | 50 | Avalonia tests (1), TestSupport tests (8), Core tests (14) | none found | keep: the shared test helpers; the Core tests use them |
-| **Total** | **53** | **568** | | | |
+| **Total** | **62** | **637** | | | |
 
 `CollapsiblePanel.UseGhostHeader` adds three entries: its getter, setter and `UseGhostHeaderProperty` field.
 
