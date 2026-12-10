@@ -135,7 +135,7 @@ public sealed partial class WindowsStablePathCustodyAcquisitionContractTests
         string managed = Directory.CreateDirectory(workspace.GetPath("case/managed")).FullName;
         string outside = Directory.CreateDirectory(workspace.GetPath("outside")).FullName;
         string link = Path.Combine(managed, linkedName);
-        CreateDirectoryLink(link, outside);
+        TestSymbolicLinks.CreateDirectoryOrSkip(link, outside);
         Assert.Equal(WindowsStableCustodyIssue.None, WindowsStableRelativeWriteRoot.TryAcquire(managed, out var acquired));
         using (WindowsStableRelativeWriteRoot root = acquired!)
         {

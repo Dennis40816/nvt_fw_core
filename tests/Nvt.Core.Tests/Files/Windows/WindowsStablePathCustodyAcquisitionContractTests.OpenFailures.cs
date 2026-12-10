@@ -161,7 +161,7 @@ public sealed partial class WindowsStablePathCustodyAcquisitionContractTests
         using var workspace = SharedTestWorkspace.Create();
         string target = PrepareRoot(workspace, kind);
         string link = workspace.GetPath("case/link");
-        CreateDirectoryLink(link, target);
+        TestSymbolicLinks.CreateDirectoryOrSkip(link, target);
 
         WindowsStableCustodyResult acquired = Acquire(kind, link, TestContext.Current.CancellationToken);
         using (acquired.Custody)
@@ -228,17 +228,5 @@ public sealed partial class WindowsStablePathCustodyAcquisitionContractTests
             }
         }
         AssertReleasedFixture(workspace.GetPath("case"));
-    }
-
-    private static void CreateDirectoryLink(string link, string target)
-    {
-        try
-        {
-            _ = Directory.CreateSymbolicLink(link, target);
-        }
-        catch (UnauthorizedAccessException exception)
-        {
-            Assert.Skip($"Symbolic-link privilege is unavailable: {exception.Message}");
-        }
     }
 }

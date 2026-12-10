@@ -35,7 +35,8 @@ public static class RuntimeQueryCommandLine
         if (!TryParseCommandLine(args, supportedCommands, out var command, out var commandArgs,
             out var timeoutMs, out var prettyJson, out var parseError))
         {
-            return WriteReply(RuntimeQueryResponseEnvelope.Failure("INVALID_ARGUMENTS", parseError ?? "Invalid arguments."),
+            return WriteReply(RuntimeQueryResponseEnvelope.Failure(
+                    RuntimeQueryFailureCodes.InvalidArguments, parseError ?? "Invalid arguments."),
                 output, out exitCode, prettyJson: true, failureExitCode: 2);
         }
 
@@ -74,7 +75,8 @@ public static class RuntimeQueryCommandLine
         if (!TryParseCommandLineCore(args, supportedCommands, perWindow: true, out var command, out var commandArgs,
             out var timeoutMs, out var prettyJson, out var processId, out var parseError))
         {
-            return WriteReply(RuntimeQueryResponseEnvelope.Failure("INVALID_ARGUMENTS", parseError ?? "Invalid arguments."),
+            return WriteReply(RuntimeQueryResponseEnvelope.Failure(
+                    RuntimeQueryFailureCodes.InvalidArguments, parseError ?? "Invalid arguments."),
                 output, out exitCode, prettyJson: true, failureExitCode: 2);
         }
 
@@ -158,8 +160,7 @@ public static class RuntimeQueryCommandLine
                 return false;
             }
 
-            var equalIndex = token.IndexOf('=', StringComparison.Ordinal);
-            var option = ReadOptionValue(args, ref i, equalIndex);
+            var option = ReadOptionValue(args, ref i);
             error = ApplyOption(option, perWindow, commandArgs, ref timeoutMs, ref processId);
             if (error is not null)
             {
@@ -185,9 +186,10 @@ public static class RuntimeQueryCommandLine
         return null;
     }
 
-    private static (string Key, string Value) ReadOptionValue(string[] args, ref int index, int equalIndex)
+    private static (string Key, string Value) ReadOptionValue(string[] args, ref int index)
     {
         var token = args[index];
+        var equalIndex = token.IndexOf('=', StringComparison.Ordinal);
         if (equalIndex > 2)
         {
             return (token.Substring(2, equalIndex - 2), token[(equalIndex + 1)..]);

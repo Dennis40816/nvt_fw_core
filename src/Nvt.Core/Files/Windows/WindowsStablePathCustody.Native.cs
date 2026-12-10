@@ -393,7 +393,7 @@ internal sealed partial class WindowsStablePathCustody
 
     internal static SafeFileHandle Duplicate(SafeFileHandle source)
     {
-        nint process = NativeMethods.GetCurrentProcess();
+        nint process = WindowsNativeMethods.GetCurrentProcess();
         if (!NativeMethods.DuplicateHandle(
                 process,
                 source,
@@ -649,8 +649,5 @@ internal sealed partial class WindowsStablePathCustody
             uint desiredAccess,
             [MarshalAs(UnmanagedType.Bool)] bool inheritHandle,
             uint options);
-
-        [LibraryImport("kernel32.dll")]
-        internal static partial nint GetCurrentProcess();
     }
 }
