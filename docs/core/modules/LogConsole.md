@@ -125,6 +125,9 @@ Rejected writes and empty batches do not advance that fence.
 Cancellation or store disposal cancels a pending barrier without blocking a thread.
 Calling CaptureLatestAsync after disposal throws ObjectDisposedException.
 Writer failures fault outstanding barriers with the original exception and requeue unconsumed ownership.
+A write leaves the queue only together with its ring entry and group membership, so a retry never applies it twice.
+A failure after the ring changed makes the next writer turn publish a reset that carries the whole retained snapshot.
+Those ring entries stop counting as pending, so a later write is still admitted and starts that turn.
 The diagnostic trace also reports writer failures.
 A callback that disposes the store leaves cleanup for the writer before it stops.
 A throwing content Dispose does not prevent other cleanup; each content disposal is invoked once.
