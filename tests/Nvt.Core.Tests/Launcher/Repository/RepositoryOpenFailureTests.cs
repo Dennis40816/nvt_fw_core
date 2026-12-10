@@ -23,10 +23,7 @@ public sealed class RepositoryOpenFailureTests
     {
         RepositoryFixture.RequireWindows();
         var steps = new List<string>();
-        using var fixture = new RepositoryFixture(operations: new RepositoryOperations
-        {
-            InstallFailed = (step, detail) => steps.Add(RepositoryCrashTests.DescribeFailedStep(step, detail)),
-        });
+        using RepositoryFixture fixture = RecordingFailedSteps(steps);
         Assert.True((await fixture.InstallAsync()).IsSuccess);
         string held = Path.GetFullPath(fixture.InstalledPath(relativePath));
         ManagedVersionInstallResult result;
@@ -49,10 +46,7 @@ public sealed class RepositoryOpenFailureTests
     {
         RepositoryFixture.RequireWindows();
         var steps = new List<string>();
-        using var fixture = new RepositoryFixture(operations: new RepositoryOperations
-        {
-            InstallFailed = (step, detail) => steps.Add(RepositoryCrashTests.DescribeFailedStep(step, detail)),
-        });
+        using RepositoryFixture fixture = RecordingFailedSteps(steps);
         string staging = Directory.CreateDirectory(Path.Combine(fixture.ManagedRoot, ".staging")).FullName;
         ManagedVersionInstallResult result;
         using (WindowsStablePathCustodyAcquisitionContractTests.OpenProbe(staging, directory: true))
@@ -71,10 +65,7 @@ public sealed class RepositoryOpenFailureTests
     {
         RepositoryFixture.RequireWindows();
         var steps = new List<string>();
-        using var fixture = new RepositoryFixture(operations: new RepositoryOperations
-        {
-            InstallFailed = (step, detail) => steps.Add(RepositoryCrashTests.DescribeFailedStep(step, detail)),
-        });
+        using RepositoryFixture fixture = RecordingFailedSteps(steps);
         await TestFiles.WriteAllTextAsync(Path.Combine(fixture.ManagedRoot, ".staging"), "file",
             TestContext.Current.CancellationToken);
 
@@ -84,4 +75,9 @@ public sealed class RepositoryOpenFailureTests
         Assert.Equal("version-tree-creation:ReparsePoint", result.FailureDetail);
         Assert.Equal("CreateVersionTree: OpenOrCreate .staging: 0xC0000103", Assert.Single(steps));
     }
+
+    private static RepositoryFixture RecordingFailedSteps(List<string> steps) => new(operations: new RepositoryOperations
+    {
+        InstallFailed = (step, detail) => steps.Add(RepositoryCrashTests.DescribeFailedStep(step, detail)),
+    });
 }
