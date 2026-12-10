@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
 using System.Diagnostics.CodeAnalysis;
+using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
 
 namespace Nvt.Core.Files.Windows;
@@ -41,6 +42,9 @@ internal sealed class WindowsStableRelativeWriteRoot : IDisposable
     internal string RootPath { get; }
     internal SafeFileHandle RootHandle => _rootHandle ??
         throw new ObjectDisposedException(nameof(WindowsStableRelativeWriteRoot));
+
+    /// <summary>Names the failed open of the last <see cref="TryCreateVersionTree"/> call, relative to the root.</summary>
+    internal WindowsStableOpenFailure? LastFailure { get; private set; }
 
     internal static WindowsStableCustodyIssue TryAcquire(
         string absoluteRoot,
@@ -103,6 +107,7 @@ internal sealed class WindowsStableRelativeWriteRoot : IDisposable
         out WindowsStableRelativeWriteTree? tree)
     {
         tree = null;
+        LastFailure = null;
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumRelativePathCharacters);
         ArgumentNullException.ThrowIfNull(isSafeRelativePayloadPath);
         if (!ValidateVersionTreeNames(versionName, stagingDirectoryName, versionsDirectoryName, reservation))
@@ -123,11 +128,12 @@ internal sealed class WindowsStableRelativeWriteRoot : IDisposable
             }
 
             string stagingName = Guid.NewGuid().ToString("N");
+            string stagingRelative = stagingDirectoryName + "/" + stagingName;
             int rootStatus = CreateDirectory(stagingParent, stagingName, out stagingRoot);
             if (rootStatus != WindowsStablePathCustody.NativeMethods.StatusSuccess ||
-                !WindowsStablePathCustody.HasExpectedType(stagingRoot, directory: true))
+                !HasPlainDirectoryType(stagingRoot, stagingRelative))
             {
-                return WindowsStablePathCustody.MapStatus(rootStatus);
+                return MapFailedStatus("Create", stagingRelative, rootStatus);
             }
             string stagingPath = Path.Combine(RootPath, stagingDirectoryName, stagingName);
             tree = new(
@@ -191,21 +197,47 @@ internal sealed class WindowsStableRelativeWriteRoot : IDisposable
             out versionsParent);
         if (stagingStatus != WindowsStablePathCustody.NativeMethods.StatusSuccess ||
             versionsStatus != WindowsStablePathCustody.NativeMethods.StatusSuccess ||
-            !WindowsStablePathCustody.HasExpectedType(stagingParent, directory: true) ||
-            !WindowsStablePathCustody.HasExpectedType(versionsParent, directory: true))
+            !HasPlainDirectoryType(stagingParent, stagingDirectoryName) ||
+            !HasPlainDirectoryType(versionsParent, versionsDirectoryName))
         {
-            return MapOpenFailure(stagingStatus, versionsStatus);
+            return MapOpenFailure(stagingDirectoryName, stagingStatus, versionsDirectoryName, versionsStatus);
         }
         return WindowsStableCustodyIssue.None;
     }
 
     /// <summary>A failed open keeps its own cause, such as a sharing violation; only a wrong type is a reparse point.</summary>
-    private static WindowsStableCustodyIssue MapOpenFailure(int stagingStatus, int versionsStatus)
+    private WindowsStableCustodyIssue MapOpenFailure(
+        string stagingDirectoryName,
+        int stagingStatus,
+        string versionsDirectoryName,
+        int versionsStatus)
     {
-        int status = stagingStatus != WindowsStablePathCustody.NativeMethods.StatusSuccess ? stagingStatus : versionsStatus;
+        bool stagingFailed = stagingStatus != WindowsStablePathCustody.NativeMethods.StatusSuccess;
+        int status = stagingFailed ? stagingStatus : versionsStatus;
         return status == WindowsStablePathCustody.NativeMethods.StatusSuccess
             ? WindowsStableCustodyIssue.ReparsePoint
-            : WindowsStablePathCustody.MapStatus(status);
+            : MapFailedStatus("OpenOrCreate", stagingFailed ? stagingDirectoryName : versionsDirectoryName, status);
+    }
+
+    // Records the NTSTATUS of a failed open. After a successful open, HasPlainDirectoryType recorded the failed type check.
+    private WindowsStableCustodyIssue MapFailedStatus(string step, string relativePath, int status)
+    {
+        if (status != WindowsStablePathCustody.NativeMethods.StatusSuccess)
+        {
+            LastFailure = new(step, relativePath, status);
+        }
+        return WindowsStablePathCustody.MapStatus(status);
+    }
+
+    // Records the Win32 error of the attribute query, or 0 when the query succeeded but named a reparse point or a file.
+    private bool HasPlainDirectoryType(SafeFileHandle handle, string relativePath)
+    {
+        if (WindowsStablePathCustody.HasExpectedType(handle, directory: true))
+        {
+            return true;
+        }
+        LastFailure = new("CheckType", relativePath, Marshal.GetLastPInvokeError());
+        return false;
     }
 
     private static int OpenOrCreateDirectory(

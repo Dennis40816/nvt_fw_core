@@ -144,6 +144,7 @@ public sealed partial class WindowsStablePathCustodyAcquisitionContractTests
             using WindowsStableRelativeWriteTree? tree = created;
             Assert.Equal(WindowsStableCustodyIssue.ReparsePoint, issue);
             Assert.Null(tree);
+            Assert.Equal(new WindowsStableOpenFailure("CheckType", linkedName, 0), root.LastFailure);
             Assert.Empty(Directory.EnumerateFileSystemEntries(outside));
         }
         using (SafeFileHandle probe = OpenProbe(link, directory: true))

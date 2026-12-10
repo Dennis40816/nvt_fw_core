@@ -230,9 +230,12 @@ public sealed class WindowsStableRelativeWriteTreeEdgesTests
 
         Assert.Equal(WindowsStableCustodyIssue.Contended, root.TryCreateVersionTree("1.0.0", ".staging", "versions",
             new(1, 1, 1, new(1, 1, 1)), 512, ContractValidation.IsSafeRelativePath, null, out _));
+        Assert.Equal("OpenOrCreate", root.LastFailure?.Step);
 
         held.Dispose();
         Assert.Empty(Directory.EnumerateFileSystemEntries(staging));
+        using WindowsStableRelativeWriteTree tree = Create(root, new(1, 1, 1, new(1, 1, 1)));
+        Assert.Null(root.LastFailure);
     }
 
     /// <summary>A plain file where the staging directory belongs is still reported as the wrong type.</summary>
