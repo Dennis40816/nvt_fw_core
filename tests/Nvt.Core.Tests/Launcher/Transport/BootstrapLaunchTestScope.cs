@@ -10,7 +10,7 @@ internal sealed class BootstrapLaunchTestScope : IAsyncDisposable
 {
     private readonly ImmutableBootstrapProcessLaunch _launch;
 
-    // Guard: callers serialize disposal, including an explicit expected cleanup failure.
+    // Guard: callers serialize disposal, including an explicit dispose before the scope ends.
     private bool _disposed;
 
     internal BootstrapLaunchTestScope(ImmutableBootstrapProcessLaunch launch, TimeProvider? observationClock = null)

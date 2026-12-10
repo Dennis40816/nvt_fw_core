@@ -501,7 +501,7 @@ internal sealed partial class WindowsStablePathCustody : IDisposable
         while (capture.Pending.TryDequeue(out (string Path, SafeFileHandle Handle) directory))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            int maximumChildren = checked(limits.MaximumFiles - capture.FileCount +
+            int maximumChildren = checked(limits.MaximumFiles - capture.Files.Count +
                 limits.MaximumDirectories - capture.DirectoryCount + 1);
             if (!TryEnumerateChildNames(directory.Path, maximumChildren, out string[] first))
             {
@@ -510,9 +510,9 @@ internal sealed partial class WindowsStablePathCustody : IDisposable
             foreach (string name in first)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                WindowsStableCustodyIssue issue = OpenCapturedChild(directory, name, ref capture,
-                    out SafeFileHandle child, out (string Path, bool IsDirectory) entry);
-                if (issue != WindowsStableCustodyIssue.None)
+                WindowsStableCustodyIssue issue = OpenCapturedChild(directory, name, capture,
+                    out SafeFileHandle? child, out (string Path, bool IsDirectory) entry);
+                if (issue != WindowsStableCustodyIssue.None || child is null)
                 {
                     child?.Dispose();
                     return issue;
@@ -524,7 +524,7 @@ internal sealed partial class WindowsStablePathCustody : IDisposable
                 }
                 handles.Add(child);
                 identities.Add((entry.Path, child));
-                issue = RecordCapturedChild(ref capture, entry, child);
+                issue = RecordCapturedChild(capture, entry, child);
                 if (issue != WindowsStableCustodyIssue.None)
                 {
                     return issue;
@@ -540,7 +540,7 @@ internal sealed partial class WindowsStablePathCustody : IDisposable
         return WindowsStableCustodyIssue.None;
     }
 
-    private struct TreeCaptureContext(
+    private sealed class TreeCaptureContext(
         string rootPath,
         Dictionary<string, HeldEntry> files,
         WindowsStableTreeLimits limits,
@@ -553,7 +553,6 @@ internal sealed partial class WindowsStablePathCustody : IDisposable
         internal readonly bool AllowDeleteShare = allowDeleteShare;
         internal readonly bool RequestDeleteAccess = requestDeleteAccess;
         internal readonly Queue<(string Path, SafeFileHandle Handle)> Pending = new();
-        internal int FileCount;
         internal int DirectoryCount;
         internal long TotalBytes;
     }
@@ -561,8 +560,8 @@ internal sealed partial class WindowsStablePathCustody : IDisposable
     private static WindowsStableCustodyIssue OpenCapturedChild(
         (string Path, SafeFileHandle Handle) directory,
         string name,
-        ref TreeCaptureContext capture,
-        out SafeFileHandle child,
+        TreeCaptureContext capture,
+        out SafeFileHandle? child,
         out (string Path, bool IsDirectory) entry)
     {
         string absolute = Path.Combine(directory.Path, name);
@@ -571,7 +570,7 @@ internal sealed partial class WindowsStablePathCustody : IDisposable
         entry = (absolute, isDirectory);
         if ((attributes & FileAttributes.ReparsePoint) != 0)
         {
-            child = null!;
+            child = null;
             return WindowsStableCustodyIssue.ReparsePoint;
         }
         int status = OpenRelative(
@@ -587,7 +586,7 @@ internal sealed partial class WindowsStablePathCustody : IDisposable
     }
 
     private static WindowsStableCustodyIssue RecordCapturedChild(
-        ref TreeCaptureContext capture,
+        TreeCaptureContext capture,
         (string Path, bool IsDirectory) entry,
         SafeFileHandle child)
     {
@@ -601,7 +600,7 @@ internal sealed partial class WindowsStablePathCustody : IDisposable
         }
         else
         {
-            if (++capture.FileCount > capture.Limits.MaximumFiles)
+            if (capture.Files.Count >= capture.Limits.MaximumFiles)
             {
                 return WindowsStableCustodyIssue.Unavailable;
             }
