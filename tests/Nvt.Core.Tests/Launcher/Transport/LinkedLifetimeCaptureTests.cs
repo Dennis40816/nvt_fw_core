@@ -15,7 +15,7 @@ namespace Nvt.Core.Tests.Launcher.Transport;
 [Collection(ProcessSerialCollection.Name)]
 public sealed class LinkedLifetimeCaptureTests
 {
-    private static readonly string[] ClearedContext = ["0", "<null>", "<null>", "<null>", "<null>", "<null>"];
+    private static readonly string[] _clearedContext = ["0", "<null>", "<null>", "<null>", "<null>", "<null>"];
 
     /// <summary>Every exact role succeeds, while a missing handle, wrong path, and wrong role fail closed in Core.</summary>
     [Theory]
@@ -110,7 +110,7 @@ public sealed class LinkedLifetimeCaptureTests
         {
             Assert.Equal("Captured", await LinkedLauncherProbe.MarkerAsync(marker));
             _ = await LinkedLauncherProbe.MarkerAsync(marker + ".context");
-            Assert.Equal(ClearedContext, await TestFiles.ReadLinesAsync(marker + ".context", TestContext.Current.CancellationToken));
+            Assert.Equal(_clearedContext, await TestFiles.ReadLinesAsync(marker + ".context", TestContext.Current.CancellationToken));
             Assert.True(lease.TryReleaseAcceptedTree());
             lease.Dispose();
             string suffix = kind switch

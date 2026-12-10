@@ -94,7 +94,7 @@ public sealed class StatePublicationTests
         await state.WriteAsync(Prior, Token);
         await state.WriteAsync(_replacement, Token);
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(Token);
-        cancellation.Cancel();
+        await cancellation.CancelAsync();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => await state.WriteAsync(Prior, cancellation.Token));
         Assert.Equal(_replacement, await state.ReadAsync(Token));
         Assert.Equal(("replacement", true), SyntheticStateCodec.Decode(await state.ReadAsync(Token)));

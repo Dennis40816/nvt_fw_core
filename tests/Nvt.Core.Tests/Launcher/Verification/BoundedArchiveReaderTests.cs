@@ -413,7 +413,7 @@ public sealed class BoundedArchiveReaderTests
             source, 8, budget, cancellation.Token).AsTask();
         await source.ReadStarted.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
 
-        cancellation.Cancel();
+        await cancellation.CancelAsync();
         OperationCanceledException exception = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending);
 
         Assert.Equal(cancellation.Token, exception.CancellationToken);

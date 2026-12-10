@@ -71,7 +71,7 @@ public sealed class BoundedProcessOutputReaderTests
         {
             gated.Open();
             // EOF releases even a regressed uncancellable drain, so the test never leaves a blocked thread.
-            writer.Dispose();
+            await writer.DisposeAsync();
             _ = await drain.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
             await stopping.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
         }
