@@ -675,12 +675,20 @@ class CallerExampleTests(unittest.TestCase):
                 self.assertEqual([("jobs", "evaluate", "concurrency")], list(key_paths(workflow, "concurrency")))
                 self.assertEqual(self.GROUP, workflow["jobs"]["evaluate"]["concurrency"])
 
-    def test_the_callers_never_check_out_code(self):
-        # The text checks read the file as written. A YAML escape such as o would hide a name from them.
+    USES = re.compile(r"^ +(?:- )?uses: Dennis40816/nvt_fw_core/actions/owner-gate@(?:[0-9a-f]{40}|<full commit SHA>)$")
+
+    def test_the_callers_run_only_the_owner_gate_action(self):
+        # The callers have a write token, so they must not run pull request code. These checks read the file as
+        # written. A YAML escape could hide a name from them, and the runner reads other spellings of an action
+        # name, such as actions//checkout. So the callers run no commands and use no action but owner-gate.
         for name, caller in self.callers():
             with self.subTest(caller=name):
                 self.assertNotIn("\\", caller, "the callers use no escapes")
-                self.assertNotIn("actions/checkout", caller)
+                self.assertNotRegex(caller, r"(?i)(?<![\w-])run\s*['\"]?\s*:", "the callers run no commands")
+                uses = [line for line in caller.splitlines() if re.search(r"(?i)(?<![\w-])uses(?![\w-])", line)]
+                self.assertTrue(uses, "the caller uses the owner-gate action")
+                for line in uses:
+                    self.assertRegex(line, self.USES, "every step uses the owner-gate action")
 
 
 class ActionTests(unittest.TestCase):
