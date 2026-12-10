@@ -150,7 +150,7 @@ internal static partial class WindowsContainedProcessStarter
 
     // Deletes the attribute list while its buffer is still valid, then frees the buffer.
     [SupportedOSPlatform("windows")]
-    private static void ReleaseAttributeList(IntPtr attributeList)
+    internal static void ReleaseAttributeList(IntPtr attributeList)
     {
         DeleteProcThreadAttributeList(attributeList);
         Marshal.FreeHGlobal(attributeList);
@@ -183,7 +183,7 @@ internal static partial class WindowsContainedProcessStarter
     }
 
     [SupportedOSPlatform("windows")]
-    private static void InitializeHandleAttributes(
+    internal static void InitializeHandleAttributes(
         List<SafeFileHandle> duplicates,
         ref IntPtr attributeList,
         ref IntPtr handleList)
@@ -199,15 +199,20 @@ internal static partial class WindowsContainedProcessStarter
         {
             throw new Win32Exception(sizingError);
         }
-        attributeList = Marshal.AllocHGlobal(checked((nint)attributeListSize));
+        // The caller deletes every list it receives, and Windows allows that only for an initialized list. Hand the
+        // buffer over only after initialization succeeds; free it here when initialization fails.
+        IntPtr uninitialized = Marshal.AllocHGlobal(checked((nint)attributeListSize));
         if (!InitializeProcThreadAttributeList(
-                attributeList,
+                uninitialized,
                 attributeCount: 1,
                 flags: 0,
                 ref attributeListSize))
         {
-            throw new Win32Exception(Marshal.GetLastPInvokeError());
+            int initializeError = Marshal.GetLastPInvokeError();
+            Marshal.FreeHGlobal(uninitialized);
+            throw new Win32Exception(initializeError);
         }
+        attributeList = uninitialized;
         handleList = Marshal.AllocHGlobal(checked(IntPtr.Size * duplicates.Count));
         for (int index = 0; index < duplicates.Count; index++)
         {
