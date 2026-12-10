@@ -187,7 +187,7 @@ The before-kernel-read test uses a real Windows anonymous pipe and deterministic
 
 ## Contained creation behavior
 
-`Start` and both `StartContained` overloads serialize through the same private static `object` lock. Only starts routed through this API participate in that gate. Ordinary start checks `startInfo` before locking. Contained start checks `startInfo`, `inheritedHandles`, and `validateImmediatelyBeforeStart` for null, in that order, then rejects any uninitialized inherited handle with `ArgumentException` (`ParamName == "inheritedHandles"`). All of this happens before locking. The two-argument overload supplies a callback returning true.
+`Start` and both `StartContained` overloads serialize through the same private static `Lock`. Only starts routed through this API participate in that gate. Ordinary start checks `startInfo` before locking. Contained start checks `startInfo`, `inheritedHandles`, and `validateImmediatelyBeforeStart` for null, in that order, then rejects any uninitialized inherited handle with `ArgumentException` (`ParamName == "inheritedHandles"`). All of this happens before locking. The two-argument overload supplies a callback returning true.
 
 `ProcessInheritedHandle` rejects blank names, then names containing `=`, then handles whose signed `ToInt64()` value is nonpositive. Names and values are otherwise unchanged. `Parse` uses `NumberStyles.None` and invariant culture; a parse failure uses `ParamName == "handle"` and `Inherited handle must be a positive decimal value.`. Parsed zero reaches the constructor's nonpositive predicate. Record equality includes the exact name and handle. The default record retains null/zero fields.
 
@@ -199,7 +199,7 @@ On Windows, one internal `WindowsContainedProcessStarter` performs these steps:
 4. Sort environment entries ordinally ignoring case, omit null values, preserve empty values, and append the frozen NUL terminators. Quote the executable and each `ArgumentList` element with the frozen space/tab/quote and backslash rules; append a raw `Arguments` string unchanged when there is no argument list.
 5. Prepare native buffers, invoke final custody validation while the gate is held, and return null without creating a child when it refuses. Validation exceptions propagate after cleanup. Call `CreateProcessW` with suspended and Unicode-environment flags, plus no-window when requested. Look up the managed process and acquire its handle before resuming the native thread.
 6. On a failure after creation and before resume, dispose any managed process, terminate the suspended child with exit code 1, and wait at most 5,000 ms for confirmation. The original failure propagates on confirmed termination; termination or confirmation failure wraps it with the native error or bounded timeout.
-7. In `finally`, close native thread/process handles, delete the attribute list, free handle-list/environment/command-line buffers, and dispose all duplicates in frozen order. The frozen routine does not free the attribute-list allocation itself; that allocation behavior is preserved.
+7. In `finally`, close the native thread and process handles, delete the attribute list and free its buffer, free the handle-list, environment and command-line buffers, and dispose all duplicates, in frozen order.
 
 The native rejection messages remain exactly:
 
@@ -210,16 +210,18 @@ The native rejection messages remain exactly:
 
 Post-create failures retain `Contained process creation failed and the suspended child could not be terminated.`, `Contained process creation failed and child termination could not be confirmed.`, and `The suspended child did not terminate within the bounded confirmation deadline.`. Other native failures remain `Win32Exception` instances using the last native error.
 
-Outside Windows, contained start runs final validation under the same gate and then calls `Process.Start`, or returns null. Windows-specific restrictions and inheritance allowlists do not apply there. `TryClearInheritance` returns true on other platforms; on Windows it rejects 0 and -1 before `SetHandleInformation`. Native members retain their Windows platform attributes and mutable-layout warning suppression. Core replaces the net9 lock with `object` and stores the same quoting characters in a static readonly array for analyzer compatibility.
+Outside Windows, contained start runs final validation under the same gate and then calls `Process.Start`, or returns null. Windows-specific restrictions and inheritance allowlists do not apply there. `TryClearInheritance` returns true on other platforms; on Windows it rejects 0 and -1 before `SetHandleInformation`. Native members retain their Windows platform attributes and mutable-layout warning suppression. Core stores the same quoting characters in a static readonly array for analyzer compatibility.
 
 ### Intentional differences from the frozen source
 
-Core differs from the frozen NFC contained start in one place. It rejects input that the source accepted or failed late.
+Core differs from the frozen NFC contained start in two places. First, it rejects input that the source accepted or failed late.
 
 - An uninitialized inherited handle (null name or zero handle) now throws `ArgumentException` on every platform. The check runs before the callback and before any native work.
 - On Windows the source tried to duplicate the zero handle and failed with `Win32Exception`. Outside Windows the source ignored the handle and started the process. Both cases now throw.
 - The check also runs before the native configuration checks, so `UseShellExecute = true` with a default handle now throws `ArgumentException` instead of `InvalidOperationException`.
 - Valid bindings, callback order and every other rejection keep the frozen behavior.
+
+Second, Core frees the attribute-list buffer after each contained start. The frozen routine leaked it.
 
 ## Contained launch test mapping
 
@@ -269,7 +271,7 @@ Both streams and exit observation start before cancellation registration and `St
 
 Cleanup priority remains `TerminationUnconfirmed`, `OutputStreamHeldOpen`, `OutputReadFailed`, then `Complete`. Aggregate, Win32, invalid-operation, and unsupported termination failures use the existing external cleanup outcome. Timeout returns exit code -1 and `TimedOut == true`; natural exit retains the direct child's exit code. Cancellation throws with the caller's token and exact text `The external process run was canceled; observed cleanup: {cleanup}.`.
 
-`Release` retains the original capacity reservation while any tracked work remains. After settlement, every late fault is observed, stdout, stderr, process, reader-stop source, and exit-observation source are each disposed independently, then capacity returns. Successful disposal publishes `ResourcesReleased`; any disposal failure publishes `ResourcesReleaseFailed`. The net8.0 port uses a private `object` for the invocation gate and retains both lock statements. No launcher Job or READY state enters this runner. A descendant holding neither redirected stream remains outside its observation contract.
+`Release` retains the original capacity reservation while any tracked work remains. After settlement, every late fault is observed, stdout, stderr, process, reader-stop source, and exit-observation source are each disposed independently, then capacity returns. Successful disposal publishes `ResourcesReleased`; any disposal failure publishes `ResourcesReleaseFailed`. The invocation gate is a private `System.Threading.Lock`; both lock statements are retained. No launcher Job or READY state enters this runner. A descendant holding neither redirected stream remains outside its observation contract.
 
 The internal contract consists of `ExternalProcessCleanupTiming`, `CleanupSchedule`, `ExternalProcessCapacity`, `ExternalProcessRunnerPhase`, and `ExternalProcessRunnerSeams`. Timing validation retains this order: positive deadline, positive grace, positive reserve, grace plus reserve no greater than deadline, then deadline no greater than `int.MaxValue` milliseconds. A sum violation has `ParamName == "HeldOutputGrace"`. Scheduling retains `(long)(span.TotalSeconds * Stopwatch.Frequency)` and absolute timestamps from the terminal signal. Internal test capacity must be positive; production remains eight.
 
@@ -302,7 +304,7 @@ Tests use synthetic data, unique temporary folders for tree markers, and test-co
 
 ## Runner lifetime test mapping
 
-Core contains 25 of the 26 frozen lifetime scenarios. These runner, scheduling, capacity, and cancellation methods retain their names and source order in `SystemExternalProcessRunnerLifetimeTests`. NFC keeps `CleanupDiagnosticsDescribeOnlyTheObservation` and its three theory cases because they test NFC's product formatter, `ExternalProcessCleanupText.Describe`. Core has no cleanup-text API and does not copy that formatter; the exact wording assertions remain in NFC.
+Core contains 24 of the 26 frozen lifetime scenarios. These runner, scheduling, capacity, and cancellation methods retain their names and source order in `SystemExternalProcessRunnerLifetimeTests`. NFC keeps `CleanupDiagnosticsDescribeOnlyTheObservation` and its three theory cases because they test NFC's product formatter, `ExternalProcessCleanupText.Describe`. Core has no cleanup-text API and does not copy that formatter; the exact wording assertions remain in NFC.
 
 | Frozen source method | Core method or retained owner | Shared probe and frozen evidence |
 | --- | --- | --- |
@@ -326,14 +328,14 @@ Core contains 25 of the 26 frozen lifetime scenarios. These runner, scheduling, 
 | `DescendantWithoutRedirectedStreamIsNotObserved` | Same name | `detached-descendant-root`; complete cleanup can coexist with an invisible live descendant. |
 | `CleanupScheduleKeepsReaderStopWithinTheSingleDeadline` | Same name | No child; exact production schedule and reserve inside the deadline. |
 | `CleanupDiagnosticsDescribeOnlyTheObservation` | NFC product formatter | Three theory cases test `ExternalProcessCleanupText.Describe`; NFC retains the exact sentence fragments and both assertions against attributing an unobserved cause. |
-| `CancelWithinGuardFailsPromptlyOnBlockingCancel` | Same name | No child; one-second blocking-cancel guard and ten-second reporting ceiling. |
+| `CancelWithinGuardFailsPromptlyOnBlockingCancel` | Not ported | Core deleted it in 13e9c9d7 to fit the file-size ceiling. `CancelWithinAsync` still bounds each cancel. |
 | `DetachedCleanupIsBoundedAndRefusesNewRunsAtTheLimit` | Same name | `silent-wait`, then `exit`; single-slot refusal and reuse after late termination. |
 | `CapacityIsAHardCapUnderConcurrentStarts` | Same name | `exit`; barrier races eight dedicated threads against three slots for ten iterations. |
 | `TryReserveIsAtomicUnderContention` | Same name | No child; 32 dedicated contenders, eight slots, 200 rounds. |
 | `DisposalFailureStillReturnsSlotAndSignalsFailure` | Same name | `exit`; all five disposals, failure publication, and slot reuse. |
 | `DetachedDisposalFailureStillReturnsSlotAndSignalsFailure` | Same name | `silent-wait`; detached termination followed by five disposals and failure publication. |
 
-The class retains its absence of a collection attribute. All native cases require actual Windows processes and use xUnit skip on other operating systems. The schedule, atomic reservation, and blocking-cancel guard cases remain portable. `TestToken` is `TestContext.Current.CancellationToken`; phase hooks, blocked termination, held readers, and dedicated-thread barriers drive ordering. Every original run is awaited under the 40-second watchdog, and clocks start before triggering calls, including `Cancel()`.
+The class is in the `ProcessSerial` test collection, so it does not run in parallel with the other process launch and lifetime tests. All native cases require actual Windows processes and use xUnit skip on other operating systems. The schedule and atomic reservation cases remain portable. `TestToken` is `TestContext.Current.CancellationToken`; phase hooks, blocked termination, held readers, and dedicated-thread barriers drive ordering. Every original run is awaited under the 40-second watchdog, and clocks start before triggering calls, including `Cancel()`.
 
 | Frozen test limit | Value and meaning |
 | --- | --- |
@@ -344,7 +346,7 @@ The class retains its absence of a collection attribute. All native cases requir
 | Fast cleanup | Deadline 1,500 ms; held-output grace 300 ms; reader-stop reserve 500 ms. |
 | Production cleanup | Deadline five seconds; grace two seconds; reserve one second. |
 | Timeout fixtures | 300 ms for slow-runner cases; three seconds for the orphan-chain parent-exited handshake; all original 30-second and 60-second launch timeouts remain unchanged. |
-| Guard fixture | One-second blocking-cancel bound; report strictly before ten seconds. |
+| Guard fixture | One-second blocking-cancel bound; report strictly before ten seconds. Only the deleted `CancelWithinGuardFailsPromptlyOnBlockingCancel` used it, so Core has no guard fixture. |
 | Capacity bursts | Three slots/eight starts/ten iterations; eight slots/32 contenders/200 rounds. |
 | Marker and contention polling | Original 100-ms readiness poll and 20-ms predicate poll. The probe separately uses its documented five-second handshake and 10-ms poll. |
 

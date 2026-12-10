@@ -51,7 +51,7 @@ public sealed class ManagedStartDeadlineBoundaryTests
         try
         {
             await entered.Task.WaitAsync(TestContext.Current.CancellationToken);
-            caller.Cancel();
+            await caller.CancelAsync();
             _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
                 await result.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
             Assert.False(exited.Task.IsCompleted);
@@ -81,7 +81,7 @@ public sealed class ManagedStartDeadlineBoundaryTests
         try
         {
             await entered.Task.WaitAsync(TestContext.Current.CancellationToken);
-            expiry.Cancel();
+            await expiry.CancelAsync();
             release.SetResult();
             Assert.False(await result.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
         }
