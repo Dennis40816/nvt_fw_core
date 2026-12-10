@@ -25,7 +25,7 @@ byte[] bytes = JsonSerializer.SerializeToUtf8Bytes(snapshot, options);
 [`LocalJsonDocument`](../../../src/Nvt.Core/Persistence/LocalJsonDocument.cs) 提供既有本機狀態 JSON 選項、由 host 傳入的目錄／檔名組合，以及 UTF-8 與帶 BOM 的 UTF-16／UTF-32 串流反序列化。輸入 stream 必須可 seek，且讀取後保持開啟。檔案寫入、原子替換、大小上限、schema 與 fallback 政策仍由 host 負責。原始抽取變更 namespace、公開可見性、版權標頭與 API 文件。
 副本工廠現在隔離可變的序列化組態。
 
-[`LatestSnapshotPersistenceCoordinator<TSnapshot>`](../../../src/Nvt.Core/Persistence/LatestSnapshotPersistenceCoordinator.cs) 同步擷取 host 提供的 snapshot、序列化儲存、取消被新 snapshot 取代的工作，並以 request generation 回報終止結果。Retry 重用最新已擷取的值。`CompleteAsync` 封閉新工作准入，等待目前 save 與 observer 完成，不取消它們；`Reopen` 在關閉失敗後保留原有序列 tail。Save 失敗會被記錄，不會使 tail fault；後續成功也不會清除 `LastFailure`。Coordinator 沒有 dispose API；host 須等待完成再釋放 persistence 資源。除 namespace、公開可見性、版權標頭與 API 文件外，原始抽取時唯一的實作變更是將 `private readonly Lock _gate` 改為 `private readonly object _gate`；所有既有 `lock` 與互斥邊界均維持原樣，以支援 net8.0。
+[`LatestSnapshotPersistenceCoordinator<TSnapshot>`](../../../src/Nvt.Core/Persistence/LatestSnapshotPersistenceCoordinator.cs) 同步擷取 host 提供的 snapshot、序列化儲存、取消被新 snapshot 取代的工作，並以 request generation 回報終止結果。Retry 重用最新已擷取的值。`CompleteAsync` 封閉新工作准入，等待目前 save 與 observer 完成，不取消它們；`Reopen` 在關閉失敗後保留原有序列 tail。Save 失敗會被記錄，不會使 tail fault；後續成功也不會清除 `LastFailure`。Coordinator 沒有 dispose API；host 須等待完成再釋放 persistence 資源。除 namespace、公開可見性、版權標頭與 API 文件外，原始抽取時唯一的實作變更是為了 net8.0 將 `private readonly Lock _gate` 改為 `private readonly object _gate`。Commit 32c4f757 已改回 `private readonly Lock _gate`，因此 gate 現在與凍結來源相同。所有 `lock` 與互斥邊界均維持原樣。
 之後有一項刻意與凍結來源不同的修改。被取代的儲存工作，其取消回呼可能拋出例外。Coordinator 此時把 `AggregateException` 記入 `LastFailure`，新的 snapshot 照常排入。
 
 模組凍結基準：NFC（`nvt_fw_combiner`）、`origin/1.2.x`、commit `60e3f28e9c9f9926097e642e22e59d2a92ebc00e`。來源均以該 commit 的 `git show` 讀取：
@@ -33,7 +33,7 @@ byte[] bytes = JsonSerializer.SerializeToUtf8Bytes(snapshot, options);
 - 已抽取：`src/NvtFwCombiner.Presentation.Avalonia/LocalJsonDocument.cs`。
 - 從 `tests/NvtFwCombiner.UiSmoke.Tests/ShellNavigationSystemTests.Preferences.cs` 移植 codec 案例：`ShellPreferenceFileStoreRoundTripsAndInvalidValuesFallBack` 的 codec 部分，以及 `ShellPreferenceFileStoreLoadsBomDocuments`。
 - 從 `tests/NvtFwCombiner.UiSmoke.Tests/ReportHistoryPersistenceTests.cs` 移植 codec 案例：`LoadLargeHistoryAvoidsWholeFileTextAllocation`，保留 4 MiB payload，以及 UTF-8／舊 UTF-16 每字元三 bytes 的配置量上限。Core 使用合成的記憶體內文件；產品 store 與 UI assertions 留在 NFC。
-- 已抽取：`src/NvtFwCombiner.Presentation.Avalonia/LatestSnapshotPersistenceCoordinator.cs`，使用與 codec 相同的凍結 commit，以及 net8.0 需要的 object lock 替換。
+- 已抽取：`src/NvtFwCombiner.Presentation.Avalonia/LatestSnapshotPersistenceCoordinator.cs`，使用與 codec 相同的凍結 commit。
 - 已移植 `tests/NvtFwCombiner.UiSmoke.Tests/ReportHistoryPersistenceTests.cs` 的全部四個 coordinator 直接測試：`CoordinatorKeepsLatestQueuedSnapshot`、`CoordinatorCompletesLatestSaveBeforeShutdown`、`CoordinatorReopenSerializesNewSnapshotAfterDelayedOldSave`、`CoordinatorRecoversAfterSaveFault`。以合成 snapshot 與記憶體內 save 取代產品 report 型別／file store，保留排程與關閉 assertions。
 - 已移植 `tests/NvtFwCombiner.UiSmoke.Tests/LocalStateSaveNoticeTests.cs` 的全部四個 coordinator 直接測試：`CoordinatorReportsTerminalSavesButNotSupersededOnes`、`GenerationStaysCurrentOnlyUntilANewerSnapshotIsQueued`、`CoordinatorRetryRequeuesLatestCapturedSnapshot`、`CoordinatorObserverFailureDoesNotPoisonLaterSaves`。產品 UI 與 host store 測試仍留在 NFC。
 

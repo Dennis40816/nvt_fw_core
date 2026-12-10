@@ -374,8 +374,10 @@ internal sealed class ImmutableBootstrapProcessLaunch : IImmutableBootstrapLaunc
             {
                 process = _authority.StartTask.GetAwaiter().GetResult();
             }
+            // A refused final custody check throws InvalidDataException. It is not an IOException, so it is named here;
+            // otherwise the cleanup task faults, skips the tree termination, and Dispose leaves the fault unobserved.
             catch (Exception exception) when (exception is
-                AggregateException or IOException or UnauthorizedAccessException or
+                AggregateException or IOException or InvalidDataException or UnauthorizedAccessException or
                 InvalidOperationException or Win32Exception)
             {
                 process = null;
