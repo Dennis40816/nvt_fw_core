@@ -181,7 +181,7 @@ public sealed partial class ExportWorkflowTests
     public async Task DirectTokenCancellationIsOwnedByExporter(bool exporterCancels)
     {
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        cancellation.Cancel();
+        await cancellation.CancelAsync();
         var host = new ExportHost();
         host.Export = token => exporterCancels ? Task.FromCanceled(token) : Task.CompletedTask;
 

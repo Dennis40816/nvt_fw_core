@@ -30,7 +30,7 @@ public sealed class PackageStreamAndPlanTests
     {
         PackageFixture fixture = PackageFixture.Create();
         using var cancellation = new CancellationTokenSource();
-        cancellation.Cancel();
+        await cancellation.CancelAsync();
         await using var package = new MemoryStream(fixture.PackageBytes);
         ArgumentNullException missingStream = await Assert.ThrowsAsync<ArgumentNullException>(async () =>
         { await fixture.Verifier().VerifyAsync(null!, null!, cancellation.Token); });
@@ -114,7 +114,7 @@ public sealed class PackageStreamAndPlanTests
         Task<ManagedPackageVerificationResult> verification = fixture.Verifier().VerifyAsync(package, fixture.Candidate, cancellation.Token).AsTask();
         await package.ReadStarted.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
         Assert.False(verification.IsCompleted);
-        cancellation.Cancel();
+        await cancellation.CancelAsync();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => { await verification; });
         Assert.Equal(cancellation.Token, package.LastToken);
         Assert.Equal(0, fixture.Policy.Calls);
@@ -141,7 +141,7 @@ public sealed class PackageStreamAndPlanTests
     {
         PackageFixture fixture = PackageFixture.Create();
         using var cancellation = new CancellationTokenSource();
-        cancellation.Cancel();
+        await cancellation.CancelAsync();
         await using var package = new ObservedPackageStream(fixture.PackageBytes);
         await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
         { await fixture.Verifier().VerifyAsync(package, fixture.Candidate, cancellation.Token); });

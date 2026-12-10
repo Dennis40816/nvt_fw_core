@@ -96,7 +96,10 @@ public sealed partial class RuntimeQueryGenericCommandsTests
             Assert.Equal(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }, bytes.Take(8));
             AssertSuccess(response, JsonSerializer.Serialize(new
             {
-                path, pixelWidth = width, pixelHeight = height, fileSize = (long)bytes.Length
+                path,
+                pixelWidth = width,
+                pixelHeight = height,
+                fileSize = (long)bytes.Length
             }, RuntimeQueryProtocol.CompactJsonOptions));
             Assert.Equal(new[] { path }, Directory.GetFiles(workspace.DirectoryPath));
         }
@@ -232,7 +235,10 @@ public sealed partial class RuntimeQueryGenericCommandsTests
             var response = await Router(options).RouteAsync("screenshot", Arg("path", suppliedPath), cancellation.Token);
             AssertSuccess(response, JsonSerializer.Serialize(new
             {
-                path, pixelWidth = 17, pixelHeight = 19, fileSize = 23L
+                path,
+                pixelWidth = 17,
+                pixelHeight = 19,
+                fileSize = 23L
             }, RuntimeQueryProtocol.CompactJsonOptions));
             Assert.Equal(1, calls);
             Assert.Empty(Directory.GetFiles(workspace.DirectoryPath));
@@ -278,7 +284,9 @@ public sealed partial class RuntimeQueryGenericCommandsTests
 
     private static Window CaptureWindow() => new()
     {
-        Width = 160, Height = 96, Background = Brushes.White,
+        Width = 160,
+        Height = 96,
+        Background = Brushes.White,
         Content = new Border { Background = Brushes.Red }
     };
 

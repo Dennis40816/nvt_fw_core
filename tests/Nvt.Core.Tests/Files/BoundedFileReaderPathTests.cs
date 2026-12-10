@@ -162,7 +162,7 @@ public sealed class BoundedFileReaderPathTests
         using var workspace = new TestWorkspace();
         string root = RootedPathGuard.ResolveExistingRoot(workspace.Root);
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        cancellation.Cancel();
+        await cancellation.CancelAsync();
 
         _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
             BoundedFileReader.ReadFileAsync(workspace.PathFor("missing.bin"), [root], long.MaxValue,
@@ -177,7 +177,7 @@ public sealed class BoundedFileReaderPathTests
     public async Task ReadFileAsyncRejectsNonPositiveMaximumFirst(long maximumBytes)
     {
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        cancellation.Cancel();
+        await cancellation.CancelAsync();
         ArgumentOutOfRangeException exception = await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
             BoundedFileReader.ReadFileAsync(null!, [], maximumBytes, (FileCaptureMode)(-1), cancellation.Token).AsTask());
         Assert.Equal("maximumBytes", exception.ParamName);
@@ -188,7 +188,7 @@ public sealed class BoundedFileReaderPathTests
     public async Task ReadFileAsyncPreservesValidationOrder()
     {
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        cancellation.Cancel();
+        await cancellation.CancelAsync();
         ArgumentOutOfRangeException mode = await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
             BoundedFileReader.ReadFileAsync(null!, [], 1, (FileCaptureMode)2, cancellation.Token).AsTask());
         Assert.Equal("mode", mode.ParamName);

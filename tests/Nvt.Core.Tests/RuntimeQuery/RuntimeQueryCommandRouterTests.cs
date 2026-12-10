@@ -23,7 +23,7 @@ public sealed class RuntimeQueryCommandRouterTests
             var args = new Dictionary<string, string> { ["CaseKey"] = " unchanged " };
             var expected = RuntimeQueryResponseEnvelope.Success(new object());
             var calls = 0;
-            Task<RuntimeQueryResponseEnvelope> Handler(RuntimeQueryInvocation invocation, IReadOnlyDictionary<string, string>? received, CancellationToken cancellationToken)
+            Task<RuntimeQueryResponseEnvelope> HandlerAsync(RuntimeQueryInvocation invocation, IReadOnlyDictionary<string, string>? received, CancellationToken cancellationToken)
             {
                 calls++;
                 Assert.Same(args, received);
@@ -32,8 +32,8 @@ public sealed class RuntimeQueryCommandRouterTests
 
             var router = new RuntimeQueryCommandRouter(new Dictionary<string, Func<IReadOnlyDictionary<string, string>?, CancellationToken, Task<RuntimeQueryResponseEnvelope>>>
             {
-                ["probe"] = (args, token) => Handler(RuntimeQueryInvocation.Runtime, args, token),
-                ["ping"] = (args, token) => Handler(RuntimeQueryInvocation.Runtime, args, token),
+                ["probe"] = (args, token) => HandlerAsync(RuntimeQueryInvocation.Runtime, args, token),
+                ["ping"] = (args, token) => HandlerAsync(RuntimeQueryInvocation.Runtime, args, token),
                 [""] = (_, cancellationToken) => throw new InvalidOperationException("Blank names must not reach handlers.")
             });
             var response = await router.RouteAsync(command, args, TestContext.Current.CancellationToken);

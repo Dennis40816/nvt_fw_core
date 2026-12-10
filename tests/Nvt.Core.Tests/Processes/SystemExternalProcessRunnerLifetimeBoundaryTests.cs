@@ -102,12 +102,28 @@ public sealed class SystemExternalProcessRunnerLifetimeBoundaryTests
 
     /// <summary>
     /// Every run saw its child exit and now waits on a held-output timer of the manual clock. Move the clock past the
-    /// whole cleanup deadline in one step; no real time decides the outcome.
+    /// whole cleanup deadline; no real time decides the outcome.
     /// </summary>
+    /// <remarks>
+    /// A fired timer resumes its run on the thread pool, so the run can read the clock while <c>Advance</c> is still
+    /// firing the other timers and register its next timer only after <c>Advance</c> returned. That timer is then due
+    /// past the deadline. Move the clock again until every run has returned.
+    /// </remarks>
     private static async Task AdvancePastCleanupDeadlineAsync(ManualTimeProvider time, List<RetainedReaders> invocations)
     {
         await time.WhenPendingAsync(invocations.Count, Fast.Deadline, TestToken).WaitAsync(_watchdog, TestToken);
         time.Advance(Fast.Deadline);
+        Task returned = Task.WhenAll(invocations.Select(static invocation => invocation.Run));
+        while (!returned.IsCompleted)
+        {
+            Task late = time.WhenPendingAsync(1, Fast.Deadline, TestToken);
+            _ = await Task.WhenAny(returned, late).WaitAsync(_watchdog, TestToken);
+            if (!returned.IsCompleted)
+            {
+                time.Advance(Fast.Deadline);
+            }
+        }
+
         foreach (RetainedReaders invocation in invocations)
         {
             await AssertDetachedWithHeldOutputAsync(invocation);

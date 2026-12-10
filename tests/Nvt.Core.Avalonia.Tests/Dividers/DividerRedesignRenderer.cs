@@ -1,12 +1,10 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
-using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Layout;
 using Avalonia.Styling;
 using Nvt.Core.Avalonia.Tests.Theme;
-using static Nvt.Core.Avalonia.Tests.Dividers.DividerTestHost;
 
 namespace Nvt.Core.Avalonia.Tests.Dividers;
 

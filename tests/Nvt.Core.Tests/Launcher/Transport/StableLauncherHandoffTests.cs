@@ -140,7 +140,8 @@ public sealed class StableLauncherHandoffTests
                 TestContext.Current.CancellationToken));
         Assert.Equal("Bootstrap tree changed after executable verification.", exception.Message);
         Assert.Equal(1, lease.DisposeCount);
-        _ = await Assert.ThrowsAsync<InvalidDataException>(() => launch.DisposeAsync().AsTask());
+        // The background cleanup treats the refused start as "no process" and still empties the tree.
+        await launch.DisposeAsync();
         using ManagedProcessLifetimeLease? released = ManagedProcessLifetimeLease.TryAcquire(
             new ManagedLifetimeProtocol(TransportFixture.Names, JobNamePrefix), state,
             Nvt.Core.Launcher.Coordination.ManagedProcessLifetimeKind.Bootstrap);

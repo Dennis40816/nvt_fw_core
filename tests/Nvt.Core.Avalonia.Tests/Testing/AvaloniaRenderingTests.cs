@@ -1,6 +1,5 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
-using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using Avalonia;
 using Avalonia.Controls;
@@ -67,17 +66,7 @@ public sealed class AvaloniaRenderingTests(ITestOutputHelper output)
             Assert.Equal(new Vector(96, 96), frame.Dpi);
             Assert.Equal(PixelFormat.Rgba8888, frame.Format);
 
-            int stride = frame.PixelSize.Width * 4;
-            byte[] pixels = new byte[stride * frame.PixelSize.Height];
-            GCHandle handle = GCHandle.Alloc(pixels, GCHandleType.Pinned);
-            try
-            {
-                frame.CopyPixels(new PixelRect(frame.PixelSize), handle.AddrOfPinnedObject(), pixels.Length, stride);
-            }
-            finally
-            {
-                handle.Free();
-            }
+            byte[] pixels = CapturedFramePixels.Read(frame);
 
             string hash = Convert.ToHexString(SHA256.HashData(pixels));
             output.WriteLine($"Frame | {frame.PixelSize} | {hash}");
