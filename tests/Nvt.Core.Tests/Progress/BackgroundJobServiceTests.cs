@@ -325,7 +325,7 @@ public sealed class BackgroundJobServiceTests
     {
         var service = new BackgroundJobService<TestProgress, TestResult>();
         using var unrelated = new CancellationTokenSource();
-        unrelated.Cancel();
+        await unrelated.CancelAsync();
         var error = new OperationCanceledException("synthetic cancellation", unrelated.Token);
         var started = Signal();
         var release = Signal();
@@ -427,7 +427,7 @@ public sealed class BackgroundJobServiceTests
             await cancel.WaitAsync(TestContext.Current.CancellationToken);
             await handle.Completion.WaitAsync(TestContext.Current.CancellationToken);
             if (next is not null) await next.Completion.WaitAsync(TestContext.Current.CancellationToken);
-            registration.Dispose();
+            await registration.DisposeAsync();
         }
     }
 
