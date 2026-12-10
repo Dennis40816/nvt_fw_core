@@ -18,16 +18,22 @@ internal static class ContractValidation
         }
     }
 
+    // The value is last and no parameter is optional, so a call that leaves out the value does not compile.
+    // Before the message, a missing string value would compile and bind the message as the value.
     internal static T RejectOrReturn<T>(
-        [DoesNotReturnIf(true)] bool condition, T value, string message, string? parameterName = null)
+        [DoesNotReturnIf(true)] bool condition, string message, string? parameterName, T value)
     {
         Reject(condition, message, parameterName);
         return value;
     }
 
-    internal static bool IsLowerSha256(string? value) =>
-        value is { Length: 64 } &&
+    internal static bool IsLowerHex(string? value, int length) =>
+        value is not null && value.Length == length &&
         value.All(static character => character is (>= '0' and <= '9') or (>= 'a' and <= 'f'));
+
+    internal static bool IsLowerSha256(string? value) => IsLowerHex(value, 64);
+
+    internal static bool IsLowerSourceCommit(string? value) => IsLowerHex(value, 40);
 
     internal static bool IsSafeRelativePath(string? value)
     {
