@@ -28,18 +28,26 @@ public sealed class StructuredLinkAdmissionTests
         using var store = LogStoreTests.CreateStore();
         var valid = new TestContent("seed", 4);
         var invalid = new TestContent("text", 4);
-        var write = new LogWrite(LogLevel.Info, "app", invalid, LinkSpans: [new ConsoleLinkSpan(start, length, new LinkTarget(LinkKind.File, "a.cs"))]);
-        Assert.ThrowsAny<ArgumentException>(() =>
+        try
         {
-            if (batch) store.AddBatch(store.Generation, [new LogWrite(LogLevel.Info, "app", valid), write]);
-            else store.Add(write);
-        });
-        Assert.Equal((0, 0L), store.PendingUsage);
-        using var snapshot = LogStoreTests.Capture(store);
-        Assert.Empty(snapshot.Entries);
-        Assert.Equal(1, store.Add(LogLevel.Info, "app", "next"));
-        Assert.Equal(0, valid.Disposals);
-        Assert.Equal(0, invalid.Disposals);
+            var write = new LogWrite(LogLevel.Info, "app", invalid, LinkSpans: [new ConsoleLinkSpan(start, length, new LinkTarget(LinkKind.File, "a.cs"))]);
+            Assert.ThrowsAny<ArgumentException>(() =>
+            {
+                if (batch) store.AddBatch(store.Generation, [new LogWrite(LogLevel.Info, "app", valid), write]);
+                else store.Add(write);
+            });
+            Assert.Equal((0, 0L), store.PendingUsage);
+            using var snapshot = LogStoreTests.Capture(store);
+            Assert.Empty(snapshot.Entries);
+            Assert.Equal(1, store.Add(LogLevel.Info, "app", "next"));
+            Assert.Equal(0, valid.Disposals);
+            Assert.Equal(0, invalid.Disposals);
+        }
+        finally
+        {
+            valid.Dispose();
+            invalid.Dispose();
+        }
     }
     /// <summary>Missing span arrays, spans, or targets fail with a consistent argument exception.</summary>
     /// <param name="batch">Whether to validate a complete batch.</param>
@@ -56,24 +64,30 @@ public sealed class StructuredLinkAdmissionTests
         using var store = LogStoreTests.CreateStore();
         var valid = new TestContent("seed", 4);
         var invalid = new TestContent("text", 4);
-        ImmutableArray<ConsoleLinkSpan> spans = invalidKind switch
+        try
         {
-            0 => default,
-            1 => [null!],
-            _ => [new ConsoleLinkSpan(0, 1, null!)],
-        };
-        var write = new LogWrite(LogLevel.Info, "app", invalid, LinkSpans: spans);
-        Assert.Throws<ArgumentException>(() =>
+            ImmutableArray<ConsoleLinkSpan> spans = invalidKind switch
+            {
+                0 => default,
+                1 => [null!],
+                _ => [new ConsoleLinkSpan(0, 1, null!)],
+            };
+            var write = new LogWrite(LogLevel.Info, "app", invalid, LinkSpans: spans);
+            Assert.Throws<ArgumentException>(() =>
+            {
+                if (batch) store.AddBatch(store.Generation, [new LogWrite(LogLevel.Info, "app", valid), write]);
+                else store.Add(write);
+            });
+            Assert.Equal((0, 0L), store.PendingUsage);
+            Assert.Equal(0, valid.Disposals);
+            Assert.Equal(0, invalid.Disposals);
+            Assert.Equal(1, store.Add(LogLevel.Info, "app", "next"));
+        }
+        finally
         {
-            if (batch) store.AddBatch(store.Generation, [new LogWrite(LogLevel.Info, "app", valid), write]);
-            else store.Add(write);
-        });
-        Assert.Equal((0, 0L), store.PendingUsage);
-        Assert.Equal(0, valid.Disposals);
-        Assert.Equal(0, invalid.Disposals);
-        Assert.Equal(1, store.Add(LogLevel.Info, "app", "next"));
-        valid.Dispose();
-        invalid.Dispose();
+            valid.Dispose();
+            invalid.Dispose();
+        }
     }
 
     /// <summary>Admission accepts nonoverlapping spans in the supplied order without allocating a sorted index.</summary>
@@ -83,7 +97,8 @@ public sealed class StructuredLinkAdmissionTests
         using var store = LogStoreTests.CreateStore();
         var target = new LinkTarget(LinkKind.File, "a.cs");
         ImmutableArray<ConsoleLinkSpan> spans = [new(3, 1, target), new(0, 1, target)];
-        store.Add(new LogWrite(LogLevel.Info, "app", new InMemoryLogTextContent("text"), LinkSpans: spans));
+        using var content = new InMemoryLogTextContent("text");
+        store.Add(new LogWrite(LogLevel.Info, "app", content, LinkSpans: spans));
         using var snapshot = LogStoreTests.Capture(store);
         Assert.Equal(spans, Assert.Single(snapshot.Entries).LinkSpans);
         var index = new ConsoleLinkCache().GetLinks(snapshot, snapshot.Entries[0]);
