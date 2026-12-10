@@ -9,6 +9,7 @@ import io
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import tempfile
 import unittest
@@ -543,24 +544,94 @@ class HistoryTests(unittest.TestCase):
         self.assertIsNone(self.history.clean_chain(head, self.registered, self.base))
 
 
+def parse_mappings(text):
+    """Parse the block mappings of a workflow into nested dicts, without PyYAML.
+
+    Only the subset that the callers use: plain keys, one-line values, flow lists and nested mappings.
+    A sequence or a block scalar is skipped with every line below it. A duplicate key or any other line raises.
+    """
+    root = {}
+    stack = [(-1, root)]
+    skip = None
+    for line in text.splitlines():
+        content = re.sub(r"(?:^|\s)#.*", "", line).rstrip()
+        if not content:
+            continue
+        indent = len(content) - len(content.lstrip(" "))
+        item = content.strip()
+        if skip is not None and (indent > skip or indent == skip and item.startswith("-")):
+            continue
+        skip = None
+        while stack[-1][0] >= indent:
+            stack.pop()
+        if item.startswith("-"):
+            skip = indent
+            continue
+        key, colon, value = item.partition(":")
+        key, value = key.strip().strip("\"'"), value.strip()
+        if not colon or not key or key in stack[-1][1]:
+            raise ValueError(f"unsupported or duplicate line: {line!r}")
+        if not value:
+            stack[-1][1][key] = {}
+            stack.append((indent, stack[-1][1][key]))
+            continue
+        if value.startswith("[") and value.endswith("]"):
+            value = [part.strip() for part in value[1:-1].split(",") if part.strip()]
+        stack[-1][1][key] = value
+        skip = indent
+    return root
+
+
+def key_paths(tree, key, prefix=()):
+    for name, value in tree.items():
+        if name == key:
+            yield prefix + (name,)
+        if isinstance(value, dict):
+            yield from key_paths(value, key, prefix + (name,))
+
+
 class CallerExampleTests(unittest.TestCase):
-    GROUP = (
-        "    concurrency:\n"
-        "      group: owner-gate-${{ github.event.pull_request.number }}\n"
-        "      cancel-in-progress: false\n"
-        "      queue: max\n"
-    )
+    """The repository caller and the README example keep the structure that the gate relies on."""
 
-    def test_the_documented_caller_runs_one_evaluation_at_a_time_per_pull_request(self):
+    TRIGGERS = {
+        "pull_request": {"types": ["opened", "synchronize", "reopened", "ready_for_review", "edited", "labeled",
+                                   "unlabeled", "closed"]},
+        "pull_request_review": {"types": ["submitted", "edited", "dismissed"]},
+    }
+    SAME_REPOSITORY = "github.event.pull_request.head.repo.full_name == github.repository"
+    GROUP = {"group": "owner-gate-${{ github.event.pull_request.number }}", "cancel-in-progress": "false",
+             "queue": "max"}
+
+    def callers(self):
         readme = (ROOT / "actions" / "owner-gate" / "README.md").read_text(encoding="utf-8")
-        caller = readme.split("```yaml\n", 1)[1].split("```", 1)[0]
-        self.assertIn(self.GROUP, caller)
-        self.assertNotIn("actions/checkout", caller)
+        yield "README example", readme.split("```yaml\n", 1)[1].split("```", 1)[0]
+        yield "owner-gate.yml", (ROOT / ".github" / "workflows" / "owner-gate.yml").read_text(encoding="utf-8")
 
-    def test_the_repository_caller_runs_one_evaluation_at_a_time_per_pull_request(self):
-        caller = (ROOT / ".github" / "workflows" / "owner-gate.yml").read_text(encoding="utf-8")
-        self.assertIn(self.GROUP, caller)
-        self.assertNotIn("actions/checkout", caller)
+    def test_the_callers_run_on_pull_request_events_only(self):
+        # Without pull_request_review the status stays pending after the approval.
+        # Any other event has no pull request number, so its runs would share one group.
+        for name, caller in self.callers():
+            with self.subTest(caller=name):
+                self.assertEqual(self.TRIGGERS, parse_mappings(caller).get("on"))
+
+    def test_the_callers_skip_pull_requests_of_forks(self):
+        for name, caller in self.callers():
+            with self.subTest(caller=name):
+                evaluate = parse_mappings(caller).get("jobs", {}).get("evaluate", {})
+                self.assertEqual(self.SAME_REPOSITORY, evaluate.get("if"))
+
+    def test_the_callers_run_one_evaluation_at_a_time_per_pull_request(self):
+        # The group sits on the evaluate job only. A workflow group or a group on another job is a mistake.
+        for name, caller in self.callers():
+            with self.subTest(caller=name):
+                workflow = parse_mappings(caller)
+                self.assertEqual([("jobs", "evaluate", "concurrency")], list(key_paths(workflow, "concurrency")))
+                self.assertEqual(self.GROUP, workflow["jobs"]["evaluate"]["concurrency"])
+
+    def test_the_callers_never_check_out_code(self):
+        for name, caller in self.callers():
+            with self.subTest(caller=name):
+                self.assertNotIn("actions/checkout", caller)
 
 
 class ActionTests(unittest.TestCase):
