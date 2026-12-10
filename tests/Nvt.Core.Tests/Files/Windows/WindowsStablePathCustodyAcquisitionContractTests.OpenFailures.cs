@@ -198,6 +198,34 @@ public sealed partial class WindowsStablePathCustodyAcquisitionContractTests
         {
             AssertFailure(acquired, WindowsStableCustodyIssue.Unavailable);
             Assert.Equal([WindowsStableCustodyStage.BeforeRootOpen], stages);
+            Assert.Null(acquired.OpenFailure);
+        }
+        AssertReleasedFixture(workspace.GetPath("case"));
+    }
+
+    /// <summary>An acquisition nested in a stage hook gives the scope back, so the outer failure still names its open.</summary>
+    [Fact]
+    public void NestedAcquisitionKeepsTheOuterOpenFailure()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows native custody is required.");
+        using var workspace = SharedTestWorkspace.Create();
+        string root = PrepareRoot(workspace, "immutable");
+        string other = Directory.CreateDirectory(workspace.GetPath("other")).FullName;
+
+        using (SafeFileHandle blocker = OpenProbe(root, directory: true))
+        {
+            WindowsStableCustodyResult acquired = Acquire("immutable", root, TestContext.Current.CancellationToken,
+                AtStage(WindowsStableCustodyStage.BeforeRootOpen, () =>
+                {
+                    using WindowsStablePathCustody? inner =
+                        Acquire("immutable", other, TestContext.Current.CancellationToken).Custody;
+                    Assert.NotNull(inner);
+                }));
+            using (acquired.Custody)
+            {
+                AssertFailure(acquired, WindowsStableCustodyIssue.Contended);
+                Assert.Equal(new WindowsStableOpenFailure("Open", ".", unchecked((int)0xC0000043)), acquired.OpenFailure);
+            }
         }
         AssertReleasedFixture(workspace.GetPath("case"));
     }
