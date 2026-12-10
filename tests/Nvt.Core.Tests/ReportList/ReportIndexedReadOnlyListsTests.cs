@@ -71,10 +71,10 @@ public sealed class ReportIndexedReadOnlyListsTests
                 releaseFactory.Wait(TestContext.Current.CancellationToken);
                 return expected;
             });
-        Task<object> firstReader = StartDedicatedReader(() => rows[0]);
+        Task<object> firstReader = StartDedicatedReaderAsync(() => rows[0]);
         Assert.True(factoryEntered.Wait(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
         Thread? secondReaderThread = null;
-        Task<object> secondReader = StartDedicatedReader(() =>
+        Task<object> secondReader = StartDedicatedReaderAsync(() =>
         {
             Volatile.Write(ref secondReaderThread, Thread.CurrentThread);
             secondReaderStarted.Set();
@@ -101,7 +101,7 @@ public sealed class ReportIndexedReadOnlyListsTests
         Assert.Equal(1, rows.MaterializedCount);
         Assert.All(results, result => Assert.Same(expected, result));
 
-        static Task<object> StartDedicatedReader(Func<object> reader)
+        static Task<object> StartDedicatedReaderAsync(Func<object> reader)
         {
             return Task.Factory.StartNew(
                 reader,

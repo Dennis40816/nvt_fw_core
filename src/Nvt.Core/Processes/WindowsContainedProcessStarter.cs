@@ -394,7 +394,7 @@ internal static partial class WindowsContainedProcessStarter
         internal IntPtr Process;
         internal IntPtr Thread;
         internal uint ProcessId;
-        private uint threadId;
+        private uint _threadId;
     }
 #pragma warning restore IDE0044
 
