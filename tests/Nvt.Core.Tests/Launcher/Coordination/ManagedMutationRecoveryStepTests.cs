@@ -178,8 +178,8 @@ public sealed class ManagedMutationRecoveryStepTests
         bool refreshSawCancellation = false;
         fixture.Repository.BeforeInventory = token =>
         {
-            // Call 4 is the refresh inside the shared recovery step (see the traces above).
-            if (fixture.Repository.InventoryCalls != 4) { return; }
+            // The first inventory read after the recovery save is the refresh in the shared recovery step.
+            if (fixture.Store.SaveCount != 2) { return; }
             fixture.Cancellation.Cancel();
             refreshSawCancellation = token.IsCancellationRequested;
             token.ThrowIfCancellationRequested();

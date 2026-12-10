@@ -95,8 +95,8 @@ internal static partial class ManagedMutationTestSupport
             ManagedAppVersion? failedActivationVersion,
             CancellationToken cancellationToken)
         {
-            InventoryCalls++;
             BeforeInventory?.Invoke(cancellationToken);
+            InventoryCalls++;
             if (InventoryResultOverride is { } result)
             {
                 return ValueTask.FromResult(result);
