@@ -225,6 +225,12 @@ function Get-GhAppErrorDetail {
     ": $text"
 }
 
+# The failure for gh output that should be JSON and is not. The start of the output shows what came back instead.
+function Get-GhAppNotJsonFailure {
+    param([string]$ApiPath, [AllowNull()][string]$Output)
+    "HTTP unknown $ApiPath (output is not JSON)$(Get-GhAppErrorDetail $Output)"
+}
+
 function Invoke-GhAppGhOnce {
     param([hashtable]$Context, [string[]]$Arguments, [string]$ApiPath,
         [AllowNull()][string]$InputText, [switch]$AsApp, [int[]]$AllowedExitCodes = @(0), [switch]$AllowNotFound,
@@ -299,7 +305,7 @@ function Invoke-GhAppApi {
         -AsApp:$AsApp -AllowNotFound:$AllowNotFound -PreparedToken $PreparedToken
     if ($null -eq $result -or [string]::IsNullOrWhiteSpace($result.Output)) { return $null }
     try { ConvertFrom-Json -InputObject $result.Output -ErrorAction Stop }
-    catch { throw "HTTP unknown $path" }
+    catch { throw (Get-GhAppNotJsonFailure $path $result.Output) }
 }
 
 function Get-GhAppItems {
@@ -345,7 +351,7 @@ function Get-GhAppPullRequest {
         '--json', 'state,headRefOid,headRefName,baseRefName,baseRefOid,mergeStateStatus,isCrossRepository,mergeCommit,isDraft,author')
     $result = Invoke-GhAppGh -Context $Context -Arguments $arguments -ApiPath $path -Read
     try { $pr = ConvertFrom-Json -InputObject $result.Output -ErrorAction Stop }
-    catch { throw "HTTP unknown $path" }
+    catch { throw (Get-GhAppNotJsonFailure $path $result.Output) }
     if ($pr.isCrossRepository) { throw "Repository mismatch. Expected $($Context.owner)/$($Context.repo)." }
     Assert-GhAppBranch $pr.headRefName
     $null = Assert-GhAppSha "head of #$Number" $pr.headRefOid
@@ -948,7 +954,7 @@ function Get-GhAppBotIdentity {
     $path = "/users/$([Uri]::EscapeDataString($Context.botLogin))"
     $result = Invoke-GhAppGh -Context $Context -Arguments @('api', $path, '--hostname', 'github.com', '--method', 'GET') -ApiPath $path -Read
     try { $id = [long](ConvertFrom-Json -InputObject $result.Output -ErrorAction Stop).id }
-    catch { throw "HTTP unknown $path" }
+    catch { throw (Get-GhAppNotJsonFailure $path $result.Output) }
     if ($id -lt 1) { throw "HTTP unknown $path" }
     @{ Name = $Context.botLogin; Email = "$id+$($Context.botLogin)@users.noreply.github.com" }
 }
@@ -1859,14 +1865,16 @@ function Read-GhAppChecks {
     $checks = @()
     if (-not [string]::IsNullOrWhiteSpace($result.Output)) {
         try { $checks = @(ConvertFrom-Json -InputObject $result.Output -ErrorAction Stop) }
-        catch { throw "HTTP unknown $ApiPath" }
+        catch { throw (Get-GhAppNotJsonFailure $ApiPath $result.Output) }
     }
     $checks = @($checks | Where-Object { $null -ne $_ })
     if ($checks.Count -eq 0 -and $result.ExitCode -ne 0) {
         # The whole message, case-sensitive, with exit code 1. gh 2.92.0 prints "no checks reported on the '<branch>' branch"
         # for both calls; the "no required checks reported ..." wording is accepted too.
         $noChecks = "^no (required )?checks reported on the '[^'\r\n]+' branch$"
-        if ($result.ExitCode -ne 1 -or ([string]$result.ErrorText).Trim() -cnotmatch $noChecks) { throw "HTTP unknown $ApiPath" }
+        if ($result.ExitCode -ne 1 -or ([string]$result.ErrorText).Trim() -cnotmatch $noChecks) {
+            throw "HTTP unknown $ApiPath (gh exit $($result.ExitCode))$(Get-GhAppErrorDetail $result.ErrorText)"
+        }
     }
     [pscustomobject]@{ Checks = $checks; ExitCode = $result.ExitCode }
 }
