@@ -8,12 +8,10 @@
  },
  "repos": {
   "core": {
-   "tokens": 618,
-   "commit": "b048946900a4b2ec57da37c5dd0b860ff0c242ba",
+   "tokens": 456,
+   "commit": "7ee1c0d4ad517857467d2494c4c2f84460c71b09",
    "files": {
-    "src/Nvt.Core/Files/Windows/WindowsStablePathCustody.Promotion.cs": 456,
-    "src/Nvt.Core/Launcher/Coordination/ManagedMutationCoordinator.Install.cs": 81,
-    "src/Nvt.Core/Launcher/Coordination/ManagedMutationCoordinator.cs": 81
+    "src/Nvt.Core/Files/Windows/WindowsStablePathCustody.Promotion.cs": 456
    }
   }
  }
