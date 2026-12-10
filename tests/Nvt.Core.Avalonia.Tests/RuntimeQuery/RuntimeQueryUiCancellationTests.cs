@@ -23,7 +23,7 @@ public sealed class RuntimeQueryUiCancellationTests
     {
         var original = RuntimeQueryTestValues.DispatcherField.GetValue(null);
         using var cancellation = new CancellationTokenSource();
-        cancellation.Cancel();
+        await cancellation.CancelAsync();
         var handler = RuntimeQueryUiThread.Wrap((_, _, _) => throw new InvalidOperationException("Work must not start."),
             (_, _) => throw new InvalidOperationException("Cancellation must not map to a dispatcher failure."));
         try
