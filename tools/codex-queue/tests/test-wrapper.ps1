@@ -11,6 +11,13 @@ function global:codex {
     $global:CodexArgs = @($args)
     $global:LASTEXITCODE = 0
 }
+function Assert-Tier([string]$Tier) {
+    # Exactly one tier argument, given as a -c override.
+    $tierArgs = @($global:CodexArgs | Where-Object { $_ -clike 'service_tier=*' })
+    if ($tierArgs.Count -ne 1 -or $tierArgs[0] -cne "service_tier=`"$Tier`"") { throw "expected one $Tier service tier argument" }
+    $index = [array]::IndexOf($global:CodexArgs, $tierArgs[0])
+    if ($index -lt 1 -or $global:CodexArgs[$index - 1] -cne '-c') { throw "missing -c before the $Tier service tier" }
+}
 foreach ($mode in 'read-only', 'workspace-write') {
     $dir = Join-Path $root $mode
     $cache = Join-Path $dir '.pytest_cache'
@@ -22,9 +29,12 @@ foreach ($mode in 'read-only', 'workspace-write') {
     & $Wrapper -PromptFile $prompt -Out (Join-Path $dir 'out.md') -Log $log -Sandbox $mode -Dir $dir
     if ((Get-FileHash -LiteralPath $sentinel -Algorithm SHA256).Hash -ne $before) { throw 'cache changed' }
     if (-not (Select-String -LiteralPath $log -Pattern '^cache-residue-count=1$' -Quiet)) { throw 'missing cache report' }
-    $tier = [array]::IndexOf($global:CodexArgs, 'service_tier="fast"')
-    if ($tier -lt 1 -or $global:CodexArgs[$tier - 1] -cne '-c') { throw 'missing fast service tier argument' }
+    Assert-Tier 'standard'
 }
+$dir = Join-Path $root 'fast'
+New-Item -ItemType Directory -Path $dir | Out-Null
+& $Wrapper -PromptFile $prompt -Out (Join-Path $dir 'out.md') -Log (Join-Path $dir 'wrapper.log') -Dir $dir -Fast
+Assert-Tier 'fast'
 Remove-Item Function:\codex
 Remove-Variable -Name CodexArgs -Scope Global
-Write-Output 'PASS wrapper cache hashes unchanged and fast service tier passed in both sandbox modes'
+Write-Output 'PASS wrapper cache hashes unchanged, standard tier by default and fast tier with -Fast'

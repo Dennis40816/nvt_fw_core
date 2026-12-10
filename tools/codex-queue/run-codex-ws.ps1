@@ -5,7 +5,8 @@ param(
     [Parameter(Mandatory)][string]$Log,
     [string]$Model = '',
     [string]$Effort = '',
-    [string]$Sandbox = 'read-only', [string]$AddDirs = '', [Parameter(Mandatory)][string]$Dir
+    [string]$Sandbox = 'read-only', [string]$AddDirs = '', [Parameter(Mandatory)][string]$Dir,
+    [switch]$Fast
 )
 $OutputEncoding = [Text.UTF8Encoding]::new($false)
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
@@ -13,10 +14,13 @@ $prompt = Get-Content -Raw -Encoding utf8 -LiteralPath $PromptFile; if (-not $pr
 # Owner decision (2026-10-03): no model or effort is hard-coded. Without -Model/-Effort Codex uses its own default
 # (~/.codex/config.toml, adjusted by the owner/commander); a task that needs another model or effort passes it for that one run.
 $modelArgs = @(); if ($Model) { $modelArgs += '-m'; $modelArgs += $Model }; if ($Effort) { $modelArgs += '-c'; $modelArgs += "model_reasoning_effort=`"$Effort`"" }
-# Owner decision (2026-10-28): every run asks for the fast service tier with this per-run argument; ~/.codex/config.toml stays unchanged.
-$modelArgs += '-c'; $modelArgs += 'service_tier="fast"'
+# Owner decision (2026-11-15): runs use the standard service tier. Only work that blocks the critical path passes -Fast.
+# The per-run argument replaces any tier in ~/.codex/config.toml, which stays unchanged. Codex warns that "standard" is
+# not an advertised tier and leaves it out of the request, so the service uses its standard tier.
+$tier = if ($Fast) { 'fast' } else { 'standard' }
+$modelArgs += '-c'; $modelArgs += "service_tier=`"$tier`""
 $modelLabel = if ($Model) { $Model } else { 'codex-default' }; $effortLabel = if ($Effort) { $Effort } else { 'codex-default' }
-"start $(Get-Date -Format o) model=$modelLabel effort=$effortLabel out=$Out" | Out-File -Encoding utf8 $Log
+"start $(Get-Date -Format o) model=$modelLabel effort=$effortLabel tier=$tier out=$Out" | Out-File -Encoding utf8 $Log
 $extra = @(); foreach ($d in $AddDirs.Split(';', [StringSplitOptions]::RemoveEmptyEntries)) { $extra += '--add-dir'; $extra += $d }
 # Owner request (2026-10-02): nothing the sandbox creates may be undeletable by the commander.
 # The sandbox creates pytest's cache folder with an access list this account cannot remove, so pytest
