@@ -1,23 +1,18 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
-#pragma warning disable CS1591 // Test fixtures are not part of the library API.
-#pragma warning disable CA1707 // Keep descriptive test names.
-#pragma warning disable xUnit1051 // Characterize default and explicitly controlled cancellation tokens.
-
 using System.Text.RegularExpressions;
 using Nvt.Core.IO;
+using Nvt.Core.TestSupport;
 using Xunit;
 
 namespace Nvt.Core.Tests.IO;
 
 public sealed class AtomicOutputWriteBytesTests : IDisposable
 {
-    private static readonly byte[] PriorBytes = [0x21, 0x43, 0x65];
-    private static readonly byte[] AbandonedBytes = [0x87, 0xa9, 0xcb];
+    private static readonly byte[] _priorBytes = [0x21, 0x43, 0x65];
+    private static readonly byte[] _abandonedBytes = [0x87, 0xa9, 0xcb];
     private const string AbandonedName = ".state.bin.00112233445566778899aabbccddeeff.tmp";
-    private readonly string directory = Path.Combine(Path.GetTempPath(), $"nvt-atomic-bytes-{Guid.NewGuid():N}");
-
-    public AtomicOutputWriteBytesTests() => Directory.CreateDirectory(directory);
+    private readonly TestWorkspace _workspace = TestWorkspace.Create();
 
     [Theory]
     [InlineData(0)]
@@ -66,7 +61,7 @@ public sealed class AtomicOutputWriteBytesTests : IDisposable
         var result = await CompareAsync(Scenario.CancelBeforeCall, CreatePayload(1));
 
         Assert.IsAssignableFrom<OperationCanceledException>(result.Error);
-        Assert.Equal(PriorBytes, result.DestinationBytes);
+        Assert.Equal(_priorBytes, result.DestinationBytes);
         Assert.Equal(0, result.TemporaryCount);
     }
 
@@ -77,7 +72,7 @@ public sealed class AtomicOutputWriteBytesTests : IDisposable
 
         Assert.IsType<OperationCanceledException>(result.Error);
         Assert.Equal(1, result.DiskFlushCalls);
-        Assert.Equal(PriorBytes, result.DestinationBytes);
+        Assert.Equal(_priorBytes, result.DestinationBytes);
         Assert.Equal(0, result.TemporaryCount);
     }
 
@@ -87,7 +82,7 @@ public sealed class AtomicOutputWriteBytesTests : IDisposable
         var result = await CompareAsync(Scenario.FlushAsyncFailure, CreatePayload(1));
 
         Assert.Same(result.InjectedFailure, result.Error);
-        Assert.Equal(PriorBytes, result.DestinationBytes);
+        Assert.Equal(_priorBytes, result.DestinationBytes);
         Assert.Equal(0, result.TemporaryCount);
     }
 
@@ -98,7 +93,7 @@ public sealed class AtomicOutputWriteBytesTests : IDisposable
 
         Assert.Same(result.InjectedFailure, result.Error);
         Assert.Equal(1, result.AsyncFlushCalls);
-        Assert.Equal(PriorBytes, result.DestinationBytes);
+        Assert.Equal(_priorBytes, result.DestinationBytes);
         Assert.Equal(0, result.TemporaryCount);
     }
 
@@ -109,7 +104,7 @@ public sealed class AtomicOutputWriteBytesTests : IDisposable
 
         Assert.Same(result.InjectedFailure, result.Error);
         Assert.Equal(1, result.DiskFlushCalls);
-        Assert.Equal(PriorBytes, result.DestinationBytes);
+        Assert.Equal(_priorBytes, result.DestinationBytes);
         Assert.Equal(0, result.TemporaryCount);
     }
 
@@ -120,7 +115,7 @@ public sealed class AtomicOutputWriteBytesTests : IDisposable
 
         Assert.True(result.Error is IOException or UnauthorizedAccessException);
         Assert.True(result.DestinationIsDirectory);
-        Assert.Equal(PriorBytes, result.DirectoryBytes);
+        Assert.Equal(_priorBytes, result.DirectoryBytes);
         Assert.Null(result.DestinationBytes);
         Assert.Equal(0, result.TemporaryCount);
     }
@@ -131,7 +126,7 @@ public sealed class AtomicOutputWriteBytesTests : IDisposable
         var result = await CompareAsync(Scenario.CleanupFailure, CreatePayload(1));
 
         Assert.Same(result.InjectedFailure, result.Error);
-        Assert.Equal(PriorBytes, result.DestinationBytes);
+        Assert.Equal(_priorBytes, result.DestinationBytes);
         Assert.Equal(1, result.TemporaryCount);
         Assert.True(result.TemporaryIsReadOnly);
     }
@@ -146,7 +141,7 @@ public sealed class AtomicOutputWriteBytesTests : IDisposable
         Assert.Null(result.Error);
         Assert.Equal(bytes, result.DestinationBytes);
         Assert.Equal(1, result.TemporaryCount);
-        Assert.Equal(AbandonedBytes, result.AbandonedBytes);
+        Assert.Equal(_abandonedBytes, result.AbandonedBytes);
     }
 
     [Fact]
@@ -154,18 +149,18 @@ public sealed class AtomicOutputWriteBytesTests : IDisposable
     {
         var folder = CreateFolder();
         var path = Path.Combine(folder, "state.bin");
-        await File.WriteAllBytesAsync(path, PriorBytes);
+        await TestFiles.WriteAllBytesAsync(path, _priorBytes, CancellationToken.None);
         using var cancellation = new CancellationTokenSource();
         var failure = new IOException("Synthetic flush failure.");
 
         var error = await Record.ExceptionAsync(() => AtomicOutput.WriteAsync(
             path,
             (stream, token) => stream.WriteAsync(CreatePayload(1), token).AsTask(),
-            temporary => new FaultingFileStream(temporary, Scenario.CleanupFailure, cancellation, failure)));
+            temporary => new FaultingFileStream(temporary, Scenario.CleanupFailure, cancellation, failure), CancellationToken.None));
 
         Assert.True(error is IOException or UnauthorizedAccessException);
         Assert.NotSame(failure, error);
-        Assert.Equal(PriorBytes, await File.ReadAllBytesAsync(path));
+        Assert.Equal(_priorBytes, await TestFiles.ReadAllBytesAsync(path, CancellationToken.None));
         var temporary = Assert.Single(Directory.GetFiles(folder, "*.tmp"));
         Assert.True(File.GetAttributes(temporary).HasFlag(FileAttributes.ReadOnly));
     }
@@ -177,21 +172,21 @@ public sealed class AtomicOutputWriteBytesTests : IDisposable
     [InlineData("\t\r\n")]
     public async Task Invalid_paths_use_the_same_validation_as_WriteAsync(string? path)
     {
-        var expected = await Record.ExceptionAsync(() => AtomicOutput.WriteAsync(path!, null!));
-        var actual = await Record.ExceptionAsync(() => AtomicOutput.WriteBytesAsync(path!, ReadOnlyMemory<byte>.Empty));
+        var expected = await Record.ExceptionAsync(() => AtomicOutput.WriteAsync(path!, null!, CancellationToken.None));
+        var actual = await Record.ExceptionAsync(() => AtomicOutput.WriteBytesAsync(path!, ReadOnlyMemory<byte>.Empty, CancellationToken.None));
 
         Assert.NotNull(expected);
         Assert.NotNull(actual);
         Assert.Equal(expected.GetType(), actual.GetType());
         Assert.Equal(expected.Message, actual.Message);
-        Assert.Empty(Directory.GetFiles(directory, "*", SearchOption.AllDirectories));
+        Assert.Empty(Directory.GetFiles(_workspace.RootPath, "*", SearchOption.AllDirectories));
     }
 
     [Fact]
     public async Task A_root_path_uses_the_existing_parent_directory_exception()
     {
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            AtomicOutput.WriteBytesAsync(Path.GetPathRoot(directory)!, ReadOnlyMemory<byte>.Empty));
+            AtomicOutput.WriteBytesAsync(Path.GetPathRoot(_workspace.RootPath)!, ReadOnlyMemory<byte>.Empty, CancellationToken.None));
 
         Assert.Equal("Output path has no parent directory.", error.Message);
     }
@@ -199,14 +194,14 @@ public sealed class AtomicOutputWriteBytesTests : IDisposable
     [Fact]
     public async Task The_path_is_normalized_before_parent_directories_are_created()
     {
-        var path = Path.Combine(directory, "unused", "..", "nested", "state.bin");
+        var path = Path.Combine(_workspace.RootPath, "unused", "..", "nested", "state.bin");
         var bytes = CreatePayload(1);
 
-        await AtomicOutput.WriteBytesAsync(path, bytes);
+        await AtomicOutput.WriteBytesAsync(path, bytes, CancellationToken.None);
 
-        Assert.Equal(bytes, await File.ReadAllBytesAsync(Path.GetFullPath(path)));
-        Assert.False(Directory.Exists(Path.Combine(directory, "unused")));
-        Assert.Empty(Directory.GetFiles(directory, "*.tmp", SearchOption.AllDirectories));
+        Assert.Equal(bytes, await TestFiles.ReadAllBytesAsync(Path.GetFullPath(path), CancellationToken.None));
+        Assert.False(Directory.Exists(Path.Combine(_workspace.RootPath, "unused")));
+        Assert.Empty(Directory.GetFiles(_workspace.RootPath, "*.tmp", SearchOption.AllDirectories));
     }
 
     [Theory]
@@ -224,9 +219,9 @@ public sealed class AtomicOutputWriteBytesTests : IDisposable
         try
         {
             operation = writeBytes
-                ? AtomicOutput.WriteBytesAsync(path, bytes, temporary => new GatedFileStream(temporary, release.Task))
+                ? AtomicOutput.WriteBytesAsync(path, bytes, temporary => new GatedFileStream(temporary, release.Task), CancellationToken.None)
                 : AtomicOutput.WriteAsync(path, (stream, token) => stream.WriteAsync(bytes, token).AsTask(),
-                    temporary => new GatedFileStream(temporary, release.Task));
+                    temporary => new GatedFileStream(temporary, release.Task), CancellationToken.None);
         }
         finally
         {
@@ -236,7 +231,7 @@ public sealed class AtomicOutputWriteBytesTests : IDisposable
 
         await operation;
 
-        Assert.Equal(bytes, await File.ReadAllBytesAsync(path));
+        Assert.Equal(bytes, await TestFiles.ReadAllBytesAsync(path, CancellationToken.None));
         if (writeBytes) Assert.Equal(0, context.PostCount);
         else Assert.True(context.PostCount > 0);
     }
@@ -269,19 +264,19 @@ public sealed class AtomicOutputWriteBytesTests : IDisposable
         if (scenario == Scenario.MoveFailure)
         {
             Directory.CreateDirectory(path);
-            await File.WriteAllBytesAsync(Path.Combine(path, "prior.bin"), PriorBytes);
+            await TestFiles.WriteAllBytesAsync(Path.Combine(path, "prior.bin"), _priorBytes, CancellationToken.None);
         }
         else if (scenario is not (Scenario.NewFile or Scenario.MissingParents))
         {
-            await File.WriteAllBytesAsync(path, PriorBytes);
+            await TestFiles.WriteAllBytesAsync(path, _priorBytes, CancellationToken.None);
         }
         if (scenario == Scenario.AbandonedTemporary)
         {
-            await File.WriteAllBytesAsync(Path.Combine(folder, AbandonedName), AbandonedBytes);
+            await TestFiles.WriteAllBytesAsync(Path.Combine(folder, AbandonedName), _abandonedBytes, CancellationToken.None);
         }
 
         using var cancellation = new CancellationTokenSource();
-        if (scenario == Scenario.CancelBeforeCall) cancellation.Cancel();
+        if (scenario == Scenario.CancelBeforeCall) await cancellation.CancelAsync();
         var failure = new IOException("Synthetic flush failure.");
         FaultingFileStream? injectedStream = null;
         Func<string, FileStream>? createStream = scenario is Scenario.CancelAfterDiskFlush
@@ -303,12 +298,12 @@ public sealed class AtomicOutputWriteBytesTests : IDisposable
             @"(?<=\.)[0-9a-f]{32}(?=\.tmp)", "<temporary>");
         return new Outcome(
             error, message,
-            File.Exists(path) ? await File.ReadAllBytesAsync(path) : null,
+            File.Exists(path) ? await TestFiles.ReadAllBytesAsync(path, CancellationToken.None) : null,
             temporaryFiles.Length,
             Directory.Exists(Path.GetDirectoryName(path)),
             Directory.Exists(path),
-            Directory.Exists(path) ? await File.ReadAllBytesAsync(Path.Combine(path, "prior.bin")) : null,
-            File.Exists(abandoned) ? await File.ReadAllBytesAsync(abandoned) : null,
+            Directory.Exists(path) ? await TestFiles.ReadAllBytesAsync(Path.Combine(path, "prior.bin"), CancellationToken.None) : null,
+            File.Exists(abandoned) ? await TestFiles.ReadAllBytesAsync(abandoned, CancellationToken.None) : null,
             temporaryFiles.Any(file => File.GetAttributes(file).HasFlag(FileAttributes.ReadOnly)),
             injectedStream?.AsyncFlushCalls ?? 0,
             injectedStream?.DiskFlushCalls ?? 0,
@@ -357,7 +352,7 @@ public sealed class AtomicOutputWriteBytesTests : IDisposable
 
     private string CreateFolder()
     {
-        var folder = Path.Combine(directory, Guid.NewGuid().ToString("N"));
+        var folder = Path.Combine(_workspace.RootPath, Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(folder);
         return folder;
     }
@@ -373,14 +368,14 @@ public sealed class AtomicOutputWriteBytesTests : IDisposable
     {
         try
         {
-            foreach (var file in Directory.GetFiles(directory, "*", SearchOption.AllDirectories))
+            foreach (var file in Directory.GetFiles(_workspace.RootPath, "*", SearchOption.AllDirectories))
             {
                 File.SetAttributes(file, FileAttributes.Normal);
             }
         }
         finally
         {
-            Directory.Delete(directory, recursive: true);
+            _workspace.Dispose();
             GC.SuppressFinalize(this);
         }
     }
@@ -428,7 +423,7 @@ public sealed class AtomicOutputWriteBytesTests : IDisposable
         public override async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
         {
             await base.WriteAsync(buffer, cancellationToken).ConfigureAwait(false);
-            if (scenario == Scenario.CancelAfterWrite) cancellation.Cancel();
+            if (scenario == Scenario.CancelAfterWrite) await cancellation.CancelAsync();
         }
 
         public override Task FlushAsync(CancellationToken cancellationToken)
@@ -466,12 +461,12 @@ public sealed class AtomicOutputWriteBytesTests : IDisposable
 
     private sealed class RecordingSynchronizationContext : SynchronizationContext
     {
-        private int postCount;
-        public int PostCount => Volatile.Read(ref postCount);
+        private int _postCount;
+        public int PostCount => Volatile.Read(ref _postCount);
 
         public override void Post(SendOrPostCallback d, object? state)
         {
-            Interlocked.Increment(ref postCount);
+            Interlocked.Increment(ref _postCount);
             ThreadPool.QueueUserWorkItem(work =>
             {
                 var previous = Current;

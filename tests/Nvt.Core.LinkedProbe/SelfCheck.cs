@@ -16,7 +16,7 @@ internal static class SelfCheck
         string version = core.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ??
             throw new InvalidOperationException("Core informational version is missing.");
         LauncherProtocolNames names = context.ProtocolNames;
-        await File.WriteAllLinesAsync(marker,
+        string[] lines =
         [
             name,
             version,
@@ -34,7 +34,15 @@ internal static class SelfCheck
             names.LifetimeKind,
             names.BootstrapIdentity,
             Path.GetDirectoryName(core.Location) ?? string.Empty,
-        ], context.CancellationToken);
+        ];
+        context.CancellationToken.ThrowIfCancellationRequested();
+        await using (var writer = new StreamWriter(marker))
+        {
+            foreach (string line in lines)
+            {
+                await writer.WriteLineAsync(line.AsMemory(), context.CancellationToken);
+            }
+        }
         return ProbeExitCodes.Success;
     }
 }
