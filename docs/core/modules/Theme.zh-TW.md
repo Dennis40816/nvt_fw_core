@@ -959,7 +959,7 @@ Divider 測試固定幾何、所有標頭狀態、對比、執行期形狀、tok
 
 `Theme/ScrollStyles.axaml` 把 NFC 的捲軸外觀定為 Core 共用外觀，另加入 NFH 的兩個選用 class，讓內容寬度不超過可視寬度。
 這些樣式修改 Fluent `ScrollBar` 範本內的元件，所以載入它的工具必須使用 Fluent 主題。
-NFC 在 `085f71c` 的 `src/NvtFwCombiner.Presentation.Avalonia/App.axaml` 載入 Fluent。NFH 在 `847cc45` 的 `src/FreeformHelper.UI/App.axaml` 載入 Fluent。
+NFC 在 `085f71c` 的 `src/NvtFwCombiner.Presentation.Avalonia/App.axaml` 載入 Fluent 主題。NFH 在 `847cc45` 的 `src/FreeformHelper.UI/App.axaml` 載入 Fluent 主題。
 請在工具原本捲軸樣式所在的位置載入，維持樣式順序不變：
 
 ```xml

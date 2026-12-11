@@ -959,7 +959,7 @@ Indicator checks cover enabled progress bars. Focus checks cover the adjacent su
 
 `Theme/ScrollStyles.axaml` makes NFC's scroll bar look the shared Core look. It adds NFH's two opt-in classes that keep content inside the viewport width.
 The styles change parts of the Fluent `ScrollBar` template, so a tool that includes them must use the Fluent theme.
-NFC loads it in `src/NvtFwCombiner.Presentation.Avalonia/App.axaml` at `085f71c`. NFH loads it in `src/FreeformHelper.UI/App.axaml` at `847cc45`.
+NFC loads the Fluent theme in `src/NvtFwCombiner.Presentation.Avalonia/App.axaml` at `085f71c`. NFH loads the Fluent theme in `src/FreeformHelper.UI/App.axaml` at `847cc45`.
 Include the file at the position where the tool's own scroll styles were, so that the style order stays the same:
 
 ```xml
