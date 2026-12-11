@@ -81,7 +81,7 @@ class DocSyncTests(GitRepositoryTests):
         self.git("mv", "src/Lib/Old", "src/Lib/New")
         self.commit()
         result = self.cli()
-        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual(1, result.returncode, result.stderr)
         for module in ("Edit", "Gone", "Old", "New", "Added"):
             self.assertIn(f"docs/{module}.md", result.stdout)
         self.assertIn("mapping=10", result.stdout)
@@ -273,7 +273,7 @@ class DocSyncTests(GitRepositoryTests):
         self.write("list.md", "docs/One.md docs/Two.md\n\ndocs/Gone.Name.md docs/Gone.Name.zh-TW.md\n")
         self.commit()
         result = self.cli()
-        self.assertIn("::warning file=list.md,line=3::doc-sync module-list: list.md: referenced module folder "
+        self.assertIn("::error file=list.md,line=3::doc-sync module-list: list.md: referenced module folder "
                       "does not exist: docs/Gone.Name.md", result.stdout)
         self.assertIn("module-list=1", result.stdout)
 
@@ -310,20 +310,20 @@ class DocSyncTests(GitRepositoryTests):
         body = self.write("body.md", "Docs: none —   \n")
         lines = self.cli("--pr-body-file", str(body)).stdout.splitlines()
         for expected in (
-            "::warning::doc-sync mapping: Docs: none reason is missing",
-            "::warning file=src/Lib/Mod/a.cs,line=1::doc-sync mapping: sample: required document did not change: "
+            "::error::doc-sync mapping: Docs: none reason is missing",
+            "::error file=src/Lib/Mod/a.cs,line=1::doc-sync mapping: sample: required document did not change: "
             "docs/Mod.md",
-            "::warning file=guide.md,line=1::doc-sync bilingual: guide.md: companion did not change: guide.zh-TW.md",
-            "::warning file=list.md,line=1::doc-sync module-list: list.md: missing module Lib/Mod",
-            "::warning file=absent.md,line=1::doc-sync module-list: list document does not exist at head: absent.md",
-            "::warning file=guide.md,line=2::doc-sync links: guide.md: target does not exist at head: gone.txt",
+            "::error file=guide.md,line=1::doc-sync bilingual: guide.md: companion did not change: guide.zh-TW.md",
+            "::error file=list.md,line=1::doc-sync module-list: list.md: missing module Lib/Mod",
+            "::error file=absent.md,line=1::doc-sync module-list: list document does not exist at head: absent.md",
+            "::error file=guide.md,line=2::doc-sync links: guide.md: target does not exist at head: gone.txt",
         ):
             self.assertIn(expected, lines)
 
     def test_annotations_escape_properties_and_messages(self) -> None:
         self.write("a,b%.md", "text\n\n[x](missing%2525.txt)\n")
         self.commit()
-        self.assertIn("::warning file=a%2Cb%25.md,line=3::doc-sync links: a,b%25.md: target does not exist "
+        self.assertIn("::error file=a%2Cb%25.md,line=3::doc-sync links: a,b%25.md: target does not exist "
                       "at head: missing%2525.txt", self.cli().stdout)
         self.assertEqual("a%3Ab", sync._escape("a:b", True))
 
@@ -400,7 +400,7 @@ class DocSyncTests(GitRepositoryTests):
     def test_modes_usage_git_and_file_error_exit_codes(self) -> None:
         self.write("page.md", "[missing](missing.txt)\n")
         self.commit()
-        warning, error = self.cli(), self.cli("--mode", "enforce")
+        warning, error = self.cli("--mode", "warn"), self.cli()
         self.assertEqual(0, warning.returncode)
         self.assertIn("::warning file=page.md,line=1::doc-sync links:", warning.stdout)
         self.assertEqual(1, error.returncode)

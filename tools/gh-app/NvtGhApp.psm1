@@ -1107,6 +1107,9 @@ function Publish-GhAppByGit {
 #   rebase      the pushed commit has the patch-id that the review request recorded, and it gives the same tree as the
 #               request head once both are merged into the current base. The patch-id is only a screen, because it ignores
 #               white space and line numbers. A request recorded without a patch-id cannot prove this.
+# The base is the current tip of the base branch. GitHub moves the PR's base.sha only when the head is pushed, so base.sha
+# lags once the base branch moves, and a clean merge of the newer base could never be proven against it. base.sha must
+# be an ancestor of the tip: a base branch rewritten since the last head push could drop commits that the head holds.
 # The pushed commit does not exist yet, so a probe commit with the same tree and parents stands in for it. The probe is
 # a local object only. $Candidate is the one local commit that the caller verifies and publishes. The function returns
 # the kind, or $null for every other push and for any failure to prove one.
@@ -1116,9 +1119,13 @@ function Get-GhAppReviewedPushKind {
         $number = [int]$Pr.number
         $request = Get-GhAppReviewRequest $Context $number $LedgerPath
         $baseRef = [string]$Pr.base.ref
-        $baseSha = Assert-GhAppSha "base of #$number" $Pr.base.sha
+        $prBase = Assert-GhAppSha "base of #$number" $Pr.base.sha
         if ($baseRef -cne $request.Base) { return $null }
-        Sync-GhAppReviewCommits $Context $Worktree (@($Parents) + $baseSha + $request.Head)
+        $ref = Invoke-GhAppApi $Context GET "git/ref/heads/$([Uri]::EscapeDataString($baseRef))"
+        $baseSha = Assert-GhAppSha "tip of $baseRef" $ref.object.sha
+        Sync-GhAppReviewCommits $Context $Worktree (@($Parents) + $prBase + $baseSha + $request.Head)
+        $kept = Invoke-GhAppGit -Worktree $Worktree -Arguments @('merge-base', '--is-ancestor', $prBase, $baseSha) -AllowedExitCodes @(0, 1) -Result
+        if ($kept.ExitCode -ne 0) { return $null }
         $tree = Assert-GhAppSha 'local tree' (Invoke-GhAppGit $Worktree @('rev-parse', '--verify', "$Candidate^{tree}")).Trim()
         if ($Parents.Count -eq 2) {
             try {

@@ -1286,26 +1286,6 @@
       "path": "tests/Nvt.Core.Tests/Processes/ProcessLaunchGateBoundaryTests.cs"
     },
     {
-      "rule": "suppressions",
-      "syntaxHash": "b0acfb95cf09b62a0bd72b7f4f5122df6e1bdc6b08aee3118dec751cf2abf4e8",
-      "member": "Nvt.Core.Tests.Processes.ProcessLaunchGateBoundaryTests.GetHandleInformation(IntPtr,out uint)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "pragma:directive",
-      "path": "tests/Nvt.Core.Tests/Processes/ProcessLaunchGateBoundaryTests.cs"
-    },
-    {
-      "rule": "suppressions",
-      "syntaxHash": "b0acfb95cf09b62a0bd72b7f4f5122df6e1bdc6b08aee3118dec751cf2abf4e8",
-      "member": "Nvt.Core.Tests.Processes.ProcessLaunchGateBoundaryTests.GetHandleInformation(IntPtr,out uint)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "pragma:SYSLIB1054",
-      "path": "tests/Nvt.Core.Tests/Processes/ProcessLaunchGateBoundaryTests.cs"
-    },
-    {
       "rule": "blockingWait",
       "syntaxHash": "68005a77c157ce4051ad5bb6e20262bb2c801eef9871c0079402a0f6cd40f320",
       "member": "Nvt.Core.Tests.Processes.ProcessLaunchGateTests.ValidationWaitsForGateAndRejectsChangedStateBeforeStart()",
@@ -1787,46 +1767,6 @@
     },
     {
       "rule": "nativeImportDuplicates",
-      "syntaxHash": "12047fdbab41a64a0ebd5663f293356cac7f17744d43f8b55ff57c9bc5e7c374",
-      "member": "Nvt.Core.Files.Windows.WindowsStablePathCustody.NativeMethods.GetCurrentProcess()",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "kernel32.dll|GetCurrentProcess",
-      "path": "src/Nvt.Core/Files/Windows/WindowsStablePathCustody.Native.cs"
-    },
-    {
-      "rule": "nativeImportDuplicates",
-      "syntaxHash": "12047fdbab41a64a0ebd5663f293356cac7f17744d43f8b55ff57c9bc5e7c374",
-      "member": "Nvt.Core.Launcher.Transport.ManagedProcessLifetimeLease.GetCurrentProcess()",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "kernel32.dll|GetCurrentProcess",
-      "path": "src/Nvt.Core/Launcher/Transport/ManagedProcessLifetimeLease.cs"
-    },
-    {
-      "rule": "nativeImportDuplicates",
-      "syntaxHash": "12047fdbab41a64a0ebd5663f293356cac7f17744d43f8b55ff57c9bc5e7c374",
-      "member": "Nvt.Core.Processes.WindowsContainedProcessStarter.GetCurrentProcess()",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "kernel32.dll|GetCurrentProcess",
-      "path": "src/Nvt.Core/Processes/WindowsContainedProcessStarter.cs"
-    },
-    {
-      "rule": "nativeImportDuplicates",
-      "syntaxHash": "12047fdbab41a64a0ebd5663f293356cac7f17744d43f8b55ff57c9bc5e7c374",
-      "member": "Nvt.Core.Tests.Launcher.Transport.WindowsPipeHandles.GetCurrentProcess()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "kernel32.dll|GetCurrentProcess",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/WindowsPipeHandles.cs"
-    },
-    {
-      "rule": "nativeImportDuplicates",
       "syntaxHash": "4cdddcdb179407e3221cf93473501f970197da637296dbf3476c8e9cbdc4be20",
       "member": "Nvt.Core.Launcher.Transport.ManagedProcessLifetimeLease.SetHandleInformation(IntPtr,uint,uint)",
       "count": 1,
@@ -1854,26 +1794,6 @@
       "owner": "NVT CORE",
       "symbol": "kernel32.dll|SetHandleInformation",
       "path": "tests/Nvt.Core.TestProbe/LifetimeJob.cs"
-    },
-    {
-      "rule": "nativeImportDuplicates",
-      "syntaxHash": "528c50a2c9c2c60c0464208941a8d94c013a4dfa36b8691f1be130ddfb8b2654",
-      "member": "Nvt.Core.Launcher.Transport.ManagedProcessLifetimeLease.CreateJobObject(IntPtr,string)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "kernel32.dll|CreateJobObjectW",
-      "path": "src/Nvt.Core/Launcher/Transport/ManagedProcessLifetimeLease.cs"
-    },
-    {
-      "rule": "nativeImportDuplicates",
-      "syntaxHash": "528c50a2c9c2c60c0464208941a8d94c013a4dfa36b8691f1be130ddfb8b2654",
-      "member": "Nvt.Core.Tests.TestProbe.ProbeJob.CreateJobObject(IntPtr,string)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "kernel32.dll|CreateJobObjectW",
-      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeJob.cs"
     },
     {
       "rule": "nativeImportDuplicates",
@@ -1914,26 +1834,6 @@
       "owner": "NVT CORE",
       "symbol": "kernel32.dll|AssignProcessToJobObject",
       "path": "tests/Nvt.Core.TestProbe/LifetimeJob.cs"
-    },
-    {
-      "rule": "nativeImportDuplicates",
-      "syntaxHash": "33e533bd8accde9d55cc415d51955917254b70b2a978954524597891309ee8f9",
-      "member": "Nvt.Core.Launcher.Transport.ManagedProcessLifetimeLease.TerminateJobObject(IntPtr,uint)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "kernel32.dll|TerminateJobObject",
-      "path": "src/Nvt.Core/Launcher/Transport/ManagedProcessLifetimeLease.cs"
-    },
-    {
-      "rule": "nativeImportDuplicates",
-      "syntaxHash": "33e533bd8accde9d55cc415d51955917254b70b2a978954524597891309ee8f9",
-      "member": "Nvt.Core.Tests.TestProbe.ProbeJob.TerminateJobObject(SafeFileHandle,uint)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "kernel32.dll|TerminateJobObject",
-      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeJob.cs"
     },
     {
       "rule": "nativeImportDuplicates",
@@ -2108,32 +2008,12 @@
     {
       "rule": "nativeImportDuplicates",
       "syntaxHash": "f6fac422be1f8faa61d3a85e904572a4da8997d1d3ad69b4c69a08eeb40e83cc",
-      "member": "Nvt.Core.LinkedProbe.Launcher.LauncherRuntimeMode.GetHandleInformation(IntPtr,out uint)",
-      "count": 1,
-      "project": "Nvt.Core.LinkedProbe",
-      "owner": "NVT CORE",
-      "symbol": "kernel32.dll|GetHandleInformation",
-      "path": "tests/Nvt.Core.LinkedProbe/Launcher/LauncherRuntimeMode.cs"
-    },
-    {
-      "rule": "nativeImportDuplicates",
-      "syntaxHash": "f6fac422be1f8faa61d3a85e904572a4da8997d1d3ad69b4c69a08eeb40e83cc",
       "member": "Nvt.Core.Tests.Launcher.Transport.WindowsPipeHandles.GetHandleInformation(IntPtr,out uint)",
       "count": 1,
       "project": "Nvt.Core.Tests",
       "owner": "NVT CORE",
       "symbol": "kernel32.dll|GetHandleInformation",
       "path": "tests/Nvt.Core.Tests/Launcher/Transport/WindowsPipeHandles.cs"
-    },
-    {
-      "rule": "nativeImportDuplicates",
-      "syntaxHash": "f6fac422be1f8faa61d3a85e904572a4da8997d1d3ad69b4c69a08eeb40e83cc",
-      "member": "Nvt.Core.Tests.Processes.ProcessLaunchGateBoundaryTests.GetHandleInformation(IntPtr,out uint)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "kernel32.dll|GetHandleInformation",
-      "path": "tests/Nvt.Core.Tests/Processes/ProcessLaunchGateBoundaryTests.cs"
     },
     {
       "rule": "suppressions",
@@ -3437,16 +3317,6 @@
     },
     {
       "rule": "CA2000",
-      "syntaxHash": "905faa97ec45b6c70878a6e1ac5750fb5b7afa8fe9382613a6c053494cb18bb6",
-      "member": "Nvt.Core.LogConsole.ConsoleLinkScanner.Scan(string)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "CA2000",
-      "path": "src/Nvt.Core/LogConsole/ConsoleLinks.cs"
-    },
-    {
-      "rule": "CA2000",
       "syntaxHash": "53a00eb501ee7fe2ae7811c5faaf75fa9f9cc0631ca42c5f74e9b94a9054eb06",
       "member": "Nvt.Core.LogConsole.LogStore.Add(LogLevel,string,string,DateTimeOffset?)",
       "count": 1,
@@ -3464,16 +3334,6 @@
       "owner": "NVT CORE",
       "symbol": "CA2000",
       "path": "src/Nvt.Core/LogConsole/LogStore.cs"
-    },
-    {
-      "rule": "CA2000",
-      "syntaxHash": "14bada96afc20853e5cca7754dcec92e43d86778c23559c41e770c3901a82323",
-      "member": "Nvt.Core.Progress.BackgroundJobService`2.Start(Func<CancellationToken, IProgress<TProgress>, Task<TResult>>,TProgress?,IProgress<BackgroundJobSnapshot<TProgress, TResult>>?)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "CA2000",
-      "path": "src/Nvt.Core/Progress/BackgroundJobService.cs"
     },
     {
       "rule": "CA2000",
@@ -3587,16 +3447,6 @@
     },
     {
       "rule": "FORMAT:FINALNEWLINE",
-      "syntaxHash": "e01713f9096079f12e5a29b55c7910b8ede737e54cf3db34e49add513534a1f5",
-      "member": "Nvt.Core.Tests.TestProbe.ProbeJob",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "FINALNEWLINE",
-      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeJob.cs"
-    },
-    {
-      "rule": "FORMAT:FINALNEWLINE",
       "syntaxHash": "0dc2e8a009ebc64e4517c355e147e453ba219cedbf424f38f36a59250338282a",
       "member": "Nvt.Core.Tests.TestProbe.ProbeReadyTests",
       "count": 1,
@@ -3674,16 +3524,6 @@
       "owner": "NVT CORE",
       "symbol": "IDE0330",
       "path": "src/Nvt.Core/LogConsole/LogStore.cs"
-    },
-    {
-      "rule": "IDE0330",
-      "syntaxHash": "328c44c570991f9ebb517fb0c5b223572925e5f814f18ee36fcc02dfdf0583af",
-      "member": "Nvt.Core.Progress.BackgroundJobService`2.fields:gate",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "IDE0330",
-      "path": "src/Nvt.Core/Progress/BackgroundJobService.cs"
     },
     {
       "rule": "IDE1006",
@@ -4104,26 +3944,6 @@
       "owner": "NVT CORE",
       "symbol": "IDE1006",
       "path": "src/Nvt.Core/Processes/WindowsContainedProcessStarter.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "328c44c570991f9ebb517fb0c5b223572925e5f814f18ee36fcc02dfdf0583af",
-      "member": "Nvt.Core.Progress.BackgroundJobService`2.fields:gate",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "src/Nvt.Core/Progress/BackgroundJobService.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "8cdf97c4479b4d3d848ee0e76b722005022824a634413e50fb9e4d0bd732bbf1",
-      "member": "Nvt.Core.Progress.BackgroundJobService`2.fields:nextJobId",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "src/Nvt.Core/Progress/BackgroundJobService.cs"
     },
     {
       "rule": "IDE1006",
@@ -5827,16 +5647,6 @@
     },
     {
       "rule": "RS0030",
-      "syntaxHash": "4bd2e436727be880b25b82c56e081445a6d28d98ab4093a1fbfd3b922d3c87e9",
-      "member": "Nvt.Core.Tests.Startup.StartupTraceTests.TraceNeverOverwritesAnExistingFileOrBlocksStartup()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.IO.File.WriteAllTextAsync(System.String,System.String,System.Text.Encoding,System.Threading.CancellationToken)",
-      "path": "tests/Nvt.Core.Tests/Startup/StartupTraceTests.cs"
-    },
-    {
-      "rule": "RS0030",
       "syntaxHash": "a5876c2372d06881b1b287bc2257b27603856eac1785e9aaf922792e677c913a",
       "member": "Nvt.Core.Tests.Startup.TestWorkspace.Dispose()",
       "count": 1,
@@ -5884,16 +5694,6 @@
       "owner": "NVT CORE",
       "symbol": "M:System.Threading.Tasks.Task.Delay(System.Int32,System.Threading.CancellationToken)",
       "path": "tests/Nvt.Core.Tests/TestProbe/ProbeDualOutputTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "fe16dc4947a4d9cd1d09f9fd913d5acfa98599a1be2f4ea26cd6db62b62f3fce",
-      "member": "Nvt.Core.Tests.TestProbe.ProbeInputTests.EnvironmentInputsPreserveUnicodeAndArgumentInputsWin()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.Environment.GetEnvironmentVariable(System.String)",
-      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
     },
     {
       "rule": "RS0030",
@@ -6294,16 +6094,6 @@
       "owner": "NVT CORE",
       "symbol": "M:System.Diagnostics.Process.Start(System.Diagnostics.ProcessStartInfo)",
       "path": "src/Nvt.Core/SourceFileNavigation/SourceFileNavigator.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "d496877e8a13f1a12a35ba22ec37e75dd424b5a54ebd6274e9ddc57aa86836c9",
-      "member": "Nvt.Core.Startup.StartupTrace.StartFromEnvironment(string)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "M:System.Environment.GetEnvironmentVariable(System.String)",
-      "path": "src/Nvt.Core/Startup/StartupTrace.cs"
     },
     {
       "rule": "RS0030",

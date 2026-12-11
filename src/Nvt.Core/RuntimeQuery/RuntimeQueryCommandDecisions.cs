@@ -25,13 +25,13 @@ public static class RuntimeQueryCommandDecisions
 
         if (string.IsNullOrWhiteSpace(name))
         {
-            return RuntimeQueryResponseEnvelope.Failure("INVALID_ARGUMENTS",
+            return RuntimeQueryResponseEnvelope.Failure(RuntimeQueryFailureCodes.InvalidArguments,
                 "Argument '--name' requires a page name.");
         }
 
         if (!getPages().Contains(name, StringComparer.Ordinal))
         {
-            return RuntimeQueryResponseEnvelope.Failure("UNKNOWN_PAGE",
+            return RuntimeQueryResponseEnvelope.Failure(RuntimeQueryFailureCodes.UnknownPage,
                 $"Unknown page '{name}'. Valid pages: {string.Join(", ", getPages())}.");
         }
 
@@ -39,9 +39,9 @@ public static class RuntimeQueryCommandDecisions
         {
             RuntimeQueryCommandDecision.Accepted => RuntimeQueryResponseEnvelope.Success(new { currentPage = getCurrentPage() }),
             RuntimeQueryCommandDecision.NeedsConfirmation => RuntimeQueryResponseEnvelope.Failure(
-                "USER_CONFIRMATION_REQUIRED", "Page switching requires confirmation."),
+                RuntimeQueryFailureCodes.UserConfirmationRequired, "Page switching requires confirmation."),
             RuntimeQueryCommandDecision.Rejected => RuntimeQueryResponseEnvelope.Failure(
-                "PAGE_REJECTED", "The page switch was rejected."),
+                RuntimeQueryFailureCodes.PageRejected, "The page switch was rejected."),
             _ => throw new InvalidOperationException("The tool returned an unknown page result.")
         };
     }
@@ -76,8 +76,9 @@ public static class RuntimeQueryCommandDecisions
         {
             RuntimeQueryCommandDecision.Accepted => (RuntimeQueryResponseEnvelope.Success(new { closing = true }), true),
             RuntimeQueryCommandDecision.NeedsConfirmation => (RuntimeQueryResponseEnvelope.Failure(
-                "USER_CONFIRMATION_REQUIRED", "Exit requires confirmation."), false),
-            RuntimeQueryCommandDecision.Rejected => (RuntimeQueryResponseEnvelope.Failure("EXIT_REJECTED", "Exit was rejected."), false),
+                RuntimeQueryFailureCodes.UserConfirmationRequired, "Exit requires confirmation."), false),
+            RuntimeQueryCommandDecision.Rejected => (RuntimeQueryResponseEnvelope.Failure(
+                RuntimeQueryFailureCodes.ExitRejected, "Exit was rejected."), false),
             _ => throw new InvalidOperationException("The tool returned an unknown exit result.")
         };
     }

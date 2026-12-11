@@ -257,8 +257,7 @@ public sealed class EmbeddedManagedDistributionPayloadSource : IManagedDistribut
                 byte[] descriptorBytes = buffer.AsSpan(0, count).ToArray();
                 ManagedSetupPayloadDescriptor? document = _descriptorReader.ReadValidated(descriptorBytes);
                 return document is not null && document.Bootstrap is not null &&
-                    document.SourceCommit is { Length: 40 } &&
-                    document.SourceCommit.All(static c => c is >= '0' and <= '9' or >= 'a' and <= 'f') &&
+                    ContractValidation.IsLowerSourceCommit(document.SourceCommit) &&
                     ManagedAppVersion.TryParse(
                         document.LauncherVersion,
                         out ManagedAppVersion version) &&

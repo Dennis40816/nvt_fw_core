@@ -75,7 +75,8 @@ public sealed partial class FileSystemManagedVersionRepository
                     _policy.IsSafeRelativePayloadPath, operations.AfterPackageDirectoryCreated, out ownedTree);
                 if (created != WindowsStableCustodyIssue.None || ownedTree is null)
                 {
-                    string detail = Observe("CreateVersionTree", created, $"version-tree-creation:{created}");
+                    string detail = Observe("CreateVersionTree", (object?)writeRoot.LastFailure ?? created,
+                        $"version-tree-creation:{created}");
                     ManagedVersionInstallIssue issue = created == WindowsStableCustodyIssue.InvalidPath
                         ? ManagedVersionInstallIssue.UnsafeArchive : ManagedVersionInstallIssue.PromotionFailed;
                     return ownedTree is null ? Failure(issue, detail) : FailureAfterCleanup(ownedTree, issue, detail);
@@ -199,7 +200,8 @@ public sealed partial class FileSystemManagedVersionRepository
             if (!acquired.IsAcquired)
             {
                 return Failure(ManagedVersionInstallIssue.IdentityConflict,
-                    Observe("AcquireInstalledTree", acquired.Issue, $"existing-capture:{acquired.Issue}"));
+                    Observe("AcquireInstalledTree", (object?)acquired.OpenFailure ?? acquired.Issue,
+                        $"existing-capture:{acquired.Issue}"));
             }
             acquiredCustody = acquired.Custody!;
             heldCustody = acquiredCustody;
