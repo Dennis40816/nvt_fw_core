@@ -25,15 +25,8 @@ public sealed class WindowsStableRelativeWriteTreeEdgesTests
         {
             if (Path.GetFileName(directory) == "external-tools")
             {
-                try
-                {
-                    Directory.CreateSymbolicLink(Path.Combine(directory, "worker"), outside);
-                    injected = true;
-                }
-                catch (UnauthorizedAccessException error)
-                {
-                    Assert.Skip($"Symbolic-link privilege is unavailable: {error.Message}");
-                }
+                TestSymbolicLinks.CreateDirectoryOrSkip(Path.Combine(directory, "worker"), outside);
+                injected = true;
             }
         });
         var error = Assert.Throws<IOException>(() => tree.CreateFile("external-tools/worker/probe.exe"));
@@ -237,9 +230,12 @@ public sealed class WindowsStableRelativeWriteTreeEdgesTests
 
         Assert.Equal(WindowsStableCustodyIssue.Contended, root.TryCreateVersionTree("1.0.0", ".staging", "versions",
             new(1, 1, 1, new(1, 1, 1)), 512, ContractValidation.IsSafeRelativePath, null, out _));
+        Assert.Equal("OpenOrCreate", root.LastFailure?.Step);
 
         held.Dispose();
         Assert.Empty(Directory.EnumerateFileSystemEntries(staging));
+        using WindowsStableRelativeWriteTree tree = Create(root, new(1, 1, 1, new(1, 1, 1)));
+        Assert.Null(root.LastFailure);
     }
 
     /// <summary>A plain file where the staging directory belongs is still reported as the wrong type.</summary>

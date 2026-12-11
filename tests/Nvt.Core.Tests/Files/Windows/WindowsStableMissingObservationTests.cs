@@ -85,14 +85,7 @@ public sealed class WindowsStableMissingObservationTests
         string parent = Directory.CreateDirectory(workspace.GetPath("parent")).FullName;
         string target = Directory.CreateDirectory(workspace.GetPath("target")).FullName;
         string link = Path.Combine(parent, "link");
-        try
-        {
-            Directory.CreateSymbolicLink(link, target);
-        }
-        catch (UnauthorizedAccessException exception)
-        {
-            Assert.Skip($"Symbolic-link privilege is unavailable: {exception.Message}");
-        }
+        TestSymbolicLinks.CreateDirectoryOrSkip(link, target);
 
         Assert.False(WindowsStablePathCustody.TryObserveExactMissingFile(
             Path.Combine(link, "child"), TestContext.Current.CancellationToken));
