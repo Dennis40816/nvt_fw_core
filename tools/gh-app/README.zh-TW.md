@@ -464,7 +464,7 @@ S 之後出現非 merge commit、second parent 不在 base、merge tree 被修�
 模組等待必要 checks 通過及 merge state 為 clean，並在合併前重新核對 ledger、核准與歷史，再以 `sha` 等於 H 合併。
 repository 可能沒有設定必要 checks。這時 `gh pr checks --required` 沒有輸出、訊息為 `no checks reported on the '<branch>' branch`（gh 2.92.0；舊寫法是 `no required checks reported on the '<branch>' branch`）、結束碼為 1。模組只把這個明確的回答當成一種狀態，不當成失敗，改讀該 head 的全部 checks。
 比對的是整句訊息，區分大小寫，且結束碼要是 1。前後多出文字、有第二行、結束碼不同或大小寫不同，都算失敗。
-其他沒有清單的失敗（登入失敗、斷線、不認得的訊息）在兩次呼叫中都以 `HTTP unknown` 停止合併，絕不當成「沒有 checks」。
+其他沒有清單的失敗（登入失敗、斷線、不認得的訊息）在兩次呼叫中都以 `HTTP unknown` 停止合併，訊息附上 gh 的結束碼與錯誤內容開頭，絕不當成「沒有 checks」。
 其中有失敗或取消就停止（`checks failed`），有進行中就等待。
 該 head 完全沒有 check（第二次呼叫也是同一句訊息）時，函式不再只靠 `CLEAN` 就放行。
 還沒有 check 的 head，可能屬於 workflow 尚未啟動的 repository。
@@ -586,8 +586,14 @@ Merge-GhAppTierBPullRequest -Number 7 -ExpectedHeadSha $head -LogPath .\merge.lo
 - 只有一個 `gh` 子程序透過 `GH_TOKEN` 取得 token。父程序環境不變。
 - 設定檔、review ledger、helper、DPAPI 檔和 `gh` 都必須在所有 repository 之外。helper 失敗時，錯誤訊息只多加 helper 的結束碼。
 - 請求內容透過 stdin 傳遞，不建立暫存 payload 檔案。
-- 意外回顯的 token 會替換為 `[redacted]`。捕捉的錯誤內容不會傳給呼叫端或紀錄。
-- 程序或 API 錯誤只包含 `HTTP <status> <API path>`。無法取得 status 時使用 `unknown`。
+- 意外回顯的 token 會替換為 `[redacted]`。捕捉的錯誤內容只在下面三種 unknown 情況傳給呼叫端與 merge log。
+- 程序或 API 錯誤包含 `HTTP <status> <API path>`。無法取得 status 時使用 `unknown`。
+- 三種 unknown 情況會再加上 `: ` 與 gh 印出內容的前 300 個字元：
+  - gh 失敗且沒有印出 HTTP status：附錯誤內容。
+  - gh 回應的內容不是 JSON：附 `(output is not JSON)` 與那段內容。
+  - `gh pr checks` 失敗且沒有清單：附 `(gh exit <code>)` 與錯誤內容。
+- 其他 unknown 失敗不加內容，例如 token helper 失敗、找不到 gh。
+- 加上之前，App token 與其他符合 GitHub token 格式的字串都換成 `[redacted]`，換行換成空白。
 - 讀取在 status 為 unknown、429 或 5xx 時重試，最多 3 次，間隔 2 秒與 4 秒。第三次失敗後，訊息結尾加上 `(after 3 attempts)`。
 - 寫入一律不重試，因為 GitHub 可能已經套用。例如留言、更新 ref、更新分支與合併。
 - 寫入仍會重試 App token 的申請，最多 3 次。這一步在 gh 啟動前失敗，不會有任何請求送到 GitHub。

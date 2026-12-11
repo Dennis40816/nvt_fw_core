@@ -515,7 +515,7 @@ After an update, the module proves the new head and waits for its required check
 The function waits for required checks and a clean merge state.
 A repository can have no required checks. Then `gh pr checks --required` prints nothing, says `no checks reported on the '<branch>' branch` (gh 2.92.0; older wording: `no required checks reported on the '<branch>' branch`) and exits 1. The function treats exactly that answer as a state, not a failure: it reads all checks of the head instead.
 The match is the whole message, case-sensitive, with exit code 1. Text before or after it, a second line, another exit code or another case is a failure.
-Any other failure with no list (a failed login, a lost network, an unknown message) stops the merge with `HTTP unknown`, in both calls. It never counts as “no checks”.
+Any other failure with no list (a failed login, a lost network, an unknown message) stops the merge with `HTTP unknown`, the gh exit code and the start of gh's error text, in both calls. It never counts as “no checks”.
 Failed or cancelled checks among them stop the merge (`checks failed`), and pending ones are waited for.
 When the head has no check at all (the same message in the second call), the function does not release it on `CLEAN` alone.
 A head with no check yet can belong to a repository whose workflow has not started.
@@ -657,10 +657,16 @@ A failed run on a head cannot be repaired from here. The owner re-runs it, or th
 - The parent environment never receives the App token.
 - Request bodies travel through stdin, without temporary payload files.
 - Captured output replaces an accidentally echoed token with `[redacted]`.
-- Captured error text never reaches callers or logs.
-- Process and API failures report only `HTTP <status> <API path>`. A helper failure adds only the helper's exit code.
+- Captured error text reaches callers and the merge log only in the three unknown cases below.
+- Process and API failures report `HTTP <status> <API path>`. A helper failure adds only the helper's exit code.
 - The config file, review ledger, helper, DPAPI file and `gh` must all be outside every repository.
 - An unavailable HTTP status appears as `unknown`.
+- Three unknown cases add `: ` and the first 300 characters of what gh printed:
+  - gh fails and prints no HTTP status: its error text.
+  - gh answers with output that is not JSON: `(output is not JSON)` and that output.
+  - `gh pr checks` fails with no list: `(gh exit <code>)` and its error text.
+- Other unknown failures add nothing. Examples are a token helper failure and a missing gh.
+- Before that, the App token and any other GitHub token pattern become `[redacted]`, and line breaks become spaces.
 - A read retries up to three attempts, after 2 and 4 seconds, when its status is unknown, 429 or 5xx. After the third failure the message ends with `(after 3 attempts)`.
 - A write never retries, because GitHub may have applied it. Examples are comments, ref updates, branch updates and merges.
 - A write still retries its App token request up to three attempts. That step fails before gh starts, so nothing reaches GitHub.

@@ -1062,10 +1062,23 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
             $message | Should Be "HTTP 403 /repos/$script:RepositoryName/issues/7/comments"
             Assert-NoToken $message
         }
+        It 'adds the redacted start of gh error text when the status is unknown' {
+            $otherToken = 'ghp_' + 'OTHER123'
+            $errorText = "connect failed __TOKEN__`r`nsaw $otherToken " + ('x' * 400)
+            Set-Responses @((New-ApiStep issues/7/comments POST -App -ExitCode 1 -ErrorText $errorText))
+            $message = Get-Message { Add-GhAppComment 7 $script:BodyFile }
+            $prefix = "HTTP unknown /repos/$script:RepositoryName/issues/7/comments: "
+            $message.StartsWith($prefix) | Should Be $true
+            $detail = $message.Substring($prefix.Length)
+            $detail.StartsWith('connect failed [redacted] saw [redacted] xxx') | Should Be $true
+            $detail.Length | Should Be 300
+            $message.Contains($otherToken) | Should Be $false
+            Assert-NoToken $message
+        }
         It 'reports an unknown status without returning malformed JSON' {
             Set-Responses @((New-ApiStep issues/7/comments POST -App -RawOutput '__TOKEN__'))
             $message = Get-Message { Add-GhAppComment 7 $script:BodyFile }
-            $message | Should Be "HTTP unknown /repos/$script:RepositoryName/issues/7/comments"
+            $message | Should Be "HTTP unknown /repos/$script:RepositoryName/issues/7/comments (output is not JSON): [redacted]"
             Assert-NoToken $message
         }
         It 'discards a failing helper error without starting gh' {
@@ -4163,6 +4176,16 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
                 Get-Message { Invoke-ReviewMergeFixture } | Should Match '^HTTP unknown '
                 @(Get-Calls | Where-Object { $_.Arguments[1] -match '/merge$' }).Count | Should Be 0
             }
+        }
+        It 'adds the exit code and the redacted error text when the checks call fails' {
+            Add-LedgerFixture -Head $script:ReviewedSha
+            $steps = @(New-ReviewMergeSteps)
+            $otherToken = 'ghp_' + 'OTHER123'
+            Set-Responses @($steps[0], $steps[1], (New-NoRequiredStep -ErrorText "error connecting to api.github.com $otherToken`nretry later"))
+            $message = Get-Message { Invoke-ReviewMergeFixture }
+            $message | Should Match '^HTTP unknown \S+ \(gh exit 1\): error connecting to api\.github\.com \[redacted\] retry later'
+            $message.Contains($otherToken) | Should Be $false
+            @(Get-Calls | Where-Object { $_.Arguments[1] -match '/merge$' }).Count | Should Be 0
         }
         It 'keeps the old message when a required check failed' {
             Add-LedgerFixture -Head $script:ReviewedSha
