@@ -195,29 +195,45 @@ public sealed class SingleWriterTests
     public async Task InlineSchedulerAndBlockedCallbackNeverRunOnProducer()
     {
         using var waitCancellation = StoreRegressionSupport.CreateWaitCancellation();
-        using var entered = new ManualResetEventSlim();
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var release = new ManualResetEventSlim();
-        using var completed = new ManualResetEventSlim();
-        var producerThread = Environment.CurrentManagedThreadId;
-        var callbackThread = producerThread;
+        var completed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var ranInsideAdd = false;
         using var store = new LogStore(schedule: action => action());
         store.Changed += (_, _) =>
         {
-            callbackThread = Environment.CurrentManagedThreadId;
-            entered.Set();
+            ranInsideAdd |= _insideAdd;
+            entered.TrySetResult();
             release.Wait(waitCancellation.Token);
-            completed.Set();
+            completed.TrySetResult();
         };
         store.SetReady(true);
-        store.Add(LogLevel.Info, "app", "first");
-        entered.Wait(waitCancellation.Token);
+        AddOnProducer(store, "first");
+        await entered.Task.WaitAsync(waitCancellation.Token);
         try
         {
-            await Task.Run(() => store.Add(LogLevel.Info, "app", "second"), waitCancellation.Token).WaitAsync(waitCancellation.Token);
-            Assert.NotEqual(producerThread, callbackThread);
+            await Task.Run(() => AddOnProducer(store, "second"), waitCancellation.Token).WaitAsync(waitCancellation.Token);
+            Assert.False(ranInsideAdd);
         }
         finally { release.Set(); }
-        completed.Wait(waitCancellation.Token);
+        await completed.Task.WaitAsync(waitCancellation.Token);
+    }
+
+    // True only while this thread is inside a producer Add call; thread ids are reused by the pool, so they cannot tell.
+    [ThreadStatic]
+    private static bool _insideAdd;
+
+    private static void AddOnProducer(LogStore store, string message)
+    {
+        _insideAdd = true;
+        try
+        {
+            store.Add(LogLevel.Info, "app", message);
+        }
+        finally
+        {
+            _insideAdd = false;
+        }
     }
 
     /// <summary>An empty or faulted empty enumerable cannot evict a retained entry or publish a version.</summary>

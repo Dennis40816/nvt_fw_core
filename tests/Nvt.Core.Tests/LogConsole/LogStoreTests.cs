@@ -249,15 +249,15 @@ public sealed class LogStoreTests
 
     /// <summary>A scheduler failure falls back on the writer dispatch thread without losing accepted entries.</summary>
     [Fact]
-    public void SchedulingFailureFallsBackWithoutLosingAcceptedEntry()
+    public async Task SchedulingFailureFallsBackWithoutLosingAcceptedEntryAsync()
     {
         using var waitCancellation = StoreRegressionSupport.CreateWaitCancellation();
-        using var done = new ManualResetEventSlim();
+        var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var store = CreateStore(schedule: _ => throw new InvalidOperationException("Scheduler unavailable."));
-        store.Changed += (_, _) => done.Set();
+        store.Changed += (_, _) => done.TrySetResult();
         store.SetReady(true);
         Assert.True(store.Add(LogLevel.Info, "app", "accepted") > 0);
-        done.Wait(waitCancellation.Token);
+        await done.Task.WaitAsync(waitCancellation.Token);
         using var snapshot = store.CaptureSnapshot();
         Assert.Equal(1, snapshot.EventCount);
     }

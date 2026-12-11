@@ -65,7 +65,7 @@ internal sealed class ProbeWorkspace : IAsyncDisposable
         }
         foreach (string file in Directory.GetFiles(source, "*", SearchOption.AllDirectories))
         {
-            File.Copy(file, Path.Combine(target, Path.GetRelativePath(source, file)));
+            _ = new FileInfo(file).CopyTo(Path.Combine(target, Path.GetRelativePath(source, file)));
         }
         string copied = Path.Combine(target, Path.GetFileName(Executable));
         Executable = Path.Combine(target, OperatingSystem.IsWindows() ? "worker helper.exe" : "worker helper");
