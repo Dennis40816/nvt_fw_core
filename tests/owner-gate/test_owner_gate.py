@@ -544,24 +544,151 @@ class HistoryTests(unittest.TestCase):
         self.assertIsNone(self.history.clean_chain(head, self.registered, self.base))
 
 
+def parse_mappings(text):
+    """Parse the block mappings of a workflow into nested dicts, without PyYAML.
+
+    Only the subset that the callers use: plain keys, one-line values, `{}`, flow lists of plain words and nested
+    mappings. A sequence is skipped with every line below it. Steps are sequences, so their content is not checked.
+    Anything else raises, so that YAML cannot read a line differently from this parser:
+    - a line below a one-line value, because YAML folds it into the value (for example `|| true` under `if:`);
+    - a quoted or other key that is not plain, because YAML decodes escapes in it;
+    - a value that starts with `{`, `[`, `&`, `*`, `!`, `|` or `>`, because a flow mapping, an anchor, an alias,
+      a tag or a block scalar can hide keys from this parser;
+    - a sequence under `jobs`, because GitHub requires a mapping there;
+    - a duplicate key.
+    """
+    root = {}
+    stack = [(-1, root)]
+    sequence = scalar = None
+    for line in text.splitlines():
+        content = re.sub(r"(?:^|\s)#.*", "", line).rstrip()
+        if not content:
+            continue
+        indent = len(content) - len(content.lstrip(" "))
+        item = content.strip()
+        if sequence is not None and (indent > sequence or indent == sequence and item.startswith("-")):
+            continue
+        if scalar is not None and indent > scalar:
+            raise ValueError(f"line below a one-line value: {line!r}")
+        sequence = scalar = None
+        if item.startswith("-") and stack[-1][1] is root.get("jobs"):
+            raise ValueError(f"sequence under jobs: {line!r}")
+        while stack[-1][0] >= indent:
+            stack.pop()
+        if item.startswith("-"):
+            sequence = indent
+            continue
+        key, colon, value = item.partition(":")
+        key, value = key.rstrip(), value.strip()
+        if not colon or not re.fullmatch(r"[A-Za-z0-9_-]+", key) or key in stack[-1][1]:
+            raise ValueError(f"unsupported or duplicate line: {line!r}")
+        if (value.startswith(tuple("{[&*!|>")) and value != "{}"
+                and not re.fullmatch(r"\[[A-Za-z0-9_, -]*\]", value)):
+            raise ValueError(f"unsupported value: {line!r}")
+        if not value:
+            stack[-1][1][key] = {}
+            stack.append((indent, stack[-1][1][key]))
+            continue
+        if value.startswith("["):
+            value = [part.strip() for part in value[1:-1].split(",") if part.strip()]
+        stack[-1][1][key] = value
+        scalar = indent
+    return root
+
+
+def key_paths(tree, key, prefix=()):
+    for name, value in tree.items():
+        if name == key:
+            yield prefix + (name,)
+        if isinstance(value, dict):
+            yield from key_paths(value, key, prefix + (name,))
+
+
+class ParseMappingsTests(unittest.TestCase):
+    def test_a_line_below_a_one_line_value_raises(self):
+        # YAML folds `|| true` into the fork check, so the check is always true.
+        text = ("jobs:\n"
+                "  evaluate:\n"
+                "    if: github.event.pull_request.head.repo.full_name == github.repository\n"
+                "      || true\n")
+        with self.assertRaises(ValueError):
+            parse_mappings(text)
+
+    def test_a_key_that_is_not_plain_raises(self):
+        # YAML reads each of these keys as `concurrency`. \x5c is a backslash.
+        for key in ('"concurrency"', "'concurrency'", '"concurrenc\x5cu0079"', '"concurrenc\x5cx79"'):
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                parse_mappings(f"{key}: owner-gate\n")
+
+    def test_a_value_that_can_hide_keys_raises(self):
+        # Each text adds a second concurrency block that the parser would read as a string.
+        texts = (
+            "jobs:\n  extra: {runs-on: ubuntu-latest, concurrency: owner-gate, steps: [{run: 'true'}]}\n",
+            "jobs:\n  extra: &job {runs-on: ubuntu-latest, concurrency: owner-gate}\n",
+            "jobs:\n  evaluate:\n    concurrency: *group\n",
+        )
+        for text in texts:
+            with self.subTest(text=text), self.assertRaises(ValueError):
+                parse_mappings(text)
+
+    def test_a_sequence_under_jobs_raises(self):
+        for text in ("jobs:\n  - evaluate\n", "jobs:\n- evaluate\n"):
+            with self.subTest(text=text), self.assertRaises(ValueError):
+                parse_mappings(text)
+
+
 class CallerExampleTests(unittest.TestCase):
-    GROUP = (
-        "    concurrency:\n"
-        "      group: owner-gate-${{ github.event.pull_request.number }}\n"
-        "      cancel-in-progress: false\n"
-        "      queue: max\n"
-    )
+    """The repository caller and the README example keep the structure that the gate relies on."""
 
-    def test_the_documented_caller_runs_one_evaluation_at_a_time_per_pull_request(self):
+    TRIGGERS = {
+        "pull_request": {"types": ["opened", "synchronize", "reopened", "ready_for_review", "edited", "labeled",
+                                   "unlabeled", "closed"]},
+        "pull_request_review": {"types": ["submitted", "edited", "dismissed"]},
+    }
+    SAME_REPOSITORY = "github.event.pull_request.head.repo.full_name == github.repository"
+    GROUP = {"group": "owner-gate-${{ github.event.pull_request.number }}", "cancel-in-progress": "false",
+             "queue": "max"}
+
+    def callers(self):
         readme = (ROOT / "actions" / "owner-gate" / "README.md").read_text(encoding="utf-8")
-        caller = readme.split("```yaml\n", 1)[1].split("```", 1)[0]
-        self.assertIn(self.GROUP, caller)
-        self.assertNotIn("actions/checkout", caller)
+        yield "README example", readme.split("```yaml\n", 1)[1].split("```", 1)[0]
+        yield "owner-gate.yml", (ROOT / ".github" / "workflows" / "owner-gate.yml").read_text(encoding="utf-8")
 
-    def test_the_repository_caller_runs_one_evaluation_at_a_time_per_pull_request(self):
-        caller = (ROOT / ".github" / "workflows" / "owner-gate.yml").read_text(encoding="utf-8")
-        self.assertIn(self.GROUP, caller)
-        self.assertNotIn("actions/checkout", caller)
+    def test_the_callers_run_on_pull_request_events_only(self):
+        # Without pull_request_review the status stays pending after the approval.
+        # Any other event has no pull request number, so its runs would share one group.
+        for name, caller in self.callers():
+            with self.subTest(caller=name):
+                self.assertEqual(self.TRIGGERS, parse_mappings(caller).get("on"))
+
+    def test_the_callers_skip_pull_requests_of_forks(self):
+        for name, caller in self.callers():
+            with self.subTest(caller=name):
+                evaluate = parse_mappings(caller).get("jobs", {}).get("evaluate", {})
+                self.assertEqual(self.SAME_REPOSITORY, evaluate.get("if"))
+
+    def test_the_callers_run_one_evaluation_at_a_time_per_pull_request(self):
+        # The group sits on the evaluate job only. A workflow group or a group on another job is a mistake.
+        for name, caller in self.callers():
+            with self.subTest(caller=name):
+                workflow = parse_mappings(caller)
+                self.assertEqual([("jobs", "evaluate", "concurrency")], list(key_paths(workflow, "concurrency")))
+                self.assertEqual(self.GROUP, workflow["jobs"]["evaluate"]["concurrency"])
+
+    USES = re.compile(r"^ +(?:- )?uses: Dennis40816/nvt_fw_core/actions/owner-gate@(?:[0-9a-f]{40}|<full commit SHA>)$")
+
+    def test_the_callers_run_only_the_owner_gate_action(self):
+        # The callers have a write token, so they must not run pull request code. These checks read the file as
+        # written. A YAML escape could hide a name from them, and the runner reads other spellings of an action
+        # name, such as actions//checkout. So the callers run no commands and use no action but owner-gate.
+        for name, caller in self.callers():
+            with self.subTest(caller=name):
+                self.assertNotIn("\\", caller, "the callers use no escapes")
+                self.assertNotRegex(caller, r"(?i)(?<![\w-])run\s*['\"]?\s*:", "the callers run no commands")
+                uses = [line for line in caller.splitlines() if re.search(r"(?i)(?<![\w-])uses(?![\w-])", line)]
+                self.assertTrue(uses, "the caller uses the owner-gate action")
+                for line in uses:
+                    self.assertRegex(line, self.USES, "every step uses the owner-gate action")
 
 
 class PinnedActionTests(unittest.TestCase):
