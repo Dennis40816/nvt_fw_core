@@ -3739,10 +3739,13 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
         }
         AfterEach { $null = Invoke-GhAppGit $script:ReviewGitRoot @('update-ref', 'HEAD', $script:ReviewedSha) }
         function Set-ReviewHead { param([string]$Sha) $null = Invoke-GhAppGit $script:ReviewGitRoot @('update-ref', 'HEAD', $Sha) }
+        # Base is the PR's base.sha, which GitHub moves only on a head push. Tip is the base branch now; the proof reads it.
         function New-GuardReadSteps {
-            $item = @{ number = 7; base = @{ ref = 'main'; sha = $script:ReviewBase } }
+            param([string]$Base = $script:ReviewBase, [string]$Tip = $script:ReviewBase)
+            $item = @{ number = 7; base = @{ ref = 'main'; sha = $Base } }
             New-ApiStep 'pulls?state=open&head=example-owner%3Atest%2Fmodule&per_page=100&page=1' -Value @($item)
             New-ReviewStep -Reviews @((New-Review))
+            New-ApiStep 'git/ref/heads/main' -Value @{ object = @{ sha = $Tip } }
         }
         function New-GuardWriteSteps {
             param([string]$LocalBase, [string]$Head, [string]$Remote)
@@ -3772,6 +3775,33 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
             $log = [IO.File]::ReadAllText($script:PushLogFile)
             $log | Should Match "push after owner review kind=base-merge pr=#7 branch=test/module parents=$script:ReviewedSha,$script:ReviewBase"
         }
+        It 'proves both kinds against the current base tip when the PR base.sha lags' {
+            # base.sha moved last when the reviewed head was pushed (ReviewRoot). The base branch moved on to ReviewBase.
+            foreach ($case in @(@{ Kind = 'base-merge'; Head = $script:CleanMerge; LocalBase = $script:ReviewedSha; Remote = $script:ReviewedSha },
+                @{ Kind = 'rebase'; Head = $script:Rebased; LocalBase = $script:ReviewBase; Remote = $script:NonMerge })) {
+                Reset-Fixture; Import-Fixture
+                Add-LedgerFixture -Head $script:ReviewedSha -PatchId $script:PatchId
+                Set-ReviewHead $case.Head
+                Set-Responses @((New-GuardReadSteps -Base $script:ReviewRoot) +
+                    (New-GuardWriteSteps -LocalBase $case.LocalBase -Head $case.Head -Remote $case.Remote))
+                $result = Invoke-GuardPush -LocalBase $case.LocalBase -Remote $case.Remote -Extra $script:ReviewBase
+                $result.OwnerReviewPush | Should Be $case.Kind
+                @(Get-Calls)[2].Arguments[1] | Should Be "/repos/$script:RepositoryName/git/ref/heads/main"
+            }
+        }
+        It 'refuses a base merge when the base branch no longer holds the PR base.sha' {
+            # A rewritten base: the tip lost base.sha, whether or not it still holds the second parent.
+            foreach ($case in @(@{ Base = $script:ReviewBase; Tip = $script:ReviewRoot }, @{ Base = $script:ConflictBase; Tip = $script:ReviewBase })) {
+                Reset-Fixture; Import-Fixture
+                Add-LedgerFixture -Head $script:ReviewedSha
+                Set-ReviewHead $script:CleanMerge
+                Set-Responses @(New-GuardReadSteps -Base $case.Base -Tip $case.Tip)
+                Get-Message { Invoke-GuardPush -LocalBase $script:ReviewedSha -Remote $script:ReviewedSha -Extra $script:ReviewBase } |
+                    Should Be '#7 has an owner review; push refused. Open a follow-up PR instead.'
+                @(Get-Calls).Count | Should Be 3
+                [IO.File]::Exists($script:PushLogFile) | Should Be $false
+            }
+        }
         function New-GuardGitSteps {
             param([string[]]$Parents = @($script:ReviewedSha, $script:ReviewBase), [switch]$Unreviewed)
             if ($Unreviewed) {
@@ -3788,10 +3818,11 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
             New-RemoteFixture
             $script:GuardGitPush = $true
             # Pester 3 keeps mocks for the whole block; API push tests must consume their fake ref responses.
+            # The base tip read stays with the fake gh, so New-GuardReadSteps controls it for both methods.
             Mock Invoke-GhAppApi {
                 $name = [Uri]::UnescapeDataString($Suffix.Substring('git/ref/'.Length))
                 [pscustomobject]@{ object = [pscustomobject]@{ sha = [string](& git --git-dir $script:RemoteRepo rev-parse "refs/$name") } }
-            } -ParameterFilter { $script:GuardGitPush -and $Suffix -clike 'git/ref/heads/*' }
+            } -ParameterFilter { $script:GuardGitPush -and $Suffix -clike 'git/ref/heads/*' -and $Suffix -cne 'git/ref/heads/main' }
             $null = Invoke-GhAppGit $script:ReviewGitRoot @('push', '--quiet', $script:RemoteRepo,
                 "$($script:ReviewedSha):refs/heads/test/module", "$($script:ReviewBase):refs/heads/review-base")
         }
@@ -3901,7 +3932,7 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
                         -ExtraParent $script:ReviewBase -Branch test/module -MessageFile $script:BodyFile -AllowOpenPr `
                         -LedgerPath $script:LedgerFile -PushLogPath $script:PushLogFile
                 } | Should Be '#7 has an owner review; push refused. Open a follow-up PR instead.'
-                @(Get-Calls).Count | Should Be 2
+                @(Get-Calls).Count | Should Be 3
                 @(Get-HelperRecords).Count | Should Be 0
                 [IO.File]::Exists($script:PushLogFile) | Should Be $false
             }
@@ -3955,7 +3986,7 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
             Set-Responses @(New-GuardReadSteps)
             Get-Message { Invoke-GuardPush -LocalBase $script:ReviewBase -Remote $script:ReviewedSha -Extra $script:ReviewBase } |
                 Should Be '#7 has an owner review; push refused. Open a follow-up PR instead.'
-            @(Get-Calls).Count | Should Be 2
+            @(Get-Calls).Count | Should Be 3
             [IO.File]::Exists($script:PushLogFile) | Should Be $false
         }
         It 'refuses a rebase whose patch-id matches but whose content differs only in white space' {
@@ -3964,7 +3995,7 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
             Set-Responses @(New-GuardReadSteps)
             Get-Message { Invoke-GuardPush -LocalBase $script:ReviewBase -Remote $script:NonMerge -Extra $script:ReviewBase } |
                 Should Be '#7 has an owner review; push refused. Open a follow-up PR instead.'
-            @(Get-Calls).Count | Should Be 2
+            @(Get-Calls).Count | Should Be 3
             [IO.File]::Exists($script:PushLogFile) | Should Be $false
         }
         It 'verifies and publishes the one commit that HEAD named when the push began' {
@@ -3981,7 +4012,7 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
             Set-Responses @(New-GuardReadSteps)
             Get-Message { Invoke-GuardPush -LocalBase $script:ReviewBase -Remote $script:NonMerge -Extra $script:ReviewBase } |
                 Should Be '#7 has an owner review; push refused. Open a follow-up PR instead.'
-            @(Get-Calls).Count | Should Be 2
+            @(Get-Calls).Count | Should Be 3
         }
         It 'refuses when the pull request has no review request in the ledger' {
             Set-ReviewHead $script:CleanMerge

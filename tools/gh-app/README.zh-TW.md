@@ -117,17 +117,20 @@ Push-GhAppBranch -Worktree . -LocalBase '<LOCAL_BASE_SHA>' `
 已開啟 PR 需要 `-AllowOpenPr`。任何 owner review 都會禁止 push，即使有這個選項，只有兩個例外。
 兩個例外都保留 owner 看過的內容，也都仍需要 `-AllowOpenPr`：
 
-- `base-merge`：推出的 commit 是舊 head 加一個乾淨的 base merge。舊 head 是審核請求的 head，或從它出發的乾淨鏈。第二個 parent（`-ExtraParent`）已包含在 base 分支裡。推出的樹與重算的 merge 樹相同。這與合併證明的規則相同，不需要 patch-id。
-- `rebase`：推出的 commit 的 patch-id 等於審核請求記下的 patch-id，而且與請求 head 各自合併進目前 base 後的 tree 相同。沒有 patch-id 的舊登記無法證明，所以會被拒絕。
+- `base-merge`：推出的 commit 是舊 head 加一個乾淨的 base merge。舊 head 是審核請求的 head，或從它出發的乾淨鏈。第二個 parent（`-ExtraParent`）已包含在 base 分支目前的 tip 裡。推出的樹與重算的 merge 樹相同。這與合併證明的規則相同，不需要 patch-id。
+- `rebase`：推出的 commit 的 patch-id 等於審核請求記下的 patch-id，而且與請求 head 各自合併進 base 分支目前的 tip 後的 tree 相同。沒有 patch-id 的舊登記無法證明，所以會被拒絕。
+
+兩種證明都用 `GET git/ref/heads/<base>` 讀 tip，不用 PR 的 `base.sha`。GitHub 只在 head 被推送時更新 `base.sha`，所以 base 分支前進後它會落後。
+PR 的 `base.sha` 必須是 tip 的祖先。上次推送 head 之後被改寫過的 base 分支，什麼都證明不了。
 
 Owner review 之後，`-KeepCommits` 只允許一個重建的 commit，而且 parents 的值與順序都必須符合證明。不同時在寫入 push log 或任何遠端資料前拒絕。
 
 推出的 commit 還不存在，所以函式在本機建立一個樹與 parent 相同的探測 commit。探測 commit 不改任何 ref。
-`rebase` 除了 patch-id 之外，還要求整合後的 tree 相同：請求的 head 與探測 commit 各自合併進目前 base，必須得到同一棵 tree。只比 patch-id 不夠，因為它忽略空白與行號。
+`rebase` 除了 patch-id 之外，還要求整合後的 tree 相同：請求的 head 與探測 commit 各自合併進 base 分支目前的 tip，必須得到同一棵 tree。只比 patch-id 不夠，因為它忽略空白與行號。
 函式只讀一次 `HEAD`。檢查、diff 與發布的 commit 都用這一個 commit，即使 `HEAD` 在中途移動也一樣。
 函式從 ledger（`-LedgerPath`，預設值與其他函式相同）讀審核請求。
 符合例外時，函式在推送前往 push log 附加一行：`<時間> push after owner review kind=base-merge|rebase pr=#N branch=B parents=...`。檔案是 `-PushLogPath`，預設為 ledger 旁的 `push-after-review.log`。回傳物件的 `OwnerReviewPush` 帶有種類。
-其他在 owner review 之後的推送一律以 `#N has an owner review; push refused. Open a follow-up PR instead.` 拒絕，包括內容有改、用 `-KeepCommits` 推超過一個 commit、ledger 沒有該 PR 的登記，以及任何無法證明內容的情況。
+其他在 owner review 之後的推送一律以 `#N has an owner review; push refused. Open a follow-up PR instead.` 拒絕，包括內容有改、用 `-KeepCommits` 推超過一個 commit、ledger 沒有該 PR 的登記、base 分支的 tip 不包含 PR 的 `base.sha`，以及任何無法證明內容的情況。
 
 ```powershell
 Push-GhAppBranch -Worktree . -LocalBase '<LOCAL_BASE_SHA>' `

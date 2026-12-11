@@ -116,17 +116,20 @@ An open PR blocks a push unless `-AllowOpenPr` is present.
 Any owner review blocks a push even with that switch, with two exceptions.
 Both keep the content that the owner reviewed, and both still need `-AllowOpenPr`:
 
-- `base-merge`: the pushed commit is the old head plus one clean merge of the base branch. The old head is the review request head, or a clean chain from it. The second parent (`-ExtraParent`) is contained in the base branch. The pushed tree is the recomputed merge tree. This is the rule of the merge proof, and it needs no patch-id.
-- `rebase`: the pushed commit has the patch-id that the review request recorded and the tree of the request head once both are merged into the current base. A request recorded without a patch-id cannot prove this, so a legacy registration is refused.
+- `base-merge`: the pushed commit is the old head plus one clean merge of the base branch. The old head is the review request head, or a clean chain from it. The second parent (`-ExtraParent`) is contained in the current tip of the base branch. The pushed tree is the recomputed merge tree. This is the rule of the merge proof, and it needs no patch-id.
+- `rebase`: the pushed commit has the patch-id that the review request recorded and the tree of the request head once both are merged into the current tip of the base branch. A request recorded without a patch-id cannot prove this, so a legacy registration is refused.
+
+Both proofs read the tip with `GET git/ref/heads/<base>`. They do not use the PR's `base.sha`. GitHub moves `base.sha` only when the head is pushed, so it lags once the base branch moves.
+The PR's `base.sha` must be an ancestor of the tip. A base branch that was rewritten since the last push of the head proves nothing.
 
 After an owner review, `-KeepCommits` requires exactly one rebuilt commit whose parents, including their order, match the proven parents. A mismatch is refused before the push log or any remote write.
 
 The pushed commit does not exist yet, so the function builds a local probe commit with the same tree and parents. The probe changes no ref.
-`rebase` needs the patch-id and also the same integrated tree: the request head and the probe, each merged into the current base, must give one tree. The patch-id alone is not enough, because it ignores white space and line numbers.
+`rebase` needs the patch-id and also the same integrated tree: the request head and the probe, each merged into the current tip of the base branch, must give one tree. The patch-id alone is not enough, because it ignores white space and line numbers.
 The function reads `HEAD` once. The guard, the diff and the published commit all use that one commit, even if `HEAD` moves meanwhile.
 The function reads the review request from the ledger (`-LedgerPath`, default as for the other functions).
 When an exception applies, the function appends one line to the push log before it pushes: `<time> push after owner review kind=base-merge|rebase pr=#N branch=B parents=...`. The log is `-PushLogPath`, default `push-after-review.log` beside the ledger. The result has the kind in `OwnerReviewPush`.
-Every other push after an owner review is refused with `#N has an owner review; push refused. Open a follow-up PR instead.` That includes a push whose content changed, a `-KeepCommits` push of more than one commit, a PR with no ledger entry, and any failure to prove the content.
+Every other push after an owner review is refused with `#N has an owner review; push refused. Open a follow-up PR instead.` That includes a push whose content changed, a `-KeepCommits` push of more than one commit, a PR with no ledger entry, a base branch whose tip does not contain the PR's `base.sha`, and any failure to prove the content.
 `-ExtraParent` adds a second parent for a merge commit.
 
 ### Pushing a workflow file

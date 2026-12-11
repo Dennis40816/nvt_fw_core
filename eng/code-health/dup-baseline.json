@@ -8,11 +8,10 @@
  },
  "repos": {
   "core": {
-   "tokens": 638,
-   "commit": "03ca36d5fb41086312d12735f634d11b498d7e64",
+   "tokens": 456,
+   "commit": "7ee1c0d4ad517857467d2494c4c2f84460c71b09",
    "files": {
-    "src/Nvt.Core/Files/Windows/WindowsStablePathCustody.Promotion.cs": 456,
-    "src/Nvt.Core/Launcher/Coordination/LauncherBootstrapCoordinator.cs": 182
+    "src/Nvt.Core/Files/Windows/WindowsStablePathCustody.Promotion.cs": 456
    }
   }
  }
