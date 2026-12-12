@@ -106,6 +106,15 @@ public sealed partial class SystemExternalProcessRunner : IExternalProcessRunner
             result.ArgumentList.Add(argument);
         }
 
+        if (startInfo.EnvironmentOverride is { } environment)
+        {
+            result.Environment.Clear();
+            foreach ((string key, string value) in environment)
+            {
+                result.Environment.Add(key, value);
+            }
+        }
+
         return result;
     }
 }

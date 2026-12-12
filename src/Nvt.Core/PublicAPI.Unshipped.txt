@@ -733,3 +733,5 @@ static Nvt.Core.Theming.ColorContrast.EnsureRatio(uint foreground, uint backgrou
 static Nvt.Core.Theming.ColorContrast.Ratio(uint first, uint second) -> double
 static Nvt.Core.Theming.ColorMix.Blend(uint from, uint to, double amount) -> uint
 static Nvt.Core.Theming.ColorSeed.Derive(uint token, uint defaultSeed, uint seed) -> uint
+Nvt.Core.Processes.ExternalProcessStartInfo.EnvironmentOverride.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>?
+Nvt.Core.Processes.ExternalProcessStartInfo.ExternalProcessStartInfo(string! executablePath, string! workingDirectory, System.Collections.Generic.IEnumerable<string!>! arguments, System.TimeSpan timeout, System.Collections.Generic.IReadOnlyDictionary<string!, string!>? environment) -> void
