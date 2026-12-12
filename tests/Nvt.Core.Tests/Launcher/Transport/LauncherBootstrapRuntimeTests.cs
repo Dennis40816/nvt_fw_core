@@ -376,7 +376,10 @@ public sealed class LauncherBootstrapRuntimeTests
         public ValueTask<VersionManagerWriteLeaseResult> TryAcquireWriteLeaseAsync(TimeSpan waitTimeout, CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            Assert.Equal(LauncherBootstrapCoordinator.StartupWriterLeaseTimeout, waitTimeout);
+            TimeSpan expected = result.Issue == VersionManagerStateLoadIssue.Missing
+                ? TimeSpan.FromMilliseconds(250)
+                : LauncherBootstrapCoordinator.StartupWriterLeaseTimeout;
+            Assert.Equal(expected, waitTimeout);
             trace.Add("writer.acquire");
             return ValueTask.FromResult(new VersionManagerWriteLeaseResult(writer, writer == VersionManagerWriteLeaseIssue.None
                 ? new ActionDisposable(() => trace.Add("writer.dispose")) : null));

@@ -64,7 +64,7 @@ public sealed class CoordinationCrashMatrixTests
 
         LauncherBootstrapResult result = await coordinator.RunAsync(TestContext.Current.CancellationToken);
 
-        var expectedTrace = new List<string> { "acquire:2500000", "writer:None", "load:app", "load:launcher" };
+        var expectedTrace = new List<string> { "acquire:50000000", "writer:None", "load:app", "load:launcher" };
         bool guarded = plan.StartsWith("launcherGuard", StringComparison.Ordinal) || plan == "appGuardExisting";
         if (plan == "conflict" || guarded && lifetime != ManagedProcessLifetimeStatus.Exited)
         {
@@ -93,7 +93,7 @@ public sealed class CoordinationCrashMatrixTests
         else if (!rollback) { expectedTrace.Add("save:launcher:ActiveLaunchRecorded"); }
         expectedTrace.Add($"process:launcher:{running.OwnerAppVersion}");
         expectedTrace.Add("process:writer:released");
-        expectedTrace.Add("acquire:2500000");
+        expectedTrace.Add("acquire:50000000");
         expectedTrace.Add("writer:None");
         expectedTrace.Add("load:app");
         expectedTrace.Add("load:launcher");

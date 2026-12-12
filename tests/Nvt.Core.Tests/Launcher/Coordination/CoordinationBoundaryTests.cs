@@ -42,17 +42,17 @@ public sealed class CoordinationBoundaryTests
             .RunAsync(TestContext.Current.CancellationToken);
         Assert.Equal(LauncherBootstrapOutcome.Ready, launcherResult.Outcome);
         Assert.Equal(TimeSpan.FromTicks(ticks), Assert.Single(launcherProcess.Deadlines));
-        Assert.All(app.Waits.Skip(1), wait => Assert.Equal(TimeSpan.FromMilliseconds(250), wait));
+        Assert.All(app.Waits.Skip(1), wait => Assert.Equal(TimeSpan.FromSeconds(5), wait));
     }
 
-    /// <summary>Null overrides preserve the exact 20-second READY and five-second/250-ms writer defaults.</summary>
+    /// <summary>Null overrides preserve the exact 20-second READY and five-second writer defaults.</summary>
     [Fact]
     public async Task DefaultDeadlinesAndWriterBudgetsAreExact()
     {
         Assert.Equal(TimeSpan.FromSeconds(20), ManagedActivationCoordinator.DefaultReadyDeadline);
         Assert.Equal(TimeSpan.FromSeconds(20), LauncherBootstrapCoordinator.DefaultReadyDeadline);
         Assert.Equal(TimeSpan.FromSeconds(5), ManagedActivationCoordinator.DefaultWriterLeaseTimeout);
-        Assert.Equal(TimeSpan.FromMilliseconds(250), LauncherBootstrapCoordinator.StartupWriterLeaseTimeout);
+        Assert.Equal(TimeSpan.FromSeconds(5), LauncherBootstrapCoordinator.StartupWriterLeaseTimeout);
         string root = Path.GetFullPath("synthetic-boundary-root");
         using var app = new CoordinationStateStore(State(root));
         var process = new TraceApplicationProcess(app);
@@ -64,7 +64,7 @@ public sealed class CoordinationBoundaryTests
         Assert.Equal(TimeSpan.FromSeconds(20), Assert.Single(process.Deadlines));
         Assert.Equal(TimeSpan.FromSeconds(20), Assert.Single(launcherProcess.Deadlines));
         Assert.Equal(TimeSpan.FromSeconds(5), app.Waits[0]);
-        Assert.All(app.Waits.Skip(1), wait => Assert.Equal(TimeSpan.FromMilliseconds(250), wait));
+        Assert.All(app.Waits.Skip(1), wait => Assert.Equal(TimeSpan.FromSeconds(5), wait));
     }
 
     /// <summary>Zero and negative READY overrides fail at the frozen constructor check without acquiring a writer.</summary>

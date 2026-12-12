@@ -44,7 +44,7 @@ public sealed class ManagedLauncherEntryCoordinator
     public static readonly TimeSpan ProgressDelay = TimeSpan.FromMilliseconds(250);
 
     /// <summary>Hard cutoff for state and exact-root health observation.</summary>
-    public static TimeSpan DefaultHealthObservationDeadline => ProgressDelay;
+    public static TimeSpan DefaultHealthObservationDeadline => TimeSpan.FromSeconds(5);
 
     /// <summary>
     /// Admission work cutoff, including exact Bootstrap hashing on cold or scanned storage,

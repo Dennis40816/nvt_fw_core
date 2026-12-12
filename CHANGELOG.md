@@ -15,6 +15,7 @@ Each `core-v*` release ships `Nvt.Core` and `Nvt.Core.Avalonia` with the same ve
 
 ### Fixed
 
+- `Nvt.Core`: Launcher startup now allows up to five seconds each for the health check and the application-state writer to avoid premature health or state failures on busy machines. The progress hint can still appear after 250 ms.
 - `Nvt.Core`: Launcher startup preserves a claimed admission receipt, reports busy lifetimes at the deadline and waits for bounded cleanup on cancellation before process creation.
 - `Nvt.Core`: a contained process start that passes inherited handles no longer leaks the native attribute list buffer. The starter released the list with `DeleteProcThreadAttributeList` but never freed its memory. It now also calls `Marshal.FreeHGlobal`.
 

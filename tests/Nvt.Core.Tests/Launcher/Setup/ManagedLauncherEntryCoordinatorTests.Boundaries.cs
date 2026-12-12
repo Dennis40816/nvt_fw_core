@@ -154,16 +154,17 @@ public sealed partial class ManagedLauncherEntryCoordinatorTests
 
     /// <summary>Exact health expiry stops before handoff, including an uncooperative returned observation.</summary>
     [Theory]
-    [InlineData(249, ManagedLauncherEntryOutcome.LaunchInstalled)]
-    [InlineData(250, ManagedLauncherEntryOutcome.HealthUnavailable)]
-    [InlineData(251, ManagedLauncherEntryOutcome.HealthUnavailable)]
+    [InlineData(4_999, ManagedLauncherEntryOutcome.LaunchInstalled)]
+    [InlineData(5_000, ManagedLauncherEntryOutcome.HealthUnavailable)]
+    [InlineData(5_001, ManagedLauncherEntryOutcome.HealthUnavailable)]
     public async Task HealthObservationHonorsExactBoundary(int milliseconds, ManagedLauncherEntryOutcome expected)
     {
         string root = Root("health-boundary");
         var time = new ManualTimeProvider(DateTimeOffset.UnixEpoch);
         using var handoff = new RecordingBootstrapHandoff(ImmutableBootstrapCompletionOutcome.Ready);
         ManagedLauncherEntryCoordinator coordinator = Create(root, new EntryStateStore(BoundState(root)),
-            new AdvancingRootProbe(time, TimeSpan.FromMilliseconds(milliseconds)), handoff, timeProvider: time);
+            new AdvancingRootProbe(time, TimeSpan.FromMilliseconds(milliseconds)), handoff,
+            admissionDeadline: TimeSpan.FromSeconds(6), timeProvider: time);
 
         ManagedLauncherEntryResult result = await coordinator.RunAsync(TestContext.Current.CancellationToken);
 

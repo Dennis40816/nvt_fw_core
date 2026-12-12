@@ -704,9 +704,7 @@ public sealed partial class ManagedLauncherEntryCoordinatorTests : SetupTestWork
     public void PublishedStartupBudgetsMatchTheAcceptedContract()
     {
         Assert.Equal(TimeSpan.FromMilliseconds(250), ManagedLauncherEntryCoordinator.ProgressDelay);
-        Assert.Equal(
-            ManagedLauncherEntryCoordinator.ProgressDelay,
-            ManagedLauncherEntryCoordinator.DefaultHealthObservationDeadline);
+        Assert.Equal(TimeSpan.FromSeconds(5), ManagedLauncherEntryCoordinator.DefaultHealthObservationDeadline);
         Assert.Equal(
             TimeSpan.FromMilliseconds(5500),
             ManagedLauncherEntryCoordinator.DefaultAdmissionDeadline);
