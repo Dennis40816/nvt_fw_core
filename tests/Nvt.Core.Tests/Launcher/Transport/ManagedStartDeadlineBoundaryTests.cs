@@ -38,9 +38,10 @@ public sealed class ManagedStartDeadlineBoundaryTests
 
     /// <summary>Caller cancellation waits for pre-creation lease release before allowing retry.</summary>
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task CallerCancellationBeforeCreationReleasesLeaseBeforeRethrowing(bool workerThrowsCancellation)
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task CallerCancellationBeforeCreationReleasesLeaseBeforeRethrowing(int workerEnding)
     {
         using CancellationTokenSource caller = CancellationTokenSource.CreateLinkedTokenSource(
             TestContext.Current.CancellationToken);
@@ -57,9 +58,13 @@ public sealed class ManagedStartDeadlineBoundaryTests
                 entered.SetResult();
                 await release.Task.WaitAsync(TestContext.Current.CancellationToken);
                 Assert.False(deadline.TryBeginCreation());
-                return workerThrowsCancellation
-                    ? throw new OperationCanceledException(deadline.Token)
-                    : new(ManagedProcessStartOutcome.ReadyTimeout, null);
+                // 0 returns a result, 1 throws cancellation, 2 faults during cleanup.
+                return workerEnding switch
+                {
+                    1 => throw new OperationCanceledException(deadline.Token),
+                    2 => throw new IOException("Synthetic cleanup fault."),
+                    _ => new(ManagedProcessStartOutcome.ReadyTimeout, null),
+                };
             }
             finally
             {

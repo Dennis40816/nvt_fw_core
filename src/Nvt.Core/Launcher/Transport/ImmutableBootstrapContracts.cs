@@ -320,6 +320,10 @@ public sealed record ImmutableBootstrapStartResult(
 public interface IImmutableBootstrapHandoff
 {
     /// <summary>Verifies and starts the exact Root Bootstrap without waiting for child READY.</summary>
+    /// <remarks>
+    /// The caller chooses <paramref name="managedRoot"/>, for example an installed version directory.
+    /// It need not equal the configured managed root. The expected length and SHA-256 gate the launch.
+    /// </remarks>
     ValueTask<ImmutableBootstrapStartResult> StartAsync(
         string managedRoot,
         ManagedImmutableBootstrapIdentity expectedIdentity,

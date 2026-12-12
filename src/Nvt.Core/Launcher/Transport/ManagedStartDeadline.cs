@@ -91,16 +91,13 @@ internal sealed class ManagedStartDeadline
                     return result;
                 }
             }
-            catch (OperationCanceledException) when (cancelledBeforeCreation)
+            catch (Exception) when (cancelledBeforeCreation)
             {
-                // The worker has completed its pre-creation cleanup.
+                // Cancellation, a cleanup fault or the cleanup bound: caller cancellation still wins.
             }
             catch (TimeoutException)
             {
-                if (!cancelledBeforeCreation)
-                {
-                    return terminationUnconfirmed();
-                }
+                return terminationUnconfirmed();
             }
             throw;
         }
