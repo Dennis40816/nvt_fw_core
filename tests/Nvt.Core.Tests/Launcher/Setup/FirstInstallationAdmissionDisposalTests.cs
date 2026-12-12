@@ -98,7 +98,7 @@ public sealed class FirstInstallationAdmissionDisposalTests : FirstInstallationT
         public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
         {
             ITimer timer = manual.CreateTimer(callback, state, dueTime, period);
-            if (dueTime == ManagedFirstInstallationExperience.DefaultAdmissionOperationCutoff)
+            if (dueTime == ManagedLauncherEntryCoordinator.StartupHangGuard)
             {
                 return new DisposalObserverTimer(timer, onDispose);
             }

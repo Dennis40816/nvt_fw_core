@@ -15,7 +15,7 @@ Each `core-v*` release ships `Nvt.Core` and `Nvt.Core.Avalonia` with the same ve
 Tag `core-v0.9.13` on commit `<pending>` (#<pending>).
 
 This release adds a history tree, theme seeds and APIs for layout, RuntimeQuery, processes and files. It also changes Launcher startup and setup. The three packages are `Nvt.Core`, `Nvt.Core.Avalonia` and `Nvt.Core.TestSupport`.
-`PublicAPI.Unshipped.txt` records the C# API changes. `Nvt.Core` replaces five public Launcher signatures and removes one Launcher constant. `Nvt.Core.TestSupport` has no public API changes. The default palette stays the same. Hosts that override accent or surface colors should review the derived colors in Light and Dark.
+`PublicAPI.Unshipped.txt` records the C# API changes. `Nvt.Core` changes public Launcher constructor signatures and removes Launcher deadline members. Breaking changes lists each one. `Nvt.Core.TestSupport` has no public API changes. The default palette stays the same. Hosts that override accent or surface colors should review the derived colors in Light and Dark.
 
 ### Added
 
@@ -43,6 +43,7 @@ This release adds a history tree, theme seeds and APIs for layout, RuntimeQuery,
 
 ### Fixed
 
+- Each supervised Launcher startup operation now gets one 60-second hang guard, `ManagedLauncherEntryCoordinator.StartupHangGuard`, in place of nine separate deadlines. Slow first launches can finish after READY without leaving Setup in recovery. Setup's first writer acquisition and the application's reload after READY wait for the writer or cancellation.
 - Launcher startup no longer fails because time passed. It waits for local health checks and the startup state writer until they finish, fail with a typed error, or the caller cancels. The 250 ms threshold only signals progress. Bootstrap admission gets its full budget after local checks pass.
 - Launcher now finishes writing a claimed ADMITTED receipt even if the caller cancels the operation.
 - Application and Launcher starts now report `TerminationUnconfirmed` when the lifetime lease remains busy at the deadline.
@@ -58,6 +59,7 @@ This release adds a history tree, theme seeds and APIs for layout, RuntimeQuery,
 - The `ManagedApplicationStartupCoordinator` constructor now requires `IVersionManagementExperience` in place of `IManagedApplicationInitialization`. Pass the host's version management experience.
 - The `ManagedApplicationStartupResult` constructor now takes `VersionManagementSnapshot` in place of `ManagedMutationSnapshot`. `ManagedApplicationStartupResult.Snapshot` now returns `VersionManagementSnapshot`. After READY, the snapshot includes inventory, catalog and source status. Recompile hosts that use the changed Launcher APIs.
 - `ManagedLauncherEntryCoordinator` no longer has `DefaultHealthObservationDeadline` or the constructor parameter `healthObservationDeadline`. Local health observation has no time limit. Remove the argument. Use the new `RunAsync(Action?, CancellationToken)` overload to show progress.
+- Launcher startup deadlines are removed: `LauncherBootstrapCoordinator.DefaultReadyDeadline` and its constructor parameter `readyDeadline`, `ManagedActivationCoordinator.DefaultReadyDeadline` and `DefaultWriterLeaseTimeout`, `ManagedLauncherEntryCoordinator.DefaultAdmissionOperationCutoff`, `DefaultAdmissionDeadline`, `DefaultCompletionOperationCutoff` and `DefaultCompletionDeadline`, and `ManagedFirstInstallationExperience.DefaultAdmissionOperationCutoff` and `WriterLeaseTimeout`. The `ManagedLauncherEntryCoordinator` and `ManagedFirstInstallationExperience` constructors no longer take `admissionOperationCutoff` or `completionOperationCutoff`. Remove those arguments. Supervised startup uses `ManagedLauncherEntryCoordinator.StartupHangGuard`. `ManagedActivationCoordinator` still accepts `readyDeadline`.
 
 ## 0.9.12 - 2026-12-04
 

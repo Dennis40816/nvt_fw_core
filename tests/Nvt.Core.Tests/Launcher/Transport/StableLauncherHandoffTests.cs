@@ -115,7 +115,7 @@ public sealed class StableLauncherHandoffTests
         Assert.True(start.IsStarted);
         await using var launch = new BootstrapLaunchTestScope(Assert.IsType<ImmutableBootstrapProcessLaunch>(start.Launch));
         ImmutableBootstrapAdmissionResult result = await launch.WaitForAdmissionAsync(
-            new ImmutableBootstrapWaitBudget(TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(5_500)), TestContext.Current.CancellationToken);
+            TransportFixture.StartupBudget, TestContext.Current.CancellationToken);
         Assert.Equal(ImmutableBootstrapAdmissionOutcome.LaunchFailed, result.Outcome);
         Assert.Null(result.ExitCode);
         Assert.Equal(ImmutableBootstrapExitIssue.StartFailed, result.ExitIssue);
@@ -136,7 +136,7 @@ public sealed class StableLauncherHandoffTests
         Assert.True(start.IsStarted);
         await using var launch = new BootstrapLaunchTestScope(Assert.IsType<ImmutableBootstrapProcessLaunch>(start.Launch));
         InvalidDataException exception = await Assert.ThrowsAsync<InvalidDataException>(async () =>
-            await launch.WaitForAdmissionAsync(new ImmutableBootstrapWaitBudget(TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(5_500)),
+            await launch.WaitForAdmissionAsync(TransportFixture.StartupBudget,
                 TestContext.Current.CancellationToken));
         Assert.Equal("Bootstrap tree changed after executable verification.", exception.Message);
         Assert.Equal(1, lease.DisposeCount);
@@ -420,10 +420,11 @@ public sealed class StableLauncherHandoffTests
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         await cancellation.CancelAsync();
         ImmutableBootstrapAdmissionResult admission = await launch.WaitForAdmissionAsync(
-            new ImmutableBootstrapWaitBudget(TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(5_500)), cancellation.Token);
+            TransportFixture.StartupBudget, cancellation.Token);
         Assert.Equal(ImmutableBootstrapAdmissionOutcome.HealthUnavailable, admission.Outcome);
         Assert.True(admission.HasValidShape);
-        Assert.True(child.WaitForExit(5_000));
+        await SignalWait.WaitAsync(child.WaitForExitAsync(TestContext.Current.CancellationToken),
+            "Bootstrap descendant exit", cancellationToken: TestContext.Current.CancellationToken);
         Assert.True(termination.RootSignaled);
         Assert.Equal(1, lease.DisposeCount);
         Assert.Equal(ManagedProcessLifetimeLeaseAcquisitionOutcome.Acquired,

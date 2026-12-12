@@ -49,7 +49,7 @@ public sealed class ManagedApplicationStartupCoordinatorTests
         if (!readOnly)
         {
             Assert.Equal(outcome == ApplicationReadySignalOutcome.Reported
-                ? ManagedActivationCoordinator.DefaultWriterLeaseTimeout : TimeSpan.Zero, store.WaitTimeout);
+                ? LauncherBootstrapCoordinator.StartupWriterLeaseTimeout : TimeSpan.Zero, store.WaitTimeout);
         }
         Assert.Equal(outcome, result.ReadySignalOutcome);
         Assert.Equal(prior with { Inventory = result.Snapshot.Inventory }, result.Snapshot);

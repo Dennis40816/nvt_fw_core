@@ -43,31 +43,12 @@ public sealed class ManagedLauncherEntryCoordinator
     /// <summary>Delay before Presentation may show non-blocking startup progress.</summary>
     public static readonly TimeSpan ProgressDelay = TimeSpan.FromMilliseconds(250);
 
-    /// <summary>
-    /// Admission work cutoff, including exact Bootstrap hashing on cold or scanned storage,
-    /// while leaving bounded time to prove outer-tree cleanup.
-    /// </summary>
-    public static readonly TimeSpan DefaultAdmissionOperationCutoff = TimeSpan.FromSeconds(5);
+    /// <summary>Anti-hang guard for each supervised startup operation.</summary>
+    public static readonly TimeSpan StartupHangGuard = TimeSpan.FromSeconds(60);
 
-    /// <summary>Completion work cutoff, leaving bounded time to prove outer-tree cleanup.</summary>
-    public static readonly TimeSpan DefaultCompletionOperationCutoff = TimeSpan.FromMilliseconds(44500);
-
-    /// <summary>Maximum caller-visible cleanup observation after either operation cutoff.</summary>
+    /// <summary>Observation reserved for cleanup after failure or cancellation.</summary>
     public static readonly TimeSpan DefaultCleanupObservationBudget = TimeSpan.FromMilliseconds(500);
 
-    /// <summary>Bootstrap admission and cleanup deadline, starting after local observation.</summary>
-    public static TimeSpan DefaultAdmissionDeadline =>
-        DefaultAdmissionOperationCutoff + DefaultCleanupObservationBudget;
-
-    /// <summary>Independent Bootstrap/READY deadline including cleanup observation.</summary>
-    public static TimeSpan DefaultCompletionDeadline =>
-        DefaultCompletionOperationCutoff + DefaultCleanupObservationBudget;
-
-    private sealed record EntryBudgets(
-        TimeSpan AdmissionOperationCutoff,
-        TimeSpan CompletionOperationCutoff);
-
-    private readonly EntryBudgets _budgets;
     private readonly string _defaultManagedRoot;
     private readonly IImmutableBootstrapHandoff _handoff;
     private readonly IManagedDistributionPayloadSource _payloadSource;
@@ -85,8 +66,6 @@ public sealed class ManagedLauncherEntryCoordinator
         IManagedDistributionPayloadSource payloadSource,
         ManagedAppVersion runningLauncherVersion,
         IImmutableBootstrapHandoff handoff,
-        TimeSpan? admissionOperationCutoff = null,
-        TimeSpan? completionOperationCutoff = null,
         TimeProvider? timeProvider = null,
         Action<Exception>? observerDiagnostics = null)
     {
@@ -99,13 +78,6 @@ public sealed class ManagedLauncherEntryCoordinator
         _payloadSource = payloadSource ?? throw new ArgumentNullException(nameof(payloadSource));
         _runningLauncherVersion = runningLauncherVersion;
         _handoff = handoff ?? throw new ArgumentNullException(nameof(handoff));
-        TimeSpan admission = admissionOperationCutoff ?? DefaultAdmissionOperationCutoff;
-        TimeSpan completion = completionOperationCutoff ?? DefaultCompletionOperationCutoff;
-        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(admission, TimeSpan.Zero, nameof(admissionOperationCutoff));
-        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(completion, TimeSpan.Zero, nameof(completionOperationCutoff));
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(admission, SetupWaitBudget.MaximumTimerDuration, nameof(admissionOperationCutoff));
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(completion, SetupWaitBudget.MaximumTimerDuration, nameof(completionOperationCutoff));
-        _budgets = new(admission, completion);
         _timeProvider = timeProvider ?? TimeProvider.System;
         _observerDiagnostics = observerDiagnostics;
     }
@@ -132,7 +104,7 @@ public sealed class ManagedLauncherEntryCoordinator
 
         string rootIdentity = localHealth.ManagedRoot!;
         long admissionStarted = _timeProvider.GetTimestamp();
-        using var deadline = new CancellationTokenSource(_budgets.AdmissionOperationCutoff, _timeProvider);
+        using CancellationTokenSource deadline = new(StartupHangGuard, _timeProvider);
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(
             cancellationToken,
             deadline.Token);
@@ -197,25 +169,15 @@ public sealed class ManagedLauncherEntryCoordinator
         EntryContext context,
         CancellationToken cancellationToken)
     {
-        TimeSpan admissionDuration = _timeProvider.GetElapsedTime(context.AdmissionStarted);
-        if (admissionDuration >= _budgets.AdmissionOperationCutoff)
+        ImmutableBootstrapWaitBudget budget = RemainingBudget(_timeProvider.GetElapsedTime(context.AdmissionStarted));
+        if (budget.RemainingOperation == TimeSpan.Zero)
         {
             CancelDeadline(context.Deadline);
         }
         ImmutableBootstrapAdmissionResult admission = await context.Launch
-            .WaitForAdmissionAsync(
-                Budget(
-                    _budgets.AdmissionOperationCutoff,
-                    admissionDuration),
-                context.Linked.Token).ConfigureAwait(false);
-        if (!admission.HasValidShape)
-        {
-            return Result(
-                ManagedLauncherEntryOutcome.TerminationUnconfirmed,
-                context.ManagedRoot,
-                context.Started);
-        }
-        if (admission.Outcome == ImmutableBootstrapAdmissionOutcome.TerminationUnconfirmed)
+            .WaitForAdmissionAsync(budget, context.Linked.Token).ConfigureAwait(false);
+        if (!admission.HasValidShape ||
+            admission.Outcome == ImmutableBootstrapAdmissionOutcome.TerminationUnconfirmed)
         {
             return Result(
                 ManagedLauncherEntryOutcome.TerminationUnconfirmed,
@@ -224,7 +186,7 @@ public sealed class ManagedLauncherEntryCoordinator
         }
         if (admission.Outcome == ImmutableBootstrapAdmissionOutcome.Admitted &&
             (cancellationToken.IsCancellationRequested ||
-                _timeProvider.GetElapsedTime(context.AdmissionStarted) >= _budgets.AdmissionOperationCutoff))
+                _timeProvider.GetElapsedTime(context.AdmissionStarted) >= StartupHangGuard))
         {
             return await ObserveCleanupAsync(context, cancellationToken).ConfigureAwait(false);
         }
@@ -260,9 +222,7 @@ public sealed class ManagedLauncherEntryCoordinator
         CancellationToken cancellationToken)
     {
         CancelDeadline(context.Deadline);
-        TimeSpan cleanupRemaining = SetupWaitBudget.Remaining(
-            _budgets.AdmissionOperationCutoff + DefaultCleanupObservationBudget,
-            _timeProvider.GetElapsedTime(context.AdmissionStarted));
+        TimeSpan cleanupRemaining = RemainingBudget(_timeProvider.GetElapsedTime(context.AdmissionStarted)).RemainingTotal;
         if (cleanupRemaining == TimeSpan.Zero)
         {
             return Result(
@@ -270,13 +230,7 @@ public sealed class ManagedLauncherEntryCoordinator
                 context.ManagedRoot,
                 context.Started);
         }
-        // Early caller cancellation can leave the operation plus cleanup reserve above the timer ceiling.
-        TimeSpan cleanupTimer = cleanupRemaining > SetupWaitBudget.MaximumTimerDuration
-            ? SetupWaitBudget.MaximumTimerDuration
-            : cleanupRemaining;
-        using var cleanupDeadline = new CancellationTokenSource(
-            cleanupTimer,
-            _timeProvider);
+        using CancellationTokenSource cleanupDeadline = new(cleanupRemaining, _timeProvider);
         ImmutableBootstrapCompletionResult cleanup;
         try
         {
@@ -292,14 +246,7 @@ public sealed class ManagedLauncherEntryCoordinator
                 context.ManagedRoot,
                 context.Started);
         }
-        if (!cleanup.HasValidShape)
-        {
-            return Result(
-                ManagedLauncherEntryOutcome.TerminationUnconfirmed,
-                context.ManagedRoot,
-                context.Started);
-        }
-        if (cleanup.Outcome == ImmutableBootstrapCompletionOutcome.TerminationUnconfirmed)
+        if (!cleanup.HasValidShape || cleanup.Outcome == ImmutableBootstrapCompletionOutcome.TerminationUnconfirmed)
         {
             return Result(
                 ManagedLauncherEntryOutcome.TerminationUnconfirmed,
@@ -319,9 +266,7 @@ public sealed class ManagedLauncherEntryCoordinator
     {
         TimeSpan admissionElapsed = _timeProvider.GetElapsedTime(context.Started);
         long completionStarted = _timeProvider.GetTimestamp();
-        using var completionDeadline = new CancellationTokenSource(
-            _budgets.CompletionOperationCutoff,
-            _timeProvider);
+        using CancellationTokenSource completionDeadline = new(StartupHangGuard, _timeProvider);
         using var completionLinked = CancellationTokenSource.CreateLinkedTokenSource(
             cancellationToken,
             completionDeadline.Token);
@@ -330,9 +275,7 @@ public sealed class ManagedLauncherEntryCoordinator
         {
             completion = await context.Launch
                 .WaitForCompletionAsync(
-                    new ImmutableBootstrapWaitBudget(
-                        _budgets.CompletionOperationCutoff,
-                        _budgets.CompletionOperationCutoff + DefaultCleanupObservationBudget),
+                    RemainingBudget(_timeProvider.GetElapsedTime(completionStarted)),
                     completionLinked.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (
@@ -341,15 +284,9 @@ public sealed class ManagedLauncherEntryCoordinator
         {
             return CompletionResult(ManagedLauncherEntryOutcome.TerminationUnconfirmed, context, admissionElapsed);
         }
-        if (!completion.HasValidShape)
-        {
-            return CompletionResult(ManagedLauncherEntryOutcome.TerminationUnconfirmed, context, admissionElapsed);
-        }
-        if (completion.Outcome == ImmutableBootstrapCompletionOutcome.TerminationUnconfirmed)
-        {
-            return CompletionResult(ManagedLauncherEntryOutcome.TerminationUnconfirmed, context, admissionElapsed);
-        }
-        if (_timeProvider.GetElapsedTime(completionStarted) >= _budgets.CompletionOperationCutoff)
+        if (!completion.HasValidShape ||
+            completion.Outcome == ImmutableBootstrapCompletionOutcome.TerminationUnconfirmed ||
+            _timeProvider.GetElapsedTime(completionStarted) >= StartupHangGuard)
         {
             return CompletionResult(ManagedLauncherEntryOutcome.TerminationUnconfirmed, context, admissionElapsed);
         }
@@ -555,6 +492,15 @@ public sealed class ManagedLauncherEntryCoordinator
         deadline.Cancel();
     }
 
-    private static ImmutableBootstrapWaitBudget Budget(TimeSpan operation, TimeSpan elapsed) =>
-        SetupWaitBudget.FromElapsed(operation, elapsed, DefaultCleanupObservationBudget);
+    internal static ImmutableBootstrapWaitBudget RemainingBudget(TimeSpan elapsed)
+    {
+        return new(
+            Remaining(StartupHangGuard, elapsed),
+            Remaining(StartupHangGuard + DefaultCleanupObservationBudget, elapsed));
+    }
+
+    private static TimeSpan Remaining(TimeSpan total, TimeSpan elapsed)
+    {
+        return elapsed >= total ? TimeSpan.Zero : total - elapsed;
+    }
 }

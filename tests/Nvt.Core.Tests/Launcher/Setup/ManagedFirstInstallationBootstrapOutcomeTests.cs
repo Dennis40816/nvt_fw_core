@@ -11,64 +11,34 @@ namespace Nvt.Core.Tests.Launcher.Setup;
 /// <summary>Tests first-install Bootstrap outcomes and receipt boundaries.</summary>
 public sealed partial class ManagedFirstInstallationBootstrapOutcomeTests : FirstInstallationTestSupport
 {
-    /// <summary>
-    /// First install retains its own bounded package-admission budget.
-    /// </summary>
+    /// <summary>Setup removes the launch marker after slow admission and an independent READY wait.</summary>
     [Fact]
-    public async Task InstallUsesIndependentDefaultAdmissionBudget()
+    public async Task SlowFirstLaunchCompletesAndRemovesMarker()
     {
-        using InstallHarness harness = await CreateInstallHarnessAsync();
-        var time = new ManualTimeProvider(DateTimeOffset.UnixEpoch);
-        ImmutableBootstrapWaitBudget? observed = null;
-        harness.Handoff.AdmissionOutcome = ImmutableBootstrapAdmissionOutcome.HealthUnavailable;
-        harness.Handoff.AdmissionBudgetObserved = budget => observed = budget;
-        ManagedFirstInstallationExperience experience = Create(
-            harness.State,
-            harness.Roots,
-            harness.Payload,
-            harness.CandidateSource,
-            harness.Materializer,
-            harness.Handoff,
-            timeProvider: time);
+        ManualTimeProvider time = new(DateTimeOffset.UnixEpoch);
+        using InstallHarness harness = await CreateInstallHarnessAsync(timeProvider: time);
+        harness.Materializer.Transaction.BootstrapLeaseAcquireAction = () => time.Advance(TimeSpan.FromSeconds(31));
+        harness.Handoff.AdmissionAction = () => time.Advance(TimeSpan.FromSeconds(28));
+        harness.Handoff.CompletionAction = () => time.Advance(TimeSpan.FromSeconds(59));
 
-        ManagedFirstInstallationResult result = await experience.InstallAndLaunchAsync(
-            harness.Plan,
-            TestContext.Current.CancellationToken);
+        ManagedFirstInstallationResult result = await harness.Experience.InstallAndLaunchAsync(
+            harness.Plan, TestContext.Current.CancellationToken);
 
-        Assert.Equal(ManagedFirstInstallationOutcome.InstalledButLaunchFailed, result.Outcome);
-        Assert.Equal(
-            ManagedFirstInstallationExperience.DefaultAdmissionOperationCutoff,
-            observed?.RemainingOperation);
-        Assert.Equal(
-            ManagedFirstInstallationExperience.DefaultAdmissionOperationCutoff +
-            ManagedLauncherEntryCoordinator.DefaultCleanupObservationBudget,
-            observed?.RemainingTotal);
-        Assert.True(
-            ManagedFirstInstallationExperience.DefaultAdmissionOperationCutoff >
-            ManagedLauncherEntryCoordinator.DefaultAdmissionOperationCutoff);
-        Assert.Equal(
-            TimeSpan.FromSeconds(30),
-            ManagedFirstInstallationExperience.DefaultAdmissionOperationCutoff);
+        Assert.Equal(ManagedFirstInstallationOutcome.Completed, result.Outcome);
+        Assert.Equal(1, harness.Materializer.Transaction.RecordLaunchCount);
+        Assert.Equal(1, harness.Materializer.Transaction.CompleteCount);
     }
 
     /// <summary>Bootstrap custody acquisition is included in the single Setup admission budget.</summary>
     [Fact]
     public async Task InstallBootstrapLeaseAcquisitionUsesAdmissionBudget()
     {
-        using InstallHarness harness = await CreateInstallHarnessAsync();
-        var time = new ManualTimeProvider(DateTimeOffset.UnixEpoch);
+        ManualTimeProvider time = new(DateTimeOffset.UnixEpoch);
+        using InstallHarness harness = await CreateInstallHarnessAsync(timeProvider: time);
         harness.Materializer.Transaction.BootstrapLeaseAcquireAction = () =>
-            time.Advance(TimeSpan.FromSeconds(31));
-        ManagedFirstInstallationExperience experience = Create(
-            harness.State,
-            harness.Roots,
-            harness.Payload,
-            harness.CandidateSource,
-            harness.Materializer,
-            harness.Handoff,
-            timeProvider: time);
+            time.Advance(TimeSpan.FromSeconds(60));
 
-        ManagedFirstInstallationResult result = await experience.InstallAndLaunchAsync(
+        ManagedFirstInstallationResult result = await harness.Experience.InstallAndLaunchAsync(
             harness.Plan,
             TestContext.Current.CancellationToken);
 
@@ -78,6 +48,8 @@ public sealed partial class ManagedFirstInstallationBootstrapOutcomeTests : Firs
                 ManagedFirstInstallationLaunchStage.BootstrapStart,
                 ManagedFirstInstallationLaunchIssue.TimedOut),
             result.LaunchFailure);
+        Assert.Equal(1, harness.Materializer.Transaction.RecordLaunchCount);
+        Assert.Equal(0, harness.Materializer.Transaction.CompleteCount);
         Assert.Equal(1, harness.Materializer.Transaction.BootstrapLeaseAcquireCount);
         Assert.Equal(0, harness.Handoff.StartCount);
     }
@@ -86,30 +58,20 @@ public sealed partial class ManagedFirstInstallationBootstrapOutcomeTests : Firs
     [Fact]
     public async Task InstallAdmissionBudgetIncludesStartElapsed()
     {
-        using InstallHarness harness = await CreateInstallHarnessAsync();
-        var time = new ManualTimeProvider(DateTimeOffset.UnixEpoch);
+        ManualTimeProvider time = new(DateTimeOffset.UnixEpoch);
+        using InstallHarness harness = await CreateInstallHarnessAsync(timeProvider: time);
         ImmutableBootstrapWaitBudget? observed = null;
-        harness.Handoff.StartAction = () => time.Advance(TimeSpan.FromMilliseconds(600));
+        harness.Handoff.StartAction = () => time.Advance(TimeSpan.FromSeconds(59));
         harness.Handoff.AdmissionOutcome = ImmutableBootstrapAdmissionOutcome.HealthUnavailable;
         harness.Handoff.AdmissionBudgetObserved = budget => observed = budget;
-        ManagedFirstInstallationExperience experience = Create(
-            harness.State,
-            harness.Roots,
-            harness.Payload,
-            harness.CandidateSource,
-            harness.Materializer,
-            harness.Handoff,
-            TimeSpan.FromMilliseconds(1500),
-            TimeSpan.FromMilliseconds(44500),
-            time);
 
-        ManagedFirstInstallationResult result = await experience.InstallAndLaunchAsync(
+        ManagedFirstInstallationResult result = await harness.Experience.InstallAndLaunchAsync(
             harness.Plan,
             TestContext.Current.CancellationToken);
 
         Assert.Equal(ManagedFirstInstallationOutcome.InstalledButLaunchFailed, result.Outcome);
-        Assert.Equal(TimeSpan.FromMilliseconds(900), observed?.RemainingOperation);
-        Assert.Equal(TimeSpan.FromMilliseconds(1400), observed?.RemainingTotal);
+        Assert.Equal(TimeSpan.FromSeconds(1), observed?.RemainingOperation);
+        Assert.Equal(TimeSpan.FromMilliseconds(1500), observed?.RemainingTotal);
     }
 
     /// <summary>A start that returns only after the admission cutoff can never complete Setup.</summary>
@@ -119,25 +81,20 @@ public sealed partial class ManagedFirstInstallationBootstrapOutcomeTests : Firs
     public async Task InstallRejectsReceiptReturnedAfterAdmissionCutoff(
         bool admissionIgnoresCancellation)
     {
-        using InstallHarness harness = await CreateInstallHarnessAsync();
-        var time = new ManualTimeProvider(DateTimeOffset.UnixEpoch);
-        harness.Handoff.StartAction = () => time.Advance(TimeSpan.FromMilliseconds(100));
+        ManualTimeProvider time = new(DateTimeOffset.UnixEpoch);
+        using InstallHarness harness = await CreateInstallHarnessAsync(timeProvider: time);
+        harness.Handoff.StartAction = () => time.Advance(TimeSpan.FromSeconds(60));
         harness.Handoff.IgnoreAdmissionCancellation = admissionIgnoresCancellation;
-        ManagedFirstInstallationExperience experience = Create(
-            harness.State,
-            harness.Roots,
-            harness.Payload,
-            harness.CandidateSource,
-            harness.Materializer,
-            harness.Handoff,
-            TimeSpan.FromMilliseconds(20),
-            timeProvider: time);
 
-        ManagedFirstInstallationResult result = await experience.InstallAndLaunchAsync(
+        ManagedFirstInstallationResult result = await harness.Experience.InstallAndLaunchAsync(
             harness.Plan,
             TestContext.Current.CancellationToken);
 
         Assert.Equal(ManagedFirstInstallationOutcome.InstalledButLaunchFailed, result.Outcome);
+        Assert.Equal(new ManagedFirstInstallationLaunchFailure(
+            ManagedFirstInstallationLaunchStage.LauncherAdmission, ManagedFirstInstallationLaunchIssue.TimedOut),
+            result.LaunchFailure);
+        Assert.Equal(1, harness.Materializer.Transaction.RecordLaunchCount);
         Assert.True(harness.Handoff.LastLaunch?.Disposed);
         Assert.Equal(0, harness.Materializer.Transaction.CompleteCount);
     }
@@ -162,25 +119,20 @@ public sealed partial class ManagedFirstInstallationBootstrapOutcomeTests : Firs
     [Fact]
     public async Task InstallRejectsReadyReturnedAfterCompletionCutoff()
     {
-        using InstallHarness harness = await CreateInstallHarnessAsync();
-        var time = new ManualTimeProvider(DateTimeOffset.UnixEpoch);
-        harness.Handoff.CompletionAction = () => time.Advance(TimeSpan.FromSeconds(1));
-        ManagedFirstInstallationExperience experience = Create(
-            harness.State,
-            harness.Roots,
-            harness.Payload,
-            harness.CandidateSource,
-            harness.Materializer,
-            harness.Handoff,
-            TimeSpan.FromSeconds(1),
-            TimeSpan.FromMilliseconds(500),
-            time);
+        ManualTimeProvider time = new(DateTimeOffset.UnixEpoch);
+        using InstallHarness harness = await CreateInstallHarnessAsync(timeProvider: time);
+        harness.Handoff.CompletionAction = () => time.Advance(TimeSpan.FromSeconds(60));
 
-        ManagedFirstInstallationResult result = await experience.InstallAndLaunchAsync(
+        ManagedFirstInstallationResult result = await harness.Experience.InstallAndLaunchAsync(
             harness.Plan,
             TestContext.Current.CancellationToken);
 
         Assert.Equal(ManagedFirstInstallationOutcome.InstalledButLaunchFailed, result.Outcome);
+        Assert.Equal(new ManagedFirstInstallationLaunchFailure(
+            ManagedFirstInstallationLaunchStage.ApplicationReady, ManagedFirstInstallationLaunchIssue.TimedOut),
+            result.LaunchFailure);
+        Assert.Equal(1, harness.Materializer.Transaction.RecordLaunchCount);
+        Assert.True(harness.Handoff.LastLaunch?.Disposed);
         Assert.Equal(0, harness.Materializer.Transaction.CompleteCount);
     }
 
@@ -198,12 +150,12 @@ public sealed partial class ManagedFirstInstallationBootstrapOutcomeTests : Firs
             harness.CandidateSource,
             harness.Materializer,
             handoff,
-            TimeSpan.FromMilliseconds(25), timeProvider: time);
+            timeProvider: time);
 
         Task<ManagedFirstInstallationResult> running = experience.InstallAndLaunchAsync(
             harness.Plan, TestContext.Current.CancellationToken).AsTask();
         await handoff.Entered.WaitAsync(TestContext.Current.CancellationToken);
-        time.Advance(TimeSpan.FromMilliseconds(25));
+        time.Advance(TimeSpan.FromSeconds(60));
         ManagedFirstInstallationResult result = await running.WaitAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(ManagedFirstInstallationOutcome.InstalledButLaunchFailed, result.Outcome);
@@ -214,6 +166,7 @@ public sealed partial class ManagedFirstInstallationBootstrapOutcomeTests : Firs
             result.LaunchFailure);
         Assert.Equal(1, handoff.StartCount);
         Assert.Equal(1, harness.Materializer.Transaction.RecordLaunchCount);
+        Assert.Equal(0, harness.Materializer.Transaction.CompleteCount);
         Assert.False(handoff.ContractViolated);
     }
 

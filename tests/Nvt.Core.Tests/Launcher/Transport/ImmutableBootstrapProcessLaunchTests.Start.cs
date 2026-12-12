@@ -30,7 +30,7 @@ public sealed partial class ImmutableBootstrapProcessLaunchTests
         await using var launch = new BootstrapLaunchTestScope(receipt);
 
         ImmutableBootstrapAdmissionResult result = await launch.WaitForAdmissionAsync(
-            _admissionBudget, TestContext.Current.CancellationToken);
+            TransportFixture.StartupBudget, TestContext.Current.CancellationToken);
 
         Assert.Equal(ImmutableBootstrapAdmissionOutcome.LaunchFailed, result.Outcome);
         Assert.Null(result.ExitCode);
@@ -55,7 +55,7 @@ public sealed partial class ImmutableBootstrapProcessLaunchTests
         await using var launch = new BootstrapLaunchTestScope(receipt);
 
         ImmutableBootstrapAdmissionResult result = await launch.WaitForAdmissionAsync(
-            _admissionBudget, TestContext.Current.CancellationToken);
+            TransportFixture.StartupBudget, TestContext.Current.CancellationToken);
 
         Assert.Equal(ImmutableBootstrapAdmissionOutcome.HealthUnavailable, result.Outcome);
         Assert.Null(result.ExitCode);

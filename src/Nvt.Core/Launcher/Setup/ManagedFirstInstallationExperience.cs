@@ -11,14 +11,6 @@ namespace Nvt.Core.Launcher.Setup;
 /// <summary>Single Application owner for genuinely-absent first installation.</summary>
 public sealed class ManagedFirstInstallationExperience
 {
-    /// <summary>Bounded wait for the canonical cross-process state writer.</summary>
-    public static readonly TimeSpan WriterLeaseTimeout = TimeSpan.FromSeconds(5);
-
-    /// <summary>
-    /// Bounded first-install admission wait from the recorded Bootstrap launch through Launcher admission.
-    /// </summary>
-    public static readonly TimeSpan DefaultAdmissionOperationCutoff = TimeSpan.FromSeconds(30);
-
     private readonly FirstInstallationServices _services;
     private readonly Action<Exception>? _observerDiagnostics;
 
@@ -31,8 +23,6 @@ public sealed class ManagedFirstInstallationExperience
         IFreshInstallationCandidateSource candidateSource,
         IManagedFirstInstallationRootMaterializer rootMaterializer,
         IImmutableBootstrapLeaseHandoff handoff,
-        TimeSpan? admissionOperationCutoff = null,
-        TimeSpan? completionOperationCutoff = null,
         TimeProvider? timeProvider = null,
         Action<Exception>? observerDiagnostics = null)
     {
@@ -46,18 +36,10 @@ public sealed class ManagedFirstInstallationExperience
         IFreshInstallationCandidateSource candidateSourceValue = candidateSource ?? throw new ArgumentNullException(nameof(candidateSource));
         IManagedFirstInstallationRootMaterializer rootMaterializerValue = rootMaterializer ?? throw new ArgumentNullException(nameof(rootMaterializer));
         IImmutableBootstrapLeaseHandoff handoffValue = handoff ?? throw new ArgumentNullException(nameof(handoff));
-        TimeSpan admissionOperationCutoffValue = admissionOperationCutoff ?? DefaultAdmissionOperationCutoff;
-        TimeSpan completionOperationCutoffValue = completionOperationCutoff ??
-            ManagedLauncherEntryCoordinator.DefaultCompletionOperationCutoff;
-        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(admissionOperationCutoffValue, TimeSpan.Zero, nameof(admissionOperationCutoff));
-        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(completionOperationCutoffValue, TimeSpan.Zero, nameof(completionOperationCutoff));
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(admissionOperationCutoffValue, SetupWaitBudget.MaximumTimerDuration, nameof(admissionOperationCutoff));
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(completionOperationCutoffValue, SetupWaitBudget.MaximumTimerDuration, nameof(completionOperationCutoff));
-        TimeProvider timeProviderValue = timeProvider ?? TimeProvider.System;
         _observerDiagnostics = observerDiagnostics;
         _services = new(statePathIdentityValue, stateStoreValue, rootProbeValue,
             payloadSourceValue, candidateSourceValue, rootMaterializerValue, handoffValue,
-            new(admissionOperationCutoffValue, completionOperationCutoffValue), timeProviderValue);
+            timeProvider ?? TimeProvider.System);
     }
 
     /// <summary>Builds one immutable plan without persistent mutation.</summary>

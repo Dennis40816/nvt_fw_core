@@ -29,6 +29,8 @@ internal class CoordinationStateStore : IVersionManagerStateStore, IDisposable
     internal int FailOnSave { get; set; }
     internal List<TimeSpan> Waits { get; } = [];
     internal List<string> Trace { get; } = [];
+    // Guard: each scenario configures the writer before starting the operation.
+    internal WriteLeaseOperations LeaseOperations { get; set; } = WriteLeaseOperations.Default;
     internal Action? BeforeAcquire { get; set; }
     internal Action<VersionManagerState>? BeforeSave { get; set; }
     internal Action? BeforeLoad { get; set; }
@@ -40,7 +42,8 @@ internal class CoordinationStateStore : IVersionManagerStateStore, IDisposable
         WriteLeaseCount++;
         Waits.Add(waitTimeout);
         Trace.Add($"acquire:{waitTimeout.Ticks}");
-        _lease = await _file.TryAcquireWriteLeaseAsync(waitTimeout, cancellationToken);
+        _lease = await FileSystemVersionManagerWriteLease.TryAcquireAsync(
+            StatePath, waitTimeout, LeaseOperations, cancellationToken);
         Trace.Add($"writer:{_lease.Issue}");
         return _lease;
     }

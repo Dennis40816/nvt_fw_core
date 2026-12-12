@@ -5,6 +5,7 @@ using System.Diagnostics;
 using System.Globalization;
 using Nvt.Core.Launcher.Contracts;
 using Nvt.Core.Launcher.Coordination;
+using Nvt.Core.Launcher.Setup;
 using Nvt.Core.Launcher.Transport;
 using Nvt.Core.TestSupport;
 using Nvt.Core.Tests.Processes;
@@ -323,7 +324,7 @@ public sealed class AnonymousPipeManagedApplicationProcessTests
             var process = new AnonymousPipeManagedApplicationProcess(TransportFixture.Descriptor, 128,
                 StatePath, JobNamePrefix, termination ?? ManagedProcessTermination.Instance, effective);
             return await process.StartUntilReadyAsync(Root, TransportFixture.Version, lease,
-                TimeSpan.FromSeconds(5), cancellationToken == default
+                ManagedLauncherEntryCoordinator.StartupHangGuard, cancellationToken == default
                     ? TestContext.Current.CancellationToken : cancellationToken);
         }
 
