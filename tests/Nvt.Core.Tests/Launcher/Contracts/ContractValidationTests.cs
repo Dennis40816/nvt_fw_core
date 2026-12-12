@@ -10,6 +10,42 @@ public sealed class ContractValidationTests
 {
     private const string LowerSha256 = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 
+    /// <summary>Catalog paths use the public structural check independently of the package extension.</summary>
+    [Fact]
+    public void SafeRelativePathIsPublicAndAcceptsPortableNames()
+    {
+        Assert.True(typeof(ContractValidation).IsPublic);
+        Assert.NotNull(typeof(ContractValidation).GetMethod(nameof(ContractValidation.IsSafeRelativePath)));
+        Assert.True(ContractValidation.IsSafeRelativePath("packages/update.zip"));
+        Assert.True(ContractValidation.IsSafeRelativePath("packages/file.bin"));
+        Assert.True(ContractValidation.IsSafeRelativePath(new string('a', 512)));
+        Assert.False(ContractValidation.IsSafeRelativePath(new string('a', 513)));
+    }
+
+    /// <summary>Unsafe catalog paths and Windows device names fail before filesystem access.</summary>
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData(" ")]
+    [InlineData("/absolute.zip")]
+    [InlineData(@"packages\file.zip")]
+    [InlineData("packages:file.zip")]
+    [InlineData("packages/\u0001.zip")]
+    [InlineData("packages//file.zip")]
+    [InlineData("packages/./file.zip")]
+    [InlineData("packages/../file.zip")]
+    [InlineData("packages/name /file.zip")]
+    [InlineData("packages/name./file.zip")]
+    [InlineData("packages/CON/update.zip")]
+    [InlineData("packages/nul.zip")]
+    [InlineData("packages/COM1.bin/update.zip")]
+    [InlineData("packages/LPT9/update.zip")]
+    [InlineData("packages/CONIN$/update.zip")]
+    public void UnsafePackagePathShapesFailClosed(string? path)
+    {
+        Assert.False(ContractValidation.IsSafeRelativePath(path));
+    }
+
     /// <summary>An accepted condition returns the value, not the message or the parameter name.</summary>
     [Fact]
     public void RejectOrReturnReturnsTheValueWhenTheConditionIsFalse()
