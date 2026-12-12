@@ -241,7 +241,8 @@ internal sealed class BootstrapAdmissionSignal : IDisposable
         return new(BootstrapAdmissionInheritanceOutcome.Inherited, ownedHandle);
     }
 
-    internal async ValueTask<bool> ReportAdmittedAsync(CancellationToken cancellationToken)
+    internal async ValueTask<bool> ReportAdmittedAsync(
+        CancellationToken cancellationToken, Action? beforeWrite = null, Action? beforeFlush = null)
     {
         if (Outcome == BootstrapAdmissionInheritanceOutcome.NotInherited)
         {
@@ -251,6 +252,7 @@ internal sealed class BootstrapAdmissionSignal : IDisposable
         {
             return false;
         }
+        cancellationToken.ThrowIfCancellationRequested();
         int prior = Interlocked.CompareExchange(ref _reported, (int)AdmissionPhase.Reporting, (int)AdmissionPhase.Pending);
         if (prior == (int)AdmissionPhase.Reported)
         {
@@ -264,9 +266,11 @@ internal sealed class BootstrapAdmissionSignal : IDisposable
         {
             await using var pipe = new AnonymousPipeClientStream(PipeDirection.Out, _handle!);
             _handle = null;
-            await pipe.WriteAsync(Encoding.UTF8.GetBytes(AdmittedLine), cancellationToken)
+            beforeWrite?.Invoke();
+            await pipe.WriteAsync(Encoding.UTF8.GetBytes(AdmittedLine), CancellationToken.None)
                 .ConfigureAwait(false);
-            await pipe.FlushAsync(cancellationToken).ConfigureAwait(false);
+            beforeFlush?.Invoke();
+            await pipe.FlushAsync(CancellationToken.None).ConfigureAwait(false);
             Volatile.Write(ref _reported, (int)AdmissionPhase.Reported);
             return true;
         }

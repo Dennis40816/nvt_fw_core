@@ -244,17 +244,32 @@ public sealed class BootstrapStartupProtocolTests
     }
 
     /// <summary>ADMITTED is exactly nine UTF-8 bytes, emitted once, with EOF after the owned handle closes.</summary>
-    [Fact]
-    public async Task BootstrapAdmissionWritesExactBytesOnce()
+    [Theory]
+    [InlineData("entry")]
+    [InlineData("write")]
+    [InlineData("flush")]
+    public async Task AdmissionCancellationPreservesFallbackAndWritesExactlyOnce(string cancelAt)
     {
         RequireWindows();
         using var pipe = new AnonymousPipeServerStream(PipeDirection.In, HandleInheritability.Inheritable);
         string duplicate = WindowsPipeHandles.DuplicateClient(pipe);
         using var environment = AdmissionEnvironment(duplicate);
+        using var expiry = new CancellationTokenSource();
         using BootstrapAdmissionSignal signal = BootstrapAdmissionSignal.Capture(TransportFixture.Names);
         Assert.Equal(0u, WindowsPipeHandles.Flags(duplicate) & 1u);
         pipe.DisposeLocalCopyOfClientHandle();
-        Assert.True(await signal.ReportAdmittedAsync(TestContext.Current.CancellationToken));
+        if (cancelAt == "entry")
+        {
+            await expiry.CancelAsync();
+            _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => signal.ReportAdmittedAsync(expiry.Token).AsTask());
+        }
+        else
+        {
+            Assert.True(await signal.ReportAdmittedAsync(expiry.Token,
+                beforeWrite: cancelAt == "write" ? expiry.Cancel : null,
+                beforeFlush: cancelAt == "flush" ? expiry.Cancel : null));
+        }
+        Assert.True(expiry.IsCancellationRequested);
         Assert.True(await signal.ReportAdmittedAsync(TestContext.Current.CancellationToken));
         using var bytes = new MemoryStream();
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
