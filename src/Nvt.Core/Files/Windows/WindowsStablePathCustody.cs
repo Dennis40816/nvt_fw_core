@@ -119,7 +119,11 @@ internal readonly record struct WindowsStableTreeLimits
         new(maximumDirectories);
 }
 
-internal readonly record struct WindowsStablePathIdentity(
+/// <summary>Identifies a file on a Windows volume using the complete 128-bit file ID.</summary>
+/// <param name="VolumeSerialNumber">Serial number of the containing volume.</param>
+/// <param name="FileIdLow">Low 64 bits of the file ID.</param>
+/// <param name="FileIdHigh">High 64 bits of the file ID.</param>
+public readonly record struct WindowsStablePathIdentity(
     ulong VolumeSerialNumber,
     ulong FileIdLow,
     ulong FileIdHigh);
@@ -129,7 +133,7 @@ internal sealed record WindowsStableOwnedTreeSnapshot(
     IReadOnlyDictionary<string, WindowsStablePathIdentity> Directories);
 
 /// <summary>Owns one no-follow Windows path binding until disposal.</summary>
-internal sealed partial class WindowsStablePathCustody : IDisposable
+public sealed partial class WindowsStablePathCustody : IDisposable
 {
     private readonly Dictionary<string, HeldEntry> _files;
     internal static StringComparer PathComparer => OperatingSystem.IsWindows()
@@ -377,7 +381,9 @@ internal sealed partial class WindowsStablePathCustody : IDisposable
         }
     }
 
-    public void Dispose()
+    void IDisposable.Dispose() => Dispose();
+
+    internal void Dispose()
     {
         if (_disposed)
         {

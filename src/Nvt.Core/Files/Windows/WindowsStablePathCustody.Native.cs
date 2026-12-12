@@ -5,7 +5,7 @@ using Microsoft.Win32.SafeHandles;
 
 namespace Nvt.Core.Files.Windows;
 
-internal sealed partial class WindowsStablePathCustody
+public sealed partial class WindowsStablePathCustody
 {
     [System.Diagnostics.CodeAnalysis.SuppressMessage(
         "Reliability",
@@ -270,7 +270,9 @@ internal sealed partial class WindowsStablePathCustody
         }
     }
 
-    internal static int CreateRelative(
+    /// <summary>Opens or creates one child of a Windows directory using native access, sharing, options and disposition flags.</summary>
+    /// <returns>The raw NTSTATUS. The caller retains the parent and must dispose the returned handle even on failure.</returns>
+    public static int CreateRelative(
         SafeFileHandle parent,
         string name,
         uint desiredAccess,
@@ -279,6 +281,7 @@ internal sealed partial class WindowsStablePathCustody
         uint createDisposition,
         out SafeFileHandle handle)
     {
+        ArgumentNullException.ThrowIfNull(parent);
         if (!IsSingleComponent(name))
         {
             handle = new SafeFileHandle(IntPtr.Zero, ownsHandle: true);
@@ -347,26 +350,29 @@ internal sealed partial class WindowsStablePathCustody
 
     internal static bool HasExpectedType(SafeFileHandle handle, bool directory)
     {
-        return TryGetAttributes(handle, out NativeMethods.FileAttributeTagInfo attributes) &&
-            (attributes.FileAttributes & NativeMethods.ReparsePointAttribute) == 0 &&
-            (attributes.FileAttributes & NativeMethods.DirectoryAttribute) != 0 == directory;
+        return TryGetAttributes(handle, out FileAttributes attributes, out _) &&
+            (attributes & FileAttributes.ReparsePoint) == 0 &&
+            (attributes & FileAttributes.Directory) != 0 == directory;
     }
 
     private static bool IsDirectory(SafeFileHandle handle)
     {
-        return TryGetAttributes(handle, out NativeMethods.FileAttributeTagInfo attributes) &&
-            (attributes.FileAttributes & NativeMethods.DirectoryAttribute) != 0;
+        return TryGetAttributes(handle, out FileAttributes attributes, out _) &&
+            (attributes & FileAttributes.Directory) != 0;
     }
 
-    private static bool TryGetAttributes(
-        SafeFileHandle handle,
-        out NativeMethods.FileAttributeTagInfo attributes)
+    /// <summary>Reads attributes from a borrowed Windows handle and returns the Win32 error on failure.</summary>
+    public static bool TryGetAttributes(SafeFileHandle handle, out FileAttributes attributes, out int nativeError)
     {
-        return NativeMethods.GetFileInformationByHandleEx(
+        ArgumentNullException.ThrowIfNull(handle);
+        bool success = NativeMethods.GetFileInformationByHandleEx(
             handle,
             NativeMethods.FileAttributeTagInfoClass,
-            out attributes,
+            out NativeMethods.FileAttributeTagInfo native,
             checked((uint)Marshal.SizeOf<NativeMethods.FileAttributeTagInfo>()));
+        nativeError = success ? 0 : Marshal.GetLastPInvokeError();
+        attributes = success ? (FileAttributes)native.FileAttributes : default;
+        return success;
     }
 
     private static bool IsSameIdentity(SafeFileHandle left, SafeFileHandle right)
@@ -376,15 +382,31 @@ internal sealed partial class WindowsStablePathCustody
             leftIdentity == rightIdentity;
     }
 
-    internal static bool TryGetIdentity(
-        SafeFileHandle handle,
-        out WindowsStablePathIdentity identity)
+    /// <summary>Opens a Windows file or directory with zero desired access and read, write and delete sharing.</summary>
+    /// <returns>A caller-owned handle. On failure it is invalid and <paramref name="nativeError"/> holds the Win32 error.</returns>
+    public static SafeFileHandle OpenIdentityHandle(string path, out int nativeError)
     {
+        ArgumentNullException.ThrowIfNull(path);
+        SafeFileHandle handle = NativeMethods.CreateFile(path, 0,
+            NativeMethods.ShareRead | NativeMethods.ShareWrite | NativeMethods.ShareDelete,
+            0, NativeMethods.OpenExisting, NativeMethods.BackupSemantics, 0);
+        nativeError = handle.IsInvalid ? Marshal.GetLastPInvokeError() : 0;
+        return handle;
+    }
+
+    internal static bool TryGetIdentity(SafeFileHandle handle, out WindowsStablePathIdentity identity) =>
+        TryGetIdentity(handle, out identity, out _);
+
+    /// <summary>Reads the volume serial number and file ID from a borrowed Windows handle, preserving the Win32 error on failure.</summary>
+    public static bool TryGetIdentity(SafeFileHandle handle, out WindowsStablePathIdentity identity, out int nativeError)
+    {
+        ArgumentNullException.ThrowIfNull(handle);
         bool success = NativeMethods.GetFileIdentityByHandle(
             handle,
             NativeMethods.FileIdInfoClass,
             out NativeMethods.FileIdInfo native,
             checked((uint)Marshal.SizeOf<NativeMethods.FileIdInfo>()));
+        nativeError = success ? 0 : Marshal.GetLastPInvokeError();
         identity = success
             ? new(native.VolumeSerialNumber, native.FileIdLow, native.FileIdHigh)
             : default;
@@ -500,8 +522,6 @@ internal sealed partial class WindowsStablePathCustody
         internal const uint NonDirectoryFile = 0x00000040;
         internal const uint WriteThrough = 0x00000002;
         internal const uint DeleteOnClose = 0x00001000;
-        internal const uint DirectoryAttribute = 0x00000010;
-        internal const uint ReparsePointAttribute = 0x00000400;
         internal const uint FileOpen = 1;
         internal const uint FileCreate = 2;
         internal const uint FileOpenIf = 3;

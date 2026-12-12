@@ -735,3 +735,18 @@ static Nvt.Core.Theming.ColorMix.Blend(uint from, uint to, double amount) -> uin
 static Nvt.Core.Theming.ColorSeed.Derive(uint token, uint defaultSeed, uint seed) -> uint
 Nvt.Core.Processes.ExternalProcessStartInfo.EnvironmentOverride.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>?
 Nvt.Core.Processes.ExternalProcessStartInfo.ExternalProcessStartInfo(string! executablePath, string! workingDirectory, System.Collections.Generic.IEnumerable<string!>! arguments, System.TimeSpan timeout, System.Collections.Generic.IReadOnlyDictionary<string!, string!>? environment) -> void
+Nvt.Core.Files.Windows.WindowsStablePathCustody
+Nvt.Core.Files.Windows.WindowsStablePathIdentity
+Nvt.Core.Files.Windows.WindowsStablePathIdentity.FileIdHigh.get -> ulong
+Nvt.Core.Files.Windows.WindowsStablePathIdentity.FileIdHigh.init -> void
+Nvt.Core.Files.Windows.WindowsStablePathIdentity.FileIdLow.get -> ulong
+Nvt.Core.Files.Windows.WindowsStablePathIdentity.FileIdLow.init -> void
+Nvt.Core.Files.Windows.WindowsStablePathIdentity.VolumeSerialNumber.get -> ulong
+Nvt.Core.Files.Windows.WindowsStablePathIdentity.VolumeSerialNumber.init -> void
+Nvt.Core.Files.Windows.WindowsStablePathIdentity.WindowsStablePathIdentity() -> void
+Nvt.Core.Files.Windows.WindowsStablePathIdentity.WindowsStablePathIdentity(ulong VolumeSerialNumber, ulong FileIdLow, ulong FileIdHigh) -> void
+static Nvt.Core.Files.RegularFileGuard.ReadUnixIdentity(string! path) -> (long Device, long Inode)?
+static Nvt.Core.Files.Windows.WindowsStablePathCustody.CreateRelative(Microsoft.Win32.SafeHandles.SafeFileHandle! parent, string! name, uint desiredAccess, uint shareAccess, uint createOptions, uint createDisposition, out Microsoft.Win32.SafeHandles.SafeFileHandle! handle) -> int
+static Nvt.Core.Files.Windows.WindowsStablePathCustody.OpenIdentityHandle(string! path, out int nativeError) -> Microsoft.Win32.SafeHandles.SafeFileHandle!
+static Nvt.Core.Files.Windows.WindowsStablePathCustody.TryGetAttributes(Microsoft.Win32.SafeHandles.SafeFileHandle! handle, out System.IO.FileAttributes attributes, out int nativeError) -> bool
+static Nvt.Core.Files.Windows.WindowsStablePathCustody.TryGetIdentity(Microsoft.Win32.SafeHandles.SafeFileHandle! handle, out Nvt.Core.Files.Windows.WindowsStablePathIdentity identity, out int nativeError) -> bool

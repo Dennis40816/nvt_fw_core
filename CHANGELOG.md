@@ -9,6 +9,7 @@ Each `core-v*` release ships `Nvt.Core` and `Nvt.Core.Avalonia` with the same ve
 ### Changed
 
 - `Nvt.Core`: `ExternalProcessStartInfo` accepts a complete child environment. Omit it to inherit the host environment or pass an empty dictionary to clear it.
+- `Nvt.Core`: Identity-only reads allow concurrent writes and deletion. Hosts can read Unix and Windows file identities, inspect Windows attributes and create files relative to a directory handle.
 - `Nvt.Core.Fonts` 0.1.2 carries the new component `LICENSE` (Part 1 grant, MIT text and third-party notices) in its package. The font files, the font license texts and the C# API are the same as in 0.1.1. The release tag will be `core-fonts-v0.1.2`.
 
 ### Fixed

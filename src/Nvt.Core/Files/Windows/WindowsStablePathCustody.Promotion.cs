@@ -5,7 +5,7 @@ using Microsoft.Win32.SafeHandles;
 
 namespace Nvt.Core.Files.Windows;
 
-internal sealed partial class WindowsStablePathCustody
+public sealed partial class WindowsStablePathCustody
 {
     [SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification =
         "Successful exact file custody transfers every held handle into the returned owner.")]

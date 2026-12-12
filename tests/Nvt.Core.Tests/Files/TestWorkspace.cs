@@ -1,5 +1,7 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
+using System.Formats.Tar;
+
 namespace Nvt.Core.Tests.Files;
 
 /// <summary>Owns a unique temporary fixture for Files tests.</summary>
@@ -31,6 +33,20 @@ internal sealed class TestWorkspace : IDisposable
 
         File.WriteAllBytes(path, bytes);
         return path;
+    }
+
+    internal string CreateHardLink(string name, string targetName)
+    {
+        // The framework tar extractor creates native hard links on both Windows and Unix.
+        using var archive = new MemoryStream();
+        using (var writer = new TarWriter(archive, leaveOpen: true))
+        {
+            writer.WriteEntry(new PaxTarEntry(TarEntryType.HardLink, name) { LinkName = targetName });
+        }
+
+        archive.Position = 0;
+        TarFile.ExtractToDirectory(archive, Root, overwriteFiles: false);
+        return PathFor(name);
     }
 
     /// <summary>Deletes the fixture, retrying Windows sharing failures for at most 450 ms.</summary>

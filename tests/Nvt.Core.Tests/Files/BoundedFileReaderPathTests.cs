@@ -26,6 +26,28 @@ public sealed class BoundedFileReaderPathTests
         Assert.Equal([1, 2, 3, 4], result.Bytes);
     }
 
+    /// <summary>Identity reads allow an open writer, including one that will delete the file on close.</summary>
+    [Theory]
+    [InlineData(FileOptions.None)]
+    [InlineData(FileOptions.DeleteOnClose)]
+    public async Task IdentityOnlyReadsFileOpenForWriting(FileOptions options)
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows enforces file sharing.");
+        using var workspace = new TestWorkspace();
+        byte[] bytes = [1, 2, 3, 4];
+        string path = workspace.Write("open.bin", bytes);
+        await using var writer = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite, 4096, options);
+        CancellationToken token = TestContext.Current.CancellationToken;
+
+        BoundedReadResult result = await BoundedFileReader.ReadFileAsync(
+            path, null, bytes.Length, FileCaptureMode.IdentityOnly, token);
+
+        Assert.Equal(bytes.Length, result.Length);
+        Assert.Equal(SHA256.HashData(bytes), result.Sha256);
+        _ = await Assert.ThrowsAsync<IOException>(() => BoundedFileReader.ReadFileAsync(
+            path, null, bytes.Length, FileCaptureMode.CaptureBytes, token).AsTask());
+    }
+
     /// <summary>Both modes reject a measured length above the caller-resolved ceiling.</summary>
     [Theory]
     [InlineData(FileCaptureMode.IdentityOnly)]
