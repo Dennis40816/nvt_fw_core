@@ -4,7 +4,7 @@
 
 ## Breaking changes before 0.9.0
 
-`RegularFileGuard.ReadUnixIdentity` is internal.
+`RegularFileGuard.ReadUnixIdentity` was internal before 0.9.0. It is public again from 0.9.13 so hosts can compare Unix file identities.
 Use the public `RequirePath` and `RequireOpenHandle` guards for file admission.
 Core retains its Unix identity tests through internal test visibility.
 
@@ -76,6 +76,20 @@ public static partial class RegularFileGuard
 {
     public static void RequirePath(string path);
     public static void RequireOpenHandle(Microsoft.Win32.SafeHandles.SafeFileHandle handle, string displayPath);
+    public static (long Device, long Inode)? ReadUnixIdentity(string path);
+}
+public readonly record struct WindowsStablePathIdentity(
+    ulong VolumeSerialNumber, ulong FileIdLow, ulong FileIdHigh);
+public static class WindowsFileHandles
+{
+    public static SafeFileHandle OpenIdentityHandle(string path, out int nativeError);
+    public static bool TryGetIdentity(
+        SafeFileHandle handle, out WindowsStablePathIdentity identity, out int nativeError);
+    public static bool TryGetAttributes(
+        SafeFileHandle handle, out FileAttributes attributes, out int nativeError);
+    public static int CreateRelative(
+        SafeFileHandle parent, string name, uint desiredAccess, uint shareAccess,
+        uint createOptions, uint createDisposition, out SafeFileHandle handle);
 }
 ```
 
@@ -95,7 +109,7 @@ BoundedReadResult result = await BoundedFileReader.ReadAndHashAsync(
     .ConfigureAwait(false);
 ```
 
-`Length` equals the supplied measured length. `Sha256` holds the 32 raw hash bytes. `IdentityOnly` returns `Bytes == null`; `CaptureBytes` returns an array containing exactly the bytes that were hashed, including an empty array for empty content. Returned arrays are mutable and belong to the caller. The hash describes the bytes actually read; the length and position checks cannot detect every same-length content change.
+`Length` equals the supplied measured length. `Sha256` holds the 32 raw hash bytes. `IdentityOnly` opens a path with read, write and delete sharing, so a host can identify a file that another process is writing; `CaptureBytes` keeps read-only sharing. `IdentityOnly` returns `Bytes == null`; `CaptureBytes` returns an array containing exactly the bytes that were hashed, including an empty array for empty content. Returned arrays are mutable and belong to the caller. The hash describes the bytes actually read; the length and position checks cannot detect every same-length content change.
 
 ## Read rules
 
@@ -159,7 +173,7 @@ Additional test methods:
 
 `ResolveExistingRelativeFileUnderRoot` validates the relative path and root arguments first. It rejects fully qualified paths, backslashes, colons, NUL, and empty, current, or parent segments before resolving the existing root. It then checks containment, existence, reparse points, and regular-file status in that order. `ResolveFileNameUnderRoot` accepts only plain filenames; it does not create or require the root or target. These frozen generic guards have no 512-character path ceiling. Stricter product/package path admission stays in NFC.
 
-`RegularFileGuard.RequirePath` preserves the Windows device, directory, and reparse-point attribute mask and Unix `lstat` regular-file mask. `RequireOpenHandle` validates the handle, display path, and invalid/closed state in that order, then uses Windows `GetFileType` or Unix `fstat`. `ReadUnixIdentity` is an internal non-Windows helper: it follows `stat`, returns device/inode on success, returns null for native errors 2 (`ENOENT`) and 20 (`ENOTDIR`), and preserves other native errors. The complete `UnixFileStatus` layout is unchanged.
+`RegularFileGuard.RequirePath` preserves the Windows device, directory, and reparse-point attribute mask and Unix `lstat` regular-file mask. `RequireOpenHandle` validates the handle, display path, and invalid/closed state in that order, then uses Windows `GetFileType` or Unix `fstat`. `ReadUnixIdentity` is a public non-Windows helper: it follows `stat`, returns device/inode on success, returns null for native errors 2 (`ENOENT`) and 20 (`ENOTDIR`), and preserves other native errors. The complete `UnixFileStatus` layout is unchanged.
 
 Only these guard messages were renamed; all other messages, exception types, predicates, and ordering remain frozen:
 
@@ -236,7 +250,7 @@ dotnet test Nvt.Core.sln --no-build
 
 `WindowsSetupPathCustody` shares the read-only staging-child observation open, and `WindowsStablePathCustody` shares the two-probe exact-missing observation while retaining entry-specific native open flags and access rights.
 
-`Nvt.Core.Files.Windows` owns the sole internal Windows native path, promotion and relative write-tree implementation. These types are internal collaborators for Core consumers; they add no public Files API. Native structures, constructors, snapshots and deterministic test hooks stay internal.
+`Nvt.Core.Files.Windows` owns the sole internal Windows native path, promotion and relative write-tree implementation. These types are internal collaborators for Core consumers. The only public Windows surface is `WindowsFileHandles` and `WindowsStablePathIdentity`: `OpenIdentityHandle` opens a path with zero desired access and full sharing, `TryGetIdentity` and `TryGetAttributes` read a borrowed handle and return the Win32 error, and `CreateRelative` opens one child of a directory handle and returns the raw NTSTATUS. Each method forwards to the stable custody implementation. `WindowsStablePathCustodyNativeTests` covers these forwards. Native structures, constructors, snapshots and deterministic test hooks stay internal.
 
 The required immutable-tree seam is:
 

@@ -2,6 +2,15 @@
 
 # Processes
 
+## Child environment
+
+`ExternalProcessStartInfo` takes an optional complete child environment.
+The constructor copies it into a read-only snapshot.
+Keys use ordinal comparison and ignore case on Windows.
+`null` keeps the host environment. An empty dictionary starts the child with no variables.
+`SystemExternalProcessRunner` clears the inherited environment and adds the snapshot entries when the snapshot is present.
+`SystemExternalProcessRunnerTests` and `ExternalProcessContractTests` cover inheritance, clearing, replacement and the snapshot copy.
+
 ## Breaking changes before 0.9.0
 
 `ProcessInheritedHandle.EnvironmentVariable` is now `string?`.
@@ -78,10 +87,15 @@ public sealed class ExternalProcessStartInfo
     public ExternalProcessStartInfo(
         string executablePath, string workingDirectory,
         IEnumerable<string> arguments, TimeSpan timeout);
+    public ExternalProcessStartInfo(
+        string executablePath, string workingDirectory,
+        IEnumerable<string> arguments, TimeSpan timeout,
+        IReadOnlyDictionary<string, string>? environment);
     public string ExecutablePath { get; }
     public string WorkingDirectory { get; }
     public IReadOnlyList<string> Arguments { get; }
     public TimeSpan Timeout { get; }
+    public IReadOnlyDictionary<string, string>? EnvironmentOverride { get; }
 }
 
 public sealed record ExternalProcessResult(

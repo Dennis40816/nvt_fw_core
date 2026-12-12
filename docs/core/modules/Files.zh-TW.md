@@ -4,7 +4,7 @@
 
 ## 0.9.0 前的不相容變更
 
-`RegularFileGuard.ReadUnixIdentity` 已改為 internal。
+`RegularFileGuard.ReadUnixIdentity` 在 0.9.0 前改為 internal。0.9.13 起重新公開，讓主機比對 Unix 檔案 identity。
 檔案准入請使用公開的 `RequirePath` 與 `RequireOpenHandle`。
 Core 透過既有的內部測試可見性保留 Unix identity 測試。
 
@@ -76,6 +76,20 @@ public static partial class RegularFileGuard
 {
     public static void RequirePath(string path);
     public static void RequireOpenHandle(Microsoft.Win32.SafeHandles.SafeFileHandle handle, string displayPath);
+    public static (long Device, long Inode)? ReadUnixIdentity(string path);
+}
+public readonly record struct WindowsStablePathIdentity(
+    ulong VolumeSerialNumber, ulong FileIdLow, ulong FileIdHigh);
+public static class WindowsFileHandles
+{
+    public static SafeFileHandle OpenIdentityHandle(string path, out int nativeError);
+    public static bool TryGetIdentity(
+        SafeFileHandle handle, out WindowsStablePathIdentity identity, out int nativeError);
+    public static bool TryGetAttributes(
+        SafeFileHandle handle, out FileAttributes attributes, out int nativeError);
+    public static int CreateRelative(
+        SafeFileHandle parent, string name, uint desiredAccess, uint shareAccess,
+        uint createOptions, uint createDisposition, out SafeFileHandle handle);
 }
 ```
 
@@ -159,7 +173,7 @@ BoundedReadResult result = await BoundedFileReader.ReadAndHashAsync(
 
 `ResolveExistingRelativeFileUnderRoot` 先驗證相對路徑與根目錄參數，再拒絕完整限定路徑、反斜線、冒號、NUL，以及空白段落、目前目錄段落或父目錄段落，然後解析既有根目錄。接著依序檢查包含關係、存在性、重新解析點及一般檔案狀態。`ResolveFileNameUnderRoot` 只接受單純檔名，不會建立或要求根目錄及目標存在。這些凍結的一般防護沒有 512 字元路徑上限；更嚴格的產品或套件路徑政策留在 NFC。
 
-`RegularFileGuard.RequirePath` 保留 Windows 裝置、目錄與重新解析點屬性遮罩，以及 Unix `lstat` 的一般檔案遮罩。`RequireOpenHandle` 依序驗證控制代碼、顯示路徑、無效或已關閉狀態，再使用 Windows `GetFileType` 或 Unix `fstat`。`ReadUnixIdentity` 是內部的非 Windows helper，透過 `stat` 跟隨連結，成功時回傳裝置及 inode，原生錯誤 2（`ENOENT`）與 20（`ENOTDIR`）回傳 null，其他原生錯誤維持例外。完整 `UnixFileStatus` 配置未變。
+`RegularFileGuard.RequirePath` 保留 Windows 裝置、目錄與重新解析點屬性遮罩，以及 Unix `lstat` 的一般檔案遮罩。`RequireOpenHandle` 依序驗證控制代碼、顯示路徑、無效或已關閉狀態，再使用 Windows `GetFileType` 或 Unix `fstat`。`ReadUnixIdentity` 是公開的非 Windows helper，透過 `stat` 跟隨連結，成功時回傳裝置及 inode，原生錯誤 2（`ENOENT`）與 20（`ENOTDIR`）回傳 null，其他原生錯誤維持例外。完整 `UnixFileStatus` 配置未變。
 
 只改名下列防護訊息；其他訊息、例外型別、判斷式與順序保持凍結版本：
 
@@ -236,7 +250,7 @@ dotnet test Nvt.Core.sln --no-build
 
 `WindowsSetupPathCustody` 共用唯讀 staging child 觀察的開啟流程，`WindowsStablePathCustody` 共用兩次 probe 的精確缺席觀察，並保留各項目類型的原生開啟旗標與存取權限。
 
-`Nvt.Core.Files.Windows` 擁有唯一的 internal Windows 原生路徑、promotion 與相對寫入樹實作。這些型別供 Core 內部協作使用，不新增公開 Files API。原生結構、建構式、snapshot 及確定性測試 hook 均維持 internal。
+`Nvt.Core.Files.Windows` 擁有唯一的 internal Windows 原生路徑、promotion 與相對寫入樹實作。這些型別供 Core 內部協作使用。唯一公開的 Windows 介面是 `WindowsFileHandles` 與 `WindowsStablePathIdentity`：`OpenIdentityHandle` 以零存取權與完整共用開啟路徑，`TryGetIdentity` 與 `TryGetAttributes` 讀取借用的控制代碼並回傳 Win32 錯誤，`CreateRelative` 在目錄控制代碼下開啟一個子項目並回傳原始 NTSTATUS。每個方法都轉呼叫 stable custody 實作。`WindowsStablePathCustodyNativeTests` 涵蓋這些轉呼叫。原生結構、建構式、snapshot 及確定性測試 hook 均維持 internal。
 
 不可變樹必須使用以下介面：
 
