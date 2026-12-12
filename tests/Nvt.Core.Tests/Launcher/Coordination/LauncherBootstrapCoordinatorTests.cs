@@ -2,9 +2,8 @@
 
 using Nvt.Core.Launcher.Activation;
 using Nvt.Core.Launcher.Contracts;
-
 using Nvt.Core.Launcher.Coordination;
-
+using Nvt.Core.TestSupport;
 using Xunit;
 
 namespace Nvt.Core.Tests.Launcher.Coordination;
@@ -16,7 +15,6 @@ public sealed partial class LauncherBootstrapCoordinatorTests
     private static readonly ManagedAppVersion _app101 = ManagedAppVersion.Parse("1.0.1");
     private static readonly ManagedLauncherIdentity _launcher100 = Identity(_app100, "1.0.0", 'a');
     private static readonly ManagedLauncherIdentity _launcher101 = Identity(_app101, "1.1.0", 'b');
-    private static readonly TimeSpan _expectedStartupWriterLeaseTimeout = TimeSpan.FromMilliseconds(250);
 
     /// <summary>First launch becomes trusted only after nested readiness and durable reload.</summary>
     [Fact]
@@ -39,12 +37,7 @@ public sealed partial class LauncherBootstrapCoordinatorTests
         Assert.Equal(2, appStore.LoadCount);
         Assert.Equal(2, launcherStore.LoadCount);
         Assert.Equal([_launcher100], process.Started);
-        Assert.Equal(
-            [
-                _expectedStartupWriterLeaseTimeout,
-                _expectedStartupWriterLeaseTimeout,
-            ],
-            appStore.WriterLeaseTimeouts);
+        AssertStartupWaits(appStore, 2);
     }
 
     /// <summary>A failed candidate selects only the exact recorded prior launcher.</summary>
@@ -70,46 +63,71 @@ public sealed partial class LauncherBootstrapCoordinatorTests
         Assert.Equal(_launcher100, launcherStore.Current.LastKnownGood);
         Assert.Equal(_launcher101, launcherStore.Current.Failed);
         Assert.Null(launcherStore.Current.Pending);
-        Assert.Equal(
-            [
-                _expectedStartupWriterLeaseTimeout,
-                _expectedStartupWriterLeaseTimeout,
-                _expectedStartupWriterLeaseTimeout,
-            ],
-            appStore.WriterLeaseTimeouts);
+        AssertStartupWaits(appStore, 3);
     }
 
-    /// <summary>Startup contention is reported as Busy after only the dedicated short wait.</summary>
-    [Fact]
-    public async Task InitialWriterContentionReturnsBusyWithinStartupBudget()
+    /// <summary>Launcher waits for the writer at selection and again before committing READY.</summary>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task StartupWaitsForWriterReleaseAndCommitsReady(int attempt)
     {
+        var time = new ManualTimeProvider(DateTimeOffset.UnixEpoch);
+        var released = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var appStore = new RecordingAppStateStore(AppState(_app100))
         {
-            BusyLeaseAt = 1,
+            Contention = (attempt, released.Task, time),
         };
         var launcherStore = new RecordingLauncherStateStore(load: null);
         var process = new RecordingLauncherProcess(LauncherProcessStartOutcome.Ready);
 
-        LauncherBootstrapResult result = await Create(
-            appStore,
-            launcherStore,
-            new RecordingLauncherRepository(_launcher100),
-            process).RunAsync(TestContext.Current.CancellationToken);
+        Task<LauncherBootstrapResult> running = Create(
+            appStore, launcherStore, new RecordingLauncherRepository(_launcher100), process)
+            .RunAsync(TestContext.Current.CancellationToken).AsTask();
+        AssertStartupWaits(appStore, attempt);
+        time.Advance(TimeSpan.FromMinutes(1));
+        Assert.False(running.IsCompleted);
+        released.SetResult();
 
-        Assert.Equal(LauncherBootstrapOutcome.Busy, result.Outcome);
-        Assert.Equal([_expectedStartupWriterLeaseTimeout], appStore.WriterLeaseTimeouts);
+        Assert.Equal(LauncherBootstrapOutcome.Ready, (await running).Outcome);
+        Assert.Equal([_launcher100], process.Started);
+        Assert.Equal(_launcher100, launcherStore.Current!.Active);
+        Assert.Null(launcherStore.Current.Pending);
+    }
+
+    /// <summary>Lifetime cancellation stops a pending writer acquisition before any state read or launch.</summary>
+    [Fact]
+    public async Task CancellationWhileWaitingForStartupWriterStopsBeforeLaunch()
+    {
+        using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var released = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var appStore = new RecordingAppStateStore(AppState(_app100))
+        {
+            Contention = (1, released.Task, new ManualTimeProvider(DateTimeOffset.UnixEpoch)),
+        };
+        var launcherStore = new RecordingLauncherStateStore(load: null);
+        var process = new RecordingLauncherProcess(LauncherProcessStartOutcome.Ready);
+
+        Task<LauncherBootstrapResult> running = Create(
+            appStore, launcherStore, new RecordingLauncherRepository(_launcher100), process)
+            .RunAsync(lifetime.Token).AsTask();
+        Assert.False(running.IsCompleted);
+        await lifetime.CancelAsync();
+
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => running.WaitAsync(TestContext.Current.CancellationToken));
         Assert.Equal(0, appStore.LoadCount);
         Assert.Equal(0, launcherStore.LoadCount);
         Assert.Empty(process.Started);
     }
 
-    /// <summary>Contention after candidate READY preserves the recorded candidate and stays StateUnavailable.</summary>
+    /// <summary>An unavailable writer after candidate READY preserves the recorded candidate and stays StateUnavailable.</summary>
     [Fact]
-    public async Task CandidateReadyCommitContentionPreservesRecordedCandidate()
+    public async Task CandidateReadyCommitWriterFailurePreservesRecordedCandidate()
     {
         var appStore = new RecordingAppStateStore(AppState(_app101, _app100))
         {
-            BusyLeaseAt = 2,
+            UnavailableLeaseAt = 2,
         };
         var launcherStore = new RecordingLauncherStateStore(
             LauncherBootstrapState.Create(Root, _launcher100, _launcher100, pending: null, failed: null));
@@ -122,18 +140,17 @@ public sealed partial class LauncherBootstrapCoordinatorTests
             .RunAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(LauncherBootstrapOutcome.StateUnavailable, result.Outcome);
-        Assert.Equal(2, appStore.WriterLeaseTimeouts.Count);
-        Assert.All(appStore.WriterLeaseTimeouts, AssertStartupWriterLeaseTimeout);
+        AssertStartupWaits(appStore, 2);
         Assert.Equal(LauncherActivationPhase.CandidateLaunchRecorded, launcherStore.Current!.Pending?.Phase);
     }
 
-    /// <summary>Contention while recording rollback preserves the recorded candidate and stays StateUnavailable.</summary>
+    /// <summary>An unavailable writer while recording rollback preserves the recorded candidate and stays StateUnavailable.</summary>
     [Fact]
-    public async Task RollbackRecordContentionPreservesRecordedCandidate()
+    public async Task RollbackRecordWriterFailurePreservesRecordedCandidate()
     {
         var appStore = new RecordingAppStateStore(AppState(_app101, _app100))
         {
-            BusyLeaseAt = 2,
+            UnavailableLeaseAt = 2,
         };
         var launcherStore = new RecordingLauncherStateStore(
             LauncherBootstrapState.Create(Root, _launcher100, _launcher100, pending: null, failed: null));
@@ -146,18 +163,17 @@ public sealed partial class LauncherBootstrapCoordinatorTests
             .RunAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(LauncherBootstrapOutcome.StateUnavailable, result.Outcome);
-        Assert.Equal(2, appStore.WriterLeaseTimeouts.Count);
-        Assert.All(appStore.WriterLeaseTimeouts, AssertStartupWriterLeaseTimeout);
+        AssertStartupWaits(appStore, 2);
         Assert.Equal(LauncherActivationPhase.CandidateLaunchRecorded, launcherStore.Current!.Pending?.Phase);
     }
 
-    /// <summary>Contention after rollback READY preserves the rollback record and stays StateUnavailable.</summary>
+    /// <summary>An unavailable writer after rollback READY preserves the rollback record and stays StateUnavailable.</summary>
     [Fact]
-    public async Task RollbackReadyCommitContentionPreservesRecordedRollback()
+    public async Task RollbackReadyCommitWriterFailurePreservesRecordedRollback()
     {
         var appStore = new RecordingAppStateStore(AppState(_app101, _app100))
         {
-            BusyLeaseAt = 3,
+            UnavailableLeaseAt = 3,
         };
         var launcherStore = new RecordingLauncherStateStore(
             LauncherBootstrapState.Create(Root, _launcher100, _launcher100, pending: null, failed: null));
@@ -172,22 +188,21 @@ public sealed partial class LauncherBootstrapCoordinatorTests
             .RunAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(LauncherBootstrapOutcome.StateUnavailable, result.Outcome);
-        Assert.Equal(3, appStore.WriterLeaseTimeouts.Count);
-        Assert.All(appStore.WriterLeaseTimeouts, AssertStartupWriterLeaseTimeout);
+        AssertStartupWaits(appStore, 3);
         Assert.Equal(LauncherActivationPhase.RollbackLaunchRecorded, launcherStore.Current!.Pending?.Phase);
     }
 
-    /// <summary>Existing-launch READY/failure contention preserves its guard and stays StateUnavailable.</summary>
+    /// <summary>An unavailable writer after an existing launch preserves its guard and stays StateUnavailable.</summary>
     [Theory]
     [InlineData((int)LauncherProcessStartOutcome.Ready)]
     [InlineData((int)LauncherProcessStartOutcome.StartFailed)]
-    public async Task ExistingLauncherFollowUpContentionPreservesActiveGuard(
+    public async Task ExistingLauncherFollowUpWriterFailurePreservesActiveGuard(
         int processOutcomeValue)
     {
         var processOutcome = (LauncherProcessStartOutcome)processOutcomeValue;
         var appStore = new RecordingAppStateStore(AppState(_app100))
         {
-            BusyLeaseAt = 2,
+            UnavailableLeaseAt = 2,
         };
         var launcherStore = new RecordingLauncherStateStore(
             LauncherBootstrapState.Create(Root, _launcher100, _launcher100, pending: null, failed: null));
@@ -200,14 +215,13 @@ public sealed partial class LauncherBootstrapCoordinatorTests
             .RunAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(LauncherBootstrapOutcome.StateUnavailable, result.Outcome);
-        Assert.Equal(2, appStore.WriterLeaseTimeouts.Count);
-        Assert.All(appStore.WriterLeaseTimeouts, AssertStartupWriterLeaseTimeout);
+        AssertStartupWaits(appStore, 2);
         Assert.Equal(LauncherActivationPhase.ActiveLaunchRecorded, launcherStore.Current!.Pending?.Phase);
     }
 
-    private static void AssertStartupWriterLeaseTimeout(TimeSpan timeout)
+    private static void AssertStartupWaits(RecordingAppStateStore store, int count)
     {
-        Assert.Equal(_expectedStartupWriterLeaseTimeout, timeout);
+        Assert.Equal(Enumerable.Repeat(Timeout.InfiniteTimeSpan, count), store.WriterLeaseTimeouts);
     }
 
     /// <summary>An uncertain recorded candidate is never started twice.</summary>

@@ -22,12 +22,14 @@ Each `core-v*` release ships `Nvt.Core` and `Nvt.Core.Avalonia` with the same ve
 
 ### Fixed
 
+- `Nvt.Core`: Launcher startup waits for local checks and the state writer until they finish or the caller cancels. The 250 ms threshold only signals progress, and Bootstrap admission gets its full budget after local checks pass.
 - `Nvt.Core`: Launcher startup preserves a claimed admission receipt, reports busy lifetimes at the deadline and waits for bounded cleanup on cancellation before process creation.
 - `Nvt.Core`: a contained process start that passes inherited handles no longer leaks the native attribute list buffer. The starter released the list with `DeleteProcThreadAttributeList` but never freed its memory. It now also calls `Marshal.FreeHGlobal`.
 
 ### Breaking changes
 
 - `Nvt.Core`: `ManagedApplicationStartupCoordinator` now takes an `IVersionManagementExperience` instead of an `IManagedApplicationInitialization`. `ManagedApplicationStartupResult.Snapshot` is now a `VersionManagementSnapshot` instead of a `ManagedMutationSnapshot`, so a host reads the inventory, catalog and source status after READY. Hosts that construct the coordinator or read the snapshot must recompile and pass the version management experience.
+- `Nvt.Core`: `ManagedLauncherEntryCoordinator` no longer has `DefaultHealthObservationDeadline` or the constructor parameter `healthObservationDeadline`. Local health observation has no time limit. Remove the argument. Use the new `RunAsync(Action?, CancellationToken)` overload to show progress.
 
 ## 0.9.12 - 2026-12-04
 

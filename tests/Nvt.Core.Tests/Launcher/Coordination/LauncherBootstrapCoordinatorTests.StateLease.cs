@@ -125,7 +125,7 @@ public sealed partial class LauncherBootstrapCoordinatorTests
         Assert.Null(result.RunningLauncher);
         Assert.Equal(FollowUpPhase(path), launcherStore.Current!.Pending!.Phase);
         Assert.Equal(2, app.WriteLeaseCount);
-        Assert.All(app.Waits, AssertStartupWriterLeaseTimeout);
+        Assert.All(app.Waits, wait => Assert.Equal(Timeout.InfiniteTimeSpan, wait));
         await AssertWriterReleasedAsync(app);
     }
 

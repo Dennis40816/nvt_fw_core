@@ -9,7 +9,8 @@ public sealed partial class LauncherBootstrapCoordinatorTests
 {
     private sealed class RecordingAppStateStore(VersionManagerState state) : IVersionManagerStateStore
     {
-        public int BusyLeaseAt { get; init; } = int.MaxValue;
+        public (int Attempt, Task Released, TimeProvider Clock)? Contention { get; init; }
+        public int UnavailableLeaseAt { get; init; } = int.MaxValue;
         public int FailLoadAfter { get; init; } = int.MaxValue;
         public int FailSaveAt { get; init; } = int.MaxValue;
         public VersionManagerState? StateAfterFirstLoad { get; init; }
@@ -18,22 +19,19 @@ public sealed partial class LauncherBootstrapCoordinatorTests
         public List<TimeSpan> WriterLeaseTimeouts { get; } = [];
         public VersionManagerState ReadyState => StateAfterFirstLoad ?? state;
 
-        public ValueTask<VersionManagerWriteLeaseResult> TryAcquireWriteLeaseAsync(
+        public async ValueTask<VersionManagerWriteLeaseResult> TryAcquireWriteLeaseAsync(
             TimeSpan waitTimeout,
             CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
             WriterLeaseTimeouts.Add(waitTimeout);
-            if (WriterLeaseTimeouts.Count == BusyLeaseAt)
+            if (Contention is { } wait && WriterLeaseTimeouts.Count == wait.Attempt)
             {
-                return ValueTask.FromResult(VersionManagerWriteLeaseTestSupport.Busy());
+                await wait.Released.WaitAsync(waitTimeout, wait.Clock, cancellationToken);
             }
-#pragma warning disable CA2000 // Ownership transfers to VersionManagerWriteLeaseResult.
-            var result = new VersionManagerWriteLeaseResult(
-                VersionManagerWriteLeaseIssue.None,
-                new NoOpLease());
-#pragma warning restore CA2000
-            return ValueTask.FromResult(result);
+            return WriterLeaseTimeouts.Count == UnavailableLeaseAt
+                ? new VersionManagerWriteLeaseResult(VersionManagerWriteLeaseIssue.Unavailable)
+                : VersionManagerWriteLeaseTestSupport.Acquired();
         }
 
         public ValueTask<VersionManagerStateLoadResult> LoadAsync(CancellationToken cancellationToken)
@@ -102,13 +100,6 @@ public sealed partial class LauncherBootstrapCoordinatorTests
             Current = state;
             return ValueTask.FromResult(new LauncherBootstrapStateSaveResult(
                 LauncherBootstrapStateSaveIssue.None));
-        }
-    }
-
-    private sealed class NoOpLease : IDisposable
-    {
-        public void Dispose()
-        {
         }
     }
 }
