@@ -11,9 +11,9 @@ public static class FileSystemVersionManagerWriteLease
 {
     private static readonly TimeSpan _retryInterval = TimeSpan.FromMilliseconds(50);
 
-    /// <summary>Tries to acquire the single writer handle, with a bounded contention wait.</summary>
+    /// <summary>Tries to acquire the single writer handle.</summary>
     /// <param name="statePath">The nonblank application-state path.</param>
-    /// <param name="waitTimeout">Maximum contention wait; zero still attempts acquisition.</param>
+    /// <param name="waitTimeout">Maximum contention wait. Zero tries once. <see cref="Timeout.InfiniteTimeSpan"/> waits until acquisition or cancellation.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>A live exact-path lease, busy result, or unavailable result.</returns>
     public static ValueTask<VersionManagerWriteLeaseResult> TryAcquireAsync(
@@ -25,7 +25,11 @@ public static class FileSystemVersionManagerWriteLease
         CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(statePath);
-        ArgumentOutOfRangeException.ThrowIfLessThan(waitTimeout, TimeSpan.Zero);
+        bool waitUntilAcquired = waitTimeout == Timeout.InfiniteTimeSpan;
+        if (!waitUntilAcquired)
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThan(waitTimeout, TimeSpan.Zero);
+        }
         string lockPath;
         try
         {
@@ -55,12 +59,13 @@ public static class FileSystemVersionManagerWriteLease
             }
             catch (IOException exception) when (IsSharingViolation(exception))
             {
-                var elapsed = TimeSpan.FromMilliseconds(operations.TickCount64() - started);
-                if (elapsed >= waitTimeout)
+                TimeSpan remaining = waitUntilAcquired
+                    ? _retryInterval
+                    : waitTimeout - TimeSpan.FromMilliseconds(operations.TickCount64() - started);
+                if (remaining <= TimeSpan.Zero)
                 {
                     return new(VersionManagerWriteLeaseIssue.Busy);
                 }
-                TimeSpan remaining = waitTimeout - elapsed;
                 await operations.Delay(remaining < _retryInterval ? remaining : _retryInterval,
                     cancellationToken).ConfigureAwait(false);
             }

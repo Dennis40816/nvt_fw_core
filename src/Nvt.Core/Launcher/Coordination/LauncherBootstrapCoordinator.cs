@@ -11,8 +11,8 @@ public sealed partial class LauncherBootstrapCoordinator
 {
     /// <summary>The bounded default nested READY deadline.</summary>
     public static readonly TimeSpan DefaultReadyDeadline = TimeSpan.FromSeconds(20);
-    /// <summary>The maximum wait for the application-state writer during Launcher startup.</summary>
-    public static readonly TimeSpan StartupWriterLeaseTimeout = TimeSpan.FromSeconds(5);
+    /// <summary>Launcher startup waits for the application-state writer until acquisition or cancellation.</summary>
+    public static readonly TimeSpan StartupWriterLeaseTimeout = Timeout.InfiniteTimeSpan;
     private readonly IVersionManagerStateStore _appStateStore;
     private readonly ILauncherBootstrapStateStore _launcherStateStore;
     private readonly string _managedRoot;

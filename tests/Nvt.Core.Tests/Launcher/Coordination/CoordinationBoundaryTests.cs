@@ -42,17 +42,17 @@ public sealed class CoordinationBoundaryTests
             .RunAsync(TestContext.Current.CancellationToken);
         Assert.Equal(LauncherBootstrapOutcome.Ready, launcherResult.Outcome);
         Assert.Equal(TimeSpan.FromTicks(ticks), Assert.Single(launcherProcess.Deadlines));
-        Assert.All(app.Waits.Skip(1), wait => Assert.Equal(TimeSpan.FromSeconds(5), wait));
+        Assert.All(app.Waits.Skip(1), wait => Assert.Equal(Timeout.InfiniteTimeSpan, wait));
     }
 
-    /// <summary>Null overrides preserve the exact 20-second READY and five-second writer defaults.</summary>
+    /// <summary>READY and application writer defaults stay bounded while Launcher waits for the writer.</summary>
     [Fact]
     public async Task DefaultDeadlinesAndWriterBudgetsAreExact()
     {
         Assert.Equal(TimeSpan.FromSeconds(20), ManagedActivationCoordinator.DefaultReadyDeadline);
         Assert.Equal(TimeSpan.FromSeconds(20), LauncherBootstrapCoordinator.DefaultReadyDeadline);
         Assert.Equal(TimeSpan.FromSeconds(5), ManagedActivationCoordinator.DefaultWriterLeaseTimeout);
-        Assert.Equal(TimeSpan.FromSeconds(5), LauncherBootstrapCoordinator.StartupWriterLeaseTimeout);
+        Assert.Equal(Timeout.InfiniteTimeSpan, LauncherBootstrapCoordinator.StartupWriterLeaseTimeout);
         string root = Path.GetFullPath("synthetic-boundary-root");
         using var app = new CoordinationStateStore(State(root));
         var process = new TraceApplicationProcess(app);
@@ -64,7 +64,7 @@ public sealed class CoordinationBoundaryTests
         Assert.Equal(TimeSpan.FromSeconds(20), Assert.Single(process.Deadlines));
         Assert.Equal(TimeSpan.FromSeconds(20), Assert.Single(launcherProcess.Deadlines));
         Assert.Equal(TimeSpan.FromSeconds(5), app.Waits[0]);
-        Assert.All(app.Waits.Skip(1), wait => Assert.Equal(TimeSpan.FromSeconds(5), wait));
+        Assert.All(app.Waits.Skip(1), wait => Assert.Equal(Timeout.InfiniteTimeSpan, wait));
     }
 
     /// <summary>Zero and negative READY overrides fail at the frozen constructor check without acquiring a writer.</summary>
@@ -92,12 +92,12 @@ public sealed class CoordinationBoundaryTests
                 new TraceLauncherRepository(app, _launchers), new TraceLauncherProcess(app), TimeSpan.FromTicks(ticks))).ParamName);
     }
 
-    /// <summary>Seed writer waits reject zero and negative values before their read-only preflight.</summary>
+    /// <summary>Finite seed writer waits reject zero and negative values before their read-only preflight.</summary>
     [Theory]
     [InlineData(0L)]
     [InlineData(-1L)]
     [InlineData(long.MinValue)]
-    public async Task SeedWriterOverrideMustBePositive(long ticks)
+    public async Task FiniteSeedWriterOverrideMustBePositive(long ticks)
     {
         string root = Path.GetFullPath("synthetic-boundary-root");
         using var app = new CoordinationStateStore(State(root));
