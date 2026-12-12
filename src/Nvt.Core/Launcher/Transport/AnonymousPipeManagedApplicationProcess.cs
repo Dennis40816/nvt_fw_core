@@ -95,11 +95,12 @@ public sealed class AnonymousPipeManagedApplicationProcess : IManagedApplication
                 _protocol.Lifetime,
                 _protocol.StatePath,
                 ManagedProcessLifetimeKind.Application);
-            deadline.Token.ThrowIfCancellationRequested();
+            _hooks.AfterLifetimeAcquisition?.Invoke();
             if (lifetime is null)
             {
                 return new(ManagedProcessStartOutcome.TerminationUnconfirmed, null);
             }
+            deadline.Token.ThrowIfCancellationRequested();
             using var pipe = new AnonymousPipeServerStream(
                 PipeDirection.In,
                 HandleInheritability.None);

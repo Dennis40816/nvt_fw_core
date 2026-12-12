@@ -304,7 +304,7 @@ Nvt.Core.Launcher.Recovery.ManagedSetupLayout
 Nvt.Core.Launcher.Recovery.ManagedSetupLayout.BootstrapFileName.get -> string!
 Nvt.Core.Launcher.Recovery.ManagedSetupLayout.Descriptor.get -> Nvt.Core.Launcher.Contracts.ProductDescriptor!
 Nvt.Core.Launcher.Recovery.ManagedSetupLayout.DistributionLauncherFileName.get -> string!
-Nvt.Core.Launcher.Recovery.ManagedSetupLayout.ManagedSetupLayout(Nvt.Core.Launcher.Contracts.ProductDescriptor! descriptor, string! distributionLauncherFileName, string! seedFileName) -> void
+Nvt.Core.Launcher.Recovery.ManagedSetupLayout.ManagedSetupLayout(Nvt.Core.Launcher.Contracts.ProductDescriptor! descriptor, string! distributionLauncherFileName, string! seedFileName, string! writeProbePrefix) -> void
 Nvt.Core.Launcher.Recovery.ManagedSetupLayout.SeedFileName.get -> string!
 Nvt.Core.Launcher.Recovery.ManagedSetupMarker
 Nvt.Core.Launcher.Recovery.ManagedSetupMarker.Candidate.get -> Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryCandidateIdentity!
@@ -733,3 +733,13 @@ static Nvt.Core.Theming.ColorContrast.EnsureRatio(uint foreground, uint backgrou
 static Nvt.Core.Theming.ColorContrast.Ratio(uint first, uint second) -> double
 static Nvt.Core.Theming.ColorMix.Blend(uint from, uint to, double amount) -> uint
 static Nvt.Core.Theming.ColorSeed.Derive(uint token, uint defaultSeed, uint seed) -> uint
+Nvt.Core.Launcher.Transport.StableLauncherHandoff.StartAsync(string! managedRoot, Nvt.Core.Launcher.Contracts.ManagedImmutableBootstrapIdentity! expectedIdentity, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Transport.ImmutableBootstrapStartResult!>
+*REMOVED*Nvt.Core.Launcher.Coordination.ManagedApplicationStartupCoordinator.ManagedApplicationStartupCoordinator(Nvt.Core.Launcher.Contracts.ManagedAppVersion applicationVersion, Nvt.Core.Launcher.Coordination.IApplicationReadySignal! readySignal, Nvt.Core.Launcher.Coordination.IManagedApplicationInitialization! versionManagement) -> void
+Nvt.Core.Launcher.Coordination.ManagedApplicationStartupCoordinator.ManagedApplicationStartupCoordinator(Nvt.Core.Launcher.Contracts.ManagedAppVersion applicationVersion, Nvt.Core.Launcher.Coordination.IApplicationReadySignal! readySignal, Nvt.Core.Launcher.Integration.IVersionManagementExperience! versionManagement) -> void
+*REMOVED*Nvt.Core.Launcher.Coordination.ManagedApplicationStartupResult.ManagedApplicationStartupResult(Nvt.Core.Launcher.Coordination.ApplicationReadySignalOutcome ReadySignalOutcome, Nvt.Core.Launcher.Coordination.ManagedMutationSnapshot! Snapshot) -> void
+Nvt.Core.Launcher.Coordination.ManagedApplicationStartupResult.ManagedApplicationStartupResult(Nvt.Core.Launcher.Coordination.ApplicationReadySignalOutcome ReadySignalOutcome, Nvt.Core.Launcher.Integration.VersionManagementSnapshot! Snapshot) -> void
+*REMOVED*Nvt.Core.Launcher.Coordination.ManagedApplicationStartupResult.Snapshot.get -> Nvt.Core.Launcher.Coordination.ManagedMutationSnapshot!
+Nvt.Core.Launcher.Coordination.ManagedApplicationStartupResult.Snapshot.get -> Nvt.Core.Launcher.Integration.VersionManagementSnapshot!
+Nvt.Core.Launcher.Repository.RepositoryPathSafety
+static Nvt.Core.Launcher.Repository.RepositoryPathSafety.HasReparseComponent(string! path) -> bool
+static Nvt.Core.Launcher.Repository.RepositoryPathSafety.TryNormalizeExactAbsolutePath(string? value, out string! normalized) -> bool

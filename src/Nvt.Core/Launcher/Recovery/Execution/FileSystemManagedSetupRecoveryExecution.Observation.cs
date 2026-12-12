@@ -133,11 +133,6 @@ public sealed partial class FileSystemManagedSetupRecoveryExecution
         {
             limits = CreateSetupTreeLimits(treeRoot, transaction.Payload);
         }
-        catch (IOException exception) when (transaction.Phase == ManagedSetupRecoveryPhase.Staging &&
-            (exception is FileNotFoundException or DirectoryNotFoundException))
-        {
-            return Failure(ManagedSetupRecoveryEvidenceIssue.Invalid);
-        }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             return Failure(ManagedSetupRecoveryEvidenceIssue.StateUnavailable);

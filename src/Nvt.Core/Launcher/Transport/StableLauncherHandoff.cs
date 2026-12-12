@@ -6,16 +6,19 @@ using System.Diagnostics.CodeAnalysis;
 using System.IO.Pipes;
 using Nvt.Core.Launcher.Contracts;
 using Nvt.Core.Launcher.Coordination;
+using Nvt.Core.Launcher.Recovery;
 using Nvt.Core.Launcher.Repository;
+using Nvt.Core.Launcher.Setup;
 using Nvt.Core.Launcher.Windows;
 using Nvt.Core.Processes;
 using static Nvt.Core.Launcher.Transport.AnonymousPipeCleanup;
 
 namespace Nvt.Core.Launcher.Transport;
 
-/// <summary>Starts only the exact stable launcher located at the managed root.</summary>
+/// <summary>Starts the exact Bootstrap at the admitted installation root or the configured restart root.</summary>
 public sealed class StableLauncherHandoff :
     IStableLauncherHandoff,
+    IImmutableBootstrapHandoff,
     IImmutableBootstrapLeaseHandoff
 {
     private readonly HandoffProtocol _protocol;
@@ -179,6 +182,41 @@ public sealed class StableLauncherHandoff :
                 return new(StableLauncherStartOutcome.HandoffFailed);
             }
         }
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<ImmutableBootstrapStartResult> StartAsync(
+        string managedRoot,
+        ManagedImmutableBootstrapIdentity expectedIdentity,
+        CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(managedRoot);
+        ArgumentNullException.ThrowIfNull(expectedIdentity);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!Path.IsPathFullyQualified(managedRoot) ||
+            !string.Equals(expectedIdentity.FileName, _protocol.Descriptor.BootstrapExecutableFileName, StringComparison.Ordinal) ||
+            FileSystemManagedInstallationRootProbe.AdmitRoot(Path.GetFullPath(managedRoot), out string root) !=
+                ManagedInstallationRootStatus.Absent ||
+            !RepositoryPathSafety.IsSafeExistingDirectory(root))
+        {
+            return StartFailure(ImmutableBootstrapStartIssue.Damaged);
+        }
+
+        ManagedExecutableLaunchLeaseResult acquired = await StableManagedExecutableLaunchLease.TryAcquireAsync(
+            Path.Combine(root, expectedIdentity.FileName),
+            expectedIdentity.Length,
+            expectedIdentity.Sha256,
+            _protocol.MaximumExecutableBytes,
+            cancellationToken).ConfigureAwait(false);
+        return acquired.IsAcquired
+            ? StartWithOwnedLease(root, expectedIdentity, acquired.Lease!, cancellationToken)
+            : StartFailure(acquired.Issue switch
+            {
+                ManagedExecutableLaunchIssue.Tampered or ManagedExecutableLaunchIssue.UnsafePath =>
+                    ImmutableBootstrapStartIssue.Damaged,
+                ManagedExecutableLaunchIssue.Unavailable => ImmutableBootstrapStartIssue.Unavailable,
+                _ => throw new InvalidOperationException("Executable acquisition returned an invalid result."),
+            });
     }
 
     /// <inheritdoc />

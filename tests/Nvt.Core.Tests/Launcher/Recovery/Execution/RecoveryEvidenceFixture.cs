@@ -20,7 +20,7 @@ internal sealed class RecoveryEvidenceFixture : IDisposable
     private readonly TestWorkspace? _workspace;
     private readonly string _parent;
     internal const string LauncherSuffix = ".launcher";
-    internal static ManagedSetupLayout Layout { get; } = new(ContractFixture.Descriptor, "Distribution.exe", "seed.json");
+    internal static ManagedSetupLayout Layout => SetupFixture.Layout;
 
     private RecoveryEvidenceFixture(bool includeLauncher = false, string? parent = null,
         ManagedSetupRecoveryTransaction? transaction = null)

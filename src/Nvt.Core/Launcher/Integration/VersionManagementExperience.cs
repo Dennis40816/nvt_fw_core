@@ -97,7 +97,8 @@ public sealed partial class VersionManagementExperience : IVersionManagementExpe
         using var observation = ObserveMutation();
         Coordination.VersionDeleteOperationResult deleted = await _coordinator.DeleteAsync(
             version, rollbackLossConfirmed, cancellationToken).ConfigureAwait(false);
-        return new(deleted.Decision, deleted.OperationIssue, deleted.RepositoryIssue, observation.Snapshot);
+        return new(deleted.Decision, deleted.OperationIssue, deleted.RepositoryIssue,
+            observation.Snapshot with { Inventory = deleted.Snapshot.Inventory });
     }
 
     /// <inheritdoc />

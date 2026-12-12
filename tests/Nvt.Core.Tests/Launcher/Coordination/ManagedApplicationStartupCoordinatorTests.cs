@@ -3,87 +3,69 @@
 using Nvt.Core.Launcher.Activation;
 using Nvt.Core.Launcher.Contracts;
 using Nvt.Core.Launcher.Coordination;
+using Nvt.Core.Launcher.Integration;
+using Nvt.Core.Launcher.Persistence;
+using Nvt.Core.Tests.Launcher.Integration;
 using Xunit;
+using static Nvt.Core.Tests.Launcher.Integration.VersionManagementExperienceTestSupport;
 
 namespace Nvt.Core.Tests.Launcher.Coordination;
 
 /// <summary>Guards managed-child startup qualification and state reload behavior.</summary>
 public sealed class ManagedApplicationStartupCoordinatorTests
 {
-    /// <summary>Only an accepted exact inherited READY write selects the bounded startup lease wait.</summary>
+    /// <summary>READY precedes the durable reload and only a reported writable start waits for the writer.</summary>
     [Theory]
-    [InlineData(ApplicationReadySignalOutcome.NotInherited)]
-    [InlineData(ApplicationReadySignalOutcome.InvalidInheritedContext)]
-    [InlineData(ApplicationReadySignalOutcome.WriteFailed)]
-    [InlineData(ApplicationReadySignalOutcome.Reported)]
-    public async Task OnlyReportedReadyUsesBoundedManagedStartupInitialization(
-        ApplicationReadySignalOutcome outcome)
+    [InlineData(ApplicationReadySignalOutcome.NotInherited, false)]
+    [InlineData(ApplicationReadySignalOutcome.InvalidInheritedContext, false)]
+    [InlineData(ApplicationReadySignalOutcome.WriteFailed, false)]
+    [InlineData(ApplicationReadySignalOutcome.Reported, false)]
+    [InlineData(ApplicationReadySignalOutcome.NotInherited, true)]
+    [InlineData(ApplicationReadySignalOutcome.InvalidInheritedContext, true)]
+    [InlineData(ApplicationReadySignalOutcome.WriteFailed, true)]
+    [InlineData(ApplicationReadySignalOutcome.Reported, true)]
+    public async Task ReadyPrecedesFullVersionInitialization(ApplicationReadySignalOutcome outcome, bool readOnly)
     {
-        ManagedAppVersion version = ManagedAppVersion.Parse("0.10.6");
+        var version = ManagedAppVersion.Parse("0.10.6");
+        using var store = new StartupStore(State([Admission("0.10.6")], "0.10.6", "0.10.6", "durable"));
+        using var experience = VersionManagementExperienceTestFactory.Create(version, "managed-root", store,
+            new FixedCatalogSource(Catalog("0.10.7")), new HealthyRepository());
+        VersionManagementSnapshot prior = await experience.CheckAsync(true, TestContext.Current.CancellationToken);
+        Assert.NotNull(prior.VerifiedCandidate);
+        Assert.True(prior.ShouldPromptForUpdate);
         var signal = new FixedReadySignal(outcome);
-        var experience = new RecordingExperience(Snapshot("durable"));
+        store.BeforeAcquire = store.BeforeLoad = () => Assert.Equal(1, signal.ReportCount);
+        int writers = store.WriteLeaseCount;
+        int loads = store.LoadCount;
         var coordinator = new ManagedApplicationStartupCoordinator(version, signal, experience);
 
         ManagedApplicationStartupResult result = await coordinator.CompleteStartupAsync(
-            TestContext.Current.CancellationToken);
-
-        Assert.Equal(version, signal.ReportedVersion);
-        Assert.Equal(outcome, result.ReadySignalOutcome);
-        Assert.Equal("durable", result.Snapshot.State!.UpdateSource);
-        Assert.Equal(0, experience.ReadOnlyInitializations);
-        if (outcome == ApplicationReadySignalOutcome.Reported)
-        {
-            Assert.Equal(0, experience.ImmediateInitializations);
-            Assert.True(experience.ManagedReadyInitialization);
-        }
-        else
-        {
-            Assert.Equal(1, experience.ImmediateInitializations);
-            Assert.False(experience.ManagedReadyInitialization);
-        }
-    }
-
-    /// <summary>Capture reports READY for every outcome, then reads without selecting either writer initialization.</summary>
-    [Theory]
-    [InlineData(ApplicationReadySignalOutcome.NotInherited)]
-    [InlineData(ApplicationReadySignalOutcome.InvalidInheritedContext)]
-    [InlineData(ApplicationReadySignalOutcome.WriteFailed)]
-    [InlineData(ApplicationReadySignalOutcome.Reported)]
-    public async Task ReadOnlyStartupPreservesReadySignalWithoutWriterInitialization(ApplicationReadySignalOutcome outcome)
-    {
-        ManagedAppVersion version = ManagedAppVersion.Parse("0.10.6");
-        ManagedMutationSnapshot snapshot = Snapshot("durable");
-        var signal = new FixedReadySignal(outcome);
-        var experience = new RecordingExperience(snapshot);
-        var coordinator = new ManagedApplicationStartupCoordinator(version, signal, experience);
-
-        ManagedApplicationStartupResult result = await coordinator.CompleteStartupAsync(
-            TestContext.Current.CancellationToken, isReadOnly: true);
+            TestContext.Current.CancellationToken, readOnly);
 
         Assert.Equal(version, signal.ReportedVersion);
         Assert.Equal(1, signal.ReportCount);
-        Assert.Equal(new ManagedApplicationStartupResult(outcome, snapshot), result);
-        Assert.Equal(1, experience.ReadOnlyInitializations);
-        Assert.Equal(0, experience.ImmediateInitializations);
-        Assert.False(experience.ManagedReadyInitialization);
+        Assert.Equal(loads + 1, store.LoadCount);
+        Assert.Equal(writers + (readOnly ? 0 : 1), store.WriteLeaseCount);
+        if (!readOnly)
+        {
+            Assert.Equal(outcome == ApplicationReadySignalOutcome.Reported
+                ? ManagedActivationCoordinator.DefaultWriterLeaseTimeout : TimeSpan.Zero, store.WaitTimeout);
+        }
+        Assert.Equal(outcome, result.ReadySignalOutcome);
+        Assert.Equal(prior with { Inventory = result.Snapshot.Inventory }, result.Snapshot);
     }
 
-    private static ManagedMutationSnapshot Snapshot(string updateSource)
+    private sealed class StartupStore(VersionManagerState state) : MemoryStateStore(state)
     {
-        return new(State(updateSource), ManagedVersionInventory.Create([]), VersionManagerStateLoadIssue.None);
-    }
+        // The test reads the timeout after the startup operation completes.
+        internal TimeSpan WaitTimeout { get; private set; }
 
-    private static VersionManagerState State(string updateSource)
-    {
-        return VersionManagerState.Create(
-            updateSource,
-            activeVersion: null,
-            lastKnownGoodVersion: null,
-            admissions: [],
-            pendingActivation: null,
-            failedActivationVersion: null,
-            retentionReviewDue: false,
-            managedRootIdentity: "managed");
+        public override ValueTask<VersionManagerWriteLeaseResult> TryAcquireWriteLeaseAsync(
+            TimeSpan waitTimeout, CancellationToken cancellationToken)
+        {
+            WaitTimeout = waitTimeout;
+            return base.TryAcquireWriteLeaseAsync(waitTimeout, cancellationToken);
+        }
     }
 
     private sealed class FixedReadySignal(ApplicationReadySignalOutcome outcome)
@@ -101,31 +83,5 @@ public sealed class ManagedApplicationStartupCoordinatorTests
             ReportCount++;
             return ValueTask.FromResult(outcome);
         }
-    }
-
-    private sealed class RecordingExperience(ManagedMutationSnapshot snapshot)
-        : IManagedApplicationInitialization
-    {
-        internal int ImmediateInitializations { get; private set; }
-        internal int ReadOnlyInitializations { get; private set; }
-
-        internal bool ManagedReadyInitialization { get; private set; }
-
-        public ValueTask<ManagedMutationSnapshot> InitializeAsync(CancellationToken cancellationToken, bool isReadOnly = false)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            if (isReadOnly) { ReadOnlyInitializations++; }
-            else { ImmediateInitializations++; }
-            return ValueTask.FromResult(snapshot);
-        }
-
-        public ValueTask<ManagedMutationSnapshot> InitializeAfterManagedReadyAsync(
-            CancellationToken cancellationToken)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            ManagedReadyInitialization = true;
-            return ValueTask.FromResult(snapshot);
-        }
-
     }
 }

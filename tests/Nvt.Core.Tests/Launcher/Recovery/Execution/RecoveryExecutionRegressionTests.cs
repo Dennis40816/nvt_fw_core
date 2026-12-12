@@ -74,44 +74,38 @@ public sealed class RecoveryExecutionRegressionTests
         Assert.False(File.Exists(fixture.MarkerPath));
     }
 
-    /// <summary>Staging restarts after seed removal retain the exact original remaining deletion count.</summary>
+    /// <summary>A retained manifest or terminal skeleton in staging still requires the seed.</summary>
     [Theory]
     [InlineData(13)]
     [InlineData(20)]
     [InlineData(21)]
     [InlineData(22)]
     [InlineData(23)]
-    [InlineData(24)]
-    [InlineData(25)]
-    public async Task StagingPrefixWithoutSeedReobservesAndCompletes(int boundary)
+    public async Task StagingPrefixWithoutSeedHasNoRecoveryAction(int boundary)
     {
         RecoveryEvidenceFixture.RequireNative();
         using var fixture = await RecoveryEvidenceFixture.CreateFullStagingAsync();
         await RecoveryExecutionBoundaryTests.InterruptAfterAsync(fixture, boundary);
         string container = FileSystemManagedInstallationRootProbe.GetStagingContainerPath(fixture.ManagedRoot);
-        Assert.False(File.Exists(Path.Combine(container, fixture.Transaction.TransactionId,
-            RecoveryEvidenceFixture.Layout.SeedFileName)));
-        int deletes = 0;
-        var executor = fixture.CreateExecutor(count => deletes = count);
-        var evidence = await executor.ObserveAsync(fixture.Transaction, TestContext.Current.CancellationToken);
-        Assert.Equal(ManagedSetupRecoveryEvidenceIssue.None, evidence.Issue);
-        var repeated = await executor.ObserveAsync(fixture.Transaction, TestContext.Current.CancellationToken);
-        Assert.Equal(evidence.ExecutionToken, repeated.ExecutionToken);
-        using var lease = await fixture.ApplicationStore.TryAcquireWriteLeaseAsync(
-            TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken);
-        var outcome = await executor.ExecuteAsync(new(ManagedSetupRecoveryAction.RemoveIncompleteInstallation,
-            evidence.ExecutionToken!), lease, TestContext.Current.CancellationToken);
-        Assert.Equal(ManagedSetupRecoveryExecutionPortOutcome.Completed, outcome);
-        Assert.Equal(26 - boundary, deletes);
-        Assert.False(Directory.Exists(container));
-        Assert.False(File.Exists(fixture.MarkerPath));
+        await AssertMissingStagingSeedAsync(fixture, container);
     }
 
-    /// <summary>Foreign-only staging without a seed is a manual-intervention diagnosis with zero mutation.</summary>
+    /// <summary>Interruption after creating the transaction directory but before writing its seed offers no cleanup.</summary>
+    [Fact]
+    public async Task InterruptedStagingBeforeSeedReportsHealthUnavailable()
+    {
+        RecoveryEvidenceFixture.RequireNative();
+        using var fixture = await RecoveryEvidenceFixture.CreateEarlyStagingAsync();
+        string container = FileSystemManagedInstallationRootProbe.GetStagingContainerPath(fixture.ManagedRoot);
+        Directory.CreateDirectory(Path.Combine(container, fixture.Transaction.TransactionId));
+        await AssertMissingStagingSeedAsync(fixture, container);
+    }
+
+    /// <summary>Missing seed evidence stays unavailable with or without durable application state.</summary>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task ForeignOnlyStagingWithoutSeedRequiresManualInterventionWithZeroMutation(bool withApplicationState)
+    public async Task ForeignOnlyStagingWithoutSeedDoesNotMutate(bool withApplicationState)
     {
         RecoveryEvidenceFixture.RequireNative();
         using var fixture = await RecoveryEvidenceFixture.CreateEarlyStagingAsync();
@@ -120,23 +114,30 @@ public sealed class RecoveryExecutionRegressionTests
         Directory.CreateDirectory(child);
         RecoveryEvidenceFixture.Write(Path.Combine(child, "foreign.txt"), "foreign");
         if (withApplicationState) RecoveryEvidenceFixture.Write(fixture.StatePath, "synthetic-state\n");
+        await AssertMissingStagingSeedAsync(fixture, container);
+        Assert.Equal(withApplicationState, File.Exists(fixture.StatePath));
+    }
+
+    private static async Task AssertMissingStagingSeedAsync(RecoveryEvidenceFixture fixture, string container)
+    {
+        Assert.False(File.Exists(Path.Combine(container, fixture.Transaction.TransactionId,
+            RecoveryEvidenceFixture.Layout.SeedFileName)));
         string before = RecoveryEvidenceFixture.DirectoryProof(container);
         int deletes = 0;
         var executor = fixture.CreateExecutor(count => deletes = count);
         var evidence = await executor.ObserveAsync(fixture.Transaction, TestContext.Current.CancellationToken);
-        Assert.Equal(ManagedSetupRecoveryEvidenceIssue.Invalid, evidence.Issue);
+        Assert.Equal(ManagedSetupRecoveryEvidenceIssue.StateUnavailable, evidence.Issue);
         Assert.Null(evidence.ExecutionToken);
         var experience = new ManagedInstallationRecoveryExperience(fixture.ApplicationStore,
             new RecordingRecoveryRootProbe(ManagedInstallationRootStatus.Residue),
             new RecordingRecoveryMarkerProbe(new ManagedSetupRecoveryFact(ManagedSetupRecoveryFactKind.Exact, fixture.Transaction)),
             new RecordingRecoveryLifetimeProbe(), executor);
         var diagnosis = await experience.DiagnoseAsync(fixture.ManagedRoot, TestContext.Current.CancellationToken);
-        Assert.Equal(ManagedSetupRecoveryOutcome.ManualInterventionRequired, diagnosis.Outcome);
+        Assert.Equal(ManagedSetupRecoveryOutcome.HealthUnavailable, diagnosis.Outcome);
         Assert.Null(diagnosis.Plan);
         Assert.Equal(0, deletes);
         Assert.Equal(before, RecoveryEvidenceFixture.DirectoryProof(container));
         Assert.True(File.Exists(fixture.MarkerPath));
-        Assert.Equal(withApplicationState, File.Exists(fixture.StatePath));
     }
 
     /// <summary>A newly created or replaced empty staging container is never deleted using an old token.</summary>

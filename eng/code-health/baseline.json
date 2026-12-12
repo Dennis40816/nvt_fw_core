@@ -2947,16 +2947,6 @@
     },
     {
       "rule": "CA2000",
-      "syntaxHash": "04f52c1974b04662ce72004ee3b0b04c62b8dc2704c1532d39090c4bf27fc31e",
-      "member": "Nvt.Core.Tests.Launcher.Transport.LinkedBootstrapTests.BootstrapIdentityIsInheritedCapturedClearedAndRequiresManagedLifetime()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "CA2000",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/LinkedBootstrapTests.cs"
-    },
-    {
-      "rule": "CA2000",
       "syntaxHash": "4791d9a0dcbcfdcfe9a4deafab8b8038b973a0c42b8abaddc488c5b41d56bdca",
       "member": "Nvt.Core.Tests.Launcher.Transport.StableLauncherHandoffTests.OwnedHandoffStartsContainedTreeAndCancellationConfirmsDescendantExit()",
       "count": 1,
@@ -4999,46 +4989,6 @@
       "rule": "RS0030",
       "syntaxHash": "f8a63f945d648c7d83c5b9deee123adaf9d4ab2547db2bd3e3b0682e5e26a67b",
       "member": "Nvt.Core.Tests.Launcher.Transport.LinkedBootstrapTests.AssertRuntimeAsync(string?,bool)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.IO.File.ReadAllLinesAsync(System.String,System.Threading.CancellationToken)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/LinkedBootstrapTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "4a45a474ef69b7d319b2788c3a20622f956ec08d3087ea98fa2f4d25e1cd398c",
-      "member": "Nvt.Core.Tests.Launcher.Transport.LinkedBootstrapTests.BootstrapIdentityIsInheritedCapturedClearedAndRequiresManagedLifetime()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.IO.File.Move(System.String,System.String)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/LinkedBootstrapTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "cf212092e8f352e074ada829baccf0319b79dc41849d85d003300862cafd2700",
-      "member": "Nvt.Core.Tests.Launcher.Transport.LinkedBootstrapTests.BootstrapIdentityIsInheritedCapturedClearedAndRequiresManagedLifetime()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.IO.File.ReadAllBytesAsync(System.String,System.Threading.CancellationToken)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/LinkedBootstrapTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "7011cd76b51410f170260839b0b43e549d16a79587b407684a0b408ad5636d3d",
-      "member": "Nvt.Core.Tests.Launcher.Transport.LinkedBootstrapTests.BootstrapIdentityIsInheritedCapturedClearedAndRequiresManagedLifetime()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.IO.File.ReadAllLinesAsync(System.String,System.Threading.CancellationToken)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/LinkedBootstrapTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "bff3abac24b163395c7b9da5f6fe25fb8afd6d4ee2b9a8f5887584626988cdb6",
-      "member": "Nvt.Core.Tests.Launcher.Transport.LinkedBootstrapTests.BootstrapIdentityIsInheritedCapturedClearedAndRequiresManagedLifetime()",
       "count": 1,
       "project": "Nvt.Core.Tests",
       "owner": "NVT CORE",
@@ -15824,16 +15774,6 @@
       "owner": "NVT CORE",
       "symbol": "VSTHRD003",
       "path": "tests/Nvt.Core.Tests/Launcher/Transport/BootstrapStartupProtocolTests.cs"
-    },
-    {
-      "rule": "VSTHRD003",
-      "syntaxHash": "ca56f945c4291344f0a3447e9fbae770a0c0b62ee1c71c80e7d5e9fd0f0b3371",
-      "member": "Nvt.Core.Tests.Launcher.Transport.ManagedStartDeadlineBoundaryTests.CallerCancellationBeforeCreationDoesNotWaitForUnfinishedWorker()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "VSTHRD003",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/ManagedStartDeadlineBoundaryTests.cs"
     },
     {
       "rule": "VSTHRD003",

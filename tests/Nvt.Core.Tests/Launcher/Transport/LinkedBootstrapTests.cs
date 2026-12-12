@@ -9,6 +9,7 @@ using Nvt.Core.Launcher.Contracts;
 using Nvt.Core.Launcher.Coordination;
 using Nvt.Core.Launcher.Transport;
 using Nvt.Core.Processes;
+using Nvt.Core.TestSupport;
 using Nvt.Core.Tests.LinkedProbe;
 using Nvt.Core.Tests.Processes;
 using Xunit;
@@ -194,17 +195,19 @@ public sealed class LinkedBootstrapTests
         finally { LinkedLauncherProbe.Stop(child); }
     }
 
-    /// <summary>Exact authority crosses the owned handoff and a real nested child, and manual entry never captures it.</summary>
-    [Fact]
-    public async Task BootstrapIdentityIsInheritedCapturedClearedAndRequiresManagedLifetime()
+    /// <summary>Exact authority crosses the installed or owned handoff and a real nested child, and manual entry never captures it.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task BootstrapIdentityIsInheritedCapturedClearedAndRequiresManagedLifetime(bool installed)
     {
         LinkedLauncherProbe.RequireWindows();
         await using var workspace = new LinkedProbeWorkspace();
         workspace.CopyAndRename();
         string root = Path.GetDirectoryName(workspace.Executable)!;
         string executable = Path.Combine(root, TransportFixture.Descriptor.BootstrapExecutableFileName);
-        File.Move(workspace.Executable, executable);
-        byte[] bytes = await File.ReadAllBytesAsync(executable, TestContext.Current.CancellationToken);
+        TestFiles.Move(workspace.Executable, executable);
+        byte[] bytes = await TestFiles.ReadAllBytesAsync(executable, TestContext.Current.CancellationToken);
         ManagedImmutableBootstrapIdentity identity = ManagedImmutableBootstrapIdentity.Create(TransportFixture.Descriptor,
             Path.GetFileName(executable), bytes.LongLength, Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant());
         string serialized = $"1|{identity.FileName}|{identity.Length.ToString(CultureInfo.InvariantCulture)}|{identity.Sha256}";
@@ -213,9 +216,23 @@ public sealed class LinkedBootstrapTests
         using var environment = new ProtocolEnvironmentScope(("CORE_LINKED_PROBE_MODE", "bootstrap-identity-chain-root"),
             ("CORE_LINKED_PROBE_MARKER", marker), (TransportFixture.Names.ExpectedApplicationVersion, null));
         var handoff = new StableLauncherHandoff(TransportFixture.Descriptor, 200_000_000, 128,
-            LinkedLauncherProbe.Protocol.JobNamePrefix, root, state, TimeSpan.FromMilliseconds(500));
-        ImmutableBootstrapStartResult started = await handoff.StartAsync(root, identity,
-            new ExecutableLease(executable, root), TestContext.Current.CancellationToken);
+            LinkedLauncherProbe.Protocol.JobNamePrefix, installed ? workspace.Root : root, state, TimeSpan.FromMilliseconds(500));
+        ImmutableBootstrapStartResult started;
+        if (installed)
+        {
+            var entry = Assert.IsAssignableFrom<IImmutableBootstrapHandoff>(handoff);
+            var tampered = ManagedImmutableBootstrapIdentity.Create(TransportFixture.Descriptor,
+                identity.FileName, identity.Length, new string('a', 64));
+            ImmutableBootstrapStartResult rejected = await entry.StartAsync(root, tampered, TestContext.Current.CancellationToken);
+            Assert.Equal(ImmutableBootstrapStartIssue.Damaged, rejected.Issue);
+            Assert.Null(rejected.Launch);
+            started = await entry.StartAsync(root, identity, TestContext.Current.CancellationToken);
+        }
+        else
+        {
+            using var lease = new ExecutableLease(executable, root);
+            started = await handoff.StartAsync(root, identity, lease, TestContext.Current.CancellationToken);
+        }
         await using var launch = new BootstrapLaunchTestScope(Assert.IsType<ImmutableBootstrapProcessLaunch>(started.Launch));
         ImmutableBootstrapAdmissionResult admitted = await launch.WaitForAdmissionAsync(_admissionBudget, TestContext.Current.CancellationToken);
         ImmutableBootstrapCompletionResult completed = await launch.WaitForCompletionAsync(_completionBudget, TestContext.Current.CancellationToken);
@@ -223,7 +240,7 @@ public sealed class LinkedBootstrapTests
         Assert.Equal(ImmutableBootstrapAdmissionOutcome.Admitted, admitted.Outcome);
         Assert.Equal(ImmutableBootstrapCompletionOutcome.Ready, completed.Outcome);
         Assert.Equal(new[] { "Captured", serialized, "<null>", identity.FileName, identity.Length.ToString(CultureInfo.InvariantCulture), identity.Sha256 },
-            await File.ReadAllLinesAsync(marker, TestContext.Current.CancellationToken));
+            await TestFiles.ReadLinesAsync(marker, TestContext.Current.CancellationToken));
 
         string manualMarker = workspace.PathFor("manual.txt");
         ProcessStartInfo manual = LinkedLauncherProbe.Create(workspace, "identity-context-child", marker: manualMarker);
@@ -234,7 +251,7 @@ public sealed class LinkedBootstrapTests
         {
             await LinkedProbeWorkspace.ExitAsync(child, 0);
             Assert.Equal(new[] { "NotInherited", serialized, serialized, "<null>", "<null>", "<null>" },
-                await File.ReadAllLinesAsync(manualMarker, TestContext.Current.CancellationToken));
+                await TestFiles.ReadLinesAsync(manualMarker, TestContext.Current.CancellationToken));
         }
         finally { LinkedLauncherProbe.Stop(child); }
     }
