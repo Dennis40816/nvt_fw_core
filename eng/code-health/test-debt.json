@@ -1256,36 +1256,6 @@
     {
       "symbol": "Task.Delay",
       "syntaxHash": "7ad4f9997883da8a34012a3a82ce4b60e5768f5fffa8203a26921027becb6fcb",
-      "member": "Nvt.Core.Tests.Launcher.Transport.AnonymousPipeManagedLauncherProcessTests.AcceptedOuterReadyKeepsChildAndGrandchildAlive()",
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "count": 1,
-      "rule": "timeWaitsInTests",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/AnonymousPipeManagedLauncherProcessTests.cs"
-    },
-    {
-      "symbol": "Task.Delay",
-      "syntaxHash": "5b4ef76246c21065f6768bbb546b46ff6d55c4abd02ae93f74afdb9bcbfbcf56",
-      "member": "Nvt.Core.Tests.Launcher.Transport.AnonymousPipeManagedLauncherProcessTests.ExactReadyCarriesCustomStatePathToCandidate()",
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "count": 1,
-      "rule": "timeWaitsInTests",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/AnonymousPipeManagedLauncherProcessTests.cs"
-    },
-    {
-      "symbol": "Task.Delay",
-      "syntaxHash": "2c74ef063771d6ef34f1c5de4799083a585bb927bbdd447103f2aea5eb0e0539",
-      "member": "Nvt.Core.Tests.Launcher.Transport.LinkedBootstrapTests.BootstrapPipeEofBeforeDelayedExitPreservesStateUnavailable()",
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "count": 1,
-      "rule": "timeWaitsInTests",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/LinkedBootstrapTests.cs"
-    },
-    {
-      "symbol": "Task.Delay",
-      "syntaxHash": "7ad4f9997883da8a34012a3a82ce4b60e5768f5fffa8203a26921027becb6fcb",
       "member": "Nvt.Core.Tests.Launcher.Transport.LinkedLauncherProbe.MarkerAsync(string)",
       "project": "Nvt.Core.Tests",
       "owner": "NVT CORE",

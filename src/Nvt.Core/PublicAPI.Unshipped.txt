@@ -97,7 +97,7 @@ Nvt.Core.Launcher.Setup.ManagedDistributionPayloadIssue.Unavailable = 1 -> Nvt.C
 Nvt.Core.Launcher.Setup.ManagedFirstInstallationExperience
 Nvt.Core.Launcher.Setup.ManagedFirstInstallationExperience.InstallAndLaunchAsync(Nvt.Core.Launcher.Setup.ManagedFirstInstallationPlan! plan, System.IProgress<Nvt.Core.Launcher.Setup.ManagedFirstInstallationProgress>? progress, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Setup.ManagedFirstInstallationResult!>
 Nvt.Core.Launcher.Setup.ManagedFirstInstallationExperience.InstallAndLaunchAsync(Nvt.Core.Launcher.Setup.ManagedFirstInstallationPlan! plan, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Setup.ManagedFirstInstallationResult!>
-Nvt.Core.Launcher.Setup.ManagedFirstInstallationExperience.ManagedFirstInstallationExperience(string! statePathIdentity, Nvt.Core.Launcher.Persistence.IVersionManagerStateStore! stateStore, Nvt.Core.Launcher.Setup.IManagedInstallationRootProbe! rootProbe, Nvt.Core.Launcher.Setup.IManagedDistributionPayloadSource! payloadSource, Nvt.Core.Launcher.Setup.IFreshInstallationCandidateSource! candidateSource, Nvt.Core.Launcher.Setup.IManagedFirstInstallationRootMaterializer! rootMaterializer, Nvt.Core.Launcher.Transport.IImmutableBootstrapLeaseHandoff! handoff, System.TimeSpan? admissionOperationCutoff = null, System.TimeSpan? completionOperationCutoff = null, System.TimeProvider? timeProvider = null, System.Action<System.Exception!>? observerDiagnostics = null) -> void
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationExperience.ManagedFirstInstallationExperience(string! statePathIdentity, Nvt.Core.Launcher.Persistence.IVersionManagerStateStore! stateStore, Nvt.Core.Launcher.Setup.IManagedInstallationRootProbe! rootProbe, Nvt.Core.Launcher.Setup.IManagedDistributionPayloadSource! payloadSource, Nvt.Core.Launcher.Setup.IFreshInstallationCandidateSource! candidateSource, Nvt.Core.Launcher.Setup.IManagedFirstInstallationRootMaterializer! rootMaterializer, Nvt.Core.Launcher.Transport.IImmutableBootstrapLeaseHandoff! handoff, System.TimeProvider? timeProvider = null, System.Action<System.Exception!>? observerDiagnostics = null) -> void
 Nvt.Core.Launcher.Setup.ManagedFirstInstallationExperience.PrepareAsync(string! managedRoot, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Setup.ManagedFirstInstallationPlanResult!>
 Nvt.Core.Launcher.Setup.ManagedFirstInstallationLaunchFailure
 Nvt.Core.Launcher.Setup.ManagedFirstInstallationLaunchFailure.ExitCode.get -> int?
@@ -221,7 +221,7 @@ Nvt.Core.Launcher.Setup.ManagedInstallationRootStatus.Present = 1 -> Nvt.Core.La
 Nvt.Core.Launcher.Setup.ManagedInstallationRootStatus.Residue = 2 -> Nvt.Core.Launcher.Setup.ManagedInstallationRootStatus
 Nvt.Core.Launcher.Setup.ManagedInstallationRootStatus.Unavailable = 5 -> Nvt.Core.Launcher.Setup.ManagedInstallationRootStatus
 Nvt.Core.Launcher.Setup.ManagedLauncherEntryCoordinator
-Nvt.Core.Launcher.Setup.ManagedLauncherEntryCoordinator.ManagedLauncherEntryCoordinator(string! defaultManagedRoot, Nvt.Core.Launcher.Persistence.IVersionManagerStateStore! stateStore, Nvt.Core.Launcher.Setup.IManagedInstallationRootProbe! rootProbe, Nvt.Core.Launcher.Setup.IManagedDistributionPayloadSource! payloadSource, Nvt.Core.Launcher.Contracts.ManagedAppVersion runningLauncherVersion, Nvt.Core.Launcher.Transport.IImmutableBootstrapHandoff! handoff, System.TimeSpan? admissionOperationCutoff = null, System.TimeSpan? completionOperationCutoff = null, System.TimeProvider? timeProvider = null, System.Action<System.Exception!>? observerDiagnostics = null) -> void
+Nvt.Core.Launcher.Setup.ManagedLauncherEntryCoordinator.ManagedLauncherEntryCoordinator(string! defaultManagedRoot, Nvt.Core.Launcher.Persistence.IVersionManagerStateStore! stateStore, Nvt.Core.Launcher.Setup.IManagedInstallationRootProbe! rootProbe, Nvt.Core.Launcher.Setup.IManagedDistributionPayloadSource! payloadSource, Nvt.Core.Launcher.Contracts.ManagedAppVersion runningLauncherVersion, Nvt.Core.Launcher.Transport.IImmutableBootstrapHandoff! handoff, System.TimeProvider? timeProvider = null, System.Action<System.Exception!>? observerDiagnostics = null) -> void
 Nvt.Core.Launcher.Setup.ManagedLauncherEntryCoordinator.RunAsync(System.Action? showCheckingInstallation, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Setup.ManagedLauncherEntryResult!>
 Nvt.Core.Launcher.Setup.ManagedLauncherEntryCoordinator.RunAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Setup.ManagedLauncherEntryResult!>
 Nvt.Core.Launcher.Setup.ManagedLauncherEntryOutcome
@@ -245,13 +245,8 @@ Nvt.Core.Launcher.Setup.ManagedLauncherEntryResult.Outcome.init -> void
 Nvt.Core.Launcher.Setup.ManagedLauncherEntryResult.TotalElapsed.get -> System.TimeSpan
 Nvt.Core.Launcher.Setup.ManagedLauncherEntryResult.TotalElapsed.init -> void
 static Nvt.Core.Launcher.Setup.ManagedFirstInstallationProgress.Indeterminate(Nvt.Core.Launcher.Setup.ManagedFirstInstallationProgressStage stage) -> Nvt.Core.Launcher.Setup.ManagedFirstInstallationProgress
-static Nvt.Core.Launcher.Setup.ManagedLauncherEntryCoordinator.DefaultAdmissionDeadline.get -> System.TimeSpan
-static Nvt.Core.Launcher.Setup.ManagedLauncherEntryCoordinator.DefaultCompletionDeadline.get -> System.TimeSpan
-static readonly Nvt.Core.Launcher.Setup.ManagedFirstInstallationExperience.DefaultAdmissionOperationCutoff -> System.TimeSpan
-static readonly Nvt.Core.Launcher.Setup.ManagedFirstInstallationExperience.WriterLeaseTimeout -> System.TimeSpan
-static readonly Nvt.Core.Launcher.Setup.ManagedLauncherEntryCoordinator.DefaultAdmissionOperationCutoff -> System.TimeSpan
 static readonly Nvt.Core.Launcher.Setup.ManagedLauncherEntryCoordinator.DefaultCleanupObservationBudget -> System.TimeSpan
-static readonly Nvt.Core.Launcher.Setup.ManagedLauncherEntryCoordinator.DefaultCompletionOperationCutoff -> System.TimeSpan
+static readonly Nvt.Core.Launcher.Setup.ManagedLauncherEntryCoordinator.StartupHangGuard -> System.TimeSpan
 static readonly Nvt.Core.Launcher.Setup.ManagedLauncherEntryCoordinator.ProgressDelay -> System.TimeSpan
 Nvt.Core.ReportList.MemoizedIndexedReadOnlyList<T>.MaterializedCount.get -> int
 
@@ -762,3 +757,8 @@ Nvt.Core.Launcher.Coordination.ManagedApplicationStartupResult.Snapshot.get -> N
 Nvt.Core.Launcher.Repository.RepositoryPathSafety
 static Nvt.Core.Launcher.Repository.RepositoryPathSafety.HasReparseComponent(string! path) -> bool
 static Nvt.Core.Launcher.Repository.RepositoryPathSafety.TryNormalizeExactAbsolutePath(string? value, out string! normalized) -> bool
+*REMOVED*Nvt.Core.Launcher.Coordination.LauncherBootstrapCoordinator.LauncherBootstrapCoordinator(string! managedRoot, string! statePath, Nvt.Core.Launcher.Persistence.IVersionManagerStateStore! appStateStore, Nvt.Core.Launcher.Activation.ILauncherBootstrapStateStore! launcherStateStore, Nvt.Core.Launcher.Activation.IInstalledLauncherRepository! repository, Nvt.Core.Launcher.Coordination.IManagedLauncherProcess! process, System.TimeSpan? readyDeadline = null) -> void
+Nvt.Core.Launcher.Coordination.LauncherBootstrapCoordinator.LauncherBootstrapCoordinator(string! managedRoot, string! statePath, Nvt.Core.Launcher.Persistence.IVersionManagerStateStore! appStateStore, Nvt.Core.Launcher.Activation.ILauncherBootstrapStateStore! launcherStateStore, Nvt.Core.Launcher.Activation.IInstalledLauncherRepository! repository, Nvt.Core.Launcher.Coordination.IManagedLauncherProcess! process) -> void
+*REMOVED*static readonly Nvt.Core.Launcher.Coordination.LauncherBootstrapCoordinator.DefaultReadyDeadline -> System.TimeSpan
+*REMOVED*static readonly Nvt.Core.Launcher.Coordination.ManagedActivationCoordinator.DefaultReadyDeadline -> System.TimeSpan
+*REMOVED*static readonly Nvt.Core.Launcher.Coordination.ManagedActivationCoordinator.DefaultWriterLeaseTimeout -> System.TimeSpan

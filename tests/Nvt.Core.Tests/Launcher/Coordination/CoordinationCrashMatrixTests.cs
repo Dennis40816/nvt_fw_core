@@ -4,6 +4,8 @@ using Nvt.Core.Launcher.Activation;
 using Nvt.Core.Launcher.Contracts;
 using Nvt.Core.Launcher.Coordination;
 using Nvt.Core.Launcher.Persistence;
+using Nvt.Core.Launcher.Setup;
+using Nvt.Core.TestSupport;
 using Xunit;
 
 namespace Nvt.Core.Tests.Launcher.Coordination;
@@ -29,8 +31,9 @@ public sealed class CoordinationCrashMatrixTests
         ["conflict", "conflict", "conflict", "conflict", "conflict"],
     ];
     private static readonly string[] _applicationRestartTrace =
-        ["acquire:50000000", "writer:None", "load:app", "save:app:RollbackLaunchRecorded", "inventory:app",
-            "repository:app:1.0.0", "process:app:1.0.0", "process:writer:held", "save:app:committed"];
+        [$"acquire:{ManagedLauncherEntryCoordinator.StartupHangGuard.Ticks}", "writer:None", "load:app",
+            "save:app:RollbackLaunchRecorded", "inventory:app", "repository:app:1.0.0", "process:app:1.0.0",
+            "process:writer:held", "save:app:committed"];
     private static readonly ManagedProcessLifetimeStatus[] _lifetimes =
         [ManagedProcessLifetimeStatus.Active, ManagedProcessLifetimeStatus.Exited, ManagedProcessLifetimeStatus.Unavailable];
 
@@ -109,11 +112,82 @@ public sealed class CoordinationCrashMatrixTests
         Assert.Equal(CoordinationStateCodec.Encode(expectedApp), CoordinationStateCodec.Encode(app.State));
         Assert.Equal(CoordinationStateCodec.Encode(expectedLauncher), CoordinationStateCodec.Encode(launcher.State!));
         Assert.Equal(running, Assert.Single(process.Starts));
-        Assert.Equal(TimeSpan.FromSeconds(20), Assert.Single(process.Deadlines));
+        Assert.Equal(ManagedLauncherEntryCoordinator.StartupHangGuard, Assert.Single(process.Deadlines));
         Assert.Equal(expectedTrace, app.Trace);
         using VersionManagerWriteLeaseResult released = await FileSystemVersionManagerWriteLease.TryAcquireAsync(
             app.StatePath, TimeSpan.Zero, TestContext.Current.CancellationToken);
         Assert.True(released.HoldsStatePath(app.StatePath));
+    }
+
+    /// <summary>Existing, candidate and rollback launches keep their respective journal transitions.</summary>
+    [Theory]
+    [InlineData(1, 0, 59, LauncherBootstrapOutcome.Ready)]
+    [InlineData(1, 0, 60, LauncherBootstrapOutcome.StartFailed)]
+    [InlineData(0, 0, 59, LauncherBootstrapOutcome.Ready)]
+    [InlineData(0, 0, 60, LauncherBootstrapOutcome.RolledBack)]
+    [InlineData(0, 3, 59, LauncherBootstrapOutcome.RolledBack)]
+    [InlineData(0, 3, 60, LauncherBootstrapOutcome.RollbackUnavailable)]
+    public async Task LauncherReadyGuardPreservesJournal(
+        int appJournal, int launcherJournal, int seconds, LauncherBootstrapOutcome expected)
+    {
+        string root = Path.GetFullPath("synthetic-launcher-ready");
+        VersionManagerState initialApp = AppState(root, appJournal);
+        using CoordinationStateStore app = new(initialApp);
+        CoordinationLauncherStateStore launcher = new(app, LauncherState(root, launcherJournal));
+        TraceLauncherProcess process = new(app);
+        process.AtReady = () => process.Outcome = process.Starts.Count == 1 && ReadyExpired(process.Deadlines[0], seconds)
+            ? LauncherProcessStartOutcome.ReadyTimeout : LauncherProcessStartOutcome.Ready;
+        LauncherBootstrapCoordinator coordinator = new(root, app.StatePath, app, launcher,
+            new TraceLauncherRepository(app, _launchers), process);
+
+        LauncherBootstrapResult result = await coordinator.RunAsync(TestContext.Current.CancellationToken);
+
+        LauncherBootstrapState expectedState = expected switch
+        {
+            LauncherBootstrapOutcome.RollbackUnavailable => LauncherState(root, 3),
+            LauncherBootstrapOutcome.RolledBack => LauncherState(root, 3).CommitRollback(),
+            LauncherBootstrapOutcome.Ready when appJournal == 0 => LauncherState(root, 2).CommitReady(),
+            _ => LauncherState(root, 0),
+        };
+        Assert.Equal(expected, result.Outcome);
+        Assert.Equal(CoordinationStateCodec.Encode(expectedState), CoordinationStateCodec.Encode(launcher.State!));
+        Assert.Equal(CoordinationStateCodec.Encode(initialApp), CoordinationStateCodec.Encode(app.State));
+    }
+
+    /// <summary>App READY expiry selects the recorded fallback or closes its failed attempt.</summary>
+    [Theory]
+    [InlineData(1, 59, ManagedLauncherOutcome.Ready)]
+    [InlineData(1, 60, ManagedLauncherOutcome.RolledBack)]
+    [InlineData(3, 59, ManagedLauncherOutcome.RolledBack)]
+    [InlineData(3, 60, ManagedLauncherOutcome.StartFailed)]
+    public async Task ApplicationReadyGuardPreservesJournal(int journal, int seconds, ManagedLauncherOutcome expected)
+    {
+        string root = Path.GetFullPath("synthetic-application-ready");
+        using CoordinationStateStore app = new(AppState(root, journal));
+        TraceApplicationProcess process = new(app);
+        process.AtReady = () => process.Outcome = process.Starts.Count == 1 && ReadyExpired(process.Deadlines[0], seconds)
+            ? ManagedProcessStartOutcome.ReadyTimeout : ManagedProcessStartOutcome.Ready;
+        ManagedActivationCoordinator coordinator = new(root, app,
+            new TraceApplicationRepository(app, CoordinationFixture.Product), process);
+
+        ManagedLauncherResult result = await coordinator.RunAsync(TestContext.Current.CancellationToken);
+
+        VersionManagerState expectedState = expected switch
+        {
+            ManagedLauncherOutcome.Ready => VersionActivationPolicy.CommitReady(AppState(root, 2), _candidate),
+            ManagedLauncherOutcome.RolledBack => VersionActivationPolicy.CommitRollback(AppState(root, 3), _current),
+            _ => VersionActivationPolicy.FailActivation(AppState(root, 3), _candidate).State,
+        };
+        Assert.Equal(expected, result.Outcome);
+        Assert.Equal(CoordinationStateCodec.Encode(expectedState), CoordinationStateCodec.Encode(app.State));
+    }
+
+    private static bool ReadyExpired(TimeSpan deadline, int seconds)
+    {
+        ManualTimeProvider time = new(DateTimeOffset.UnixEpoch);
+        using CancellationTokenSource expiry = new(deadline, time);
+        time.Advance(TimeSpan.FromSeconds(seconds));
+        return expiry.IsCancellationRequested;
     }
 
     /// <summary>Candidate READY followed by a crash leaves the recorded app launch and restarts only the recorded fallback.</summary>

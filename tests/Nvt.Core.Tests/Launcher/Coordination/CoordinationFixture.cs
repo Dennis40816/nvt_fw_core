@@ -2,6 +2,7 @@
 
 using Nvt.Core.Launcher.Contracts;
 using Nvt.Core.Launcher.Persistence;
+using Nvt.Core.TestSupport;
 
 namespace Nvt.Core.Tests.Launcher.Coordination;
 
@@ -18,6 +19,21 @@ internal static class CoordinationFixture
 // These disposables characterize the state-port contract only. Physical capability tests use L04 directly.
 internal static class VersionManagerWriteLeaseTestSupport
 {
+    internal static WriteLeaseOperations ContendedFor(ManualTimeProvider time, TimeSpan duration)
+    {
+        long started = time.GetTimestamp();
+        return new(
+            path => time.GetElapsedTime(started) < duration
+                ? throw new IOException("Writer sharing violation.", 32)
+                : WriteLeaseOperations.Default.Open(path),
+            () => time.GetTimestamp() / TimeSpan.TicksPerMillisecond,
+            (delay, _) =>
+            {
+                time.Advance(delay);
+                return Task.CompletedTask;
+            });
+    }
+
     internal static VersionManagerWriteLeaseResult Acquired()
     {
         NoOpLease? lease = new();
