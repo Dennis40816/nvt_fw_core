@@ -413,7 +413,7 @@ Typed start、admission、completion 與 installation receipt 保留 frozen 驗�
 | Application 與 Launcher READY | 各 20 秒，由既有 supervision／transport 擁有 |
 | Setup writer acquisition 與 READY finalization | 5 秒 |
 
-首次安裝 admission cutoff 從 Bootstrap launch 記錄完成後開始；初始 state seeding 與 package inventory 在該 cutoff 之前完成。Health 與 READY cutoff 各自獨立。忽略 cancellation 的唯讀 health observation 在 cutoff 時停止等待，仍觀察其最終例外。Admission wait 扣除已耗用的實際時間；到達或超過 operation cutoff 的 completion 不會被接受。時間經過不等於確認 plan。 共同設定的 budget、installation configuration 與 admission-session resource 使用不可變 record。每次 invocation 各自擁有不同生命週期的 nullable promotion、executable-lease 與 admission holder。Entry receipt 是否存在由所持 observation 推導；衍生 default deadline 使用唯讀 property。State／root／destination 檢查只有一份實作，在原本位置呼叫。這些調整保留 frozen 行為，並使用既有 identity、state、writer、seed、verification、custody、handoff 與 process 機制。
+首次安裝 admission cutoff 從 Bootstrap launch 記錄完成後開始；初始 state seeding 與 package inventory 在該 cutoff 之前完成。Health 與 READY cutoff 各自獨立。現有入口的 admission cutoff 從入口開始計時，所以健康檢查與 admission 共用這 5 秒。健康檢查用掉大部分時間時，留給 admission 的時間就很少。忽略 cancellation 的唯讀 health observation 在 cutoff 時停止等待，仍觀察其最終例外。Admission wait 扣除已耗用的實際時間；到達或超過 operation cutoff 的 completion 不會被接受。時間經過不等於確認 plan。 共同設定的 budget、installation configuration 與 admission-session resource 使用不可變 record。每次 invocation 各自擁有不同生命週期的 nullable promotion、executable-lease 與 admission holder。Entry receipt 是否存在由所持 observation 推導；衍生 default deadline 使用唯讀 property。State／root／destination 檢查只有一份實作，在原本位置呼叫。這些調整保留 frozen 行為，並使用既有 identity、state、writer、seed、verification、custody、handoff 與 process 機制。
 
 ### 入口與首次安裝測試對照
 
