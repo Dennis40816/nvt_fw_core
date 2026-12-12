@@ -733,3 +733,4 @@ static Nvt.Core.Theming.ColorContrast.EnsureRatio(uint foreground, uint backgrou
 static Nvt.Core.Theming.ColorContrast.Ratio(uint first, uint second) -> double
 static Nvt.Core.Theming.ColorMix.Blend(uint from, uint to, double amount) -> uint
 static Nvt.Core.Theming.ColorSeed.Derive(uint token, uint defaultSeed, uint seed) -> uint
+Nvt.Core.Launcher.Transport.StableLauncherHandoff.StartAsync(string! managedRoot, Nvt.Core.Launcher.Contracts.ManagedImmutableBootstrapIdentity! expectedIdentity, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Transport.ImmutableBootstrapStartResult!>
