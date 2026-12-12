@@ -6,32 +6,60 @@ Each `core-v*` release ships `Nvt.Core` and `Nvt.Core.Avalonia` with the same ve
 
 ## Unreleased
 
+### Changed
+
+- `Nvt.Core.Fonts` 0.1.2 carries the new component `LICENSE` (Part 1 grant, MIT text and third-party notices) in its package. The font files, the font license texts and the C# API are the same as in 0.1.1. The release tag will be `core-fonts-v0.1.2`.
+
+## 0.9.13 - 2026-12-13
+
+Tag `core-v0.9.13` on commit `<pending>` (#<pending>).
+
+This release adds a history tree, theme seeds and APIs for layout, RuntimeQuery, processes and files. It also changes Launcher startup and setup. The three packages are `Nvt.Core`, `Nvt.Core.Avalonia` and `Nvt.Core.TestSupport`.
+`PublicAPI.Unshipped.txt` records the C# API changes. `Nvt.Core` changes public Launcher constructor signatures and removes Launcher deadline members. Breaking changes lists each one. `Nvt.Core.TestSupport` has no public API changes. The default palette stays the same. Hosts that override accent or surface colors should review the derived colors in Light and Dark.
+
 ### Added
 
-- `Nvt.Core`: `ExternalProcessStartInfo` takes an optional complete child environment. `null` inherits the host environment. An empty dictionary starts the child with no variables.
-- `Nvt.Core`: `WindowsFileHandles` opens a Windows identity handle, reads the file identity and attributes from a handle, and creates one child relative to a directory handle. `RegularFileGuard.ReadUnixIdentity` reads the Unix device and inode.
-- `Nvt.Core`: `ContractValidation.IsSafeRelativePath` is public, so hosts can apply the Launcher relative path rules.
+- `Nvt.Core` adds `HistoryNode(id, parentId = null)` with read-only `Id` and `ParentId` properties. `HistoryLayout.Create` maps nodes in newest-first order to one `HistoryRowLayout` per node. Each row exposes `Lane`, `Up`, `Down`, `PassingLanes` and `JoiningLanes`.
+- `HistoryEntry(id, parentId, title, meta, details)` holds the content for one history row. It exposes `Id`, `ParentId`, `Title`, `Meta` and `Details` as read-only properties.
+- `Nvt.Core.Avalonia` adds `HistoryTreeView()` with independently expandable rows. Hosts can read and set `Entries`, `CurrentId`, `CurrentLabel` and `DetailsTemplate`. The control exposes `EntriesProperty`, `CurrentIdProperty`, `CurrentLabelProperty` and `DetailsTemplateProperty`. Load `ExpanderStyles.axaml` and `HistoryStyles.axaml` after Fluent. `HistoryTokens.axaml` defines `Nvt.History.LaneWidth`, `Nvt.History.NodeSize` and `Nvt.History.LineThickness`.
+- `Nvt.Core` adds `BalancedWrapLayout.Calculate` for wrapping items with optional last-row balancing. The resulting `WrapLayoutPlan` reports the total `Width` and `Height`. `Positions` follows the input order.
+- `Nvt.Core` adds `RuntimeQueryCommandDecisions.Page` for listing and switching pages. `RuntimeQueryCommandDecisions.Exit` returns `Response` and `ShouldClose`. `RuntimeQueryCommandDecision` defines `Accepted = 0`, `NeedsConfirmation = 1` and `Rejected = 2`.
+- `Nvt.Core` adds `ColorSeed.Derive` to adapt token colors to a new seed. `ColorMix.Blend` mixes sRGB colors. `ColorContrast.Ratio` measures WCAG contrast. `ColorContrast.EnsureRatio` adjusts foreground lightness to improve contrast.
+- `Nvt.Core.Avalonia` adds `ThemeSeeds()` with the `HasResources` getter and `TryGetResource` method. Hosts can read and set `LightAccent`, `LightNeutral`, `LightDanger`, `LightSuccess` and `LightWarning`. Hosts can also read and set `DarkAccent`, `DarkNeutral`, `DarkDanger`, `DarkSuccess` and `DarkWarning`. Merge `ThemeSeeds` after `ThemeTokens.axaml`. Set the seeds before the first resource lookup.
+- `Nvt.Core.Avalonia` adds the optional `PopupSurfaceTokens.axaml` dictionary for Fluent `ComboBox` drop-downs, `MenuFlyout`, `ContextMenu` and `Flyout`. It uses `NfcSurfaceBrush` and `NfcBorderBrush` from application resources. Fluent keeps its templates and item styles.
+- `Nvt.Core` adds an `ExternalProcessStartInfo` constructor overload that takes the complete child environment as its fifth argument. `EnvironmentOverride` exposes a read-only copy. A null value inherits the host environment. An empty dictionary clears all variables.
+- `WindowsFileHandles.OpenIdentityHandle` opens a Windows file or directory for identification. `TryGetIdentity` and `TryGetAttributes` read an open handle. `CreateRelative` opens or creates one child relative to a directory handle. It returns the native NTSTATUS.
+- `WindowsStablePathIdentity` provides a parameterless constructor and a constructor that takes `VolumeSerialNumber`, `FileIdLow` and `FileIdHigh`. Each property supports `get` and `init`. On Unix, `RegularFileGuard.ReadUnixIdentity` returns the device and inode.
+- `ContractValidation.IsSafeRelativePath` lets hosts apply the Launcher rules for relative paths. `RepositoryPathSafety.TryNormalizeExactAbsolutePath` accepts only fully qualified paths that already match their normalized form. `RepositoryPathSafety.HasReparseComponent` checks an entry and its ancestors for reparse points.
+- `StableLauncherHandoff` now implements `IImmutableBootstrapHandoff`. `StableLauncherHandoff.StartAsync(managedRoot, expectedIdentity, cancellationToken)` starts the installed Bootstrap from the absolute root the caller supplies. It verifies the executable name, length and SHA-256 before launch.
 
 ### Changed
 
-- `Nvt.Core`: `BoundedFileReader` in identity-only mode opens the file with read, write and delete sharing, so a host can identify a file that another process is writing. Byte capture keeps read-only sharing.
-- `Nvt.Core`: Update sources can share exact path and reparse checks. Setup uses the product write probe prefix and reports unavailable health when a staging directory lacks its seed.
-- `Nvt.Core`: Managed startup returns the full version snapshot after READY. Stopped deletes return the rechecked inventory without publishing it, and superseding a check cancels it before restoring the source status.
-- `Nvt.Core`: The installed Launcher entry can start Bootstrap from the root in the current state after verifying its name, length and SHA-256.
-- `Nvt.Core.Fonts` 0.1.2 carries the new component `LICENSE` (Part 1 grant, MIT text and third-party notices) in its package. The font files, the font license texts and the C# API are the same as in 0.1.1. The release tag will be `core-fonts-v0.1.2`.
+- Six `NfcAccent*` brushes now follow `NfcAccentBrush`. Explicit application overrides still win. Hosts can override individual brushes to keep their previous colors.
+- `BoundedFileReader` now allows read, write and delete sharing in `IdentityOnly` mode. Hosts can identify a file while another process writes it. `CaptureBytes` keeps read-only sharing.
+- Setup recovery reports `HealthUnavailable` when a staging directory lacks its seed. It offers no cleanup action in that case.
+- If a delete stops after rechecking inventory, `VersionManagementExperience.DeleteAsync` returns that inventory without publishing it.
+- `VersionManagementExperience` now cancels a superseded check before restoring the source status.
 
 ### Fixed
 
-- `Nvt.Core`: each supervised Launcher startup operation now gets 60 seconds. Slow first launches can finish after READY without leaving Setup in recovery. Setup’s first writer acquisition and the App’s reload after READY wait for the writer or cancellation.
-- `Nvt.Core`: Launcher startup waits for local checks and the state writer until they finish or the caller cancels. The 250 ms threshold only signals progress, and Bootstrap admission gets its full budget after local checks pass.
-- `Nvt.Core`: Launcher startup preserves a claimed admission receipt, reports busy lifetimes at the deadline and waits for bounded cleanup on cancellation before process creation.
-- `Nvt.Core`: a contained process start that passes inherited handles no longer leaks the native attribute list buffer. The starter released the list with `DeleteProcThreadAttributeList` but never freed its memory. It now also calls `Marshal.FreeHGlobal`.
+- Each supervised Launcher startup operation now gets one 60-second hang guard, `ManagedLauncherEntryCoordinator.StartupHangGuard`, in place of nine separate deadlines. Slow first launches can finish after READY without leaving Setup in recovery. Setup's first writer acquisition and the application's reload after READY wait for the writer or cancellation.
+- Launcher startup no longer fails because time passed. It waits for local health checks and the startup state writer until they finish, fail with a typed error, or the caller cancels. The 250 ms threshold only signals progress. Bootstrap admission gets its full budget after local checks pass.
+- Launcher now finishes writing a claimed ADMITTED receipt even if the caller cancels the operation.
+- Application and Launcher starts now report `TerminationUnconfirmed` when the lifetime lease remains busy at the deadline.
+- If the caller cancels before process creation, Launcher waits up to the cleanup limit before reporting cancellation.
+- Launcher now finishes Bootstrap process tree cleanup when the final custody check rejects the launch.
+- `ManagedVersionInstallResult.FailureDetail` now reports `version-tree-creation:Contended` when a sharing violation blocks the staging or versions directory. It previously reported `version-tree-creation:ReparsePoint`.
+- Core now frees the native attribute list buffer after a contained Windows process start with inherited handles. Core also frees the buffer if initialization fails. The caller receives the original Windows error.
+- Retrying a queued write in the Log Console no longer duplicates the entry. If a write fails after changing stored entries, the next writer pass publishes a reset with all retained entries.
 
 ### Breaking changes
 
-- `Nvt.Core`: removed `LauncherBootstrapCoordinator.DefaultReadyDeadline` and its constructor parameter `readyDeadline`, `ManagedActivationCoordinator.DefaultReadyDeadline` and `DefaultWriterLeaseTimeout`, `ManagedLauncherEntryCoordinator.DefaultAdmissionOperationCutoff`, `DefaultAdmissionDeadline`, `DefaultCompletionOperationCutoff` and `DefaultCompletionDeadline`, and `ManagedFirstInstallationExperience.DefaultAdmissionOperationCutoff` and `WriterLeaseTimeout`. Both `ManagedLauncherEntryCoordinator` and `ManagedFirstInstallationExperience` lost the constructor parameters `admissionOperationCutoff` and `completionOperationCutoff`. Hosts must remove those arguments, use `ManagedLauncherEntryCoordinator.StartupHangGuard` for supervised startup, supply their own timeout for explicit recovery and recompile. `ManagedActivationCoordinator` still accepts `readyDeadline`.
-- `Nvt.Core`: `ManagedApplicationStartupCoordinator` now takes an `IVersionManagementExperience` instead of an `IManagedApplicationInitialization`. `ManagedApplicationStartupResult.Snapshot` is now a `VersionManagementSnapshot` instead of a `ManagedMutationSnapshot`, so a host reads the inventory, catalog and source status after READY. Hosts that construct the coordinator or read the snapshot must recompile and pass the version management experience.
-- `Nvt.Core`: `ManagedLauncherEntryCoordinator` no longer has `DefaultHealthObservationDeadline` or the constructor parameter `healthObservationDeadline`. Local health observation has no time limit. Remove the argument. Use the new `RunAsync(Action?, CancellationToken)` overload to show progress.
+- The `ManagedSetupLayout` constructor now requires a fourth argument, `writeProbePrefix`. Pass a safe filename prefix for the product's temporary write probes. Setup uses it for both destination checks.
+- The `ManagedApplicationStartupCoordinator` constructor now requires `IVersionManagementExperience` in place of `IManagedApplicationInitialization`. Pass the host's version management experience.
+- The `ManagedApplicationStartupResult` constructor now takes `VersionManagementSnapshot` in place of `ManagedMutationSnapshot`. `ManagedApplicationStartupResult.Snapshot` now returns `VersionManagementSnapshot`. After READY, the snapshot includes inventory, catalog and source status. Recompile hosts that use the changed Launcher APIs.
+- `ManagedLauncherEntryCoordinator` no longer has `DefaultHealthObservationDeadline` or the constructor parameter `healthObservationDeadline`. Local health observation has no time limit. Remove the argument. Use the new `RunAsync(Action?, CancellationToken)` overload to show progress.
+- Launcher startup deadlines are removed: `LauncherBootstrapCoordinator.DefaultReadyDeadline` and its constructor parameter `readyDeadline`, `ManagedActivationCoordinator.DefaultReadyDeadline` and `DefaultWriterLeaseTimeout`, `ManagedLauncherEntryCoordinator.DefaultAdmissionOperationCutoff`, `DefaultAdmissionDeadline`, `DefaultCompletionOperationCutoff` and `DefaultCompletionDeadline`, and `ManagedFirstInstallationExperience.DefaultAdmissionOperationCutoff` and `WriterLeaseTimeout`. The `ManagedLauncherEntryCoordinator` and `ManagedFirstInstallationExperience` constructors no longer take `admissionOperationCutoff` or `completionOperationCutoff`. Remove those arguments. Supervised startup uses `ManagedLauncherEntryCoordinator.StartupHangGuard`. `ManagedActivationCoordinator` still accepts `readyDeadline`.
 
 ## 0.9.12 - 2026-12-04
 
