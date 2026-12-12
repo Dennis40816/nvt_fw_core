@@ -119,7 +119,11 @@ internal readonly record struct WindowsStableTreeLimits
         new(maximumDirectories);
 }
 
-internal readonly record struct WindowsStablePathIdentity(
+/// <summary>Identifies a file on a Windows volume using the complete 128-bit file ID.</summary>
+/// <param name="VolumeSerialNumber">Serial number of the containing volume.</param>
+/// <param name="FileIdLow">Low 64 bits of the file ID.</param>
+/// <param name="FileIdHigh">High 64 bits of the file ID.</param>
+public readonly record struct WindowsStablePathIdentity(
     ulong VolumeSerialNumber,
     ulong FileIdLow,
     ulong FileIdHigh);

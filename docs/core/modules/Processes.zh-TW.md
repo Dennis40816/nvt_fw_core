@@ -2,6 +2,17 @@
 
 # Processes
 
+## 子行程環境
+
+`ExternalProcessStartInfo` 可接收一份完整的子行程環境。
+建構式會把它複製成唯讀 snapshot。
+鍵以 ordinal 比較，在 Windows 上忽略大小寫。
+`null` 沿用主機環境。空字典讓子行程不帶任何變數啟動。
+在 Windows 上這樣的子行程沒有 `SystemRoot` 與 `PATH`，許多程式會無法啟動。
+在 Windows 上，只差大小寫的兩個名稱會擲出 `ArgumentException`。
+有 snapshot 時，`SystemExternalProcessRunner` 先清空繼承的環境，再加入 snapshot 的項目。
+`SystemExternalProcessRunnerTests` 與 `ExternalProcessContractTests` 涵蓋繼承、清空、取代與 snapshot 複製。
+
 ## 0.9.0 前的不相容變更
 
 `ProcessInheritedHandle.EnvironmentVariable` 現為 `string?`。
@@ -78,10 +89,15 @@ public sealed class ExternalProcessStartInfo
     public ExternalProcessStartInfo(
         string executablePath, string workingDirectory,
         IEnumerable<string> arguments, TimeSpan timeout);
+    public ExternalProcessStartInfo(
+        string executablePath, string workingDirectory,
+        IEnumerable<string> arguments, TimeSpan timeout,
+        IReadOnlyDictionary<string, string>? environment);
     public string ExecutablePath { get; }
     public string WorkingDirectory { get; }
     public IReadOnlyList<string> Arguments { get; }
     public TimeSpan Timeout { get; }
+    public IReadOnlyDictionary<string, string>? EnvironmentOverride { get; }
 }
 
 public sealed record ExternalProcessResult(

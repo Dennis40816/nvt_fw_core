@@ -10,11 +10,11 @@ namespace Nvt.Core.Tests.Files;
 /// <summary>Tests regular filesystem paths, open handle admission, and Unix identities.</summary>
 public sealed class RegularFileGuardTests
 {
-    /// <summary>Only the regular-path and open-handle guards remain public.</summary>
+    /// <summary>Hosts can inspect Unix identity alongside the regular-file guards.</summary>
     [Fact]
-    public void UnixIdentityReaderIsImplementationOnly()
+    public void UnixIdentityReaderIsPublic()
     {
-        Assert.Null(typeof(RegularFileGuard).GetMethod("ReadUnixIdentity"));
+        Assert.NotNull(typeof(RegularFileGuard).GetMethod(nameof(RegularFileGuard.ReadUnixIdentity)));
         Assert.NotNull(typeof(RegularFileGuard).GetMethod(nameof(RegularFileGuard.RequirePath)));
         Assert.NotNull(typeof(RegularFileGuard).GetMethod(nameof(RegularFileGuard.RequireOpenHandle)));
     }
@@ -157,7 +157,7 @@ public sealed class RegularFileGuardTests
         Assert.Equal($"File '{link}' must be a regular filesystem file.", exception.Message);
     }
 
-    /// <summary>Repeated Unix identity reads return the same device and inode for one file.</summary>
+    /// <summary>Unix identity recognizes alternate spellings and distinguishes files with matching content.</summary>
     [Fact]
     public void ReadUnixIdentityReturnsEqualIdentity()
     {
@@ -166,10 +166,12 @@ public sealed class RegularFileGuardTests
         string path = workspace.Write("input.bin", [1]);
 
         (long Device, long Inode)? first = RegularFileGuard.ReadUnixIdentity(path);
-        (long Device, long Inode)? second = RegularFileGuard.ReadUnixIdentity(path);
+        string other = workspace.Write("other.bin", [1]);
 
         Assert.NotNull(first);
-        Assert.Equal(first, second);
+        Assert.Equal(first, RegularFileGuard.ReadUnixIdentity(workspace.PathFor("./input.bin")));
+        Assert.Equal(first, RegularFileGuard.ReadUnixIdentity(workspace.CreateHardLink("alias.bin", "input.bin")));
+        Assert.NotEqual(first, RegularFileGuard.ReadUnixIdentity(other));
     }
 
     /// <summary>Unix stat follows a symbolic link and returns the target identity.</summary>

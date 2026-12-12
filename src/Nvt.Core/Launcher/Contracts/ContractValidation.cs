@@ -4,8 +4,8 @@ using System.Diagnostics.CodeAnalysis;
 
 namespace Nvt.Core.Launcher.Contracts;
 
-// Structural checks only. The product adapter remains the payload/schema policy owner.
-internal static class ContractValidation
+/// <summary>Checks the structure of launcher contract values independently of product policy.</summary>
+public static class ContractValidation
 {
     // The frozen NFC relative-path grammar admits at most 512 characters.
     internal const int MaximumRelativePathCharacters = 512;
@@ -35,7 +35,8 @@ internal static class ContractValidation
 
     internal static bool IsLowerSourceCommit(string? value) => IsLowerHex(value, 40);
 
-    internal static bool IsSafeRelativePath(string? value)
+    /// <summary>Checks a slash-separated relative path of up to 512 characters for safe, non-device segments.</summary>
+    public static bool IsSafeRelativePath([NotNullWhen(true)] string? value)
     {
         if (string.IsNullOrWhiteSpace(value) ||
             value.Length > MaximumRelativePathCharacters ||
