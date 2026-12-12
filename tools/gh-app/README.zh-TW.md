@@ -289,6 +289,11 @@ Pattern 裡的 `{HEAD}` 會換成 head SHA。
 預設是 `^Review record: {HEAD} accept\b`。
 Record 寫成 `Verdict: accept` 的 repository，傳 `-ReviewRecordPattern '^Verdict: accept$'`。
 
+傳入 `-Worktree` 時，`ReviewRecord` 最多可跨 20 次乾淨的 base 合併沿用接受紀錄。
+每次合併都必須恰有兩個父提交，第二個父提交必須在目前的 base 分支歷史中，且 `git merge-tree --write-tree` 必須能無衝突地重算出完全相同的 tree。
+檢查從目前的 head 開始，沿第一個父提交回溯，遇到有結論的 head 就停下來，以該 head 最新的結論為準。
+未傳入 `-Worktree` 時，只看目前的 head。
+
 判斷依據是每個 workflow 最新的一次 run，不是 PR 的狀態 rollup。
 Review record 貼在 CI 之後時，PR 的 rollup 可能永遠留著一個較舊的失敗 run，而 App 不能重跑它（見[App 沒有的權限](#app-沒有的權限)）。
 函式讀取這個 head 的每一頁 run，最多 1,000 次。它依 workflow 分組，取每組最新的一次，並說明略過了幾次較舊的 run。
@@ -557,7 +562,7 @@ Invoke-GhAppRead -Arguments @('pr', 'view', '7', '--json', 'state,headRefOid')
    一般 `src` 程式、其他 tools、tests、文件與 `CHANGELOG.md` 不在底線內。判級工具靠標題（`release:` 或 `type(release):`）判 release。其他 repository 沒有這道底線。
 2. PR 是開啟的、已 Ready（不是 draft），而且作者是 App。
 3. head 等於 `-ExpectedHeadSha`。
-4. 該 head 上最新的結論是一則第一個非空行為 `Review record: <head> accept`、狀態為 `COMMENTED` 或 `APPROVED` 的 review（預設格式，可用 `-ReviewRecordPattern` 取代）。較晚的拒絕或撤銷會取消它。
+4. 使用預設格式或 `-ReviewRecordPattern` 通過 [`ReviewRecord` 檢查](#get-ghapppullrequestreadiness)。傳入 `-Worktree` 即可跨乾淨的 base 合併沿用紀錄。
 5. 該 head 上每個 workflow 的最新一次 run 都成功完成。較舊的失敗 run 不算。
 6. 沒有未解決的 review 討論串。讀不到討論串數量時也拒絕。
 7. 合併狀態是 `CLEAN`。這比 `Get-GhAppPullRequestReadiness` 嚴，後者也接受 `BLOCKED`。
