@@ -76,30 +76,25 @@ internal sealed class ManagedStartDeadline
             // READY may have been accepted just before cancellation; discarding
             // that result would leave a live accepted child without a state commit.
             // Before creation, wait for lease release with the same bound, then
-            // preserve caller cancellation even if the worker returns a result.
-            bool cancelledBeforeCreation = cancellationToken.IsCancellationRequested &&
-                Volatile.Read(ref _creationStarted) == 0;
+            // preserve caller cancellation whether the worker returns, faults or times out.
+            if (cancellationToken.IsCancellationRequested && Volatile.Read(ref _creationStarted) == 0)
+            {
+                await ((Task)worker.WaitAsync(CleanupWaitTimeout, _time, CancellationToken.None))
+                    .ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+                throw;
+            }
             try
             {
-                TResult result = await worker.WaitAsync(
+                return await worker.WaitAsync(
                         CleanupWaitTimeout,
                         _time,
                         CancellationToken.None)
                     .ConfigureAwait(false);
-                if (!cancelledBeforeCreation)
-                {
-                    return result;
-                }
-            }
-            catch (Exception) when (cancelledBeforeCreation)
-            {
-                // Cancellation, a cleanup fault or the cleanup bound: caller cancellation still wins.
             }
             catch (TimeoutException)
             {
                 return terminationUnconfirmed();
             }
-            throw;
         }
         finally
         {
