@@ -136,7 +136,7 @@ public sealed class PackageContractTests
             nameof(ManagedPackageVerificationResult), nameof(ManagedExecutableLaunchIssue),
             nameof(ManagedExecutableLaunchLeaseResult), nameof(ManagedLauncherIdentity),
             nameof(ManagedImmutableBootstrapIdentity), nameof(InstalledLauncherIssue), nameof(InstalledLauncherResult),
-            nameof(InstalledLauncherLaunchResult),
+            nameof(InstalledLauncherLaunchResult), nameof(ContractValidation),
         ];
         IEnumerable<string> actual = typeof(ProductDescriptor).Assembly.GetExportedTypes()
             .Where(static type => type.Namespace == "Nvt.Core.Launcher.Contracts")
