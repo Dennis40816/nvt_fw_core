@@ -5,6 +5,7 @@ using System.IO.Pipes;
 using System.Reflection;
 using Nvt.Core.Launcher.Contracts;
 using Nvt.Core.Launcher.Coordination;
+using Nvt.Core.Launcher.Setup;
 using Nvt.Core.Launcher.Transport;
 using Nvt.Core.TestSupport;
 using Nvt.Core.Tests.Processes;
@@ -163,7 +164,7 @@ public sealed class AnonymousPipeProcessStartTests
         var application = new AnonymousPipeManagedApplicationProcess(TransportFixture.Descriptor, 128,
             relativeState, JobNamePrefix, ManagedProcessTermination.Instance, appHooks);
         ManagedProcessStartResult app = await application.StartUntilReadyAsync(relativeRoot,
-            TransportFixture.Version, lease, TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+            TransportFixture.Version, lease, ManagedLauncherEntryCoordinator.StartupHangGuard, TestContext.Current.CancellationToken);
         Assert.Equal(ManagedProcessStartOutcome.StartFailed, app.Outcome);
         ProcessStartInfo? launcherInfo = null;
         LauncherProcessStartResult launcher = await RunLauncherAsync(workspace, lease,
@@ -227,7 +228,7 @@ public sealed class AnonymousPipeProcessStartTests
         var application = new AnonymousPipeManagedApplicationProcess(TransportFixture.Descriptor, 128,
             workspace.GetPath("state.json"), JobNamePrefix);
         ManagedProcessStartResult app = await application.StartUntilReadyAsync("\0", TransportFixture.Version,
-            lease, TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+            lease, ManagedLauncherEntryCoordinator.StartupHangGuard, TestContext.Current.CancellationToken);
         Assert.Equal(ManagedProcessStartOutcome.StartFailed, app.Outcome);
         LauncherProcessStartResult launcher = await RunLauncherAsync(workspace, lease, new(), managedRoot: "\0", cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(LauncherProcessStartOutcome.StartFailed, launcher.Outcome);
@@ -251,7 +252,7 @@ public sealed class AnonymousPipeProcessStartTests
         {
             return await process.StartUntilReadyAsync(managedRoot ?? workspace.RootPath,
                 statePath ?? workspace.GetPath("state.json"), TransportFixture.Launcher(), lease,
-                TimeSpan.FromSeconds(5), cancellationToken);
+                ManagedLauncherEntryCoordinator.StartupHangGuard, cancellationToken);
         }
         finally
         {

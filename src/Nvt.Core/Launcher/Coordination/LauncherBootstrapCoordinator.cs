@@ -3,21 +3,19 @@
 using Nvt.Core.Launcher.Activation;
 using Nvt.Core.Launcher.Contracts;
 using Nvt.Core.Launcher.Persistence;
+using Nvt.Core.Launcher.Setup;
 
 namespace Nvt.Core.Launcher.Coordination;
 
 /// <summary>Single Application owner for Bootstrap launcher selection, readiness, and exact rollback.</summary>
 public sealed partial class LauncherBootstrapCoordinator
 {
-    /// <summary>The bounded default nested READY deadline.</summary>
-    public static readonly TimeSpan DefaultReadyDeadline = TimeSpan.FromSeconds(20);
     /// <summary>Launcher startup waits for the application-state writer until acquisition or cancellation.</summary>
     public static readonly TimeSpan StartupWriterLeaseTimeout = Timeout.InfiniteTimeSpan;
     private readonly IVersionManagerStateStore _appStateStore;
     private readonly ILauncherBootstrapStateStore _launcherStateStore;
     private readonly string _managedRoot;
     private readonly IManagedLauncherProcess _process;
-    private readonly TimeSpan _readyDeadline;
     private readonly IInstalledLauncherRepository _repository;
     private readonly string _statePath;
 
@@ -28,8 +26,7 @@ public sealed partial class LauncherBootstrapCoordinator
         IVersionManagerStateStore appStateStore,
         ILauncherBootstrapStateStore launcherStateStore,
         IInstalledLauncherRepository repository,
-        IManagedLauncherProcess process,
-        TimeSpan? readyDeadline = null)
+        IManagedLauncherProcess process)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(statePath);
         _managedRoot = ManagedRootPathIdentity.Normalize(managedRoot);
@@ -38,8 +35,6 @@ public sealed partial class LauncherBootstrapCoordinator
         _launcherStateStore = launcherStateStore ?? throw new ArgumentNullException(nameof(launcherStateStore));
         _repository = repository ?? throw new ArgumentNullException(nameof(repository));
         _process = process ?? throw new ArgumentNullException(nameof(process));
-        _readyDeadline = readyDeadline ?? DefaultReadyDeadline;
-        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(_readyDeadline, TimeSpan.Zero);
     }
 
     /// <summary>Runs one launcher selection and recorded fallback transaction.</summary>
@@ -226,7 +221,7 @@ public sealed partial class LauncherBootstrapCoordinator
             _statePath,
             launcher,
             executableLease,
-            _readyDeadline,
+            ManagedLauncherEntryCoordinator.StartupHangGuard,
             cancellationToken).ConfigureAwait(false);
         return start.Outcome switch
         {
@@ -260,7 +255,7 @@ public sealed partial class LauncherBootstrapCoordinator
             _statePath,
             candidate,
             executableLease,
-            _readyDeadline,
+            ManagedLauncherEntryCoordinator.StartupHangGuard,
             cancellationToken).ConfigureAwait(false);
         return start.Outcome switch
         {
@@ -372,7 +367,7 @@ public sealed partial class LauncherBootstrapCoordinator
             _statePath,
             rollback,
             executableLease,
-            _readyDeadline,
+            ManagedLauncherEntryCoordinator.StartupHangGuard,
             cancellationToken).ConfigureAwait(false);
         if (start.Outcome != LauncherProcessStartOutcome.Ready)
         {

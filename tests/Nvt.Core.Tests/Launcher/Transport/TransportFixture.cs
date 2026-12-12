@@ -1,6 +1,8 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
 using Nvt.Core.Launcher.Contracts;
+using Nvt.Core.Launcher.Setup;
+using Nvt.Core.Launcher.Transport;
 
 namespace Nvt.Core.Tests.Launcher.Transport;
 
@@ -9,6 +11,8 @@ internal static class TransportFixture
     internal const int ApplicationReadyCharacters = 128;
     internal const int LauncherReadyCharacters = 4_096;
     internal const int BootstrapIdentityCharacters = 128;
+    internal static readonly ImmutableBootstrapWaitBudget StartupBudget =
+        ManagedLauncherEntryCoordinator.RemainingBudget(TimeSpan.Zero);
     internal static readonly ManagedAppVersion Version = ManagedAppVersion.Parse("1.2.3");
     internal static LauncherProtocolNames Names { get; } = new(
         "CORE_TEST_APP_READY_HANDLE", "CORE_TEST_APP_EXPECTED_VERSION",

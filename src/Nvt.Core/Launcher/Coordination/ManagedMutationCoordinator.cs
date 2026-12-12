@@ -52,7 +52,7 @@ public sealed partial class ManagedMutationCoordinator : IManagedApplicationInit
         CancellationToken cancellationToken)
     {
         return await InitializeWithWriterLeaseTimeoutAsync(
-            ManagedActivationCoordinator.DefaultWriterLeaseTimeout,
+            LauncherBootstrapCoordinator.StartupWriterLeaseTimeout,
             cancellationToken).ConfigureAwait(false);
     }
 

@@ -3,6 +3,7 @@
 using Nvt.Core.Launcher.Activation;
 using Nvt.Core.Launcher.Contracts;
 using Nvt.Core.Launcher.Persistence;
+using Nvt.Core.Launcher.Setup;
 
 namespace Nvt.Core.Launcher.Coordination;
 
@@ -126,11 +127,6 @@ public sealed class ManagedActivationCoordinator
         Unavailable,
     }
 
-    /// <summary>The bounded default main-window ready deadline.</summary>
-    public static readonly TimeSpan DefaultReadyDeadline = TimeSpan.FromSeconds(20);
-    /// <summary>Bounded wait for another process to release the exact writer lease.</summary>
-    public static readonly TimeSpan DefaultWriterLeaseTimeout = TimeSpan.FromSeconds(5);
-
     private readonly string _managedRoot;
     private readonly IManagedApplicationProcess _process;
     private readonly IManagedVersionRepository _repository;
@@ -155,7 +151,7 @@ public sealed class ManagedActivationCoordinator
         _stateStore = stateStore ?? throw new ArgumentNullException(nameof(stateStore));
         _repository = repository ?? throw new ArgumentNullException(nameof(repository));
         _process = process ?? throw new ArgumentNullException(nameof(process));
-        _readyDeadline = readyDeadline ?? DefaultReadyDeadline;
+        _readyDeadline = readyDeadline ?? ManagedLauncherEntryCoordinator.StartupHangGuard;
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(_readyDeadline, TimeSpan.Zero);
     }
 
@@ -165,7 +161,7 @@ public sealed class ManagedActivationCoordinator
     public async ValueTask<ManagedLauncherResult> RunAsync(CancellationToken cancellationToken)
     {
         using VersionManagerWriteLeaseResult lease = await _stateStore.TryAcquireWriteLeaseAsync(
-            DefaultWriterLeaseTimeout,
+            ManagedLauncherEntryCoordinator.StartupHangGuard,
             cancellationToken).ConfigureAwait(false);
         if (!lease.IsAcquired)
         {

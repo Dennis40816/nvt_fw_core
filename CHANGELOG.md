@@ -22,12 +22,14 @@ Each `core-v*` release ships `Nvt.Core` and `Nvt.Core.Avalonia` with the same ve
 
 ### Fixed
 
+- `Nvt.Core`: each supervised Launcher startup operation now gets 60 seconds. Slow first launches can finish after READY without leaving Setup in recovery. Setup’s first writer acquisition and the App’s reload after READY wait for the writer or cancellation.
 - `Nvt.Core`: Launcher startup waits for local checks and the state writer until they finish or the caller cancels. The 250 ms threshold only signals progress, and Bootstrap admission gets its full budget after local checks pass.
 - `Nvt.Core`: Launcher startup preserves a claimed admission receipt, reports busy lifetimes at the deadline and waits for bounded cleanup on cancellation before process creation.
 - `Nvt.Core`: a contained process start that passes inherited handles no longer leaks the native attribute list buffer. The starter released the list with `DeleteProcThreadAttributeList` but never freed its memory. It now also calls `Marshal.FreeHGlobal`.
 
 ### Breaking changes
 
+- `Nvt.Core`: removed `LauncherBootstrapCoordinator.DefaultReadyDeadline` and its constructor parameter `readyDeadline`, `ManagedActivationCoordinator.DefaultReadyDeadline` and `DefaultWriterLeaseTimeout`, `ManagedLauncherEntryCoordinator.DefaultAdmissionOperationCutoff`, `DefaultAdmissionDeadline`, `DefaultCompletionOperationCutoff` and `DefaultCompletionDeadline`, and `ManagedFirstInstallationExperience.DefaultAdmissionOperationCutoff` and `WriterLeaseTimeout`. Both `ManagedLauncherEntryCoordinator` and `ManagedFirstInstallationExperience` lost the constructor parameters `admissionOperationCutoff` and `completionOperationCutoff`. Hosts must remove those arguments, use `ManagedLauncherEntryCoordinator.StartupHangGuard` for supervised startup, supply their own timeout for explicit recovery and recompile. `ManagedActivationCoordinator` still accepts `readyDeadline`.
 - `Nvt.Core`: `ManagedApplicationStartupCoordinator` now takes an `IVersionManagementExperience` instead of an `IManagedApplicationInitialization`. `ManagedApplicationStartupResult.Snapshot` is now a `VersionManagementSnapshot` instead of a `ManagedMutationSnapshot`, so a host reads the inventory, catalog and source status after READY. Hosts that construct the coordinator or read the snapshot must recompile and pass the version management experience.
 - `Nvt.Core`: `ManagedLauncherEntryCoordinator` no longer has `DefaultHealthObservationDeadline` or the constructor parameter `healthObservationDeadline`. Local health observation has no time limit. Remove the argument. Use the new `RunAsync(Action?, CancellationToken)` overload to show progress.
 

@@ -5,6 +5,7 @@ using System.Globalization;
 using System.IO.Pipes;
 using Nvt.Core.Launcher.Contracts;
 using Nvt.Core.Launcher.Coordination;
+using Nvt.Core.Launcher.Setup;
 using Nvt.Core.Launcher.Transport;
 using Nvt.Core.TestSupport;
 using Nvt.Core.Tests.LinkedProbe;
@@ -34,7 +35,7 @@ public sealed class AnonymousPipeManagedLauncherProcessTests
         using var process = Create(admission, hooks);
         using var lease = Lease(workspace.GetPath("must-not-start.exe"));
         LauncherProcessStartResult result = await process.StartUntilReadyAsync(workspace.RootPath, state,
-            TransportFixture.Launcher(), lease, TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+            TransportFixture.Launcher(), lease, ManagedLauncherEntryCoordinator.StartupHangGuard, TestContext.Current.CancellationToken);
         Assert.Equal(LauncherProcessStartOutcome.TerminationUnconfirmed, result.Outcome);
         Assert.True(expiry.IsCancellationRequested);
     }
@@ -48,14 +49,17 @@ public sealed class AnonymousPipeManagedLauncherProcessTests
         string executable = ProcessProbe.CopyAndRename(workspace, "Fixture.Launcher");
         string statePath = workspace.GetPath("state/custom state.json");
         string arguments = workspace.GetPath("arguments.txt");
-        using var environment = ProbeEnvironment("ready", arguments);
+        string marker = workspace.GetPath("launcher.pid");
+        using ProtocolEnvironmentScope environment = ProbeEnvironment("ready", arguments);
+        environment.Set("CORE_TEST_PROBE_PROCESS_MARKER", marker);
         using BootstrapAdmissionSignal admission = BootstrapAdmissionSignal.Capture(TransportFixture.Names);
         using var process = Create(admission);
         using var lease = Lease(executable);
         LauncherProcessStartResult result = await process.StartUntilReadyAsync(workspace.RootPath, statePath,
-            TransportFixture.Launcher(), lease, TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
-        await Task.Delay(500, TestContext.Current.CancellationToken);
+            TransportFixture.Launcher(), lease, ManagedLauncherEntryCoordinator.StartupHangGuard, TestContext.Current.CancellationToken);
         Assert.Equal(LauncherProcessStartOutcome.Ready, result.Outcome);
+        int processId = await ProcessMarkerWaiter.WaitAsync(marker, TestContext.Current.CancellationToken);
+        await WaitForExitAsync(processId);
         Assert.Equal(new[] { "--managed-root", Path.GetFullPath(workspace.RootPath), "--state-path", Path.GetFullPath(statePath) },
             await TestFiles.ReadLinesAsync(arguments, TestContext.Current.CancellationToken));
         Assert.Equal(new ManagedVersionAdmission(TransportFixture.Version, "fixture-admission", new string('a', 64)),
@@ -81,17 +85,12 @@ public sealed class AnonymousPipeManagedLauncherProcessTests
             {
                 LauncherProcessStartResult result = await process.StartUntilReadyAsync(workspace.RootPath,
                     workspace.GetPath("state/custom state.json"), TransportFixture.Launcher(), lease,
-                    TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+                    ManagedLauncherEntryCoordinator.StartupHangGuard, TestContext.Current.CancellationToken);
                 rootId = await ProcessMarkerWaiter.WaitAsync(marker + ".root", TestContext.Current.CancellationToken);
                 childId = await ProcessMarkerWaiter.WaitAsync(marker + ".child", TestContext.Current.CancellationToken);
                 Assert.Equal(LauncherProcessStartOutcome.Ready, result.Outcome);
             }
-            long startTimestamp = TimeProvider.System.GetTimestamp();
-            while (IsRunning(rootId) && TimeProvider.System.GetElapsedTime(startTimestamp) < TimeSpan.FromMilliseconds(5_000))
-            {
-                await Task.Delay(10, TestContext.Current.CancellationToken);
-            }
-            Assert.False(IsRunning(rootId));
+            await WaitForExitAsync(rootId);
             using Process descendant = Process.GetProcessById(childId);
             Assert.False(descendant.HasExited);
         }
@@ -122,7 +121,7 @@ public sealed class AnonymousPipeManagedLauncherProcessTests
         using var lease = Lease(executable);
         LauncherProcessStartResult result = await process.StartUntilReadyAsync(workspace.RootPath,
             workspace.GetPath("state.json"), TransportFixture.Launcher(), lease,
-            TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+            ManagedLauncherEntryCoordinator.StartupHangGuard, TestContext.Current.CancellationToken);
         Assert.Equal(expected, result.Outcome);
     }
 
@@ -144,7 +143,7 @@ public sealed class AnonymousPipeManagedLauncherProcessTests
         using var lease = Lease(executable);
         LauncherProcessStartResult result = await process.StartUntilReadyAsync(workspace.RootPath,
             workspace.GetPath("state.json"), TransportFixture.Launcher(), lease,
-            TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+            ManagedLauncherEntryCoordinator.StartupHangGuard, TestContext.Current.CancellationToken);
         Assert.Equal(LauncherProcessStartOutcome.InvalidReadySignal, result.Outcome);
     }
 
@@ -202,7 +201,7 @@ public sealed class AnonymousPipeManagedLauncherProcessTests
         using var process = Create(admission, identity: identity);
         using var lease = Lease(workspace.Executable);
         LauncherProcessStartResult result = await process.StartUntilReadyAsync(workspace.Root, workspace.PathFor("state.json"),
-            TransportFixture.Launcher(), lease, TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+            TransportFixture.Launcher(), lease, ManagedLauncherEntryCoordinator.StartupHangGuard, TestContext.Current.CancellationToken);
         Assert.Equal(LauncherProcessStartOutcome.Ready, result.Outcome);
         string[] observation = await File.ReadAllLinesAsync(marker, TestContext.Current.CancellationToken);
         Assert.Equal(6, observation.Length);
@@ -228,17 +227,17 @@ public sealed class AnonymousPipeManagedLauncherProcessTests
         using var environment = ProbeEnvironment("silent-wait");
         Task<LauncherProcessStartResult> candidateStart = candidate.StartUntilReadyAsync(workspace.RootPath,
             workspace.GetPath("state.json"), TransportFixture.Launcher(), lease,
-            TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken).AsTask();
+            ManagedLauncherEntryCoordinator.StartupHangGuard, TestContext.Current.CancellationToken).AsTask();
         using var reader = new StreamReader(pipe);
         using var receiptDeadline = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        receiptDeadline.CancelAfter(TimeSpan.FromSeconds(10));
+        receiptDeadline.CancelAfter(ManagedLauncherEntryCoordinator.StartupHangGuard);
         string? admitted = await reader.ReadLineAsync(receiptDeadline.Token);
         await expiry.CancelAsync();
         LauncherProcessStartResult failed = await candidateStart;
         using var ready = ProbeEnvironment("ready");
         LauncherProcessStartResult result = await fallback.StartUntilReadyAsync(workspace.RootPath,
             workspace.GetPath("state.json"), TransportFixture.Launcher(), lease,
-            TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+            ManagedLauncherEntryCoordinator.StartupHangGuard, TestContext.Current.CancellationToken);
         Assert.Equal(LauncherProcessStartOutcome.ReadyTimeout, failed.Outcome);
         Assert.Equal(LauncherProcessStartOutcome.Ready, result.Outcome);
         Assert.Equal("ADMITTED", admitted);
@@ -259,7 +258,7 @@ public sealed class AnonymousPipeManagedLauncherProcessTests
         using var lease = Lease(executable);
         LauncherProcessStartResult result = await process.StartUntilReadyAsync(workspace.RootPath,
             workspace.GetPath("state.json"), TransportFixture.Launcher(), lease,
-            TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+            ManagedLauncherEntryCoordinator.StartupHangGuard, TestContext.Current.CancellationToken);
         Assert.Equal(LauncherProcessStartOutcome.TerminationUnconfirmed, result.Outcome);
         Assert.Equal(17, result.ExitCode);
     }
@@ -314,10 +313,18 @@ public sealed class AnonymousPipeManagedLauncherProcessTests
 
     private static ProbeLease Lease(string executable) => new(executable, Path.GetDirectoryName(executable)!);
 
-    private static bool IsRunning(int processId)
+    private static async Task WaitForExitAsync(int processId)
     {
-        try { using Process process = Process.GetProcessById(processId); return !process.HasExited; }
-        catch (ArgumentException) { return false; }
+        try
+        {
+            using Process process = Process.GetProcessById(processId);
+            await SignalWait.WaitAsync(process.WaitForExitAsync(TestContext.Current.CancellationToken),
+                "Launcher probe exit", cancellationToken: TestContext.Current.CancellationToken);
+        }
+        catch (ArgumentException)
+        {
+            // The probe already exited before the process handle was opened.
+        }
     }
 
     private static void Terminate(int processId)
