@@ -586,7 +586,8 @@ public sealed partial class VersionManagementExperienceTests
             _ = SecondCheckStarted.TrySetResult(true);
             try
             {
-                await new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously).Task.WaitAsync(cancellationToken);
+                // This source completes asynchronously on cancellation. The inline source has its own ordering test.
+                await Task.Delay(Timeout.InfiniteTimeSpan, TimeProvider.System, cancellationToken);
             }
             catch (OperationCanceledException)
             {

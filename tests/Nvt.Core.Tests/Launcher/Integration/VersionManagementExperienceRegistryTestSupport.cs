@@ -228,16 +228,16 @@ internal static partial class VersionManagementExperienceTestSupport
         }
     }
 
-    internal sealed class DenyingMutationFence : ILauncherMutationFence
+    internal sealed class DenyingMutationFence(ManagedVersionAdmission? lastKnownGood = null) : ILauncherMutationFence
     {
         public ValueTask<LauncherMutationProtection> LoadAsync(CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
             return ValueTask.FromResult(new LauncherMutationProtection(
                 LauncherMutationFenceIssue.None,
-                HasPendingActivation: true,
+                HasPendingActivation: lastKnownGood is null,
                 ActiveOwner: null,
-                LastKnownGoodOwner: null,
+                LastKnownGoodOwner: lastKnownGood,
                 PendingOwners: []));
         }
 
