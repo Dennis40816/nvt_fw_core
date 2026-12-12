@@ -15,7 +15,7 @@ Each `core-v*` release ships `Nvt.Core` and `Nvt.Core.Avalonia` with the same ve
 Tag `core-v0.9.13` on commit `<pending>` (#<pending>).
 
 This release adds a history tree, theme seeds and APIs for layout, RuntimeQuery, processes and files. It also changes Launcher startup and setup. The three packages are `Nvt.Core`, `Nvt.Core.Avalonia` and `Nvt.Core.TestSupport`.
-`PublicAPI.Unshipped.txt` records the C# API changes. `Nvt.Core` replaces four public Launcher signatures. `Nvt.Core.TestSupport` has no public API changes. The default palette stays the same. Hosts that override accent or surface colors should review the derived colors in Light and Dark.
+`PublicAPI.Unshipped.txt` records the C# API changes. `Nvt.Core` replaces five public Launcher signatures and removes one Launcher constant. `Nvt.Core.TestSupport` has no public API changes. The default palette stays the same. Hosts that override accent or surface colors should review the derived colors in Light and Dark.
 
 ### Added
 
@@ -41,10 +41,9 @@ This release adds a history tree, theme seeds and APIs for layout, RuntimeQuery,
 - If a delete stops after rechecking inventory, `VersionManagementExperience.DeleteAsync` returns that inventory without publishing it.
 - `VersionManagementExperience` now cancels a superseded check before restoring the source status.
 
-<!-- #431 entry goes here -->
-
 ### Fixed
 
+- Launcher startup no longer fails because time passed. It waits for local health checks and the startup state writer until they finish, fail with a typed error, or the caller cancels. The 250 ms threshold only signals progress. Bootstrap admission gets its full budget after local checks pass.
 - Launcher now finishes writing a claimed ADMITTED receipt even if the caller cancels the operation.
 - Application and Launcher starts now report `TerminationUnconfirmed` when the lifetime lease remains busy at the deadline.
 - If the caller cancels before process creation, Launcher waits up to the cleanup limit before reporting cancellation.
@@ -58,6 +57,7 @@ This release adds a history tree, theme seeds and APIs for layout, RuntimeQuery,
 - The `ManagedSetupLayout` constructor now requires a fourth argument, `writeProbePrefix`. Pass a safe filename prefix for the product's temporary write probes. Setup uses it for both destination checks.
 - The `ManagedApplicationStartupCoordinator` constructor now requires `IVersionManagementExperience` in place of `IManagedApplicationInitialization`. Pass the host's version management experience.
 - The `ManagedApplicationStartupResult` constructor now takes `VersionManagementSnapshot` in place of `ManagedMutationSnapshot`. `ManagedApplicationStartupResult.Snapshot` now returns `VersionManagementSnapshot`. After READY, the snapshot includes inventory, catalog and source status. Recompile hosts that use the changed Launcher APIs.
+- `ManagedLauncherEntryCoordinator` no longer has `DefaultHealthObservationDeadline` or the constructor parameter `healthObservationDeadline`. Local health observation has no time limit. Remove the argument. Use the new `RunAsync(Action?, CancellationToken)` overload to show progress.
 
 ## 0.9.12 - 2026-12-04
 

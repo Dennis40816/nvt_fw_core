@@ -70,7 +70,7 @@ internal interface IVersionManagerWriteLeaseCustody : IDisposable
 public interface IVersionManagerStateStore : IVersionManagerStateReader
 {
     /// <summary>Tries to own the store's canonical state path across one complete transaction.</summary>
-    /// <param name="waitTimeout">Maximum bounded contention wait; zero makes an immediate attempt.</param>
+    /// <param name="waitTimeout">Maximum contention wait. Zero tries once. <see cref="Timeout.InfiniteTimeSpan"/> waits until acquisition or cancellation.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>An exclusive lease or a typed busy/unavailable outcome.</returns>
     ValueTask<VersionManagerWriteLeaseResult> TryAcquireWriteLeaseAsync(

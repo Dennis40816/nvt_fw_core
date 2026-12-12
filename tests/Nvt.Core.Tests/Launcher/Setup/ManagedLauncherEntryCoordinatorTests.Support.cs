@@ -20,7 +20,6 @@ public sealed partial class ManagedLauncherEntryCoordinatorTests
         IImmutableBootstrapHandoff handoff,
         TimeSpan? admissionDeadline = null,
         TimeSpan? completionDeadline = null,
-        TimeSpan? healthObservationDeadline = null,
         TimeProvider? timeProvider = null,
         IManagedDistributionPayloadSource? payloadSource = null,
         ManagedAppVersion? runningLauncherVersion = null,
@@ -36,7 +35,6 @@ public sealed partial class ManagedLauncherEntryCoordinatorTests
             admissionDeadline,
             completionDeadline,
             timeProvider ?? new ManualTimeProvider(DateTimeOffset.UnixEpoch),
-            healthObservationDeadline,
             observerDiagnostics);
     }
 
@@ -44,8 +42,6 @@ public sealed partial class ManagedLauncherEntryCoordinatorTests
     {
         // Guard: the scenario driver configures this immutable override before entry starts.
         internal ManagedDistributionPayloadEntryAdmissionResult? AdmissionOverride { get; set; }
-        // Guard: the scenario driver and awaited signals serialize all accesses.
-        internal Action? AdmissionAction { get; set; }
         // Guard: the scenario driver and awaited signals serialize all accesses.
         internal int AdmissionCount { get; private set; }
         // Guard: the scenario driver and awaited signals serialize all accesses.
@@ -62,8 +58,6 @@ public sealed partial class ManagedLauncherEntryCoordinatorTests
             {
                 return ValueTask.FromResult(overridden);
             }
-            AdmissionAction?.Invoke();
-            cancellationToken.ThrowIfCancellationRequested();
             return ValueTask.FromResult(AdmissionIssue == ManagedDistributionPayloadIssue.None
                 ? new ManagedDistributionPayloadEntryAdmissionResult(
                     LauncherVersion,

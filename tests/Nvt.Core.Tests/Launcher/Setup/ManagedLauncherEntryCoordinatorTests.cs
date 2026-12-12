@@ -373,7 +373,6 @@ public sealed partial class ManagedLauncherEntryCoordinatorTests : SetupTestWork
     {
         string root = Root("late-admission");
         var time = new ManualTimeProvider(DateTimeOffset.UnixEpoch);
-        var payload = new PendingPayloadSource();
         using var handoff = new DeferredAdmissionBootstrapHandoff();
         ManagedLauncherEntryCoordinator coordinator = Create(
             root,
@@ -381,14 +380,10 @@ public sealed partial class ManagedLauncherEntryCoordinatorTests : SetupTestWork
             new RecordingRootProbe(ManagedInstallationRootStatus.Present),
             handoff,
             TimeSpan.FromMilliseconds(25),
-            timeProvider: time,
-            payloadSource: payload);
+            timeProvider: time);
 
         Task<ManagedLauncherEntryResult> running = coordinator.RunAsync(
             TestContext.Current.CancellationToken).AsTask();
-        await payload.Entered.WaitAsync(TestContext.Current.CancellationToken);
-        // Release payload admission before advancing the manual clock at the admission-wait signal.
-        payload.Complete();
         _ = await Task.WhenAny(running, handoff.AdmissionWaitStarted)
             .WaitAsync(TestContext.Current.CancellationToken);
         time.Advance(TimeSpan.FromMilliseconds(25));
@@ -460,33 +455,6 @@ public sealed partial class ManagedLauncherEntryCoordinatorTests : SetupTestWork
         TimeSpan admissionDuration = result.AdmissionElapsed;
         Assert.Equal(TimeSpan.FromMilliseconds(60), totalDuration);
         Assert.True(admissionDuration < totalDuration);
-    }
-
-    /// <summary>The local hard deadline fails closed and starts no Setup flow.</summary>
-    [Fact]
-    public async Task LocalAdmissionDeadlineReturnsUnavailableAndNeverShowsSetup()
-    {
-        string root = Root("timeout");
-        var time = new ManualTimeProvider(DateTimeOffset.UnixEpoch);
-        var roots = new PendingRootProbe();
-        using var handoff = new RecordingBootstrapHandoff(ImmutableBootstrapCompletionOutcome.Ready);
-        ManagedLauncherEntryCoordinator coordinator = Create(
-            root,
-            new EntryStateStore(state: null),
-            roots,
-            handoff,
-            TimeSpan.FromMilliseconds(25), timeProvider: time);
-
-        Task<ManagedLauncherEntryResult> running = coordinator.RunAsync(TestContext.Current.CancellationToken).AsTask();
-        await roots.Entered.WaitAsync(TestContext.Current.CancellationToken);
-        time.Advance(TimeSpan.FromMilliseconds(25));
-        ManagedLauncherEntryResult result = await running.WaitAsync(TestContext.Current.CancellationToken);
-
-        Assert.Equal(ManagedLauncherEntryOutcome.HealthUnavailable, result.Outcome);
-        Assert.NotEqual(ManagedLauncherEntryOutcome.SetupRequired, result.Outcome);
-        Assert.Equal(0, handoff.StartCount);
-        roots.Complete(ManagedInstallationRootStatus.Present);
-        await roots.Returned.WaitAsync(TestContext.Current.CancellationToken);
     }
 
     /// <summary>Caller cancellation remains cancellation rather than health failure.</summary>
@@ -638,9 +606,11 @@ public sealed partial class ManagedLauncherEntryCoordinatorTests : SetupTestWork
             handoff,
             timeProvider: time);
 
+        bool hinted = false;
         ManagedLauncherEntryResult result = await coordinator.RunAsync(
-            TestContext.Current.CancellationToken);
+            () => hinted = true, TestContext.Current.CancellationToken);
 
+        Assert.False(hinted);
         Assert.Equal(ManagedLauncherEntryOutcome.LaunchInstalled, result.Outcome);
         TimeSpan admissionDuration = result.AdmissionElapsed;
         Assert.Equal(TimeSpan.FromSeconds(2), admissionDuration);
@@ -704,9 +674,6 @@ public sealed partial class ManagedLauncherEntryCoordinatorTests : SetupTestWork
     public void PublishedStartupBudgetsMatchTheAcceptedContract()
     {
         Assert.Equal(TimeSpan.FromMilliseconds(250), ManagedLauncherEntryCoordinator.ProgressDelay);
-        Assert.Equal(
-            ManagedLauncherEntryCoordinator.ProgressDelay,
-            ManagedLauncherEntryCoordinator.DefaultHealthObservationDeadline);
         Assert.Equal(
             TimeSpan.FromMilliseconds(5500),
             ManagedLauncherEntryCoordinator.DefaultAdmissionDeadline);

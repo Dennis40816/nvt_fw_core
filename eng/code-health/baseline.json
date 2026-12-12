@@ -958,26 +958,6 @@
     {
       "rule": "suppressions",
       "syntaxHash": "990fd67b44ae6cff34232e059ef60540aa41561e81839f14785f8108f38635a9",
-      "member": "Nvt.Core.Tests.Launcher.Coordination.LauncherBootstrapCoordinatorTests.RecordingAppStateStore.TryAcquireWriteLeaseAsync(TimeSpan,CancellationToken)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "pragma:directive",
-      "path": "tests/Nvt.Core.Tests/Launcher/Coordination/LauncherBootstrapCoordinatorTests.Stores.cs"
-    },
-    {
-      "rule": "suppressions",
-      "syntaxHash": "990fd67b44ae6cff34232e059ef60540aa41561e81839f14785f8108f38635a9",
-      "member": "Nvt.Core.Tests.Launcher.Coordination.LauncherBootstrapCoordinatorTests.RecordingAppStateStore.TryAcquireWriteLeaseAsync(TimeSpan,CancellationToken)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "pragma:CA2000",
-      "path": "tests/Nvt.Core.Tests/Launcher/Coordination/LauncherBootstrapCoordinatorTests.Stores.cs"
-    },
-    {
-      "rule": "suppressions",
-      "syntaxHash": "990fd67b44ae6cff34232e059ef60540aa41561e81839f14785f8108f38635a9",
       "member": "Nvt.Core.Tests.Launcher.Coordination.ManagedActivationCoordinatorTests.ExclusiveStateStore.TryAcquireWriteLeaseAsync(TimeSpan,CancellationToken)",
       "count": 1,
       "project": "Nvt.Core.Tests",
@@ -2784,16 +2764,6 @@
       "owner": "NVT CORE",
       "symbol": "CA2000",
       "path": "tests/Nvt.Core.Tests/IO/AtomicOutputWriteBytesTests.cs"
-    },
-    {
-      "rule": "CA2000",
-      "syntaxHash": "7913c85c8e96d8b430818df35fbc2644e072fa72d04a18fb2b8a09c8f31f8ade",
-      "member": "Nvt.Core.Tests.Launcher.Coordination.LauncherBootstrapCoordinatorTests.RecordingAppStateStore.TryAcquireWriteLeaseAsync(TimeSpan,CancellationToken)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "CA2000",
-      "path": "tests/Nvt.Core.Tests/Launcher/Coordination/LauncherBootstrapCoordinatorTests.Stores.cs"
     },
     {
       "rule": "CA2000",
@@ -7984,16 +7954,6 @@
       "owner": "NVT CORE",
       "symbol": "pragma:CS1591",
       "path": "tests/Nvt.Core.Tests/Launcher/Contracts/UpdateCatalogVersionSnapshotTests.cs"
-    },
-    {
-      "rule": "suppressionScopes",
-      "syntaxHash": "687aac793723ea979acff13580c7d456b75a9f489f33e917213c87523f1c1097",
-      "member": "Nvt.Core.Tests.Launcher.Coordination.LauncherBootstrapCoordinatorTests.RecordingAppStateStore.TryAcquireWriteLeaseAsync(TimeSpan,CancellationToken)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "pragma:CA2000",
-      "path": "tests/Nvt.Core.Tests/Launcher/Coordination/LauncherBootstrapCoordinatorTests.Stores.cs"
     },
     {
       "rule": "suppressionScopes",
@@ -15494,16 +15454,6 @@
       "owner": "NVT CORE",
       "symbol": "VSTHRD103",
       "path": "tests/Nvt.Core.Tests/IO/AtomicOutputWriteBytesTests.cs"
-    },
-    {
-      "rule": "VSTHRD103",
-      "syntaxHash": "582c2ef7897d5a60433a9897cce6d2ea2e5cdb2c3063f0bb7f0c4bca83868662",
-      "member": "Nvt.Core.Tests.Launcher.Persistence.FileSystemVersionManagerWriteLeaseTests.CancellationDuringRetryPropagates()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "VSTHRD103",
-      "path": "tests/Nvt.Core.Tests/Launcher/Persistence/FileSystemVersionManagerWriteLeaseTests.cs"
     },
     {
       "rule": "VSTHRD103",

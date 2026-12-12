@@ -25,8 +25,6 @@ public sealed partial class ManagedLauncherEntryCoordinatorTests
             Create(root, state, probe, handoff, admissionDeadline: invalid)).ParamName);
         Assert.Equal("completionOperationCutoff", Assert.Throws<ArgumentOutOfRangeException>(() =>
             Create(root, state, probe, handoff, completionDeadline: invalid)).ParamName);
-        Assert.Equal("healthObservationDeadline", Assert.Throws<ArgumentOutOfRangeException>(() =>
-            Create(root, state, probe, handoff, healthObservationDeadline: invalid)).ParamName);
     }
 
     /// <summary>The smallest representable positive durations remain explicit valid configuration.</summary>
@@ -38,7 +36,7 @@ public sealed partial class ManagedLauncherEntryCoordinatorTests
         Assert.NotNull(Create(root, new EntryStateStore(BoundState(root)),
             new RecordingRootProbe(ManagedInstallationRootStatus.Present),
             handoff,
-            TimeSpan.FromTicks(1), TimeSpan.FromTicks(1), TimeSpan.FromTicks(1)));
+            TimeSpan.FromTicks(1), TimeSpan.FromTicks(1)));
     }
 
     /// <summary>Every configurable timer accepts the exact BCL maximum.</summary>
@@ -52,9 +50,8 @@ public sealed partial class ManagedLauncherEntryCoordinatorTests
         using var handoff = new RecordingBootstrapHandoff(ImmutableBootstrapCompletionOutcome.Ready);
         Assert.NotNull(Create(root, state, probe, handoff, admissionDeadline: maximum));
         Assert.NotNull(Create(root, state, probe, handoff, completionDeadline: maximum));
-        Assert.NotNull(Create(root, state, probe, handoff, healthObservationDeadline: maximum));
         ManagedLauncherEntryCoordinator coordinator = Create(root, state, probe, handoff,
-            maximum, maximum, maximum);
+            maximum, maximum);
 
         ManagedLauncherEntryResult result = await coordinator.RunAsync(TestContext.Current.CancellationToken);
 
@@ -74,8 +71,6 @@ public sealed partial class ManagedLauncherEntryCoordinatorTests
             Create(root, state, probe, handoff, admissionDeadline: invalid)).ParamName);
         Assert.Equal("completionOperationCutoff", Assert.Throws<ArgumentOutOfRangeException>(() =>
             Create(root, state, probe, handoff, completionDeadline: invalid)).ParamName);
-        Assert.Equal("healthObservationDeadline", Assert.Throws<ArgumentOutOfRangeException>(() =>
-            Create(root, state, probe, handoff, healthObservationDeadline: invalid)).ParamName);
     }
 
     /// <summary>Cancellation at the largest admitted operation cannot overflow the cleanup timer.</summary>
@@ -152,25 +147,6 @@ public sealed partial class ManagedLauncherEntryCoordinatorTests
         Assert.Equal(1, readsAtAdmission);
     }
 
-    /// <summary>Exact health expiry stops before handoff, including an uncooperative returned observation.</summary>
-    [Theory]
-    [InlineData(249, ManagedLauncherEntryOutcome.LaunchInstalled)]
-    [InlineData(250, ManagedLauncherEntryOutcome.HealthUnavailable)]
-    [InlineData(251, ManagedLauncherEntryOutcome.HealthUnavailable)]
-    public async Task HealthObservationHonorsExactBoundary(int milliseconds, ManagedLauncherEntryOutcome expected)
-    {
-        string root = Root("health-boundary");
-        var time = new ManualTimeProvider(DateTimeOffset.UnixEpoch);
-        using var handoff = new RecordingBootstrapHandoff(ImmutableBootstrapCompletionOutcome.Ready);
-        ManagedLauncherEntryCoordinator coordinator = Create(root, new EntryStateStore(BoundState(root)),
-            new AdvancingRootProbe(time, TimeSpan.FromMilliseconds(milliseconds)), handoff, timeProvider: time);
-
-        ManagedLauncherEntryResult result = await coordinator.RunAsync(TestContext.Current.CancellationToken);
-
-        Assert.Equal(expected, result.Outcome);
-        Assert.Equal(expected == ManagedLauncherEntryOutcome.LaunchInstalled ? 1 : 0, handoff.StartCount);
-    }
-
     /// <summary>Admission remains distinct from completion on both sides of five seconds.</summary>
     [Theory]
     [InlineData(4_999, ManagedLauncherEntryOutcome.LaunchInstalled)]
@@ -195,7 +171,7 @@ public sealed partial class ManagedLauncherEntryCoordinatorTests
         Assert.Equal(1, handoff.CompletionWaitCount);
     }
 
-    /// <summary>A zero remaining cleanup budget cannot authorize another observation.</summary>
+    /// <summary>Only Bootstrap admission can consume its cleanup reserve, even after a slow local read.</summary>
     [Theory]
     [InlineData(5_499, ManagedLauncherEntryOutcome.HealthUnavailable, 1)]
     [InlineData(5_500, ManagedLauncherEntryOutcome.TerminationUnconfirmed, 0)]
@@ -210,7 +186,7 @@ public sealed partial class ManagedLauncherEntryCoordinatorTests
             AdmissionAction = () => time.Advance(TimeSpan.FromMilliseconds(milliseconds)),
         };
         ManagedLauncherEntryCoordinator coordinator = Create(root, new EntryStateStore(BoundState(root)),
-            new RecordingRootProbe(ManagedInstallationRootStatus.Present), handoff, timeProvider: time);
+            new AdvancingRootProbe(time, TimeSpan.FromMinutes(1)), handoff, timeProvider: time);
 
         ManagedLauncherEntryResult result = await coordinator.RunAsync(TestContext.Current.CancellationToken);
 
