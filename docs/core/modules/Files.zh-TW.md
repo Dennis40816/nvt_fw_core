@@ -307,7 +307,7 @@ write tree 只儲存一個封閉的生命週期 phase：`Writing`、`Prepared`�
 
 - `ObserveEntry` 回報 parent 的某個直接子項目的狀態，不跟隨連結。
 - `CreateMarker` 與 `CreateStaging` 建立 marker 檔與 staging child。`Promote` 將 staging child 移到最終名稱，且不會取代既有項目。
-- `ProbeWriteAccess` 檢查 parent 是否接受新項目，並回報殘留。
+- `ProbeWriteAccess(string prefix, out bool residue)` 在持有的父目錄中建立探測檔。Launcher 從 `ManagedSetupLayout` 取得檔名前綴。前綴後接 32 位十六進位 GUID 和 `.tmp`。探測程序寫入一個位元組並同步到磁碟。檔案設為關閉時刪除。關閉後，方法會回報檔案是否仍存在。
 - `ObserveEmptyStagingChild` 與 `DeleteObservedEmptyStagingChild` 只處理 staging child 之下一個直接、空的子項目。刪除呼叫需要觀察時取得的 identity。identity 改變時回傳 `ChangedOrUnsafe`，且不刪除任何東西。
 - `ObserveOwnedStagingDeletion` 只觀察已在等待中的刪除，不會再發出另一次刪除。
 - 每個清理方法在回傳前都會關閉自己開啟的 handle。該次開啟的 internal 狀態 hook 擲出例外時也一樣。
