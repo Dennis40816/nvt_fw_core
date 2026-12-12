@@ -8,6 +8,8 @@
 The constructor copies it into a read-only snapshot.
 Keys use ordinal comparison and ignore case on Windows.
 `null` keeps the host environment. An empty dictionary starts the child with no variables.
+On Windows such a child has no `SystemRoot` or `PATH`, so many programs fail to start.
+On Windows two names that differ only by case throw `ArgumentException`.
 `SystemExternalProcessRunner` clears the inherited environment and adds the snapshot entries when the snapshot is present.
 `SystemExternalProcessRunnerTests` and `ExternalProcessContractTests` cover inheritance, clearing, replacement and the snapshot copy.
 

@@ -19,6 +19,7 @@ public sealed class ExternalProcessStartInfo
     }
 
     /// <summary>Creates a launch request with a snapshot of the complete child environment.</summary>
+    /// <exception cref="ArgumentException">On Windows, two environment names differ only by case.</exception>
     public ExternalProcessStartInfo(
         string executablePath,
         string workingDirectory,

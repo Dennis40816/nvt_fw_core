@@ -250,7 +250,7 @@ dotnet test Nvt.Core.sln --no-build
 
 `WindowsSetupPathCustody` 共用唯讀 staging child 觀察的開啟流程，`WindowsStablePathCustody` 共用兩次 probe 的精確缺席觀察，並保留各項目類型的原生開啟旗標與存取權限。
 
-`Nvt.Core.Files.Windows` 擁有唯一的 internal Windows 原生路徑、promotion 與相對寫入樹實作。這些型別供 Core 內部協作使用。唯一公開的 Windows 介面是 `WindowsFileHandles` 與 `WindowsStablePathIdentity`：`OpenIdentityHandle` 以零存取權與完整共用開啟路徑，`TryGetIdentity` 與 `TryGetAttributes` 讀取借用的控制代碼並回傳 Win32 錯誤，`CreateRelative` 在目錄控制代碼下開啟一個子項目並回傳原始 NTSTATUS。每個方法都轉呼叫 stable custody 實作。`WindowsStablePathCustodyNativeTests` 涵蓋這些轉呼叫。原生結構、建構式、snapshot 及確定性測試 hook 均維持 internal。
+`Nvt.Core.Files.Windows` 擁有唯一的 internal Windows 原生路徑、promotion 與相對寫入樹實作。這些型別供 Core 內部協作使用。唯一公開的 Windows 介面是 `WindowsFileHandles` 與 `WindowsStablePathIdentity`：`OpenIdentityHandle` 以零存取權與完整共用開啟路徑，`TryGetIdentity` 與 `TryGetAttributes` 讀取借用的控制代碼並回傳 Win32 錯誤，`CreateRelative` 在目錄控制代碼下開啟一個子項目並回傳原始 NTSTATUS。`CreateRelative` 的四個旗標值原樣傳給 `NtCreateFile`，名稱不是單一路徑元件時回傳 `STATUS_OBJECT_NAME_INVALID` 與無效的控制代碼。這些成員只支援 Windows，其他平台的原生呼叫會擲出例外。`ReadUnixIdentity` 是對應的非 Windows 版本，在 Windows 上會擲出例外。每個方法都轉呼叫 stable custody 實作。`WindowsStablePathCustodyNativeTests` 涵蓋這些轉呼叫。原生結構、建構式、snapshot 及確定性測試 hook 均維持 internal。
 
 不可變樹必須使用以下介面：
 
