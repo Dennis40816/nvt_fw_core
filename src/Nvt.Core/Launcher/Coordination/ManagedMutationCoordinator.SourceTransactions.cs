@@ -25,12 +25,6 @@ public sealed partial class ManagedMutationCoordinator
         return snapshot;
     }
 
-    private ManagedMutationSnapshot PublishObservedInventory(
-        ManagedMutationSnapshot snapshot, ManagedVersionInventory inventory) => PublishObservedSnapshot(snapshot with
-        {
-            Inventory = inventory,
-        });
-
     private void PublishAndReleaseMutation()
     {
         try

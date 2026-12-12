@@ -774,26 +774,6 @@
       "path": "tests/Nvt.Core.Tests/Launcher/Transport/LinkedBootstrapTests.cs"
     },
     {
-      "symbol": "ReadAllLinesAsync",
-      "syntaxHash": "2c8fbf530ac4c34de73172e96968d1cc24795f113cae0c42f40edb5ae7946f5c",
-      "member": "Nvt.Core.Tests.Launcher.Transport.LinkedBootstrapTests.BootstrapIdentityIsInheritedCapturedClearedAndRequiresManagedLifetime()",
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "count": 1,
-      "rule": "sourceTextReadsInTests",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/LinkedBootstrapTests.cs"
-    },
-    {
-      "symbol": "ReadAllLinesAsync",
-      "syntaxHash": "9ee2a3534c03d032b1d840511934df654dac5e0f009f292d72868004355b13f5",
-      "member": "Nvt.Core.Tests.Launcher.Transport.LinkedBootstrapTests.BootstrapIdentityIsInheritedCapturedClearedAndRequiresManagedLifetime()",
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "count": 1,
-      "rule": "sourceTextReadsInTests",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/LinkedBootstrapTests.cs"
-    },
-    {
       "symbol": "ReadAllTextAsync",
       "syntaxHash": "a442f0407a668342653e30faaf72bd78596654d619bbf0430080c8138ee0c9de",
       "member": "Nvt.Core.Tests.Launcher.Transport.LinkedBootstrapTests.BootstrapRealExitTwentyTwoPreservesInvalidInheritedContext()",

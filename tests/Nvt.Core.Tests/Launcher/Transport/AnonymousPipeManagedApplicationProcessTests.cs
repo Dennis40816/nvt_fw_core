@@ -18,6 +18,20 @@ public sealed class AnonymousPipeManagedApplicationProcessTests
 {
     private const string JobNamePrefix = @"Local\CoreFixture.ManagedTree";
 
+    /// <summary>Busy lifetime custody takes precedence over expiry during acquisition.</summary>
+    [Fact]
+    public async Task BusyApplicationLeaseAtDeadlineIsTerminationUnconfirmed()
+    {
+        RequireWindows();
+        using var expiry = new CancellationTokenSource();
+        var hooks = new ManagedProcessStartHooks(DeadlineSignal: expiry.Token) { AfterLifetimeAcquisition = expiry.Cancel };
+        using var probe = ApplicationProbe.Create();
+        using var held = LinkedLauncherProbe.Acquire(probe.StatePath, ManagedProcessLifetimeKind.Application);
+        ManagedProcessStartResult result = await probe.RunAsync("ready", hooks, cancellationToken: TestContext.Current.CancellationToken);
+        Assert.Equal(ManagedProcessStartOutcome.TerminationUnconfirmed, result.Outcome);
+        Assert.True(expiry.IsCancellationRequested);
+    }
+
     /// <summary>The exact signal succeeds and the original lifetime observation completes within ten seconds.</summary>
     [Fact]
     public async Task ExactReadySignalSucceeds()

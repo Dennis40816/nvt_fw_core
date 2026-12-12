@@ -48,7 +48,7 @@ internal sealed class SetupFixture : IDisposable
     internal string StatePath { get; }
     internal static string HashA => new('a', 64);
     internal static string HashB => new('b', 64);
-    internal static ManagedSetupLayout Layout { get; } = new(ContractFixture.Descriptor, "Distribution.exe", "seed.json");
+    internal static ManagedSetupLayout Layout { get; } = new(ContractFixture.Descriptor, "Distribution.exe", "seed.json", ".fixture-setup-probe-");
     internal FreshInstallationCandidate Candidate { get; }
     internal ManagedVersionAdmission Admission { get; }
     internal VersionManagerState Seed { get; }

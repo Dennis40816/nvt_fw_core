@@ -170,7 +170,7 @@ public sealed partial class ManagedMutationCoordinator : IManagedApplicationInit
                     decision,
                     VersionDeleteOperationIssue.PolicyBlocked,
                     RepositoryIssue: null,
-                    PublishObservedInventory(current, inventory));
+                    current with { Inventory = inventory });
             }
             if (decision.RequiresRollbackLossWarning && !rollbackLossConfirmed)
             {
@@ -178,7 +178,7 @@ public sealed partial class ManagedMutationCoordinator : IManagedApplicationInit
                     decision,
                     VersionDeleteOperationIssue.RollbackConfirmationRequired,
                     RepositoryIssue: null,
-                    PublishObservedInventory(current, inventory));
+                    current with { Inventory = inventory });
             }
             ManagedVersionAdmission exactAdmission = admission ??
                 throw new InvalidOperationException("Delete target admission is absent.");

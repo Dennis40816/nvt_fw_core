@@ -213,8 +213,7 @@ public sealed partial class VersionManagementExperience
         lock (_generationSync)
         {
             _ = _session.BeginCheck();
-            // Unlike the frozen cancel-first order, restore before cancellation: it can complete
-            // the interrupted check inline, whose caller must see the restored source status.
+            CancelRunningCheckUnderLock();
             if (_current?.SourceStatus == VersionSourceStatus.Checking)
             {
                 _current = _current with
@@ -222,7 +221,6 @@ public sealed partial class VersionManagementExperience
                     SourceStatus = ResolveInterruptedSourceStatus(_current),
                 };
             }
-            CancelRunningCheckUnderLock();
         }
     }
 

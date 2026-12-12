@@ -10,10 +10,10 @@ namespace Nvt.Core.Launcher.Recovery;
 internal sealed class ManagedSetupDestinationCustody(string root, WindowsSetupPathCustody files,
     Func<int, int>? stagingDeleteOpenStatusOverride, Func<int, int>? ownedDeletionObservationStatusOverride) : IDisposable
 {
-    internal static ManagedFirstInstallationMaterializationIssue Admit(string managedRoot)
+    internal static ManagedFirstInstallationMaterializationIssue Admit(string managedRoot, string writeProbePrefix)
     {
         ManagedFirstInstallationMaterializationIssue issue = TryAcquire(managedRoot, out var custody);
-        using (custody) return issue != ManagedFirstInstallationMaterializationIssue.None ? issue : custody!.AdmitFreshDestination();
+        using (custody) return issue != ManagedFirstInstallationMaterializationIssue.None ? issue : custody!.AdmitFreshDestination(writeProbePrefix);
     }
 
     internal static ManagedFirstInstallationMaterializationIssue TryAcquire(string managedRoot,
@@ -42,7 +42,7 @@ internal sealed class ManagedSetupDestinationCustody(string root, WindowsSetupPa
         finally { files?.Dispose(); }
     }
 
-    internal ManagedFirstInstallationMaterializationIssue AdmitFreshDestination()
+    internal ManagedFirstInstallationMaterializationIssue AdmitFreshDestination(string writeProbePrefix)
     {
         string[] names = [Path.GetFileName(root),
             Path.GetFileName(FileSystemManagedInstallationRootProbe.GetTransactionMarkerPath(root)),
@@ -63,7 +63,7 @@ internal sealed class ManagedSetupDestinationCustody(string root, WindowsSetupPa
         }
         try
         {
-            int status = files.ProbeWriteAccess(out bool residue);
+            int status = files.ProbeWriteAccess(writeProbePrefix, out bool residue);
             return status == Native.StatusSuccess ? residue ? ManagedFirstInstallationMaterializationIssue.StateUnavailable
                 : ManagedFirstInstallationMaterializationIssue.None : status switch
                 {

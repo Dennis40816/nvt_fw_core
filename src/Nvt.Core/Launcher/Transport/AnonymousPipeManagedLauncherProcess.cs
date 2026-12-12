@@ -129,11 +129,12 @@ public sealed class AnonymousPipeManagedLauncherProcess : IManagedLauncherProces
                 _protocol.Lifetime,
                 statePath,
                 ManagedProcessLifetimeKind.Launcher);
-            deadline.Token.ThrowIfCancellationRequested();
+            _hooks.AfterLifetimeAcquisition?.Invoke();
             if (lifetime is null)
             {
                 return Failure(LauncherProcessStartOutcome.TerminationUnconfirmed);
             }
+            deadline.Token.ThrowIfCancellationRequested();
             using var pipe = new AnonymousPipeServerStream(PipeDirection.In, HandleInheritability.None);
             string expected = StartChild(managedRoot, statePath, launcher, executableLease, lifetime, pipe, deadline, out process);
             if (process is null)

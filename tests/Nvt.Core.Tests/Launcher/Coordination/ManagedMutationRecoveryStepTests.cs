@@ -22,14 +22,15 @@ public sealed class ManagedMutationRecoveryStepTests
         VersionInstallOperationResult result = await fixture.InstallAsync();
 
         Assert.Equal(ManagedVersionInstallIssue.PackageUnavailable, result.Install.Issue);
-        fixture.AssertRecovered(result.Snapshot);
+        Assert.Same(result.Snapshot, fixture.Published);
+        fixture.AssertRecovered();
         Assert.Equal([
             "load", "save:1:0", "publish:False:2:1:True:None", "save:3:1",
             "publish:True:4:2:False:None",
         ], fixture.Trace);
     }
 
-    /// <summary>Delete retries before taking its separate policy inventory and publishing that observation.</summary>
+    /// <summary>Delete retries before returning its separate policy inventory without publishing it.</summary>
     [Theory]
     [InlineData(ManagedVersionMutationKind.Install)]
     [InlineData(ManagedVersionMutationKind.Delete)]
@@ -43,10 +44,12 @@ public sealed class ManagedMutationRecoveryStepTests
         Assert.Equal(ManagedVersionDeleteBlock.ActiveVersion, result.Decision.Block);
         Assert.False(result.Decision.RequiresRollbackLossWarning);
         Assert.Null(result.RepositoryIssue);
-        fixture.AssertRecovered(result.Snapshot);
+        fixture.AssertRecovered();
+        Assert.NotSame(fixture.Published.Inventory, result.Snapshot.Inventory);
+        Assert.Equal(fixture.Published with { Inventory = result.Snapshot.Inventory }, result.Snapshot);
         Assert.Equal([
             "load", "save:1:0", "publish:False:2:1:True:None", "save:3:1",
-            "publish:False:5:2:False:None", "publish:True:5:2:False:None",
+            "publish:True:5:2:False:None",
         ], fixture.Trace);
     }
 
@@ -225,6 +228,7 @@ public sealed class ManagedMutationRecoveryStepTests
             };
         }
 
+        internal ManagedMutationSnapshot Published => _snapshots[^1];
         internal FailingStateStore Store { get; }
         internal TransactionRepository Repository { get; }
         internal CancellationTokenSource Cancellation { get; } =
@@ -238,9 +242,9 @@ public sealed class ManagedMutationRecoveryStepTests
         internal ValueTask<VersionDeleteOperationResult> DeleteAsync() =>
             _coordinator.DeleteAsync(ManagedAppVersion.Parse("0.10.5"), false, Cancellation.Token);
 
-        internal void AssertRecovered(ManagedMutationSnapshot snapshot)
+        internal void AssertRecovered()
         {
-            Assert.Same(snapshot, _snapshots[^1]);
+            ManagedMutationSnapshot snapshot = Published;
             Assert.NotNull(_snapshots[0].State!.PendingMutation);
             Assert.NotSame(_snapshots[0], snapshot);
             Assert.Null(snapshot.State!.PendingMutation);

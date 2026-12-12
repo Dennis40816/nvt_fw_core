@@ -321,7 +321,7 @@ It never interprets a Launcher marker.
 
 - `ObserveEntry` reports the status of one direct child of the parent without following links.
 - `CreateMarker` and `CreateStaging` create the marker file and the staging child. `Promote` moves the staging child to its final name and never replaces an existing entry.
-- `ProbeWriteAccess` checks that the parent accepts a new entry, and reports any residue.
+- `ProbeWriteAccess(string prefix, out bool residue)` creates a file in the held parent directory. Launcher supplies the prefix from `ManagedSetupLayout`. The name ends with a 32-digit hexadecimal GUID and `.tmp`. The probe writes one byte, flushes it to disk and closes the file with delete-on-close. It reports whether the file remains.
 - `ObserveEmptyStagingChild` and `DeleteObservedEmptyStagingChild` work on one direct, empty child of the staging child. The delete call needs the identity from the observation. A changed identity returns `ChangedOrUnsafe` and deletes nothing.
 - `ObserveOwnedStagingDeletion` only observes a deletion that is already pending. It never issues another delete.
 - Each cleanup method closes the handle it opened before it returns. This also holds when the internal status hook for that open throws.

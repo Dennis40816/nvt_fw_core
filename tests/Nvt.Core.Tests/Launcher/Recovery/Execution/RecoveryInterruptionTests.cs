@@ -71,6 +71,15 @@ public sealed class RecoveryInterruptionTests
         int remaining = 0;
         var executor = restarted.CreateExecutor(count => remaining = count);
         var evidence = await executor.ObserveAsync(fact.Transaction!, TestContext.Current.CancellationToken);
+        // Between seed removal and transaction directory removal, staging no longer proves a cleanup action.
+        if (shape == "staging" && deletion is >= 13 and < 24)
+        {
+            Assert.Equal(ManagedSetupRecoveryEvidenceIssue.StateUnavailable, evidence.Issue);
+            Assert.Null(evidence.ExecutionToken);
+            Assert.Equal(0, remaining);
+            Assert.True(File.Exists(restarted.MarkerPath));
+            return;
+        }
         Assert.Equal(ManagedSetupRecoveryEvidenceIssue.None, evidence.Issue);
         using var lease = await restarted.ApplicationStore.TryAcquireWriteLeaseAsync(TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken);
         Assert.True(lease.IsAcquired);

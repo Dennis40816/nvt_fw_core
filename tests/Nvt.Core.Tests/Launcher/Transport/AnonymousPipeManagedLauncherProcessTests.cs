@@ -19,6 +19,26 @@ public sealed class AnonymousPipeManagedLauncherProcessTests
 {
     private const string JobNamePrefix = @"Local\CoreFixture.ManagedTree";
 
+    /// <summary>Busy lifetime custody takes precedence over expiry during acquisition.</summary>
+    [Fact]
+    public async Task BusyLauncherLeaseAtDeadlineIsTerminationUnconfirmed()
+    {
+        RequireWindows();
+        using var expiry = new CancellationTokenSource();
+        var hooks = new ManagedProcessStartHooks(DeadlineSignal: expiry.Token) { AfterLifetimeAcquisition = expiry.Cancel };
+        using var workspace = TestWorkspace.Create();
+        string state = workspace.GetPath("state.json");
+        using var held = LinkedLauncherProbe.Acquire(state, ManagedProcessLifetimeKind.Launcher);
+        using var environment = ProbeEnvironment("ready");
+        using var admission = BootstrapAdmissionSignal.Capture(TransportFixture.Names);
+        using var process = Create(admission, hooks);
+        using var lease = Lease(workspace.GetPath("must-not-start.exe"));
+        LauncherProcessStartResult result = await process.StartUntilReadyAsync(workspace.RootPath, state,
+            TransportFixture.Launcher(), lease, TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        Assert.Equal(LauncherProcessStartOutcome.TerminationUnconfirmed, result.Outcome);
+        Assert.True(expiry.IsCancellationRequested);
+    }
+
     /// <summary>The exact identity and custom state path reach the candidate launcher.</summary>
     [Fact]
     public async Task ExactReadyCarriesCustomStatePathToCandidate()
