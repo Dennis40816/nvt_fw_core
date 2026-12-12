@@ -12,6 +12,26 @@ namespace Nvt.Core.Tests.Launcher.Recovery;
 /// <summary>Checks exact root admission and executable capture through the production adapters.</summary>
 public sealed class ManagedSetupRootAndCaptureTests
 {
+    /// <summary>Destination admission creates one product-named probe and removes it before returning.</summary>
+    [Fact]
+    public async Task DestinationWriteProbeUsesLayoutPrefixAndLeavesNoFile()
+    {
+        SetupFixture.RequireNative();
+        using var fixture = new SetupFixture();
+        var before = await fixture.SnapshotAsync();
+        var created = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var watcher = new FileSystemWatcher(fixture.Parent, "*.tmp");
+        watcher.Created += (_, entry) => created.TrySetResult(entry.Name!);
+        watcher.EnableRaisingEvents = true;
+
+        var issue = await fixture.Materializer().AdmitDestinationAsync(fixture.Root, TestContext.Current.CancellationToken);
+
+        Assert.Equal(ManagedFirstInstallationMaterializationIssue.None, issue);
+        string name = await created.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        Assert.Matches(@"^\.fixture-setup-probe-[0-9a-f]{32}\.tmp$", name);
+        Assert.Equal(before, await fixture.SnapshotAsync());
+    }
+
     /// <summary>Root observation distinguishes absence, existing directories and exact setup residue.</summary>
     [Fact]
     public async Task RootProbeClassifiesAbsentPresentAndExactResidue()

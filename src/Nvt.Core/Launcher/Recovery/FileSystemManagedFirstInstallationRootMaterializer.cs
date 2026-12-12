@@ -81,7 +81,7 @@ public sealed partial class FileSystemManagedFirstInstallationRootMaterializer
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        return ValueTask.FromResult(ManagedSetupDestinationCustody.Admit(managedRoot));
+        return ValueTask.FromResult(ManagedSetupDestinationCustody.Admit(managedRoot, _layout.WriteProbePrefix));
     }
 
     /// <inheritdoc />
@@ -191,7 +191,7 @@ public sealed partial class FileSystemManagedFirstInstallationRootMaterializer
             {
                 await _hooks.DestinationCustodyAcquired(request.Root, cancellationToken).ConfigureAwait(false);
             }
-            ManagedFirstInstallationMaterializationIssue finalAdmission = custody!.AdmitFreshDestination();
+            ManagedFirstInstallationMaterializationIssue finalAdmission = custody!.AdmitFreshDestination(_layout.WriteProbePrefix);
             if (finalAdmission != ManagedFirstInstallationMaterializationIssue.None)
             {
                 return Failure(finalAdmission);

@@ -68,7 +68,9 @@ public sealed class RecoveryPreparationRegressionTests
         var evidence = await executor.ObserveAsync(fixture.Transaction, TestContext.Current.CancellationToken);
         Assert.Equal(ManagedSetupRecoveryEvidenceIssue.StateUnavailable, evidence.Issue);
         Assert.Null(evidence.ExecutionToken);
-        Assert.Equal(calls + (boundary == 13 ? 1 : 2), fixture.Policy.Calls);
+        // Once staging loses its seed, observation stops before reading the retained manifest.
+        int expectedReads = boundary == 2 ? 2 : staging ? 0 : 1;
+        Assert.Equal(calls + expectedReads, fixture.Policy.Calls);
         Assert.Equal(0, deletes);
         Assert.Equal(before, RecoveryEvidenceFixture.DirectoryProof(treeRoot));
         Assert.True(File.Exists(fixture.MarkerPath));

@@ -40,19 +40,23 @@ public interface IManagedSetupMarkerCodec
 /// <summary>Explicit root names used by one setup and recovery composition.</summary>
 public sealed class ManagedSetupLayout
 {
-    /// <summary>Creates exact safe root filenames without product defaults.</summary>
-    public ManagedSetupLayout(ProductDescriptor descriptor, string distributionLauncherFileName, string seedFileName)
+    /// <summary>Sets the product filenames and the write probe prefix that precedes a random GUID and .tmp.</summary>
+    public ManagedSetupLayout(ProductDescriptor descriptor, string distributionLauncherFileName, string seedFileName,
+        string writeProbePrefix)
     {
         Descriptor = descriptor ?? throw new ArgumentNullException(nameof(descriptor));
         ContractValidation.Reject(!ContractValidation.IsSafeFileName(distributionLauncherFileName),
             "Distribution Launcher filename is unsafe.", nameof(distributionLauncherFileName));
         ContractValidation.Reject(!ContractValidation.IsSafeFileName(seedFileName),
             "Seed filename is unsafe.", nameof(seedFileName));
+        ContractValidation.Reject(!ContractValidation.IsSafeFileName(writeProbePrefix),
+            "Write probe prefix is unsafe.", nameof(writeProbePrefix));
         string[] names = [distributionLauncherFileName, seedFileName, descriptor.BootstrapExecutableFileName, "versions", ".staging"];
         ContractValidation.Reject(names.Distinct(StringComparer.OrdinalIgnoreCase).Count() != names.Length,
             "Setup root names must be distinct.");
         DistributionLauncherFileName = distributionLauncherFileName;
         SeedFileName = seedFileName;
+        WriteProbePrefix = writeProbePrefix;
     }
 
     /// <summary>Gets the product's admitted runtime descriptor.</summary>
@@ -63,4 +67,5 @@ public sealed class ManagedSetupLayout
     public string BootstrapFileName => Descriptor.BootstrapExecutableFileName;
     /// <summary>Gets the exact unbound seed filename.</summary>
     public string SeedFileName { get; }
+    internal string WriteProbePrefix { get; }
 }

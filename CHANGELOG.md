@@ -8,6 +8,7 @@ Each `core-v*` release ships `Nvt.Core` and `Nvt.Core.Avalonia` with the same ve
 
 ### Changed
 
+- `Nvt.Core`: Update sources can share exact path and reparse checks. Setup uses the product write probe prefix and reports unavailable health when a staging directory lacks its seed.
 - `Nvt.Core`: Managed startup returns the full version snapshot after READY. Stopped deletes return the rechecked inventory without publishing it, and superseding a check cancels it before restoring the source status.
 - `Nvt.Core`: The installed Launcher entry can start Bootstrap from the root in the current state after verifying its name, length and SHA-256.
 - `Nvt.Core.Fonts` 0.1.2 carries the new component `LICENSE` (Part 1 grant, MIT text and third-party notices) in its package. The font files, the font license texts and the C# API are the same as in 0.1.1. The release tag will be `core-fonts-v0.1.2`.

@@ -17,6 +17,26 @@ namespace Nvt.Core.Tests.Launcher.Repository;
 /// <summary>Exercises repository admission, inventory and physical installation at inclusive frozen ceilings.</summary>
 public sealed class RepositoryBoundaryTests
 {
+    /// <summary>Catalog adapters can reject relative locators without resolving them against the current directory.</summary>
+    [Fact]
+    public void ExactCatalogPathRejectsRelativeLocator()
+    {
+        Assert.True(typeof(RepositoryPathSafety).IsPublic);
+        Assert.False(RepositoryPathSafety.TryNormalizeExactAbsolutePath("update-catalog.v1.json", out _));
+    }
+
+    /// <summary>A catalog below a linked source has a reparse ancestor even when the file is regular.</summary>
+    [Fact]
+    public void ExactCatalogPathRejectsIntermediateReparseAncestor()
+    {
+        using var workspace = new TestWorkspace();
+        string catalog = workspace.Write("source/child/catalog.json", "{}"u8.ToArray());
+        Assert.True(RepositoryPathSafety.TryNormalizeExactAbsolutePath(catalog, out string exact));
+        Assert.False(RepositoryPathSafety.HasReparseComponent(exact));
+        TestSymbolicLinks.CreateDirectoryOrSkip(workspace.PathFor("linked"), workspace.PathFor("source"));
+        Assert.True(RepositoryPathSafety.HasReparseComponent(workspace.PathFor("linked/child/catalog.json")));
+    }
+
     /// <summary>Both repository consumers recheck every explicit positive limit, including copied record values.</summary>
     [Theory]
     [InlineData(0, 0)]
