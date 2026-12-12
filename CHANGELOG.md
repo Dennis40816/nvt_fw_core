@@ -6,8 +6,15 @@ Each `core-v*` release ships `Nvt.Core` and `Nvt.Core.Avalonia` with the same ve
 
 ## Unreleased
 
+### Added
+
+- `Nvt.Core`: `ExternalProcessStartInfo` takes an optional complete child environment. `null` inherits the host environment. An empty dictionary starts the child with no variables.
+- `Nvt.Core`: `WindowsFileHandles` opens a Windows identity handle, reads the file identity and attributes from a handle, and creates one child relative to a directory handle. `RegularFileGuard.ReadUnixIdentity` reads the Unix device and inode.
+- `Nvt.Core`: `ContractValidation.IsSafeRelativePath` is public, so hosts can apply the Launcher relative path rules.
+
 ### Changed
 
+- `Nvt.Core`: `BoundedFileReader` in identity-only mode opens the file with read, write and delete sharing, so a host can identify a file that another process is writing. Byte capture keeps read-only sharing.
 - `Nvt.Core`: Update sources can share exact path and reparse checks. Setup uses the product write probe prefix and reports unavailable health when a staging directory lacks its seed.
 - `Nvt.Core`: Managed startup returns the full version snapshot after READY. Stopped deletes return the rechecked inventory without publishing it, and superseding a check cancels it before restoring the source status.
 - `Nvt.Core`: The installed Launcher entry can start Bootstrap from the root in the current state after verifying its name, length and SHA-256.

@@ -733,6 +733,25 @@ static Nvt.Core.Theming.ColorContrast.EnsureRatio(uint foreground, uint backgrou
 static Nvt.Core.Theming.ColorContrast.Ratio(uint first, uint second) -> double
 static Nvt.Core.Theming.ColorMix.Blend(uint from, uint to, double amount) -> uint
 static Nvt.Core.Theming.ColorSeed.Derive(uint token, uint defaultSeed, uint seed) -> uint
+Nvt.Core.Processes.ExternalProcessStartInfo.EnvironmentOverride.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>?
+Nvt.Core.Processes.ExternalProcessStartInfo.ExternalProcessStartInfo(string! executablePath, string! workingDirectory, System.Collections.Generic.IEnumerable<string!>! arguments, System.TimeSpan timeout, System.Collections.Generic.IReadOnlyDictionary<string!, string!>? environment) -> void
+Nvt.Core.Files.Windows.WindowsFileHandles
+Nvt.Core.Files.Windows.WindowsStablePathIdentity
+Nvt.Core.Files.Windows.WindowsStablePathIdentity.FileIdHigh.get -> ulong
+Nvt.Core.Files.Windows.WindowsStablePathIdentity.FileIdHigh.init -> void
+Nvt.Core.Files.Windows.WindowsStablePathIdentity.FileIdLow.get -> ulong
+Nvt.Core.Files.Windows.WindowsStablePathIdentity.FileIdLow.init -> void
+Nvt.Core.Files.Windows.WindowsStablePathIdentity.VolumeSerialNumber.get -> ulong
+Nvt.Core.Files.Windows.WindowsStablePathIdentity.VolumeSerialNumber.init -> void
+Nvt.Core.Files.Windows.WindowsStablePathIdentity.WindowsStablePathIdentity() -> void
+Nvt.Core.Files.Windows.WindowsStablePathIdentity.WindowsStablePathIdentity(ulong VolumeSerialNumber, ulong FileIdLow, ulong FileIdHigh) -> void
+static Nvt.Core.Files.RegularFileGuard.ReadUnixIdentity(string! path) -> (long Device, long Inode)?
+static Nvt.Core.Files.Windows.WindowsFileHandles.CreateRelative(Microsoft.Win32.SafeHandles.SafeFileHandle! parent, string! name, uint desiredAccess, uint shareAccess, uint createOptions, uint createDisposition, out Microsoft.Win32.SafeHandles.SafeFileHandle! handle) -> int
+static Nvt.Core.Files.Windows.WindowsFileHandles.OpenIdentityHandle(string! path, out int nativeError) -> Microsoft.Win32.SafeHandles.SafeFileHandle!
+static Nvt.Core.Files.Windows.WindowsFileHandles.TryGetAttributes(Microsoft.Win32.SafeHandles.SafeFileHandle! handle, out System.IO.FileAttributes attributes, out int nativeError) -> bool
+static Nvt.Core.Files.Windows.WindowsFileHandles.TryGetIdentity(Microsoft.Win32.SafeHandles.SafeFileHandle! handle, out Nvt.Core.Files.Windows.WindowsStablePathIdentity identity, out int nativeError) -> bool
+Nvt.Core.Launcher.Contracts.ContractValidation
+static Nvt.Core.Launcher.Contracts.ContractValidation.IsSafeRelativePath(string? value) -> bool
 Nvt.Core.Launcher.Transport.StableLauncherHandoff.StartAsync(string! managedRoot, Nvt.Core.Launcher.Contracts.ManagedImmutableBootstrapIdentity! expectedIdentity, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Transport.ImmutableBootstrapStartResult!>
 *REMOVED*Nvt.Core.Launcher.Coordination.ManagedApplicationStartupCoordinator.ManagedApplicationStartupCoordinator(Nvt.Core.Launcher.Contracts.ManagedAppVersion applicationVersion, Nvt.Core.Launcher.Coordination.IApplicationReadySignal! readySignal, Nvt.Core.Launcher.Coordination.IManagedApplicationInitialization! versionManagement) -> void
 Nvt.Core.Launcher.Coordination.ManagedApplicationStartupCoordinator.ManagedApplicationStartupCoordinator(Nvt.Core.Launcher.Contracts.ManagedAppVersion applicationVersion, Nvt.Core.Launcher.Coordination.IApplicationReadySignal! readySignal, Nvt.Core.Launcher.Integration.IVersionManagementExperience! versionManagement) -> void

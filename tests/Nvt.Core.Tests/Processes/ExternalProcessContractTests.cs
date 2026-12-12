@@ -14,6 +14,33 @@ public sealed class ExternalProcessContractTests
         ["Complete", "TerminationUnconfirmed", "OutputStreamHeldOpen", "OutputReadFailed"];
     private static readonly int[] _cleanupValues = [0, 1, 2, 3];
 
+    /// <summary>Changes to the caller's dictionary cannot change the child environment.</summary>
+    [Fact]
+    public void EnvironmentOverrideIsAnOwnedReadOnlySnapshot()
+    {
+        Dictionary<string, string> source = new() { ["TEMP"] = "work" };
+        var request = new ExternalProcessStartInfo("tool", "work", [], TimeSpan.FromSeconds(1), source);
+
+        source["TEMP"] = "changed";
+        IReadOnlyDictionary<string, string>? snapshot = request.EnvironmentOverride;
+        Assert.NotNull(snapshot);
+        Assert.Equal("work", snapshot["TEMP"]);
+        Assert.Equal(OperatingSystem.IsWindows(), snapshot.ContainsKey("temp"));
+        var view = Assert.IsAssignableFrom<IDictionary<string, string>>(snapshot);
+        _ = Assert.Throws<NotSupportedException>(() => view.Add("extra", "refused"));
+    }
+
+    /// <summary>Windows treats environment keys differing only by case as duplicates.</summary>
+    [Fact]
+    public void WindowsOverrideRejectsCaseOnlyDuplicateNames()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows environment name semantics.");
+        Dictionary<string, string> source = new(StringComparer.Ordinal) { ["TEMP"] = "work", ["temp"] = "other" };
+
+        _ = Assert.Throws<ArgumentException>(() =>
+            new ExternalProcessStartInfo("tool", "work", [], TimeSpan.FromSeconds(1), source));
+    }
+
     /// <summary>Null paths retain the source's null exception type and parameter name.</summary>
     [Theory]
     [InlineData(true, "executablePath")]
