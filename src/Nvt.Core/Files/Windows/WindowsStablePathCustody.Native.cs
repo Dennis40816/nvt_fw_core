@@ -5,7 +5,7 @@ using Microsoft.Win32.SafeHandles;
 
 namespace Nvt.Core.Files.Windows;
 
-public sealed partial class WindowsStablePathCustody
+internal sealed partial class WindowsStablePathCustody
 {
     [System.Diagnostics.CodeAnalysis.SuppressMessage(
         "Reliability",

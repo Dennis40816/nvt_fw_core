@@ -36,12 +36,12 @@ public sealed class WindowsStablePathCustodyNativeTests
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows file identity.");
         using var workspace = new TestWorkspace();
-        using SafeFileHandle missing = WindowsStablePathCustody.OpenIdentityHandle(
+        using SafeFileHandle missing = WindowsFileHandles.OpenIdentityHandle(
             workspace.PathFor("missing.bin"), out int error);
 
         Assert.True(missing.IsInvalid);
         Assert.Equal(ErrorFileNotFound, error);
-        Assert.False(WindowsStablePathCustody.TryGetIdentity(missing, out _, out error));
+        Assert.False(WindowsFileHandles.TryGetIdentity(missing, out _, out error));
         Assert.Equal(6, error); // ERROR_INVALID_HANDLE
     }
 
@@ -58,12 +58,12 @@ public sealed class WindowsStablePathCustodyNativeTests
             WindowsStablePathCustody.TryAcquireWritableParent(
                 workspace.Root, cancellationToken: TestContext.Current.CancellationToken).Custody);
         SafeFileHandle parent = Assert.IsType<SafeFileHandle>(custody.RootDirectoryHandle);
-        Assert.True(WindowsStablePathCustody.TryGetAttributes(parent, out FileAttributes attributes, out int error));
+        Assert.True(WindowsFileHandles.TryGetAttributes(parent, out FileAttributes attributes, out int error));
         Assert.Equal(0, error);
         Assert.True(attributes.HasFlag(FileAttributes.Directory));
         Assert.False(attributes.HasFlag(FileAttributes.ReparsePoint));
 
-        int status = WindowsStablePathCustody.CreateRelative(parent, name, Delete | Synchronize,
+        int status = WindowsFileHandles.CreateRelative(parent, name, Delete | Synchronize,
             ShareRead | ShareWrite, OpenReparsePoint | DeleteOnClose | NonDirectoryFile | SynchronousIoNonAlert,
             FileCreate, out SafeFileHandle lease);
         using (lease)
@@ -72,7 +72,7 @@ public sealed class WindowsStablePathCustodyNativeTests
             Assert.False(lease.IsInvalid);
             using SafeFileHandle writer = File.OpenHandle(path, FileMode.Open, FileAccess.ReadWrite,
                 FileShare.ReadWrite | FileShare.Delete);
-            int conflict = WindowsStablePathCustody.CreateRelative(parent, name, Delete, fullShare,
+            int conflict = WindowsFileHandles.CreateRelative(parent, name, Delete, fullShare,
                 NonDirectoryFile, FileOpen, out SafeFileHandle denied);
             using (denied)
             {
@@ -86,9 +86,9 @@ public sealed class WindowsStablePathCustodyNativeTests
 
     private static WindowsStablePathIdentity ReadIdentity(string path)
     {
-        using SafeFileHandle handle = WindowsStablePathCustody.OpenIdentityHandle(path, out int error);
+        using SafeFileHandle handle = WindowsFileHandles.OpenIdentityHandle(path, out int error);
         Assert.Equal(0, error);
-        Assert.True(WindowsStablePathCustody.TryGetIdentity(handle, out WindowsStablePathIdentity identity, out error));
+        Assert.True(WindowsFileHandles.TryGetIdentity(handle, out WindowsStablePathIdentity identity, out error));
         Assert.Equal(0, error);
         return identity;
     }

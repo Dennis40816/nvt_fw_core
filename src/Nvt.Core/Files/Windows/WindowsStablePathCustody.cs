@@ -133,7 +133,7 @@ internal sealed record WindowsStableOwnedTreeSnapshot(
     IReadOnlyDictionary<string, WindowsStablePathIdentity> Directories);
 
 /// <summary>Owns one no-follow Windows path binding until disposal.</summary>
-public sealed partial class WindowsStablePathCustody : IDisposable
+internal sealed partial class WindowsStablePathCustody : IDisposable
 {
     private readonly Dictionary<string, HeldEntry> _files;
     internal static StringComparer PathComparer => OperatingSystem.IsWindows()
@@ -381,9 +381,7 @@ public sealed partial class WindowsStablePathCustody : IDisposable
         }
     }
 
-    void IDisposable.Dispose() => Dispose();
-
-    internal void Dispose()
+    public void Dispose()
     {
         if (_disposed)
         {
