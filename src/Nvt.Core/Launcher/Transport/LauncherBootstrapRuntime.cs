@@ -179,7 +179,7 @@ public sealed class LauncherBootstrapRuntime
                 services.SeedStateStore,
                 services.VersionRepository)
             .EnsureInitializedAsync(
-                TimeSpan.FromMilliseconds(250),
+                LauncherBootstrapCoordinator.StartupWriterLeaseTimeout,
                 cancellationToken).ConfigureAwait(false);
         if (seedOutcome is not ManagedVersionSeedOutcome.ExistingState and
             not ManagedVersionSeedOutcome.Seeded)
