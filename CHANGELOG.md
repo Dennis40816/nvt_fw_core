@@ -18,6 +18,10 @@ Each `core-v*` release ships `Nvt.Core` and `Nvt.Core.Avalonia` with the same ve
 - `Nvt.Core`: Launcher startup preserves a claimed admission receipt, reports busy lifetimes at the deadline and waits for bounded cleanup on cancellation before process creation.
 - `Nvt.Core`: a contained process start that passes inherited handles no longer leaks the native attribute list buffer. The starter released the list with `DeleteProcThreadAttributeList` but never freed its memory. It now also calls `Marshal.FreeHGlobal`.
 
+### Breaking changes
+
+- `Nvt.Core`: `ManagedApplicationStartupCoordinator` now takes an `IVersionManagementExperience` instead of an `IManagedApplicationInitialization`. `ManagedApplicationStartupResult.Snapshot` is now a `VersionManagementSnapshot` instead of a `ManagedMutationSnapshot`, so a host reads the inventory, catalog and source status after READY. Hosts that construct the coordinator or read the snapshot must recompile and pass the version management experience.
+
 ## 0.9.12 - 2026-12-04
 
 Tag `core-v0.9.12` on commit `eeea66735a8ea4cf81b6fa29efcda1fb97497338` (#361).
