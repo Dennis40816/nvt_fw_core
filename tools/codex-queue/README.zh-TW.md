@@ -128,7 +128,7 @@ test-p0.sh 共用 gate fixture helpers，執行自己的整合案例、Python �
 - `qrefill.sh`: 新增版權標頭及 TRUNK_WT／BASE 必填檢查，移除產品 queue 範例；未更新部署邏輯。
 - `qworker.sh`: 新增版權標頭；REPO、WT、BASE 及 quota 設定改為必填，移除本機 quota 預設與路徑註解。
 - `restart-pool.sh`: 新增版權標頭；queue 改由參數指定，以通用 pool 操作說明取代部署歷史。
-- `run-codex-ws.ps1`: 新增版權標頭、`-Fast` 開關與服務層級參數（預設 `standard`）。快取殘留報告也涵蓋 `pytest-of-*` 與無法讀取的資料夾。
+- `run-codex-ws.ps1`: 新增版權標頭、`-Fast` 開關與服務層級參數（預設 `standard`）。快取殘留報告也涵蓋 `pytest-of-*` 與無法讀取的資料夾。設定 `GIT_PAGER`、`PAGER` 與 `GIT_TERMINAL_PROMPT`，讓 Codex shell 裡的 git 不會停下來等人。
 - `tests/test-gate.sh`: 新增版權標頭；使用合成 Git 身分與明確 mock quota 指令，驗證缺少 quota 設定。
 - `tests/test-p0.py`: 新增版權標頭；移除兩種產品盤點模式，改用合成 queue 規則、通用範例、匿名專案及動態絕對路徑負例。
 - `tests/test-p0.sh`: 新增版權標頭；改用合成 queue 規則與 fixture 推導的共用路徑。
