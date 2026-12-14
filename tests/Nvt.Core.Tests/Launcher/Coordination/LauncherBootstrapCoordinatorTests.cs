@@ -3,6 +3,7 @@
 using Nvt.Core.Launcher.Activation;
 using Nvt.Core.Launcher.Contracts;
 using Nvt.Core.Launcher.Coordination;
+using Nvt.Core.Launcher.Setup;
 using Nvt.Core.TestSupport;
 using Xunit;
 
@@ -85,7 +86,7 @@ public sealed partial class LauncherBootstrapCoordinatorTests
             appStore, launcherStore, new RecordingLauncherRepository(_launcher100), process)
             .RunAsync(TestContext.Current.CancellationToken).AsTask();
         AssertStartupWaits(appStore, attempt);
-        time.Advance(TimeSpan.FromMinutes(1));
+        time.Advance(ManagedLauncherEntryCoordinator.StartupHangGuard - TimeSpan.FromTicks(1));
         Assert.False(running.IsCompleted);
         released.SetResult();
 
@@ -219,9 +220,44 @@ public sealed partial class LauncherBootstrapCoordinatorTests
         Assert.Equal(LauncherActivationPhase.ActiveLaunchRecorded, launcherStore.Current!.Pending?.Phase);
     }
 
+    /// <summary>A writer held past the hang guard ends startup without changing the recorded launcher state.</summary>
+    [Theory]
+    [InlineData(1, (int)LauncherBootstrapOutcome.Busy)]
+    [InlineData(2, (int)LauncherBootstrapOutcome.StateUnavailable)]
+    public async Task WriterHeldPastHangGuardKeepsRecordedLauncherState(int attempt, int expectedValue)
+    {
+        var time = new ManualTimeProvider(DateTimeOffset.UnixEpoch);
+        var neverReleased = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var appStore = new RecordingAppStateStore(AppState(_app100))
+        {
+            Contention = (attempt, neverReleased.Task, time),
+        };
+        LauncherBootstrapState recorded =
+            LauncherBootstrapState.Create(Root, _launcher100, _launcher100, pending: null, failed: null);
+        var launcherStore = new RecordingLauncherStateStore(recorded);
+
+        Task<LauncherBootstrapResult> running = Create(
+            appStore,
+            launcherStore,
+            new RecordingLauncherRepository(_launcher100),
+            new RecordingLauncherProcess(LauncherProcessStartOutcome.Ready))
+            .RunAsync(TestContext.Current.CancellationToken).AsTask();
+        AssertStartupWaits(appStore, attempt);
+        time.Advance(ManagedLauncherEntryCoordinator.StartupHangGuard);
+
+        Assert.Equal((LauncherBootstrapOutcome)expectedValue, (await running).Outcome);
+        Assert.Equal(0, appStore.SaveCount);
+        Assert.Equal(_launcher100, launcherStore.Current!.Active);
+        Assert.Equal(
+            attempt == 1 ? null : LauncherActivationPhase.ActiveLaunchRecorded,
+            launcherStore.Current.Pending?.Phase);
+    }
+
     private static void AssertStartupWaits(RecordingAppStateStore store, int count)
     {
-        Assert.Equal(Enumerable.Repeat(Timeout.InfiniteTimeSpan, count), store.WriterLeaseTimeouts);
+        Assert.Equal(
+            Enumerable.Repeat(ManagedLauncherEntryCoordinator.StartupHangGuard, count),
+            store.WriterLeaseTimeouts);
     }
 
     /// <summary>An uncertain recorded candidate is never started twice.</summary>

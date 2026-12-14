@@ -67,7 +67,7 @@ public sealed class CoordinationCrashMatrixTests
 
         LauncherBootstrapResult result = await coordinator.RunAsync(TestContext.Current.CancellationToken);
 
-        string acquireWriter = $"acquire:{Timeout.InfiniteTimeSpan.Ticks}";
+        string acquireWriter = $"acquire:{ManagedLauncherEntryCoordinator.StartupHangGuard.Ticks}";
         var expectedTrace = new List<string> { acquireWriter, "writer:None", "load:app", "load:launcher" };
         bool guarded = plan.StartsWith("launcherGuard", StringComparison.Ordinal) || plan == "appGuardExisting";
         if (plan == "conflict" || guarded && lifetime != ManagedProcessLifetimeStatus.Exited)
