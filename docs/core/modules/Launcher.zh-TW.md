@@ -250,7 +250,7 @@ Core 沒有已安裝 application 的 coordinator。上層透過 repository 的 `
 
 ### Writer scope 與 durable 順序
 
-Application supervision 在 load、root validation、完整 inventory、executable custody、launch-journal save、READY 與 commit／rollback 全程持有 state store 的精確 writer receipt。State-store adapter 必須為其精確 canonical app-state path 取得 production writer。`ManagedActivationCoordinator` 取得寫入鎖和等待 App 回報 READY 時，分別使用 60 秒的 `ManagedLauncherEntryCoordinator.StartupHangGuard`。只有它的 `readyDeadline` 參數可覆寫 App 的 READY 等待時間，且必須為正值。Bootstrap 每次等待 Launcher 回報 READY 時都使用相同的 60 秒上限，回復舊版本時也一樣。匯入 seed、選擇版本和提交時，Bootstrap 使用 `StartupWriterLeaseTimeout`（`Timeout.InfiniteTimeSpan`），等到取得寫入鎖或呼叫端取消。Process creation 前保存 requested 與 recorded launcher phase；nested READY 期間釋放 writer，之後重新取得同一 writer 並重載兩份 durable state。Commit 要求重載後的 admission、root、active app 與精確 recorded launcher identity 一致。Bootstrap 在這些階段單純等待寫入鎖不會導致 `Busy` 或 `StateUnavailable`。寫入鎖的 I/O 錯誤、權限變動與儲存失敗仍回傳各自的具型別結果。launcher-state store 不提供第二個 writer。Recorded fallback 不以 directory scanning 或 app candidate 取代。
+Application supervision 在 load、root validation、完整 inventory、executable custody、launch-journal save、READY 與 commit／rollback 全程持有 state store 的精確 writer receipt。State-store adapter 必須為其精確 canonical app-state path 取得 production writer。`ManagedActivationCoordinator` 取得寫入鎖和等待 App 回報 READY 時，分別使用 60 秒的 `ManagedLauncherEntryCoordinator.StartupHangGuard`。只有它的 `readyDeadline` 參數可覆寫 App 的 READY 等待時間，且必須為正值。Bootstrap 每次等待 Launcher 回報 READY 時都使用相同的 60 秒上限，回復舊版本時也一樣。匯入 seed、選擇版本和提交時，Bootstrap 等待寫入鎖最多也是同一個上限。Process creation 前保存 requested 與 recorded launcher phase；nested READY 期間釋放 writer，之後重新取得同一 writer 並重載兩份 durable state。Commit 要求重載後的 admission、root、active app 與精確 recorded launcher identity 一致。Bootstrap 等待寫入鎖達到上限後，才會因爭用而回傳 `Busy` 或 `StateUnavailable`。寫入鎖的 I/O 錯誤、權限變動與儲存失敗仍回傳各自的具型別結果。launcher-state store 不提供第二個 writer。Recorded fallback 不以 directory scanning 或 app candidate 取代。
 
 一般 active-attempt guard 只有在 authoritative `Exited` 後才能清除。`Active` 與 `Unavailable` 保留 guard 並阻止第二次 launch。App／launcher journal 保留凍結 cross-journal exclusion predicate，包括 active launcher guard 與 app candidate／rollback recovery 的有限 overlap。Admission 後的一般 failure 與 candidate rollback 分開處理。 `ManagedMutationCoordinator` 在載入或改變 mutation authority 前，另檢查 `VersionManagerWriteLeaseResult.HoldsStatePath(statePath)`。任意 disposable、foreign-path capability 與已 Dispose receipt 回傳 unavailable state。單一 instance 的 mutation semaphore 排序呼叫；production app-state writer 提供跨 process exclusivity。不以私有 lock-file owner、latest-snapshot save coordinator 或 undo service 取代 durable journal。
 
@@ -408,7 +408,7 @@ Typed start、admission、completion 與 installation receipt 保留 frozen 驗�
 | 本機健康檢查 | 等到取得結果或取消 |
 | Setup 初次取得寫入鎖，以及 App 回報 READY 後以可寫入模式重載 | 等到取得寫入鎖或生命週期取消 |
 | 既有安裝與首次安裝的 Bootstrap admission、completion、每次等待 READY 及啟用版本時取得寫入鎖 | `ManagedLauncherEntryCoordinator.StartupHangGuard`（每項操作預設 60 秒） |
-| Bootstrap 等待應用程式狀態寫入鎖：選擇 launcher、後續狀態更新、seed 初始化及回報巢狀 READY | `ManagedLauncherEntryCoordinator.StartupHangGuard`。等待逾時回傳 `Busy` 或 `StateUnavailable`，已記錄的 launcher 狀態保持不變 |
+| Bootstrap 等待應用程式狀態寫入鎖：選擇 launcher、seed 初始化、後續狀態更新及回報巢狀 READY | `ManagedLauncherEntryCoordinator.StartupHangGuard`。逾時後，選擇 launcher 與 seed 初始化回傳 `Busy` 或 `StateUnavailable`，後續狀態更新回傳 `StateUnavailable`，巢狀 READY 不回報。已記錄的 launcher 狀態不變 |
 | READY 後的 Setup 收尾 | 重新取得寫入鎖、`LoadAsync` 與 `CompleteAsync` 共用一次 60 秒期限 |
 | 失敗或取消後的清理確認 | 最多 500 ms |
 
