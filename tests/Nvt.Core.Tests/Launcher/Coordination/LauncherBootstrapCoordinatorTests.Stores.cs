@@ -27,7 +27,15 @@ public sealed partial class LauncherBootstrapCoordinatorTests
             WriterLeaseTimeouts.Add(waitTimeout);
             if (Contention is { } wait && WriterLeaseTimeouts.Count == wait.Attempt)
             {
-                await wait.Released.WaitAsync(waitTimeout, wait.Clock, cancellationToken);
+                try
+                {
+                    await wait.Released.WaitAsync(waitTimeout, wait.Clock, cancellationToken);
+                }
+                catch (TimeoutException)
+                {
+                    // The file-system writer reports a wait that ran out as Busy.
+                    return new VersionManagerWriteLeaseResult(VersionManagerWriteLeaseIssue.Busy);
+                }
             }
             return WriterLeaseTimeouts.Count == UnavailableLeaseAt
                 ? new VersionManagerWriteLeaseResult(VersionManagerWriteLeaseIssue.Unavailable)
