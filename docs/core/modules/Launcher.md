@@ -410,6 +410,7 @@ Typed start, admission, completion and installation receipts retain their frozen
 | Local health observation | Until a result or cancellation |
 | Setup’s first writer acquisition and the App’s writable reload after READY | Until acquisition or lifetime cancellation |
 | Bootstrap admission for installed and first launches, completion, each READY wait and the activation writer | `ManagedLauncherEntryCoordinator.StartupHangGuard` (60 seconds per operation by default) |
+| Bootstrap's application-state writer waits: launcher selection, follow-up state updates, seed initialization and the nested READY report | `ManagedLauncherEntryCoordinator.StartupHangGuard`. A wait that runs out returns `Busy` or `StateUnavailable` and keeps the recorded launcher state |
 | Setup finalization after READY | One 60-second guard across writer reacquisition, `LoadAsync` and `CompleteAsync` |
 | Cleanup observation after failure or cancellation | Up to 500 ms |
 

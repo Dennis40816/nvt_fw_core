@@ -408,6 +408,7 @@ Typed start、admission、completion 與 installation receipt 保留 frozen 驗�
 | 本機健康檢查 | 等到取得結果或取消 |
 | Setup 初次取得寫入鎖，以及 App 回報 READY 後以可寫入模式重載 | 等到取得寫入鎖或生命週期取消 |
 | 既有安裝與首次安裝的 Bootstrap admission、completion、每次等待 READY 及啟用版本時取得寫入鎖 | `ManagedLauncherEntryCoordinator.StartupHangGuard`（每項操作預設 60 秒） |
+| Bootstrap 等待應用程式狀態寫入鎖：選擇 launcher、後續狀態更新、seed 初始化及回報巢狀 READY | `ManagedLauncherEntryCoordinator.StartupHangGuard`。等待逾時回傳 `Busy` 或 `StateUnavailable`，已記錄的 launcher 狀態保持不變 |
 | READY 後的 Setup 收尾 | 重新取得寫入鎖、`LoadAsync` 與 `CompleteAsync` 共用一次 60 秒期限 |
 | 失敗或取消後的清理確認 | 最多 500 ms |
 
