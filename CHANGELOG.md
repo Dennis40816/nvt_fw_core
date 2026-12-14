@@ -8,9 +8,17 @@ Each `core-v*` release ships `Nvt.Core` and `Nvt.Core.Avalonia` with the same ve
 
 ### Changed
 
-- `Nvt.Core` Launcher Bootstrap now waits at most `ManagedLauncherEntryCoordinator.StartupHangGuard` (60 s) for the application-state writer. Before, `LauncherBootstrapRuntime` and `LauncherBootstrapCoordinator` waited until the writer was free or the caller cancelled, and Bootstrap passes no cancellation. A writer that stays busy now ends Bootstrap with `Busy` or `StateUnavailable`, and the recorded launcher state stays as it was. Setup's first writer wait and the App reload after READY still wait until acquisition or cancellation. `LauncherBootstrapCoordinator.StartupWriterLeaseTimeout` keeps its name and value for those two waits. The public API does not change.
-
 - `Nvt.Core.Fonts` 0.1.2 carries the new component `LICENSE` (Part 1 grant, MIT text and third-party notices) in its package. The font files, the font license texts and the C# API are the same as in 0.1.1. The release tag will be `core-fonts-v0.1.2`.
+
+## 0.9.14 - 2026-12-15
+
+Tag `core-v0.9.14` on commit `<pending>` (#<pending>).
+
+This release bounds the Launcher Bootstrap writer wait (#437). The packages are `Nvt.Core`, `Nvt.Core.Avalonia` and `Nvt.Core.TestSupport`. No public C# API changes. `Nvt.Core.Avalonia` and `Nvt.Core.TestSupport` change only their version.
+
+### Changed
+
+- `Nvt.Core` Launcher Bootstrap now waits at most `ManagedLauncherEntryCoordinator.StartupHangGuard` (60 s) for the application-state writer. Before, `LauncherBootstrapRuntime` and `LauncherBootstrapCoordinator` waited until the writer was free or the caller cancelled, and Bootstrap passes no cancellation. A writer that stays busy now ends Bootstrap with `Busy` or `StateUnavailable`, and the recorded launcher state stays as it was. Setup's first writer wait and the App reload after READY still wait until acquisition or cancellation. `LauncherBootstrapCoordinator.StartupWriterLeaseTimeout` keeps its name and value for those two waits. The public API does not change.
 
 ## 0.9.13 - 2026-12-13
 
