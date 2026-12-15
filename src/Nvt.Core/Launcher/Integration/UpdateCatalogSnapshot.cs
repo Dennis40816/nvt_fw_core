@@ -39,10 +39,16 @@ public sealed class UpdateCatalogSnapshot
     /// <summary>Gets the admitted entries ordered newest first through an owned read-only view.</summary>
     public IReadOnlyList<UpdateCatalogVersionSnapshot> Versions { get; }
 
-    internal UpdateCatalogVersionSnapshot? FindNewestNewerThan(ManagedAppVersion current) =>
+    /// <summary>Finds the newest admitted entry that is newer than the given version.</summary>
+    /// <param name="current">The version to compare with.</param>
+    /// <returns>The newest newer entry, or <see langword="null"/> when none is newer.</returns>
+    public UpdateCatalogVersionSnapshot? FindNewestNewerThan(ManagedAppVersion current) =>
         Versions.FirstOrDefault(version => version.Version > current);
 
-    internal UpdateCatalogVersionSnapshot? FindNewestNotifyNewerThan(ManagedAppVersion current) =>
+    /// <summary>Finds the newest admitted entry that is newer than the given version and asks for a notification.</summary>
+    /// <param name="current">The version to compare with.</param>
+    /// <returns>The newest newer entry with the notify policy, or <see langword="null"/> when none matches.</returns>
+    public UpdateCatalogVersionSnapshot? FindNewestNotifyNewerThan(ManagedAppVersion current) =>
         Versions.FirstOrDefault(version => version.Version > current &&
             version.NotificationPolicy == UpdateNotificationPolicy.Notify);
 

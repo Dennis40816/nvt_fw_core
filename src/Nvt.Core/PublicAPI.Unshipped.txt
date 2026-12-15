@@ -1,4 +1,9 @@
 #nullable enable
+Nvt.Core.Launcher.Activation.VersionManagerState.CreateDurableSnapshotToken() -> Nvt.Core.Launcher.Activation.VersionManagerState.DurableSnapshotToken!
+Nvt.Core.Launcher.Activation.VersionManagerState.DurableSnapshotToken
+Nvt.Core.Launcher.Activation.VersionManagerState.DurableSnapshotToken.Matches(Nvt.Core.Launcher.Activation.VersionManagerState.DurableSnapshotToken! other) -> bool
+Nvt.Core.Launcher.Integration.UpdateCatalogSnapshot.FindNewestNewerThan(Nvt.Core.Launcher.Contracts.ManagedAppVersion current) -> Nvt.Core.Launcher.Contracts.UpdateCatalogVersionSnapshot?
+Nvt.Core.Launcher.Integration.UpdateCatalogSnapshot.FindNewestNotifyNewerThan(Nvt.Core.Launcher.Contracts.ManagedAppVersion current) -> Nvt.Core.Launcher.Contracts.UpdateCatalogVersionSnapshot?
 Nvt.Core.Launcher.Setup.FreshInstallationCandidate
 Nvt.Core.Launcher.Setup.FreshInstallationCandidate.FreshInstallationCandidate(Nvt.Core.Launcher.Setup.FreshInstallationCandidateIdentity! identity, Nvt.Core.Launcher.Contracts.UpdateCatalogVersionSnapshot! package, Nvt.Core.Launcher.Contracts.VerifiedUpdateCandidate! verifiedCandidate) -> void
 Nvt.Core.Launcher.Setup.FreshInstallationCandidate.Identity.get -> Nvt.Core.Launcher.Setup.FreshInstallationCandidateIdentity!

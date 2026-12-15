@@ -651,7 +651,7 @@ Core 的 `FileSystemManagedVersionRepository` 自行接收產品的 package poli
 
 `VersionManagementLimits` 沒有預設值：六個參數均為必要相依，拒絕零與負數。NFC 提供 `maximumCatalogEntries = 128`、`maximumPackageBytes = 134,217,728`、`maximumReleaseNoteBytes = 65,536`（UTF-8）、`maximumRelativePathCharacters = 512`、`maximumRegistryEntries = 16`、`maximumRegistryIdCharacters = 128`；設定的相對路徑上限不得超過共用機制的 512 字元。Package identity 保留 `version|path|invariant-size|package-hash|manifest-hash`。
 
-Experience 上的 `IFreshInstallationCandidateSource` 操作及 `Dispose` 為 public。`VersionDiscoverySession`、catalog `FindNewest*`、兩個 self-test 建構式、replica slot、package selection、coordinator bridge／hook 與執行狀態均為 internal；private helper 維持 private。不新增 NFC friend assembly、預設接受的 adapter 或 fallback。省略 `sourceRegistry` 時保留凍結的 NotConfigured／manual-source 行為。
+Experience 上的 `IFreshInstallationCandidateSource` 操作及 `Dispose` 為 public。`VersionDiscoverySession`、兩個 self-test 建構式、replica slot、package selection、coordinator bridge／hook 與執行狀態均為 internal；private helper 維持 private。不新增 NFC friend assembly、預設接受的 adapter 或 fallback。省略 `sourceRegistry` 時保留凍結的 NotConfigured／manual-source 行為。
 
 ### Mutation 發布
 
@@ -731,7 +731,7 @@ Core 新增測試以方法計數，以下數量不含 theory row。Replica class
 ### 與凍結來源的核准差異
 
 - 凍結來源由同一 experience 擁有完整 snapshot；Core 組合既有 coordinator cache，因此 release projection 僅採用同一操作已觀察的 snapshot，以保留例外並避免接管無關狀態。由 `VersionManagementExperiencePublicationTests` 全部六個方法固定，包括 `ReloadFailureAfterInitializationPreservesOriginalExceptionAndReleasesGate` 與 `BusyOperationAfterRegistrySaveFailureKeepsUnavailableState`。
-- 凍結來源公開 discovery session、self-test 建構式及 catalog search；Core 將 `VersionDiscoverySession`、兩個 self-test 建構式與 `UpdateCatalogSnapshot.FindNewest*` 保持 internal，以縮小 adapter API。行為由 `DiscoveryAndLayoutTests`、`EnvironmentSelfTestContractTests`、`CatalogContractTests.SearchPreservesStrictNewnessAndNotificationPolicy` 固定；visibility 記錄於 API 清單，沒有專用 visibility 測試。
+- 凍結來源公開 discovery session、self-test 建構式及 catalog search；Core 將 `VersionDiscoverySession` 與兩個 self-test 建構式保持 internal，以縮小 adapter API。owner 2026-12-15 決定（Q269）：`UpdateCatalogSnapshot.FindNewestNewerThan`、`FindNewestNotifyNewerThan`，以及 `VersionManagerState.CreateDurableSnapshotToken` 與其 `DurableSnapshotToken.Matches`，在下一版 Core 公開，使用端不必保留自己的搜尋與狀態比對副本。行為由 `DiscoveryAndLayoutTests`、`EnvironmentSelfTestContractTests`、`CatalogContractTests.SearchPreservesStrictNewnessAndNotificationPolicy` 固定；visibility 記錄於 API 清單，沒有專用 visibility 測試。
 - 凍結的 internal catalog／registry 建構假設 NFC 已驗證；Core 提供 public static `Create` factory，套用明確上限、descriptor `RegistryId`、null-entry 拒絕與精確絕對路徑正規化檢查。Catalog 擁有排序後的唯讀 rows，registry rows 複製為唯讀 view，讓外部 adapter 准入具有機械檢查與不可變性。由 `AdmissionBoundaryTests`、`CatalogContractTests.CatalogOwnsRowsAndOrdersNewestFirst`，以及 `RegistryContractTests.SnapshotRejectsInconsistentFacts`、`EntryRejectsNoncanonicalAndDirectoryPaths`、`PublishedCollectionsOwnReadOnlyCopies` 固定。
 - 凍結來源儲存 `VersionEnvironmentSelfTestAttempt.IsVerified` 與 registry-entry `SourceRoot`；Core 從 authoritative field 計算，避免重複事實，仍保留凍結 consistency 檢查。由 `EnvironmentSelfTestContractTests.VerifiedAttemptPreservesValues`、`InconsistentAttemptsAreRejected` 與 `RegistryContractTests.EntryPreservesAdmittedPathsAndRole` 固定。
 - 凍結的 `UpdateSourceRegistryLoadResult.Replicas` 保留 caller list；Core 在建構與 `init` 時擁有防禦性唯讀副本。因此兩個 record 即使傳入同一個非 null list，也可能因集合 wrapper 不同而不相等。所有權由 `RegistryContractTests.PublishedCollectionsOwnReadOnlyCopies` 固定；equality 影響**沒有專用測試（not covered）**。
