@@ -131,11 +131,12 @@ public sealed partial class ManagedSetupStagingCleanupRetryTests
                     BeforeRepositoryStagingCleanup = path => held = WindowsStablePathCustodyAcquisitionContractTests
                         .OpenProbe(path, directory: true, shareMode: Native.ShareRead | Native.ShareWrite),
                     RepositoryStagingCleanupAttemptObserved = (attempt, _) => attempts = attempt,
-                    RepositoryStagingCleanupDelay = async (delay, token) =>
+                    RepositoryStagingCleanupDelay = (delay, token) =>
                     {
                         delays.Add(delay);
-                        await cancellation.CancelAsync();
+                        cancellation.Cancel();
                         token.ThrowIfCancellationRequested();
+                        return ValueTask.CompletedTask;
                     },
                 }, cancellation.Token));
         }
