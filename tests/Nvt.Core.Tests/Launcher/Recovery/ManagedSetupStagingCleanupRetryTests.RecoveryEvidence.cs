@@ -134,9 +134,7 @@ public sealed partial class ManagedSetupStagingCleanupRetryTests
                     RepositoryStagingCleanupDelay = (delay, token) =>
                     {
                         delays.Add(delay);
-                        cancellation.Cancel();
-                        token.ThrowIfCancellationRequested();
-                        return ValueTask.CompletedTask;
+                        return CancelThenThrowAsync(cancellation, token);
                     },
                 }, cancellation.Token));
         }
@@ -189,5 +187,11 @@ public sealed partial class ManagedSetupStagingCleanupRetryTests
         Assert.False(Directory.Exists(fixture.Root));
         Assert.True(File.Exists(fixture.MarkerPath));
         Assert.Equal("staging", fixture.Codec.Decode(await SetupFixture.ReadAsync(fixture.MarkerPath))!.Phase);
+    }
+
+    private static async ValueTask CancelThenThrowAsync(CancellationTokenSource source, CancellationToken token)
+    {
+        await source.CancelAsync();
+        token.ThrowIfCancellationRequested();
     }
 }
