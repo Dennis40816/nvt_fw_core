@@ -4209,8 +4209,15 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
             if ([IO.File]::Exists($script:AuditFile)) { [IO.File]::Delete($script:AuditFile) }
             $script:TierBScopes = @(@{ Repository = $script:RepositoryName; BasePattern = '^main$' })
             $script:CoreScope = $false
+            $script:TestdataScope = $false
         }
-        AfterEach { $script:TierBScopes = $script:DefaultTierBScopes; $script:CoreScope = $false }
+        AfterEach { $script:TierBScopes = $script:DefaultTierBScopes; $script:CoreScope = $false; $script:TestdataScope = $false }
+        # The nvt-testdata entry of the default list, moved to the test repository. It keeps the add-or-modify rule.
+        function Set-TestdataScope {
+            $testdata = @($script:DefaultTierBScopes | Where-Object { $_.Repository -ceq 'Dennis40816/nvt-testdata' })[0]
+            $script:TierBScopes = @(@{ Repository = $script:RepositoryName; BasePattern = $testdata.BasePattern; RefuseRemovedFiles = $testdata.RefuseRemovedFiles })
+            $script:TestdataScope = $true
+        }
         # The Core entry of the default list, moved to the test repository. It keeps the path floor and the debt ledgers.
         function Set-CoreScope {
             $core = @($script:DefaultTierBScopes | Where-Object { $_.Repository -ceq 'Dennis40816/nvt_fw_core' })[0]
@@ -4234,8 +4241,8 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
             if ($PSBoundParameters.ContainsKey('Proof')) { $Proof } elseif (@($Runs).Count -eq 0) { New-NoCiProofSteps -Workflows 1 }
             New-FilesStep 7 $Files
             if ($null -eq $Threads) { New-ThreadsStep } else { New-ThreadsStep -Threads @($Threads) }
-            # A scope with a path floor reads the file count of the pull request to prove that the file list is complete.
-            if ($script:CoreScope) { New-ApiStep 'pulls/7' -Value $(if ($PSBoundParameters.ContainsKey('ChangedFiles')) { $ChangedFiles } else { @{ changed_files = @($Files).Count } }) }
+            # A scope with a path floor or the add-or-modify rule reads the file count of the pull request to prove that the file list is complete.
+            if ($script:CoreScope -or $script:TestdataScope) { New-ApiStep 'pulls/7' -Value $(if ($PSBoundParameters.ContainsKey('ChangedFiles')) { $ChangedFiles } else { @{ changed_files = @($Files).Count } }) }
         }
         function New-TierBMergeSteps {
             param($Fresh = (New-Pr))
@@ -4314,10 +4321,11 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
             @(Get-Calls).Count | Should Be 0
             [IO.File]::Exists($script:AuditFile) | Should Be $false
         }
-        It 'lists the four repositories in the default tier B scopes' {
+        It 'lists the five repositories in the default tier B scopes' {
             $names = @($script:DefaultTierBScopes | ForEach-Object { $_.Repository })
-            $names.Count | Should Be 4
-            foreach ($expected in @('Dennis40816/nvt-event-buffer-replay', 'Dennis40816/nvt-freeform-helper', 'Dennis40816/nvt_fw_combiner', 'Dennis40816/nvt_fw_core')) {
+            $names.Count | Should Be 5
+            foreach ($expected in @('Dennis40816/nvt-event-buffer-replay', 'Dennis40816/nvt-freeform-helper', 'Dennis40816/nvt_fw_combiner', 'Dennis40816/nvt_fw_core',
+                    'Dennis40816/nvt-testdata')) {
                 ($names -ccontains $expected) | Should Be $true
             }
         }
@@ -4406,6 +4414,86 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
         }
         It 'keeps the other repositories free of a path floor' {
             foreach ($scope in @($script:DefaultTierBScopes | Where-Object { $_.Repository -cne 'Dennis40816/nvt_fw_core' })) { $scope.ContainsKey('ProtectedPathPattern') | Should Be $false }
+        }
+        It 'gives the add-or-modify rule to nvt-testdata only, and limits it to main (owner Q278)' {
+            foreach ($scope in @($script:DefaultTierBScopes | Where-Object { $_.Repository -cne 'Dennis40816/nvt-testdata' })) { $scope.ContainsKey('RefuseRemovedFiles') | Should Be $false }
+            $testdata = @($script:DefaultTierBScopes | Where-Object { $_.Repository -ceq 'Dennis40816/nvt-testdata' })
+            $testdata.Count | Should Be 1
+            $testdata[0].RefuseRemovedFiles | Should Be $true
+            [regex]::IsMatch('main', $testdata[0].BasePattern) | Should Be $true
+            foreach ($base in @('master', 'main2', 'Main', 'feature/main', 'release/1.0', '1.3.0')) { [regex]::IsMatch($base, $testdata[0].BasePattern) | Should Be $false }
+        }
+        It 'merges an nvt-testdata PR that only adds and modifies files, in a repository without CI' {
+            Set-TestdataScope
+            $files = @(@{ filename = 'nfc/golden/canonical/NT51929/case/inputs/dp-input.bin'; additions = 0; deletions = 0; status = 'added' },
+                @{ filename = 'nfc/golden/canonical/manifest.json'; additions = 12; deletions = 3; status = 'modified' })
+            Set-Responses (@(New-TierBReadSteps -Runs @() -Proof @(New-NoCiProofSteps) -Files $files) + @(New-TierBMergeSteps))
+            $null = Invoke-TierB 3>$null
+            @(Get-Calls | Where-Object { $_.Arguments[1] -match '/merge$' }).Count | Should Be 1
+            $entry = ConvertFrom-Json @([IO.File]::ReadAllLines($script:AuditFile))[0]
+            $entry.basis | Should Match '; every file is added or modified$'
+            @($entry.workflows).Count | Should Be 0
+        }
+        foreach ($case in @(
+                @{ Name = 'removes a file'; File = @{ filename = 'nfc/golden/canonical/NT51929/old/expected.bin'; additions = 0; deletions = 0; status = 'removed' }
+                    Shown = 'nfc/golden/canonical/NT51929/old/expected.bin (removed)' },
+                @{ Name = 'renames a file'; File = @{ filename = 'nfc/golden/new.bin'; previous_filename = 'nfc/golden/old.bin'; additions = 0; deletions = 0; status = 'renamed' }
+                    Shown = 'nfc/golden/old.bin -> nfc/golden/new.bin (renamed)' },
+                @{ Name = 'renames and edits a file'; File = @{ filename = 'nfc/golden/b.json'; previous_filename = 'nfc/golden/a.json'; additions = 2; deletions = 1; status = 'modified' }
+                    Shown = 'nfc/golden/a.json -> nfc/golden/b.json (modified)' },
+                @{ Name = 'copies a file'; File = @{ filename = 'nfc/golden/copy.bin'; additions = 0; deletions = 0; status = 'copied' }; Shown = 'nfc/golden/copy.bin (copied)' },
+                @{ Name = 'lists a file without a status'; File = @{ filename = 'nfc/golden/x.bin'; additions = 1; deletions = 0 }; Shown = 'nfc/golden/x.bin (no status)' })) {
+            It "refuses an nvt-testdata PR that $($case.Name), and makes no merge call" {
+                Set-TestdataScope
+                $files = @(@{ filename = 'nfc/golden/canonical/manifest.json'; additions = 1; deletions = 1; status = 'modified' }, $case.File)
+                Set-Responses @((New-TierBReadSteps -Runs @() -Proof @(New-NoCiProofSteps) -Files $files))
+                $expected = 'Files: ' + [regex]::Escape($case.Shown) + ' is not an added or modified file; in ' + [regex]::Escape($script:RepositoryName) +
+                    ' only the owner approves removing or renaming data'
+                Get-Message { Invoke-TierB } | Should Match $expected
+                @(Get-Calls | Where-Object { $_.Arguments[1] -match '/merge$' }).Count | Should Be 0
+                [IO.File]::Exists($script:AuditFile) | Should Be $false
+            }
+        }
+        It 'refuses an nvt-testdata PR whose file list is shorter than the files it changes' {
+            Set-TestdataScope
+            Set-Responses @((New-TierBReadSteps -Runs @() -Proof @(New-NoCiProofSteps) -Files @(@{ filename = 'nfc/a.bin'; additions = 0; deletions = 0; status = 'added' }) -ChangedFiles @{ changed_files = 2 }))
+            Get-Message { Invoke-TierB } | Should Match 'Files: the pull request changes 2 file\(s\) and 1 were listed; that no file is removed or renamed cannot be proven'
+            @(Get-Calls | Where-Object { $_.Arguments[1] -match '/merge$' }).Count | Should Be 0
+        }
+        It 'refuses an nvt-testdata PR when the repository has a workflow and the head has no run' {
+            Set-TestdataScope
+            Set-Responses @((New-TierBReadSteps -Runs @() -Files @(@{ filename = 'nfc/a.bin'; additions = 0; deletions = 0; status = 'added' })))
+            Get-Message { Invoke-TierB } | Should Match 'Runs: no workflow run found for this head'
+        }
+        It 'refuses an nvt-testdata PR when the head has a commit status and no run' {
+            Set-TestdataScope
+            Set-Responses @((New-TierBReadSteps -Runs @() -Proof @(New-NoCiProofSteps -Statuses 1) -Files @(@{ filename = 'nfc/a.bin'; additions = 0; deletions = 0; status = 'added' })))
+            Get-Message { Invoke-TierB } | Should Match 'Runs: no workflow run found for this head'
+        }
+        It 'refuses an nvt-testdata PR when a run exists and did not succeed' {
+            Set-TestdataScope
+            Set-Responses @((New-TierBReadSteps -Runs @((New-Run -Conclusion failure)) -Files @(@{ filename = 'nfc/a.bin'; additions = 0; deletions = 0; status = 'added' })))
+            Get-Message { Invoke-TierB } | Should Match 'Run: Core: .*completed/failure'
+        }
+        It 'keeps refusing a Core PR that has a workflow and no run for the head' {
+            Set-CoreScope
+            Set-Responses @((New-TierBReadSteps -Runs @() -Files @(@{ filename = 'docs/core/a.md'; additions = 1; deletions = 0 })))
+            Get-Message { Invoke-TierB } | Should Match 'Runs: no workflow run found for this head'
+            @(Get-Calls | Where-Object { $_.Arguments[1] -match '/merge$' }).Count | Should Be 0
+        }
+        It 'still merges a Core PR that removes an ordinary document' {
+            Set-CoreScope
+            Set-Responses (@(New-TierBReadSteps -Files @(@{ filename = 'docs/core/old.md'; additions = 0; deletions = 4; status = 'removed' })) + @(New-TierBMergeSteps))
+            Invoke-TierB
+            @(Get-Calls | Where-Object { $_.Arguments[1] -match '/merge$' }).Count | Should Be 1
+            (ConvertFrom-Json @([IO.File]::ReadAllLines($script:AuditFile))[0]).basis | Should Be 'tier B: review record accepts this head; latest run of every workflow succeeded; no open review thread; merge state CLEAN'
+        }
+        It 'still merges a removed or renamed file in a repository without a file rule, without reading the file count' {
+            Set-Responses (@(New-TierBReadSteps -Files @(@{ filename = 'tools/old.ps1'; additions = 0; deletions = 9; status = 'removed' },
+                        @{ filename = 'tools/new.ps1'; previous_filename = 'tools/older.ps1'; additions = 0; deletions = 0; status = 'renamed' })) + @(New-TierBMergeSteps))
+            Invoke-TierB
+            @(Get-Calls | Where-Object { $_.Arguments[1] -match '/merge$' }).Count | Should Be 1
+            @(Get-Calls | Where-Object { $_.Arguments[1] -ceq '/repos/' + $script:RepositoryName + '/pulls/7' }).Count | Should Be 0
         }
         It 'limits Core to main in the default list' {
             $core = @($script:DefaultTierBScopes | Where-Object { $_.Repository -ceq 'Dennis40816/nvt_fw_core' })
