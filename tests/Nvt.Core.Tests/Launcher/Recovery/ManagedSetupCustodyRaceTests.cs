@@ -189,7 +189,7 @@ public sealed partial class ManagedSetupCustodyRaceTests
                 {
                     Directory.Move(parent, movedParent);
                 }
-                catch (IOException)
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
                 {
                     swapBlocked = true;
                 }
