@@ -752,7 +752,34 @@ static Nvt.Core.Files.Windows.WindowsFileHandles.TryGetAttributes(Microsoft.Win3
 static Nvt.Core.Files.Windows.WindowsFileHandles.TryGetIdentity(Microsoft.Win32.SafeHandles.SafeFileHandle! handle, out Nvt.Core.Files.Windows.WindowsStablePathIdentity identity, out int nativeError) -> bool
 Nvt.Core.Launcher.Contracts.ContractValidation
 static Nvt.Core.Launcher.Contracts.ContractValidation.IsSafeRelativePath(string? value) -> bool
+Nvt.Core.Launcher.Transport.InheritedManagedBootstrapIdentityContext
+Nvt.Core.Launcher.Transport.InheritedManagedBootstrapIdentityContext.Apply(System.Diagnostics.ProcessStartInfo! startInfo, Nvt.Core.Launcher.Contracts.ManagedImmutableBootstrapIdentity! identity) -> void
+Nvt.Core.Launcher.Transport.InheritedManagedBootstrapIdentityContext.CaptureAndClear() -> Nvt.Core.Launcher.Contracts.ManagedImmutableBootstrapIdentity?
+Nvt.Core.Launcher.Transport.InheritedManagedBootstrapIdentityContext.CaptureAndClear(System.Func<string!, string?>! read, System.Action<string!, string?>! clear) -> Nvt.Core.Launcher.Contracts.ManagedImmutableBootstrapIdentity?
+Nvt.Core.Launcher.Transport.InheritedManagedBootstrapIdentityContext.InheritedManagedBootstrapIdentityContext(Nvt.Core.Launcher.Contracts.ProductDescriptor! descriptor, int maximumSerializedCharacters) -> void
+Nvt.Core.Launcher.Transport.InheritedManagedBootstrapIdentityContext.MaximumSerializedCharacters.get -> int
+Nvt.Core.Launcher.Transport.ManagedLifetimeProtocol
+Nvt.Core.Launcher.Transport.ManagedLifetimeProtocol.ManagedLifetimeProtocol(Nvt.Core.Launcher.Contracts.LauncherProtocolNames! names, string! jobNamePrefix) -> void
+Nvt.Core.Launcher.Transport.ManagedProcessLifetimeLease
+static Nvt.Core.Launcher.Transport.ManagedProcessLifetimeLease.Acquire(Nvt.Core.Launcher.Transport.ManagedLifetimeProtocol! protocol, string! statePath, Nvt.Core.Launcher.Coordination.ManagedProcessLifetimeKind kind, out Nvt.Core.Launcher.Transport.ManagedProcessLifetimeLease? lease) -> Nvt.Core.Launcher.Transport.ManagedProcessLifetimeLeaseAcquisitionOutcome
+Nvt.Core.Launcher.Transport.ManagedProcessLifetimeLease.ApplyInheritedContext(System.Diagnostics.ProcessStartInfo! startInfo) -> void
+Nvt.Core.Launcher.Transport.ManagedProcessLifetimeLease.Dispose() -> void
+static Nvt.Core.Launcher.Transport.ManagedProcessLifetimeLease.GetStatus(Nvt.Core.Launcher.Transport.ManagedLifetimeProtocol! protocol, string! statePath, Nvt.Core.Launcher.Coordination.ManagedProcessLifetimeKind kind) -> Nvt.Core.Launcher.Coordination.ManagedProcessLifetimeStatus
+Nvt.Core.Launcher.Transport.ManagedProcessLifetimeLease.InheritedHandleValue.get -> nint
+Nvt.Core.Launcher.Transport.ManagedProcessLifetimeLease.TerminateTreeAndConfirmEmpty(System.TimeSpan timeout) -> bool
+static Nvt.Core.Launcher.Transport.ManagedProcessLifetimeLease.TryAcquire(Nvt.Core.Launcher.Transport.ManagedLifetimeProtocol! protocol, string! statePath, Nvt.Core.Launcher.Coordination.ManagedProcessLifetimeKind kind) -> Nvt.Core.Launcher.Transport.ManagedProcessLifetimeLease?
+Nvt.Core.Launcher.Transport.ManagedProcessLifetimeLease.TryReleaseAcceptedTree() -> bool
+Nvt.Core.Launcher.Transport.ManagedProcessLifetimeLeaseAcquisitionOutcome
+Nvt.Core.Launcher.Transport.ManagedProcessLifetimeLeaseAcquisitionOutcome.Acquired = 0 -> Nvt.Core.Launcher.Transport.ManagedProcessLifetimeLeaseAcquisitionOutcome
+Nvt.Core.Launcher.Transport.ManagedProcessLifetimeLeaseAcquisitionOutcome.Busy = 1 -> Nvt.Core.Launcher.Transport.ManagedProcessLifetimeLeaseAcquisitionOutcome
+Nvt.Core.Launcher.Transport.ManagedProcessLifetimeLeaseAcquisitionOutcome.Unavailable = 2 -> Nvt.Core.Launcher.Transport.ManagedProcessLifetimeLeaseAcquisitionOutcome
 Nvt.Core.Launcher.Transport.StableLauncherHandoff.StartAsync(string! managedRoot, Nvt.Core.Launcher.Contracts.ManagedImmutableBootstrapIdentity! expectedIdentity, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Transport.ImmutableBootstrapStartResult!>
+Nvt.Core.Launcher.Windows.StableManagedExecutableLaunchLease
+Nvt.Core.Launcher.Windows.StableManagedExecutableLaunchLease.Dispose() -> void
+Nvt.Core.Launcher.Windows.StableManagedExecutableLaunchLease.ExecutablePath.get -> string!
+static Nvt.Core.Launcher.Windows.StableManagedExecutableLaunchLease.TryAcquireAsync(string! executablePath, long expectedSize, string! expectedSha256, long maximumExecutableBytes, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Contracts.ManagedExecutableLaunchLeaseResult!>
+Nvt.Core.Launcher.Windows.StableManagedExecutableLaunchLease.TryValidateForStart() -> bool
+Nvt.Core.Launcher.Windows.StableManagedExecutableLaunchLease.WorkingDirectory.get -> string!
 *REMOVED*Nvt.Core.Launcher.Coordination.ManagedApplicationStartupCoordinator.ManagedApplicationStartupCoordinator(Nvt.Core.Launcher.Contracts.ManagedAppVersion applicationVersion, Nvt.Core.Launcher.Coordination.IApplicationReadySignal! readySignal, Nvt.Core.Launcher.Coordination.IManagedApplicationInitialization! versionManagement) -> void
 Nvt.Core.Launcher.Coordination.ManagedApplicationStartupCoordinator.ManagedApplicationStartupCoordinator(Nvt.Core.Launcher.Contracts.ManagedAppVersion applicationVersion, Nvt.Core.Launcher.Coordination.IApplicationReadySignal! readySignal, Nvt.Core.Launcher.Integration.IVersionManagementExperience! versionManagement) -> void
 *REMOVED*Nvt.Core.Launcher.Coordination.ManagedApplicationStartupResult.ManagedApplicationStartupResult(Nvt.Core.Launcher.Coordination.ApplicationReadySignalOutcome ReadySignalOutcome, Nvt.Core.Launcher.Coordination.ManagedMutationSnapshot! Snapshot) -> void

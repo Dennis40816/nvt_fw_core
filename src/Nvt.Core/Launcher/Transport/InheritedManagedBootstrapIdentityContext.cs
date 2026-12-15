@@ -8,20 +8,27 @@ using Nvt.Core.Launcher.Contracts;
 namespace Nvt.Core.Launcher.Transport;
 
 /// <summary>Carries one exact Root Bootstrap identity through the managed process chain.</summary>
-internal sealed class InheritedManagedBootstrapIdentityContext
+public sealed class InheritedManagedBootstrapIdentityContext
 {
     private readonly IdentityProtocol _protocol;
 
-    internal InheritedManagedBootstrapIdentityContext(ProductDescriptor descriptor, int maximumSerializedCharacters)
+    /// <summary>Creates the context for one product and its serialized identity length bound.</summary>
+    /// <param name="descriptor">The product descriptor that names the Root Bootstrap and its environment variable.</param>
+    /// <param name="maximumSerializedCharacters">The largest accepted serialized identity length.</param>
+    public InheritedManagedBootstrapIdentityContext(ProductDescriptor descriptor, int maximumSerializedCharacters)
     {
         ArgumentNullException.ThrowIfNull(descriptor);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumSerializedCharacters);
         _protocol = new(descriptor, maximumSerializedCharacters);
     }
 
-    internal int MaximumSerializedCharacters => _protocol.MaximumSerializedCharacters;
+    /// <summary>Gets the largest accepted serialized identity length.</summary>
+    public int MaximumSerializedCharacters => _protocol.MaximumSerializedCharacters;
 
-    internal void Apply(ProcessStartInfo startInfo, ManagedImmutableBootstrapIdentity identity)
+    /// <summary>Writes the exact Root Bootstrap identity into the environment of the child process.</summary>
+    /// <param name="startInfo">The child start information to change.</param>
+    /// <param name="identity">The identity of the Root Bootstrap executable.</param>
+    public void Apply(ProcessStartInfo startInfo, ManagedImmutableBootstrapIdentity identity)
     {
         ArgumentNullException.ThrowIfNull(startInfo);
         ArgumentNullException.ThrowIfNull(identity);
@@ -39,10 +46,16 @@ internal sealed class InheritedManagedBootstrapIdentityContext
         startInfo.Environment[_protocol.Descriptor.ProtocolNames.BootstrapIdentity] = serialized;
     }
 
-    internal ManagedImmutableBootstrapIdentity? CaptureAndClear() =>
+    /// <summary>Reads the inherited identity from the process environment and clears the variable.</summary>
+    /// <returns>The identity, or <see langword="null"/> when it is missing or invalid.</returns>
+    public ManagedImmutableBootstrapIdentity? CaptureAndClear() =>
         CaptureAndClear(Environment.GetEnvironmentVariable, Environment.SetEnvironmentVariable);
 
-    internal ManagedImmutableBootstrapIdentity? CaptureAndClear(
+    /// <summary>Reads the inherited identity through the supplied accessors and clears the variable.</summary>
+    /// <param name="read">Reads one environment variable.</param>
+    /// <param name="clear">Writes or removes one environment variable.</param>
+    /// <returns>The identity, or <see langword="null"/> when it is missing or invalid.</returns>
+    public ManagedImmutableBootstrapIdentity? CaptureAndClear(
         Func<string, string?> read,
         Action<string, string?> clear)
     {
