@@ -98,6 +98,9 @@ public sealed class ManagedSetupStagingRaceTests
         string outside = Directory.CreateDirectory(Path.Combine(fixture.Parent, "outside")).FullName;
         string sentinel = Path.Combine(outside, "sentinel.txt");
         SetupFixture.Write(sentinel, "outside-owner");
+        string probeLink = Path.Combine(fixture.Parent, "probe-link");
+        TestSymbolicLinks.CreateDirectoryOrSkip(probeLink, outside);
+        Directory.Delete(probeLink);
         bool junctionCreated = false;
         using var repository = new RepositoryFixture(package, operations: new RepositoryOperations
         {
@@ -139,14 +142,20 @@ public sealed class ManagedSetupStagingRaceTests
     {
         SetupFixture.RequireNative();
         using var fixture = new SetupFixture();
+        bool proofReached = false;
         var hooks = new ManagedSetupTestHooks
         {
-            ClosedRootVerified = (_, _) => throw new IOException("proof changed"),
+            ClosedRootVerified = (_, _) =>
+            {
+                proofReached = true;
+                throw new IOException("proof changed");
+            },
         };
 
         var result = await fixture.MaterializeAsync(hooks);
         using var installation = result.Installation;
 
+        Assert.True(proofReached);
         Assert.Equal(ManagedFirstInstallationMaterializationIssue.RecoveryRequired, result.Issue);
         Assert.True(Directory.Exists(fixture.Root));
         Assert.True(File.Exists(fixture.MarkerPath));
@@ -163,6 +172,7 @@ public sealed class ManagedSetupStagingRaceTests
         {
             InventoryObserved = (inventoryCount, _) =>
             {
+                // Inventory 1 is the closed-root check after creation, 2 is the bootstrap record, 3 is the completion revalidation.
                 if (inventoryCount == 3)
                 {
                     try
