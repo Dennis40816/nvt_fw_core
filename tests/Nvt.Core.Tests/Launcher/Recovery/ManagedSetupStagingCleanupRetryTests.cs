@@ -70,6 +70,108 @@ public sealed partial class ManagedSetupStagingCleanupRetryTests
         Assert.False(File.Exists(fixture.MarkerPath));
     }
 
+    /// <summary>A real staging holder exhausts the exact pending-deletion budget without promotion.</summary>
+    [Fact]
+    public async Task PersistentRepositoryStagingHolderExhaustsExactBudgetWithoutPromotion()
+    {
+        SetupFixture.RequireNative();
+        using var repository = new RepositoryFixture();
+        using var fixture = new SetupFixture(installedPackage: repository.Package);
+        SafeFileHandle? held = null;
+        int deleteCalls = 0;
+        var states = new List<WindowsSetupStagingCleanupState>();
+        var delays = new List<TimeSpan>();
+        var clock = new ManualTimeProvider(DateTimeOffset.UnixEpoch);
+        ManagedFirstInstallationMaterializationResult result;
+        try
+        {
+            result = await fixture.MaterializeAsync(repository, new()
+            {
+                BeforeRepositoryStagingDelete = _ => deleteCalls++,
+                BeforeRepositoryStagingCleanup = path => held = WindowsStablePathCustodyAcquisitionContractTests
+                    .OpenProbe(path, directory: true, shareMode: Native.ShareRead | Native.ShareWrite | Native.ShareDelete),
+                RepositoryStagingCleanupAttemptObserved = (_, state) => states.Add(state),
+                RepositoryStagingCleanupDelay = (delay, token) =>
+                {
+                    token.ThrowIfCancellationRequested();
+                    delays.Add(delay);
+                    clock.Advance(delay);
+                    return ValueTask.CompletedTask;
+                },
+            });
+        }
+        finally
+        {
+            held?.Dispose();
+        }
+        using var installation = result.Installation;
+
+        Assert.Equal(ManagedFirstInstallationMaterializationIssue.RecoveryRequired, result.Issue);
+        Assert.Null(installation);
+        Assert.NotNull(held);
+        Assert.Equal(20, states.Count);
+        Assert.All(states, state => Assert.Equal(WindowsSetupStagingCleanupState.OwnedDeletionPending, state));
+        Assert.Equal(1, deleteCalls);
+        Assert.Equal(19, delays.Count);
+        Assert.All(delays, delay => Assert.Equal(TimeSpan.FromMilliseconds(250), delay));
+        Assert.Equal(DateTimeOffset.UnixEpoch.AddMilliseconds(19 * 250), clock.GetUtcNow());
+        Assert.False(Directory.Exists(fixture.Root));
+        Assert.True(File.Exists(fixture.MarkerPath));
+    }
+
+    /// <summary>A replacement after owned deletion stays intact and blocks promotion.</summary>
+    [Fact]
+    public async Task RepositoryStagingReplacementAfterOwnedDeleteFailsAndSurvives()
+    {
+        SetupFixture.RequireNative();
+        using var repository = new RepositoryFixture();
+        using var fixture = new SetupFixture(installedPackage: repository.Package);
+        SafeFileHandle? held = null;
+        string? staging = null;
+        string? sentinel = null;
+        var states = new List<WindowsSetupStagingCleanupState>();
+        ManagedFirstInstallationMaterializationResult result;
+        try
+        {
+            result = await fixture.MaterializeAsync(repository, new()
+            {
+                BeforeRepositoryStagingCleanup = path =>
+                {
+                    staging = path;
+                    held = WindowsStablePathCustodyAcquisitionContractTests.OpenProbe(path, directory: true,
+                        shareMode: Native.ShareRead | Native.ShareWrite | Native.ShareDelete);
+                },
+                RepositoryStagingCleanupAttemptObserved = (_, state) => states.Add(state),
+                RepositoryStagingCleanupDelay = (_, token) =>
+                {
+                    token.ThrowIfCancellationRequested();
+                    Assert.Equal(WindowsSetupStagingCleanupState.OwnedDeletionPending, Assert.Single(states));
+                    held!.Dispose();
+                    Directory.CreateDirectory(staging!);
+                    sentinel = Path.Combine(staging!, "replacement.txt");
+                    SetupFixture.Write(sentinel, "replacement");
+                    return ValueTask.CompletedTask;
+                },
+            });
+        }
+        finally
+        {
+            held?.Dispose();
+        }
+        using var installation = result.Installation;
+
+        Assert.Equal(ManagedFirstInstallationMaterializationIssue.RecoveryRequired, result.Issue);
+        Assert.Null(installation);
+        Assert.Collection(states,
+            state => Assert.Equal(WindowsSetupStagingCleanupState.OwnedDeletionPending, state),
+            state => Assert.Equal(WindowsSetupStagingCleanupState.ChangedOrUnsafe, state));
+        Assert.NotNull(sentinel);
+        Assert.True(File.Exists(sentinel));
+        Assert.Equal("replacement", await SetupFixture.TextAsync(sentinel));
+        Assert.False(Directory.Exists(fixture.Root));
+        Assert.True(File.Exists(fixture.MarkerPath));
+    }
+
     /// <summary>A transient native sharing status retries once and then completes the installation.</summary>
     [Fact]
     public async Task TransientRepositoryStagingSharingContentionRetriesAndCompletes()
