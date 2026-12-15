@@ -12,7 +12,7 @@ Each `core-v*` release ships `Nvt.Core` and `Nvt.Core.Avalonia` with the same ve
 
 ## 0.9.14 - 2026-12-15
 
-Tag `core-v0.9.14` on commit `<pending>` (#<pending>).
+Tag `core-v0.9.14` on commit `0e44d8b99abd3589373f009105c7a0d605961842` (#438).
 
 This release bounds the Launcher Bootstrap writer wait (#437). The packages are `Nvt.Core`, `Nvt.Core.Avalonia` and `Nvt.Core.TestSupport`. No public C# API changes. `Nvt.Core.Avalonia` and `Nvt.Core.TestSupport` change only their version.
 
@@ -20,9 +20,9 @@ This release bounds the Launcher Bootstrap writer wait (#437). The packages are 
 
 - `Nvt.Core` Launcher Bootstrap now waits at most `ManagedLauncherEntryCoordinator.StartupHangGuard` (60 s) for the application-state writer. Before, `LauncherBootstrapRuntime` and `LauncherBootstrapCoordinator` waited until the writer was free or the caller cancelled, and Bootstrap passes no cancellation. A writer that stays busy now ends Bootstrap with `Busy` or `StateUnavailable`, and the recorded launcher state stays as it was. Setup's first writer wait and the App reload after READY still wait until acquisition or cancellation. `LauncherBootstrapCoordinator.StartupWriterLeaseTimeout` keeps its name and value for those two waits. The public API does not change.
 
-## 0.9.13 - 2026-12-13
+## 0.9.13 - 2026-12-12
 
-Tag `core-v0.9.13` on commit `<pending>` (#<pending>).
+Tag `core-v0.9.13` on commit `251e72c394c94b5056be929d4c4375619e2bb55e` (#432).
 
 This release adds a history tree, theme seeds and APIs for layout, RuntimeQuery, processes and files. It also changes Launcher startup and setup. The three packages are `Nvt.Core`, `Nvt.Core.Avalonia` and `Nvt.Core.TestSupport`.
 `PublicAPI.Unshipped.txt` records the C# API changes. `Nvt.Core` changes public Launcher constructor signatures and removes Launcher deadline members. Breaking changes lists each one. `Nvt.Core.TestSupport` has no public API changes. The default palette stays the same. Hosts that override accent or surface colors should review the derived colors in Light and Dark.
