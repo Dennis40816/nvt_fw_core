@@ -754,7 +754,6 @@ Nvt.Core.Launcher.Contracts.ContractValidation
 static Nvt.Core.Launcher.Contracts.ContractValidation.IsSafeRelativePath(string? value) -> bool
 Nvt.Core.Launcher.Transport.InheritedManagedBootstrapIdentityContext
 Nvt.Core.Launcher.Transport.InheritedManagedBootstrapIdentityContext.Apply(System.Diagnostics.ProcessStartInfo! startInfo, Nvt.Core.Launcher.Contracts.ManagedImmutableBootstrapIdentity! identity) -> void
-Nvt.Core.Launcher.Transport.InheritedManagedBootstrapIdentityContext.CaptureAndClear() -> Nvt.Core.Launcher.Contracts.ManagedImmutableBootstrapIdentity?
 Nvt.Core.Launcher.Transport.InheritedManagedBootstrapIdentityContext.CaptureAndClear(System.Func<string!, string?>! read, System.Action<string!, string?>! clear) -> Nvt.Core.Launcher.Contracts.ManagedImmutableBootstrapIdentity?
 Nvt.Core.Launcher.Transport.InheritedManagedBootstrapIdentityContext.InheritedManagedBootstrapIdentityContext(Nvt.Core.Launcher.Contracts.ProductDescriptor! descriptor, int maximumSerializedCharacters) -> void
 Nvt.Core.Launcher.Transport.InheritedManagedBootstrapIdentityContext.MaximumSerializedCharacters.get -> int

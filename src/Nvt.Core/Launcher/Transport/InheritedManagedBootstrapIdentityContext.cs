@@ -46,9 +46,7 @@ public sealed class InheritedManagedBootstrapIdentityContext
         startInfo.Environment[_protocol.Descriptor.ProtocolNames.BootstrapIdentity] = serialized;
     }
 
-    /// <summary>Reads the inherited identity from the process environment and clears the variable.</summary>
-    /// <returns>The identity, or <see langword="null"/> when it is missing or invalid.</returns>
-    public ManagedImmutableBootstrapIdentity? CaptureAndClear() =>
+    internal ManagedImmutableBootstrapIdentity? CaptureAndClear() =>
         CaptureAndClear(Environment.GetEnvironmentVariable, Environment.SetEnvironmentVariable);
 
     /// <summary>Reads the inherited identity through the supplied accessors and clears the variable.</summary>
