@@ -185,12 +185,13 @@ public sealed class AnonymousPipeManagedApplicationProcessTests
         Assert.False(created);
     }
 
-    /// <summary>Expiry inside the final custody gate prevents native creation and preserves the timeout outcome.</summary>
+    /// <summary>Expiry inside the final custody gate prevents native creation, releases the lifetime, and leaves the state path reusable.</summary>
     [Fact]
     public async Task ExpiryDuringFinalValidationPreventsCreation()
     {
         RequireWindows();
         using var fixture = ApplicationProbe.Create();
+        fixture.RequireLifetimeCustodyCapability();
         using var expiry = new CancellationTokenSource();
         bool created = false;
         var hooks = new ManagedProcessStartHooks(
@@ -200,6 +201,9 @@ public sealed class AnonymousPipeManagedApplicationProcessTests
         ManagedProcessStartResult result = await fixture.RunAsync("ready", hooks, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(ManagedProcessStartOutcome.ReadyTimeout, result.Outcome);
         Assert.False(created);
+        await WaitForApplicationLifetimeExitAsync(fixture.StatePath);
+        ManagedProcessStartResult restart = await fixture.RunAsync("ready", cancellationToken: TestContext.Current.CancellationToken);
+        Assert.Equal(ManagedProcessStartOutcome.Ready, restart.Outcome);
     }
 
     /// <summary>An uncertain kill remains unconfirmed even after Job cleanup can observe an empty tree.</summary>
