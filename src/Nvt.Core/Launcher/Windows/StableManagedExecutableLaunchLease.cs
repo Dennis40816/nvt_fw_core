@@ -9,7 +9,7 @@ using Nvt.Core.Launcher.Contracts;
 namespace Nvt.Core.Launcher.Windows;
 
 /// <summary>Holds one verified executable and its complete admitted tree through Process.Start.</summary>
-internal sealed class StableManagedExecutableLaunchLease : IManagedExecutableLaunchLease
+public sealed class StableManagedExecutableLaunchLease : IManagedExecutableLaunchLease
 {
     private readonly WindowsStablePathCustody _custody;
     private readonly FileStream _stream;
@@ -97,7 +97,14 @@ internal sealed class StableManagedExecutableLaunchLease : IManagedExecutableLau
             cancellationToken);
     }
 
-    internal static ValueTask<ManagedExecutableLaunchLeaseResult> TryAcquireAsync(
+    /// <summary>Acquires an executable under stable custody and verifies its length and SHA-256.</summary>
+    /// <param name="executablePath">The absolute path of the executable.</param>
+    /// <param name="expectedSize">The exact expected length.</param>
+    /// <param name="expectedSha256">The expected SHA-256 as lowercase hexadecimal.</param>
+    /// <param name="maximumExecutableBytes">The largest accepted length.</param>
+    /// <param name="cancellationToken">Cancels the acquisition.</param>
+    /// <returns>The verified lease, which the caller owns and must dispose, or the reason it failed.</returns>
+    public static ValueTask<ManagedExecutableLaunchLeaseResult> TryAcquireAsync(
         string executablePath,
         long expectedSize,
         string expectedSha256,

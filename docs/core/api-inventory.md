@@ -53,7 +53,7 @@ Types and entries count the public API of the namespace. Entries count the lines
 | `Nvt.Core.Time` | 1 | 6 | Core tests only | none found | internalize-candidate: no consumer outside its tests |
 | **Total** | **349** | **2,349** | | | |
 
-`Nvt.Core.Files.Windows`, `Nvt.Core.Launcher.Verification` and `Nvt.Core.Launcher.Windows` have no public API.
+`Nvt.Core.Files.Windows` and `Nvt.Core.Launcher.Verification` have no public API. `Nvt.Core.Launcher.Windows` has one public type, `StableManagedExecutableLaunchLease` (owner decision of 2026-12-16), added after the counts above were taken; the same change adds four public `Nvt.Core.Launcher.Transport` types (`ManagedProcessLifetimeLease`, `ManagedLifetimeProtocol`, `ManagedProcessLifetimeLeaseAcquisitionOutcome` and `InheritedManagedBootstrapIdentityContext`). The `PublicAPI` files hold the exact entries.
 
 ## Published UI, font and test-support projects
 
