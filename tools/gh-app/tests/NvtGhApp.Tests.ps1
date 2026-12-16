@@ -2549,9 +2549,10 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
     }
     function New-ReadinessSteps {
         param([int]$Number = 7, $Pr = (New-Pr -MergeState BLOCKED), [object[]]$Reviews = @((New-RecordReview)),
-            [object[]]$Runs = @((New-Run)), [string]$Head = $script:HeadSha, [object[]]$Proof)
+            [object[]]$Runs = @((New-Run)), [string]$Head = $Pr.headRefOid, [object[]]$Proof, [string]$Tip)
         New-PrStep $Number $Pr
         New-ReviewStep $Number $Reviews
+        if ($Tip) { New-ApiStep 'git/ref/heads/main' -Value @{ object = @{ sha = $Tip } } }
         New-RunsStep $Runs $Head
         # A head with no run makes the module look for CI. By default the repository has a workflow, so the row still fails.
         if ($PSBoundParameters.ContainsKey('Proof')) { $Proof } elseif (@($Runs).Count -eq 0) { New-NoCiProofSteps -Workflows 1 -Head $Head }
@@ -2560,6 +2561,82 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
     function Get-Row {
         param($Readiness, [string]$Name)
         @($Readiness.Checks | Where-Object { $_.Name -ceq $Name })[0]
+    }
+
+    Describe 'Review records across base merges' {
+        BeforeEach {
+            Reset-Fixture; Import-Fixture
+            Mock Sync-GhAppReviewCommits {}
+        }
+        $accepted = New-RecordReview -Head $script:ReviewedSha -Body "Review record: $script:ReviewedSha accept"
+        foreach ($case in @(
+            @{ Name = 'one clean base merge'; Head = $script:CleanMerge; Tip = $script:ReviewBase; Count = 1 },
+            @{ Name = 'two clean base merges'; Head = $script:BaseUpdateMerges[1]; Tip = $script:BaseUpdateCommits[1]; Count = 2 },
+            @{ Name = '20 clean base merges'; Head = $script:BaseUpdateMerges[19]; Tip = $script:BaseUpdateCommits[19]; Count = 20 }
+        )) {
+            It "carries an acceptance over $($case.Name)" {
+                # The PR's base snapshot predates the merges. Only the live tip contains their second parents.
+                $pr = New-Pr -Head $case.Head -BaseHead $script:ReviewRoot
+                Set-Responses @(New-ReadinessSteps -Pr $pr -Reviews @($accepted) -Tip $case.Tip)
+                $row = Get-Row (Get-GhAppPullRequestReadiness 7 -Worktree $script:ReviewGitRoot) 'ReviewRecord'
+                $row.Result | Should Be 'PASS'
+                $row.Detail | Should Match $script:ReviewedSha
+                $row.Detail | Should Match "$($case.Count) clean base merge"
+                Assert-MockCalled Sync-GhAppReviewCommits -Times 1 -Exactly -Scope It -ParameterFilter {
+                    $Commits[0] -ceq $case.Head -and $Commits[1] -ceq $case.Tip
+                }
+            }
+        }
+        foreach ($case in @(
+            @{ Name = 'a non-merge commit'; Head = $script:NonMerge; Tip = $script:ReviewBase; Reason = 'two-parent' },
+            @{ Name = 'a hand-edited merge'; Head = $script:ManualMerge; Tip = $script:ReviewBase; Reason = 'tree differs' },
+            @{ Name = 'a second parent outside the base'; Head = $script:CleanMerge; Tip = $script:ReviewRoot; Reason = 'second parent' },
+            @{ Name = 'a merge conflict'; Head = $script:ConflictMerge; Tip = $script:ConflictBase; Reason = 'conflict' },
+            @{ Name = 'a 21st merge'; Head = $script:BaseUpdateMerges[20]; Tip = $script:BaseUpdateCommits[20]; Reason = '20' }
+        )) {
+            It "stops at $($case.Name)" {
+                $pr = New-Pr -Head $case.Head -BaseHead $case.Tip
+                Set-Responses @(New-ReadinessSteps -Pr $pr -Reviews @($accepted) -Tip $case.Tip)
+                $row = Get-Row (Get-GhAppPullRequestReadiness 7 -Worktree $script:ReviewGitRoot) 'ReviewRecord'
+                $row.Result | Should Be 'FAIL'
+                $row.Detail | Should Match $case.Reason
+            }
+        }
+        It 'uses the latest verdict on the nearest reviewed head' {
+            $middle = $script:BaseUpdateMerges[0]
+            $reviews = @($accepted,
+                (New-RecordReview -Head $middle -Id 7 -Body "Review record: $middle reject"),
+                (New-RecordReview -Head $middle -Id 6 -Body "Review record: $middle accept"))
+            $pr = New-Pr -Head $script:BaseUpdateMerges[1] -BaseHead $script:BaseUpdateCommits[1]
+            Set-Responses @(New-ReadinessSteps -Pr $pr -Reviews $reviews -Tip $pr.baseRefOid)
+            $row = Get-Row (Get-GhAppPullRequestReadiness 7 -Worktree $script:ReviewGitRoot) 'ReviewRecord'
+            $row.Result | Should Be 'FAIL'
+            $row.Detail | Should Match $middle
+        }
+        It 'expands the custom pattern with the reviewed SHA' {
+            $record = New-RecordReview -Head $script:ReviewedSha -Body "Checked $script:ReviewedSha today"
+            Set-Responses @(New-ReadinessSteps -Pr (New-Pr -Head $script:CleanMerge) -Reviews @($record) -Tip $script:ReviewBase)
+            $result = Get-GhAppPullRequestReadiness 7 -Worktree $script:ReviewGitRoot -ReviewRecordPattern 'Checked {HEAD} today'
+            $row = Get-Row $result 'ReviewRecord'
+            $row.Result | Should Be 'PASS'
+            $row.Detail | Should Match $script:ReviewedSha
+        }
+        It 'honors a rejection on the current head without fetching' {
+            $reject = New-RecordReview -Head $script:CleanMerge -Id 6 -Body "Review record: $script:CleanMerge reject"
+            Set-Responses @(New-ReadinessSteps -Pr (New-Pr -Head $script:CleanMerge) -Reviews @($accepted, $reject))
+            (Get-Row (Get-GhAppPullRequestReadiness 7 -Worktree $script:ReviewGitRoot) 'ReviewRecord').Result | Should Be 'FAIL'
+            Assert-MockCalled Sync-GhAppReviewCommits -Times 0 -Exactly -Scope It
+        }
+        It 'requires a current-head record without Worktree' {
+            Set-Responses @(New-ReadinessSteps -Pr (New-Pr -Head $script:CleanMerge) -Reviews @($accepted))
+            (Get-Row (Get-GhAppPullRequestReadiness 7) 'ReviewRecord').Result | Should Be 'FAIL'
+        }
+        It 'records the current head when owner review uses a carried record' {
+            $pr = New-Pr -Head $script:CleanMerge -BaseHead $script:ReviewBase
+            Set-Responses @(New-ReadinessSteps -Pr $pr -Reviews @($accepted) -Tip $script:ReviewBase)
+            $entry = Request-GhAppOwnerReview 7 -CheckReadiness -Worktree $script:ReviewGitRoot
+            $entry.head | Should Be $script:CleanMerge
+        }
     }
 
     Describe 'Pull request readiness' {
@@ -4257,6 +4334,16 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
             } else {
                 Merge-GhAppTierBPullRequest -Number 7 -ExpectedHeadSha $Head -LogPath $script:LogFile
             }
+        }
+        It 'keeps the current head as the tier B merge boundary with a carried record' {
+            Mock Sync-GhAppReviewCommits {}
+            $pr = New-Pr -Head $script:CleanMerge -BaseHead $script:ReviewBase
+            $record = New-RecordReview -Head $script:ReviewedSha -Body "Review record: $script:ReviewedSha accept"
+            Set-Responses (@(New-ReadinessSteps -Pr $pr -Reviews @($record) -Tip $script:ReviewBase) +
+                @(New-ThreadsStep) + @(New-TierBMergeSteps -Fresh $pr))
+            Merge-GhAppTierBPullRequest 7 -ExpectedHeadSha $script:CleanMerge -Worktree $script:ReviewGitRoot -LogPath $script:LogFile
+            $merge = @(Get-Calls | Where-Object AppToken)[0]
+            (ConvertFrom-Json $merge.Input).sha | Should Be $script:CleanMerge
         }
         It 'merges when every condition holds, with the head as the merge boundary, and writes one audit line' {
             Set-Responses (@(New-TierBReadSteps) + @(New-TierBMergeSteps))

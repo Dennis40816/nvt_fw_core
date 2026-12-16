@@ -330,6 +330,11 @@ A review in state `PENDING` or `DISMISSED` is never an acceptance. A later verdi
 The default is `^Review record: {HEAD} accept\b`.
 A repository whose record reads `Verdict: accept` passes `-ReviewRecordPattern '^Verdict: accept$'`.
 
+With `-Worktree`, `ReviewRecord` can carry an acceptance across up to 20 clean base merges.
+Each merge must have two parents, its second parent must be in the current base branch, and `git merge-tree --write-tree` must reproduce its tree without conflicts.
+Starting at the current head, the check follows first parents and stops at the first head with a verdict. Its latest verdict decides.
+Without `-Worktree`, only the current head counts.
+
 The latest run of each workflow decides, not the PR status rollup.
 When a review record is posted after CI, the rollup of the PR can keep an older failed run for good, and the App cannot re-run it (see [What the App cannot do](#what-the-app-cannot-do)).
 The function reads every page of the runs of the head, up to 1,000 runs. It groups them by workflow, takes the newest run of each group, and names the number of older runs it ignored.
@@ -578,7 +583,7 @@ The tool refuses unless all of these hold:
    nvt-testdata has no workflow. Condition 5 then passes only when the head also has no commit status and no check run, the rule of `Get-GhAppPullRequestReadiness` for every repository. Once any run exists, the latest run of every workflow must succeed.
 2. The PR is open, ready (not a draft) and written by the App.
 3. The head is the head that `-ExpectedHeadSha` names.
-4. The latest verdict on that head is a review with the first non-empty line `Review record: <head> accept` in state `COMMENTED` or `APPROVED` (the default pattern; `-ReviewRecordPattern` replaces it). A later rejection or dismissal cancels it.
+4. The [`ReviewRecord` check](#get-ghapppullrequestreadiness) passes with the default pattern or `-ReviewRecordPattern`. Supply `-Worktree` to allow a record to carry over clean base merges.
 5. The latest run of every workflow for the head completed with success. An older failed run does not count.
 6. No review thread is unresolved. A thread count that cannot be read refuses the merge.
 7. The merge state is `CLEAN`. This is stricter than `Get-GhAppPullRequestReadiness`, which also accepts `BLOCKED`.
