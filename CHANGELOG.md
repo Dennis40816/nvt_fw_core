@@ -10,6 +10,21 @@ Each `core-v*` release ships `Nvt.Core` and `Nvt.Core.Avalonia` with the same ve
 
 - `Nvt.Core.Fonts` 0.1.2 carries the new component `LICENSE` (Part 1 grant, MIT text and third-party notices) in its package. The font files, the font license texts and the C# API are the same as in 0.1.1. The release tag will be `core-fonts-v0.1.2`.
 
+## 0.9.15 - 2026-12-16
+
+Tag `core-v0.9.15` on commit `<pending>` (#<pending>).
+
+This release makes existing Launcher types and members public, so that a tool can delete its own copies of them (#442, #446). The packages are `Nvt.Core`, `Nvt.Core.Avalonia` and `Nvt.Core.TestSupport`.
+`PublicAPI.Unshipped.txt` records the C# API changes. All of them are additions. Behavior does not change. `Nvt.Core.Avalonia` and `Nvt.Core.TestSupport` change only their version.
+
+### Added
+
+- `Nvt.Core` makes `UpdateCatalogSnapshot.FindNewestNewerThan` and `UpdateCatalogSnapshot.FindNewestNotifyNewerThan` public. Each returns the newest admitted entry that is newer than the given version, or null. The second one returns only entries that ask for a notification.
+- `Nvt.Core` makes `VersionManagerState.CreateDurableSnapshotToken` public, with `VersionManagerState.DurableSnapshotToken` and its `Matches` method. A host can check whether two states have the same durable fields.
+- `Nvt.Core` makes `ManagedProcessLifetimeLease` public, with `TryAcquire`, `Acquire`, `GetStatus`, `ApplyInheritedContext`, `InheritedHandleValue`, `TerminateTreeAndConfirmEmpty`, `TryReleaseAcceptedTree` and `Dispose`. `ManagedProcessLifetimeLeaseAcquisitionOutcome` and the constructor of `ManagedLifetimeProtocol` are public too.
+- `Nvt.Core` makes `InheritedManagedBootstrapIdentityContext` public, with its constructor, `MaximumSerializedCharacters`, `Apply` and the `CaptureAndClear` overload that takes read and clear accessors.
+- `Nvt.Core` makes `StableManagedExecutableLaunchLease` public, with the `TryAcquireAsync` overload that takes the path, size, SHA-256 and size limit. `ExecutablePath`, `WorkingDirectory`, `TryValidateForStart` and `Dispose` are public too.
+
 ## 0.9.14 - 2026-12-15
 
 Tag `core-v0.9.14` on commit `0e44d8b99abd3589373f009105c7a0d605961842` (#438).
