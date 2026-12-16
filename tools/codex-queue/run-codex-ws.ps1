@@ -27,7 +27,15 @@ $extra = @(); foreach ($d in $AddDirs.Split(';', [StringSplitOptions]::RemoveEmp
 # inside Codex never writes that cache, and Python writes no bytecode folders into the worktree.
 $env:PYTEST_ADDOPTS = '-p no:cacheprovider'
 $env:PYTHONDONTWRITEBYTECODE = '1'
+# A git command in the Codex shell that opens a pager or asks for credentials waits for a person who never comes.
+# A run stood still for three hours this way (2026-12-13). Only the environment changes; no check is relaxed.
+$env:GIT_PAGER = 'cat'
+$env:PAGER = 'cat'
+$env:GIT_TERMINAL_PROMPT = '0'
 $sandboxEnv = @(
+    '-c', 'shell_environment_policy.set.GIT_PAGER="cat"',
+    '-c', 'shell_environment_policy.set.PAGER="cat"',
+    '-c', 'shell_environment_policy.set.GIT_TERMINAL_PROMPT="0"',
     '-c', 'shell_environment_policy.set.PYTEST_ADDOPTS="-p no:cacheprovider"',
     '-c', 'shell_environment_policy.set.PYTHONDONTWRITEBYTECODE="1"',
     '-c', 'shell_environment_policy.set.AVALONIA_TELEMETRY_OPTOUT="1"',
