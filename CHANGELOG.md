@@ -12,7 +12,7 @@ Each `core-v*` release ships `Nvt.Core` and `Nvt.Core.Avalonia` with the same ve
 
 ## 0.9.16 - 2026-12-16
 
-Tag `core-v0.9.16` on commit `<pending>` (#<pending>).
+Tag `core-v0.9.16` on commit `c1caf61f09de30d41b5db909f7448dd7b848c9c6` (#451).
 
 This release lets the NFC infrastructure tests use the existing Launcher repository test hooks (#450). The packages are `Nvt.Core`, `Nvt.Core.Avalonia` and `Nvt.Core.TestSupport`.
 The public C# API and the behavior do not change. `Nvt.Core.Avalonia` and `Nvt.Core.TestSupport` change only their version.
