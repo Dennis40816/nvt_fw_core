@@ -7,6 +7,7 @@ using Nvt.Core.Launcher.Activation;
 using Nvt.Core.Launcher.Contracts;
 using Nvt.Core.Launcher.Coordination;
 using Nvt.Core.Launcher.Persistence;
+using Nvt.Core.Launcher.Setup;
 using Nvt.Core.Launcher.Transport;
 using Nvt.Core.TestSupport;
 using Nvt.Core.Tests.Processes;
@@ -376,7 +377,7 @@ public sealed class LauncherBootstrapRuntimeTests
         public ValueTask<VersionManagerWriteLeaseResult> TryAcquireWriteLeaseAsync(TimeSpan waitTimeout, CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            Assert.Equal(LauncherBootstrapCoordinator.StartupWriterLeaseTimeout, waitTimeout);
+            Assert.Equal(ManagedLauncherEntryCoordinator.StartupHangGuard, waitTimeout);
             trace.Add("writer.acquire");
             return ValueTask.FromResult(new VersionManagerWriteLeaseResult(writer, writer == VersionManagerWriteLeaseIssue.None
                 ? new ActionDisposable(() => trace.Add("writer.dispose")) : null));

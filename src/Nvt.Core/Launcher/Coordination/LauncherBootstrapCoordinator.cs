@@ -10,7 +10,7 @@ namespace Nvt.Core.Launcher.Coordination;
 /// <summary>Single Application owner for Bootstrap launcher selection, readiness, and exact rollback.</summary>
 public sealed partial class LauncherBootstrapCoordinator
 {
-    /// <summary>Launcher startup waits for the application-state writer until acquisition or cancellation.</summary>
+    /// <summary>Setup and the App reload after READY wait for the state writer until acquisition or cancellation. Bootstrap uses <see cref="ManagedLauncherEntryCoordinator.StartupHangGuard"/>.</summary>
     public static readonly TimeSpan StartupWriterLeaseTimeout = Timeout.InfiniteTimeSpan;
     private readonly IVersionManagerStateStore _appStateStore;
     private readonly ILauncherBootstrapStateStore _launcherStateStore;
@@ -41,7 +41,7 @@ public sealed partial class LauncherBootstrapCoordinator
     public async ValueTask<LauncherBootstrapResult> RunAsync(CancellationToken cancellationToken)
     {
         VersionManagerWriteLeaseResult lease = await _appStateStore.TryAcquireWriteLeaseAsync(
-            StartupWriterLeaseTimeout,
+            ManagedLauncherEntryCoordinator.StartupHangGuard,
             cancellationToken).ConfigureAwait(false);
         if (!lease.IsAcquired)
         {
@@ -453,7 +453,7 @@ public sealed partial class LauncherBootstrapCoordinator
     private async ValueTask<StartupStateLease> AcquireStartupStateLeaseAsync(CancellationToken cancellationToken)
     {
         VersionManagerWriteLeaseResult? writer = await _appStateStore.TryAcquireWriteLeaseAsync(
-            StartupWriterLeaseTimeout,
+            ManagedLauncherEntryCoordinator.StartupHangGuard,
             cancellationToken).ConfigureAwait(false);
         try
         {
