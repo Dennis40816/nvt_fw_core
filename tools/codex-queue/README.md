@@ -129,7 +129,7 @@ Every imported script adds the owner-required copyright notice. Text changes use
 - `qrefill.sh`: Adds a copyright header and required TRUNK_WT/BASE checks. Removes the product queue example. No deployed logic refresh.
 - `qworker.sh`: Adds a copyright header. Requires REPO, WT, BASE and explicit quota configuration. Removes the local quota default and path comment.
 - `restart-pool.sh`: Adds a copyright header. Takes the queue as an argument. Uses generic pool instructions instead of deployment history.
-- `run-codex-ws.ps1`: Adds a copyright header, the `-Fast` switch and the service tier argument (`standard` by default). Reports `pytest-of-*` folders and unreadable folders with the cache residue.
+- `run-codex-ws.ps1`: Adds a copyright header, the `-Fast` switch and the service tier argument (`standard` by default). Reports `pytest-of-*` folders and unreadable folders with the cache residue. Sets `GIT_PAGER`, `PAGER` and `GIT_TERMINAL_PROMPT` so git in the Codex shell never waits for a person.
 - `tests/test-gate.sh`: Adds a copyright header. Uses a synthetic Git identity and explicit mock quota command. Tests missing quota configuration.
 - `tests/test-p0.py`: Adds a copyright header. Removes both product audit modes. Uses synthetic queue rules, example files, anonymous projects and derived absolute-path negatives.
 - `tests/test-p0.sh`: Adds a copyright header. Uses synthetic queue rules and fixture-derived shared paths.
