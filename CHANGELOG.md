@@ -8,8 +8,18 @@ Each `core-v*` release ships `Nvt.Core` and `Nvt.Core.Avalonia` with the same ve
 
 ### Changed
 
-- `Nvt.Core` grants `NvtFwCombiner.Infrastructure.Tests` access to its internals so NFC can reuse the existing Launcher repository hooks for cancellation and version-folder changes before lease creation. The public C# API and behavior are unchanged.
 - `Nvt.Core.Fonts` 0.1.2 carries the new component `LICENSE` (Part 1 grant, MIT text and third-party notices) in its package. The font files, the font license texts and the C# API are the same as in 0.1.1. The release tag will be `core-fonts-v0.1.2`.
+
+## 0.9.16 - 2026-12-16
+
+Tag `core-v0.9.16` on commit `<pending>` (#<pending>).
+
+This release lets the NFC infrastructure tests use the existing Launcher repository test hooks (#450). The packages are `Nvt.Core`, `Nvt.Core.Avalonia` and `Nvt.Core.TestSupport`.
+The public C# API and the behavior do not change. `Nvt.Core.Avalonia` and `Nvt.Core.TestSupport` change only their version.
+
+### Changed
+
+- `Nvt.Core` grants `NvtFwCombiner.Infrastructure.Tests` access to its internals so NFC can reuse the existing Launcher repository hooks for cancellation and version-folder changes before lease creation. The public C# API and behavior are unchanged.
 
 ## 0.9.15 - 2026-12-16
 
