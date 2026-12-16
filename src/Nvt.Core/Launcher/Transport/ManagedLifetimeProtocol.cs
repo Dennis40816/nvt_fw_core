@@ -6,9 +6,12 @@ using Nvt.Core.Launcher.Contracts;
 namespace Nvt.Core.Launcher.Transport;
 
 /// <summary>One explicit protocol namespace shared by parent-side lifetime operations.</summary>
-internal sealed record ManagedLifetimeProtocol
+public sealed record ManagedLifetimeProtocol
 {
-    internal ManagedLifetimeProtocol(LauncherProtocolNames names, string jobNamePrefix)
+    /// <summary>Creates one protocol from the product protocol names and the Windows job name prefix.</summary>
+    /// <param name="names">The product environment variable names.</param>
+    /// <param name="jobNamePrefix">The non-empty prefix of every lifetime job name.</param>
+    public ManagedLifetimeProtocol(LauncherProtocolNames names, string jobNamePrefix)
     {
         Names = names ?? throw new ArgumentNullException(nameof(names));
         ArgumentException.ThrowIfNullOrWhiteSpace(jobNamePrefix);
