@@ -62,6 +62,28 @@ internal sealed class SetupFixture : IDisposable
         Action<Exception>? diagnostics = null) => new(Repository, Repository.InstallHeldAsync,
             new WindowsStableTreeLimits(10_001, 10_000, 1_000_000_000), Layout, SeedStore, Codec,
             Ceiling, Ceiling, ManagedImmutableBootstrapIdentity.MaximumExecutableBytes, hooks ?? new(), diagnostics);
+    internal FileSystemManagedFirstInstallationRootMaterializer Materializer(
+        RepositoryFixture repository, ManagedSetupTestHooks hooks)
+    {
+        string packagePath = Path.Combine(Candidate.Identity.SourceRoot,
+            Candidate.Package.PackagePath.Value!.Replace('/', Path.DirectorySeparatorChar));
+        Directory.CreateDirectory(Path.GetDirectoryName(packagePath)!);
+        TestFiles.WriteAllBytes(packagePath, repository.Package.PackageBytes);
+        return new(repository.Repository,
+            (root, source, package, progress, token) => repository.Repository.WithInstallationProgress(progress)
+                .MaterializeVerifiedPayloadWithinHeldRootAsync(root, source, package, requireNew: true, token),
+            repository.Repository.TreeLimits, Layout, SeedStore, Codec, Ceiling, Ceiling,
+            ManagedImmutableBootstrapIdentity.MaximumExecutableBytes, hooks);
+    }
+
+    internal async ValueTask<ManagedFirstInstallationMaterializationResult> MaterializeAsync(
+        RepositoryFixture repository, ManagedSetupTestHooks hooks, CancellationToken? token = null)
+    {
+        using var payload = new TestPayloadCapture(PayloadIdentity());
+        return await Materializer(repository, hooks).MaterializeAsync(Root, StatePath, payload, Candidate, Seed,
+            token ?? TestContext.Current.CancellationToken);
+    }
+
     internal FileSystemManagedSetupRecoveryProbe Probe() => new(Codec, Ceiling, Ceiling);
     internal async ValueTask<ManagedFirstInstallationMaterializationResult> MaterializeAsync(
         ManagedSetupTestHooks? hooks = null, TestPayloadCapture? payload = null, CancellationToken? token = null)
