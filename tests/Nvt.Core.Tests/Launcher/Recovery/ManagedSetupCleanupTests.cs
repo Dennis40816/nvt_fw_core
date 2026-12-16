@@ -52,11 +52,32 @@ public sealed class ManagedSetupCleanupTests
         var trace = new CleanupTrace();
         var result = await MaterializeAsync(fixture, trace.Hooks(deleteOpen: _ => Native.StatusSharingViolation));
 
-        Assert.False(result.IsSuccess);
+        Assert.Equal(ManagedFirstInstallationMaterializationIssue.RecoveryRequired, result.Issue);
+        Assert.Null(result.Installation);
         Assert.Equal(20, trace.Attempts.Count);
         Assert.All(trace.Attempts, state => Assert.Equal(WindowsSetupStagingCleanupState.RetryableContention, state));
         Assert.Equal(19, trace.Delays.Count);
         Assert.All(trace.Delays, delay => Assert.Equal(TimeSpan.FromMilliseconds(250), delay));
+        Assert.False(Directory.Exists(fixture.Root));
+        Assert.True(File.Exists(fixture.MarkerPath));
+    }
+
+    /// <summary>Access denied cannot prove owned deletion and retains recovery evidence without retrying.</summary>
+    [Fact]
+    public async Task RepositoryStagingDeletionRequiresNativeAbsenceProof()
+    {
+        SetupFixture.RequireNative();
+        using var fixture = new SetupFixture();
+        var trace = new CleanupTrace();
+        var result = await MaterializeAsync(fixture, trace.Hooks(ownedObservation: _ => Native.StatusAccessDenied));
+        using var installation = result.Installation;
+
+        Assert.Equal(ManagedFirstInstallationMaterializationIssue.RecoveryRequired, result.Issue);
+        Assert.Null(installation);
+        Assert.Equal(WindowsSetupStagingCleanupState.ChangedOrUnsafe, Assert.Single(trace.Attempts));
+        Assert.Empty(trace.Delays);
+        Assert.False(Directory.Exists(fixture.Root));
+        Assert.True(File.Exists(fixture.MarkerPath));
     }
 
     /// <summary>After a deletion is pending, later attempts only observe it and never delete again.</summary>

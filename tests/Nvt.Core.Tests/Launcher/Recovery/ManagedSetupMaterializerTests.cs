@@ -172,8 +172,10 @@ public sealed class ManagedSetupMaterializerTests
         using var cancellation = new CancellationTokenSource();
         var result = await fixture.MaterializeAsync(new() { AfterRootPromotion = _ => cancellation.Cancel() }, token: cancellation.Token);
         Assert.Equal(ManagedFirstInstallationMaterializationIssue.RecoveryRequired, result.Issue);
+        Assert.Null(result.Installation);
         Assert.True(Directory.Exists(fixture.Root));
         Assert.True(File.Exists(fixture.MarkerPath));
+        Assert.Equal("staging", fixture.Codec.Decode(await SetupFixture.ReadAsync(fixture.MarkerPath))!.Phase);
         new FileInfo(fixture.MarkerPath).MoveTo(fixture.MarkerPath + ".moved");
     }
 }
