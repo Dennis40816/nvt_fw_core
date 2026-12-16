@@ -536,7 +536,7 @@ Frozen parent baseline: NFC (`nvt_fw_combiner`), ref `origin/1.2.x`, full commit
 | `ManagedSetupRecoveryExecutionPortOutcome` 與全部八個值 | 回報 `Completed`、`HealthUnavailable`、`StateUnavailable`、`PermissionDenied`、`SourceChanged`、`RecoveryRequired`、`ManualInterventionRequired`、`Cancelled`，不選擇產品政策。 |
 | `FileSystemManagedSetupRecoveryExecution`、建構函式、`ObserveAsync`、`ExecuteAsync` | Core 自行產生成功證據，再透過既有診斷／證據介面與執行介面使用。 |
 
-具體建構函式要求既有精確 application-state reader、固定 launcher-state suffix、launcher-state store、setup layout、seed-store factory、product package policy、package limits 與 admission codec。 它透過 `LauncherBootstrapStateFile.DerivePath` 推導 launcher-state 路徑，並組合既有具體 repositories 與 verifier。 沒有新增產品准入介面、預設接受的 adapter 或 fallback。 Core 外部仍只能透過 public failure-observation 建構函式建立失敗觀察。 成功 observation、plan、所有 execution token 與故障 hook 的建立權限均為 internal。 沒有授予 NFC assembly friend access。 NFC 保留嚴格 marker/state/seed/manifest/admission schemas、產品上限、trust、確認文字及 release authority。 Core 檢查精確路徑與物件身分、完整位元組摘要、執行檔上限、manifest 機械事實、拓樸與有序重啟證明。 既有 repository 與 package verifier 使用必要的嚴格 manifest/admission adapter；seed factory 使用既有 state-store 介面。 復原不連線 update source、不啟動程序、不寫入替代 marker 或 durable state。 `AtomicOutput` 不授予復原刪除權限。
+具體建構函式要求既有精確 application-state reader、固定 launcher-state suffix、launcher-state store、setup layout、seed-store factory、product package policy、package limits 與 admission codec。 它透過 `LauncherBootstrapStateFile.DerivePath` 推導 launcher-state 路徑，並組合既有具體 repositories 與 verifier。 沒有新增產品准入介面、預設接受的 adapter 或 fallback。 Core 外部仍只能透過 public failure-observation 建構函式建立失敗觀察。 成功 observation、plan、所有 execution token 與故障 hook 的建立權限均為 internal。 沒有授予 NFC 產品 assembly friend access；只有 NFC 測試 assembly `NvtFwCombiner.Infrastructure.Tests` 可存取，用於 repository 測試 hook。 NFC 保留嚴格 marker/state/seed/manifest/admission schemas、產品上限、trust、確認文字及 release authority。 Core 檢查精確路徑與物件身分、完整位元組摘要、執行檔上限、manifest 機械事實、拓樸與有序重啟證明。 既有 repository 與 package verifier 使用必要的嚴格 manifest/admission adapter；seed factory 使用既有 state-store 介面。 復原不連線 update source、不啟動程序、不寫入替代 marker 或 durable state。 `AtomicOutput` 不授予復原刪除權限。
 
 ### 保留的判斷與實體順序
 
@@ -653,7 +653,7 @@ Core 的 `FileSystemManagedVersionRepository` 自行接收產品的 package poli
 
 `VersionManagementLimits` 沒有預設值：六個參數均為必要相依，拒絕零與負數。NFC 提供 `maximumCatalogEntries = 128`、`maximumPackageBytes = 134,217,728`、`maximumReleaseNoteBytes = 65,536`（UTF-8）、`maximumRelativePathCharacters = 512`、`maximumRegistryEntries = 16`、`maximumRegistryIdCharacters = 128`；設定的相對路徑上限不得超過共用機制的 512 字元。Package identity 保留 `version|path|invariant-size|package-hash|manifest-hash`。
 
-Experience 上的 `IFreshInstallationCandidateSource` 操作及 `Dispose` 為 public。`VersionDiscoverySession`、兩個 self-test 建構式、replica slot、package selection、coordinator bridge／hook 與執行狀態均為 internal；private helper 維持 private。不新增 NFC friend assembly、預設接受的 adapter 或 fallback。省略 `sourceRegistry` 時保留凍結的 NotConfigured／manual-source 行為。
+Experience 上的 `IFreshInstallationCandidateSource` 操作及 `Dispose` 為 public。`VersionDiscoverySession`、兩個 self-test 建構式、replica slot、package selection、coordinator bridge／hook 與執行狀態均為 internal；private helper 維持 private。不新增 NFC 產品 friend assembly、預設接受的 adapter 或 fallback。省略 `sourceRegistry` 時保留凍結的 NotConfigured／manual-source 行為。
 
 ### Mutation 發布
 
