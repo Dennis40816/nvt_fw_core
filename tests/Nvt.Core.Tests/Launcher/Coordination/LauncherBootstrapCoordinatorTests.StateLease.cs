@@ -3,6 +3,7 @@
 using Nvt.Core.Launcher.Activation;
 using Nvt.Core.Launcher.Coordination;
 using Nvt.Core.Launcher.Persistence;
+using Nvt.Core.Launcher.Setup;
 using Xunit;
 
 namespace Nvt.Core.Tests.Launcher.Coordination;
@@ -125,7 +126,7 @@ public sealed partial class LauncherBootstrapCoordinatorTests
         Assert.Null(result.RunningLauncher);
         Assert.Equal(FollowUpPhase(path), launcherStore.Current!.Pending!.Phase);
         Assert.Equal(2, app.WriteLeaseCount);
-        Assert.All(app.Waits, wait => Assert.Equal(Timeout.InfiniteTimeSpan, wait));
+        Assert.All(app.Waits, wait => Assert.Equal(ManagedLauncherEntryCoordinator.StartupHangGuard, wait));
         await AssertWriterReleasedAsync(app);
     }
 

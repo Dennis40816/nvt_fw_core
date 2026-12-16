@@ -276,12 +276,14 @@ public sealed class VersionManagerState
     }
 
     /// <summary>Captures all durable fields for exact generation comparison by read-only observers.</summary>
-    internal DurableSnapshotToken CreateDurableSnapshotToken()
+    /// <returns>A token that compares equal only to a state with the same durable fields.</returns>
+    public DurableSnapshotToken CreateDurableSnapshotToken()
     {
         return new(this);
     }
 
-    internal sealed class DurableSnapshotToken
+    /// <summary>Holds the durable fields of one state for exact comparison with another state.</summary>
+    public sealed class DurableSnapshotToken
     {
         private readonly VersionManagerState _state;
 
@@ -290,7 +292,10 @@ public sealed class VersionManagerState
             _state = state;
         }
 
-        internal bool Matches(DurableSnapshotToken other)
+        /// <summary>Compares every durable field with the state of another token.</summary>
+        /// <param name="other">The token to compare with.</param>
+        /// <returns><see langword="true"/> when all durable fields are equal.</returns>
+        public bool Matches(DurableSnapshotToken other)
         {
             ArgumentNullException.ThrowIfNull(other);
             return _state.HasSameDurableSnapshot(other._state);

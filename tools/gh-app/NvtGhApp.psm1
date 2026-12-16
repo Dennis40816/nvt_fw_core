@@ -418,11 +418,16 @@ $script:CoreProtectedPaths = '(?i)' + (($script:CoreProtectedPathGroups.Values |
 $script:CoreDebtLedgers = @('eng/code-health/baseline.json', 'eng/code-health/test-debt.json')
 # NFC also lists its current development base 1.3.0 (NFC roadmap P-2, owner 2026-11-17). Owner 2026-11-26 21:14: only screen changes and
 # changes to output bytes need the owner; NFC CODEOWNERS and its rulesets still hold those back from a tier B merge.
+# nvt-testdata holds the Golden and test inputs, for main only (owner Q278, 2026-12-15 12:22). RefuseRemovedFiles: every file of the pull
+# request must be added or modified. A removed or renamed file, or a file with any other status, is refused, because deleting data needs the
+# owner first. The repository has no workflow; the Runs check of the readiness accepts that only when the head also has no commit status and
+# no check run, the same rule as for every repository.
 $script:TierBScopes = @(
     @{ Repository = 'Dennis40816/nvt_fw_core'; BasePattern = '^main$'; ProtectedPathPattern = $script:CoreProtectedPaths; DebtLedgers = $script:CoreDebtLedgers },
     @{ Repository = 'Dennis40816/nvt-freeform-helper'; BasePattern = '^.+$' },
     @{ Repository = 'Dennis40816/nvt-event-buffer-replay'; BasePattern = '^.+$' },
-    @{ Repository = 'Dennis40816/nvt_fw_combiner'; BasePattern = '^\d+\.\d+\.x$|^1\.3\.0$' }
+    @{ Repository = 'Dennis40816/nvt_fw_combiner'; BasePattern = '^\d+\.\d+\.x$|^1\.3\.0$' },
+    @{ Repository = 'Dennis40816/nvt-testdata'; BasePattern = '^main$'; RefuseRemovedFiles = $true }
 )
 
 function New-GhAppCheckRow {
@@ -2178,7 +2183,8 @@ function Get-GhAppUnresolvedThreadCount {
 # Merges a pull request of tier B. The owner does not approve a tier B pull request, so the tool proves each condition itself
 # and refuses when one fails. The conditions: the repository and base are in $script:TierBScopes, the PR is ready and written
 # by the App, the head is the expected head, a review record accepts that head, the latest run of every workflow succeeded,
-# no review thread is open, and the merge state is CLEAN. The merge names the head as its boundary, and each merge adds one
+# no review thread is open, and the merge state is CLEAN. Core adds its path floor and debt ledgers; nvt-testdata adds that every file
+# is added or modified. The merge names the head as its boundary, and each merge adds one
 # line to tier-b-merges.jsonl next to the review ledger.
 function Merge-GhAppTierBPullRequest {
     [CmdletBinding()]
@@ -2210,14 +2216,31 @@ function Merge-GhAppTierBPullRequest {
         if ($pr.mergeStateStatus -cne 'CLEAN') { $refusals.Add("MergeState: must be CLEAN, is $($pr.mergeStateStatus)") }
         $unresolved = Get-GhAppUnresolvedThreadCount $context $Number
         if ($unresolved -gt 0) { $refusals.Add("Threads: $unresolved review thread(s) are not resolved") }
-        if ($scope[0].ContainsKey('ProtectedPathPattern')) {
-            # The file list must be complete, or a protected file could sit outside it. GitHub returns at most 3,000 files.
+        $pathFloor = $scope[0].ContainsKey('ProtectedPathPattern')
+        $addOrModifyOnly = $scope[0].ContainsKey('RefuseRemovedFiles') -and $scope[0].RefuseRemovedFiles -eq $true
+        if ($pathFloor -or $addOrModifyOnly) {
+            # The file list must be complete, or a protected, removed or renamed file could sit outside it. GitHub returns at most 3,000 files.
             $meta = Invoke-GhAppApi $context GET "pulls/$Number"
             $changed = $(if ($null -ne $meta -and $null -ne $meta.PSObject.Properties['changed_files']) { [int]$meta.changed_files } else { -1 })
             $listedCount = @($readiness.Files).Count
             if ($changed -lt 0 -or $changed -gt 3000 -or $changed -ne $listedCount) {
-                $refusals.Add("Files: the pull request changes $changed file(s) and $listedCount were listed; the path floor cannot be proven")
+                $unproven = $(if ($pathFloor) { 'the path floor cannot be proven' } else { 'that no file is removed or renamed cannot be proven' })
+                $refusals.Add("Files: the pull request changes $changed file(s) and $listedCount were listed; $unproven")
             }
+        }
+        if ($addOrModifyOnly) {
+            # Allow-list, so a status GitHub adds later, or a missing one, is refused too. A renamed file names its old path.
+            $notAdded = @(foreach ($file in $readiness.Files) {
+                if ($file.Status -cnotin @('added', 'modified') -or $file.Previous) {
+                    $shown = $(if ($file.Previous) { "$($file.Previous) -> $($file.Path)" } else { $file.Path })
+                    "$shown ($(if ($file.Status) { $file.Status } else { 'no status' }))"
+                }
+            })
+            if ($notAdded.Count -gt 0) {
+                $refusals.Add("Files: $(@($notAdded | Select-Object -Unique -First 3) -join ', ') is not an added or modified file; in $name only the owner approves removing or renaming data")
+            }
+        }
+        if ($pathFloor) {
             $protected = @(foreach ($file in $readiness.Files) {
                 foreach ($path in @($file.Path, $file.Previous)) {
                     if ($path -and [regex]::IsMatch($path, $scope[0].ProtectedPathPattern, [Text.RegularExpressions.RegexOptions]::None, [TimeSpan]::FromSeconds(2))) { $path }
@@ -2255,9 +2278,11 @@ function Merge-GhAppTierBPullRequest {
         throw
     }
     $runNames = @($readiness.Checks | Where-Object { $_.Name.StartsWith('Run: ', [StringComparison]::Ordinal) } | ForEach-Object { $_.Name.Substring(5) })
+    $basis = 'tier B: review record accepts this head; latest run of every workflow succeeded; no open review thread; merge state CLEAN'
+    if ($addOrModifyOnly) { $basis += '; every file is added or modified' }
     $entry = [ordered]@{ owner = $context.owner; repo = $context.repo; number = $Number; head = $head; base = [string]$pr.baseRefName
         mergeSha = $mergeSha; mergedAt = (Get-GhAppUtcNow).ToString('o'); mergedBy = $context.botLogin; operator = [Environment]::UserName
-        basis = 'tier B: review record accepts this head; latest run of every workflow succeeded; no open review thread; merge state CLEAN'
+        basis = $basis
         workflows = $runNames }
     $auditPath = Join-Path (Split-Path $LedgerPath) 'tier-b-merges.jsonl'
     try { [IO.File]::AppendAllText($auditPath, (ConvertTo-Json $entry -Compress) + "`n", [Text.UTF8Encoding]::new($false)) }

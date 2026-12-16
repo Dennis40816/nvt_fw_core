@@ -9,6 +9,7 @@ using Nvt.Core.Launcher.Activation;
 using Nvt.Core.Launcher.Contracts;
 using Nvt.Core.Launcher.Coordination;
 using Nvt.Core.Launcher.Persistence;
+using Nvt.Core.Launcher.Setup;
 using Nvt.Core.Processes;
 
 namespace Nvt.Core.Launcher.Transport;
@@ -179,7 +180,7 @@ public sealed class LauncherBootstrapRuntime
                 services.SeedStateStore,
                 services.VersionRepository)
             .EnsureInitializedAsync(
-                LauncherBootstrapCoordinator.StartupWriterLeaseTimeout,
+                ManagedLauncherEntryCoordinator.StartupHangGuard,
                 cancellationToken).ConfigureAwait(false);
         if (seedOutcome is not ManagedVersionSeedOutcome.ExistingState and
             not ManagedVersionSeedOutcome.Seeded)
@@ -297,7 +298,7 @@ public sealed class LauncherBootstrapRuntime
             LauncherBootstrapRuntimeServices services = _compose(managedRoot, statePath);
             IVersionManagerStateStore appStateStore = services.ApplicationStateStore;
             using VersionManagerWriteLeaseResult lease = await appStateStore.TryAcquireWriteLeaseAsync(
-                LauncherBootstrapCoordinator.StartupWriterLeaseTimeout,
+                ManagedLauncherEntryCoordinator.StartupHangGuard,
                 cancellationToken).ConfigureAwait(false);
             if (!lease.IsAcquired)
             {

@@ -546,7 +546,7 @@ Invoke-GhAppRead -Arguments @('pr', 'view', '7', '--json', 'state,headRefOid')
 
 下列條件全部成立才合併：
 
-1. repo 在模組內的 B 級清單裡，且 base 分支符合清單項目。清單包含 freeform helper、replay 工具、combiner 的開發分支 `X.Y.x` 與目前的開發基底 `1.3.0`，以及 Core 的 `main`。清單外的 repo 在發出任何呼叫之前就被拒。Core 哪些變更算 B 由機械判級（commander 工具的 `pr-tier.ps1`）決定。依 owner 2026-11-06 08:24 的決定（「不涉及 UI 或新功能就不需要我核准」），B 是 `src` 的 bug 修正與重構、tests、文件、其他 tools，以及只降不增的債務檔。A 是 UI、新功能、核准機制本身、放寬 guard／ratchet／baseline，以及版本與 release 檔。因為判級工具在這個 repository 之外，Core 在模組裡另有一道路徑底線：PR 只要改到或改名離開下列群組的路徑，不論判級結果，一律以 `Paths: <檔案> is a protected path of <repo>; only the owner approves a change there` 拒絕（`$script:CoreProtectedPathGroups` 命名了這些群組）：
+1. repo 在模組內的 B 級清單裡，且 base 分支符合清單項目。清單包含 freeform helper、replay 工具、combiner 的開發分支 `X.Y.x` 與目前的開發基底 `1.3.0`、Core 的 `main`，以及 nvt-testdata 的 `main`。清單外的 repo 在發出任何呼叫之前就被拒。Core 哪些變更算 B 由機械判級（commander 工具的 `pr-tier.ps1`）決定。依 owner 2026-11-06 08:24 的決定（「不涉及 UI 或新功能就不需要我核准」），B 是 `src` 的 bug 修正與重構、tests、文件、其他 tools，以及只降不增的債務檔。A 是 UI、新功能、核准機制本身、放寬 guard／ratchet／baseline，以及版本與 release 檔。因為判級工具在這個 repository 之外，Core 在模組裡另有一道路徑底線：PR 只要改到或改名離開下列群組的路徑，不論判級結果，一律以 `Paths: <檔案> is a protected path of <repo>; only the owner approves a change there` 拒絕（`$script:CoreProtectedPathGroups` 命名了這些群組）：
    - UI 檔案：`.axaml`、`.xaml`、`.axaml.cs`；`src` 與 `examples` 底下任何 `Views`、`Theme`、`Icons` 資料夾、圖片檔（`.png`、`.jpg`、`.gif`、`.svg`、`.ico`、`.icns`、`.webp`、`.bmp`）與字型檔（`.ttf`、`.otf`、`.woff`）；以及 `src/Nvt.Core.Fonts/`；
    - 公開 API 清單 `PublicAPI*.txt`（新功能會往裡面加）；
    - 核准機制與 guard 程式：`tools/gh-app/`、`tools/repo-checks/`、`actions/`（共用 CI action）、`.github`、`.agents`、`.claude`、`.codex`、`scripts/`（打包腳本）；
@@ -560,6 +560,8 @@ Invoke-GhAppRead -Arguments @('pr', 'view', '7', '--json', 'state,headRefOid')
    兩個債務帳本只能減少行數：帳本增加一行，或被新增、刪除、改名，以 `is a debt ledger and gains lines or is added, removed or renamed` 拒絕。
    模組也證明檔案清單是完整的。它讀 PR 的檔案數，數量超過 3,000 或與列出的檔案數不同就拒絕（`Files: ...`），因為 GitHub 最多只列出 3,000 個檔案。
    一般 `src` 程式、其他 tools、tests、文件與 `CHANGELOG.md` 不在底線內。判級工具靠標題（`release:` 或 `type(release):`）判 release。其他 repository 沒有這道底線。
+   nvt-testdata 放 Golden 與測試輸入（owner Q278，2026-12-15）。PR 的每個檔案都必須是新增或修改。刪除、改名或其他狀態的檔案一律以 `Files: <檔案> (<狀態>) is not an added or modified file; in <repo> only the owner approves removing or renaming data` 拒絕，因為刪資料要先問 owner。沒有略過這項檢查的參數。模組用與 Core 相同的方式證明檔案清單完整。
+   nvt-testdata 沒有 workflow。這時第 5 條只在該 head 也沒有 commit status 與 check run 時通過，這是 `Get-GhAppPullRequestReadiness` 對每個 repository 的同一條規則。只要有任何 run，每個 workflow 的最新一次 run 仍必須成功。
 2. PR 是開啟的、已 Ready（不是 draft），而且作者是 App。
 3. head 等於 `-ExpectedHeadSha`。
 4. 使用預設格式或 `-ReviewRecordPattern` 通過 [`ReviewRecord` 檢查](#get-ghapppullrequestreadiness)。傳入 `-Worktree` 即可跨乾淨的 base 合併沿用紀錄。
