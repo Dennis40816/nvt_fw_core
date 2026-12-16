@@ -12,7 +12,7 @@ Each `core-v*` release ships `Nvt.Core` and `Nvt.Core.Avalonia` with the same ve
 
 ## 0.9.15 - 2026-12-16
 
-Tag `core-v0.9.15` on commit `<pending>` (#<pending>).
+Tag `core-v0.9.15` on commit `9ef5320845f58629db70e3faa8e3d5b5ccd383e3` (#447).
 
 This release makes existing Launcher types and members public, so that a tool can delete its own copies of them (#442, #446). The packages are `Nvt.Core`, `Nvt.Core.Avalonia` and `Nvt.Core.TestSupport`.
 `PublicAPI.Unshipped.txt` records the C# API changes. All of them are additions. Behavior does not change. `Nvt.Core.Avalonia` and `Nvt.Core.TestSupport` change only their version.
