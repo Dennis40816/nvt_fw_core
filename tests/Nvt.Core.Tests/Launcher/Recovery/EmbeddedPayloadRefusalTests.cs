@@ -234,13 +234,9 @@ public sealed class EmbeddedPayloadRefusalTests
         });
         Func<Task> act = operation switch
         {
-            0 => async () => { await source.AdmitEntryAsync(cancellation.Token); },
-            1 => async () => { await source.InspectAsync(cancellation.Token); },
-            _ => async () =>
-            {
-                var result = await source.CaptureExactAsync(SetupFixture.PayloadIdentity(), cancellation.Token);
-                using var capture = result.Capture;
-            },
+            0 => () => source.AdmitEntryAsync(cancellation.Token).AsTask(),
+            1 => () => source.InspectAsync(cancellation.Token).AsTask(),
+            _ => () => source.CaptureExactAsync(SetupFixture.PayloadIdentity(), cancellation.Token).AsTask(),
         };
 
         var exception = await Assert.ThrowsAnyAsync<OperationCanceledException>(act);
