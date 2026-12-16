@@ -49,13 +49,12 @@ public sealed class InstalledLauncherRefusalTests
     public async Task CancelledSelfTestPropagatesCancellation()
     {
         using var fixture = new SelfTestFixture();
-        using var cancellation = new CancellationTokenSource();
-        cancellation.Cancel();
+        var token = new CancellationToken(canceled: true);
 
         var exception = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            fixture.Query().QueryAsync(cancellation.Token).AsTask());
+            fixture.Query().QueryAsync(token).AsTask());
 
-        Assert.Equal(cancellation.Token, exception.CancellationToken);
+        Assert.Equal(token, exception.CancellationToken);
         Assert.Equal(0, fixture.AppReader.Reads);
         Assert.Equal(0, fixture.LauncherStore.Reads);
     }
