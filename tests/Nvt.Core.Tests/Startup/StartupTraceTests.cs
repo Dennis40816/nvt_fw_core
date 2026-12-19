@@ -4,6 +4,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 using Nvt.Core.Startup;
+using Nvt.Core.TestSupport;
 using Nvt.Core.Time;
 using Nvt.Core.Tests.Launcher.Transport;
 using Xunit;
@@ -102,19 +103,21 @@ public sealed class StartupTraceTests
     [Fact]
     public void NormalLaunchKeepsOneMonotonicDurationWithoutTraceOutput()
     {
-        long origin = 4321;
-        var time = CreateTimeProvider(
-            [origin, origin + (3 * TimeSpan.TicksPerSecond / 2)],
-            [DateTimeOffset.UnixEpoch]);
+        int timestampReads = 0;
+        var time = new ManualTimeProvider(DateTimeOffset.UnixEpoch) { TimestampRead = () => timestampReads++ };
+        time.Advance(TimeSpan.FromTicks(4321));
         var allocations = new Queue<long>([0]);
         StartupTrace trace = StartupTrace.Create(null, time, allocations.Dequeue, measureWithoutOutput: true);
 
         trace.Mark("ignored");
-        TimeSpan elapsed = Assert.IsType<TimeSpan>(trace.ElapsedSinceManagedEntry);
+        time.Advance(TimeSpan.FromMilliseconds(1500));
+        TimeSpan? duration = trace.ElapsedSinceManagedEntry;
+        bool completed = trace.Complete("ignored", "test-trace-v1");
 
         Assert.False(trace.IsEnabled);
-        Assert.Equal(1500, elapsed.TotalMilliseconds);
-        Assert.False(trace.Complete("ignored", "test-trace-v1"));
+        Assert.Equal(TimeSpan.FromMilliseconds(1500), duration);
+        Assert.False(completed);
+        Assert.Equal(2, timestampReads);
     }
 
     /// <summary>Later marks and completion calls leave a completed trace file unchanged and read no providers.</summary>
