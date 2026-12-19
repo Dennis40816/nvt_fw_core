@@ -235,16 +235,6 @@
     },
     {
       "symbol": "new ProcessStartInfo",
-      "syntaxHash": "d55c0b7ba51b2ad3d73f6a7826d47c812181a61e1068efbbd2bda48952ee3b8b",
-      "member": "Nvt.Core.Tests.Processes.ProcessLaunchGateBoundaryTests.PublicNullChecksPreserveOrder()",
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "count": 2,
-      "rule": "childProcessInTests",
-      "path": "tests/Nvt.Core.Tests/Processes/ProcessLaunchGateBoundaryTests.cs"
-    },
-    {
-      "symbol": "new ProcessStartInfo",
       "syntaxHash": "4be8c58799e56fc862615f137a90633127641a58389f9a56b403b58546b192f4",
       "member": "Nvt.Core.Tests.Processes.ProcessProbe.Create(string)",
       "project": "Nvt.Core.Tests",
