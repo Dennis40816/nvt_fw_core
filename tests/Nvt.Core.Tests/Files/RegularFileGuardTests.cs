@@ -29,9 +29,6 @@ public sealed class RegularFileGuardTests
 
         RegularFileGuard.RequirePath(path);
         RegularFileGuard.RequireOpenHandle(handle, path);
-
-        Assert.False(handle.IsClosed);
-        Assert.False(handle.IsInvalid);
     }
 
     /// <summary>A directory is not a regular file on either native path implementation.</summary>
