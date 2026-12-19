@@ -3676,66 +3676,6 @@
       "path": "tests/Nvt.Core.Tests/Nvt.Core.Tests.csproj"
     },
     {
-      "rule": "FORMAT:FINALNEWLINE",
-      "syntaxHash": "0a54ab3d718b1152013a67f65c5c1c73f2c7e54924489e0dbd30e9801fef9bcc",
-      "member": "Nvt.Core.Avalonia.Tests.Progress.FrozenNfcLoadingSurface",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "FINALNEWLINE",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Progress/FrozenNfcLoadingSurface.axaml.cs"
-    },
-    {
-      "rule": "FORMAT:FINALNEWLINE",
-      "syntaxHash": "ae5869d5004619d77e7483ed8e9e0bdeccde1a517ffece5cb390e7ba5670a4ac",
-      "member": "Nvt.Core.Avalonia.Tests.Progress.LoadingTestState",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "FINALNEWLINE",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Progress/LoadingTestState.cs"
-    },
-    {
-      "rule": "FORMAT:FINALNEWLINE",
-      "syntaxHash": "58de36e01c60ce7e3343199d78c83d2ee5da993b03ebcb65bf13ed624b513779",
-      "member": "Nvt.Core.Avalonia.Tests.Progress.ProgressIndicatorTests",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "FINALNEWLINE",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Progress/ProgressIndicatorTests.cs"
-    },
-    {
-      "rule": "FORMAT:FINALNEWLINE",
-      "syntaxHash": "4a7469356163a9a9e9a09f06e70eafe0de18dcdeaa1c933f15cd0ee4cd0ef366",
-      "member": "Nvt.Core.Tests.Progress.ProgressUpdateTests",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "FINALNEWLINE",
-      "path": "tests/Nvt.Core.Tests/Progress/ProgressUpdateTests.cs"
-    },
-    {
-      "rule": "FORMAT:FINALNEWLINE",
-      "syntaxHash": "e01713f9096079f12e5a29b55c7910b8ede737e54cf3db34e49add513534a1f5",
-      "member": "Nvt.Core.Tests.TestProbe.ProbeJob",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "FINALNEWLINE",
-      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeJob.cs"
-    },
-    {
-      "rule": "FORMAT:FINALNEWLINE",
-      "syntaxHash": "0dc2e8a009ebc64e4517c355e147e453ba219cedbf424f38f36a59250338282a",
-      "member": "Nvt.Core.Tests.TestProbe.ProbeReadyTests",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "FINALNEWLINE",
-      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeReadyTests.cs"
-    },
-    {
       "rule": "FORMAT:IDE0005",
       "syntaxHash": "08abce4aa995a9ad5d7889fd2bc5c5b85b93bdce116c98d84dea32786c8fb60b",
       "member": "<global>",
@@ -4014,16 +3954,6 @@
       "owner": "NVT CORE",
       "symbol": "WHITESPACE",
       "path": "tests/Nvt.Core.Tests/RuntimeQuery/RuntimeQueryCommandConfirmationTests.cs"
-    },
-    {
-      "rule": "FORMAT:WHITESPACE",
-      "syntaxHash": "c1848da9fe9944ae9d1cfa9761e8a15866f6efdd4d3bc67c2ce81442b4dc2c6b",
-      "member": "Nvt.Core.LogConsole.ConsoleProjector.Project(LogSnapshot,ConsoleFilter,ConsoleViewState,ConsoleProjectionOptions)",
-      "count": 8,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "WHITESPACE",
-      "path": "src/Nvt.Core/LogConsole/ConsoleProjector.cs"
     },
     {
       "rule": "IDE0005",
