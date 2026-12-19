@@ -34,11 +34,13 @@ public sealed class RuntimeQueryHostTests
     public async Task StopAsyncWhenHostStartedCompletesWithinTimeout()
     {
         var pipeName = RuntimeQueryTestValues.NewPipeName();
-        var host = new RuntimeQueryHost(() => RuntimeQueryTestValues.CreateServer(pipeName));
+        await using var server = RuntimeQueryTestValues.CreateServer(pipeName);
+        var host = new RuntimeQueryHost(() => server);
         try
         {
             host.Start();
             await host.StopAsync().WaitAsync(RuntimeQueryTestValues.ShutdownBound, TestContext.Current.CancellationToken);
+            Assert.Throws<ObjectDisposedException>(server.Start);
         }
         finally
         {
@@ -51,13 +53,15 @@ public sealed class RuntimeQueryHostTests
     public async Task StopAsyncWhenClientConnectedWithoutRequestCompletesWithinTimeout()
     {
         var pipeName = RuntimeQueryTestValues.NewPipeName();
-        var host = new RuntimeQueryHost(() => RuntimeQueryTestValues.CreateServer(pipeName));
+        await using var server = RuntimeQueryTestValues.CreateServer(pipeName);
+        var host = new RuntimeQueryHost(() => server);
         await using var client = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
         try
         {
             host.Start();
             await client.ConnectAsync(1500, TestContext.Current.CancellationToken);
             await host.StopAsync().WaitAsync(RuntimeQueryTestValues.ShutdownBound, TestContext.Current.CancellationToken);
+            Assert.Throws<ObjectDisposedException>(server.Start);
         }
         finally
         {
