@@ -292,7 +292,7 @@ public sealed partial class WindowsStablePathCustodyAcquisitionContractTests
         }
     }
 
-    private static SafeFileHandle OpenProbe(string path, bool directory, uint shareMode = 0)
+    internal static SafeFileHandle OpenProbe(string path, bool directory, uint shareMode = 0)
     {
         SafeFileHandle handle = WindowsStablePathCustody.NativeMethods.CreateFile(
             path,
@@ -319,7 +319,7 @@ public sealed partial class WindowsStablePathCustodyAcquisitionContractTests
         Assert.Equal(expected, acquired.Issue);
     }
 
-    private static void AssertReleasedFixture(string fixture)
+    internal static void AssertReleasedFixture(string fixture)
     {
         // Ancestors are held without delete sharing, so renaming the workspace directory proves that the ancestor
         // handles up to that directory were released. Directories above it are shared with other tests.

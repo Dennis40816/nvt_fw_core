@@ -234,6 +234,8 @@ dotnet test Nvt.Core.sln --no-build
 ```
 ## Windows held custody
 
+`WindowsSetupPathCustody` 共用唯讀 staging child 觀察的開啟流程，`WindowsStablePathCustody` 共用兩次 probe 的精確缺席觀察，並保留各項目類型的原生開啟旗標與存取權限。
+
 `Nvt.Core.Files.Windows` 擁有唯一的 internal Windows 原生路徑、promotion 與相對寫入樹實作。這些型別供 Core 內部協作使用，不新增公開 Files API。原生結構、建構式、snapshot 及確定性測試 hook 均維持 internal。
 
 不可變樹必須使用以下介面：
