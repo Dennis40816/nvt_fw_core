@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
 using Nvt.Core.RuntimeQuery;
+using Nvt.Core.TestSupport;
 using Xunit;
 
 namespace Nvt.Core.Tests.RuntimeQuery;
@@ -81,9 +82,10 @@ public sealed class RuntimeQueryCancellationTests
     public async Task StartedHandlerObservesCooperativeCancellation(bool dictionary)
     {
         using var cancellation = new CancellationTokenSource();
+        var release = new SignalWait("cooperative handler release");
         var router = CreateRouter(dictionary, async (_, _, token) =>
         {
-            await Task.Delay(Timeout.Infinite, token);
+            await release.WaitAsync(token);
             return RuntimeQueryResponseEnvelope.Success(null);
         });
         var execution = router.ExecuteAsync(new("1", "probe", null), "1", cancellation.Token);

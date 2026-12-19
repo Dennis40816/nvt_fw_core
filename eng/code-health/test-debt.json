@@ -1144,16 +1144,6 @@
       "path": "tests/Nvt.Core.Tests/Launcher/Transport/StableLauncherHandoffTests.cs"
     },
     {
-      "symbol": "Task.Delay",
-      "syntaxHash": "8008c4a2fdb0d0b8e64d78014f36a961ff8760d036e9470c35c4a1c4c858c031",
-      "member": "Nvt.Core.Tests.Launcher.Verification.ObservedPackageStream.ReadAsync(Memory<byte>,CancellationToken)",
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "count": 1,
-      "rule": "timeWaitsInTests",
-      "path": "tests/Nvt.Core.Tests/Launcher/Verification/PackageStreamAndPlanTests.cs"
-    },
-    {
       "symbol": "SpinWait.SpinUntil",
       "syntaxHash": "f12c6720d2ae75c4e98899b25e178ca18456e9df0047c761bdbafc4254cff016",
       "member": "Nvt.Core.Tests.LogConsole.StoreRegressionSupport.WaitUntil(Func<bool>,CancellationToken)",
@@ -1222,16 +1212,6 @@
       "count": 1,
       "rule": "timeWaitsInTests",
       "path": "tests/Nvt.Core.Tests/ReportList/ReportIndexedReadOnlyListsTests.cs"
-    },
-    {
-      "symbol": "Task.Delay",
-      "syntaxHash": "7196612961ea96d6c918fd79404daa9c12d6054f9949657f41439bcd8eece278",
-      "member": "Nvt.Core.Tests.RuntimeQuery.RuntimeQueryCancellationTests.StartedHandlerObservesCooperativeCancellation(bool)",
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "count": 1,
-      "rule": "timeWaitsInTests",
-      "path": "tests/Nvt.Core.Tests/RuntimeQuery/RuntimeQueryCancellationTests.cs"
     },
     {
       "symbol": "Thread.Sleep",
