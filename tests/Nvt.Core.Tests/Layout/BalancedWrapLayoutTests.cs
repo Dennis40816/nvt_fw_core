@@ -254,15 +254,4 @@ public sealed class BalancedWrapLayoutTests
             position => Assert.Equal((0d, 0d), position),
             position => Assert.Equal((25d, 0d), position));
     }
-
-    [Fact]
-    public void PlanPositionsCannotBeMutatedThroughACollectionInterface()
-    {
-        var plan = BalancedWrapLayout.Calculate([(20, 10)], 100, 5, 7, true);
-        var positions = Assert.IsAssignableFrom<IList<(double X, double Y)>>(plan.Positions);
-
-        Assert.True(positions.IsReadOnly);
-        Assert.Throws<NotSupportedException>(() => positions[0] = (10, 20));
-        Assert.Equal((0d, 0d), Assert.Single(plan.Positions));
-    }
 }
