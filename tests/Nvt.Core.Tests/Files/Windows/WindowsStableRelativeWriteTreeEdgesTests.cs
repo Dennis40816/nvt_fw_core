@@ -203,10 +203,14 @@ public sealed class WindowsStableRelativeWriteTreeEdgesTests
         using WindowsStableRelativeWriteRoot root = Acquire(managed);
         Assert.Throws<ArgumentNullException>(() => root.TryCreateVersionTree("1.0.0", ".staging", "versions",
             new(1, 1, 1, new(1, 1, 1)), 512, null!, null, out _));
-        Assert.Equal(WindowsStableCustodyIssue.InvalidPath, root.TryCreateVersionTree("1.0.0", ".staging", "versions",
-            new(2, 1, 1, new(1, 1, 1)), 512, ContractValidation.IsSafeRelativePath, null, out var tree));
-        Assert.Null(tree);
-        Assert.Empty(Directory.EnumerateFileSystemEntries(managed));
+        var issue = root.TryCreateVersionTree("1.0.0", ".staging", "versions",
+            new(2, 1, 1, new(1, 1, 1)), 512, ContractValidation.IsSafeRelativePath, null, out var tree);
+        using (tree)
+        {
+            Assert.Equal(WindowsStableCustodyIssue.InvalidPath, issue);
+            Assert.Null(tree);
+            Assert.Empty(Directory.EnumerateFileSystemEntries(managed));
+        }
     }
 
     /// <summary>A staging directory that another handle holds exclusively is contended, not a reparse point.</summary>
