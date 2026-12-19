@@ -394,26 +394,6 @@
       "path": "tests/Nvt.Core.Tests/Startup/StartupTraceTests.cs"
     },
     {
-      "symbol": "Assert.Equal",
-      "syntaxHash": "1c5c76b8569eb060c5c1c6d8644ed6e047569512943e8e4baa150e082fa26155",
-      "member": "Nvt.Core.Tests.Startup.StartupTraceTests.NormalLaunchKeepsOneMonotonicDurationWithoutTraceOutput()",
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "count": 1,
-      "rule": "elapsedAssertionsInTests",
-      "path": "tests/Nvt.Core.Tests/Startup/StartupTraceTests.cs"
-    },
-    {
-      "symbol": "Assert.IsType",
-      "syntaxHash": "10e046ced1f718b1f18f41210c2c8136cb51d5b858790336b9d001883e4c62a5",
-      "member": "Nvt.Core.Tests.Startup.StartupTraceTests.NormalLaunchKeepsOneMonotonicDurationWithoutTraceOutput()",
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "count": 1,
-      "rule": "elapsedAssertionsInTests",
-      "path": "tests/Nvt.Core.Tests/Startup/StartupTraceTests.cs"
-    },
-    {
       "symbol": "Assert.IsType",
       "syntaxHash": "10e046ced1f718b1f18f41210c2c8136cb51d5b858790336b9d001883e4c62a5",
       "member": "Nvt.Core.Tests.Startup.StartupTraceTests.StartFromEnvironmentReadsNamedVariable()",
