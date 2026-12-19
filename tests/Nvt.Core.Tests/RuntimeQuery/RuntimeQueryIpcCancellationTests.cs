@@ -192,7 +192,7 @@ public sealed class RuntimeQueryIpcCancellationTests
             {
                 register(token);
                 entered.SetResult(token);
-                return release.Task;
+                return release.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
             });
         await using var client = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
         server.Start();

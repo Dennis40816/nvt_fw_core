@@ -26,7 +26,7 @@ public sealed class ManagedStartDeadlineTests
             try
             {
                 entered.SetResult();
-                await release.Task;
+                await release.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
                 deadline.Token.ThrowIfCancellationRequested();
                 return new(ManagedProcessStartOutcome.Ready, null);
             }
@@ -79,7 +79,7 @@ public sealed class ManagedStartDeadlineTests
         {
             Assert.True(deadline.TryBeginCreation());
             entered.SetResult();
-            await release.Task;
+            await release.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
             return new(ManagedProcessStartOutcome.Ready, null);
         },
         static () => new(ManagedProcessStartOutcome.TerminationUnconfirmed, null),
@@ -142,7 +142,7 @@ public sealed class ManagedStartDeadlineTests
             {
                 Assert.True(deadline.TryBeginCreation());
                 entered.SetResult();
-                await release.Task;
+                await release.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
                 return new(ManagedProcessStartOutcome.ReadyTimeout, null);
             }
             finally
