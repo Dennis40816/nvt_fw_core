@@ -9,7 +9,7 @@ namespace Nvt.Core.Tests.MessageCenter;
 public sealed partial class ExportWorkflowTests
 {
     private static readonly TimeSpan _gateTimeout = TimeSpan.FromSeconds(10);
-    private static readonly string[] FailedStatus = ["failed"];
+    private static readonly string[] _failedStatus = ["failed"];
 
     /// <summary>The frozen ten-second gated write completes after close/reopen without publishing stale status.</summary>
     [Fact]
@@ -411,7 +411,7 @@ public sealed partial class ExportWorkflowTests
 
         await workflow.ExportAsync("failed.json", TestContext.Current.CancellationToken);
 
-        Assert.Equal(FailedStatus, status);
+        Assert.Equal(_failedStatus, status);
     }
 
     /// <summary>A directly thrown unexpected fault or cancellation from the exporter propagates without status.</summary>
