@@ -12,7 +12,7 @@ Each `core-v*` release ships `Nvt.Core` and `Nvt.Core.Avalonia` with the same ve
 
 ## 0.9.17 - 2026-12-19
 
-Tag `core-v0.9.17` on commit `<pending>` (#<pending>).
+Tag `core-v0.9.17` on commit `1398c9f2e291dd2e649aa709d20ad558fe2c6a56` (#458).
 
 This release adds two public APIs that NFC needs to delete its own copies (#457). The packages are `Nvt.Core`, `Nvt.Core.Avalonia` and `Nvt.Core.TestSupport`.
 `PublicAPI.Unshipped.txt` records the C# API changes. All of them are additions. `Nvt.Core.Avalonia` and `Nvt.Core.TestSupport` change only their version.
