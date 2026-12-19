@@ -420,9 +420,14 @@ public sealed class ManualTimeProviderTests
         var time = new ManualTimeProvider(_start);
         ITimer? timer = null;
         ValueTask disposal = default;
-        timer = time.CreateTimer(_ => disposal = timer!.DisposeAsync(), null, Seconds(1), Seconds(1));
+        int fired = 0;
+        timer = time.CreateTimer(_ => { fired++; disposal = timer!.DisposeAsync(); }, null, Seconds(1), Seconds(1));
         time.Advance(Seconds(3));
         await BoundedAsync(disposal.AsTask());
+
+        time.Advance(Seconds(3));
+        Assert.Equal(1, fired);
+        Assert.False(timer.Change(Seconds(1), Seconds(1)));
     }
 
     /// <summary>Preserved from the old clock: a one-shot timer disposed by an earlier callback in the same advance is not invoked.</summary>

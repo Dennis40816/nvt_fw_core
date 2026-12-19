@@ -18,6 +18,7 @@ public sealed class ReportPagedListViewModelTests
     ];
     private static readonly string[] _addNotifications = ["items:Count", "items:Item[]", "items:Add"];
     private static readonly string[] _countNotification = ["items:Count"];
+    private static readonly int[] _remainingCounts = [3, 2, 1, 0];
 
     /// <summary>Empty sources keep the formatted zero status and all-loaded label with either initial-load choice.</summary>
     [Theory]
@@ -144,43 +145,67 @@ public sealed class ReportPagedListViewModelTests
 
     /// <summary>Exact page boundaries, their neighbours and page size one preserve cumulative counts.</summary>
     [Theory]
-    [InlineData(0, 1)]
-    [InlineData(1, 1)]
-    [InlineData(2, 1)]
-    [InlineData(3, 1)]
-    [InlineData(7, 8)]
-    [InlineData(8, 8)]
-    [InlineData(9, 8)]
-    [InlineData(23, 24)]
-    [InlineData(24, 24)]
-    [InlineData(25, 24)]
-    [InlineData(39, 40)]
-    [InlineData(40, 40)]
-    [InlineData(41, 40)]
-    [InlineData(47, 24)]
-    [InlineData(48, 24)]
-    [InlineData(49, 24)]
-    public void BatchCountsMatchPageBoundaries(int count, int pageSize)
+    [InlineData(0, 1, 0, 0, 0, "complete")]
+    [InlineData(1, 1, 0, 0, 1, "append(1,1)")]
+    [InlineData(2, 1, 0, 0, 2, "append(1,2)")]
+    [InlineData(3, 1, 0, 0, 3, "append(1,3)")]
+    [InlineData(7, 8, 0, 0, 7, "append(7,7)")]
+    [InlineData(8, 8, 0, 0, 8, "append(8,8)")]
+    [InlineData(9, 8, 0, 0, 9, "append(8,9)")]
+    [InlineData(23, 24, 0, 0, 23, "append(23,23)")]
+    [InlineData(24, 24, 0, 0, 24, "append(24,24)")]
+    [InlineData(25, 24, 0, 0, 25, "append(24,25)")]
+    [InlineData(39, 40, 0, 0, 39, "append(39,39)")]
+    [InlineData(40, 40, 0, 0, 40, "append(40,40)")]
+    [InlineData(41, 40, 0, 0, 41, "append(40,41)")]
+    [InlineData(47, 24, 0, 0, 47, "append(24,47)")]
+    [InlineData(48, 24, 0, 0, 48, "append(24,48)")]
+    [InlineData(49, 24, 0, 0, 49, "append(24,49)")]
+    [InlineData(1, 1, 1, 1, 0, "complete")]
+    [InlineData(2, 1, 1, 1, 1, "append(1,1)")]
+    [InlineData(2, 1, 2, 2, 0, "complete")]
+    [InlineData(3, 1, 1, 1, 2, "append(1,2)")]
+    [InlineData(3, 1, 2, 2, 1, "append(1,1)")]
+    [InlineData(3, 1, 3, 3, 0, "complete")]
+    [InlineData(7, 8, 1, 7, 0, "complete")]
+    [InlineData(8, 8, 1, 8, 0, "complete")]
+    [InlineData(9, 8, 1, 8, 1, "append(1,1)")]
+    [InlineData(9, 8, 2, 9, 0, "complete")]
+    [InlineData(23, 24, 1, 23, 0, "complete")]
+    [InlineData(24, 24, 1, 24, 0, "complete")]
+    [InlineData(25, 24, 1, 24, 1, "append(1,1)")]
+    [InlineData(25, 24, 2, 25, 0, "complete")]
+    [InlineData(39, 40, 1, 39, 0, "complete")]
+    [InlineData(40, 40, 1, 40, 0, "complete")]
+    [InlineData(41, 40, 1, 40, 1, "append(1,1)")]
+    [InlineData(41, 40, 2, 41, 0, "complete")]
+    [InlineData(47, 24, 1, 24, 23, "append(23,23)")]
+    [InlineData(47, 24, 2, 47, 0, "complete")]
+    [InlineData(48, 24, 1, 24, 24, "append(24,24)")]
+    [InlineData(48, 24, 2, 48, 0, "complete")]
+    [InlineData(49, 24, 1, 24, 25, "append(24,25)")]
+    [InlineData(49, 24, 2, 48, 1, "append(1,1)")]
+    [InlineData(49, 24, 3, 49, 0, "complete")]
+    public void BatchCountsMatchPageBoundaries(int count, int pageSize, int loads, int visible, int remaining, string nextLabel)
     {
         var source = new TrackingReadOnlyList<int>(count, static index => index);
         var page = ReportPagedListViewModel.Create(source, pageSize, ReportListTestData.Custom, false);
-        int expectedVisible = 0;
-        while (page.HasMoreItems)
-        {
-            int expectedNext = Math.Min(pageSize, count - expectedVisible);
-            Assert.Equal($"append({expectedNext},{count - expectedVisible})", page.LoadMoreLabel);
-            page.LoadMoreCommand.Execute(null);
-            expectedVisible += expectedNext;
-            Assert.Equal(expectedVisible, page.VisibleCount);
-            Assert.Equal(count - expectedVisible, page.RemainingCount);
-            Assert.Equal(Enumerable.Range(0, expectedVisible).Cast<object>(), page.Items);
-            Assert.Equal(expectedVisible, source.Reads.Count);
-        }
 
-        Assert.Equal(count, page.VisibleCount);
-        Assert.Equal("complete", page.LoadMoreLabel);
-        Assert.False(page.LoadMoreCommand.CanExecute(null));
+        LoadPages(page, loads);
+
+        Assert.Equal(visible, page.VisibleCount);
+        Assert.Equal(remaining, page.RemainingCount);
+        Assert.Equal(nextLabel, page.LoadMoreLabel);
+        Assert.Equal(remaining > 0, page.HasMoreItems);
+        Assert.Equal(remaining > 0, page.LoadMoreCommand.CanExecute(null));
+        Assert.Equal(Enumerable.Range(0, visible).Cast<object>(), page.Items);
+        Assert.Equal(visible, source.Reads.Count);
         Assert.Equal(0, source.EnumerationCount);
+    }
+
+    private static void LoadPages(ReportPagedListViewModel page, int count)
+    {
+        for (int index = 0; index < count; index++) page.LoadMoreCommand.Execute(null);
     }
 
     /// <summary>Page-size validation preserves the positive domain including the representable maximum.</summary>
@@ -226,9 +251,9 @@ public sealed class ReportPagedListViewModelTests
 
     /// <summary>Each row publishes Count, Item[] and Add before the model properties and command availability.</summary>
     [Theory]
-    [InlineData(1)]
-    [InlineData(2)]
-    public void LoadKeepsExactNotificationOrderAndIncrementalState(int pageSize)
+    [InlineData(1, 1, 2)]
+    [InlineData(2, 1, 3)]
+    public void LoadKeepsExactNotificationOrderAndIncrementalState(int pageSize, int nextCount, int nextVisible)
     {
         var source = new FactoryReadOnlyList<int>(3, static index => index);
         var page = ReportPagedListViewModel.Create(source, pageSize, ReportListTestData.Custom, false);
@@ -242,7 +267,7 @@ public sealed class ReportPagedListViewModelTests
             Assert.Equal(page.VisibleCount - 1, Assert.Single(args.NewItems!.Cast<object>()));
             Assert.Null(args.OldItems);
             Assert.Equal(-1, args.OldStartingIndex);
-            Assert.Equal(3 - page.VisibleCount, page.RemainingCount);
+            Assert.Equal(_remainingCounts[page.VisibleCount], page.RemainingCount);
         };
 
         page.LoadMoreCommand.Execute(null);
@@ -252,9 +277,9 @@ public sealed class ReportPagedListViewModelTests
         notifications.Clear();
         counts.Clear();
         page.LoadMoreCommand.Execute(null);
-        int nextCount = Math.Min(pageSize, 3 - pageSize);
         Assert.Equal(Enumerable.Range(0, nextCount).SelectMany(static _ => _addNotifications).Concat(_modelNotifications), notifications);
         Assert.Equal(Enumerable.Range(pageSize + 1, nextCount), counts);
+        Assert.Equal(nextVisible, page.VisibleCount);
     }
 
     /// <summary>The model retains original row references, collection identity and command identity across batches.</summary>
@@ -299,18 +324,18 @@ public sealed class ReportPagedListViewModelTests
 
     /// <summary>Deferred construction supports maximum counts and sizes without materializing rows.</summary>
     [Theory]
-    [InlineData(int.MaxValue - 1, 1)]
-    [InlineData(int.MaxValue, 1)]
-    [InlineData(int.MaxValue, int.MaxValue - 1)]
-    [InlineData(int.MaxValue, int.MaxValue)]
-    public void DeferredCountsSupportTheIntegerBoundary(int count, int pageSize)
+    [InlineData(int.MaxValue - 1, 1, "append(1,2147483646)")]
+    [InlineData(int.MaxValue, 1, "append(1,2147483647)")]
+    [InlineData(int.MaxValue, int.MaxValue - 1, "append(2147483646,2147483647)")]
+    [InlineData(int.MaxValue, int.MaxValue, "append(2147483647,2147483647)")]
+    public void DeferredCountsSupportTheIntegerBoundary(int count, int pageSize, string nextLabel)
     {
         var source = new TrackingReadOnlyList<int>(count, static index => index);
         var page = ReportPagedListViewModel.Create(source, pageSize, ReportListTestData.Custom, false);
         Assert.Equal(count, page.TotalCount);
         Assert.Equal(count, page.RemainingCount);
         Assert.Equal($"prefix(0,{count})", page.PageStatus);
-        Assert.Equal($"append({Math.Min(count, pageSize)},{count})", page.LoadMoreLabel);
+        Assert.Equal(nextLabel, page.LoadMoreLabel);
         Assert.Empty(source.Reads);
         Assert.Equal(0, source.EnumerationCount);
     }
