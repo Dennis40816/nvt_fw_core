@@ -3967,26 +3967,6 @@
     },
     {
       "rule": "RS0030",
-      "syntaxHash": "6c4327a37eb52d30fbaec19b3a18b46eb1abdcd262c6a2866f8d3e9881ef4b73",
-      "member": "Nvt.Core.Avalonia.Tests.RuntimeQuery.RuntimeQueryGenericCommandsTests.PageWithValuelessCommandLineNameReturnsUnknownPage()",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "F:System.Reflection.BindingFlags.NonPublic",
-      "path": "tests/Nvt.Core.Avalonia.Tests/RuntimeQuery/RuntimeQueryGenericCommandsTests.Shutdown.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "6c4327a37eb52d30fbaec19b3a18b46eb1abdcd262c6a2866f8d3e9881ef4b73",
-      "member": "Nvt.Core.Avalonia.Tests.RuntimeQuery.RuntimeQueryGenericCommandsTests.ParseExitConfirmationFlag(RuntimeQueryCommandRouter)",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "F:System.Reflection.BindingFlags.NonPublic",
-      "path": "tests/Nvt.Core.Avalonia.Tests/RuntimeQuery/RuntimeQueryGenericCommandsTests.Exit.cs"
-    },
-    {
-      "rule": "RS0030",
       "syntaxHash": "072a97039dfa5817300dddb4140f4eb1608279960b0986c784794d820a2a6574",
       "member": "Nvt.Core.Avalonia.Tests.RuntimeQuery.RuntimeQueryGenericCommandsTests.ScreenshotCaptureObservesCancellationAfterStarting()",
       "count": 1,
@@ -5179,16 +5159,6 @@
       "rule": "RS0030",
       "syntaxHash": "7ba47a12aac8eea55320fb317b4bc90cdbb8c0e71a8f9ecd6611ad172927f5ac",
       "member": "Nvt.Core.Tests.LogConsole.AdmissionFenceTests.AdmissionFenceHasNoIndependentStoredCounter()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "F:System.Reflection.BindingFlags.NonPublic",
-      "path": "tests/Nvt.Core.Tests/LogConsole/AdmissionFenceTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "3f8a6bd21152c61e51a599cfaf61296b8da1bf63a54c3071cf64246f5f8e8879",
-      "member": "Nvt.Core.Tests.LogConsole.AdmissionFenceTests.CaptureFenceCoversMixedAddsRejectionsBatchesAndClears().local:Field(string)",
       "count": 1,
       "project": "Nvt.Core.Tests",
       "owner": "NVT CORE",
