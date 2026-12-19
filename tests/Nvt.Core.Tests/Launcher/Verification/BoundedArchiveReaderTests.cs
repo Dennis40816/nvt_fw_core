@@ -2,6 +2,7 @@
 
 using System.Security.Cryptography;
 using Nvt.Core.Launcher.Verification;
+using Nvt.Core.TestSupport;
 using Xunit;
 
 namespace Nvt.Core.Tests.Launcher.Verification;
@@ -500,43 +501,28 @@ public sealed class BoundedArchiveReaderTests
     [Fact]
     public async Task FileReadHashesCompleteContentAndReleasesOwnedStream()
     {
-        string directory = Directory.CreateTempSubdirectory("nvt-core-archive-").FullName;
-        string path = Path.Combine(directory, "payload.dat");
-        try
-        {
-            await File.WriteAllBytesAsync(path, SampleBytes, TestContext.Current.CancellationToken);
-            var budget = new ExpandedByteBudget(8);
+        using var workspace = TestWorkspace.Create();
+        string path = workspace.GetPath("payload.dat");
+        await File.WriteAllBytesAsync(path, SampleBytes, TestContext.Current.CancellationToken);
+        var budget = new ExpandedByteBudget(8);
 
-            BoundedArchiveReadResult result = await BoundedArchiveReader.ReadFileAndHashAsync(
-                path, 8, budget, TestContext.Current.CancellationToken);
+        BoundedArchiveReadResult result = await BoundedArchiveReader.ReadFileAndHashAsync(
+            path, 8, budget, TestContext.Current.CancellationToken);
 
-            Assert.True(result.IsSuccess);
-            Assert.Equal(Convert.ToHexString(SHA256.HashData(SampleBytes)).ToLowerInvariant(), result.Sha256);
-            using var exclusive = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
-            Assert.Equal(8, exclusive.Length);
-        }
-        finally
-        {
-            File.Delete(path);
-            Directory.Delete(directory);
-        }
+        Assert.True(result.IsSuccess);
+        Assert.Equal(Convert.ToHexString(SHA256.HashData(SampleBytes)).ToLowerInvariant(), result.Sha256);
+        using var exclusive = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        Assert.Equal(8, exclusive.Length);
     }
 
     /// <summary>The frozen file wrapper opens the file before validating the declared length.</summary>
     [Fact]
     public async Task FileOpenFaultPrecedesDeclaredLengthValidation()
     {
-        string directory = Directory.CreateTempSubdirectory("nvt-core-archive-").FullName;
-        string path = Path.Combine(directory, "absent.dat");
-        try
-        {
-            _ = await Assert.ThrowsAsync<FileNotFoundException>(() => BoundedArchiveReader.ReadFileAndHashAsync(
-                path, -1, null!, TestContext.Current.CancellationToken).AsTask());
-        }
-        finally
-        {
-            Directory.Delete(directory);
-        }
+        using var workspace = TestWorkspace.Create();
+        string path = workspace.GetPath("absent.dat");
+        _ = await Assert.ThrowsAsync<FileNotFoundException>(() => BoundedArchiveReader.ReadFileAndHashAsync(
+            path, -1, null!, TestContext.Current.CancellationToken).AsTask());
     }
 
     /// <summary>The file wrapper validates its path before opening or checking other arguments.</summary>

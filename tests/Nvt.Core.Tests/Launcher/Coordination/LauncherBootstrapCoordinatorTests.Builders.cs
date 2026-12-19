@@ -10,8 +10,8 @@ namespace Nvt.Core.Tests.Launcher.Coordination;
 /// <summary>Fixture builders for rollback-safe launcher activation tests.</summary>
 public sealed partial class LauncherBootstrapCoordinatorTests
 {
-    private static string Root => Path.GetFullPath(Path.Combine(Path.GetTempPath(), "synthetic-launcher-root"));
-    private static string StatePath => Path.GetFullPath(Path.Combine(Path.GetTempPath(), "synthetic-launcher-state.json"));
+    private static string Root => Path.GetFullPath("synthetic-launcher-root");
+    private static string StatePath => Path.GetFullPath("synthetic-launcher-state.json");
 
     private static LauncherBootstrapCoordinator Create(
         RecordingAppStateStore appStore,

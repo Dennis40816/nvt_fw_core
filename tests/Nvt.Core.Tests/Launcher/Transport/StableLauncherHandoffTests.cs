@@ -24,7 +24,8 @@ public sealed class StableLauncherHandoffTests
     [InlineData(false)]
     public void StableLauncherHandoffRejectsRelativeAuthorityPaths(bool root)
     {
-        string absolute = Path.GetFullPath(Path.GetTempPath());
+        using var workspace = TestWorkspace.Create();
+        string absolute = workspace.RootPath;
         ArgumentException exception = Assert.Throws<ArgumentException>(() => Create(
             root ? "relative-root" : absolute, root ? Path.Combine(absolute, "state.json") : "relative-state.json"));
         Assert.Equal(root ? "managedRoot" : "statePath", exception.ParamName);
@@ -174,7 +175,8 @@ public sealed class StableLauncherHandoffTests
     [InlineData(200000001L)]
     public void InvalidExecutableCeilingIsRejected(long maximum)
     {
-        ArgumentOutOfRangeException exception = Assert.Throws<ArgumentOutOfRangeException>(() => Create(Path.GetTempPath(), Path.Combine(Path.GetTempPath(), "state.json"), maximumExecutableBytes: maximum));
+        using var workspace = TestWorkspace.Create();
+        ArgumentOutOfRangeException exception = Assert.Throws<ArgumentOutOfRangeException>(() => Create(workspace.RootPath, workspace.GetPath("state.json"), maximumExecutableBytes: maximum));
         Assert.Equal("maximumExecutableBytes", exception.ParamName);
     }
 
@@ -185,7 +187,8 @@ public sealed class StableLauncherHandoffTests
     [InlineData(200000000L)]
     public void ExecutableCeilingBoundaryIsAccepted(long maximum)
     {
-        _ = Create(Path.GetTempPath(), Path.Combine(Path.GetTempPath(), "state.json"), maximumExecutableBytes: maximum);
+        using var workspace = TestWorkspace.Create();
+        _ = Create(workspace.RootPath, workspace.GetPath("state.json"), maximumExecutableBytes: maximum);
     }
 
     /// <summary>An owned lease cannot widen the caller's explicit executable ceiling.</summary>
@@ -206,7 +209,8 @@ public sealed class StableLauncherHandoffTests
     [InlineData(0)]
     public void NonpositiveIdentityCeilingIsRejected(int maximum)
     {
-        ArgumentOutOfRangeException exception = Assert.Throws<ArgumentOutOfRangeException>(() => Create(Path.GetTempPath(), Path.Combine(Path.GetTempPath(), "state.json"), maximumIdentityCharacters: maximum));
+        using var workspace = TestWorkspace.Create();
+        ArgumentOutOfRangeException exception = Assert.Throws<ArgumentOutOfRangeException>(() => Create(workspace.RootPath, workspace.GetPath("state.json"), maximumIdentityCharacters: maximum));
         Assert.Equal("maximumBootstrapIdentityCharacters", exception.ParamName);
     }
 
@@ -220,7 +224,8 @@ public sealed class StableLauncherHandoffTests
     [InlineData(5000001L, false)]
     public void CleanupObservationBoundaryIsExact(long ticks, bool accepted)
     {
-        Action create = () => _ = Create(Path.GetTempPath(), Path.Combine(Path.GetTempPath(), "state.json"), maximumCleanupObservation: TimeSpan.FromTicks(ticks));
+        using var workspace = TestWorkspace.Create();
+        Action create = () => _ = Create(workspace.RootPath, workspace.GetPath("state.json"), maximumCleanupObservation: TimeSpan.FromTicks(ticks));
         if (accepted) { Assert.Null(Record.Exception(create)); }
         else { Assert.Equal("maximumCleanupObservation", Assert.Throws<ArgumentOutOfRangeException>(create).ParamName); }
     }
