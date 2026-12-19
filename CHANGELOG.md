@@ -6,14 +6,21 @@ Each `core-v*` release ships `Nvt.Core` and `Nvt.Core.Avalonia` with the same ve
 
 ## Unreleased
 
+### Changed
+
+- `Nvt.Core.Fonts` 0.1.2 carries the new component `LICENSE` (Part 1 grant, MIT text and third-party notices) in its package. The font files, the font license texts and the C# API are the same as in 0.1.1. The release tag will be `core-fonts-v0.1.2`.
+
+## 0.9.17 - 2026-12-19
+
+Tag `core-v0.9.17` on commit `<pending>` (#<pending>).
+
+This release adds two public APIs that NFC needs to delete its own copies (#457). The packages are `Nvt.Core`, `Nvt.Core.Avalonia` and `Nvt.Core.TestSupport`.
+`PublicAPI.Unshipped.txt` records the C# API changes. All of them are additions. `Nvt.Core.Avalonia` and `Nvt.Core.TestSupport` change only their version.
+
 ### Added
 
 - `Nvt.Core.IO.AtomicFileWriteScope` publishes bytes through a sibling temporary file below a parent folder that must already exist and must not be redirected. It has `Open`, `HasExactDirectoryPath` and two `WriteAsync` overloads (replace, and an explicit overwrite choice that adds a cancellation check before the publish). It has no callback overload.
 - `Nvt.Core.Launcher.Contracts.ContractValidation.IsLowerHex(string?, int)` is public. The behavior is unchanged.
-
-### Changed
-
-- `Nvt.Core.Fonts` 0.1.2 carries the new component `LICENSE` (Part 1 grant, MIT text and third-party notices) in its package. The font files, the font license texts and the C# API are the same as in 0.1.1. The release tag will be `core-fonts-v0.1.2`.
 
 ## 0.9.16 - 2026-12-16
 
