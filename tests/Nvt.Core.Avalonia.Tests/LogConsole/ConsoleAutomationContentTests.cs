@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
 using Avalonia;
+using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
@@ -182,29 +183,35 @@ public sealed class ConsoleAutomationContentTests
     }
 
     [AvaloniaFact]
-    public void Present_ExpandedCapSplitsSurrogatePair_PublishesNoLoneHighSurrogate()
+    public void ExpandedAutomationNameOmitsSurrogatePairSplitByTheLimit()
     {
         using var scene = new ConsoleInteractionScene(count: 1,
-            message: new string('x', ConsoleCopyText.MaximumCharacters - 1) + "\U0001F600");
+            message: new string('x', 65_535) + "\U0001F600");
+        scene.Window.Resources["Nvt.Console.List.Row.NameFormat"] = "{Message}";
         Present(scene, expanded: true);
 
-        var text = Assert.IsType<ConsoleTextPresenter.PresentedText>(scene.Row(1).MessageText.Presentation).Text;
+        var peer = ControlAutomationPeer.CreatePeerForElement(scene.Row(1));
+        Assert.NotNull(peer);
+        string name = peer.GetName();
 
-        Assert.Equal(ConsoleCopyText.MaximumCharacters - 1, text.Length);
-        Assert.False(char.IsHighSurrogate(text[^1]));
+        Assert.Equal(new string('x', 65_535), name);
+        Assert.False(char.IsHighSurrogate(name[^1]));
     }
 
     [AvaloniaFact]
-    public void Present_ExpandedCapSplitsSurrogatePairBeforeMoreText_AddsNothingAfterTheCut()
+    public void ExpandedAutomationNameOmitsLaterSegmentsAfterSplittingASurrogatePair()
     {
         using var scene = new ConsoleInteractionScene(count: 1,
-            message: new string('x', ConsoleCopyText.MaximumCharacters - 1) + "\U0001F600" + new string('y', 6_000));
+            message: new string('x', 65_535) + "\U0001F600" + new string('y', 6_000));
+        scene.Window.Resources["Nvt.Console.List.Row.NameFormat"] = "{Message}";
         Present(scene, expanded: true);
 
-        var text = Assert.IsType<ConsoleTextPresenter.PresentedText>(scene.Row(1).MessageText.Presentation).Text;
+        var peer = ControlAutomationPeer.CreatePeerForElement(scene.Row(1));
+        Assert.NotNull(peer);
+        string name = peer.GetName();
 
-        Assert.Equal(ConsoleCopyText.MaximumCharacters - 1, text.Length);
-        Assert.Equal('x', text[^1]);
+        Assert.Equal(new string('x', 65_535), name);
+        Assert.Equal('x', name[^1]);
     }
 
     [AvaloniaFact]

@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
+using System.Globalization;
 using System.Reflection;
 using Nvt.Core.Avalonia.Threading;
 using Nvt.Core.RuntimeQuery;
@@ -21,6 +22,30 @@ internal static class RuntimeQueryTestValues
         ?? throw new InvalidOperationException("The UI dispatcher registry field was not found.");
 
     internal static string NewPipeName() => $"nvt-core-runtime-query-ui-test-{Guid.NewGuid():N}";
+
+    internal static async Task<(RuntimeQueryRequest Request, bool Handled, int ExitCode, string Output)> ReadCommandLineRequestAsync(
+        string[] commandLine, IReadOnlyList<string> supportedCommands)
+    {
+        var received = new TaskCompletionSource<RuntimeQueryRequest>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var pipeName = NewPipeName();
+        await using var server = CreateServer(pipeName, (request, _, _) =>
+        {
+            received.SetResult(Assert.IsType<RuntimeQueryRequest>(request));
+            return Task.FromResult(RuntimeQueryResponseEnvelope.Success(null));
+        });
+        server.Start();
+        using var output = new StringWriter(CultureInfo.InvariantCulture);
+
+        var result = await Task.Run(() =>
+        {
+            var handled = RuntimeQueryCommandLine.TryHandleQueryCommand(commandLine, pipeName, Version,
+                supportedCommands, NfhError, output, out var exitCode);
+            return (Handled: handled, ExitCode: exitCode);
+        }).WaitAsync(WaitBound, TestContext.Current.CancellationToken);
+
+        var request = await received.Task.WaitAsync(WaitBound, TestContext.Current.CancellationToken);
+        return (request, result.Handled, result.ExitCode, output.ToString());
+    }
 
     internal static RuntimeQueryError NfhError(RuntimeQueryFailure failure, string? detail) => failure switch
     {

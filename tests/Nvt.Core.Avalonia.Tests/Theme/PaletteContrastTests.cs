@@ -1,10 +1,11 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
-using System.Xml.Linq;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Media;
 using Avalonia.Styling;
+using Nvt.Core.Avalonia.Theme;
 using Xunit;
 
 namespace Nvt.Core.Avalonia.Tests.Theme;
@@ -43,12 +44,13 @@ public sealed class PaletteContrastTests
         var host = new Window { RequestedThemeVariant = dark ? ThemeVariant.Dark : ThemeVariant.Light };
         try
         {
-            XElement tokens = ThemeContractTests.ReadExtracted("ThemeTokens").Root!;
-            XElement theme = Assert.Single(tokens.Descendants(ThemeContractTests.Presentation + "ResourceDictionary"),
-                element => element.Attribute(ThemeContractTests.Xaml + "Key")?.Value == (dark ? "Dark" : "Light"));
-            var palette = theme.Elements().Where(element => element.Name.LocalName == "SolidColorBrush")
-                .ToDictionary(element => element.Attribute(ThemeContractTests.Xaml + "Key")!.Value,
-                    element => ReadColor(host, element.Attribute(ThemeContractTests.Xaml + "Key")!.Value), StringComparer.Ordinal);
+            var uri = new Uri("avares://Nvt.Core.Avalonia/Theme/ThemeTokens.axaml");
+            var tokens = new ResourceInclude(uri) { Source = uri };
+            var dictionary = Assert.IsType<ResourceDictionary>(tokens.Loaded);
+            Assert.True(dictionary.ThemeDictionaries.TryGetValue(host.ActualThemeVariant, out var themed));
+            var theme = Assert.IsType<ResourceDictionary>(themed);
+            var palette = ThemeSeeds.Colors(theme, host.ActualThemeVariant)
+                .ToDictionary(entry => entry.Key, entry => ReadColor(host, entry.Key), StringComparer.Ordinal);
             ApplyAccentOverrides(palette, tool, accent, strong, surface, subtle);
 
             CheckPalette(palette, dark, tool);
