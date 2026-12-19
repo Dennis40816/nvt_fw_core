@@ -8,6 +8,7 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Headless.XUnit;
 using Avalonia.Layout;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Markup.Xaml.Styling;
@@ -69,30 +70,40 @@ public sealed class IconTests
     });
 
     /// <summary>Checks both directions of the constant and resource contract, including compiled resource values.</summary>
-    [Fact]
-    public Task ConstantsAndResourcesMatchExactly() => RunAsync(() =>
+    [AvaloniaFact]
+    public void ConstantsAndResourcesMatchExactly()
     {
         Dictionary<string, string> constants = ReadConstants();
-        XElement root = ReadSource("IconResources").Root!;
-        XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
-        var resources = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (XElement element in root.Elements())
-        {
-            Assert.Equal(xaml + "String", element.Name);
-            string key = element.Attribute(xaml + "Key")!.Value;
-            Assert.StartsWith("Nvt.Icon.", key, StringComparison.Ordinal);
-            Assert.True(resources.TryAdd(key["Nvt.Icon.".Length..], element.Value), key);
-        }
-
-        Assert.Equal(constants.Keys.Order(StringComparer.Ordinal), resources.Keys.Order(StringComparer.Ordinal));
         var include = new ResourceInclude(_resourcesUri) { Source = _resourcesUri };
-        foreach ((string name, string glyph) in constants)
+        var resources = Assert.IsType<ResourceDictionary>(include.Loaded);
+        var panel = new StackPanel();
+        var host = new Window { Content = panel };
+        host.Resources.MergedDictionaries.Add(include);
+        try
         {
-            Assert.Equal(glyph, resources[name]);
-            Assert.True(include.TryGetResource("Nvt.Icon." + name, null, out var value), name);
-            Assert.Equal(glyph, Assert.IsType<string>(value));
+            host.Show();
+
+            Assert.Equal(76, resources.Count);
+            Assert.All(resources.Keys, key =>
+            {
+                Assert.StartsWith("Nvt.Icon.", Assert.IsType<string>(key), StringComparison.Ordinal);
+            });
+            Assert.Equal(constants.Keys.Select(name => "Nvt.Icon." + name).Order(StringComparer.Ordinal),
+                resources.Keys.Cast<string>().Order(StringComparer.Ordinal));
+            Assert.All(constants, entry =>
+            {
+                var consumer = new TextBlock();
+                panel.Children.Add(consumer);
+                consumer.Bind(TextBlock.TextProperty, new DynamicResourceExtension("Nvt.Icon." + entry.Key));
+
+                Assert.True(include.TryGetResource("Nvt.Icon." + entry.Key, null, out var value), entry.Key);
+                Assert.Equal(entry.Value, Assert.IsType<string>(value));
+                Assert.Equal(entry.Value, consumer.Text);
+                Assert.Single(consumer.Text!);
+            });
         }
-    });
+        finally { host.Close(); }
+    }
 
     /// <summary>Checks canonical codepoints against the pinned upstream subset without relying on font aliases.</summary>
     [Fact]
