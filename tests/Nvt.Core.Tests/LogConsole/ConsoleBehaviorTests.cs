@@ -260,7 +260,7 @@ public sealed class ConsoleBehaviorTests
         var active = 0;
         var maximum = 0;
         var completed = new System.Collections.Concurrent.ConcurrentQueue<long>();
-        var faults = new System.Collections.Concurrent.ConcurrentQueue<Exception>();
+        var faults = new System.Collections.Concurrent.ConcurrentQueue<Exception?>();
         store.Changed += (_, changes) =>
         {
             var current = Interlocked.Increment(ref active);
@@ -269,15 +269,17 @@ public sealed class ConsoleBehaviorTests
             while (current > previous && Interlocked.CompareExchange(ref maximum, current, previous) != previous);
             try
             {
-                if (changes.Version == 1)
+                faults.Enqueue(Record.Exception(() =>
                 {
-                    store.Add(LogLevel.Info, "app", "second");
-                    using var inside = store.CaptureSnapshot();
-                    Assert.Equal(1, inside.Version);
-                }
-                completed.Enqueue(changes.Version);
+                    if (changes.Version == 1)
+                    {
+                        store.Add(LogLevel.Info, "app", "second");
+                        using var inside = store.CaptureSnapshot();
+                        Assert.Equal(1, inside.Version);
+                    }
+                    completed.Enqueue(changes.Version);
+                }));
             }
-            catch (Exception exception) { faults.Enqueue(exception); }
             finally
             {
                 Interlocked.Decrement(ref active);
@@ -287,7 +289,7 @@ public sealed class ConsoleBehaviorTests
         store.SetReady(true);
         store.Add(LogLevel.Info, "app", "first");
         await completedSecond.WaitAsync(waitCancellation.Token);
-        Assert.Empty(faults);
+        Assert.All(faults, fault => Assert.Null(fault));
         Assert.Equal(1, maximum);
         Assert.Equal(new long[] { 1, 2 }, completed);
     }

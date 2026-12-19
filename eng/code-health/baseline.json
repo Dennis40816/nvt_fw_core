@@ -2317,16 +2317,6 @@
     },
     {
       "rule": "CA1031",
-      "syntaxHash": "1830c9bbffca465f96a2dcf1f416f47a51d0d22b8fa35ad00f3eee480ddf52ec",
-      "member": "Nvt.Core.Tests.LogConsole.ConsoleBehaviorTests.EagerSchedulerDeliversOneCallbackAtATimeInVersionOrder()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "CA1031",
-      "path": "tests/Nvt.Core.Tests/LogConsole/ConsoleBehaviorTests.cs"
-    },
-    {
-      "rule": "CA1031",
       "syntaxHash": "59f628354909a53fd4ae2b00d80b8fb02b886a326277c61177c68ecc368bc2cb",
       "member": "Nvt.Core.Tests.LogConsole.SingleThreadPump..ctor(CancellationToken)",
       "count": 1,
@@ -2344,16 +2334,6 @@
       "owner": "NVT CORE",
       "symbol": "CA1031",
       "path": "tests/Nvt.Core.Tests/LogConsole/SingleThreadPump.cs"
-    },
-    {
-      "rule": "CA1031",
-      "syntaxHash": "f9b6b8522cd16c8ab353f1df7ad7be4aa15806552215a7021c39ee28f1f3f7cf",
-      "member": "Nvt.Core.Tests.LogConsole.SingleWriterTests.EightProducersPublishEvictionsTogetherWithAdditions()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "CA1031",
-      "path": "tests/Nvt.Core.Tests/LogConsole/SingleWriterTests.cs"
     },
     {
       "rule": "CA1031",

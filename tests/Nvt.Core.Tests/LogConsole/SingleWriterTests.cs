@@ -45,7 +45,7 @@ public sealed class SingleWriterTests
         Exception? failure = null;
         store.Changed += (_, changes) =>
         {
-            try
+            failure = Record.Exception(() =>
             {
                 Assert.True(changes.Version > previousVersion);
                 if (retained.Except(changes.Snapshot.Entries.Select(e => e.EntryId)).Any()) Assert.NotEmpty(changes.AddedEntries);
@@ -55,8 +55,7 @@ public sealed class SingleWriterTests
                 Assert.Equal(changes.Snapshot.Entries.Select(e => e.EntryId).Order(), retained.Order());
                 previousVersion = changes.Version;
                 observed.Enqueue(changes.Snapshot.LastSequence);
-            }
-            catch (Exception exception) { failure = exception; }
+            }) ?? failure;
         };
         store.SetReady(true);
         using var start = new Barrier(9);
