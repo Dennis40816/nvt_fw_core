@@ -14,7 +14,7 @@ using TestFiles = Nvt.Core.TestSupport.TestFiles;
 namespace Nvt.Core.Tests.Launcher.Windows;
 
 /// <summary>Exercises held executable identity, PE admission and final native launch validation.</summary>
-public sealed class StableManagedExecutableLaunchLeaseTests
+public sealed partial class StableManagedExecutableLaunchLeaseTests
 {
     private static readonly WindowsStableTreeLimits _limits =
         WindowsStableTreeLimits.ForInstalledVersion(4097, 4096, 536870912, 4096);
