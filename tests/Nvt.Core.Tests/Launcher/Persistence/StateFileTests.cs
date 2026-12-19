@@ -208,9 +208,9 @@ public sealed class StateFileTests
         using var cancelled = CancellationTokenSource.CreateLinkedTokenSource(Token);
         await cancelled.CancelAsync();
         Assert.Null(await file.ReadAsync(cancelled.Token));
-        await File.WriteAllBytesAsync(file.StatePathIdentity, [], Token);
+        await TestFiles.WriteAllBytesAsync(file.StatePathIdentity, [], Token);
         Assert.Null(await file.ReadAsync(cancelled.Token));
-        await File.WriteAllBytesAsync(file.StatePathIdentity, new byte[1], Token);
+        await TestFiles.WriteAllBytesAsync(file.StatePathIdentity, new byte[1], Token);
         await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => await file.ReadAsync(cancelled.Token));
     }
 

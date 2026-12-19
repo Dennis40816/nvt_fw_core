@@ -10,6 +10,7 @@ using Nvt.Core.Tests.Files;
 using Nvt.Core.Tests.Launcher.Contracts;
 using Nvt.Core.Tests.Launcher.Verification;
 using Xunit;
+using TestFiles = Nvt.Core.TestSupport.TestFiles;
 
 namespace Nvt.Core.Tests.Launcher.Repository;
 
@@ -57,12 +58,12 @@ internal sealed class RepositoryFixture : IDisposable
         {
             string target = InstalledPath(path);
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            await File.WriteAllBytesAsync(target, bytes, TestContext.Current.CancellationToken);
+            await TestFiles.WriteAllBytesAsync(target, bytes, TestContext.Current.CancellationToken);
         }
-        await File.WriteAllBytesAsync(InstalledPath("RELEASE-MANIFEST.json"), Package.ManifestBytes, TestContext.Current.CancellationToken);
-        await File.WriteAllBytesAsync(InstalledPath("SHA256SUMS.txt"), Package.ChecksumBytes, TestContext.Current.CancellationToken);
+        await TestFiles.WriteAllBytesAsync(InstalledPath("RELEASE-MANIFEST.json"), Package.ManifestBytes, TestContext.Current.CancellationToken);
+        await TestFiles.WriteAllBytesAsync(InstalledPath("SHA256SUMS.txt"), Package.ChecksumBytes, TestContext.Current.CancellationToken);
         var admission = new ManagedVersionAdmission(PackageFixture.Version, Package.Candidate.Identity, Package.Candidate.ReleaseManifestSha256);
-        await File.WriteAllBytesAsync(InstalledPath(".managed-admission.v1.json"), Codec.Encode(admission).ToArray(),
+        await TestFiles.WriteAllBytesAsync(InstalledPath(".managed-admission.v1.json"), Codec.Encode(admission).ToArray(),
             TestContext.Current.CancellationToken);
         return admission;
     }
