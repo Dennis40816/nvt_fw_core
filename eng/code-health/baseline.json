@@ -5007,76 +5007,6 @@
     },
     {
       "rule": "RS0030",
-      "syntaxHash": "00dfb9acf0d5d43c0b3fb40ffa284afc033b9bdeabb61eefdf377cb93b461b98",
-      "member": "Nvt.Core.Tests.Processes.SystemExternalProcessRunnerBoundaryTests.DefaultScheduleUsesExactAbsoluteTicks()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "T:System.Diagnostics.Stopwatch",
-      "path": "tests/Nvt.Core.Tests/Processes/SystemExternalProcessRunnerBoundaryTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "63a5b9df82a319d7a601df5d0830eb2ef8a661376d9b1937c72e90714311c30a",
-      "member": "Nvt.Core.Tests.Processes.SystemExternalProcessRunnerBoundaryTests.DefaultScheduleUsesExactAbsoluteTicks()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "T:System.Diagnostics.Stopwatch",
-      "path": "tests/Nvt.Core.Tests/Processes/SystemExternalProcessRunnerBoundaryTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "cb6e75a72ac648b32cb3bdb6baef6e68beec4992c69a69844b27e647c99fbe9e",
-      "member": "Nvt.Core.Tests.Processes.SystemExternalProcessRunnerBoundaryTests.DefaultScheduleUsesExactAbsoluteTicks()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "T:System.Diagnostics.Stopwatch",
-      "path": "tests/Nvt.Core.Tests/Processes/SystemExternalProcessRunnerBoundaryTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "e13dccdb2b6ad3584a3fd6401fbad2679215493d4910e0c9e33f0908a7ea545c",
-      "member": "Nvt.Core.Tests.Processes.SystemExternalProcessRunnerBoundaryTests.DefaultScheduleUsesExactAbsoluteTicks()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "T:System.Diagnostics.Stopwatch",
-      "path": "tests/Nvt.Core.Tests/Processes/SystemExternalProcessRunnerBoundaryTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "1dd7de8024d3a22a5d2e1674d37f0d0383275826d56a9b7566f07d8ebebca648",
-      "member": "Nvt.Core.Tests.Processes.SystemExternalProcessRunnerBoundaryTests.SchedulePreservesFractionalTickCalculations(long,long,long)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "T:System.Diagnostics.Stopwatch",
-      "path": "tests/Nvt.Core.Tests/Processes/SystemExternalProcessRunnerBoundaryTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "3f6aa440165e886f145242900c78cb2d16682ea209d2044b6e38aaf87270bcaa",
-      "member": "Nvt.Core.Tests.Processes.SystemExternalProcessRunnerBoundaryTests.SchedulePreservesFractionalTickCalculations(long,long,long)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "T:System.Diagnostics.Stopwatch",
-      "path": "tests/Nvt.Core.Tests/Processes/SystemExternalProcessRunnerBoundaryTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "f60db21f0e038204746ce39e1f51c17a110d4bccfe908e7dafff1d9a5a1b163c",
-      "member": "Nvt.Core.Tests.Processes.SystemExternalProcessRunnerBoundaryTests.SchedulePreservesFractionalTickCalculations(long,long,long)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "T:System.Diagnostics.Stopwatch",
-      "path": "tests/Nvt.Core.Tests/Processes/SystemExternalProcessRunnerBoundaryTests.cs"
-    },
-    {
-      "rule": "RS0030",
       "syntaxHash": "20e2301337abb11520d42ecc18c8e9c75b57e9078bea6b677be73ed219cf2489",
       "member": "Nvt.Core.Tests.Processes.SystemExternalProcessRunnerLifetimeTests.ReadPidAsync(string,Task)",
       "count": 1,
@@ -5164,16 +5094,6 @@
       "owner": "NVT CORE",
       "symbol": "F:System.Reflection.BindingFlags.NonPublic",
       "path": "tests/Nvt.Core.Tests/RuntimeQuery/RuntimeQueryCommandLineTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "567858fa0e0ee1065d10e47272b65ec9ecbf05b70382c67ea97bfb360ca1b38b",
-      "member": "Nvt.Core.Tests.RuntimeQuery.RuntimeQueryIpcCancellationTests.DisposeAsyncFinishesSlowCancelCallbacksBeforeReturning()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.Threading.Thread.Sleep(System.Int32)",
-      "path": "tests/Nvt.Core.Tests/RuntimeQuery/RuntimeQueryIpcCancellationTests.cs"
     },
     {
       "rule": "RS0030",
@@ -5344,36 +5264,6 @@
       "owner": "NVT CORE",
       "symbol": "M:System.Diagnostics.Process.Start",
       "path": "tests/Nvt.Core.Tests/TestProbe/ProbeWorkspace.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "0619fa8f4dfdfcab47eaa25a2c8465cdca3d350d0c44dd92109e0b0b9ba88465",
-      "member": "Nvt.Core.Tests.Time.DelegateTimeProviderTests.DefaultTimestampUsesStopwatch()",
-      "count": 2,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "T:System.Diagnostics.Stopwatch",
-      "path": "tests/Nvt.Core.Tests/Time/DelegateTimeProviderTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "26c41d3d9f73e422cbd3a2bf0de6005f4896c1f9a8ff69da5bb019fc43ab1553",
-      "member": "Nvt.Core.Tests.Time.DelegateTimeProviderTests.DefaultTimestampUsesStopwatch()",
-      "count": 2,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "T:System.Diagnostics.Stopwatch",
-      "path": "tests/Nvt.Core.Tests/Time/DelegateTimeProviderTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "66ef4315254fc75b94ad5675d4752aef258ab1d14e59bcc58e37fee12199a65f",
-      "member": "Nvt.Core.Tests.Time.DelegateTimeProviderTests.DefaultTimestampUsesStopwatch()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "T:System.Diagnostics.Stopwatch",
-      "path": "tests/Nvt.Core.Tests/Time/DelegateTimeProviderTests.cs"
     },
     {
       "rule": "RS0030",
