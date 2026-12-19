@@ -33,7 +33,7 @@ internal static partial class ManagedLifetimeNativePath
         ? StringComparison.OrdinalIgnoreCase
         : StringComparison.Ordinal;
 
-    private static unsafe uint ReadFinalPath(SafeFileHandle handle, Span<char> path, uint flags)
+    internal static unsafe uint ReadFinalPath(SafeFileHandle handle, Span<char> path, uint flags)
     {
         fixed (char* buffer = path)
         {

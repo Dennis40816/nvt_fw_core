@@ -27,7 +27,11 @@ public static class ContractValidation
         return value;
     }
 
-    internal static bool IsLowerHex(string? value, int length) =>
+    /// <summary>Checks that a value is a lowercase hexadecimal string of an exact length.</summary>
+    /// <param name="value">The value to check. A <see langword="null"/> value is not valid.</param>
+    /// <param name="length">The exact number of characters, such as 64 for a SHA-256 digest or 40 for a source commit.</param>
+    /// <returns><see langword="true"/> when the value has exactly <paramref name="length"/> characters, each in <c>0-9</c> or <c>a-f</c>.</returns>
+    public static bool IsLowerHex(string? value, int length) =>
         value is not null && value.Length == length &&
         value.All(static character => character is (>= '0' and <= '9') or (>= 'a' and <= 'f'));
 

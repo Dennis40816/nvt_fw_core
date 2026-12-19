@@ -687,6 +687,12 @@ static Nvt.Core.Hosting.HostEnvironment.GetVariable(string! name) -> string?
 static Nvt.Core.Hosting.KnownFolders.GetLocalApplicationData() -> string!
 Nvt.Core.IO.TextExportWriter
 static Nvt.Core.IO.TextExportWriter.WriteAsync(string! path, string! text, bool includeBom, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Nvt.Core.IO.AtomicFileWriteScope
+Nvt.Core.IO.AtomicFileWriteScope.Dispose() -> void
+Nvt.Core.IO.AtomicFileWriteScope.WriteAsync(System.ReadOnlyMemory<byte> bytes, bool overwrite, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+Nvt.Core.IO.AtomicFileWriteScope.WriteAsync(System.ReadOnlyMemory<byte> bytes, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+static Nvt.Core.IO.AtomicFileWriteScope.HasExactDirectoryPath(string! directoryPath) -> bool
+static Nvt.Core.IO.AtomicFileWriteScope.Open(string! destinationPath) -> Nvt.Core.IO.AtomicFileWriteScope!
 static Nvt.Core.IO.AtomicOutput.MoveAsync(string! source, string! target, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 Nvt.Core.History.HistoryEntry
 Nvt.Core.History.HistoryEntry.HistoryEntry(string! id, string? parentId, string! title, string! meta, object? details) -> void
@@ -752,6 +758,7 @@ static Nvt.Core.Files.Windows.WindowsFileHandles.TryGetAttributes(Microsoft.Win3
 static Nvt.Core.Files.Windows.WindowsFileHandles.TryGetIdentity(Microsoft.Win32.SafeHandles.SafeFileHandle! handle, out Nvt.Core.Files.Windows.WindowsStablePathIdentity identity, out int nativeError) -> bool
 Nvt.Core.Launcher.Contracts.ContractValidation
 static Nvt.Core.Launcher.Contracts.ContractValidation.IsSafeRelativePath(string? value) -> bool
+static Nvt.Core.Launcher.Contracts.ContractValidation.IsLowerHex(string? value, int length) -> bool
 Nvt.Core.Launcher.Transport.InheritedManagedBootstrapIdentityContext
 Nvt.Core.Launcher.Transport.InheritedManagedBootstrapIdentityContext.Apply(System.Diagnostics.ProcessStartInfo! startInfo, Nvt.Core.Launcher.Contracts.ManagedImmutableBootstrapIdentity! identity) -> void
 Nvt.Core.Launcher.Transport.InheritedManagedBootstrapIdentityContext.CaptureAndClear(System.Func<string!, string?>! read, System.Action<string!, string?>! clear) -> Nvt.Core.Launcher.Contracts.ManagedImmutableBootstrapIdentity?

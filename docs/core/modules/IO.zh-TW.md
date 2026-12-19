@@ -102,3 +102,15 @@ dotnet test Nvt.Core.sln --no-build
 `TextExportWriter.WriteAsync(path, text, includeBom, cancellationToken)` 以 UTF-8 編碼，僅在要求時加上 BOM，並重用 `AtomicOutput.WriteBytesAsync`。父資料夾不存在時拋出 `DirectoryNotFoundException`，不建立任何內容。錯誤訊息與 NFH 相同。存取錯誤只指出目標路徑。IO 錯誤保留原始原因（其中可能提到暫存檔），再附加 `(export target '<path>')`。原始例外保留為內層例外。取消會傳給呼叫端；null 文字及空白路徑會被拒絕。
 
 來源：NFH（`nvt-freeform-helper`），凍結 `origin/main` 提交 `d5b5d131bb8b9a6d6aee37294c1c26226884b7c1`，`src/FreeformHelper.UI/Services/TextExportWriter.cs`。指定的五個輔助檔在後來的 `origin/main`（`f1dde24182db8690fb7bea0cec4c613d5526fe12`）沒有變更。[`TextExportWriterTests`](../../../tests/Nvt.Core.Tests/IO/TextExportWriterTests.cs) 移植 NFH 的 UTF-8/BOM、覆寫、缺少資料夾案例，以 `TestWorkspace` 補上確定性的錯誤路徑與取消測試。未新增第二套原子寫入。NFH 採用後可刪除原寫入器；工具採用及產品輸出比對尚未執行。
+
+## AtomicFileWriteScope
+
+[`AtomicFileWriteScope`](../../../src/Nvt.Core/IO/AtomicFileWriteScope.cs) 用於目的地的父資料夾必須已存在、且不得被重新導向的寫入（NFC 的本機檔案儲存）。`AtomicFileWriteScope.Open(path)` 驗證父資料夾並持有到 `Dispose`，不會建立父資料夾。Windows 上持有目錄 handle 與不可刪除的 `.{name}.{guid:N}.lease` 錨點檔，scope 開啟期間資料夾不能被搬移或換成 reparse point。Linux 與 macOS 持有目錄描述子。父資料夾被重新導向時拋出 `IOException`，其 `HResult` 為 `0x8007112B`。
+
+`WriteAsync(bytes, cancellationToken)` 在目的地旁寫入 `.{name}.{guid:N}.tmp`、flush 到磁碟、再次檢查父資料夾，然後取代目的地；flush 之後不再檢查取消。`WriteAsync(bytes, overwrite, cancellationToken)` 在提交邊界多一次取消檢查，`overwrite: false` 只在目的地不存在時發布，否則拋出 `IOException`。失敗時會移除暫存檔。`HasExactDirectoryPath(path)` 回報該路徑上是否恰有一個資料夾，不建立任何檔案。
+
+此類別沒有 callback 多載；需要發布前檢查的呼叫端以 token 取消。Windows 實作為非取代式發布使用一次被禁用的 `File.Move`，已登記於 `eng/code-health/seam-owners.json`。原生呼叫重用 `WindowsStablePathCustody` 與 `ManagedLifetimeNativePath`；Unix 實作只宣告一次所需的 libc 呼叫。
+
+已知限制皆承襲自 NFC 的程式。目錄不存在時，`Open` 與 `HasExactDirectoryPath` 會拋出 `IOException`；`HasExactDirectoryPath` 只在路徑被重新導向時回傳 `false`。Linux 與 macOS 上，父路徑中的符號連結可能拋出 `UnauthorizedAccessException`。Linux 與 macOS 的僅建立模式使用硬連結，在不支援硬連結的檔案系統上會失敗。macOS 沿用 NFC 的 `fcntl(F_GETPATH)` 與 `openat`，這兩者在 libc 是變參函式，Apple arm64 上未經測試，`/var` 對應 `/private/var` 的路徑可能被判為「已改變」。Core CI 只在 Windows 上執行，Unix 實作不在其中執行。
+
+來源：NFC `NvtFwCombiner.Infrastructure.Files`（`AtomicFileWriteScope`、`WindowsAtomicFileWriteScope`、`UnixAtomicFileWriteScope`）。[`AtomicFileWriteScopeTests`](../../../tests/Nvt.Core.Tests/IO/AtomicFileWriteScopeTests.cs) 涵蓋發布、僅建立、取消、清理、同層檔名、缺少或連結的父資料夾與 lease；[`WindowsAtomicFileWriteScopeTests`](../../../tests/Nvt.Core.Tests/IO/WindowsAtomicFileWriteScopeTests.cs) 涵蓋 NTSTATUS 對應。NFC 採用 Core 0.9.17 後即可刪除自己的副本。孤兒同層檔的解析器留在 NFC，因為 Core 沒有使用者。
