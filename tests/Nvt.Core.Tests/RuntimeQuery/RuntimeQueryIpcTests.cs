@@ -48,6 +48,11 @@ public sealed class RuntimeQueryIpcTests
         server.Start();
         await client.ConnectAsync(RuntimeQueryTestValues.ClientTimeoutMs, TestContext.Current.CancellationToken);
         await server.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromMilliseconds(RuntimeQueryTestValues.ShutdownBoundMs), TestContext.Current.CancellationToken);
+        var buffer = new byte[1];
+        int read = await client.ReadAsync(buffer, TestContext.Current.CancellationToken).AsTask()
+            .WaitAsync(TimeSpan.FromMilliseconds(RuntimeQueryTestValues.ShutdownBoundMs), TestContext.Current.CancellationToken);
+        Assert.Equal(0, read);
+        Assert.Throws<ObjectDisposedException>(server.Start);
     }
 
     /// <summary>Stop waits for an already-read request and preserves the complete flushed response.</summary>

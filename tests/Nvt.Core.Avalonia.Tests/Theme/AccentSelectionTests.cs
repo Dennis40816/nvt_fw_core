@@ -58,11 +58,17 @@ public sealed class AccentSelectionTests
         Assert.NotEqual(ResourceColor(consumer, "Nvt.Toggle.SwitchPointerOverBrush"), ResourceColor(consumer, "Nvt.Toggle.SwitchPressedBrush"));
     }
 
-    private static Color Blend(Color from, Color to, double amount) => Color.FromArgb(
-        Channel(from.A, to.A, amount), Channel(from.R, to.R, amount),
-        Channel(from.G, to.G, amount), Channel(from.B, to.B, amount));
-
-    private static byte Channel(byte from, byte to, double amount) => (byte)Math.Round(from + amount * (to - from));
+    // Selected, hover, pressed, foreground and filled-pressed colors for each application palette.
+    private static string[] BlendedColors(string tool, bool dark) => (tool, dark) switch
+    {
+        ("NFC", false) => ["#D5E1FB", "#E3EBFC", "#DCE6FC", "#113D9D", "#113EA0"],
+        ("NFC", true) => ["#223755", "#20334F", "#243B5C", "#BEDAFB", "#A4CBFB"],
+        ("NFH", false) => ["#D8E4F0", "#E5EDF5", "#DFE8F2", "#1E4774", "#1E4876"],
+        ("NFH", true) => ["#203757", "#1E3350", "#223C5D", "#B9DAFE", "#9DCCFE"],
+        ("NFU", false) => ["#DEE5D1", "#E9EEE0", "#E4E9D9", "#334C09", "#344D08"],
+        ("NFU", true) => ["#2A3A24", "#263525", "#2D3E24", "#C3E182", "#AAD64A"],
+        _ => throw new ArgumentOutOfRangeException(nameof(tool)),
+    };
 
     /// <summary>Only seven application keys control public tokens and global Core styles in every selected interaction.</summary>
     [AvaloniaTheory]
@@ -238,13 +244,12 @@ public sealed class AccentSelectionTests
             Flush(host);
             Assert.Equal(dark ? ThemeVariant.Dark : ThemeVariant.Light, List.ActualThemeVariant);
             var expected = AccentSelectionScope.Palette(tool, dark);
-            Color surface = Color.Parse(dark ? "#111827" : "#FFFFFF");
-            Color text = Color.Parse(dark ? "#F8FAFC" : "#0F172A");
-            expected["Nvt.Controls.SelectedBrush"] = Blend(surface, expected["NfcAccentBrush"], dark ? 0.22 : 0.18);
-            expected["Nvt.Controls.SelectedPointerOverBrush"] = Blend(surface, expected["NfcAccentBrush"], dark ? 0.19 : 0.12);
-            expected["Nvt.Controls.SelectedPressedBrush"] = Blend(surface, expected["NfcAccentBrush"], dark ? 0.25 : 0.15);
-            expected["Nvt.Controls.SelectedForegroundBrush"] = Blend(expected["NfcAccentStrongBrush"], text, dark ? 0.45 : 0.22);
-            expected["Nvt.Toggle.SelectedPressedBrush"] = Blend(expected["NfcAccentStrongBrush"], text, 0.2);
+            string[] blended = BlendedColors(tool, dark);
+            expected["Nvt.Controls.SelectedBrush"] = Color.Parse(blended[0]);
+            expected["Nvt.Controls.SelectedPointerOverBrush"] = Color.Parse(blended[1]);
+            expected["Nvt.Controls.SelectedPressedBrush"] = Color.Parse(blended[2]);
+            expected["Nvt.Controls.SelectedForegroundBrush"] = Color.Parse(blended[3]);
+            expected["Nvt.Toggle.SelectedPressedBrush"] = Color.Parse(blended[4]);
             expected["Nvt.Button.PrimaryLabelBrush"] = Color.Parse(dark ? "#0B1220" : "#FFFFFF");
             VerifyTokens(expected);
             Color strong = expected["Nvt.Controls.SelectedForegroundBrush"];

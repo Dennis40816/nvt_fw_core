@@ -18,17 +18,17 @@ public sealed class ConsoleSourceMenuTests
     /// <summary>Clear removes undeclared sources from an open menu while keeping declared zero-count sources.</summary>
     [AvaloniaFact]
     public void OpenSourceMenuRefreshesCatalogAfterClearWithoutBindingErrors()
-        => AssertCatalogChange(fixture => fixture.Store.Clear(), maxEntries: 100, "transient");
+        => AssertCatalogChange(fixture => fixture.Store.Clear(), maxEntries: 100, ["All sources · 0", "Application · 0", "Drawing · 0", "Idle · 0"], "transient");
 
     /// <summary>Capacity eviction removes an undeclared source without dismissing the menu.</summary>
     [AvaloniaFact]
     public void OpenSourceMenuRefreshesCatalogAfterEvictionWithoutBindingErrors()
-        => AssertCatalogChange(fixture => fixture.Store.Add(LogLevel.Info, "app", "replacement"), maxEntries: 2, "transient");
+        => AssertCatalogChange(fixture => fixture.Store.Add(LogLevel.Info, "app", "replacement"), maxEntries: 2, ["All sources · 2", "Application · 2", "Drawing · 0", "Idle · 0"], "transient");
 
     /// <summary>A newly observed source appears in the same open menu.</summary>
     [AvaloniaFact]
     public void OpenSourceMenuRefreshesCatalogAfterNewSourceWithoutBindingErrors()
-        => AssertCatalogChange(fixture => fixture.Store.Add(LogLevel.Info, "new-source", "new event"), maxEntries: 100, null);
+        => AssertCatalogChange(fixture => fixture.Store.Add(LogLevel.Info, "new-source", "new event"), maxEntries: 100, ["All sources · 3", "Application · 1", "Drawing · 0", "Idle · 0", "transient · 1", "new-source · 1"], null);
 
     /// <summary>Bindings retained independently of the menu resolve a missing ID as unchecked with zero events.</summary>
     [AvaloniaTheory]
@@ -105,7 +105,7 @@ public sealed class ConsoleSourceMenuTests
         finally { window.Close(); }
     }
 
-    private static void AssertCatalogChange(Action<ConsoleTestStore> change, int maxEntries, string? removedId)
+    private static void AssertCatalogChange(Action<ConsoleTestStore> change, int maxEntries, string[] expectedHeaders, string? removedId)
     {
         using var fixture = new ConsoleTestStore(maxEntries);
         fixture.Store.Add(LogLevel.Info, "transient", "first event");
@@ -118,7 +118,7 @@ public sealed class ConsoleSourceMenuTests
         {
             using var log = new ConsoleBindingLogScope();
             var menu = OpenSources(toolbar, window);
-            AssertCatalog(menu, controller);
+            AssertCatalog(menu, ["All sources · 2", "Application · 1", "Drawing · 0", "Idle · 0", "transient · 1"]);
             var previous = menu.Items.Cast<MenuItem>().ToArray();
             var commands = previous.Select(item => item.Command!).ToArray();
             fixture.UtcNow += TimeSpan.FromSeconds(1);
@@ -127,7 +127,7 @@ public sealed class ConsoleSourceMenuTests
             ConsoleTestView.Pump(window);
             Assert.True(menu.IsOpen);
             Assert.Same(menu, toolbar.FindControl<Button>("Sources")!.Flyout);
-            AssertCatalog(menu, controller);
+            AssertCatalog(menu, expectedHeaders);
             if (removedId is not null) Assert.DoesNotContain(controller.Projection.Sources, source => source.SourceId == removedId);
             else Assert.Contains(controller.Projection.Sources, source => source.SourceId == "new-source");
             Assert.All(previous, item => { Assert.Null(item.Command); Assert.False(item.IsEnabled); });
@@ -147,10 +147,8 @@ public sealed class ConsoleSourceMenuTests
         return menu;
     }
 
-    private static void AssertCatalog(MenuFlyout menu, ConsoleController controller)
+    private static void AssertCatalog(MenuFlyout menu, string[] expected)
     {
-        var expected = controller.Projection.Sources.Select(source => $"{source.DisplayName} · {controller.Projection.SourceCounts.GetValueOrDefault(source.SourceId)}")
-            .Prepend($"All sources · {controller.Projection.SourceCounts.Values.Sum()}");
         Assert.Equal(expected, menu.Items.Cast<MenuItem>().Select(item => Assert.IsType<string>(item.Header)));
         Assert.All(menu.Items.Cast<MenuItem>(), item => Assert.True(item.IsChecked));
     }
