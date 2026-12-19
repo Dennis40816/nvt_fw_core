@@ -1,6 +1,5 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
-using System.Diagnostics;
 using Nvt.Core.Time;
 using Xunit;
 
@@ -163,15 +162,15 @@ public sealed class DelegateTimeProviderTests
     public void DefaultTimestampUsesStopwatch()
     {
         var provider = new DelegateTimeProvider(() => throw new InvalidOperationException("Unexpected UTC read."));
-        var before = Stopwatch.GetTimestamp();
+        var before = TimeProvider.System.GetTimestamp();
 
         var first = provider.GetTimestamp();
         var second = provider.GetTimestamp();
 
-        var after = Stopwatch.GetTimestamp();
+        var after = TimeProvider.System.GetTimestamp();
         Assert.InRange(first, before, after);
         Assert.InRange(second, first, after);
-        Assert.Equal(Stopwatch.Frequency, provider.TimestampFrequency);
+        Assert.Equal(TimeProvider.System.TimestampFrequency, provider.TimestampFrequency);
     }
 
     /// <summary>Inherited local reads preserve the UTC instant and use the base system time zone.</summary>
