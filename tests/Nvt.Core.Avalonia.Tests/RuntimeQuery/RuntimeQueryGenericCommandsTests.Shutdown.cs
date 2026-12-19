@@ -1,6 +1,5 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
-using System.Reflection;
 using Avalonia.Headless.XUnit;
 using Nvt.Core.Avalonia.RuntimeQuery;
 using Nvt.Core.Avalonia.Threading;
@@ -17,16 +16,18 @@ public sealed partial class RuntimeQueryGenericCommandsTests
     {
         var navigation = new TestNavigation();
         var router = Router(Options(navigation: navigation));
-        var parser = typeof(RuntimeQueryCommandLine).GetMethod("TryParseCommandLine", BindingFlags.Static | BindingFlags.NonPublic)!;
         string[] commandLine = ["query", "page", "--name"];
-        object?[] parameters = [commandLine, router.RegisteredCommands, null, null, null, null, null];
-        Assert.True((bool)parser.Invoke(null, parameters)!);
-        Assert.Null(parameters[6]);
-        var command = Assert.IsType<string>(parameters[2]);
-        Assert.Equal("page", command);
-        var args = Assert.IsType<Dictionary<string, string>>(parameters[3]);
+        var (request, handled, exitCode, output) = await RuntimeQueryTestValues.ReadCommandLineRequestAsync(commandLine, router.RegisteredCommands);
+
+        Assert.True(handled);
+        Assert.Equal(0, exitCode);
+        Assert.Equal(_emptyCommandLineReply, output);
+        Assert.Equal(RuntimeQueryTestValues.Version, request.Version);
+        Assert.Equal("page", request.Command);
+        Assert.NotNull(request.Args);
+        var args = request.Args;
         Assert.Equal(new KeyValuePair<string, string>("name", "true"), Assert.Single(args));
-        AssertFailure(await router.RouteAsync(command, args, TestContext.Current.CancellationToken),
+        AssertFailure(await router.RouteAsync(request.Command, args, TestContext.Current.CancellationToken),
             "UNKNOWN_PAGE", "Unknown page 'true'. Valid pages: zeta, alpha.");
         Assert.Equal("zeta", navigation.CurrentPage);
         Assert.Equal(0, navigation.SwitchCalls);

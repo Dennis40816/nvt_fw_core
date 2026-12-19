@@ -1,6 +1,5 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
-using System.Collections;
 using System.Collections.Concurrent;
 using System.Reflection;
 using Nvt.Core.LogConsole;
@@ -25,50 +24,53 @@ public sealed class AdmissionFenceTests
         using var waitCancellation = StoreRegressionSupport.CreateWaitCancellation();
         var callbacks = new ConcurrentQueue<Action>();
         using var store = new LogStore(maxPendingCharacters: 8, clock: LogStoreTests.FixedClock(), schedule: callbacks.Enqueue);
-        await VerifyLatestAsync(0, 0, [], false);
+        await VerifyPublishedAsync(0, 0, []);
         Assert.Equal(1, store.Add(LogLevel.Info, "app", "first"));
-        var version = await VerifyLatestAsync(0, 1, ["first"], true);
+        var version = await VerifyPendingAsync(0, 1, ["first"]);
         Assert.Equal(0, store.Add(LogLevel.Info, "app", "oversized"));
-        Assert.Equal(version, await VerifyLatestAsync(0, 1, ["first"], false));
+        Assert.Equal(version, await VerifyPublishedAsync(0, 1, ["first"]));
         Assert.True(store.AddBatch(store.Generation, [LogStoreTests.Write("two"), LogStoreTests.Write("three")]));
-        await VerifyLatestAsync(0, 3, ["first", "two", "three"], true);
+        await VerifyPendingAsync(0, 3, ["first", "two", "three"]);
         store.Clear();
-        await VerifyLatestAsync(1, 3, [], true);
+        await VerifyPendingAsync(1, 3, []);
         store.Clear();
-        await VerifyLatestAsync(2, 3, [], true);
+        await VerifyPendingAsync(2, 3, []);
         Assert.Equal(4, store.Add(LogLevel.Info, "app", "last"));
-        version = await VerifyLatestAsync(2, 4, ["last"], true);
+        version = await VerifyPendingAsync(2, 4, ["last"]);
         Assert.False(store.AddBatch(0, [LogStoreTests.Write("stale")]));
-        Assert.Equal(version, await VerifyLatestAsync(2, 4, ["last"], false));
+        Assert.Equal(version, await VerifyPublishedAsync(2, 4, ["last"]));
         Assert.True(store.AddBatch(store.Generation, []));
-        Assert.Equal(version, await VerifyLatestAsync(2, 4, ["last"], false));
+        Assert.Equal(version, await VerifyPublishedAsync(2, 4, ["last"]));
         Assert.Equal(2, store.RejectedCount);
         store.Dispose();
         TakeWriter()();
 
-        async Task<long> VerifyLatestAsync(long generation, long sequence, string[] messages, bool pending)
+        Task<long> VerifyPendingAsync(long generation, long sequence, string[] messages)
         {
             var capture = store.CaptureLatestAsync(waitCancellation.Token).AsTask();
-            if (pending)
-            {
-                Assert.True(StoreRegressionSupport.WaitUntil(() =>
-                {
-                    lock (Field("_gate")!)
-                        return capture.IsCompleted || Field("_snapshotWaiters") is ICollection { Count: > 0 };
-                }, waitCancellation.Token));
-                Assert.False(capture.IsCompleted);
-                TakeWriter()();
-            }
+            Assert.False(capture.IsCompleted);
+            TakeWriter()();
+            return VerifyCaptureAsync(capture, generation, sequence, messages);
+        }
+
+        Task<long> VerifyPublishedAsync(long generation, long sequence, string[] messages)
+        {
+            var capture = store.CaptureLatestAsync(waitCancellation.Token).AsTask();
+            return VerifyCaptureAsync(capture, generation, sequence, messages);
+        }
+
+        async Task<long> VerifyCaptureAsync(Task<LogSnapshot> capture, long generation, long sequence, string[] messages)
+        {
             using var snapshot = await capture.WaitAsync(waitCancellation.Token);
             Assert.Equal(generation, snapshot.Generation);
             Assert.Equal(sequence, snapshot.LastSequence);
             Assert.Equal(messages, snapshot.Entries.Select(entry => LogText.ReadAll(entry.TextContent)));
+            Assert.Equal(messages.Length, snapshot.EventCount);
             Assert.Equal(0, snapshot.EvictedCount);
             Assert.Empty(callbacks);
             return snapshot.Version;
         }
 
-        object? Field(string name) => typeof(LogStore).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(store);
         Action TakeWriter()
         {
             Action? callback = null;
