@@ -11,7 +11,7 @@ namespace Nvt.Core.Tests.Files.Windows;
 /// <summary>Verifies phase guards, unchanged namespaces and ownership through disposal.</summary>
 public sealed class WindowsStableRelativeWriteTreeLifecycleTests
 {
-    private static readonly byte[] Payload = [1, 2, 3, 4];
+    private static readonly byte[] _payload = [1, 2, 3, 4];
 
     /// <summary>Preparation rejects further writes before path admission or native creation.</summary>
     [Fact]
@@ -106,7 +106,7 @@ public sealed class WindowsStableRelativeWriteTreeLifecycleTests
         fixture.Tree.Dispose();
         AssertPayload(fixture.FinalPath);
         // Ordinary writes are possible once all promotion custody has been released.
-        TestFiles.WriteAllBytes(Path.Combine(fixture.FinalPath, "nested", "first.bin"), Payload);
+        TestFiles.WriteAllBytes(Path.Combine(fixture.FinalPath, "nested", "first.bin"), _payload);
     }
 
     /// <summary>Cleanup caches its result in every owning phase and disposal releases the parents.</summary>
@@ -253,8 +253,8 @@ public sealed class WindowsStableRelativeWriteTreeLifecycleTests
 
     private static void AssertPayload(string root)
     {
-        Assert.Equal(Payload, ReadSharedBytes(Path.Combine(root, "nested", "first.bin")));
-        Assert.Equal(Payload, ReadSharedBytes(Path.Combine(root, "nested", "second.bin")));
+        Assert.Equal(_payload, ReadSharedBytes(Path.Combine(root, "nested", "first.bin")));
+        Assert.Equal(_payload, ReadSharedBytes(Path.Combine(root, "nested", "second.bin")));
     }
 
     private static byte[] ReadSharedBytes(string path)
@@ -355,11 +355,11 @@ public sealed class WindowsStableRelativeWriteTreeLifecycleTests
         {
             using (FileStream file = Tree.CreateFile("nested/first.bin"))
             {
-                file.Write(Payload);
+                file.Write(_payload);
             }
             using (FileStream file = Tree.CreateFile("nested/second.bin"))
             {
-                file.Write(Payload);
+                file.Write(_payload);
             }
         }
 

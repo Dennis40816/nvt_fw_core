@@ -21,8 +21,8 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
     private const int HelperLifetimeSeconds = 30;
     private static readonly string[] _quietArguments = ["--mode", "silent-wait"];
     private static readonly string[] _exitArguments = ["--mode", "exit"];
-    private static readonly TimeSpan Watchdog = TimeSpan.FromSeconds(40);
-    private static readonly TimeSpan SchedulingMargin = TimeSpan.FromSeconds(4);
+    private static readonly TimeSpan _watchdog = TimeSpan.FromSeconds(40);
+    private static readonly TimeSpan _schedulingMargin = TimeSpan.FromSeconds(4);
     // Cancel() must return, not block on the termination it requests. A blocking callback waits for the 60 s helper,
     // so 10 s separates the regression from a loaded CI machine without comparing a short real-time budget.
     private static readonly TimeSpan _cancelReturnBound = TimeSpan.FromSeconds(10);
@@ -50,20 +50,20 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
         try
         {
             Task<ExternalProcessResult> run = runner.RunAsync(QuietWait(workspace.RootPath, TimeSpan.FromSeconds(60)), cancellation.Token).AsTask();
-            _ = await phases.ReachedAsync(ExternalProcessRunnerPhase.Started).WaitAsync(Watchdog, TestToken);
+            _ = await phases.ReachedAsync(ExternalProcessRunnerPhase.Started).WaitAsync(_watchdog, TestToken);
 
             long startTimestamp = TimeProvider.System.GetTimestamp();
             TimeSpan cancelReturned = await CancelWithinAsync(cancellation, _cancelReturnBound);
-            _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run.WaitAsync(Watchdog, TestToken));
+            _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run.WaitAsync(_watchdog, TestToken));
             TimeSpan runEnded = TimeProvider.System.GetElapsedTime(startTimestamp);
 
             Assert.True(cancelReturned < _cancelReturnBound, $"Cancel() took {cancelReturned}.");
-            Assert.True(runEnded < Fast.Deadline + SchedulingMargin, $"The run took {runEnded} after Cancel().");
+            Assert.True(runEnded < Fast.Deadline + _schedulingMargin, $"The run took {runEnded} after Cancel().");
             Assert.Equal(1, termination.Calls);
             Assert.False(phases.HasReached(ExternalProcessRunnerPhase.ResourcesReleased), "The custody released the process while its termination still ran.");
 
             termination.Open();
-            _ = await phases.ReachedAsync(ExternalProcessRunnerPhase.ResourcesReleased).WaitAsync(Watchdog, TestToken);
+            _ = await phases.ReachedAsync(ExternalProcessRunnerPhase.ResourcesReleased).WaitAsync(_watchdog, TestToken);
             Assert.Equal(1, termination.Calls);
         }
         finally
@@ -92,13 +92,13 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
                     QuietWait(workspace.RootPath, TimeSpan.FromMilliseconds(300)),
                     TestToken)
                 .AsTask()
-                .WaitAsync(Watchdog, TestToken);
+                .WaitAsync(_watchdog, TestToken);
 
             Assert.True(result.TimedOut);
             Assert.Equal(-1, result.ExitCode);
             Assert.Equal(ExternalProcessCleanup.TerminationUnconfirmed, result.Cleanup);
             TimeSpan cleanup = await phases.BetweenAsync(ExternalProcessRunnerPhase.TimeoutSignaled, ExternalProcessRunnerPhase.Returning);
-            Assert.True(cleanup < Fast.Deadline + SchedulingMargin, $"Cleanup took {cleanup}.");
+            Assert.True(cleanup < Fast.Deadline + _schedulingMargin, $"Cleanup took {cleanup}.");
         }
         finally
         {
@@ -129,7 +129,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
                     QuietWait(workspace.RootPath, TimeSpan.FromMilliseconds(300)),
                     TestToken)
                 .AsTask()
-                .WaitAsync(Watchdog, TestToken);
+                .WaitAsync(_watchdog, TestToken);
 
             Assert.True(result.TimedOut);
             Assert.Equal(ExternalProcessCleanup.TerminationUnconfirmed, result.Cleanup);
@@ -157,11 +157,11 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
         try
         {
             Task<ExternalProcessResult> run = runner.RunAsync(QuietWait(workspace.RootPath, TimeSpan.FromSeconds(60)), cancellation.Token).AsTask();
-            _ = await phases.ReachedAsync(ExternalProcessRunnerPhase.Started).WaitAsync(Watchdog, TestToken);
+            _ = await phases.ReachedAsync(ExternalProcessRunnerPhase.Started).WaitAsync(_watchdog, TestToken);
 
             // CancelWithinAsync throws if Cancel() blocks or faults; a refused termination must do neither.
             _ = await CancelWithinAsync(cancellation, _cancelReturnBound);
-            _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run.WaitAsync(Watchdog, TestToken));
+            _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run.WaitAsync(_watchdog, TestToken));
         }
         finally
         {
@@ -188,12 +188,12 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
                     QuietWait(workspace.RootPath, TimeSpan.FromMilliseconds(300)),
                     TestToken)
                 .AsTask()
-                .WaitAsync(Watchdog, TestToken);
+                .WaitAsync(_watchdog, TestToken);
 
             Assert.True(result.TimedOut);
             Assert.Equal(ExternalProcessCleanup.TerminationUnconfirmed, result.Cleanup);
             TimeSpan cleanup = await phases.BetweenAsync(ExternalProcessRunnerPhase.TimeoutSignaled, ExternalProcessRunnerPhase.Returning);
-            Assert.True(cleanup < Fast.Deadline + SchedulingMargin, $"Cleanup took {cleanup}.");
+            Assert.True(cleanup < Fast.Deadline + _schedulingMargin, $"Cleanup took {cleanup}.");
         }
         finally
         {
@@ -221,7 +221,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
                 QuietWait(workspace.RootPath, TimeSpan.FromMilliseconds(300)),
                 cancellation.Token)
             .AsTask()
-            .WaitAsync(Watchdog, TestToken));
+            .WaitAsync(_watchdog, TestToken));
         Assert.Null(cancelFailure);
     }
 
@@ -244,7 +244,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
                 QuickExit(workspace.RootPath),
                 cancellation.Token)
             .AsTask()
-            .WaitAsync(Watchdog, TestToken));
+            .WaitAsync(_watchdog, TestToken));
     }
 
     /// <summary>Cancellation race: cancellation after the terminal decision leaves the returned result unchanged.</summary>
@@ -265,7 +265,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
 
         ExternalProcessResult result = await runner.RunAsync(QuickExit(workspace.RootPath), cancellation.Token)
             .AsTask()
-            .WaitAsync(Watchdog, TestToken);
+            .WaitAsync(_watchdog, TestToken);
 
         Assert.Null(cancelFailure);
         Assert.Equal(0, result.ExitCode);
@@ -307,11 +307,11 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
                 .AsTask();
             if (cancel)
             {
-                _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run.WaitAsync(Watchdog, TestToken));
+                _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run.WaitAsync(_watchdog, TestToken));
                 return;
             }
 
-            ExternalProcessResult result = await run.WaitAsync(Watchdog, TestToken);
+            ExternalProcessResult result = await run.WaitAsync(_watchdog, TestToken);
             Assert.False(result.TimedOut);
             Assert.Equal(-1, result.ExitCode);
             Assert.Equal(ExternalProcessCleanup.TerminationUnconfirmed, result.Cleanup);

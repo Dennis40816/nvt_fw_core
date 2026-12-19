@@ -27,17 +27,17 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
 
         ExternalProcessResult result = await runner.RunAsync(QuickExit(workspace.RootPath), TestToken)
             .AsTask()
-            .WaitAsync(Watchdog, TestToken);
+            .WaitAsync(_watchdog, TestToken);
 
         Assert.Equal(0, result.ExitCode);
         Assert.Equal(ExternalProcessCleanup.OutputStreamHeldOpen, result.Cleanup);
         TimeSpan cleanup = await phases.BetweenAsync(ExternalProcessRunnerPhase.ExitSignaled, ExternalProcessRunnerPhase.Returning);
-        Assert.True(cleanup < Fast.Deadline + SchedulingMargin, $"Cleanup took {cleanup}.");
+        Assert.True(cleanup < Fast.Deadline + _schedulingMargin, $"Cleanup took {cleanup}.");
         Assert.True(phases.HasReached(ExternalProcessRunnerPhase.ReaderStopRequested));
         Assert.False(phases.HasReached(ExternalProcessRunnerPhase.ResourcesReleased), "Handles were released while a reader still ran.");
 
         stuck.SetException(new IOException("late reader fault"));
-        _ = await phases.ReachedAsync(ExternalProcessRunnerPhase.ResourcesReleased).WaitAsync(Watchdog, TestToken);
+        _ = await phases.ReachedAsync(ExternalProcessRunnerPhase.ResourcesReleased).WaitAsync(_watchdog, TestToken);
     }
 
     /// <summary>a reader fault without cancellation is a typed cleanup outcome, not an exception.</summary>
@@ -54,7 +54,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
 
         ExternalProcessResult result = await runner.RunAsync(QuickExit(workspace.RootPath), TestToken)
             .AsTask()
-            .WaitAsync(Watchdog, TestToken);
+            .WaitAsync(_watchdog, TestToken);
 
         Assert.Equal(0, result.ExitCode);
         Assert.Equal(ExternalProcessCleanup.OutputReadFailed, result.Cleanup);
@@ -77,7 +77,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
             FirstReader(stop => ExternalProcessRunnerSeams.Production.Drain(null!, stop)), capacity);
 
         ExternalProcessResult result = await runner.RunAsync(QuickExit(workspace.RootPath), TestToken)
-            .AsTask().WaitAsync(Watchdog, TestToken);
+            .AsTask().WaitAsync(_watchdog, TestToken);
 
         Assert.Equal(0, result.ExitCode);
         Assert.False(result.TimedOut);
@@ -105,7 +105,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
                 QuietWait(workspace.RootPath, TimeSpan.FromSeconds(60)),
                 cancellation.Token)
             .AsTask()
-            .WaitAsync(Watchdog, TestToken));
+            .WaitAsync(_watchdog, TestToken));
     }
 
     /// <summary>With real processes, a background process holding stdout after a natural exit is bounded and fails closed.</summary>
@@ -126,14 +126,14 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
                 ProbeTree(workspace.RootPath, "tree-root-exit", marker, TimeSpan.FromSeconds(HelperLifetimeSeconds * 2)),
                 TestToken)
             .AsTask()
-            .WaitAsync(Watchdog, TestToken);
+            .WaitAsync(_watchdog, TestToken);
 
         Assert.False(result.TimedOut);
         Assert.Equal(0, result.ExitCode);
         Assert.Equal(ExternalProcessCleanup.OutputStreamHeldOpen, result.Cleanup);
         Assert.True(phases.HasReached(ExternalProcessRunnerPhase.OutputHeldAfterExit));
         TimeSpan cleanup = await phases.BetweenAsync(ExternalProcessRunnerPhase.ExitSignaled, ExternalProcessRunnerPhase.Returning);
-        Assert.True(cleanup < ExternalProcessCleanupTiming.Default.Deadline + SchedulingMargin, $"Cleanup took {cleanup}.");
+        Assert.True(cleanup < ExternalProcessCleanupTiming.Default.Deadline + _schedulingMargin, $"Cleanup took {cleanup}.");
     }
 
     /// <summary>With real processes, cancellation after the direct child exited, while its output is held, ends canceled in time.</summary>
@@ -162,11 +162,11 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
                 ProbeTree(workspace.RootPath, "tree-root-exit", marker, TimeSpan.FromSeconds(HelperLifetimeSeconds * 2)),
                 cancellation.Token)
             .AsTask()
-            .WaitAsync(Watchdog, TestToken));
+            .WaitAsync(_watchdog, TestToken));
 
         Assert.True(cancelReturned < _cancelReturnBound, $"Cancel() took {cancelReturned}.");
         TimeSpan cleanup = await phases.BetweenAsync(ExternalProcessRunnerPhase.ExitSignaled, ExternalProcessRunnerPhase.Returning);
-        Assert.True(cleanup < ExternalProcessCleanupTiming.Default.Deadline + SchedulingMargin, $"Cleanup took {cleanup}.");
+        Assert.True(cleanup < ExternalProcessCleanupTiming.Default.Deadline + _schedulingMargin, $"Cleanup took {cleanup}.");
     }
 
     /// <summary>With real processes, an orphan outside the tree walk holding stdout after a timeout is bounded and reported.</summary>
@@ -202,16 +202,16 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
 
             // Real parent-exited handshake: the pipe-holder is up, and its direct parent (inner) has actually
             // exited, and both facts are confirmed before the timeout that starts termination.
-            await SpinUntilAsync(() => HasExited(innerPid), Watchdog);
+            await SpinUntilAsync(() => HasExited(innerPid), _watchdog);
             Assert.False(HasExited(pingPid), "The pipe-holding orphan exited before termination could be exercised.");
             Assert.False(phases.HasReached(ExternalProcessRunnerPhase.TimeoutSignaled), "Timeout preceded the parent-exited handshake.");
 
             // Startup is bounded by the watchdog, but only this signal-ordered clock advance can time out the run.
-            await time.WhenPendingAsync(1, timeout, TestToken).WaitAsync(Watchdog, TestToken);
+            await time.WhenPendingAsync(1, timeout, TestToken).WaitAsync(_watchdog, TestToken);
             time.Advance(timeout);
             await AdvanceToReaderStopAsync(time, timing, phases);
 
-            ExternalProcessResult result = await run.WaitAsync(Watchdog, TestToken);
+            ExternalProcessResult result = await run.WaitAsync(_watchdog, TestToken);
 
             Assert.True(result.TimedOut);
             Assert.Equal(ExternalProcessCleanup.OutputStreamHeldOpen, result.Cleanup);
@@ -265,14 +265,14 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
             pingPid = await ReadPidAsync(pingPidFile, run);
             await WaitForFileAsync(orphanReady, run);
             int innerPid = await ReadPidAsync(innerPidFile, run);
-            await SpinUntilAsync(() => HasExited(innerPid), Watchdog);
+            await SpinUntilAsync(() => HasExited(innerPid), _watchdog);
 
             // A writer's ready file does not prove the drain has captured its output. The next read does.
-            await captured.Task.WaitAsync(Watchdog, TestToken);
+            await captured.Task.WaitAsync(_watchdog, TestToken);
             await AdvanceToReaderStopAsync(time, timing, phases);
             // Keep the clock inside the stop reserve until the production drains have actually returned.
-            _ = await Task.WhenAll(readers).WaitAsync(Watchdog, TestToken);
-            ExternalProcessResult result = await run.WaitAsync(Watchdog, TestToken);
+            _ = await Task.WhenAll(readers).WaitAsync(_watchdog, TestToken);
+            ExternalProcessResult result = await run.WaitAsync(_watchdog, TestToken);
 
             Assert.False(HasExited(pingPid), "The real orphan must still hold the pipes when the run returns.");
             Assert.False(result.TimedOut);
@@ -295,9 +295,9 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
         ManualTimeProvider time, ExternalProcessCleanupTiming timing, PhaseRecorder phases)
     {
         // A phase hook runs before the cleanup timer is registered. Wait for the timer before moving time.
-        await time.WhenPendingAsync(1, timing.Deadline, TestToken).WaitAsync(Watchdog, TestToken);
+        await time.WhenPendingAsync(1, timing.Deadline, TestToken).WaitAsync(_watchdog, TestToken);
         time.Advance(timing.Deadline - timing.ReaderStopReserve);
-        _ = await phases.ReachedAsync(ExternalProcessRunnerPhase.ReaderStopRequested).WaitAsync(Watchdog, TestToken);
+        _ = await phases.ReachedAsync(ExternalProcessRunnerPhase.ReaderStopRequested).WaitAsync(_watchdog, TestToken);
     }
 
     private static async Task FinishClockedRunAsync(
@@ -307,24 +307,24 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
         if (!run.IsCompleted)
         {
             await cancellation.CancelAsync();
-            _ = await Task.WhenAny(run, phases.ReachedAsync(ExternalProcessRunnerPhase.TerminationStarted)).WaitAsync(Watchdog, TestToken);
+            _ = await Task.WhenAny(run, phases.ReachedAsync(ExternalProcessRunnerPhase.TerminationStarted)).WaitAsync(_watchdog, TestToken);
             if (!run.IsCompleted)
             {
-                _ = await Task.WhenAny(run, time.WhenPendingAsync(1, timing.Deadline, TestToken)).WaitAsync(Watchdog, TestToken);
+                _ = await Task.WhenAny(run, time.WhenPendingAsync(1, timing.Deadline, TestToken)).WaitAsync(_watchdog, TestToken);
                 time.Advance(timing.Deadline);
             }
         }
 
         try
         {
-            _ = await run.WaitAsync(Watchdog, TestToken);
+            _ = await run.WaitAsync(_watchdog, TestToken);
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
             // Emergency teardown after a failed setup/assertion still joins the invocation's custody.
         }
 
-        _ = await phases.ReachedAsync(ExternalProcessRunnerPhase.ResourcesReleased).WaitAsync(Watchdog, TestToken);
+        _ = await phases.ReachedAsync(ExternalProcessRunnerPhase.ResourcesReleased).WaitAsync(_watchdog, TestToken);
     }
 
     private static bool HasExited(int processId)
@@ -345,7 +345,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
         await WaitForFileAsync(path, run);
         long clock = TimeProvider.System.GetTimestamp();
         string? text = null;
-        while (TimeProvider.System.GetElapsedTime(clock) < Watchdog)
+        while (TimeProvider.System.GetElapsedTime(clock) < _watchdog)
         {
             try
             {
@@ -387,7 +387,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
             ExternalProcessResult result = await new SystemExternalProcessRunner()
                 .RunAsync(ProbeTree(ProcessProbe.DetachedWorkingDirectory(workspace), "detached-descendant-root", marker, TimeSpan.FromSeconds(60)), TestToken)
                 .AsTask()
-                .WaitAsync(Watchdog, TestToken);
+                .WaitAsync(_watchdog, TestToken);
             descendant = await ReadPidAsync(marker, Task.CompletedTask);
 
             Assert.Equal(0, result.ExitCode);
@@ -413,7 +413,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
     private static async Task WaitForFileAsync(string path, Task run)
     {
         long clock = TimeProvider.System.GetTimestamp();
-        while (!File.Exists(path) && !run.IsCompleted && TimeProvider.System.GetElapsedTime(clock) < Watchdog)
+        while (!File.Exists(path) && !run.IsCompleted && TimeProvider.System.GetElapsedTime(clock) < _watchdog)
         {
             // Polls an external process's readiness file; ordering of the runner itself uses the phase seam.
             await Task.Delay(100, TestToken);
