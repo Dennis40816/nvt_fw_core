@@ -37,7 +37,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
         Assert.False(phases.HasReached(ExternalProcessRunnerPhase.ResourcesReleased), "Handles were released while a reader still ran.");
 
         stuck.SetException(new IOException("late reader fault"));
-        _ = await phases.Reached(ExternalProcessRunnerPhase.ResourcesReleased).WaitAsync(Watchdog, TestToken);
+        _ = await phases.ReachedAsync(ExternalProcessRunnerPhase.ResourcesReleased).WaitAsync(Watchdog, TestToken);
     }
 
     /// <summary>a reader fault without cancellation is a typed cleanup outcome, not an exception.</summary>
@@ -297,7 +297,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
         // A phase hook runs before the cleanup timer is registered. Wait for the timer before moving time.
         await time.WhenPendingAsync(1, timing.Deadline, TestToken).WaitAsync(Watchdog, TestToken);
         time.Advance(timing.Deadline - timing.ReaderStopReserve);
-        _ = await phases.Reached(ExternalProcessRunnerPhase.ReaderStopRequested).WaitAsync(Watchdog, TestToken);
+        _ = await phases.ReachedAsync(ExternalProcessRunnerPhase.ReaderStopRequested).WaitAsync(Watchdog, TestToken);
     }
 
     private static async Task FinishClockedRunAsync(
@@ -307,7 +307,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
         if (!run.IsCompleted)
         {
             cancellation.Cancel();
-            _ = await Task.WhenAny(run, phases.Reached(ExternalProcessRunnerPhase.TerminationStarted)).WaitAsync(Watchdog, TestToken);
+            _ = await Task.WhenAny(run, phases.ReachedAsync(ExternalProcessRunnerPhase.TerminationStarted)).WaitAsync(Watchdog, TestToken);
             if (!run.IsCompleted)
             {
                 _ = await Task.WhenAny(run, time.WhenPendingAsync(1, timing.Deadline, TestToken)).WaitAsync(Watchdog, TestToken);
@@ -324,7 +324,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
             // Emergency teardown after a failed setup/assertion still joins the invocation's custody.
         }
 
-        _ = await phases.Reached(ExternalProcessRunnerPhase.ResourcesReleased).WaitAsync(Watchdog, TestToken);
+        _ = await phases.ReachedAsync(ExternalProcessRunnerPhase.ResourcesReleased).WaitAsync(Watchdog, TestToken);
     }
 
     private static bool HasExited(int processId)

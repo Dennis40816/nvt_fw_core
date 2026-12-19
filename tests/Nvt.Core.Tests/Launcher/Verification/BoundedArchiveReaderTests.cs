@@ -358,7 +358,7 @@ public sealed class BoundedArchiveReaderTests
     public async Task NegativeEntryLimitsPreserveArgumentOrder(string operation, string expectedParameter)
     {
         ArgumentOutOfRangeException exception = await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
-            InvokeRead(operation, null!, -1, null!, null).AsTask());
+            InvokeReadAsync(operation, null!, -1, null!, null).AsTask());
 
         Assert.Equal(expectedParameter, exception.ParamName);
     }
@@ -379,7 +379,7 @@ public sealed class BoundedArchiveReaderTests
         await using var destination = new MemoryStream();
 
         ArgumentNullException exception = await Assert.ThrowsAsync<ArgumentNullException>(() =>
-            InvokeRead(operation, hasSource ? source : null!, 0, null!,
+            InvokeReadAsync(operation, hasSource ? source : null!, 0, null!,
                 hasDestination ? destination : null).AsTask());
 
         Assert.Equal(expectedParameter, exception.ParamName);
@@ -539,7 +539,7 @@ public sealed class BoundedArchiveReaderTests
         Assert.Equal("path", exception.ParamName);
     }
 
-    private static ValueTask<BoundedArchiveReadResult> InvokeRead(
+    private static ValueTask<BoundedArchiveReadResult> InvokeReadAsync(
         string operation, Stream source, long length, ExpandedByteBudget budget, Stream? destination) =>
         operation switch
         {

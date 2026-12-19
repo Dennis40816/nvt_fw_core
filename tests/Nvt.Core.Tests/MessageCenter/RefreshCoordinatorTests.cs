@@ -33,7 +33,7 @@ public sealed class RefreshCoordinatorTests
         var firstGate = Gate();
         var nextGate = Gate();
         var script = new RefreshScript(firstGate.Task, nextGate.Task);
-        var coordinator = new MessageCenterRefreshCoordinator(script.Refresh);
+        var coordinator = new MessageCenterRefreshCoordinator(script.RefreshAsync);
 
         Task first = context.Invoke(() => coordinator.RefreshAsync(reloadSources, ownerToken.Token));
         Assert.False(first.IsCompleted);
@@ -65,9 +65,9 @@ public sealed class RefreshCoordinatorTests
         using var firstToken = new CancellationTokenSource();
         using var nextToken = new CancellationTokenSource();
         var script = new RefreshScript(Task.CompletedTask, Task.CompletedTask);
-        var coordinator = new MessageCenterRefreshCoordinator(script.Refresh);
+        var coordinator = new MessageCenterRefreshCoordinator(script.RefreshAsync);
 
-        Task first = Request(coordinator, afterCurrent, reloadSources, firstToken.Token);
+        Task first = RequestAsync(coordinator, afterCurrent, reloadSources, firstToken.Token);
         Assert.True(first.IsCompletedSuccessfully);
         await LogOutcomeAsync(script.Log, "first", first);
         Task next = coordinator.RefreshAsync(!reloadSources, nextToken.Token);
@@ -93,7 +93,7 @@ public sealed class RefreshCoordinatorTests
         using var waiterToken = new CancellationTokenSource();
         var gate = Gate();
         var script = new RefreshScript(gate.Task);
-        var coordinator = new MessageCenterRefreshCoordinator(script.Refresh);
+        var coordinator = new MessageCenterRefreshCoordinator(script.RefreshAsync);
 
         Task owner = context.Invoke(() => coordinator.RefreshAsync(activeReload, ownerToken.Token));
         Task waiter = coordinator.RefreshAsync(joiningReload, waiterToken.Token);
@@ -129,7 +129,7 @@ public sealed class RefreshCoordinatorTests
         var observationGate = Gate();
         var reloadGate = Gate();
         var script = new RefreshScript(observationGate.Task, reloadGate.Task);
-        var coordinator = new MessageCenterRefreshCoordinator(script.Refresh);
+        var coordinator = new MessageCenterRefreshCoordinator(script.RefreshAsync);
         Task owner = ownerContext.Invoke(() => coordinator.RefreshAsync(false, ownerToken.Token));
         Task first = firstContext.Invoke(() => coordinator.RefreshAsync(true, firstToken.Token));
         Task second = secondContext.Invoke(() => coordinator.RefreshAsync(true, secondToken.Token));
@@ -181,7 +181,7 @@ public sealed class RefreshCoordinatorTests
         using var lateToken = new CancellationTokenSource();
         var gate = Gate();
         var script = new RefreshScript(gate.Task);
-        var coordinator = new MessageCenterRefreshCoordinator(script.Refresh);
+        var coordinator = new MessageCenterRefreshCoordinator(script.RefreshAsync);
         Task owner = context.Invoke(() => coordinator.RefreshAsync(activeReload, ownerToken.Token));
         Task waiter = coordinator.RefreshAsync(false, waiterToken.Token);
 
@@ -220,7 +220,7 @@ public sealed class RefreshCoordinatorTests
         var currentGate = Gate();
         var afterGate = Gate();
         var script = new RefreshScript(currentGate.Task, afterGate.Task);
-        var coordinator = new MessageCenterRefreshCoordinator(script.Refresh);
+        var coordinator = new MessageCenterRefreshCoordinator(script.RefreshAsync);
         Task owner = ownerContext.Invoke(() => coordinator.RefreshAsync(activeReload, ownerToken.Token));
         Task after = afterContext.Invoke(
             () => coordinator.RefreshAfterCurrentAsync(requestedReload, afterToken.Token));
@@ -264,7 +264,7 @@ public sealed class RefreshCoordinatorTests
         var currentGate = Gate();
         var newerGate = Gate();
         var script = new RefreshScript(currentGate.Task, newerGate.Task);
-        var coordinator = new MessageCenterRefreshCoordinator(script.Refresh);
+        var coordinator = new MessageCenterRefreshCoordinator(script.RefreshAsync);
         Task owner = ownerContext.Invoke(() => coordinator.RefreshAsync(false, ownerToken.Token));
         Task after = afterContext.Invoke(
             () => coordinator.RefreshAfterCurrentAsync(requestedReload, afterToken.Token));
@@ -307,11 +307,11 @@ public sealed class RefreshCoordinatorTests
         var nextGate = Gate();
         var failure = new InvalidOperationException("Synthetic active failure.");
         var script = new RefreshScript(currentGate.Task, nextGate.Task);
-        var coordinator = new MessageCenterRefreshCoordinator(script.Refresh);
+        var coordinator = new MessageCenterRefreshCoordinator(script.RefreshAsync);
         bool activeReload = afterCurrent;
         Task owner = ownerContext.Invoke(() => coordinator.RefreshAsync(activeReload, ownerToken.Token));
         Task next = nextContext.Invoke(
-            () => Request(coordinator, afterCurrent, requestedReload, nextToken.Token));
+            () => RequestAsync(coordinator, afterCurrent, requestedReload, nextToken.Token));
 
         Fail(currentGate, cancelActive, ownerToken, failure);
         await nextContext.RunNextAsync();
@@ -347,10 +347,10 @@ public sealed class RefreshCoordinatorTests
         var gate = Gate();
         var failure = new InvalidOperationException("Synthetic active failure.");
         var script = new RefreshScript(gate.Task, Task.CompletedTask);
-        var coordinator = new MessageCenterRefreshCoordinator(script.Refresh);
+        var coordinator = new MessageCenterRefreshCoordinator(script.RefreshAsync);
         Task owner = ownerContext.Invoke(() => coordinator.RefreshAsync(afterCurrent, ownerToken.Token));
         Task waiter = waiterContext.Invoke(
-            () => Request(coordinator, afterCurrent, !afterCurrent, waiterToken.Token));
+            () => RequestAsync(coordinator, afterCurrent, !afterCurrent, waiterToken.Token));
 
         await waiterToken.CancelAsync();
         await waiterContext.CompleteAsync(waiter);
@@ -384,7 +384,7 @@ public sealed class RefreshCoordinatorTests
         var gate = Gate();
         var failure = new InvalidOperationException("Synthetic active failure.");
         var script = new RefreshScript(gate.Task, Task.CompletedTask);
-        var coordinator = new MessageCenterRefreshCoordinator(script.Refresh);
+        var coordinator = new MessageCenterRefreshCoordinator(script.RefreshAsync);
         Task owner = context.Invoke(() => coordinator.RefreshAsync(false, ownerToken.Token));
         Task waiter = coordinator.RefreshAsync(false, waiterToken.Token);
 
@@ -422,9 +422,9 @@ public sealed class RefreshCoordinatorTests
         var nextGate = Gate();
         var failure = new InvalidOperationException("Synthetic fresh failure.");
         var script = new RefreshScript(currentGate.Task, nextGate.Task, Task.CompletedTask);
-        var coordinator = new MessageCenterRefreshCoordinator(script.Refresh);
+        var coordinator = new MessageCenterRefreshCoordinator(script.RefreshAsync);
         Task owner = ownerContext.Invoke(() => coordinator.RefreshAsync(false, ownerToken.Token));
-        Task next = nextContext.Invoke(() => Request(coordinator, afterCurrent, true, nextToken.Token));
+        Task next = nextContext.Invoke(() => RequestAsync(coordinator, afterCurrent, true, nextToken.Token));
 
         currentGate.SetResult();
         await nextContext.RunNextAsync();
@@ -461,7 +461,7 @@ public sealed class RefreshCoordinatorTests
         var newGate = Gate();
         var failure = new InvalidOperationException("Synthetic older failure.");
         var script = new RefreshScript(oldGate.Task, newGate.Task);
-        var coordinator = new MessageCenterRefreshCoordinator(script.Refresh);
+        var coordinator = new MessageCenterRefreshCoordinator(script.RefreshAsync);
         Task old = oldContext.Invoke(() => coordinator.RefreshAsync(true, oldToken.Token));
         if (outcome == 0) oldGate.SetResult();
         else Fail(oldGate, outcome == 2, oldToken, failure);
@@ -501,16 +501,16 @@ public sealed class RefreshCoordinatorTests
         using var retryToken = new CancellationTokenSource();
         var failure = new InvalidOperationException("Synthetic synchronous failure.");
         var log = new List<Trace>();
-        Task Refresh(bool reloadSources, CancellationToken cancellationToken)
+        Task RefreshAsync(bool reloadSources, CancellationToken cancellationToken)
         {
             log.Add(new("refresh", reloadSources, Token: cancellationToken));
             if (log.Count == 1) throw failure;
             return Task.CompletedTask;
         }
-        var coordinator = new MessageCenterRefreshCoordinator(Refresh);
+        var coordinator = new MessageCenterRefreshCoordinator(RefreshAsync);
 
         Exception? observed = await Record.ExceptionAsync(
-            () => Request(coordinator, afterCurrent, false, firstToken.Token));
+            () => RequestAsync(coordinator, afterCurrent, false, firstToken.Token));
         Assert.Same(failure, observed);
         log.Add(new("first:failed", Error: observed));
         Task retry = coordinator.RefreshAsync(true, retryToken.Token);
@@ -534,9 +534,9 @@ public sealed class RefreshCoordinatorTests
         using var cancellation = new CancellationTokenSource();
         await cancellation.CancelAsync();
         var script = new RefreshScript(Task.CompletedTask);
-        var coordinator = new MessageCenterRefreshCoordinator(script.Refresh);
+        var coordinator = new MessageCenterRefreshCoordinator(script.RefreshAsync);
 
-        Task request = Request(coordinator, afterCurrent, reloadSources, cancellation.Token);
+        Task request = RequestAsync(coordinator, afterCurrent, reloadSources, cancellation.Token);
         await LogOutcomeAsync(script.Log, "request", request);
 
         Assert.Equal(new Trace[]
@@ -557,10 +557,10 @@ public sealed class RefreshCoordinatorTests
         using var nextToken = new CancellationTokenSource();
         var gate = Gate();
         var script = new RefreshScript(gate.Task, Task.CompletedTask);
-        var coordinator = new MessageCenterRefreshCoordinator(script.Refresh);
+        var coordinator = new MessageCenterRefreshCoordinator(script.RefreshAsync);
         Task owner = ownerContext.Invoke(() => coordinator.RefreshAsync(false, ownerToken.Token));
         Task next = nextContext.Invoke(
-            () => Request(coordinator, afterCurrent, !afterCurrent, nextToken.Token));
+            () => RequestAsync(coordinator, afterCurrent, !afterCurrent, nextToken.Token));
 
         gate.SetResult();
         await nextContext.WaitForPostAsync();
@@ -586,13 +586,13 @@ public sealed class RefreshCoordinatorTests
         using var nextToken = new CancellationTokenSource();
         var gate = Gate();
         var log = new List<Trace>();
-        Task Refresh(bool reloadSources, CancellationToken cancellationToken)
+        Task RefreshAsync(bool reloadSources, CancellationToken cancellationToken)
         {
             Assert.Same(context, SynchronizationContext.Current);
             log.Add(new("refresh", reloadSources, Token: cancellationToken));
             return reloadSources ? Task.CompletedTask : gate.Task;
         }
-        var coordinator = new MessageCenterRefreshCoordinator(Refresh);
+        var coordinator = new MessageCenterRefreshCoordinator(RefreshAsync);
         Task owner = context.Invoke(() => coordinator.RefreshAsync(false, ownerToken.Token));
         Assert.Single(log);
         Task next = context.Invoke(() => coordinator.RefreshAsync(true, nextToken.Token));
@@ -613,7 +613,7 @@ public sealed class RefreshCoordinatorTests
 
     private static TaskCompletionSource Gate() => new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    private static Task Request(
+    private static Task RequestAsync(
         MessageCenterRefreshCoordinator coordinator, bool afterCurrent, bool reloadSources, CancellationToken token)
         => afterCurrent
             ? coordinator.RefreshAfterCurrentAsync(reloadSources, token)
@@ -663,7 +663,7 @@ public sealed class RefreshCoordinatorTests
 
         internal List<Trace> Log { get; } = [];
 
-        internal Task Refresh(bool reloadSources, CancellationToken cancellationToken)
+        internal Task RefreshAsync(bool reloadSources, CancellationToken cancellationToken)
         {
             Log.Add(new("refresh", reloadSources, Token: cancellationToken));
             return _attempts.Dequeue();

@@ -27,10 +27,10 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
         try
         {
             Task<ExternalProcessResult> first = runner.RunAsync(QuietWait(workspace.RootPath, TimeSpan.FromSeconds(60)), cancellation.Token).AsTask();
-            _ = await phases.Reached(ExternalProcessRunnerPhase.Started).WaitAsync(Watchdog, TestToken);
+            _ = await phases.ReachedAsync(ExternalProcessRunnerPhase.Started).WaitAsync(Watchdog, TestToken);
             _ = await CancelWithinAsync(cancellation, _cancelReturnBound);
             _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => first.WaitAsync(Watchdog, TestToken));
-            _ = await phases.Reached(ExternalProcessRunnerPhase.Detached).WaitAsync(Watchdog, TestToken);
+            _ = await phases.ReachedAsync(ExternalProcessRunnerPhase.Detached).WaitAsync(Watchdog, TestToken);
             Assert.Equal(1, budget.InUse);
 
             // The budget is full, so a new run is refused before any process starts.
@@ -42,7 +42,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
             // Settling the detached work frees the slot; the completion signal fires only after the release, so
             // the count is already zero when the test observes it. A new run is then accepted again.
             termination.Open();
-            _ = await phases.Reached(ExternalProcessRunnerPhase.ResourcesReleased).WaitAsync(Watchdog, TestToken);
+            _ = await phases.ReachedAsync(ExternalProcessRunnerPhase.ResourcesReleased).WaitAsync(Watchdog, TestToken);
             Assert.Equal(0, budget.InUse);
             ExternalProcessResult result = await runner.RunAsync(QuickExit(workspace.RootPath), TestToken)
                 .AsTask()
@@ -256,7 +256,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
             .WaitAsync(Watchdog, TestToken);
 
         Assert.Equal(0, result.ExitCode);
-        _ = await phases.Reached(ExternalProcessRunnerPhase.ResourcesReleaseFailed).WaitAsync(Watchdog, TestToken);
+        _ = await phases.ReachedAsync(ExternalProcessRunnerPhase.ResourcesReleaseFailed).WaitAsync(Watchdog, TestToken);
         Assert.False(phases.HasReached(ExternalProcessRunnerPhase.ResourcesReleased), "A failed disposal published the success signal.");
         Assert.Equal(5, disposal.Attempts);
         Assert.Equal(0, capacity.InUse);
@@ -297,14 +297,14 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
         try
         {
             Task<ExternalProcessResult> run = runner.RunAsync(QuietWait(workspace.RootPath, TimeSpan.FromSeconds(60)), cancellation.Token).AsTask();
-            _ = await phases.Reached(ExternalProcessRunnerPhase.Started).WaitAsync(Watchdog, TestToken);
+            _ = await phases.ReachedAsync(ExternalProcessRunnerPhase.Started).WaitAsync(Watchdog, TestToken);
             _ = await CancelWithinAsync(cancellation, _cancelReturnBound);
             _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run.WaitAsync(Watchdog, TestToken));
-            _ = await phases.Reached(ExternalProcessRunnerPhase.Detached).WaitAsync(Watchdog, TestToken);
+            _ = await phases.ReachedAsync(ExternalProcessRunnerPhase.Detached).WaitAsync(Watchdog, TestToken);
             Assert.Equal(1, capacity.InUse);
 
             termination.Open();
-            _ = await phases.Reached(ExternalProcessRunnerPhase.ResourcesReleaseFailed).WaitAsync(Watchdog, TestToken);
+            _ = await phases.ReachedAsync(ExternalProcessRunnerPhase.ResourcesReleaseFailed).WaitAsync(Watchdog, TestToken);
 
             Assert.False(phases.HasReached(ExternalProcessRunnerPhase.ResourcesReleased), "A failed disposal published the success signal.");
             Assert.Equal(5, disposal.Attempts);
