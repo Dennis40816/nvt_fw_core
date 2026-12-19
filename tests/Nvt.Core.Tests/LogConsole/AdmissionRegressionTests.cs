@@ -2,6 +2,7 @@
 
 using System.Collections.Concurrent;
 using Nvt.Core.LogConsole;
+using Nvt.Core.TestSupport;
 using Xunit;
 
 namespace Nvt.Core.Tests.LogConsole;
@@ -134,7 +135,7 @@ public sealed class AdmissionRegressionTests
     public async Task DiscardedOwnershipRemainsChargedUntilDisposeReturns(bool zeroCharge)
     {
         using var waitCancellation = StoreRegressionSupport.CreateWaitCancellation();
-        using var entered = new ManualResetEventSlim();
+        var entered = new SignalWait("content disposal entered");
         using var release = new ManualResetEventSlim();
         using var store = LogStoreTests.CreateStore(entries: 1, pending: 4);
         var content = new TestContent("seed", zeroCharge ? 0 : 4, () =>
@@ -148,7 +149,7 @@ public sealed class AdmissionRegressionTests
         var writer = Task.Run(() => LogStoreTests.Flush(store), waitCancellation.Token);
         try
         {
-            entered.Wait(waitCancellation.Token);
+            await entered.WaitAsync(waitCancellation.Token);
             for (var i = 0; i < 100; i++)
             {
                 Assert.Equal(0, store.Add(LogLevel.Info, "app", "next"));
