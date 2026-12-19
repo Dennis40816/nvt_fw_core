@@ -22,8 +22,9 @@ namespace Nvt.Core.Avalonia.Tests.LogConsole;
 
 internal sealed class ConsoleTestStore : IDisposable
 {
-    // Cross-thread scheduler queue; ConcurrentQueue protects enqueue/dequeue. Tests explicitly run the writer.
+    // Cross-thread queue; its lock keeps signaling complete before disposal. Tests explicitly run the writer.
     private readonly ConcurrentQueue<Action> _writer = new();
+    private readonly SemaphoreSlim _progress = new(0);
     // UI-thread-owned safety lifetime; cancellation is safe for background writer callbacks.
     private readonly CancellationTokenSource _safety = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
     // The UI test advances the fake clock; the writer reads it through atomic access.
@@ -37,7 +38,14 @@ internal sealed class ConsoleTestStore : IDisposable
     internal ConsoleTestStore(int maxEntries = 100)
     {
         _safety.CancelAfter(TimeSpan.FromSeconds(60));
-        Store = new LogStore(maxEntries: maxEntries, clock: new DelegateTimeProvider(() => UtcNow), schedule: callback => _writer.Enqueue(callback));
+        Store = new LogStore(maxEntries: maxEntries, clock: new DelegateTimeProvider(() => UtcNow), schedule: callback =>
+        {
+            lock (_writer)
+            {
+                _writer.Enqueue(callback);
+                _progress.Release();
+            }
+        });
     }
     internal void AddPublishedEntries(int count)
     {
@@ -50,20 +58,24 @@ internal sealed class ConsoleTestStore : IDisposable
     internal void Fence()
     {
         var capture = CaptureAndReleaseAsync(Store, _safety.Token);
+        var completion = capture.ContinueWith(_ => _progress.Release(), CancellationToken.None,
+            TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
         Until(() => capture.IsCompleted);
+        TaskBlock.UntilComplete(completion);
         TaskBlock.UntilComplete(capture);
     }
     private static async Task CaptureAndReleaseAsync(LogStore store, CancellationToken token)
     {
         using var snapshot = await store.CaptureLatestAsync(token).ConfigureAwait(false);
     }
+    // The condition must change through a scheduled writer callback or a Fence; the semaphore means "something may have changed".
     internal void Until(Func<bool> condition)
     {
         while (!condition())
         {
             _safety.Token.ThrowIfCancellationRequested();
             if (_writer.TryDequeue(out var callback)) TaskBlock.UntilComplete(Task.Run(callback, _safety.Token));
-            else SpinWait.SpinUntil(() => { _safety.Token.ThrowIfCancellationRequested(); return !_writer.IsEmpty || condition(); });
+            else TaskBlock.UntilComplete(_progress.WaitAsync(_safety.Token));
         }
     }
     internal ConsoleController Controller(ConsoleProjectionOptions? options = null,
@@ -76,8 +88,9 @@ internal sealed class ConsoleTestStore : IDisposable
     {
         Store.Dispose();
         // Waiting for queue availability must not run the very callback being awaited.
-        SpinWait.SpinUntil(() => { _safety.Token.ThrowIfCancellationRequested(); return !_writer.IsEmpty; });
+        while (_writer.IsEmpty) TaskBlock.UntilComplete(_progress.WaitAsync(_safety.Token));
         while (_writer.TryDequeue(out var callback)) TaskBlock.UntilComplete(Task.Run(callback, _safety.Token));
+        lock (_writer) _progress.Dispose();
         _safety.Dispose();
     }
 }
