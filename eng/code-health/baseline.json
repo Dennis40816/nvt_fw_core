@@ -2637,16 +2637,6 @@
     },
     {
       "rule": "CA2000",
-      "syntaxHash": "0406da2929977c756ff62bac74b19d8ec13fb1dd23810f44fe0cc3cb9db7d060",
-      "member": "Nvt.Core.Tests.Files.Windows.WindowsStableRelativeWriteTreeEdgesTests.WriteTreeRejectsMissingPolicyAndOverReservationWithoutResidue()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "CA2000",
-      "path": "tests/Nvt.Core.Tests/Files/Windows/WindowsStableRelativeWriteTreeEdgesTests.cs"
-    },
-    {
-      "rule": "CA2000",
       "syntaxHash": "15f9dd7583d81474a7eedba4c277b3484db070e5755bb64cbffc4c0cbe2d846b",
       "member": "Nvt.Core.Tests.IO.AtomicOutputWriteBytesTests.FrozenNfcWriteAtomicallyAsync(string,ReadOnlyMemory<byte>,CancellationToken,Func<string, FileStream>?)",
       "count": 1,
