@@ -60,9 +60,9 @@ public sealed class RuntimeQueryUiCancellationTests
                 queued.Set();
                 return pending;
             }, TestContext.Current.CancellationToken);
-            // This test body runs on the UI thread. It blocks the queue until the worker has enqueued dispatch, and it cancels before its first await.
+            // This test body runs on the UI thread. It blocks the queue until the worker has enqueued dispatch, and it requests cancellation before yielding to the queue.
             Assert.True(queued.Wait(RuntimeQueryTestValues.WaitBound, TestContext.Current.CancellationToken));
-            cancellation.Cancel();
+            await cancellation.CancelAsync();
             OperationCanceledException canceled = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => execution);
             Assert.Equal(cancellation.Token, canceled.CancellationToken);
             Assert.Equal(0, calls);
@@ -94,7 +94,7 @@ public sealed class RuntimeQueryUiCancellationTests
             UiThread.RegisterRunningDispatcher(Dispatcher.UIThread);
             var execution = handler(null, "1", cancellation.Token);
             await entered.Task.WaitAsync(RuntimeQueryTestValues.WaitBound, TestContext.Current.CancellationToken);
-            cancellation.Cancel();
+            await cancellation.CancelAsync();
             release.SetResult();
             Assert.Same(expected, await execution.WaitAsync(RuntimeQueryTestValues.WaitBound, TestContext.Current.CancellationToken));
         }

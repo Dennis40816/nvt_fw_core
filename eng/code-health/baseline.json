@@ -2047,16 +2047,6 @@
     },
     {
       "rule": "suppressions",
-      "syntaxHash": "730f5cf58209220c8bb07a0c13ba2ba6977761bc420cc4aca8f73a41274ed392",
-      "member": "MSBuild",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "WarningsNotAsErrors:VSTHRD103",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Nvt.Core.Avalonia.Tests.csproj"
-    },
-    {
-      "rule": "suppressions",
       "syntaxHash": "bb1ca5f022100d02ffa0107a5dda01b003a67f3a1e6d59ad9c3313f91cd2ed1d",
       "member": "MSBuild",
       "count": 1,
@@ -14837,26 +14827,6 @@
     },
     {
       "rule": "VSTHRD103",
-      "syntaxHash": "582c2ef7897d5a60433a9897cce6d2ea2e5cdb2c3063f0bb7f0c4bca83868662",
-      "member": "Nvt.Core.Avalonia.Tests.RuntimeQuery.RuntimeQueryUiCancellationTests.CancelledQueuedUiWorkNeverStartsHandler()",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "VSTHRD103",
-      "path": "tests/Nvt.Core.Avalonia.Tests/RuntimeQuery/RuntimeQueryUiCancellationTests.cs"
-    },
-    {
-      "rule": "VSTHRD103",
-      "syntaxHash": "582c2ef7897d5a60433a9897cce6d2ea2e5cdb2c3063f0bb7f0c4bca83868662",
-      "member": "Nvt.Core.Avalonia.Tests.RuntimeQuery.RuntimeQueryUiCancellationTests.StartedUiHandlerIgnoringTokenFinishesNormally()",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "VSTHRD103",
-      "path": "tests/Nvt.Core.Avalonia.Tests/RuntimeQuery/RuntimeQueryUiCancellationTests.cs"
-    },
-    {
-      "rule": "VSTHRD103",
       "syntaxHash": "64e8bd5ab81c613d87ce5067262f5fe6099ef951b8fd03b05876e8abd6f678f6",
       "member": "Nvt.Core.Tests.IO.AtomicOutputWriteBytesTests.FrozenNfcWriteAtomicallyAsync(string,ReadOnlyMemory<byte>,CancellationToken,Func<string, FileStream>?)",
       "count": 1,
@@ -14877,36 +14847,6 @@
     },
     {
       "rule": "VSTHRD103",
-      "syntaxHash": "582c2ef7897d5a60433a9897cce6d2ea2e5cdb2c3063f0bb7f0c4bca83868662",
-      "member": "Nvt.Core.Tests.Launcher.Transport.StableLauncherHandoffTests.StableLauncherHandoffHonorsCancellation()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "VSTHRD103",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/StableLauncherHandoffTests.cs"
-    },
-    {
-      "rule": "VSTHRD103",
-      "syntaxHash": "582c2ef7897d5a60433a9897cce6d2ea2e5cdb2c3063f0bb7f0c4bca83868662",
-      "member": "Nvt.Core.Tests.Launcher.Transport.StableLauncherHandoffTests.StableLauncherHandoffPreCancellationDisposesOwnedLeaseExactlyOnce()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "VSTHRD103",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/StableLauncherHandoffTests.cs"
-    },
-    {
-      "rule": "VSTHRD103",
-      "syntaxHash": "582c2ef7897d5a60433a9897cce6d2ea2e5cdb2c3063f0bb7f0c4bca83868662",
-      "member": "Nvt.Core.Tests.Launcher.Windows.StableManagedExecutableLaunchLeaseTests.CancelledLeaseCreationConsumesAndReleasesOwnedCustody()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "VSTHRD103",
-      "path": "tests/Nvt.Core.Tests/Launcher/Windows/StableManagedExecutableLaunchLeaseTests.cs"
-    },
-    {
-      "rule": "VSTHRD103",
       "syntaxHash": "04571d645b5733e4b0a1c3f909f46d4c2a04c8097a53c62ca0484400d3448479",
       "member": "Nvt.Core.Tests.LogConsole.CallbackBarrierTests.AdmitFromProducer(LogStore)",
       "count": 1,
@@ -14914,56 +14854,6 @@
       "owner": "NVT CORE",
       "symbol": "VSTHRD103",
       "path": "tests/Nvt.Core.Tests/LogConsole/CallbackBarrierTests.cs"
-    },
-    {
-      "rule": "VSTHRD103",
-      "syntaxHash": "582c2ef7897d5a60433a9897cce6d2ea2e5cdb2c3063f0bb7f0c4bca83868662",
-      "member": "Nvt.Core.Tests.LogConsole.SnapshotReaderTests.LatestCaptureCancelsWithoutWriterTurn(bool)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "VSTHRD103",
-      "path": "tests/Nvt.Core.Tests/LogConsole/SnapshotReaderTests.cs"
-    },
-    {
-      "rule": "VSTHRD103",
-      "syntaxHash": "582c2ef7897d5a60433a9897cce6d2ea2e5cdb2c3063f0bb7f0c4bca83868662",
-      "member": "Nvt.Core.Tests.Processes.SystemExternalProcessRunnerLifetimeTests.FinishClockedRunAsync(Task<ExternalProcessResult>,ManualTimeProvider,ExternalProcessCleanupTiming,PhaseRecorder,CancellationTokenSource)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "VSTHRD103",
-      "path": "tests/Nvt.Core.Tests/Processes/SystemExternalProcessRunnerLifetimeTests.cs"
-    },
-    {
-      "rule": "VSTHRD103",
-      "syntaxHash": "582c2ef7897d5a60433a9897cce6d2ea2e5cdb2c3063f0bb7f0c4bca83868662",
-      "member": "Nvt.Core.Tests.RuntimeQuery.RuntimeQueryCancellationTests.HandlerExceptionsRemainUnchangedAfterCancellation(bool)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "VSTHRD103",
-      "path": "tests/Nvt.Core.Tests/RuntimeQuery/RuntimeQueryCancellationTests.cs"
-    },
-    {
-      "rule": "VSTHRD103",
-      "syntaxHash": "582c2ef7897d5a60433a9897cce6d2ea2e5cdb2c3063f0bb7f0c4bca83868662",
-      "member": "Nvt.Core.Tests.RuntimeQuery.RuntimeQueryCancellationTests.StartupCancellationPreventsNextCommand(RuntimeQueryStartupPhase,bool)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "VSTHRD103",
-      "path": "tests/Nvt.Core.Tests/RuntimeQuery/RuntimeQueryCancellationTests.cs"
-    },
-    {
-      "rule": "VSTHRD103",
-      "syntaxHash": "582c2ef7897d5a60433a9897cce6d2ea2e5cdb2c3063f0bb7f0c4bca83868662",
-      "member": "Nvt.Core.Tests.RuntimeQuery.RuntimeQueryCancellationTests.StartupHandlerIgnoringTokenReturnsCompletedMutation()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "VSTHRD103",
-      "path": "tests/Nvt.Core.Tests/RuntimeQuery/RuntimeQueryCancellationTests.cs"
     },
     {
       "rule": "VSTHRD103",

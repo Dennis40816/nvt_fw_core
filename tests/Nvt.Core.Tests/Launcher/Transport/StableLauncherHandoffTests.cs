@@ -38,7 +38,7 @@ public sealed class StableLauncherHandoffTests
     {
         using var workspace = TestWorkspace.Create();
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        cancellation.Cancel();
+        await cancellation.CancelAsync();
         _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
             Create(workspace.RootPath, workspace.GetPath("state.json")).TryStartLauncherAsync(cancellation.Token).AsTask());
     }
@@ -60,7 +60,7 @@ public sealed class StableLauncherHandoffTests
         using var workspace = TestWorkspace.Create();
         using var lease = Lease(workspace.RootPath);
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        cancellation.Cancel();
+        await cancellation.CancelAsync();
         _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
             Create(workspace.RootPath, workspace.GetPath("state.json")).StartAsync(workspace.RootPath, Identity(), lease, cancellation.Token).AsTask());
         Assert.Equal(1, lease.DisposeCount);

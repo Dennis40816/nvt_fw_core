@@ -306,7 +306,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
     {
         if (!run.IsCompleted)
         {
-            cancellation.Cancel();
+            await cancellation.CancelAsync();
             _ = await Task.WhenAny(run, phases.ReachedAsync(ExternalProcessRunnerPhase.TerminationStarted)).WaitAsync(Watchdog, TestToken);
             if (!run.IsCompleted)
             {
