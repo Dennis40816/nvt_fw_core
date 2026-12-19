@@ -36,6 +36,15 @@
       "reason": "A same-volume move replaces the target in one step. The protected writer owns this rename like the one in PublishAsync.",
       "kind": "permanent-seam",
       "review": "Core PR feature/core/nfh-host-apis; owner approval of the PR"
+    },
+    {
+      "path": "src/Nvt.Core/IO/WindowsAtomicFileWriteScope.cs",
+      "member": "*",
+      "symbol": "M:System.IO.File.Move(System.String,System.String,System.Boolean)",
+      "owner": "NVT CORE",
+      "reason": "The scope publishes a sibling temporary file by a non-replacing move. A create-only write and the first write of a new name must fail instead of replacing a file that appeared meanwhile.",
+      "kind": "permanent-seam",
+      "review": "Core PR feat/io/atomic-file-write-scope; owner approval of the PR"
     }
   ]
 }

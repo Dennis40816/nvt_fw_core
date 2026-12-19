@@ -16,6 +16,7 @@ public sealed class ContractValidationTests
     {
         Assert.True(typeof(ContractValidation).IsPublic);
         Assert.NotNull(typeof(ContractValidation).GetMethod(nameof(ContractValidation.IsSafeRelativePath)));
+        Assert.NotNull(typeof(ContractValidation).GetMethod(nameof(ContractValidation.IsLowerHex)));
         Assert.True(ContractValidation.IsSafeRelativePath("packages/update.zip"));
         Assert.True(ContractValidation.IsSafeRelativePath("packages/file.bin"));
         Assert.True(ContractValidation.IsSafeRelativePath(new string('a', 512)));

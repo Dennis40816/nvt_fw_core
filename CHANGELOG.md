@@ -6,6 +6,11 @@ Each `core-v*` release ships `Nvt.Core` and `Nvt.Core.Avalonia` with the same ve
 
 ## Unreleased
 
+### Added
+
+- `Nvt.Core.IO.AtomicFileWriteScope` publishes bytes through a sibling temporary file below a parent folder that must already exist and must not be redirected. It has `Open`, `HasExactDirectoryPath` and two `WriteAsync` overloads (replace, and an explicit overwrite choice that adds a cancellation check before the publish). It has no callback overload.
+- `Nvt.Core.Launcher.Contracts.ContractValidation.IsLowerHex(string?, int)` is public. The behavior is unchanged.
+
 ### Changed
 
 - `Nvt.Core.Fonts` 0.1.2 carries the new component `LICENSE` (Part 1 grant, MIT text and third-party notices) in its package. The font files, the font license texts and the C# API are the same as in 0.1.1. The release tag will be `core-fonts-v0.1.2`.
