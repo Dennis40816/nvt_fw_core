@@ -52,16 +52,8 @@ public sealed class LinkedBootstrapTests
         start.DisposeLocalCopyOfClientHandle();
         try
         {
-            if (startContext == "v1")
-            {
-                byte[] message = System.Text.Encoding.UTF8.GetBytes(bytes);
-                int split = Math.Min(3, message.Length);
-                await start.WriteAsync(message.AsMemory(0, split), TestContext.Current.CancellationToken);
-                await start.FlushAsync(TestContext.Current.CancellationToken);
-                await start.WriteAsync(message.AsMemory(split), TestContext.Current.CancellationToken);
-                await start.FlushAsync(TestContext.Current.CancellationToken);
-            }
-            start.Dispose();
+            await WriteStartAsync(start, startContext, bytes);
+            await start.DisposeAsync();
             await LinkedProbeWorkspace.ExitAsync(child, exit);
         }
         finally { LinkedLauncherProbe.Stop(child); }
@@ -292,6 +284,19 @@ public sealed class LinkedBootstrapTests
         Assert.Equal(ImmutableBootstrapExitIssue.StateUnavailable, result.ExitIssue);
         Assert.True(result.HasValidShape);
         Assert.Throws<ArgumentException>(() => Process.GetProcessById(pid));
+    }
+
+    private static async Task WriteStartAsync(AnonymousPipeServerStream start, string startContext, string bytes)
+    {
+        if (startContext == "v1")
+        {
+            byte[] message = System.Text.Encoding.UTF8.GetBytes(bytes);
+            int split = Math.Min(3, message.Length);
+            await start.WriteAsync(message.AsMemory(0, split), TestContext.Current.CancellationToken);
+            await start.FlushAsync(TestContext.Current.CancellationToken);
+            await start.WriteAsync(message.AsMemory(split), TestContext.Current.CancellationToken);
+            await start.FlushAsync(TestContext.Current.CancellationToken);
+        }
     }
 
     [SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification =

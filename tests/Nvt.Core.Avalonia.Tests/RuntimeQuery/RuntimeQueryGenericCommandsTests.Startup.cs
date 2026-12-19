@@ -3,8 +3,8 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
-using Avalonia.Threading;
 using Nvt.Core.Avalonia.RuntimeQuery;
+using Nvt.Core.Avalonia.Threading;
 using Nvt.Core.RuntimeQuery;
 using Xunit;
 
@@ -36,6 +36,7 @@ public sealed partial class RuntimeQueryGenericCommandsTests
     [AvaloniaFact]
     public async Task WindowSizeAppliesBeforeFirstLayoutAndAtRuntime()
     {
+        var dispatcher = UiThread.RegisterCurrentDispatcher();
         var window = new Window { Width = 160, Height = 96 };
         var probe = new StartupLayoutProbe(() => new Size(window.Width, window.Height));
         window.Content = probe;
@@ -49,10 +50,6 @@ public sealed partial class RuntimeQueryGenericCommandsTests
             Assert.Equal(invocation == RuntimeQueryInvocation.Runtime, window.IsVisible);
             window.Width = dimensions[0];
             window.Height = dimensions[1];
-            if (invocation == RuntimeQueryInvocation.Runtime)
-            {
-                window.UpdateLayout();
-            }
             return Task.FromResult(RuntimeQueryResponseEnvelope.Success(null));
         }
         var command = new RuntimeQueryCommand("window-size", RuntimeQueryCommandRisk.ChangesState,
@@ -72,7 +69,7 @@ public sealed partial class RuntimeQueryGenericCommandsTests
             Assert.Equal(new Size(320, 240), probe.FirstWindowSize);
             Assert.Equal(new Size(320, 240), window.ClientSize);
             Assert.True((await router.RouteAsync("window-size", new Dictionary<string, string> { ["size"] = "640,480" })).Ok);
-            Dispatcher.UIThread.RunJobs();
+            dispatcher.RunJobs();
             window.UpdateLayout();
             Assert.Equal(new Size(640, 480), window.ClientSize);
             Assert.Equal(new[] { RuntimeQueryInvocation.Startup, RuntimeQueryInvocation.Runtime }, received);
