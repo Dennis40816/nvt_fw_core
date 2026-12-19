@@ -19,11 +19,11 @@ public sealed partial class ExportWorkflowTests
         var write = new WriteGate();
         host.Export = write.ExportAsync;
         Task exporting = host.Workflow.ExportAsync("diagnostics.json", TestContext.Current.CancellationToken);
-        await WaitAsync(write.Entered.Task);
+        await write.Entered.Task.WaitAsync(_gateTimeout, TestContext.Current.CancellationToken);
         host.Session.Close();
         host.Session.Open();
         write.Release.SetResult();
-        await WaitAsync(exporting);
+        await exporting.WaitAsync(_gateTimeout, TestContext.Current.CancellationToken);
 
         Assert.True(write.Completed);
         host.AssertCall(0, "diagnostics.json", TestContext.Current.CancellationToken);
@@ -68,10 +68,10 @@ public sealed partial class ExportWorkflowTests
         var write = new WriteGate { Failure = fails ? new IOException("write failed") : null };
         host.Export = write.ExportAsync;
         Task exporting = host.Workflow.ExportAsync("direct.json", TestContext.Current.CancellationToken);
-        await WaitAsync(write.Entered.Task);
+        await write.Entered.Task.WaitAsync(_gateTimeout, TestContext.Current.CancellationToken);
         Assert.Equal(string.Empty, host.Status);
         write.Release.SetResult();
-        await WaitAsync(exporting);
+        await exporting.WaitAsync(_gateTimeout, TestContext.Current.CancellationToken);
 
         Assert.Equal(generation, host.Session.ExportContextGeneration);
         Assert.Equal(isOpen, host.Session.IsOpen);
@@ -130,10 +130,10 @@ public sealed partial class ExportWorkflowTests
         var write = new WriteGate { Failure = faultKind < 0 ? null : ExpectedFailure(faultKind) };
         host.Export = write.ExportAsync;
         Task exporting = host.Workflow.ExportAsync("stale-write.json", TestContext.Current.CancellationToken);
-        await WaitAsync(write.Entered.Task);
+        await write.Entered.Task.WaitAsync(_gateTimeout, TestContext.Current.CancellationToken);
         ChangeContext(host.Session, change);
         write.Release.SetResult();
-        await WaitAsync(exporting);
+        await exporting.WaitAsync(_gateTimeout, TestContext.Current.CancellationToken);
 
         Assert.Single(host.Calls);
         host.AssertCall(0, "stale-write.json", TestContext.Current.CancellationToken);
@@ -161,11 +161,11 @@ public sealed partial class ExportWorkflowTests
         var write = new WriteGate { Failure = failure };
         host.Export = write.ExportAsync;
         Task exporting = host.Workflow.ExportAsync("unexpected.json", TestContext.Current.CancellationToken);
-        await WaitAsync(write.Entered.Task);
+        await write.Entered.Task.WaitAsync(_gateTimeout, TestContext.Current.CancellationToken);
         if (stale) { host.Session.Close(); host.Session.Open(); }
         write.Release.SetResult();
 
-        Exception? thrown = await Record.ExceptionAsync(() => WaitAsync(exporting));
+        Exception? thrown = await Record.ExceptionAsync(() => exporting.WaitAsync(_gateTimeout, TestContext.Current.CancellationToken));
 
         Assert.Same(failure, thrown);
         Assert.Single(host.Calls);
@@ -340,12 +340,12 @@ public sealed partial class ExportWorkflowTests
         host.Export = token => ++calls == 1 ? first.ExportAsync(token) : second.ExportAsync(token);
         Task firstExport = host.Workflow.ExportAsync("first.json", TestContext.Current.CancellationToken);
         Task secondExport = host.Workflow.ExportAsync("second.json", TestContext.Current.CancellationToken);
-        await WaitAsync(Task.WhenAll(first.Entered.Task, second.Entered.Task));
+        await Task.WhenAll(first.Entered.Task, second.Entered.Task).WaitAsync(_gateTimeout, TestContext.Current.CancellationToken);
         second.Release.SetResult();
-        await WaitAsync(secondExport);
+        await secondExport.WaitAsync(_gateTimeout, TestContext.Current.CancellationToken);
         Assert.Equal("succeeded", host.Status);
         first.Release.SetResult();
-        await WaitAsync(firstExport);
+        await firstExport.WaitAsync(_gateTimeout, TestContext.Current.CancellationToken);
 
         Assert.Equal(2, host.Calls.Count);
         host.AssertCall(0, "first.json", TestContext.Current.CancellationToken);
@@ -436,8 +436,6 @@ public sealed partial class ExportWorkflowTests
         Assert.Same(failure, thrown);
         Assert.Empty(status);
     }
-
-    private static Task WaitAsync(Task operation) => operation.WaitAsync(_gateTimeout, TestContext.Current.CancellationToken);
 
     private static Exception ExpectedFailure(int kind) => kind switch
     {
