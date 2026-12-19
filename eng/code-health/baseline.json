@@ -3367,16 +3367,6 @@
     },
     {
       "rule": "IDE1006",
-      "syntaxHash": "520f414827c62d6a78d44eceb930b5916f717db2e551cfdf1532c4feee015676",
-      "member": "Nvt.Core.Tests.Files.Windows.WindowsStableRelativeWriteTreeLifecycleTests.fields:Payload",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/Files/Windows/WindowsStableRelativeWriteTreeLifecycleTests.cs"
-    },
-    {
-      "rule": "IDE1006",
       "syntaxHash": "c84b4db65171ca15576bcbe28f932ffc35b9e32d983f01cc2e6ed3cd02faf0ce",
       "member": "Nvt.Core.Tests.Launcher.Persistence.StatePublicationTests.fields:Prior",
       "count": 1,
@@ -3437,16 +3427,6 @@
     },
     {
       "rule": "IDE1006",
-      "syntaxHash": "77e74916a9595ebb4ac993e6148776dbea4fdda3bdd632d18aeea4f154b0b9fe",
-      "member": "Nvt.Core.Tests.MessageCenter.ExportWorkflowTests.fields:FailedStatus",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/MessageCenter/ExportWorkflowTests.cs"
-    },
-    {
-      "rule": "IDE1006",
       "syntaxHash": "c42dc99c1eaf5dae2b3bf720cd474839c6dfe14c05a8e1491057cf7ce690eb32",
       "member": "Nvt.Core.Tests.Processes.SystemExternalProcessRunnerLifetimeBoundaryTests.fields:Fast",
       "count": 1,
@@ -3459,26 +3439,6 @@
       "rule": "IDE1006",
       "syntaxHash": "c42dc99c1eaf5dae2b3bf720cd474839c6dfe14c05a8e1491057cf7ce690eb32",
       "member": "Nvt.Core.Tests.Processes.SystemExternalProcessRunnerLifetimeTests.fields:Fast",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/Processes/SystemExternalProcessRunnerLifetimeTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "62e123c2e06ef5f807b0df2bc60c3b849c0c42c538426327cb70b8c18dd99627",
-      "member": "Nvt.Core.Tests.Processes.SystemExternalProcessRunnerLifetimeTests.fields:SchedulingMargin",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/Processes/SystemExternalProcessRunnerLifetimeTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "cd5ce36ec1ecff165e1a710def5c2c7338823cfbb7808cb27e4a49be9d15ba1b",
-      "member": "Nvt.Core.Tests.Processes.SystemExternalProcessRunnerLifetimeTests.fields:Watchdog",
       "count": 1,
       "project": "Nvt.Core.Tests",
       "owner": "NVT CORE",

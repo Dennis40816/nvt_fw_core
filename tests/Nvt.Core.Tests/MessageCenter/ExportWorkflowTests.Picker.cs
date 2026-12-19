@@ -464,7 +464,7 @@ public sealed partial class ExportWorkflowTests
         await workflow.ExportWithPickerAsync(() => throw failure, static () => true);
 
         Assert.Empty(exports);
-        Assert.Equal(kind == 4 ? [] : FailedStatus, status);
+        Assert.Equal(kind == 4 ? [] : _failedStatus, status);
     }
 
     private sealed class PickerGate

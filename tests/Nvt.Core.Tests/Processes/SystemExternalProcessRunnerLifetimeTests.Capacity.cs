@@ -27,10 +27,10 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
         try
         {
             Task<ExternalProcessResult> first = runner.RunAsync(QuietWait(workspace.RootPath, TimeSpan.FromSeconds(60)), cancellation.Token).AsTask();
-            _ = await phases.ReachedAsync(ExternalProcessRunnerPhase.Started).WaitAsync(Watchdog, TestToken);
+            _ = await phases.ReachedAsync(ExternalProcessRunnerPhase.Started).WaitAsync(_watchdog, TestToken);
             _ = await CancelWithinAsync(cancellation, _cancelReturnBound);
-            _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => first.WaitAsync(Watchdog, TestToken));
-            _ = await phases.ReachedAsync(ExternalProcessRunnerPhase.Detached).WaitAsync(Watchdog, TestToken);
+            _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => first.WaitAsync(_watchdog, TestToken));
+            _ = await phases.ReachedAsync(ExternalProcessRunnerPhase.Detached).WaitAsync(_watchdog, TestToken);
             Assert.Equal(1, budget.InUse);
 
             // The budget is full, so a new run is refused before any process starts.
@@ -42,11 +42,11 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
             // Settling the detached work frees the slot; the completion signal fires only after the release, so
             // the count is already zero when the test observes it. A new run is then accepted again.
             termination.Open();
-            _ = await phases.ReachedAsync(ExternalProcessRunnerPhase.ResourcesReleased).WaitAsync(Watchdog, TestToken);
+            _ = await phases.ReachedAsync(ExternalProcessRunnerPhase.ResourcesReleased).WaitAsync(_watchdog, TestToken);
             Assert.Equal(0, budget.InUse);
             ExternalProcessResult result = await runner.RunAsync(QuickExit(workspace.RootPath), TestToken)
                 .AsTask()
-                .WaitAsync(Watchdog, TestToken);
+                .WaitAsync(_watchdog, TestToken);
             Assert.Equal(0, result.ExitCode);
             Assert.Equal(ExternalProcessCleanup.Complete, result.Cleanup);
         }
@@ -107,7 +107,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
                 await SpinUntilAsync(
                     () => burst.Started == limit &&
                         runs.Count(run => run.IsFaulted) == total - limit,
-                    Watchdog);
+                    _watchdog);
 
                 AssertBurstAdmittedExactlyTheLimit(runs, burst, capacity, limit, total);
             }
@@ -122,7 +122,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
             {
                 try
                 {
-                    admitted.Add(await run.WaitAsync(Watchdog, TestToken));
+                    admitted.Add(await run.WaitAsync(_watchdog, TestToken));
                 }
                 catch (ExternalProcessCleanupCapacityException)
                 {
@@ -134,7 +134,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
 
             // Every started run publishes ResourcesReleased only after returning its slot, so once all of them have
             // published, the capacity must be back to zero.
-            await SpinUntilAsync(() => burst.Released == limit, Watchdog);
+            await SpinUntilAsync(() => burst.Released == limit, _watchdog);
             Assert.Equal(0, capacity.InUse);
         }
     }
@@ -213,7 +213,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
                     TaskCreationOptions.LongRunning,
                     TaskScheduler.Default)),
             ];
-            await Task.WhenAll(contendersTasks).WaitAsync(Watchdog, TestToken);
+            await Task.WhenAll(contendersTasks).WaitAsync(_watchdog, TestToken);
 
             Assert.Equal(limit, succeeded);
             Assert.Equal(limit, capacity.InUse);
@@ -253,10 +253,10 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
 
         ExternalProcessResult result = await runner.RunAsync(QuickExit(workspace.RootPath), TestToken)
             .AsTask()
-            .WaitAsync(Watchdog, TestToken);
+            .WaitAsync(_watchdog, TestToken);
 
         Assert.Equal(0, result.ExitCode);
-        _ = await phases.ReachedAsync(ExternalProcessRunnerPhase.ResourcesReleaseFailed).WaitAsync(Watchdog, TestToken);
+        _ = await phases.ReachedAsync(ExternalProcessRunnerPhase.ResourcesReleaseFailed).WaitAsync(_watchdog, TestToken);
         Assert.False(phases.HasReached(ExternalProcessRunnerPhase.ResourcesReleased), "A failed disposal published the success signal.");
         Assert.Equal(5, disposal.Attempts);
         Assert.Equal(0, capacity.InUse);
@@ -264,7 +264,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
         // The returned slot is usable: with a limit of one, a further run is accepted.
         ExternalProcessResult next = await runner.RunAsync(QuickExit(workspace.RootPath), TestToken)
             .AsTask()
-            .WaitAsync(Watchdog, TestToken);
+            .WaitAsync(_watchdog, TestToken);
         Assert.Equal(0, next.ExitCode);
     }
 
@@ -297,14 +297,14 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
         try
         {
             Task<ExternalProcessResult> run = runner.RunAsync(QuietWait(workspace.RootPath, TimeSpan.FromSeconds(60)), cancellation.Token).AsTask();
-            _ = await phases.ReachedAsync(ExternalProcessRunnerPhase.Started).WaitAsync(Watchdog, TestToken);
+            _ = await phases.ReachedAsync(ExternalProcessRunnerPhase.Started).WaitAsync(_watchdog, TestToken);
             _ = await CancelWithinAsync(cancellation, _cancelReturnBound);
-            _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run.WaitAsync(Watchdog, TestToken));
-            _ = await phases.ReachedAsync(ExternalProcessRunnerPhase.Detached).WaitAsync(Watchdog, TestToken);
+            _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run.WaitAsync(_watchdog, TestToken));
+            _ = await phases.ReachedAsync(ExternalProcessRunnerPhase.Detached).WaitAsync(_watchdog, TestToken);
             Assert.Equal(1, capacity.InUse);
 
             termination.Open();
-            _ = await phases.ReachedAsync(ExternalProcessRunnerPhase.ResourcesReleaseFailed).WaitAsync(Watchdog, TestToken);
+            _ = await phases.ReachedAsync(ExternalProcessRunnerPhase.ResourcesReleaseFailed).WaitAsync(_watchdog, TestToken);
 
             Assert.False(phases.HasReached(ExternalProcessRunnerPhase.ResourcesReleased), "A failed disposal published the success signal.");
             Assert.Equal(5, disposal.Attempts);
