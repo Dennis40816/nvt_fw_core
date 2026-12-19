@@ -3196,46 +3196,6 @@
       "path": "tests/Nvt.Core.Avalonia.Tests/Progress/FrozenNfcLoadingSurface.axaml.cs"
     },
     {
-      "rule": "FORMAT:FINALNEWLINE",
-      "syntaxHash": "ae5869d5004619d77e7483ed8e9e0bdeccde1a517ffece5cb390e7ba5670a4ac",
-      "member": "Nvt.Core.Avalonia.Tests.Progress.LoadingTestState",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "FINALNEWLINE",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Progress/LoadingTestState.cs"
-    },
-    {
-      "rule": "FORMAT:FINALNEWLINE",
-      "syntaxHash": "58de36e01c60ce7e3343199d78c83d2ee5da993b03ebcb65bf13ed624b513779",
-      "member": "Nvt.Core.Avalonia.Tests.Progress.ProgressIndicatorTests",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "FINALNEWLINE",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Progress/ProgressIndicatorTests.cs"
-    },
-    {
-      "rule": "FORMAT:FINALNEWLINE",
-      "syntaxHash": "4a7469356163a9a9e9a09f06e70eafe0de18dcdeaa1c933f15cd0ee4cd0ef366",
-      "member": "Nvt.Core.Tests.Progress.ProgressUpdateTests",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "FINALNEWLINE",
-      "path": "tests/Nvt.Core.Tests/Progress/ProgressUpdateTests.cs"
-    },
-    {
-      "rule": "FORMAT:FINALNEWLINE",
-      "syntaxHash": "0dc2e8a009ebc64e4517c355e147e453ba219cedbf424f38f36a59250338282a",
-      "member": "Nvt.Core.Tests.TestProbe.ProbeReadyTests",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "FINALNEWLINE",
-      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeReadyTests.cs"
-    },
-    {
       "rule": "FORMAT:IDE0005",
       "syntaxHash": "aa735eecd7bfebf8d5d04e14ccceb504609e7dc5aabb3244025f91ab90bc7657",
       "member": "<global>",
