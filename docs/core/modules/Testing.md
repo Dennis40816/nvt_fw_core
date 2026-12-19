@@ -4,7 +4,7 @@
 
 [`AvaloniaTestHost`](../../../src/Nvt.Core.Avalonia/Testing/AvaloniaTestHost.cs) matches NVT FW Combiner's (NFC) frozen Inter, Skia, and headless builder chain. Only the application type differs.
 
-The namespace is `Nvt.Core.Avalonia.Testing`. Test projects compile the shared source directly. The runtime library excludes this file, so headless and xUnit dependencies remain in tests. The module supports dispatcher, layout, input, text measurement, and frame capture tests.
+The namespace is `Nvt.Core.Avalonia.Testing`. Test projects compile the shared source directly. The runtime library excludes this file, so headless and xUnit dependencies remain in tests. The module supports dispatcher, layout, input, text measurement, and frame capture tests. The internal `DisposeSessionAsync` helper disposes a headless session and ignores the known Avalonia.Headless shutdown `NullReferenceException`, so test fixtures share one cleanup.
 
 ## Frozen parent baseline
 
