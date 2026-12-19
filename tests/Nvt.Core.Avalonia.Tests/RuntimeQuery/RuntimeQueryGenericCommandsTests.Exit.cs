@@ -1,6 +1,5 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
-using System.Reflection;
 using Avalonia.Headless.XUnit;
 using Nvt.Core.Avalonia.RuntimeQuery;
 using Nvt.Core.RuntimeQuery;
@@ -11,62 +10,69 @@ namespace Nvt.Core.Avalonia.Tests.RuntimeQuery;
 
 public sealed partial class RuntimeQueryGenericCommandsTests
 {
+    private static readonly string _emptyCommandLineReply =
+        "{\n  \"ok\": true,\n  \"data\": null,\n  \"error\": null\n}\n".Replace("\n", Environment.NewLine, StringComparison.Ordinal);
+
     /// <summary>Exit passes the same confirmation and returns the same response with either router setting.</summary>
     [AvaloniaTheory]
-    [InlineData(null, false)]
-    [InlineData("--confirm", true)]
-    [InlineData("true", true)]
-    [InlineData("false", false)]
-    [InlineData("1", true)]
-    [InlineData("0", false)]
-    [InlineData("on", true)]
-    [InlineData("off", false)]
-    [InlineData("yes", true)]
-    [InlineData("no", false)]
-    [InlineData(" TrUe ", true)]
-    [InlineData("", false)]
-    [InlineData(" \t ", false)]
-    public async Task ExitRequestPreservesConfirmationAcrossRouterSettings(string? confirm, bool confirmed)
+    [InlineData(null, false, true)]
+    [InlineData(null, false, false)]
+    [InlineData("--confirm", true, true)]
+    [InlineData("--confirm", true, false)]
+    [InlineData("true", true, true)]
+    [InlineData("true", true, false)]
+    [InlineData("false", false, true)]
+    [InlineData("false", false, false)]
+    [InlineData("1", true, true)]
+    [InlineData("1", true, false)]
+    [InlineData("0", false, true)]
+    [InlineData("0", false, false)]
+    [InlineData("on", true, true)]
+    [InlineData("on", true, false)]
+    [InlineData("off", false, true)]
+    [InlineData("off", false, false)]
+    [InlineData("yes", true, true)]
+    [InlineData("yes", true, false)]
+    [InlineData("no", false, true)]
+    [InlineData("no", false, false)]
+    [InlineData(" TrUe ", true, true)]
+    [InlineData(" TrUe ", true, false)]
+    [InlineData("", false, true)]
+    [InlineData("", false, false)]
+    [InlineData(" \t ", false, true)]
+    [InlineData(" \t ", false, false)]
+    public async Task ExitRequestPreservesConfirmationAcrossRouterSettings(string? confirm, bool confirmed, bool requireConfirmation)
     {
         var dispatcher = UiThread.RegisterCurrentDispatcher();
-        foreach (var requireConfirmation in new[] { true, false })
+        var requests = new List<RuntimeQueryExitRequest>();
+        var closes = 0;
+        var options = Options() with
         {
-            var requests = new List<RuntimeQueryExitRequest>();
-            var closes = 0;
-            var options = Options() with
+            DecideExit = () => throw new InvalidOperationException("The request delegate replaces the legacy delegate."),
+            DecideExitRequest = request =>
             {
-                DecideExit = () => throw new InvalidOperationException("The request delegate replaces the legacy delegate."),
-                DecideExitRequest = request =>
-                {
-                    Assert.True(dispatcher.CheckAccess());
-                    requests.Add(request);
-                    return request.Confirmed ? RuntimeQueryExitResult.Closing : RuntimeQueryExitResult.NeedsConfirmation;
-                },
-                Close = () => closes++
-            };
-            var router = new RuntimeQueryCommandRouter(RuntimeQueryGenericCommands.Create(options), requireConfirmation);
-            var args = confirm switch
-            {
-                null => null,
-                "--confirm" => ParseExitConfirmationFlag(router),
-                _ => Arg("confirm", confirm)
-            };
-            args?.Add("ignored", "unchanged");
-            var response = await router.RouteAsync("exit", args, TestContext.Current.CancellationToken);
+                Assert.True(dispatcher.CheckAccess());
+                requests.Add(request);
+                return request.Confirmed ? RuntimeQueryExitResult.Closing : RuntimeQueryExitResult.NeedsConfirmation;
+            },
+            Close = () => closes++
+        };
+        var router = new RuntimeQueryCommandRouter(RuntimeQueryGenericCommands.Create(options), requireConfirmation);
+        var args = confirm switch
+        {
+            null => null,
+            "--confirm" => await ParseExitConfirmationFlagAsync(router),
+            _ => Arg("confirm", confirm)
+        };
+        args?.Add("ignored", "unchanged");
+        var response = await router.RouteAsync("exit", args, TestContext.Current.CancellationToken);
 
-            Assert.Equal(new RuntimeQueryExitRequest(confirmed), Assert.Single(requests));
-            if (confirmed)
-            {
-                AssertSuccess(response, """{"closing":true}""");
-            }
-            else
-            {
-                AssertFailure(response, "USER_CONFIRMATION_REQUIRED", "Exit requires confirmation.");
-            }
-            Assert.Equal(0, closes);
-            dispatcher.RunJobs();
-            Assert.Equal(confirmed ? 1 : 0, closes);
-        }
+        Assert.Equal(new RuntimeQueryExitRequest(confirmed), Assert.Single(requests));
+        AssertExitDecision(response, confirmed ? null : "USER_CONFIRMATION_REQUIRED",
+            confirmed ? null : "Exit requires confirmation.");
+        Assert.Equal(0, closes);
+        dispatcher.RunJobs();
+        Assert.Equal(confirmed ? 1 : 0, closes);
     }
 
     /// <summary>Invalid confirmation returns the router's parser error without deciding or scheduling a close.</summary>
@@ -131,40 +137,61 @@ public sealed partial class RuntimeQueryGenericCommandsTests
 
     /// <summary>The legacy delegate ignores missing, valid, false and invalid confirmation with either router setting.</summary>
     [AvaloniaTheory]
-    [InlineData(RuntimeQueryExitResult.Closing, null, null)]
-    [InlineData(RuntimeQueryExitResult.NeedsConfirmation, "USER_CONFIRMATION_REQUIRED", "Exit requires confirmation.")]
-    [InlineData(RuntimeQueryExitResult.Rejected, "EXIT_REJECTED", "Exit was rejected.")]
-    public async Task ExitLegacyDecisionIgnoresConfirmationArguments(RuntimeQueryExitResult result, string? code, string? message)
+    [InlineData(RuntimeQueryExitResult.Closing, null, null, true, null)]
+    [InlineData(RuntimeQueryExitResult.Closing, null, null, true, "--confirm")]
+    [InlineData(RuntimeQueryExitResult.Closing, null, null, true, "true")]
+    [InlineData(RuntimeQueryExitResult.Closing, null, null, true, "false")]
+    [InlineData(RuntimeQueryExitResult.Closing, null, null, true, "invalid")]
+    [InlineData(RuntimeQueryExitResult.Closing, null, null, false, null)]
+    [InlineData(RuntimeQueryExitResult.Closing, null, null, false, "--confirm")]
+    [InlineData(RuntimeQueryExitResult.Closing, null, null, false, "true")]
+    [InlineData(RuntimeQueryExitResult.Closing, null, null, false, "false")]
+    [InlineData(RuntimeQueryExitResult.Closing, null, null, false, "invalid")]
+    [InlineData(RuntimeQueryExitResult.NeedsConfirmation, "USER_CONFIRMATION_REQUIRED", "Exit requires confirmation.", true, null)]
+    [InlineData(RuntimeQueryExitResult.NeedsConfirmation, "USER_CONFIRMATION_REQUIRED", "Exit requires confirmation.", true, "--confirm")]
+    [InlineData(RuntimeQueryExitResult.NeedsConfirmation, "USER_CONFIRMATION_REQUIRED", "Exit requires confirmation.", true, "true")]
+    [InlineData(RuntimeQueryExitResult.NeedsConfirmation, "USER_CONFIRMATION_REQUIRED", "Exit requires confirmation.", true, "false")]
+    [InlineData(RuntimeQueryExitResult.NeedsConfirmation, "USER_CONFIRMATION_REQUIRED", "Exit requires confirmation.", true, "invalid")]
+    [InlineData(RuntimeQueryExitResult.NeedsConfirmation, "USER_CONFIRMATION_REQUIRED", "Exit requires confirmation.", false, null)]
+    [InlineData(RuntimeQueryExitResult.NeedsConfirmation, "USER_CONFIRMATION_REQUIRED", "Exit requires confirmation.", false, "--confirm")]
+    [InlineData(RuntimeQueryExitResult.NeedsConfirmation, "USER_CONFIRMATION_REQUIRED", "Exit requires confirmation.", false, "true")]
+    [InlineData(RuntimeQueryExitResult.NeedsConfirmation, "USER_CONFIRMATION_REQUIRED", "Exit requires confirmation.", false, "false")]
+    [InlineData(RuntimeQueryExitResult.NeedsConfirmation, "USER_CONFIRMATION_REQUIRED", "Exit requires confirmation.", false, "invalid")]
+    [InlineData(RuntimeQueryExitResult.Rejected, "EXIT_REJECTED", "Exit was rejected.", true, null)]
+    [InlineData(RuntimeQueryExitResult.Rejected, "EXIT_REJECTED", "Exit was rejected.", true, "--confirm")]
+    [InlineData(RuntimeQueryExitResult.Rejected, "EXIT_REJECTED", "Exit was rejected.", true, "true")]
+    [InlineData(RuntimeQueryExitResult.Rejected, "EXIT_REJECTED", "Exit was rejected.", true, "false")]
+    [InlineData(RuntimeQueryExitResult.Rejected, "EXIT_REJECTED", "Exit was rejected.", true, "invalid")]
+    [InlineData(RuntimeQueryExitResult.Rejected, "EXIT_REJECTED", "Exit was rejected.", false, null)]
+    [InlineData(RuntimeQueryExitResult.Rejected, "EXIT_REJECTED", "Exit was rejected.", false, "--confirm")]
+    [InlineData(RuntimeQueryExitResult.Rejected, "EXIT_REJECTED", "Exit was rejected.", false, "true")]
+    [InlineData(RuntimeQueryExitResult.Rejected, "EXIT_REJECTED", "Exit was rejected.", false, "false")]
+    [InlineData(RuntimeQueryExitResult.Rejected, "EXIT_REJECTED", "Exit was rejected.", false, "invalid")]
+    public async Task ExitLegacyDecisionIgnoresConfirmationArguments(RuntimeQueryExitResult result, string? code, string? message, bool requireConfirmation, string? confirm)
     {
         var dispatcher = UiThread.RegisterCurrentDispatcher();
-        foreach (var requireConfirmation in new[] { true, false })
+        var decisions = 0;
+        var closes = 0;
+        var options = Options() with
         {
-            foreach (var confirm in new[] { null, "--confirm", "true", "false", "invalid" })
-            {
-                var decisions = 0;
-                var closes = 0;
-                var options = Options() with
-                {
-                    DecideExit = () => { decisions++; return result; },
-                    Close = () => closes++
-                };
-                Assert.Null(options.DecideExitRequest);
-                var router = new RuntimeQueryCommandRouter(RuntimeQueryGenericCommands.Create(options), requireConfirmation);
-                var args = confirm switch
-                {
-                    null => null,
-                    "--confirm" => ParseExitConfirmationFlag(router),
-                    _ => Arg("confirm", confirm)
-                };
-                var response = await router.RouteAsync("exit", args, TestContext.Current.CancellationToken);
+            DecideExit = () => { decisions++; return result; },
+            Close = () => closes++
+        };
+        Assert.Null(options.DecideExitRequest);
+        var router = new RuntimeQueryCommandRouter(RuntimeQueryGenericCommands.Create(options), requireConfirmation);
+        var args = confirm switch
+        {
+            null => null,
+            "--confirm" => await ParseExitConfirmationFlagAsync(router),
+            _ => Arg("confirm", confirm)
+        };
+        var response = await router.RouteAsync("exit", args, TestContext.Current.CancellationToken);
 
-                AssertExitDecision(response, code, message);
-                Assert.Equal(1, decisions);
-                Assert.Equal(0, closes);
-                dispatcher.RunJobs();
-                Assert.Equal(result == RuntimeQueryExitResult.Closing ? 1 : 0, closes);
-            }
-        }
+        AssertExitDecision(response, code, message);
+        Assert.Equal(1, decisions);
+        Assert.Equal(0, closes);
+        dispatcher.RunJobs();
+        Assert.Equal(result == RuntimeQueryExitResult.Closing ? 1 : 0, closes);
     }
 
     /// <summary>An approved request returns its response before Close runs on the UI thread.</summary>
@@ -250,16 +277,19 @@ public sealed partial class RuntimeQueryGenericCommandsTests
         }
     }
 
-    private static Dictionary<string, string> ParseExitConfirmationFlag(RuntimeQueryCommandRouter router)
+    private static async Task<Dictionary<string, string>> ParseExitConfirmationFlagAsync(RuntimeQueryCommandRouter router)
     {
-        var parser = typeof(RuntimeQueryCommandLine).GetMethod("TryParseCommandLine", BindingFlags.Static | BindingFlags.NonPublic)!;
         string[] commandLine = ["query", "exit", "--confirm"];
-        object?[] parameters = [commandLine, router.RegisteredCommands, null, null, null, null, null];
-        Assert.True((bool)parser.Invoke(null, parameters)!);
-        Assert.Null(parameters[6]);
-        Assert.Equal("exit", parameters[2]);
-        var args = Assert.IsType<Dictionary<string, string>>(parameters[3]);
+        var (request, handled, exitCode, output) = await RuntimeQueryTestValues.ReadCommandLineRequestAsync(commandLine, router.RegisteredCommands);
+
+        Assert.True(handled);
+        Assert.Equal(0, exitCode);
+        Assert.Equal(_emptyCommandLineReply, output);
+        Assert.Equal(RuntimeQueryTestValues.Version, request.Version);
+        Assert.Equal("exit", request.Command);
+        Assert.NotNull(request.Args);
+        var args = request.Args;
         Assert.Equal(new KeyValuePair<string, string>("confirm", "true"), Assert.Single(args));
-        return args;
+        return new Dictionary<string, string>(args);
     }
 }
