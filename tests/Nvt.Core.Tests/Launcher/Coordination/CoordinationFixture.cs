@@ -36,7 +36,7 @@ internal static class VersionManagerWriteLeaseTestSupport
 
     internal static VersionManagerWriteLeaseResult Acquired()
     {
-        NoOpLease? lease = new();
+        Recovery.Execution.NoOpDisposable? lease = new();
         try
         {
             var acquired = new VersionManagerWriteLeaseResult(VersionManagerWriteLeaseIssue.None, lease);
@@ -46,8 +46,4 @@ internal static class VersionManagerWriteLeaseTestSupport
         finally { lease?.Dispose(); }
     }
     internal static VersionManagerWriteLeaseResult Busy() => new(VersionManagerWriteLeaseIssue.Busy);
-    private sealed class NoOpLease : IDisposable
-    {
-        public void Dispose() { }
-    }
 }
