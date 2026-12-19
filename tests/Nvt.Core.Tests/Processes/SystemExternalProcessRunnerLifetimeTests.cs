@@ -97,7 +97,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
             Assert.True(result.TimedOut);
             Assert.Equal(-1, result.ExitCode);
             Assert.Equal(ExternalProcessCleanup.TerminationUnconfirmed, result.Cleanup);
-            TimeSpan cleanup = phases.Between(ExternalProcessRunnerPhase.TimeoutSignaled, ExternalProcessRunnerPhase.Returning);
+            TimeSpan cleanup = await phases.BetweenAsync(ExternalProcessRunnerPhase.TimeoutSignaled, ExternalProcessRunnerPhase.Returning);
             Assert.True(cleanup < Fast.Deadline + SchedulingMargin, $"Cleanup took {cleanup}.");
         }
         finally
@@ -192,7 +192,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
 
             Assert.True(result.TimedOut);
             Assert.Equal(ExternalProcessCleanup.TerminationUnconfirmed, result.Cleanup);
-            TimeSpan cleanup = phases.Between(ExternalProcessRunnerPhase.TimeoutSignaled, ExternalProcessRunnerPhase.Returning);
+            TimeSpan cleanup = await phases.BetweenAsync(ExternalProcessRunnerPhase.TimeoutSignaled, ExternalProcessRunnerPhase.Returning);
             Assert.True(cleanup < Fast.Deadline + SchedulingMargin, $"Cleanup took {cleanup}.");
         }
         finally
@@ -467,11 +467,13 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
             return Get(phase).Task.IsCompleted;
         }
 
-        internal TimeSpan Between(ExternalProcessRunnerPhase from, ExternalProcessRunnerPhase to)
+        internal async Task<TimeSpan> BetweenAsync(ExternalProcessRunnerPhase from, ExternalProcessRunnerPhase to)
         {
             Assert.True(HasReached(from), $"Phase {from} was not reached.");
             Assert.True(HasReached(to), $"Phase {to} was not reached.");
-            return _time.GetElapsedTime(Get(from).Task.Result, Get(to).Task.Result);
+            long fromTimestamp = await Get(from).Task.WaitAsync(TestToken);
+            long toTimestamp = await Get(to).Task.WaitAsync(TestToken);
+            return _time.GetElapsedTime(fromTimestamp, toTimestamp);
         }
 
         private TaskCompletionSource<long> Get(ExternalProcessRunnerPhase phase)

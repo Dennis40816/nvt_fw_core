@@ -183,27 +183,27 @@ public sealed class BootstrapStartupProtocolTests
     public async Task BootstrapStartAuthorizationRaceHasExactlyOneWinner()
     {
         using var authorization = new BootstrapStartAuthorization(TransportFixture.Names);
-        var ready = new CountdownEvent(2);
-        using (ready)
+        var authorizeReady = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var abortReady = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Task<bool> authorize = Task.Run(async () =>
         {
-            var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            Task<bool> authorize = Task.Run(async () =>
-            {
-                ready.Signal();
-                await release.Task.WaitAsync(TestContext.Current.CancellationToken);
-                return authorization.TryAuthorize();
-            }, TestContext.Current.CancellationToken);
-            Task<bool> abort = Task.Run(async () =>
-            {
-                ready.Signal();
-                await release.Task.WaitAsync(TestContext.Current.CancellationToken);
-                return authorization.TryAbort();
-            }, TestContext.Current.CancellationToken);
-            Assert.True(ready.Wait(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
-            release.SetResult();
-            bool[] results = await Task.WhenAll(authorize, abort);
-            _ = Assert.Single(results, static value => value);
-        }
+            authorizeReady.SetResult();
+            await release.Task.WaitAsync(TestContext.Current.CancellationToken);
+            return authorization.TryAuthorize();
+        }, TestContext.Current.CancellationToken);
+        Task<bool> abort = Task.Run(async () =>
+        {
+            abortReady.SetResult();
+            await release.Task.WaitAsync(TestContext.Current.CancellationToken);
+            return authorization.TryAbort();
+        }, TestContext.Current.CancellationToken);
+        await Task.WhenAll(authorizeReady.Task, abortReady.Task)
+            .WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
+        Assert.True(authorizeReady.Task.IsCompletedSuccessfully && abortReady.Task.IsCompletedSuccessfully);
+        release.SetResult();
+        bool[] results = await Task.WhenAll(authorize, abort);
+        _ = Assert.Single(results, static value => value);
     }
 
     /// <summary>Missing ADMITTED inheritance is an idempotent success without a write.</summary>

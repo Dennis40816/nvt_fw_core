@@ -111,20 +111,21 @@ public sealed class SingleWriterTests
         using var waitCancellation = StoreRegressionSupport.CreateWaitCancellation();
         using var store = LogStoreTests.CreateStore(pending: 100_000);
         var oldGeneration = store.Generation;
-        using var entered = new CountdownEvent(8);
         using var release = new ManualResetEventSlim();
         var accepted = new CountingContent("enqueued old");
         store.Add(new LogWrite(LogLevel.Info, "app", accepted));
         var rejected = Enumerable.Range(0, 8).Select(_ => new CountingContent("unenqueued old")).ToArray();
+        var entered = rejected.ToDictionary(content => content,
+            _ => new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously));
         var producers = rejected.Select(content => Task.Run(() => store.AddBatch(oldGeneration, Writes(content)),
             waitCancellation.Token)).ToArray();
         IEnumerable<LogWrite> Writes(CountingContent content)
         {
-            entered.Signal();
+            entered[content].SetResult();
             release.Wait(waitCancellation.Token);
             yield return new LogWrite(LogLevel.Info, "app", content);
         }
-        entered.Wait(waitCancellation.Token);
+        await Task.WhenAll(entered.Values.Select(signal => signal.Task)).WaitAsync(waitCancellation.Token);
         store.Clear();
         Assert.False(store.IsCurrent(oldGeneration));
         var newId = store.Add(LogLevel.Info, "app", "new");
