@@ -39,7 +39,7 @@ public sealed class RuntimeQueryCancellationTests
         using var cancellation = new CancellationTokenSource();
         var args = new Dictionary<string, string> { ["value"] = " unchanged " };
         var expected = RuntimeQueryResponseEnvelope.Success(new object());
-        Task<RuntimeQueryResponseEnvelope> Handler(RuntimeQueryInvocation invocation,
+        Task<RuntimeQueryResponseEnvelope> HandlerAsync(RuntimeQueryInvocation invocation,
             IReadOnlyDictionary<string, string>? received, CancellationToken token)
         {
             Assert.Equal(RuntimeQueryInvocation.Runtime, invocation);
@@ -47,9 +47,9 @@ public sealed class RuntimeQueryCancellationTests
             Assert.Equal(cancellation.Token, token);
             return Task.FromResult(expected);
         }
-        var router = dictionary ? CreateRouter(true, Handler) : new RuntimeQueryCommandRouter(
+        var router = dictionary ? CreateRouter(true, HandlerAsync) : new RuntimeQueryCommandRouter(
             [RuntimeQueryCommand.FromArgs("probe", RuntimeQueryCommandRisk.ReadOnly,
-                (received, token) => Handler(RuntimeQueryInvocation.Runtime, received, token))], false);
+                (received, token) => HandlerAsync(RuntimeQueryInvocation.Runtime, received, token))], false);
         Assert.Same(expected, await router.ExecuteAsync(new("1", "probe", args), "1", cancellation.Token));
     }
 

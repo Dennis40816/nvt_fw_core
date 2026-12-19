@@ -50,7 +50,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
         try
         {
             Task<ExternalProcessResult> run = runner.RunAsync(QuietWait(workspace.RootPath, TimeSpan.FromSeconds(60)), cancellation.Token).AsTask();
-            _ = await phases.Reached(ExternalProcessRunnerPhase.Started).WaitAsync(Watchdog, TestToken);
+            _ = await phases.ReachedAsync(ExternalProcessRunnerPhase.Started).WaitAsync(Watchdog, TestToken);
 
             long startTimestamp = TimeProvider.System.GetTimestamp();
             TimeSpan cancelReturned = await CancelWithinAsync(cancellation, _cancelReturnBound);
@@ -63,7 +63,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
             Assert.False(phases.HasReached(ExternalProcessRunnerPhase.ResourcesReleased), "The custody released the process while its termination still ran.");
 
             termination.Open();
-            _ = await phases.Reached(ExternalProcessRunnerPhase.ResourcesReleased).WaitAsync(Watchdog, TestToken);
+            _ = await phases.ReachedAsync(ExternalProcessRunnerPhase.ResourcesReleased).WaitAsync(Watchdog, TestToken);
             Assert.Equal(1, termination.Calls);
         }
         finally
@@ -157,7 +157,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
         try
         {
             Task<ExternalProcessResult> run = runner.RunAsync(QuietWait(workspace.RootPath, TimeSpan.FromSeconds(60)), cancellation.Token).AsTask();
-            _ = await phases.Reached(ExternalProcessRunnerPhase.Started).WaitAsync(Watchdog, TestToken);
+            _ = await phases.ReachedAsync(ExternalProcessRunnerPhase.Started).WaitAsync(Watchdog, TestToken);
 
             // CancelWithinAsync throws if Cancel() blocks or faults; a refused termination must do neither.
             _ = await CancelWithinAsync(cancellation, _cancelReturnBound);
@@ -457,7 +457,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
             _ = Get(phase).TrySetResult(_time.GetTimestamp());
         }
 
-        internal Task<long> Reached(ExternalProcessRunnerPhase phase)
+        internal Task<long> ReachedAsync(ExternalProcessRunnerPhase phase)
         {
             return Get(phase).Task;
         }

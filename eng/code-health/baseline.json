@@ -15047,16 +15047,6 @@
     },
     {
       "rule": "VSTHRD200",
-      "syntaxHash": "dd19592979b8094385488d6cb86ee63a9c45714ef2f5777a412e33f555fc0c0d",
-      "member": "Nvt.Core.Tests.Launcher.Verification.BoundedArchiveReaderTests.InvokeRead(string,Stream,long,ExpandedByteBudget,Stream?)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "VSTHRD200",
-      "path": "tests/Nvt.Core.Tests/Launcher/Verification/BoundedArchiveReaderTests.cs"
-    },
-    {
-      "rule": "VSTHRD200",
       "syntaxHash": "d31484af302cd7e11f3f4d7201d603cdb762a023ff3acd2a8c96bac503cd0dfc",
       "member": "Nvt.Core.Tests.LogConsole.CallbackBarrierTests.AdmitFromProducer(LogStore)",
       "count": 1,
@@ -15084,66 +15074,6 @@
       "owner": "NVT CORE",
       "symbol": "VSTHRD200",
       "path": "tests/Nvt.Core.Tests/LogConsole/StoreRegressionSupport.cs"
-    },
-    {
-      "rule": "VSTHRD200",
-      "syntaxHash": "3df95bef5201f6aad86580171152694abe186db0da520b650c28c1f8acdf2fe6",
-      "member": "Nvt.Core.Tests.MessageCenter.RefreshCoordinatorTests.AdmissionAndWaitThenRequestRetainCallerContext().local:Refresh(bool,CancellationToken)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "VSTHRD200",
-      "path": "tests/Nvt.Core.Tests/MessageCenter/RefreshCoordinatorTests.cs"
-    },
-    {
-      "rule": "VSTHRD200",
-      "syntaxHash": "6249d86851291039e6861909eb2df7e49d6729175b884f60e5f10004877ba049",
-      "member": "Nvt.Core.Tests.MessageCenter.RefreshCoordinatorTests.RefreshScript.Refresh(bool,CancellationToken)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "VSTHRD200",
-      "path": "tests/Nvt.Core.Tests/MessageCenter/RefreshCoordinatorTests.cs"
-    },
-    {
-      "rule": "VSTHRD200",
-      "syntaxHash": "4744752e049c09681a5de403824573df8cb10f4f0eb156fed41153a00ba2aeeb",
-      "member": "Nvt.Core.Tests.MessageCenter.RefreshCoordinatorTests.Request(MessageCenterRefreshCoordinator,bool,bool,CancellationToken)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "VSTHRD200",
-      "path": "tests/Nvt.Core.Tests/MessageCenter/RefreshCoordinatorTests.cs"
-    },
-    {
-      "rule": "VSTHRD200",
-      "syntaxHash": "c0967ec1309ec075e3ffafe146d37026a98bb471da0736838897aa48e0eef5e3",
-      "member": "Nvt.Core.Tests.MessageCenter.RefreshCoordinatorTests.SynchronousDelegateFailureAllowsRecovery(bool).local:Refresh(bool,CancellationToken)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "VSTHRD200",
-      "path": "tests/Nvt.Core.Tests/MessageCenter/RefreshCoordinatorTests.cs"
-    },
-    {
-      "rule": "VSTHRD200",
-      "syntaxHash": "92fe0a11dd28d63a4f6e2a3acb05ac644b21b6636b359d0c7ff1c755368fead8",
-      "member": "Nvt.Core.Tests.Processes.SystemExternalProcessRunnerLifetimeTests.PhaseRecorder.Reached(ExternalProcessRunnerPhase)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "VSTHRD200",
-      "path": "tests/Nvt.Core.Tests/Processes/SystemExternalProcessRunnerLifetimeTests.cs"
-    },
-    {
-      "rule": "VSTHRD200",
-      "syntaxHash": "07499ee51499731b5065424ad158114a9d598931d4a9bdcb1f43272e916f83d4",
-      "member": "Nvt.Core.Tests.RuntimeQuery.RuntimeQueryCancellationTests.RuntimeHandlerReceivesOriginalToken(bool).local:Handler(RuntimeQueryInvocation,IReadOnlyDictionary<string, string>?,CancellationToken)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "VSTHRD200",
-      "path": "tests/Nvt.Core.Tests/RuntimeQuery/RuntimeQueryCancellationTests.cs"
     },
     {
       "rule": "VSTHRD200",
