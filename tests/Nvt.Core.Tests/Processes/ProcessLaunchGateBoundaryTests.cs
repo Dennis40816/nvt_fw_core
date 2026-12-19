@@ -37,9 +37,9 @@ public sealed class ProcessLaunchGateBoundaryTests
         Assert.Equal("startInfo", Assert.Throws<ArgumentNullException>(() =>
             ProcessLaunchGate.StartContained(null!, null!, null!)).ParamName);
         Assert.Equal("inheritedHandles", Assert.Throws<ArgumentNullException>(() =>
-            ProcessLaunchGate.StartContained(new ProcessStartInfo(), null!, null!)).ParamName);
+            ProcessLaunchGate.StartContained(ProcessProbe.Create("exit"), null!, null!)).ParamName);
         Assert.Equal("validateImmediatelyBeforeStart", Assert.Throws<ArgumentNullException>(() =>
-            ProcessLaunchGate.StartContained(new ProcessStartInfo(), [], null!)).ParamName);
+            ProcessLaunchGate.StartContained(ProcessProbe.Create("exit"), [], null!)).ParamName);
     }
 
     /// <summary>Ordinary starts use the shared probe's exit mode and retain the requested exit code.</summary>
