@@ -220,7 +220,7 @@ public sealed class LinkedBootstrapTests
         }
         else
         {
-            using var lease = new ExecutableLease(executable, root);
+            using var lease = new ProbeLease(executable, root);
             started = await handoff.StartAsync(root, identity, lease, TestContext.Current.CancellationToken);
         }
         await using var launch = new BootstrapLaunchTestScope(Assert.IsType<ImmutableBootstrapProcessLaunch>(started.Launch));
@@ -316,11 +316,5 @@ public sealed class LinkedBootstrapTests
             return new(Task.FromResult<Process?>(child), pipe, gate, lifetime, ManagedProcessTermination.Instance, TimeSpan.FromMilliseconds(500));
         }
         catch { pipe.Dispose(); gate.Dispose(); lifetime.Dispose(); throw; }
-    }
-
-    private sealed record ExecutableLease(string ExecutablePath, string WorkingDirectory) : IManagedExecutableLaunchLease
-    {
-        public bool TryValidateForStart() => true;
-        public void Dispose() { }
     }
 }
