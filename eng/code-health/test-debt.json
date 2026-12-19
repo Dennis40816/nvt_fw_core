@@ -994,26 +994,6 @@
       "path": "tests/Nvt.Core.TestSupport.Tests/TestWorkspaceTests.cs"
     },
     {
-      "symbol": "SpinWait.SpinUntil",
-      "syntaxHash": "89567b4bde1890df4659c11b95e233fc70257446e515983d5ebc00e9ae69fd6f",
-      "member": "Nvt.Core.Avalonia.Tests.LogConsole.ConsoleTestStore.Dispose()",
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "count": 1,
-      "rule": "timeWaitsInTests",
-      "path": "tests/Nvt.Core.Avalonia.Tests/LogConsole/ConsoleTestSupport.cs"
-    },
-    {
-      "symbol": "SpinWait.SpinUntil",
-      "syntaxHash": "3e7bcfc685ab9cdd71c74e61517a130f8f8a3d90d6a18ddd467a41cad0ea2792",
-      "member": "Nvt.Core.Avalonia.Tests.LogConsole.ConsoleTestStore.Until(Func<bool>)",
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "count": 1,
-      "rule": "timeWaitsInTests",
-      "path": "tests/Nvt.Core.Avalonia.Tests/LogConsole/ConsoleTestSupport.cs"
-    },
-    {
       "symbol": "Task.Delay",
       "syntaxHash": "7196612961ea96d6c918fd79404daa9c12d6054f9949657f41439bcd8eece278",
       "member": "Nvt.Core.Avalonia.Tests.RuntimeQuery.RuntimeQueryGenericCommandsTests.ScreenshotCaptureObservesCancellationAfterStarting()",
