@@ -1,10 +1,10 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
-using System.Globalization;
 using System.Xml.Linq;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Media;
 using Avalonia.Styling;
@@ -17,49 +17,97 @@ public sealed class NfcLegacyFontTests
 {
     /// <summary>Ports NFC's exact family and size assertions to the Core resource names.</summary>
     [AvaloniaTheory]
-    [InlineData("NfcFontSize10", "Nvt.Font.NfcLegacy.Size10", "10")]
-    [InlineData("NfcFontSize11", "Nvt.Font.NfcLegacy.Size11", "11")]
-    [InlineData("NfcFontSize12", "Nvt.Font.NfcLegacy.Size12", "12")]
-    [InlineData("NfcFontSize13", "Nvt.Font.NfcLegacy.Size13", "13")]
-    [InlineData("NfcFontSize14", "Nvt.Font.NfcLegacy.Size14", "14")]
-    [InlineData("NfcFontSize16", "Nvt.Font.NfcLegacy.Size16", "16")]
-    [InlineData("NfcUiFontFamily", "Nvt.Font.NfcLegacy.Ui.Family",
-        "fonts:Inter#Inter, Microsoft JhengHei UI, Noto Sans CJK TC, Noto Sans TC, Segoe UI")]
-    [InlineData("NfcTechnicalFontFamily", "Nvt.Font.NfcLegacy.Technical.Family", "Cascadia Mono, Consolas")]
-    public void CoreAndCompatibilityKeysMatchFrozenNfcValues(string legacyKey, string coreKey, string expected)
+    [InlineData(false, "NfcFontSize10", "Nvt.Font.NfcLegacy.Size10", 10d)]
+    [InlineData(true, "NfcFontSize10", "Nvt.Font.NfcLegacy.Size10", 10d)]
+    [InlineData(false, "NfcFontSize11", "Nvt.Font.NfcLegacy.Size11", 11d)]
+    [InlineData(true, "NfcFontSize11", "Nvt.Font.NfcLegacy.Size11", 11d)]
+    [InlineData(false, "NfcFontSize12", "Nvt.Font.NfcLegacy.Size12", 12d)]
+    [InlineData(true, "NfcFontSize12", "Nvt.Font.NfcLegacy.Size12", 12d)]
+    [InlineData(false, "NfcFontSize13", "Nvt.Font.NfcLegacy.Size13", 13d)]
+    [InlineData(true, "NfcFontSize13", "Nvt.Font.NfcLegacy.Size13", 13d)]
+    [InlineData(false, "NfcFontSize14", "Nvt.Font.NfcLegacy.Size14", 14d)]
+    [InlineData(true, "NfcFontSize14", "Nvt.Font.NfcLegacy.Size14", 14d)]
+    [InlineData(false, "NfcFontSize16", "Nvt.Font.NfcLegacy.Size16", 16d)]
+    [InlineData(true, "NfcFontSize16", "Nvt.Font.NfcLegacy.Size16", 16d)]
+    public void CoreAndCompatibilitySizesMatchFrozenNfcValues(bool dark, string legacyKey, string coreKey, double expected)
     {
-        XElement baseline = Assert.Single(ThemeContractTests.ReadBaseline("ThemeTokens").Root!.Elements(),
-            element => element.Attribute(ThemeContractTests.Xaml + "Key")?.Value == legacyKey);
-        XElement[] fonts = [.. ThemeContractTests.ReadExtracted("NfcLegacyFontTokens").Root!.Elements()];
-        Assert.Equal(8, fonts.Length);
-        Assert.Equal(8, fonts.Select(element => element.Attribute(ThemeContractTests.Xaml + "Key")!.Value)
-            .Distinct(StringComparer.Ordinal).Count());
-        XElement token = Assert.Single(fonts, element => element.Attribute(ThemeContractTests.Xaml + "Key")!.Value == coreKey);
-        Assert.Equal(baseline.Name, token.Name);
-        Assert.Equal(expected, baseline.Value);
-        Assert.Equal(expected, token.Value);
-
         var uri = new Uri("avares://Nvt.Core.Avalonia/Theme/NfcLegacyFontTokens.axaml");
         var include = new ResourceInclude(uri) { Source = uri };
-        foreach (ThemeVariant variant in new[] { ThemeVariant.Light, ThemeVariant.Dark })
+        var variant = dark ? ThemeVariant.Dark : ThemeVariant.Light;
+        var coreConsumer = new TextBlock();
+        var legacyConsumer = new TextBlock();
+        coreConsumer.Bind(TextBlock.FontSizeProperty, new DynamicResourceExtension(coreKey));
+        legacyConsumer.Bind(TextBlock.FontSizeProperty, new DynamicResourceExtension(legacyKey));
+        var host = new Window
         {
+            RequestedThemeVariant = variant,
+            Content = new StackPanel { Children = { coreConsumer, legacyConsumer } },
+        };
+        try
+        {
+            host.Show();
+
+            Assert.Equal(8, Assert.IsType<ResourceDictionary>(include.Loaded).Count);
+            Assert.Contains(coreKey, include.Loaded.Keys);
             Assert.True(include.TryGetResource(coreKey, variant, out object? standalone), coreKey);
-            Assert.True(Application.Current!.TryGetResource(coreKey, variant, out object? core), coreKey);
-            Assert.True(Application.Current.TryGetResource(legacyKey, variant, out object? legacy), legacyKey);
-            if (baseline.Name.LocalName == "Double")
-            {
-                double size = double.Parse(expected, CultureInfo.InvariantCulture);
-                Assert.Equal(size, Assert.IsType<double>(standalone));
-                Assert.Equal(size, Assert.IsType<double>(core));
-                Assert.Equal(size, Assert.IsType<double>(legacy));
-            }
-            else
-            {
-                Assert.Equal(new FontFamily(expected), Assert.IsType<FontFamily>(standalone));
-                Assert.Equal(new FontFamily(expected), Assert.IsType<FontFamily>(core));
-                Assert.Same(core, Assert.IsType<FontFamily>(legacy));
-            }
+            Assert.True(host.TryFindResource(coreKey, variant, out object? core), coreKey);
+            Assert.True(host.TryFindResource(legacyKey, variant, out object? legacy), legacyKey);
+            Assert.Equal(expected, Assert.IsType<double>(standalone));
+            Assert.Equal(expected, Assert.IsType<double>(core));
+            Assert.Equal(expected, Assert.IsType<double>(legacy));
+            Assert.Equal(expected, coreConsumer.FontSize);
+            Assert.Equal(expected, legacyConsumer.FontSize);
+            host.Resources[coreKey] = 37d;
+            host.Resources[legacyKey] = 39d;
+            Assert.Equal(37d, coreConsumer.FontSize);
+            Assert.Equal(39d, legacyConsumer.FontSize);
         }
+        finally { host.Close(); }
+    }
+
+    /// <summary>Both public font-family names resolve and apply to live text consumers in either theme.</summary>
+    [AvaloniaTheory]
+    [InlineData(false, "NfcUiFontFamily", "Nvt.Font.NfcLegacy.Ui.Family",
+        "fonts:Inter#Inter, Microsoft JhengHei UI, Noto Sans CJK TC, Noto Sans TC, Segoe UI")]
+    [InlineData(true, "NfcUiFontFamily", "Nvt.Font.NfcLegacy.Ui.Family",
+        "fonts:Inter#Inter, Microsoft JhengHei UI, Noto Sans CJK TC, Noto Sans TC, Segoe UI")]
+    [InlineData(false, "NfcTechnicalFontFamily", "Nvt.Font.NfcLegacy.Technical.Family", "Cascadia Mono, Consolas")]
+    [InlineData(true, "NfcTechnicalFontFamily", "Nvt.Font.NfcLegacy.Technical.Family", "Cascadia Mono, Consolas")]
+    public void CoreAndCompatibilityFamiliesMatchFrozenNfcValues(bool dark, string legacyKey, string coreKey, string expected)
+    {
+        var uri = new Uri("avares://Nvt.Core.Avalonia/Theme/NfcLegacyFontTokens.axaml");
+        var include = new ResourceInclude(uri) { Source = uri };
+        var variant = dark ? ThemeVariant.Dark : ThemeVariant.Light;
+        var family = new FontFamily(expected);
+        var coreConsumer = new TextBlock();
+        var legacyConsumer = new TextBlock();
+        coreConsumer.Bind(TextBlock.FontFamilyProperty, new DynamicResourceExtension(coreKey));
+        legacyConsumer.Bind(TextBlock.FontFamilyProperty, new DynamicResourceExtension(legacyKey));
+        var host = new Window
+        {
+            RequestedThemeVariant = variant,
+            Content = new StackPanel { Children = { coreConsumer, legacyConsumer } },
+        };
+        try
+        {
+            host.Show();
+
+            Assert.Equal(8, Assert.IsType<ResourceDictionary>(include.Loaded).Count);
+            Assert.Contains(coreKey, include.Loaded.Keys);
+            Assert.True(include.TryGetResource(coreKey, variant, out object? standalone), coreKey);
+            Assert.True(host.TryFindResource(coreKey, variant, out object? core), coreKey);
+            Assert.True(host.TryFindResource(legacyKey, variant, out object? legacy), legacyKey);
+            Assert.Equal(family, Assert.IsType<FontFamily>(standalone));
+            Assert.Equal(family, Assert.IsType<FontFamily>(core));
+            Assert.Same(core, Assert.IsType<FontFamily>(legacy));
+            Assert.Equal(family, coreConsumer.FontFamily);
+            Assert.Equal(family, legacyConsumer.FontFamily);
+            host.Resources[coreKey] = FontFamily.Default;
+            host.Resources[legacyKey] = FontFamily.Default;
+            Assert.Equal(FontFamily.Default, coreConsumer.FontFamily);
+            Assert.Equal(FontFamily.Default, legacyConsumer.FontFamily);
+        }
+        finally { host.Close(); }
     }
 
     /// <summary>Checks compiled StaticResource and DynamicResource consumers against frozen text layout.</summary>
