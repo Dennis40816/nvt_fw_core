@@ -31,7 +31,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
 
         Assert.Equal(0, result.ExitCode);
         Assert.Equal(ExternalProcessCleanup.OutputStreamHeldOpen, result.Cleanup);
-        TimeSpan cleanup = phases.Between(ExternalProcessRunnerPhase.ExitSignaled, ExternalProcessRunnerPhase.Returning);
+        TimeSpan cleanup = await phases.BetweenAsync(ExternalProcessRunnerPhase.ExitSignaled, ExternalProcessRunnerPhase.Returning);
         Assert.True(cleanup < Fast.Deadline + SchedulingMargin, $"Cleanup took {cleanup}.");
         Assert.True(phases.HasReached(ExternalProcessRunnerPhase.ReaderStopRequested));
         Assert.False(phases.HasReached(ExternalProcessRunnerPhase.ResourcesReleased), "Handles were released while a reader still ran.");
@@ -132,7 +132,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
         Assert.Equal(0, result.ExitCode);
         Assert.Equal(ExternalProcessCleanup.OutputStreamHeldOpen, result.Cleanup);
         Assert.True(phases.HasReached(ExternalProcessRunnerPhase.OutputHeldAfterExit));
-        TimeSpan cleanup = phases.Between(ExternalProcessRunnerPhase.ExitSignaled, ExternalProcessRunnerPhase.Returning);
+        TimeSpan cleanup = await phases.BetweenAsync(ExternalProcessRunnerPhase.ExitSignaled, ExternalProcessRunnerPhase.Returning);
         Assert.True(cleanup < ExternalProcessCleanupTiming.Default.Deadline + SchedulingMargin, $"Cleanup took {cleanup}.");
     }
 
@@ -165,7 +165,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
             .WaitAsync(Watchdog, TestToken));
 
         Assert.True(cancelReturned < _cancelReturnBound, $"Cancel() took {cancelReturned}.");
-        TimeSpan cleanup = phases.Between(ExternalProcessRunnerPhase.ExitSignaled, ExternalProcessRunnerPhase.Returning);
+        TimeSpan cleanup = await phases.BetweenAsync(ExternalProcessRunnerPhase.ExitSignaled, ExternalProcessRunnerPhase.Returning);
         Assert.True(cleanup < ExternalProcessCleanupTiming.Default.Deadline + SchedulingMargin, $"Cleanup took {cleanup}.");
     }
 
@@ -215,7 +215,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
 
             Assert.True(result.TimedOut);
             Assert.Equal(ExternalProcessCleanup.OutputStreamHeldOpen, result.Cleanup);
-            TimeSpan cleanup = phases.Between(ExternalProcessRunnerPhase.TimeoutSignaled, ExternalProcessRunnerPhase.Returning);
+            TimeSpan cleanup = await phases.BetweenAsync(ExternalProcessRunnerPhase.TimeoutSignaled, ExternalProcessRunnerPhase.Returning);
             Assert.True(cleanup < timing.Deadline, $"Cleanup took {cleanup} of virtual time.");
         }
         finally
