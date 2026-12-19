@@ -4,6 +4,7 @@ using System.Reflection;
 using System.Text;
 using System.Text.RegularExpressions;
 using Nvt.Core.LogConsole;
+using Nvt.Core.TestSupport;
 using Nvt.Core.Time;
 using Xunit;
 
@@ -254,7 +255,7 @@ public sealed class ConsoleBehaviorTests
     public async Task EagerSchedulerDeliversOneCallbackAtATimeInVersionOrder()
     {
         using var waitCancellation = StoreRegressionSupport.CreateWaitCancellation();
-        using var completedSecond = new ManualResetEventSlim();
+        var completedSecond = new SignalWait("second callback completed");
         using var store = new LogStore(clock: LogStoreTests.FixedClock(), schedule: action => action());
         var active = 0;
         var maximum = 0;
@@ -285,8 +286,7 @@ public sealed class ConsoleBehaviorTests
         };
         store.SetReady(true);
         store.Add(LogLevel.Info, "app", "first");
-        await Task.Run(() => completedSecond.Wait(waitCancellation.Token),
-            waitCancellation.Token).WaitAsync(waitCancellation.Token);
+        await completedSecond.WaitAsync(waitCancellation.Token);
         Assert.Empty(faults);
         Assert.Equal(1, maximum);
         Assert.Equal(new long[] { 1, 2 }, completed);
