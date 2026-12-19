@@ -3857,16 +3857,6 @@
     },
     {
       "rule": "RS0030",
-      "syntaxHash": "92a520b72daebdb8e0484d9cf79de9eb58a108bca1082c1f3232c9d1e5f53dc4",
-      "member": "Nvt.Core.Avalonia.Tests.RuntimeQuery.RuntimeQueryGenericCommandsTests.WindowSizeAppliesBeforeFirstLayoutAndAtRuntime()",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "P:Avalonia.Threading.Dispatcher.UIThread",
-      "path": "tests/Nvt.Core.Avalonia.Tests/RuntimeQuery/RuntimeQueryGenericCommandsTests.Startup.cs"
-    },
-    {
-      "rule": "RS0030",
       "syntaxHash": "a717791be2315b533a01228d984657cbb169bd4b7eddbb84e2b7f673eee6a144",
       "member": "Nvt.Core.Avalonia.Tests.RuntimeQuery.RuntimeQueryTestValues.fields:DispatcherField",
       "count": 1,
@@ -14824,16 +14814,6 @@
       "owner": "NVT CORE",
       "symbol": "VSTHRD103",
       "path": "tests/Nvt.Core.Tests/IO/AtomicOutputWriteBytesTests.cs"
-    },
-    {
-      "rule": "VSTHRD103",
-      "syntaxHash": "a8109d7e6aed446656c78b8fd81e7781b1379e6b83b53633f5d3832544250f94",
-      "member": "Nvt.Core.Tests.Launcher.Transport.LinkedBootstrapTests.BootstrapReadyRequiresExactStartBeforeLifetimeCapture(string,string,int)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "VSTHRD103",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/LinkedBootstrapTests.cs"
     },
     {
       "rule": "VSTHRD103",
