@@ -5037,16 +5037,6 @@
     },
     {
       "rule": "RS0030",
-      "syntaxHash": "4a4f364f19a0b0491d76d2c9f48dfea8220e5c1a9d7496d677f57bb557cc2b6d",
-      "member": "Nvt.Core.Tests.Launcher.Verification.ObservedPackageStream.ReadAsync(Memory<byte>,CancellationToken)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.Threading.Tasks.Task.Delay(System.Int32,System.Threading.CancellationToken)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Verification/PackageStreamAndPlanTests.cs"
-    },
-    {
-      "rule": "RS0030",
       "syntaxHash": "0a9c952cc0f2b2b8574db1b5a34b063ebb6596c8a84594e0c13e7615823b942c",
       "member": "Nvt.Core.Tests.Launcher.Windows.StableManagedExecutableLaunchLeaseTests.AcquiredApplicationLeaseDeniesExecutableSwapUntilReleased()",
       "count": 1,
@@ -5414,16 +5404,6 @@
       "owner": "NVT CORE",
       "symbol": "F:System.Reflection.BindingFlags.NonPublic",
       "path": "tests/Nvt.Core.Tests/Processes/WindowsContainedProcessStarterContractTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "072a97039dfa5817300dddb4140f4eb1608279960b0986c784794d820a2a6574",
-      "member": "Nvt.Core.Tests.RuntimeQuery.RuntimeQueryCancellationTests.StartedHandlerObservesCooperativeCancellation(bool)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.Threading.Tasks.Task.Delay(System.Int32,System.Threading.CancellationToken)",
-      "path": "tests/Nvt.Core.Tests/RuntimeQuery/RuntimeQueryCancellationTests.cs"
     },
     {
       "rule": "RS0030",

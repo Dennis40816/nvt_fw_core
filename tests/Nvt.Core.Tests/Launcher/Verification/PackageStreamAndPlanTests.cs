@@ -3,6 +3,7 @@
 using Nvt.Core.Launcher.Contracts;
 using Nvt.Core.Launcher.Verification;
 using Nvt.Core.Tests.Launcher.Contracts;
+using Nvt.Core.TestSupport;
 using Xunit;
 
 namespace Nvt.Core.Tests.Launcher.Verification;
@@ -265,7 +266,7 @@ internal sealed class ObservedPackageStream(byte[] bytes) : Stream
             LastToken = cancellationToken;
         }
         ReadStarted.TrySetResult();
-        if (Gate) await Task.Delay(Timeout.Infinite, cancellationToken).ConfigureAwait(false);
+        if (Gate) await new SignalWait("compressed package read").WaitAsync(cancellationToken).ConfigureAwait(false);
         cancellationToken.ThrowIfCancellationRequested();
         if (ReadFault is not null) throw ReadFault;
         int read = await _input.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
