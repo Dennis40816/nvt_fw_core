@@ -74,11 +74,7 @@ internal static class DividerTestHost
         Flush(host);
     }
 
-    internal static void Flush(Window host)
-    {
-        UiTestDispatcher.Capture(host).RunJobs();
-        host.UpdateLayout();
-    }
+    internal static void Flush(Window host) => Choice.ChoiceTestHost.Flush(host);
 
     internal static void SetState(Control control, DividerState state)
     {

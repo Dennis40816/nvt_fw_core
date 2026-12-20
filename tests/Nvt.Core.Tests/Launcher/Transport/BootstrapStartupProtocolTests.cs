@@ -93,7 +93,7 @@ public sealed class BootstrapStartupProtocolTests
         Task<bool> pending = gate.WaitForStartAsync(caller.Token).AsTask();
         Assert.False(pending.IsCompleted);
         await caller.CancelAsync();
-        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => await pending);
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => await pending.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
         Assert.False(WindowsPipeHandles.IsOpen(duplicate));
         Assert.False(await gate.WaitForStartAsync(TestContext.Current.CancellationToken));
     }

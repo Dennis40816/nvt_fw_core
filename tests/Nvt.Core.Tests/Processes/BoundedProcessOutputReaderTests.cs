@@ -24,7 +24,7 @@ public sealed class BoundedProcessOutputReaderTests
 
         Assert.Null(synchronousFailure);
         Assert.NotNull(drain);
-        _ = await Assert.ThrowsAsync<ArgumentNullException>(() => drain);
+        _ = await Assert.ThrowsAsync<ArgumentNullException>(() => drain.WaitAsync(SignalWait.DefaultWatchdog, TestContext.Current.CancellationToken));
     }
 
     /// <summary>Stop before dedicated startup does not deadlock an inline cancellation registration.</summary>
