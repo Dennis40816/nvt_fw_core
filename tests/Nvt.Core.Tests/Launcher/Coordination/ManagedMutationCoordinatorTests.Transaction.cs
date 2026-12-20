@@ -222,10 +222,7 @@ public sealed partial class ManagedMutationCoordinatorTests
     [Fact]
     public async Task SourceChangedAfterConfirmationReturnsPackageUnavailableWithoutMutation()
     {
-        VersionManagerState initial = State(
-            [Admission("0.10.5")],
-            active: "0.10.5",
-            lastKnownGood: "0.10.5");
+        VersionManagerState initial = SingleActiveVersionState();
         using var stateStore = new MemoryStateStore(initial);
         var repository = new TransactionRepository(initial.Admissions);
         using ManagedMutationCoordinator experience = ManagedMutationTestFactory.Create(
@@ -255,10 +252,7 @@ public sealed partial class ManagedMutationCoordinatorTests
     [Fact]
     public async Task CurrentCatalogWithoutRequestedVersionReturnsPackageUnavailableWithoutMutation()
     {
-        VersionManagerState initial = State(
-            [Admission("0.10.5")],
-            active: "0.10.5",
-            lastKnownGood: "0.10.5");
+        VersionManagerState initial = SingleActiveVersionState();
         using var stateStore = new MemoryStateStore(initial);
         var repository = new TransactionRepository(initial.Admissions);
         var source = new MutablePackageSelection(Catalog("0.10.6"));
@@ -319,10 +313,7 @@ public sealed partial class ManagedMutationCoordinatorTests
     [Fact]
     public async Task ConflictingAlreadyAdmittedInstallReturnsIdentityConflictWithoutMutation()
     {
-        VersionManagerState initial = State(
-            [Admission("0.10.5")],
-            active: "0.10.5",
-            lastKnownGood: "0.10.5");
+        VersionManagerState initial = SingleActiveVersionState();
         using var stateStore = new MemoryStateStore(initial);
         var repository = new TransactionRepository(initial.Admissions);
         using ManagedMutationCoordinator experience = ManagedMutationTestFactory.Create(

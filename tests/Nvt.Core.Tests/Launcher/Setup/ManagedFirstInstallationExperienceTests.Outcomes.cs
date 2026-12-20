@@ -397,13 +397,7 @@ public sealed partial class ManagedFirstInstallationExperienceTests
             harness.State,
             cancellation,
             duringAdmission);
-        ManagedFirstInstallationExperience experience = Create(
-            harness.State,
-            harness.Roots,
-            harness.Payload,
-            harness.CandidateSource,
-            harness.Materializer,
-            cancellingHandoff);
+        ManagedFirstInstallationExperience experience = CreateWithHandoff(harness, cancellingHandoff);
 
         ManagedFirstInstallationResult result = await experience.InstallAndLaunchAsync(
             harness.Plan,
@@ -430,13 +424,7 @@ public sealed partial class ManagedFirstInstallationExperienceTests
         using var cancellation = new CancellationTokenSource();
         using InstallHarness harness = await CreateInstallHarnessAsync();
         var handoff = new CancellingThrowingStartHandoff(harness.State, cancellation);
-        ManagedFirstInstallationExperience experience = Create(
-            harness.State,
-            harness.Roots,
-            harness.Payload,
-            harness.CandidateSource,
-            harness.Materializer,
-            handoff);
+        ManagedFirstInstallationExperience experience = CreateWithHandoff(harness, handoff);
 
         ManagedFirstInstallationResult result = await experience.InstallAndLaunchAsync(
             harness.Plan,
@@ -457,13 +445,7 @@ public sealed partial class ManagedFirstInstallationExperienceTests
         using var cancellation = new CancellationTokenSource();
         using InstallHarness harness = await CreateInstallHarnessAsync();
         using var handoff = new TypedFailureCancellingHandoff(harness.State, cancellation);
-        ManagedFirstInstallationExperience experience = Create(
-            harness.State,
-            harness.Roots,
-            harness.Payload,
-            harness.CandidateSource,
-            harness.Materializer,
-            handoff);
+        ManagedFirstInstallationExperience experience = CreateWithHandoff(harness, handoff);
 
         ManagedFirstInstallationResult result = await experience.InstallAndLaunchAsync(
             harness.Plan,
@@ -481,13 +463,7 @@ public sealed partial class ManagedFirstInstallationExperienceTests
         using var cancellation = new CancellationTokenSource();
         using InstallHarness harness = await CreateInstallHarnessAsync();
         using var handoff = new CancellingStartBootstrapHandoff(harness.State, cancellation);
-        ManagedFirstInstallationExperience experience = Create(
-            harness.State,
-            harness.Roots,
-            harness.Payload,
-            harness.CandidateSource,
-            harness.Materializer,
-            handoff);
+        ManagedFirstInstallationExperience experience = CreateWithHandoff(harness, handoff);
 
         ManagedFirstInstallationResult result = await experience.InstallAndLaunchAsync(
             harness.Plan,
@@ -766,6 +742,12 @@ public sealed partial class ManagedFirstInstallationExperienceTests
         Assert.Equal(1, harness.Handoff.StartCount);
         Assert.Equal(1, harness.Materializer.Transaction.CompleteCount);
     }
+
+    private ManagedFirstInstallationExperience CreateWithHandoff(
+        InstallHarness harness,
+        IImmutableBootstrapLeaseHandoff handoff) =>
+        Create(harness.State, harness.Roots, harness.Payload, harness.CandidateSource,
+            harness.Materializer, handoff);
 
     private sealed class CancellingThrowingStartHandoff(
         SequencedStateStore state,
