@@ -245,7 +245,7 @@ public sealed class UiEventRunnerTests
             Assert.Equal(callingThread, Environment.CurrentManagedThreadId);
             Assert.Same(context, SynchronizationContext.Current);
             started = true;
-            return pending.Task;
+            return pending.Task.WaitAsync(_waitLimit, TestContext.Current.CancellationToken);
         }, TestContext.Current.CancellationToken));
 
         Assert.True(started);
@@ -301,7 +301,7 @@ public sealed class UiEventRunnerTests
             Assert.Same(context, SynchronizationContext.Current);
             Assert.Equal(cancellation.Token, token);
             started = true;
-            return pending.Task;
+            return pending.Task.WaitAsync(_waitLimit, TestContext.Current.CancellationToken);
         }, cancellation.Token));
 
         Assert.True(started);
