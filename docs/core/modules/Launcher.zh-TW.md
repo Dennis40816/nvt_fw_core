@@ -470,7 +470,7 @@ NFC 的 descriptor 與 marker 上限各為 65,536 bytes。 NFC 分別保留 JSON
 
 ### 保留的行為
 
-只有 Setup 可以寫入 `staging`、`root-promoted` 與 `bootstrap-launch-recorded` marker phase。 每次變更已提升 root 的 marker 前，必須完成精確 root 證明。 只有通過資格檢查的 Setup completion 能刪除所持有的精確 marker。 失敗時保留阻擋後續安裝的證據。 既有 root 不會被覆寫、重新繫結、修復或遷移。 Files 在 `Files/Windows/Setup/` 擁有 parent 與 staging handle。 新 owner 組合既有 stable-custody primitive。 它負責建立 marker、探測寫入權限、建立 staging，並提升為最終名稱。 清理只會刪除已觀察為空、原生身分相同的直接 staging child。 對已由本交易標記刪除但尚未消失的目錄，只繼續觀察，避免對替代物再次下達刪除。 重試仍最多 20 次，每次間隔 250 毫秒。 沒有任意的空子樹清理。 既有 Files custody 檔案與原生 primitive 都未變更。
+只有 Setup 可以寫入 `staging`、`root-promoted` 與 `bootstrap-launch-recorded` marker phase。 每次變更已提升 root 的 marker 前，必須完成精確 root 證明。 只有通過資格檢查的 Setup completion 能刪除所持有的精確 marker。 失敗時保留阻擋後續安裝的證據。 既有 root 不會被覆寫、重新繫結、修復或遷移。 Files 在 `Files/Windows/Setup/` 擁有 parent 與 staging handle。 新 owner 組合既有 stable-custody primitive。 它負責建立 marker、探測寫入權限、建立 staging，並提升為最終名稱。 清理只會刪除已觀察為空、原生身分相同的直接 staging child。 對已由本交易標記刪除但尚未消失的目錄，只繼續觀察，避免對替代物再次下達刪除。 重試仍最多 20 次，每次間隔 250 毫秒。 沒有任意的空子樹清理。 既有 Files custody 檔案與原生 primitive 都未變更。復原執行器對完整樹與中斷前綴使用同一個 private 步驟，在觀察 staging 殘留與 snapshot proof 之後完成 evidence。
 
 Verifier 先檢查標準 seed、精確的頂層 inventory 與執行檔內容，再呼叫 repository inventory。 Embedded capture 在 inspection 與 capture 間保留 descriptor 及 Bootstrap 的連續身分。 完整且精確長度的讀取與雜湊交由 Files。 解壓縮內容的計量仍由 Verification 負責。 診斷先依序觀察 Bootstrap、Application 與 Launcher lifetime。 只要有一個角色仍 active，就在 durable read 前回傳 Busy。 不完整的 lifetime 觀察回傳 HealthUnavailable。 接著依序觀察 state、root 與 marker。 只有精確的中斷交易會要求 evidence。 診斷不啟動程序，也不要求 Registry 或 Catalog source。 失敗或被放棄的觀察都維持唯讀。 Application 與 Launcher state 均缺少時，只能選擇移除未完成安裝。 標準且已繫結的首次執行 state，只允許凍結的 Launcher state-pair 動作。 完整 READY pair 選擇 ConvergeReady。
 
