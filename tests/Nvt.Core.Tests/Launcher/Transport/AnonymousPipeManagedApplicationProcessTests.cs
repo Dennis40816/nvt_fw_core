@@ -285,20 +285,17 @@ public sealed class AnonymousPipeManagedApplicationProcessTests
 
     private sealed class ApplicationProbe : IDisposable
     {
-        private readonly ProbeFiles _files;
-        private ApplicationProbe(TestWorkspace workspace, string executable)
+        private readonly TestWorkspace _workspace = TestWorkspace.Create();
+        private readonly string _executable;
+        private ApplicationProbe()
         {
-            _files = new(workspace, executable);
+            try { _executable = ProcessProbe.CopyAndRename(_workspace, "Fixture"); }
+            catch { _workspace.Dispose(); throw; }
         }
-        internal string Root => _files.Workspace.RootPath;
+        internal string Root => _workspace.RootPath;
         internal string StatePath => Path.Combine(Root, "state", "custom state.json");
-        internal string PathFor(string path) => _files.Workspace.GetPath(path);
-        internal static ApplicationProbe Create()
-        {
-            TestWorkspace workspace = TestWorkspace.Create();
-            try { return new(workspace, ProcessProbe.CopyAndRename(workspace, "Fixture")); }
-            catch { workspace.Dispose(); throw; }
-        }
+        internal string PathFor(string path) => _workspace.GetPath(path);
+        internal static ApplicationProbe Create() => new();
 
         internal void RequireLifetimeCustodyCapability() =>
             WindowsCustodyCapability.RequireFile(Path.GetDirectoryName(StatePath)!);
@@ -311,7 +308,7 @@ public sealed class AnonymousPipeManagedApplicationProcessTests
             CancellationToken cancellationToken = default)
         {
             using var environment = new ProtocolEnvironmentScope(("CORE_TEST_PROBE_MODE", mode));
-            using var lease = new ProbeLease(_files.Executable, Path.GetDirectoryName(_files.Executable)!, () => validForStart);
+            using var lease = new ProbeLease(_executable, Path.GetDirectoryName(_executable)!, () => validForStart);
             ManagedProcessStartHooks effective = (hooks ?? new()) with
             {
                 BeforeStartValidation = info =>
@@ -327,9 +324,7 @@ public sealed class AnonymousPipeManagedApplicationProcessTests
                     ? TestContext.Current.CancellationToken : cancellationToken);
         }
 
-        public void Dispose() => _files.Workspace.Dispose();
-
-        private sealed record ProbeFiles(TestWorkspace Workspace, string Executable);
+        public void Dispose() => _workspace.Dispose();
     }
 
     private sealed class FailingTerminationOperations : IManagedProcessTerminationOperations
