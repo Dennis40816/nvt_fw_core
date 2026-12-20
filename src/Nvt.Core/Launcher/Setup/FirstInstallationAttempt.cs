@@ -250,19 +250,13 @@ internal sealed class FirstInstallationAttempt(
             activeAdmissionDeadline.IsCancellationRequested &&
             !cancellationToken.IsCancellationRequested)
         {
-            return LaunchFailure(
-                _plan,
-                ManagedFirstInstallationOutcome.InstalledButLaunchFailed,
-                ManagedFirstInstallationLaunchStage.BootstrapStart,
-                ManagedFirstInstallationLaunchIssue.TimedOut);
+            return InterruptedLaunchFailure(
+                ManagedFirstInstallationLaunchStage.BootstrapStart, ManagedFirstInstallationLaunchIssue.TimedOut);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            return LaunchFailure(
-                _plan,
-                ManagedFirstInstallationOutcome.InstalledButLaunchFailed,
-                ManagedFirstInstallationLaunchStage.BootstrapStart,
-                ManagedFirstInstallationLaunchIssue.Cancelled);
+            return InterruptedLaunchFailure(
+                ManagedFirstInstallationLaunchStage.BootstrapStart, ManagedFirstInstallationLaunchIssue.Cancelled);
         }
         IImmutableBootstrapLaunch? launch = started.Launch;
         try
@@ -318,19 +312,13 @@ internal sealed class FirstInstallationAttempt(
             activeAdmissionDeadline.IsCancellationRequested &&
             !cancellationToken.IsCancellationRequested)
         {
-            return LaunchFailure(
-                _plan,
-                ManagedFirstInstallationOutcome.InstalledButLaunchFailed,
-                ManagedFirstInstallationLaunchStage.LauncherAdmission,
-                ManagedFirstInstallationLaunchIssue.TimedOut);
+            return InterruptedLaunchFailure(
+                ManagedFirstInstallationLaunchStage.LauncherAdmission, ManagedFirstInstallationLaunchIssue.TimedOut);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            return LaunchFailure(
-                _plan,
-                ManagedFirstInstallationOutcome.InstalledButLaunchFailed,
-                ManagedFirstInstallationLaunchStage.LauncherAdmission,
-                ManagedFirstInstallationLaunchIssue.Cancelled);
+            return InterruptedLaunchFailure(
+                ManagedFirstInstallationLaunchStage.LauncherAdmission, ManagedFirstInstallationLaunchIssue.Cancelled);
         }
         if (!admission.HasValidShape)
         {
@@ -399,19 +387,13 @@ internal sealed class FirstInstallationAttempt(
             completionDeadline.IsCancellationRequested &&
             !cancellationToken.IsCancellationRequested)
         {
-            return LaunchFailure(
-                _plan,
-                ManagedFirstInstallationOutcome.InstalledButLaunchFailed,
-                ManagedFirstInstallationLaunchStage.ApplicationReady,
-                ManagedFirstInstallationLaunchIssue.TimedOut);
+            return InterruptedLaunchFailure(
+                ManagedFirstInstallationLaunchStage.ApplicationReady, ManagedFirstInstallationLaunchIssue.TimedOut);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            return LaunchFailure(
-                _plan,
-                ManagedFirstInstallationOutcome.InstalledButLaunchFailed,
-                ManagedFirstInstallationLaunchStage.ApplicationReady,
-                ManagedFirstInstallationLaunchIssue.Cancelled);
+            return InterruptedLaunchFailure(
+                ManagedFirstInstallationLaunchStage.ApplicationReady, ManagedFirstInstallationLaunchIssue.Cancelled);
         }
         if (!completion.HasValidShape)
         {
@@ -447,6 +429,17 @@ internal sealed class FirstInstallationAttempt(
                 timedOut || cancellationToken.IsCancellationRequested ? null : completion.ExitCode);
         }
         return null;
+    }
+
+    private ManagedFirstInstallationResult InterruptedLaunchFailure(
+        ManagedFirstInstallationLaunchStage stage,
+        ManagedFirstInstallationLaunchIssue issue)
+    {
+        return LaunchFailure(
+            _plan,
+            ManagedFirstInstallationOutcome.InstalledButLaunchFailed,
+            stage,
+            issue);
     }
 
     private async ValueTask<ManagedFirstInstallationResult> FinalizeAsync()

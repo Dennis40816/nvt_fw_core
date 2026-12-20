@@ -3,6 +3,7 @@
 using Nvt.Core.Launcher.Activation;
 using Nvt.Core.Launcher.Contracts;
 using Nvt.Core.Launcher.Integration;
+using Nvt.Core.Tests.Launcher.Coordination;
 using Xunit;
 using static Nvt.Core.Tests.Launcher.Integration.VersionManagementExperienceTestSupport;
 
@@ -284,10 +285,7 @@ public sealed partial class VersionManagementExperienceRegistryTests
         string latest = SourcePath("latest");
         string available = SourcePath("available-b");
         string deprecated = SourcePath("deprecated");
-        VersionManagerState initial = State(
-            [Admission("0.10.5")],
-            active: "0.10.5",
-            lastKnownGood: "0.10.5");
+        VersionManagerState initial = ManagedMutationTestSupport.SingleActiveVersionState();
         using var stateStore = new MemoryStateStore(initial);
         var catalogSource = new PathCatalogSource(
             (latest, new(null, UpdateCatalogLoadIssue.SourceUnavailable)),
@@ -327,10 +325,7 @@ public sealed partial class VersionManagementExperienceRegistryTests
     {
         string latest = SourcePath("latest");
         string available = SourcePath("available");
-        VersionManagerState initial = State(
-            [Admission("0.10.5")],
-            active: "0.10.5",
-            lastKnownGood: "0.10.5");
+        VersionManagerState initial = ManagedMutationTestSupport.SingleActiveVersionState();
         using var stateStore = new MemoryStateStore(initial);
         var registry = new SequenceRegistrySource(Registry(
             revision: 7,
@@ -518,10 +513,7 @@ public sealed partial class VersionManagementExperienceRegistryTests
     {
         string manual = SourcePath("manual");
         string registryLatest = SourcePath("registry-latest");
-        VersionManagerState initial = State(
-            [Admission("0.10.5")],
-            active: "0.10.5",
-            lastKnownGood: "0.10.5");
+        VersionManagerState initial = ManagedMutationTestSupport.SingleActiveVersionState();
         using var stateStore = new MemoryStateStore(initial);
         var registry = new SequenceRegistrySource(RegistryWithPublication(
             "0.10.7",
