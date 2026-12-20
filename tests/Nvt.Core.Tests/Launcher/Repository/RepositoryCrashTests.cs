@@ -43,10 +43,17 @@ public sealed class RepositoryCrashTests
             throw;
         }
         await using ChildProcessFixture process = Assert.IsType<ChildProcessFixture>(child);
-        await process.WaitForOutputAsync(GatePrefix, TestContext.Current.CancellationToken);
+        try
+        {
+            await process.WaitForOutputAsync(GatePrefix, TestContext.Current.CancellationToken);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or TimeoutException)
+        {
+            Assert.Fail($"Repository probe did not reach its physical gate: {ex.Message}\n{process.Output}");
+        }
         if (process.HasExited)
         {
-            Assert.Fail("Repository probe exited before its physical gate: " + process.Output);
+            Assert.Fail("Repository probe exited at its physical gate: " + process.Output);
         }
         Assert.True(File.Exists(marker), "Repository probe did not reach its physical gate.");
         string observed = Assert.Single(process.Output.Split('\n'),
@@ -137,7 +144,9 @@ public sealed class RepositoryCrashTests
             ["STAGE"] = afterPromotion ? "1" : "0",
         };
         string script = string.Join('\n', inputs.Select(input =>
-            $"$env:NVT_REPOSITORY_PROBE_{input.Key} = '{input.Value.Replace("'", "''", StringComparison.Ordinal)}'")) + "\n" + ChildScript;
+            $"$env:NVT_REPOSITORY_PROBE_{input.Key} = '{input.Value.Replace("'", "''", StringComparison.Ordinal)}'"))
+            // The fixture decodes output as UTF-8; a redirected console would otherwise use the OEM code page.
+            + "\n[Console]::OutputEncoding = [Text.Encoding]::UTF8\n" + ChildScript;
         return ["-NoProfile", "-NonInteractive", "-EncodedCommand", Convert.ToBase64String(Encoding.Unicode.GetBytes(script))];
     }
 
