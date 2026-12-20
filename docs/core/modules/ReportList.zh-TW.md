@@ -56,7 +56,7 @@ internal 的非複製 `ObjectReadOnlyList<T>` 轉接器來自 `ReportIndexedRead
 建構函式先檢查工廠，再拒絕負數筆數。
 無效列索引會擲出參數名稱為 `index` 的 `ArgumentOutOfRangeException`。
 列舉到某列時才呼叫工廠。
-此集合沒有固定的每頁筆數上限。
+此集合沒有固定的每頁筆數上限。 `IndexedReadOnlyList<T>`、`MemoizedIndexedReadOnlyList<T>` 與 `FactoryReadOnlyList<T>` 共用 `FactoryReadOnlyList<T>` 的一個 internal 索引列舉方法，僅在列舉器推進時讀取各項目。
 
 `IndexedReadOnlyList<T>(IReadOnlyList<T> source, IReadOnlyList<int> indices)` 實作 `IReadOnlyList<T>` 與 `IList`。
 `T` 必須是參考型別。

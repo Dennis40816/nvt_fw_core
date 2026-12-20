@@ -81,13 +81,7 @@ public sealed class MemoizedIndexedReadOnlyList<T> : IReadOnlyList<T>
 
     /// <summary>Enumerates rows in index order, creating each row when it is reached.</summary>
     /// <returns>An enumerator over the cached rows.</returns>
-    public IEnumerator<T> GetEnumerator()
-    {
-        for (int index = 0; index < Count; index++)
-        {
-            yield return this[index];
-        }
-    }
+    public IEnumerator<T> GetEnumerator() => FactoryReadOnlyList<T>.EnumerateByIndex(this);
 
     IEnumerator IEnumerable.GetEnumerator()
     {
