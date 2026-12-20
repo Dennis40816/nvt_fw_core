@@ -121,12 +121,25 @@ public sealed class RuntimeQueryIpcCancellationTests
     [Fact]
     public async Task DisposeAsyncFinishesSlowCancelCallbacksBeforeReturning()
     {
+        var entered = new SignalWait("cancel callback entered");
+        var release = new SignalWait("cancel callback release");
         var finished = false;
-        var events = await RunBlockedHandlerAsync(token => token.Register(() =>
+        var run = RunBlockedHandlerAsync(token => token.Register(() =>
         {
-            Thread.Sleep(200);
+            entered.Set();
+            TaskBlock.UntilComplete(release.WaitAsync());
             Volatile.Write(ref finished, true);
         }));
+        try
+        {
+            await entered.WaitAsync(TestContext.Current.CancellationToken);
+            Assert.False(run.IsCompleted);
+        }
+        finally
+        {
+            release.Set();
+        }
+        var events = await run;
         Assert.True(Volatile.Read(ref finished));
         Assert.Contains(RuntimeQueryDiagnostic.ShutdownTimedOut, events.Select(e => e.Kind));
     }
@@ -192,7 +205,7 @@ public sealed class RuntimeQueryIpcCancellationTests
             {
                 register(token);
                 entered.SetResult(token);
-                return release.Task;
+                return release.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
             });
         await using var client = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
         server.Start();
