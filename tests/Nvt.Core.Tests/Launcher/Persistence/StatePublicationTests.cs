@@ -8,6 +8,7 @@ using Nvt.Core.IO;
 using Nvt.Core.Launcher.Activation;
 using Nvt.Core.Launcher.Persistence;
 using Xunit;
+using TestFiles = Nvt.Core.TestSupport.TestFiles;
 
 namespace Nvt.Core.Tests.Launcher.Persistence;
 
@@ -72,13 +73,13 @@ public sealed class StatePublicationTests
             Assert.NotNull(error);
             Assert.True(error is IOException or UnauthorizedAccessException);
             Assert.Contains(error.HResult & 0xFFFF, _nativeMoveFailures);
-            Assert.Equal(Prior, await File.ReadAllBytesAsync(path, Token));
+            Assert.Equal(Prior, await TestFiles.ReadAllBytesAsync(path, Token));
         }
         using (var held = new FileStream(launcher.StatePathIdentity, FileMode.Open, FileAccess.Read, FileShare.Read))
         {
             LauncherBootstrapStateSaveResult result = await launcher.TryWriteAsync(_replacement, Token);
             Assert.Equal(LauncherBootstrapStateSaveIssue.Unavailable, result.Issue);
-            Assert.Equal(Prior, await File.ReadAllBytesAsync(launcher.StatePathIdentity, Token));
+            Assert.Equal(Prior, await TestFiles.ReadAllBytesAsync(launcher.StatePathIdentity, Token));
         }
         Assert.Empty(Directory.GetFiles(workspace.Root, "*.tmp"));
         Assert.True(lease.HoldsStatePath(path));

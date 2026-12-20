@@ -55,11 +55,11 @@ public sealed class WindowsStableRelativeWriteTreeEdgesTests
         Assert.Throws<IOException>(() => File.WriteAllBytes(payload, [9]));
         string foreign = Path.Combine(tree.StagingPath, "foreign");
         Assert.Equal(WindowsStableCustodyIssue.Changed, tree.PrepareForPromotion(staging =>
-            File.WriteAllText(Path.Combine(staging, "foreign"), "foreign")));
+            TestFiles.WriteAllText(Path.Combine(staging, "foreign"), "foreign")));
         var phaseError = Assert.Throws<InvalidOperationException>(() => tree.Promote());
         Assert.Equal("Cannot Promote while the write tree is in the Writing phase.", phaseError.Message);
         Assert.Equal(WindowsStableCustodyIssue.Changed, tree.Cleanup());
-        Assert.Equal("foreign", File.ReadAllText(foreign));
+        Assert.Equal("foreign", TestFiles.ReadAllText(foreign));
         Assert.False(File.Exists(payload));
         Assert.Equal(WindowsStableCustodyIssue.Changed, tree.Cleanup());
     }
@@ -79,9 +79,9 @@ public sealed class WindowsStableRelativeWriteTreeEdgesTests
         }
         Assert.Equal(WindowsStableCustodyIssue.None, tree.PrepareForPromotion());
         string target = Directory.CreateDirectory(Path.Combine(managed, "versions", "1.0.0")).FullName;
-        File.WriteAllText(Path.Combine(target, "owner.txt"), "destination-owner");
+        TestFiles.WriteAllText(Path.Combine(target, "owner.txt"), "destination-owner");
         Assert.Equal(WindowsStableCustodyIssue.Changed, tree.Promote());
-        Assert.Equal("destination-owner", File.ReadAllText(Path.Combine(target, "owner.txt")));
+        Assert.Equal("destination-owner", TestFiles.ReadAllText(Path.Combine(target, "owner.txt")));
         Assert.Equal(["owner.txt"], Directory.EnumerateFiles(target).Select(Path.GetFileName));
         Assert.Equal(WindowsStableCustodyIssue.None, tree.Cleanup());
         Assert.False(Directory.Exists(tree.StagingPath));
