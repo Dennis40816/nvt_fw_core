@@ -12,20 +12,12 @@ public sealed partial class VersionManagementExperience : IFreshInstallationCand
         CancellationToken cancellationToken)
     {
         ThrowIfDisposed();
-        cancellationToken.ThrowIfCancellationRequested();
-        if (_services.SourceRegistry is null)
+        var (registry, issue) = await PrepareFreshRegistryAsync(cancellationToken).ConfigureAwait(false);
+        if (issue != FreshInstallationCandidateIssue.None)
         {
-            return FreshFailure(FreshInstallationCandidateIssue.RegistryNotConfigured);
+            return FreshFailure(issue);
         }
 
-        UpdateSourceRegistryLoadResult loaded = await _services.SourceRegistry.LoadAsync(cancellationToken)
-            .ConfigureAwait(false);
-        if (!loaded.IsSuccess)
-        {
-            return FreshFailure(MapFreshRegistryIssue(loaded.Issue));
-        }
-
-        UpdateSourceRegistrySnapshot registry = loaded.Snapshot!;
         bool sourceUnavailable = false;
         bool sourceRejected = false;
         foreach (UpdateSourceRegistryEntry entry in registry.AutomaticCandidates())
@@ -59,19 +51,11 @@ public sealed partial class VersionManagementExperience : IFreshInstallationCand
     {
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(expected);
-        cancellationToken.ThrowIfCancellationRequested();
-        if (_services.SourceRegistry is null)
+        var (registry, issue) = await PrepareFreshRegistryAsync(cancellationToken).ConfigureAwait(false);
+        if (issue != FreshInstallationCandidateIssue.None)
         {
-            return FreshFailure(FreshInstallationCandidateIssue.RegistryNotConfigured);
+            return FreshFailure(issue);
         }
-
-        UpdateSourceRegistryLoadResult loaded = await _services.SourceRegistry.LoadAsync(cancellationToken)
-            .ConfigureAwait(false);
-        if (!loaded.IsSuccess)
-        {
-            return FreshFailure(MapFreshRegistryIssue(loaded.Issue));
-        }
-        UpdateSourceRegistrySnapshot registry = loaded.Snapshot!;
         FreshInstallationCandidateIdentity identity = expected.Identity;
         if (!string.Equals(registry.RegistryId, identity.RegistryId, StringComparison.Ordinal) ||
             registry.RegistryRevision != identity.RegistryRevision ||
@@ -108,6 +92,18 @@ public sealed partial class VersionManagementExperience : IFreshInstallationCand
         return actual.Identity == identity
             ? FreshSuccess(actual)
             : FreshFailure(FreshInstallationCandidateIssue.SourceChanged);
+    }
+
+    private async ValueTask<(UpdateSourceRegistrySnapshot Registry, FreshInstallationCandidateIssue Issue)> PrepareFreshRegistryAsync(
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (_services.SourceRegistry is null)
+        {
+            return (null!, FreshInstallationCandidateIssue.RegistryNotConfigured);
+        }
+        UpdateSourceRegistryLoadResult loaded = await _services.SourceRegistry.LoadAsync(cancellationToken).ConfigureAwait(false);
+        return (loaded.Snapshot!, loaded.IsSuccess ? FreshInstallationCandidateIssue.None : MapFreshRegistryIssue(loaded.Issue));
     }
 
     private FreshInstallationCandidate CreateFreshCandidate(

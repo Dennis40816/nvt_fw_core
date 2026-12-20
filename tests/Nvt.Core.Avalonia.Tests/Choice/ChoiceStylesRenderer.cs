@@ -236,7 +236,7 @@ public sealed partial class ChoiceStylesRenderer(ITestOutputHelper output)
         return label;
     }
 
-    private static void Add(Grid grid, Control control, int row, int column)
+    internal static void Add(Grid grid, Control control, int row, int column)
     {
         Grid.SetRow(control, row);
         Grid.SetColumn(control, column);
