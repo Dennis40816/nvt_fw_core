@@ -16,6 +16,7 @@ using Nvt.Core.Hosting;
 using Nvt.Core.Avalonia.Theme;
 using IconPath = Avalonia.Controls.Shapes.Path;
 using Xunit;
+using static Nvt.Core.Avalonia.Tests.Choice.ChoiceStylesRenderer;
 using static Nvt.Core.Avalonia.Tests.Toggle.ToggleTestHost;
 
 namespace Nvt.Core.Avalonia.Tests.Toggle;
@@ -310,11 +311,5 @@ public sealed partial class ToggleStylesRenderer(ITestOutputHelper output)
             Assert.True(point.X + button.Bounds.Width + 4 <= host.Width);
             Assert.True(point.Y + button.Bounds.Height + 4 <= host.Height);
         }
-    }
-    private static void Add(Grid grid, Control control, int row, int column)
-    {
-        Grid.SetRow(control, row);
-        Grid.SetColumn(control, column);
-        grid.Children.Add(control);
     }
 }

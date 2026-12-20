@@ -3,7 +3,6 @@
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Nvt.Core.Inputs;
 
 namespace Nvt.Core.Avalonia.Inputs;
 
@@ -95,16 +94,12 @@ public sealed partial class NumberScrubber
 
     private void OnInputTextChanged(object? sender, TextChangedEventArgs e)
     {
-        if (!_isEditing || _inputBox is null)
+        if (!_isEditing)
         {
             return;
         }
 
-        if (DecimalInputRules.TryParseText(_inputBox.Text, SmallChange, SnapToStep,
-            Minimum, Maximum, out var value))
-        {
-            SetCurrentValue(ValueProperty, value);
-        }
+        ApplyTextToValue();
     }
 
     private void OnPointerWheelChanged(object? sender, PointerWheelEventArgs e)

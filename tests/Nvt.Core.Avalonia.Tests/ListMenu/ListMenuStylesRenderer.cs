@@ -14,6 +14,7 @@ using Avalonia.VisualTree;
 using Nvt.Core.Hosting;
 using Nvt.Core.Avalonia.Theme;
 using Xunit;
+using static Nvt.Core.Avalonia.Tests.Choice.ChoiceStylesRenderer;
 using static Nvt.Core.Avalonia.Tests.ListMenu.ListMenuTestHost;
 
 namespace Nvt.Core.Avalonia.Tests.ListMenu;
@@ -234,13 +235,6 @@ public sealed partial class ListMenuStylesRenderer(ITestOutputHelper output)
         var border = new Border { Child = child, Padding = new Thickness(padding), VerticalAlignment = VerticalAlignment.Top };
         border.Bind(Border.BackgroundProperty, new DynamicResourceExtension("NfcSurfaceBrush"));
         return border;
-    }
-
-    private static void Add(Grid grid, Control child, int row, int column)
-    {
-        Grid.SetRow(child, row);
-        Grid.SetColumn(child, column);
-        grid.Children.Add(child);
     }
 
     private static void Restore(Control root)

@@ -4,10 +4,10 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
-using Avalonia.Media;
 using Avalonia.Styling;
 using Nvt.Core.Avalonia.Inputs;
 using Xunit;
+using static Nvt.Core.Avalonia.Tests.Panels.CollapsiblePanelTests;
 
 namespace Nvt.Core.Avalonia.Tests.Inputs;
 
@@ -154,13 +154,5 @@ public sealed partial class NumberScrubberTests
         Assert.Equal(new Thickness(0), grip.BorderThickness);
         Assert.Null(grip.Child);
         Assert.False(grip.IsHitTestVisible);
-    }
-
-    private static void AssertBrush(IBrush? actual, string key, bool dark)
-    {
-        Assert.True(Application.Current!.TryGetResource(key, dark ? ThemeVariant.Dark : ThemeVariant.Light,
-            out object? expected));
-        Assert.Equal(Assert.IsAssignableFrom<ISolidColorBrush>(expected).Color,
-            Assert.IsAssignableFrom<ISolidColorBrush>(actual).Color);
     }
 }
