@@ -5,7 +5,7 @@ using System.Text;
 using Nvt.Core.Hosting;
 using Nvt.Core.Tests.Launcher.Transport;
 using Xunit;
-using TestFiles = Nvt.Core.TestSupport.TestFiles;
+using ProcessMarkerWaiter = Nvt.Core.TestSupport.ProcessMarkerWaiter;
 
 namespace Nvt.Core.Tests.TestProbe;
 
@@ -256,8 +256,7 @@ public sealed class ProbePipeTests
         Task<string> error = process.StandardError.ReadToEndAsync(TestContext.Current.CancellationToken);
         await ProbeWorkspace.ExitAsync(process, 0);
         Assert.True(File.Exists(marker + ".ready"));
-        var middle = int.Parse(await TestFiles.ReadAllTextAsync(marker + ".middle", TestContext.Current.CancellationToken),
-            System.Globalization.CultureInfo.InvariantCulture);
+        int middle = await ProcessMarkerWaiter.WaitAsync(marker + ".middle", TestContext.Current.CancellationToken);
         var leaf = await workspace.ChildAsync(marker);
         Assert.NotEqual(middle, leaf.Id);
         await Task.Delay(200, TestContext.Current.CancellationToken);

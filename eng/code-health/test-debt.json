@@ -805,36 +805,6 @@
     },
     {
       "symbol": "ReadAllTextAsync",
-      "syntaxHash": "a442f0407a668342653e30faaf72bd78596654d619bbf0430080c8138ee0c9de",
-      "member": "Nvt.Core.Tests.TestProbe.ProbeLifetimeTests.WaitingModeAsync(string)",
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "count": 1,
-      "rule": "sourceTextReadsInTests",
-      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeLifetimeTests.cs"
-    },
-    {
-      "symbol": "ReadAllTextAsync",
-      "syntaxHash": "ef9f3b09a374cf2b8dc4aa11be0f1a3d7f4292ecd25f7aa321a53e01b213f2d0",
-      "member": "Nvt.Core.Tests.TestProbe.ProbeLifetimeTests.WaitingModeAsync(string)",
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "count": 1,
-      "rule": "sourceTextReadsInTests",
-      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeLifetimeTests.cs"
-    },
-    {
-      "symbol": "ReadAllTextAsync",
-      "syntaxHash": "ef9f3b09a374cf2b8dc4aa11be0f1a3d7f4292ecd25f7aa321a53e01b213f2d0",
-      "member": "Nvt.Core.Tests.TestProbe.ProbePipeTests.OrphanLeafKeepsRootTextOpenAfterRootAndMiddleExitNormally()",
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "count": 1,
-      "rule": "sourceTextReadsInTests",
-      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeInputAndPipeTests.cs"
-    },
-    {
-      "symbol": "ReadAllTextAsync",
       "syntaxHash": "6eafa66962d317d41d724a77db5c72144973fb178bfa417755993cc488c29a4a",
       "member": "Nvt.Core.Tests.TestProbe.ProbeWorkspace.DisposeAsync()",
       "project": "Nvt.Core.Tests",
