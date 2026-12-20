@@ -27,11 +27,13 @@ public sealed class FactoryReadOnlyList<T>(int count, Func<int, T> factory) : IR
 
     /// <summary>Enumerates rows in index order, invoking the factory as each row is reached.</summary>
     /// <returns>An enumerator over non-retained factory results.</returns>
-    public IEnumerator<T> GetEnumerator()
+    public IEnumerator<T> GetEnumerator() => EnumerateByIndex(this);
+
+    internal static IEnumerator<T> EnumerateByIndex(IReadOnlyList<T> items)
     {
-        for (int index = 0; index < Count; index++)
+        for (int index = 0; index < items.Count; index++)
         {
-            yield return this[index];
+            yield return items[index];
         }
     }
 
