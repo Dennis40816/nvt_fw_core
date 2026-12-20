@@ -396,7 +396,7 @@ NFC 保留 entry composition、嚴格 manifest／state schemas、必要 product 
 
 `Nvt.Core.Launcher.Setup` 提供 `ManagedLauncherEntryCoordinator.RunAsync(token)` 和 `RunAsync(showCheckingInstallation, token)`。首次安裝使用 `ManagedFirstInstallationExperience.PrepareAsync(managedRoot, token)` 和 `InstallAndLaunchAsync(plan, token)`／`InstallAndLaunchAsync(plan, progress, token)`。建構函式保留原 source port 和可選的 BCL `TimeProvider`。執行 overload 的 cancellation token 放最後。Caller 提供 application identity、installation root 與 update source；Core 不假設任何產品。 兩個 Setup 建構函式均接受可選的 `observerDiagnostics`，用以回報非致命的進度與已停止等待之讀取例外；非致命的診斷回呼例外也會隔離，null 則保持靜默。
 
-安裝進度 observer 可能在持有 writer lease 時執行，必須儘快返回。 安裝結果與 launch-failure record 的 property 均為唯讀，並在建構時驗證，因此 record copy 無法略過驗證；未產生的 outcome／issue 與未使用的路由目標已省略，其餘 enum 數值保持原樣。接管 promoted receipt 後，呼叫端要求的取消以外的非致命例外會轉為 recovery-owned 的 `RecoveryRequired`，且 launch failure 為 null；promotion 前的例外傳遞行為不變。
+安裝進度 observer 可能在持有 writer lease 時執行，必須儘快返回。 安裝結果與 launch-failure record 的 property 均為唯讀，並在建構時驗證，因此 record copy 無法略過驗證；未產生的 outcome／issue 與未使用的路由目標已省略，其餘 enum 數值保持原樣。接管 promoted receipt 後，呼叫端要求的取消以外的非致命例外會轉為 recovery-owned 的 `RecoveryRequired`，且 launch failure 為 null；promotion 前的例外傳遞行為不變。 `ManagedFirstInstallationLaunchFailure.StageAllowsIssue` 在單一私有驗證步驟共用 Launcher admission 與 application READY 的 20 個共同失敗原因，並保留各階段的專屬分支。
 
 根目錄 promotion 開始後，`IManagedFirstInstallationRootMaterializer.MaterializeAsync` 必須回傳具型別結果（包括取消），失敗時保留 recovery marker，並釋放未透過結果轉交的 custody。介面無法在擲出例外時傳達 promotion 狀態，進度也不代表 promotion；因此違反契約的 adapter 若未回傳 receipt 就擲出 caller cancellation，結果仍為 `Cancelled`，Core 無法接管或釋放未回傳的 custody。
 
