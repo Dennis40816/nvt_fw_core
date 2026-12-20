@@ -765,16 +765,6 @@
     },
     {
       "symbol": "ReadAllTextAsync",
-      "syntaxHash": "767cdd9f7c3ea8cf426d082abe32463f0365cedc3f27271ec7914539ca6ce16c",
-      "member": "Nvt.Core.Tests.Startup.StartupTraceTests.TraceNeverOverwritesAnExistingFileOrBlocksStartup()",
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "count": 1,
-      "rule": "sourceTextReadsInTests",
-      "path": "tests/Nvt.Core.Tests/Startup/StartupTraceTests.cs"
-    },
-    {
-      "symbol": "ReadAllTextAsync",
       "syntaxHash": "6eafa66962d317d41d724a77db5c72144973fb178bfa417755993cc488c29a4a",
       "member": "Nvt.Core.Tests.TestProbe.ProbeWorkspace.DisposeAsync()",
       "project": "Nvt.Core.Tests",
@@ -802,26 +792,6 @@
       "count": 1,
       "rule": "tempPathInTests",
       "path": "tests/Nvt.Core.Tests/Files/TestWorkspace.cs"
-    },
-    {
-      "symbol": "Path.GetTempPath",
-      "syntaxHash": "15972ffd0281f42a70b858ebd4b9b60671db7a9de50925492572bf0bb8b91a6f",
-      "member": "Nvt.Core.Tests.Startup.TestWorkspace.Dispose()",
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "count": 1,
-      "rule": "tempPathInTests",
-      "path": "tests/Nvt.Core.Tests/Startup/TestWorkspace.cs"
-    },
-    {
-      "symbol": "Directory.CreateTempSubdirectory",
-      "syntaxHash": "01cdeec560187a84e54d709dac9b6bebc639ee73ad2860e4a770dad631e33e26",
-      "member": "Nvt.Core.Tests.Startup.TestWorkspace.fields:_rootPath",
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "count": 1,
-      "rule": "tempPathInTests",
-      "path": "tests/Nvt.Core.Tests/Startup/TestWorkspace.cs"
     },
     {
       "symbol": "Path.GetTempPath",
@@ -1012,16 +982,6 @@
       "count": 1,
       "rule": "timeWaitsInTests",
       "path": "tests/Nvt.Core.Tests/RuntimeQuery/RuntimeQueryPerWindowTests.cs"
-    },
-    {
-      "symbol": "Thread.Sleep",
-      "syntaxHash": "cbc9c1c4ae1fae5b9c607480d642cfb6a87fee8b914977ef08fc610c7f338e70",
-      "member": "Nvt.Core.Tests.Startup.TestWorkspace.Dispose()",
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "count": 1,
-      "rule": "timeWaitsInTests",
-      "path": "tests/Nvt.Core.Tests/Startup/TestWorkspace.cs"
     },
     {
       "symbol": "Task.Delay",

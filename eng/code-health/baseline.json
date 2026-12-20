@@ -1486,16 +1486,6 @@
       "path": "tests/Nvt.Core.Tests/Startup/StartupTraceTests.cs"
     },
     {
-      "rule": "workspaceDuplicates",
-      "syntaxHash": "4dfee80ad880df3f4cbd560ac41536d727540015d7e322b8a4c040aa77c413bb",
-      "member": "Nvt.Core.Tests.Startup.TestWorkspace",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "Nvt.Core.Tests.Startup.TestWorkspace",
-      "path": "tests/Nvt.Core.Tests/Startup/TestWorkspace.cs"
-    },
-    {
       "rule": "suppressions",
       "syntaxHash": "9059781aa36ec7242c9e378006e2f3273e124a43539463f0cba80acc15c6db57",
       "member": "file:Nvt.Core.Tests.TestProbe.ProbeReadyTests",
@@ -4724,26 +4714,6 @@
       "owner": "NVT CORE",
       "symbol": "M:System.Threading.Tasks.Task.Delay(System.Int32,System.Threading.CancellationToken)",
       "path": "tests/Nvt.Core.Tests/RuntimeQuery/RuntimeQueryPerWindowTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "a5876c2372d06881b1b287bc2257b27603856eac1785e9aaf922792e677c913a",
-      "member": "Nvt.Core.Tests.Startup.TestWorkspace.Dispose()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.IO.Path.GetTempPath",
-      "path": "tests/Nvt.Core.Tests/Startup/TestWorkspace.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "bdc8241527d003f7c8640dd7539f104913232cc45c2f76ca84d4b3fffe5a1348",
-      "member": "Nvt.Core.Tests.Startup.TestWorkspace.Dispose()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.Threading.Thread.Sleep(System.Int32)",
-      "path": "tests/Nvt.Core.Tests/Startup/TestWorkspace.cs"
     },
     {
       "rule": "RS0030",
