@@ -10,12 +10,14 @@ namespace Nvt.Core.Tests.RuntimeQuery;
 /// <summary>Frozen envelope serialization contracts using synthetic data.</summary>
 public sealed class RuntimeQueryProtocolTests
 {
-    /// <summary>Request fields retain their order, camel case and explicit null arguments.</summary>
-    [Fact]
-    public void CompactRequestWithNullArgumentsHasExactBytes()
+    /// <summary>Compact and indented requests retain field order, camel case and explicit null arguments.</summary>
+    [Theory]
+    [InlineData(false, "{\"version\":\"synthetic-v1\",\"command\":\"probe\",\"args\":null}")]
+    [InlineData(true, "{\n  \"version\": \"synthetic-v1\",\n  \"command\": \"probe\",\n  \"args\": null\n}")]
+    public void RequestWithNullArgumentsHasExactBytes(bool pretty, string expected)
     {
         var request = new RuntimeQueryRequest("synthetic-v1", "probe", null);
-        AssertBytes("{\"version\":\"synthetic-v1\",\"command\":\"probe\",\"args\":null}", request, pretty: false);
+        AssertBytes(expected, request, pretty);
     }
 
     /// <summary>Dictionary key casing, insertion order and Unicode escaping remain unchanged.</summary>
@@ -29,15 +31,6 @@ public sealed class RuntimeQueryProtocolTests
         });
         AssertBytes("""{"version":"synthetic-v1","command":"probe","args":{"CaseKey":"\u6E2C\u8A66","empty":""}}""",
             request, pretty: false);
-    }
-
-    /// <summary>Indented requests use two spaces and the serializer's platform line endings.</summary>
-    [Fact]
-    public void PrettyRequestHasExactBytes()
-    {
-        var request = new RuntimeQueryRequest("synthetic-v1", "probe", null);
-        AssertBytes("{\n  \"version\": \"synthetic-v1\",\n  \"command\": \"probe\",\n  \"args\": null\n}",
-            request, pretty: true);
     }
 
     /// <summary>Success data uses camel case and retains nested and envelope nulls.</summary>
@@ -66,20 +59,14 @@ public sealed class RuntimeQueryProtocolTests
             response, pretty: true);
     }
 
-    /// <summary>Failure output retains data null and the ordered code/message fields.</summary>
-    [Fact]
-    public void CompactFailureHasExactBytes()
+    /// <summary>Compact and indented failures retain data null and the ordered code/message fields.</summary>
+    [Theory]
+    [InlineData(false, "{\"ok\":false,\"data\":null,\"error\":{\"code\":\"SYNTHETIC_ERROR\",\"message\":\"synthetic failure\"}}")]
+    [InlineData(true, "{\n  \"ok\": false,\n  \"data\": null,\n  \"error\": {\n    \"code\": \"SYNTHETIC_ERROR\",\n    \"message\": \"synthetic failure\"\n  }\n}")]
+    public void FailureHasExactBytes(bool pretty, string expected)
     {
-        AssertBytes("{\"ok\":false,\"data\":null,\"error\":{\"code\":\"SYNTHETIC_ERROR\",\"message\":\"synthetic failure\"}}",
-            RuntimeQueryResponseEnvelope.Failure("SYNTHETIC_ERROR", "synthetic failure"), pretty: false);
-    }
-
-    /// <summary>Indented failure output retains the same envelope contract.</summary>
-    [Fact]
-    public void PrettyFailureHasExactBytes()
-    {
-        AssertBytes("{\n  \"ok\": false,\n  \"data\": null,\n  \"error\": {\n    \"code\": \"SYNTHETIC_ERROR\",\n    \"message\": \"synthetic failure\"\n  }\n}",
-            RuntimeQueryResponseEnvelope.Failure("SYNTHETIC_ERROR", "synthetic failure"), pretty: true);
+        AssertBytes(expected,
+            RuntimeQueryResponseEnvelope.Failure("SYNTHETIC_ERROR", "synthetic failure"), pretty);
     }
 
     /// <summary>Deserialization keeps the frozen case-sensitive property matching behavior.</summary>

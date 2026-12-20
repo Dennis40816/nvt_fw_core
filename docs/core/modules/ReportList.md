@@ -55,7 +55,7 @@ Factory failures are retried on subsequent accesses.
 The constructor checks the factory before rejecting a negative count.
 An invalid row index throws `ArgumentOutOfRangeException` for `index`.
 Enumeration invokes the factory as each row is reached.
-There is no fixed page-size limit in this collection.
+There is no fixed page-size limit in this collection. `IndexedReadOnlyList<T>`, `MemoizedIndexedReadOnlyList<T>`, and `FactoryReadOnlyList<T>` share one internal index enumeration method on `FactoryReadOnlyList<T>`, which reads each item only when the enumerator advances.
 
 `IndexedReadOnlyList<T>(IReadOnlyList<T> source, IReadOnlyList<int> indices)` implements `IReadOnlyList<T>` and `IList`.
 `T` must be a reference type.

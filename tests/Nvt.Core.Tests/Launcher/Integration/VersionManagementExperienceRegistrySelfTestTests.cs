@@ -3,6 +3,7 @@
 using Nvt.Core.Launcher.Activation;
 using Nvt.Core.Launcher.Contracts;
 using Nvt.Core.Launcher.Integration;
+using Nvt.Core.Tests.Launcher.Coordination;
 using Xunit;
 using static Nvt.Core.Tests.Launcher.Integration.VersionManagementExperienceTestSupport;
 
@@ -522,10 +523,7 @@ public sealed partial class VersionManagementExperienceRegistrySelfTestTests
     [Fact]
     public async Task EnvironmentSelfTestWithoutInjectedRegistryIsTypedNotConfigured()
     {
-        VersionManagerState initial = State(
-            [Admission("0.10.5")],
-            active: "0.10.5",
-            lastKnownGood: "0.10.5");
+        VersionManagerState initial = ManagedMutationTestSupport.SingleActiveVersionState();
         using var stateStore = new MemoryStateStore(initial);
         using VersionManagementExperience experience = VersionManagementExperienceTestFactory.Create(
             ManagedAppVersion.Parse("0.10.5"),
