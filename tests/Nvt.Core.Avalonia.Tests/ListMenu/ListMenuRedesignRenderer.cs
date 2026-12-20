@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Layout;
 using Nvt.Core.Avalonia.Tests.Theme;
+using static Nvt.Core.Avalonia.Tests.Choice.ChoiceStylesRenderer;
 
 namespace Nvt.Core.Avalonia.Tests.ListMenu;
 

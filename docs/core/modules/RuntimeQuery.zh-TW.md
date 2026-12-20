@@ -173,7 +173,7 @@ NFH（FreeformHelper 工具）先以 false 切換至 Core。
 未知命令仍先回傳 `UNKNOWN_COMMAND`，再考慮確認檢查。
 `ExecuteAsync` 仍先檢查 null 請求，再檢查版本，最後進行路由。
 
-對 `WritesData`，路由器以 `RuntimeQueryArgumentParser.TryGetBoolArg` 讀取 `confirm`。
+對 `WritesData`，路由器以 `RuntimeQueryArgumentParser.TryGetBoolArg` 讀取 `confirm`。 `TryGetBoolArg` 以同一張 private 別名表查詢文字。
 此方法接受 true/false、1/0、on/off 與 yes/no。
 無效值會原樣回傳此方法的 `INVALID_ARGUMENTS` 錯誤。
 缺少值、空白值或 false 會回傳 `CONFIRMATION_REQUIRED`，完整訊息如下：

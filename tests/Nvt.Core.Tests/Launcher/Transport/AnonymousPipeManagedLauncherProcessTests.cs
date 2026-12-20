@@ -344,8 +344,9 @@ public sealed class AnonymousPipeManagedLauncherProcessTests
     }
 }
 
-internal sealed record ProbeLease(string ExecutablePath, string WorkingDirectory) : IManagedExecutableLaunchLease
+internal sealed record ProbeLease(string ExecutablePath, string WorkingDirectory, Func<bool>? Validate = null)
+    : IManagedExecutableLaunchLease
 {
-    public bool TryValidateForStart() => true;
+    public bool TryValidateForStart() => Validate?.Invoke() ?? true;
     public void Dispose() { }
 }
