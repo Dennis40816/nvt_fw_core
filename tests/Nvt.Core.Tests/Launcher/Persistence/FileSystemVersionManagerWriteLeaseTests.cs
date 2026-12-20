@@ -140,11 +140,11 @@ public sealed class FileSystemVersionManagerWriteLeaseTests
         Process process = workspace.Start(["--mode", "hold-lock", "--lock-path", lockPath, "--lock-ready", ready]);
         Assert.Equal("STARTED", await process.StandardOutput.ReadLineAsync(Token).AsTask().WaitAsync(TimeSpan.FromSeconds(60), Token));
         Assert.Equal("LOCK_HELD", await process.StandardOutput.ReadLineAsync(Token).AsTask().WaitAsync(TimeSpan.FromSeconds(10), Token));
-        Assert.Equal("ready", await File.ReadAllTextAsync(ready, Token));
+        Assert.Equal("ready", await TestFiles.ReadAllTextAsync(ready, Token));
         Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(path)!, "*.tmp"));
         string residue = Path.Combine(Path.GetDirectoryName(path)!, $".{Path.GetFileName(path)}.{Guid.NewGuid():N}.tmp");
         byte[] partial = [0xA7, 0];
-        await File.WriteAllBytesAsync(residue, partial, Token);
+        await TestFiles.WriteAllBytesAsync(residue, partial, Token);
         using VersionManagerWriteLeaseResult contended = await state.TryAcquireWriteLeaseAsync(TimeSpan.Zero, Token);
         Assert.Equal(VersionManagerWriteLeaseIssue.Busy, contended.Issue);
         Assert.False(contended.HoldsStatePath(path));
@@ -159,7 +159,7 @@ public sealed class FileSystemVersionManagerWriteLeaseTests
         byte[] replacement = SyntheticStateCodec.Encode("replacement", true);
         await state.WriteAsync(replacement, Token);
         Assert.Equal(replacement, await state.ReadAsync(Token));
-        Assert.Equal(partial, await File.ReadAllBytesAsync(residue, Token));
+        Assert.Equal(partial, await TestFiles.ReadAllBytesAsync(residue, Token));
         recovered.Dispose();
         Assert.False(recovered.HoldsStatePath(path));
         Assert.False(fake.HoldsStatePath(path));

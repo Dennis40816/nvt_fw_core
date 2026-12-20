@@ -503,7 +503,7 @@ public sealed class BoundedArchiveReaderTests
     {
         using var workspace = TestWorkspace.Create();
         string path = workspace.GetPath("payload.dat");
-        await File.WriteAllBytesAsync(path, SampleBytes, TestContext.Current.CancellationToken);
+        await TestFiles.WriteAllBytesAsync(path, SampleBytes, TestContext.Current.CancellationToken);
         var budget = new ExpandedByteBudget(8);
 
         BoundedArchiveReadResult result = await BoundedArchiveReader.ReadFileAndHashAsync(
