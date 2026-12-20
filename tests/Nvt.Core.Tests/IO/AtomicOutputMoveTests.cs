@@ -170,7 +170,7 @@ public sealed class AtomicOutputMoveTests : IDisposable
 
     public void Dispose() => _workspace.Dispose();
 
-    private static async Task<byte[]> ReadBytesAsync(string path)
+    internal static async Task<byte[]> ReadBytesAsync(string path)
     {
         await using var input = File.OpenRead(path);
         using var buffer = new MemoryStream();

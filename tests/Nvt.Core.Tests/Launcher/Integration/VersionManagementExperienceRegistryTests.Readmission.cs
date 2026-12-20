@@ -3,6 +3,7 @@
 using Nvt.Core.Launcher.Activation;
 using Nvt.Core.Launcher.Contracts;
 using Nvt.Core.Launcher.Integration;
+using Nvt.Core.Tests.Launcher.Coordination;
 using Xunit;
 using static Nvt.Core.Tests.Launcher.Integration.VersionManagementExperienceTestSupport;
 
@@ -120,10 +121,7 @@ public sealed partial class VersionManagementExperienceRegistryTests
     public async Task NonNewestCatalogChangeDuringLeaseReadmissionRejectsCommit()
     {
         string latest = SourcePath("latest");
-        VersionManagerState initial = State(
-            [Admission("0.10.5")],
-            active: "0.10.5",
-            lastKnownGood: "0.10.5");
+        VersionManagerState initial = ManagedMutationTestSupport.SingleActiveVersionState();
         using var stateStore = new MemoryStateStore(initial);
         var catalogs = new SequencePathCatalogSource(
             latest,
@@ -153,10 +151,7 @@ public sealed partial class VersionManagementExperienceRegistryTests
     public async Task PendingLauncherMutationFenceBlocksRegistryCommitEvenWhenLeaseIsFree()
     {
         string latest = SourcePath("latest");
-        VersionManagerState initial = State(
-            [Admission("0.10.5")],
-            active: "0.10.5",
-            lastKnownGood: "0.10.5");
+        VersionManagerState initial = ManagedMutationTestSupport.SingleActiveVersionState();
         using var stateStore = new MemoryStateStore(initial);
         using VersionManagementExperience experience = VersionManagementExperienceTestFactory.Create(
             ManagedAppVersion.Parse("0.10.5"),
@@ -184,10 +179,7 @@ public sealed partial class VersionManagementExperienceRegistryTests
     {
         string latest = SourcePath("latest");
         string other = SourcePath("other");
-        VersionManagerState initial = State(
-            [Admission("0.10.5")],
-            active: "0.10.5",
-            lastKnownGood: "0.10.5");
+        VersionManagerState initial = ManagedMutationTestSupport.SingleActiveVersionState();
         using var stateStore = new MemoryStateStore(initial);
         var registry = new SequenceRegistrySource(
             Registry(9, FirstRegistryDigest, (latest, UpdateSourceRegistryEntryStatus.Latest)),
@@ -218,10 +210,7 @@ public sealed partial class VersionManagementExperienceRegistryTests
         UpdateSourceRegistryLoadIssue loadIssue,
         UpdateSourceRegistryIssue expectedIssue)
     {
-        VersionManagerState initial = State(
-            [Admission("0.10.5")],
-            active: "0.10.5",
-            lastKnownGood: "0.10.5");
+        VersionManagerState initial = ManagedMutationTestSupport.SingleActiveVersionState();
         using var stateStore = new MemoryStateStore(initial);
         using VersionManagementExperience experience = VersionManagementExperienceTestFactory.Create(
             ManagedAppVersion.Parse("0.10.5"),
