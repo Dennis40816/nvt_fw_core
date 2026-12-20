@@ -5,6 +5,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Layout;
 using Avalonia.Styling;
 using Nvt.Core.Avalonia.Tests.Theme;
+using static Nvt.Core.Avalonia.Tests.Choice.ChoiceStylesRenderer;
 
 namespace Nvt.Core.Avalonia.Tests.Dividers;
 

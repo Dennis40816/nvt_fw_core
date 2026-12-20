@@ -174,7 +174,7 @@ With `requireConfirmation: true`, `RouteAsync` first finds the handler.
 Unknown commands still return `UNKNOWN_COMMAND` before confirmation checks.
 `ExecuteAsync` still checks null requests, then versions, then routing.
 
-For `WritesData`, the router reads `confirm` with `RuntimeQueryArgumentParser.TryGetBoolArg`.
+For `WritesData`, the router reads `confirm` with `RuntimeQueryArgumentParser.TryGetBoolArg`. `TryGetBoolArg` looks the text up in one private alias table.
 The helper accepts true/false, 1/0, on/off, and yes/no.
 An invalid value returns the helper's exact `INVALID_ARGUMENTS` error.
 A missing, blank, or false value returns `CONFIRMATION_REQUIRED` with this exact message:

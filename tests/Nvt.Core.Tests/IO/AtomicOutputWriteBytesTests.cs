@@ -455,7 +455,7 @@ public sealed class AtomicOutputWriteBytesTests : IDisposable
         public override async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
         {
             await base.WriteAsync(buffer, cancellationToken).ConfigureAwait(false);
-            await release.ConfigureAwait(false);
+            await release.WaitAsync(SignalWait.DefaultWatchdog, TestContext.Current.CancellationToken).ConfigureAwait(false);
         }
     }
 

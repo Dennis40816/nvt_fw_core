@@ -3,6 +3,7 @@
 using Nvt.Core.Launcher.Activation;
 using Nvt.Core.Launcher.Contracts;
 using Nvt.Core.Launcher.Persistence;
+using Nvt.Core.Tests.Launcher.Transport;
 
 using Nvt.Core.Launcher.Coordination;
 
@@ -674,21 +675,11 @@ public sealed partial class ManagedActivationCoordinatorTests
             return ValueTask.FromResult(LaunchLeaseIssue != ManagedExecutableLaunchIssue.None
                 ? new ManagedExecutableLaunchLeaseResult(null, LaunchLeaseIssue)
                 : new ManagedExecutableLaunchLeaseResult(
-                    NoOpExecutableLease.Instance,
+                    _executableLease,
                     ManagedExecutableLaunchIssue.None));
         }
     }
 
-    private sealed class NoOpExecutableLease : IManagedExecutableLaunchLease
-    {
-        internal static readonly NoOpExecutableLease Instance = new();
-        public string ExecutablePath => "SyntheticApp.exe";
-        public string WorkingDirectory => ".";
-        public bool TryValidateForStart()
-        {
-            return true;
-        }
-        public void Dispose() { }
-    }
+    private static readonly ProbeLease _executableLease = new("SyntheticApp.exe", ".");
 
 }

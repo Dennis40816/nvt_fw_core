@@ -1,7 +1,6 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
 using System.Diagnostics;
-using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.IO.Pipes;
 using System.Security.Cryptography;
@@ -52,16 +51,8 @@ public sealed class LinkedBootstrapTests
         start.DisposeLocalCopyOfClientHandle();
         try
         {
-            if (startContext == "v1")
-            {
-                byte[] message = System.Text.Encoding.UTF8.GetBytes(bytes);
-                int split = Math.Min(3, message.Length);
-                await start.WriteAsync(message.AsMemory(0, split), TestContext.Current.CancellationToken);
-                await start.FlushAsync(TestContext.Current.CancellationToken);
-                await start.WriteAsync(message.AsMemory(split), TestContext.Current.CancellationToken);
-                await start.FlushAsync(TestContext.Current.CancellationToken);
-            }
-            start.Dispose();
+            await WriteStartAsync(start, startContext, bytes);
+            await start.DisposeAsync();
             await LinkedProbeWorkspace.ExitAsync(child, exit);
         }
         finally { LinkedLauncherProbe.Stop(child); }
@@ -228,7 +219,7 @@ public sealed class LinkedBootstrapTests
         }
         else
         {
-            using var lease = new ExecutableLease(executable, root);
+            using var lease = new ProbeLease(executable, root);
             started = await handoff.StartAsync(root, identity, lease, TestContext.Current.CancellationToken);
         }
         await using var launch = new BootstrapLaunchTestScope(Assert.IsType<ImmutableBootstrapProcessLaunch>(started.Launch));
@@ -261,10 +252,12 @@ public sealed class LinkedBootstrapTests
         LinkedLauncherProbe.RequireWindows();
         await using var workspace = new LinkedProbeWorkspace();
         string marker = workspace.PathFor("exit.txt");
-        await using BootstrapLaunchTestScope launch = new(StartFailure(workspace, "bootstrap-exit-22", marker, out Process child));
+        using var pipe = new AnonymousPipeServerStream(PipeDirection.In, HandleInheritability.None);
+        using var gate = new BootstrapStartAuthorization(TransportFixture.Names);
+        await using BootstrapLaunchTestScope launch = new(StartFailure(workspace, "bootstrap-exit-22", marker, pipe, gate, out Process child));
         int pid = child.Id;
         await child.WaitForExitAsync(TestContext.Current.CancellationToken).WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
-        Assert.Equal(pid.ToString(CultureInfo.InvariantCulture), await File.ReadAllTextAsync(marker, TestContext.Current.CancellationToken));
+        Assert.Equal(pid.ToString(CultureInfo.InvariantCulture), await TestFiles.ReadAllTextAsync(marker, TestContext.Current.CancellationToken));
         ImmutableBootstrapAdmissionResult result = await launch.WaitForAdmissionAsync(TransportFixture.StartupBudget, TestContext.Current.CancellationToken);
         Assert.Equal(ImmutableBootstrapAdmissionOutcome.HealthUnavailable, result.Outcome);
         Assert.Equal(22, result.ExitCode);
@@ -280,12 +273,14 @@ public sealed class LinkedBootstrapTests
         LinkedLauncherProbe.RequireWindows();
         await using var workspace = new LinkedProbeWorkspace();
         string marker = workspace.PathFor("exit.txt");
-        await using BootstrapLaunchTestScope launch = new(StartFailure(workspace, "bootstrap-eof-before-exit-18", marker, out Process child));
+        using var pipe = new AnonymousPipeServerStream(PipeDirection.In, HandleInheritability.None);
+        using var gate = new BootstrapStartAuthorization(TransportFixture.Names);
+        await using BootstrapLaunchTestScope launch = new(StartFailure(workspace, "bootstrap-eof-before-exit-18", marker, pipe, gate, out Process child));
         int pid = child.Id;
         Assert.Equal(pid.ToString(CultureInfo.InvariantCulture), await LinkedLauncherProbe.MarkerAsync(marker));
         Task<ImmutableBootstrapAdmissionResult> pending = launch.WaitForAdmissionAsync(TransportFixture.StartupBudget, TestContext.Current.CancellationToken).AsTask();
         Assert.False(pending.IsCompleted);
-        await File.WriteAllTextAsync(marker + ".release", "exit", TestContext.Current.CancellationToken);
+        await TestFiles.WriteAllTextAsync(marker + ".release", "exit", TestContext.Current.CancellationToken);
         ImmutableBootstrapAdmissionResult result = await pending.WaitAsync(TestContext.Current.CancellationToken);
         Assert.Equal(ImmutableBootstrapAdmissionOutcome.HealthUnavailable, result.Outcome);
         Assert.Equal(18, result.ExitCode);
@@ -294,14 +289,24 @@ public sealed class LinkedBootstrapTests
         Assert.Throws<ArgumentException>(() => Process.GetProcessById(pid));
     }
 
-    [SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification =
-        "Successful creation transfers process, pipe, gate, and lifetime ownership into the returned receipt.")]
-    private static ImmutableBootstrapProcessLaunch StartFailure(LinkedProbeWorkspace workspace, string mode, string marker, out Process child)
+    private static async Task WriteStartAsync(AnonymousPipeServerStream start, string startContext, string bytes)
+    {
+        if (startContext == "v1")
+        {
+            byte[] message = System.Text.Encoding.UTF8.GetBytes(bytes);
+            int split = Math.Min(3, message.Length);
+            await start.WriteAsync(message.AsMemory(0, split), TestContext.Current.CancellationToken);
+            await start.FlushAsync(TestContext.Current.CancellationToken);
+            await start.WriteAsync(message.AsMemory(split), TestContext.Current.CancellationToken);
+            await start.FlushAsync(TestContext.Current.CancellationToken);
+        }
+    }
+
+    private static ImmutableBootstrapProcessLaunch StartFailure(LinkedProbeWorkspace workspace, string mode, string marker,
+        AnonymousPipeServerStream pipe, BootstrapStartAuthorization gate, out Process child)
     {
         string state = workspace.PathFor("state.json");
         ManagedProcessLifetimeLease lifetime = LinkedLauncherProbe.Acquire(state, ManagedProcessLifetimeKind.Bootstrap);
-        var pipe = new AnonymousPipeServerStream(PipeDirection.In, HandleInheritability.None);
-        var gate = new BootstrapStartAuthorization(TransportFixture.Names);
         try
         {
             ProcessStartInfo info = LinkedLauncherProbe.Create(workspace, mode, state, marker);
@@ -310,12 +315,6 @@ public sealed class LinkedBootstrapTests
             pipe.DisposeLocalCopyOfClientHandle();
             return new(Task.FromResult<Process?>(child), pipe, gate, lifetime, ManagedProcessTermination.Instance, TimeSpan.FromMilliseconds(500));
         }
-        catch { pipe.Dispose(); gate.Dispose(); lifetime.Dispose(); throw; }
-    }
-
-    private sealed record ExecutableLease(string ExecutablePath, string WorkingDirectory) : IManagedExecutableLaunchLease
-    {
-        public bool TryValidateForStart() => true;
-        public void Dispose() { }
+        catch { lifetime.Dispose(); throw; }
     }
 }

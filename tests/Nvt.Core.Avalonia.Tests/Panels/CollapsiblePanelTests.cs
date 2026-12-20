@@ -434,7 +434,7 @@ public sealed class CollapsiblePanelTests
         return theme;
     }
 
-    private static void AssertBrush(IBrush? actual, string key, bool dark)
+    internal static void AssertBrush(IBrush? actual, string key, bool dark)
     {
         Assert.True(Application.Current!.TryGetResource(key, dark ? ThemeVariant.Dark : ThemeVariant.Light,
             out object? expected));

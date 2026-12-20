@@ -24,7 +24,7 @@ public sealed class BoundedProcessOutputReaderTests
 
         Assert.Null(synchronousFailure);
         Assert.NotNull(drain);
-        _ = await Assert.ThrowsAsync<ArgumentNullException>(() => drain);
+        _ = await Assert.ThrowsAsync<ArgumentNullException>(() => drain.WaitAsync(SignalWait.DefaultWatchdog, TestContext.Current.CancellationToken));
     }
 
     /// <summary>Stop before dedicated startup does not deadlock an inline cancellation registration.</summary>
@@ -242,7 +242,7 @@ public sealed class BoundedProcessOutputReaderTests
         AssertWellFormedUtf16(actual);
     }
 
-    private static string CreatePattern(int length)
+    internal static string CreatePattern(int length)
     {
         return string.Create(length, 0, static (buffer, _) =>
         {
@@ -253,7 +253,7 @@ public sealed class BoundedProcessOutputReaderTests
         });
     }
 
-    private static void AssertWellFormedUtf16(string value)
+    internal static void AssertWellFormedUtf16(string value)
     {
         ReadOnlySpan<char> remaining = value;
         while (!remaining.IsEmpty)

@@ -79,7 +79,7 @@ public sealed class WindowsStablePathCustodyTests
             Assert.True(custody.HasSameRootIdentity(heldRoot.RootHandle));
             heldRoot.Dispose();
             _ = Assert.Throws<IOException>(() => Directory.Move(root, root + ".replaced"));
-            _ = Assert.Throws<IOException>(() => File.WriteAllBytes(payload, [9]));
+            _ = Assert.Throws<IOException>(() => TestFiles.WriteAllBytes(payload, [9], FileShare.Read));
             Assert.True(custody.RevalidateClosedTree());
         }
         Directory.Delete(root, recursive: true);
@@ -119,8 +119,8 @@ public sealed class WindowsStablePathCustodyTests
             acquired.Custody);
 
         Assert.Equal(WindowsStableCustodyIssue.None, acquired.Issue);
-        _ = Assert.Throws<IOException>(() => File.WriteAllBytes(executable, [9]));
-        _ = Assert.Throws<IOException>(() => File.Move(library, library + ".moved"));
+        _ = Assert.Throws<IOException>(() => TestFiles.WriteAllBytes(executable, [9], FileShare.Read));
+        _ = Assert.Throws<IOException>(() => TestFiles.Move(library, library + ".moved"));
         TestFiles.WriteAllText(Path.Combine(root, "unexpected.dll"), "foreign");
         Assert.False(custody.RevalidateClosedTree());
 

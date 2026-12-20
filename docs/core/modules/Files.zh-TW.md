@@ -317,7 +317,7 @@ write tree 只儲存一個封閉的生命週期 phase：`Writing`、`Prepared`�
 `WindowsSetupPathCustody` 為 internal，供 Launcher 首次安裝的 setup 使用（見 [Launcher](Launcher.zh-TW.md)）。
 它持有一個可寫入的 parent、一個 staging container 與一個可 promote 的 child。
 所有原生操作都使用上述的 stable custody primitive。
-它不解讀 Launcher 的 marker。
+它不解讀 Launcher 的 marker。兩個 staging-child 觀察方法在 private `ObserveEmptyDirectory` 步驟共用目錄枚舉與 I/O 例外映射。
 
 - `ObserveEntry` 回報 parent 的某個直接子項目的狀態，不跟隨連結。
 - `CreateMarker` 與 `CreateStaging` 建立 marker 檔與 staging child。`Promote` 將 staging child 移到最終名稱，且不會取代既有項目。

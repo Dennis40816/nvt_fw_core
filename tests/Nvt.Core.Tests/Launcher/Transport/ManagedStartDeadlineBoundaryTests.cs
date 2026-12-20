@@ -144,7 +144,7 @@ public sealed class ManagedStartDeadlineBoundaryTests
         Task<bool> result = deadline.RunAsync(async () =>
         {
             entered.SetResult();
-            await release.Task;
+            await release.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
             return deadline.TryBeginCreation();
         }, static () => true, TestContext.Current.CancellationToken);
         try

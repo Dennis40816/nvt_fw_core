@@ -71,11 +71,7 @@ internal static class ToggleTestHost
         }
     }
 
-    internal static void Flush(Window host)
-    {
-        UiTestDispatcher.Capture(host).RunJobs();
-        host.UpdateLayout();
-    }
+    internal static void Flush(Window host) => Choice.ChoiceTestHost.Flush(host);
 
     internal static StateToggleButton Button(string role, string label = "Option")
     {

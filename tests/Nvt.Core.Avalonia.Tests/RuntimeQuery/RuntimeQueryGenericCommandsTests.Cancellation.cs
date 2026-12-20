@@ -44,16 +44,14 @@ public sealed partial class RuntimeQueryGenericCommandsTests
         using var workspace = TestWorkspace.Create();
         using var cancellation = new CancellationTokenSource();
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var options = Options() with
+        async Task<RuntimeQueryScreenshotResult> CaptureAsync(string _, CancellationToken token)
         {
-            CaptureScreenshot = async (_, token) =>
-            {
-                Assert.Equal(cancellation.Token, token);
-                entered.SetResult();
-                await Task.Delay(Timeout.Infinite, token);
-                return RuntimeQueryScreenshotResult.Success(1, 1, 1);
-            }
-        };
+            Assert.Equal(cancellation.Token, token);
+            entered.SetResult();
+            await new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously).Task.WaitAsync(token);
+            return RuntimeQueryScreenshotResult.Success(1, 1, 1);
+        }
+        var options = Options() with { CaptureScreenshot = CaptureAsync };
         var execution = Router(options).RouteAsync("screenshot", Arg("path", workspace.GetPath("capture.png")), cancellation.Token);
         await entered.Task.WaitAsync(RuntimeQueryTestValues.WaitBound, TestContext.Current.CancellationToken);
         await cancellation.CancelAsync();
@@ -72,18 +70,16 @@ public sealed partial class RuntimeQueryGenericCommandsTests
         var committed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var cleaned = false;
-        var options = Options() with
+        async Task<RuntimeQueryScreenshotResult> CaptureAsync(string destination, CancellationToken token)
         {
-            CaptureScreenshot = async (destination, token) =>
-            {
-                Assert.Equal(cancellation.Token, token);
-                File.WriteAllBytes(destination, [1, 2, 3]);
-                committed.SetResult();
-                await release.Task.WaitAsync(TestContext.Current.CancellationToken);
-                cleaned = true;
-                return RuntimeQueryScreenshotResult.Success(7, 11, 3);
-            }
-        };
+            Assert.Equal(cancellation.Token, token);
+            TestFiles.WriteAllBytes(destination, [1, 2, 3], FileShare.Read);
+            committed.SetResult();
+            await release.Task.WaitAsync(TestContext.Current.CancellationToken);
+            cleaned = true;
+            return RuntimeQueryScreenshotResult.Success(7, 11, 3);
+        }
+        var options = Options() with { CaptureScreenshot = CaptureAsync };
         var execution = Router(options).RouteAsync("screenshot", Arg("path", path), cancellation.Token);
         try
         {
@@ -94,7 +90,7 @@ public sealed partial class RuntimeQueryGenericCommandsTests
             var response = await execution.WaitAsync(RuntimeQueryTestValues.WaitBound, TestContext.Current.CancellationToken);
             Assert.True(response.Ok);
             Assert.True(cleaned);
-            Assert.Equal(new byte[] { 1, 2, 3 }, File.ReadAllBytes(path));
+            Assert.Equal(new byte[] { 1, 2, 3 }, TestFiles.ReadAllBytes(path));
             Assert.Equal(new[] { path }, Directory.GetFiles(workspace.RootPath));
         }
         finally
