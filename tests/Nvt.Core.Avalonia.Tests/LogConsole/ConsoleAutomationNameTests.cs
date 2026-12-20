@@ -96,71 +96,29 @@ public sealed class ConsoleAutomationNameTests
         Assert.Equal(ConsoleCopyText.MaximumCharacters + "Info, 12:00:00.000, app, ".Length, Peer(scene.Row(1)).GetName().Length);
     }
 
-    [AvaloniaFact]
-    public void Name_LeadingLiteral_KeepsOpeningPunctuation()
+    [AvaloniaTheory]
+    [InlineData("[{Level}] {Message}", "[Info] message")]
+    [InlineData("{Level} ({Time})", "Info (12:00:00.000)")]
+    [InlineData("{Level}!", "Info!")]
+    [InlineData("{{{Level}}} {{message}}", "{Info} {message}")]
+    [InlineData("Console {{message}}.", "Console {message}.")]
+    public void NameTemplateLiteralsKeepPublishedText(string format, string expected)
     {
         using var scene = new ConsoleInteractionScene(count: 1, message: "message");
-        scene.Window.Resources["Nvt.Console.List.Row.NameFormat"] = "[{Level}] {Message}";
-        Assert.Equal("[Info] message", Peer(scene.Row(1)).GetName());
+        scene.Window.Resources["Nvt.Console.List.Row.NameFormat"] = format;
+        Assert.Equal(expected, Peer(scene.Row(1)).GetName());
     }
 
-    [AvaloniaFact]
-    public void Name_TrailingLiteral_KeepsClosingPunctuation()
-    {
-        using var scene = new ConsoleInteractionScene(count: 1, message: "message");
-        scene.Window.Resources["Nvt.Console.List.Row.NameFormat"] = "{Level} ({Time})";
-        Assert.Equal("Info (12:00:00.000)", Peer(scene.Row(1)).GetName());
-    }
-
-    [AvaloniaFact]
-    public void Name_OnlyTrailingLiteral_DoesNotUseEnglishFallback()
-    {
-        using var scene = new ConsoleInteractionScene(count: 1, message: "message");
-        scene.Window.Resources["Nvt.Console.List.Row.NameFormat"] = "{Level}!";
-        Assert.Equal("Info!", Peer(scene.Row(1)).GetName());
-    }
-
-    [AvaloniaFact]
-    public void Name_AbsentRightFragment_DropsItsSeparator()
+    [AvaloniaTheory]
+    [InlineData("{Level}, {Time}, {Source}", "Info, app")]
+    [InlineData("{Level} ({Time})", "Info")]
+    [InlineData("({Time}) {Level}", ") Info")]
+    public void NameAbsentTimeKeepsAttachedLiterals(string format, string expected)
     {
         using var scene = new ConsoleInteractionScene(count: 1, message: "message");
         scene.View.TimeMode = ConsoleTimeMode.Hidden;
-        scene.Window.Resources["Nvt.Console.List.Row.NameFormat"] = "{Level}, {Time}, {Source}";
-        Assert.Equal("Info, app", Peer(scene.Row(1)).GetName());
-    }
-
-    [AvaloniaFact]
-    public void Name_AbsentFinalFragment_DropsItsPrefixAndSuffix()
-    {
-        using var scene = new ConsoleInteractionScene(count: 1, message: "message");
-        scene.View.TimeMode = ConsoleTimeMode.Hidden;
-        scene.Window.Resources["Nvt.Console.List.Row.NameFormat"] = "{Level} ({Time})";
-        Assert.Equal("Info", Peer(scene.Row(1)).GetName());
-    }
-
-    [AvaloniaFact]
-    public void Name_FirstPresentFragment_KeepsItsAttachedLiteral()
-    {
-        using var scene = new ConsoleInteractionScene(count: 1, message: "message");
-        scene.View.TimeMode = ConsoleTimeMode.Hidden;
-        scene.Window.Resources["Nvt.Console.List.Row.NameFormat"] = "({Time}) {Level}";
-        Assert.Equal(") Info", Peer(scene.Row(1)).GetName());
-    }
-
-    [AvaloniaFact]
-    public void Name_EscapedBraces_EmitLiteralBraces()
-    {
-        using var scene = new ConsoleInteractionScene(count: 1, message: "message");
-        scene.Window.Resources["Nvt.Console.List.Row.NameFormat"] = "{{{Level}}} {{message}}";
-        Assert.Equal("{Info} {message}", Peer(scene.Row(1)).GetName());
-    }
-
-    [AvaloniaFact]
-    public void Name_WholeTemplateLiteral_IsKept()
-    {
-        using var scene = new ConsoleInteractionScene(count: 1, message: "message");
-        scene.Window.Resources["Nvt.Console.List.Row.NameFormat"] = "Console {{message}}.";
-        Assert.Equal("Console {message}.", Peer(scene.Row(1)).GetName());
+        scene.Window.Resources["Nvt.Console.List.Row.NameFormat"] = format;
+        Assert.Equal(expected, Peer(scene.Row(1)).GetName());
     }
 
     [AvaloniaFact]

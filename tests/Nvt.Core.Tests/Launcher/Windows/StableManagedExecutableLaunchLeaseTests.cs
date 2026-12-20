@@ -1,7 +1,6 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
 using System.Buffers.Binary;
-using System.Diagnostics;
 using System.Security.Cryptography;
 using Nvt.Core.Files.Windows;
 using Nvt.Core.Launcher.Contracts;
@@ -9,6 +8,7 @@ using Nvt.Core.Launcher.Windows;
 using Nvt.Core.Tests.Files;
 using Nvt.Core.Tests.Launcher.Contracts;
 using Xunit;
+using ChildProcessFixture = Nvt.Core.TestSupport.ChildProcessFixture;
 using TestFiles = Nvt.Core.TestSupport.TestFiles;
 
 namespace Nvt.Core.Tests.Launcher.Windows;
@@ -294,26 +294,15 @@ public sealed partial class StableManagedExecutableLaunchLeaseTests
         using IManagedExecutableLaunchLease lease = acquired.Lease!;
         Assert.True(acquired.IsAcquired, acquired.Issue.ToString());
         string marker = workspace.PathFor("started.txt");
-        using Process? process = StartAtValidation(lease, marker, beforeValidation: null);
+        using ChildProcessFixture? process = StartAtValidation(lease, marker, beforeValidation: null);
         Assert.NotNull(process);
-        try
-        {
-            await process.WaitForExitAsync(TestContext.Current.CancellationToken)
-                .WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
-            Assert.Equal(0, process.ExitCode);
-            string[] output = await TestFiles.ReadLinesAsync(marker, TestContext.Current.CancellationToken);
-            Assert.Equal(["held-start", lease.WorkingDirectory], output);
-            Assert.True(lease.TryValidateForStart());
-            Assert.Throws<IOException>(() => File.Move(lease.ExecutablePath, lease.ExecutablePath + ".swapped"));
-        }
-        finally
-        {
-            if (!process.HasExited)
-            {
-                process.Kill(entireProcessTree: true);
-                await process.WaitForExitAsync(CancellationToken.None);
-            }
-        }
+        int exitCode = await process.WaitForExitAsync(TestContext.Current.CancellationToken)
+            .WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        Assert.Equal(0, exitCode);
+        string[] output = await TestFiles.ReadLinesAsync(marker, TestContext.Current.CancellationToken);
+        Assert.Equal(["held-start", lease.WorkingDirectory], output);
+        Assert.True(lease.TryValidateForStart());
+        Assert.Throws<IOException>(() => File.Move(lease.ExecutablePath, lease.ExecutablePath + ".swapped"));
     }
 
     /// <summary>A deterministic late-child gate rejects the same runnable probe before creating any child.</summary>
@@ -327,7 +316,7 @@ public sealed partial class StableManagedExecutableLaunchLeaseTests
         using IManagedExecutableLaunchLease lease = acquired.Lease!;
         Assert.True(acquired.IsAcquired);
         string marker = workspace.PathFor("never-started.txt");
-        using Process? process = StartAtValidation(lease, marker,
+        using ChildProcessFixture? process = StartAtValidation(lease, marker,
             () => TestFiles.WriteAllText(Path.Combine(root, "late-child.dll"), "foreign"));
         Assert.Null(process);
         Assert.False(lease.TryValidateForStart());
@@ -428,26 +417,15 @@ public sealed partial class StableManagedExecutableLaunchLeaseTests
             identity.Size, identity.Sha256, 200000000, TestContext.Current.CancellationToken);
     }
 
-    private static Process? StartAtValidation(IManagedExecutableLaunchLease lease, string marker, Action? beforeValidation)
+    private static ChildProcessFixture? StartAtValidation(IManagedExecutableLaunchLease lease, string marker, Action? beforeValidation)
     {
         beforeValidation?.Invoke();
         if (!lease.TryValidateForStart())
         {
             return null;
         }
-        var info = new ProcessStartInfo
-        {
-            FileName = lease.ExecutablePath,
-            WorkingDirectory = lease.WorkingDirectory,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-        };
-        info.ArgumentList.Add("--mode");
-        info.ArgumentList.Add("arguments-environment");
-        info.ArgumentList.Add("--marker");
-        info.ArgumentList.Add(marker);
-        info.ArgumentList.Add("--text");
-        info.ArgumentList.Add("held-start");
-        return Process.Start(info);
+        return ChildProcessFixture.Start(lease.ExecutablePath,
+            ["--mode", "arguments-environment", "--marker", marker, "--text", "held-start"],
+            lease.WorkingDirectory);
     }
 }

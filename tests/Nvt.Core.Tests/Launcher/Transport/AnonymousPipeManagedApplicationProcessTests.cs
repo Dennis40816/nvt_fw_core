@@ -3,7 +3,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
-using Nvt.Core.Launcher.Contracts;
 using Nvt.Core.Launcher.Coordination;
 using Nvt.Core.Launcher.Setup;
 using Nvt.Core.Launcher.Transport;
@@ -253,7 +252,7 @@ public sealed class AnonymousPipeManagedApplicationProcessTests
     public async Task NonpositiveReadyDeadlineIsRejected(long ticks)
     {
         using var workspace = TestWorkspace.Create();
-        using var lease = new ProbeLease(workspace.GetPath("unused.exe"), workspace.RootPath, true);
+        using var lease = new ProbeLease(workspace.GetPath("unused.exe"), workspace.RootPath);
         var process = new AnonymousPipeManagedApplicationProcess(TransportFixture.Descriptor, 128,
             workspace.GetPath("unused-state.json"), JobNamePrefix);
         ArgumentOutOfRangeException exception = await Assert.ThrowsAsync<ArgumentOutOfRangeException>(async () =>
@@ -284,13 +283,6 @@ public sealed class AnonymousPipeManagedApplicationProcessTests
         }
     }
 
-    private sealed record ProbeLease(string ExecutablePath, string WorkingDirectory, bool IsValidForStart)
-        : IManagedExecutableLaunchLease
-    {
-        public bool TryValidateForStart() => IsValidForStart;
-        public void Dispose() { }
-    }
-
     private sealed class ApplicationProbe : IDisposable
     {
         private readonly ProbeFiles _files;
@@ -319,7 +311,7 @@ public sealed class AnonymousPipeManagedApplicationProcessTests
             CancellationToken cancellationToken = default)
         {
             using var environment = new ProtocolEnvironmentScope(("CORE_TEST_PROBE_MODE", mode));
-            using var lease = new ProbeLease(_files.Executable, Path.GetDirectoryName(_files.Executable)!, validForStart);
+            using var lease = new ProbeLease(_files.Executable, Path.GetDirectoryName(_files.Executable)!, () => validForStart);
             ManagedProcessStartHooks effective = (hooks ?? new()) with
             {
                 BeforeStartValidation = info =>

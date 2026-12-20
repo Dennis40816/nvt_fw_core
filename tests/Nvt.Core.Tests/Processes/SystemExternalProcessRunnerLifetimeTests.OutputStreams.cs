@@ -23,7 +23,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
         using var workspace = TestWorkspace.Create();
         var phases = new PhaseRecorder();
         var stuck = new TaskCompletionSource<BoundedProcessOutput>(TaskCreationOptions.RunContinuationsAsynchronously);
-        SystemExternalProcessRunner runner = CreateRunner(Fast, KillTree, phases, FirstReader(_ => stuck.Task));
+        SystemExternalProcessRunner runner = CreateRunner(Fast, KillTree, phases, FirstReader(_ => stuck.Task.WaitAsync(_watchdog, TestToken)));
 
         ExternalProcessResult result = await runner.RunAsync(QuickExit(workspace.RootPath), TestToken)
             .AsTask()
@@ -202,7 +202,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
 
             // Real parent-exited handshake: the pipe-holder is up, and its direct parent (inner) has actually
             // exited, and both facts are confirmed before the timeout that starts termination.
-            await SpinUntilAsync(() => HasExited(innerPid), _watchdog);
+            Assert.True(HasExited(innerPid));
             Assert.False(HasExited(pingPid), "The pipe-holding orphan exited before termination could be exercised.");
             Assert.False(phases.HasReached(ExternalProcessRunnerPhase.TimeoutSignaled), "Timeout preceded the parent-exited handshake.");
 
@@ -265,7 +265,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
             pingPid = await ReadPidAsync(pingPidFile, run);
             await WaitForFileAsync(orphanReady, run);
             int innerPid = await ReadPidAsync(innerPidFile, run);
-            await SpinUntilAsync(() => HasExited(innerPid), _watchdog);
+            Assert.True(HasExited(innerPid));
 
             // A writer's ready file does not prove the drain has captured its output. The next read does.
             await captured.Task.WaitAsync(_watchdog, TestToken);

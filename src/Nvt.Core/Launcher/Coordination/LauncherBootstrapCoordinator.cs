@@ -101,7 +101,7 @@ public sealed partial class LauncherBootstrapCoordinator
                     return Result(LauncherBootstrapOutcome.StateUnavailable, failed: active);
                 }
                 lease.Dispose();
-                return await LaunchExistingAsync(
+                return await LaunchAsync(isCandidate: false,
                     appState,
                     launcherState!,
                     active,
@@ -166,7 +166,7 @@ public sealed partial class LauncherBootstrapCoordinator
                     return Result(LauncherBootstrapOutcome.StateUnavailable, failed: desired);
                 }
                 lease.Dispose();
-                return await LaunchExistingAsync(
+                return await LaunchAsync(isCandidate: false,
                     appState,
                     launcherState,
                     desired,
@@ -191,7 +191,7 @@ public sealed partial class LauncherBootstrapCoordinator
                 return Result(LauncherBootstrapOutcome.StateUnavailable);
             }
             lease.Dispose();
-            return await LaunchCandidateAsync(
+            return await LaunchAsync(isCandidate: true,
                 appState,
                 launcherState,
                 desired,
@@ -205,7 +205,8 @@ public sealed partial class LauncherBootstrapCoordinator
         }
     }
 
-    private async ValueTask<LauncherBootstrapResult> LaunchExistingAsync(
+    private async ValueTask<LauncherBootstrapResult> LaunchAsync(
+        bool isCandidate,
         VersionManagerState appState,
         LauncherBootstrapState launcherState,
         ManagedLauncherIdentity launcher,
@@ -226,49 +227,20 @@ public sealed partial class LauncherBootstrapCoordinator
         return start.Outcome switch
         {
             LauncherProcessStartOutcome.Ready =>
-                await ValidateExistingReadyAsync(launcher, start.ReadyAdmission, cancellationToken)
-                    .ConfigureAwait(false),
+                isCandidate
+                    ? await CommitCandidateReadyAsync(launcher, start.ReadyAdmission, cancellationToken)
+                        .ConfigureAwait(false)
+                    : await ValidateExistingReadyAsync(launcher, start.ReadyAdmission, cancellationToken)
+                        .ConfigureAwait(false),
             LauncherProcessStartOutcome.TerminationUnconfirmed =>
                 Result(LauncherBootstrapOutcome.TerminationUnconfirmed, failed: launcher),
             LauncherProcessStartOutcome.StartFailed or
             LauncherProcessStartOutcome.ExitedBeforeReady or
             LauncherProcessStartOutcome.ReadyTimeout or
             LauncherProcessStartOutcome.InvalidReadySignal =>
-                await ClearActiveLaunchAsync(launcher, cancellationToken).ConfigureAwait(false),
-            _ => throw new InvalidOperationException("Managed launcher returned an undefined process outcome."),
-        };
-    }
-
-    private async ValueTask<LauncherBootstrapResult> LaunchCandidateAsync(
-        VersionManagerState appState,
-        LauncherBootstrapState launcherState,
-        ManagedLauncherIdentity candidate,
-        IManagedExecutableLaunchLease executableLease,
-        CancellationToken cancellationToken)
-    {
-        if (HasCrossJournalConflict(appState, launcherState))
-        {
-            return Result(LauncherBootstrapOutcome.AppMutationPending, failed: candidate);
-        }
-        LauncherProcessStartResult start = await _process.StartUntilReadyAsync(
-            _managedRoot,
-            _statePath,
-            candidate,
-            executableLease,
-            ManagedLauncherEntryCoordinator.StartupHangGuard,
-            cancellationToken).ConfigureAwait(false);
-        return start.Outcome switch
-        {
-            LauncherProcessStartOutcome.Ready =>
-                await CommitCandidateReadyAsync(candidate, start.ReadyAdmission, cancellationToken)
-                    .ConfigureAwait(false),
-            LauncherProcessStartOutcome.TerminationUnconfirmed =>
-                Result(LauncherBootstrapOutcome.TerminationUnconfirmed, failed: candidate),
-            LauncherProcessStartOutcome.StartFailed or
-            LauncherProcessStartOutcome.ExitedBeforeReady or
-            LauncherProcessStartOutcome.ReadyTimeout or
-            LauncherProcessStartOutcome.InvalidReadySignal =>
-                await RecordAndLaunchRollbackAsync(candidate, cancellationToken).ConfigureAwait(false),
+                isCandidate
+                    ? await RecordAndLaunchRollbackAsync(launcher, cancellationToken).ConfigureAwait(false)
+                    : await ClearActiveLaunchAsync(launcher, cancellationToken).ConfigureAwait(false),
             _ => throw new InvalidOperationException("Managed launcher returned an undefined process outcome."),
         };
     }

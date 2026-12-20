@@ -44,10 +44,7 @@ public sealed partial class ManagedMutationCoordinatorTests
     [Fact]
     public async Task FailedDeleteClearSaveFailureRetriesAndConvergesAfterRestart()
     {
-        VersionManagerState initial = State(
-            [Admission("0.10.5"), Admission("0.10.4")],
-            active: "0.10.5",
-            lastKnownGood: "0.10.5");
+        VersionManagerState initial = DeleteInitialState();
         using var stateStore = new FailingStateStore(initial, failOnSave: 2);
         var repository = new TransactionRepository(initial.Admissions)
         {

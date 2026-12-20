@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
 using Avalonia.Headless;
+using Nvt.Core.Avalonia.Testing;
 using Xunit;
 
 namespace Nvt.Core.Avalonia.Tests.Icons;
@@ -27,20 +28,7 @@ public sealed class IconSessionFixture : IAsyncLifetime
         if (this._session is { } started)
         {
             this._session = null;
-            await DisposeSessionAsync(started);
-        }
-    }
-
-    private static async ValueTask DisposeSessionAsync(HeadlessUnitTestSession session)
-    {
-        try
-        {
-            await session.DisposeAsync();
-        }
-        catch (NullReferenceException exception) when (exception.StackTrace?.TrimStart().StartsWith(
-            "at Avalonia.Headless.HeadlessUnitTestSession.DisposeAsync()", StringComparison.Ordinal) == true)
-        {
-            // Avalonia.Headless 12.1.1 can capture a null dispatch task before StartNew assigns Task.Run's result.
+            await AvaloniaTestHost.DisposeSessionAsync(started);
         }
     }
 }

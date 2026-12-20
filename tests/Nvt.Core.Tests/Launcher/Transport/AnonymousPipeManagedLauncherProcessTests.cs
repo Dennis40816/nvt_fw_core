@@ -342,10 +342,11 @@ public sealed class AnonymousPipeManagedLauncherProcessTests
     {
         if (!OperatingSystem.IsWindows()) { Assert.Skip("This test requires Windows contained creation and Job supervision."); }
     }
+}
 
-    private sealed record ProbeLease(string ExecutablePath, string WorkingDirectory) : IManagedExecutableLaunchLease
-    {
-        public bool TryValidateForStart() => true;
-        public void Dispose() { }
-    }
+internal sealed record ProbeLease(string ExecutablePath, string WorkingDirectory, Func<bool>? Validate = null)
+    : IManagedExecutableLaunchLease
+{
+    public bool TryValidateForStart() => Validate?.Invoke() ?? true;
+    public void Dispose() { }
 }
