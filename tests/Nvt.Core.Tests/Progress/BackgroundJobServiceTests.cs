@@ -570,9 +570,4 @@ public sealed class BackgroundJobServiceTests
     private sealed record TestProgress(int Completed, int Total, string StepText);
 
     private sealed record TestResult(string Value);
-
-    private sealed class InlineProgress<T>(Action<T> report) : IProgress<T>
-    {
-        public void Report(T value) => report(value);
-    }
 }
