@@ -415,7 +415,7 @@ public sealed class BoundedArchiveReaderTests
         await source.ReadStarted.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
 
         await cancellation.CancelAsync();
-        OperationCanceledException exception = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending);
+        OperationCanceledException exception = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
 
         Assert.Equal(cancellation.Token, exception.CancellationToken);
         Assert.Equal(0, budget.ConsumedBytes);
@@ -503,7 +503,7 @@ public sealed class BoundedArchiveReaderTests
     {
         using var workspace = TestWorkspace.Create();
         string path = workspace.GetPath("payload.dat");
-        await File.WriteAllBytesAsync(path, SampleBytes, TestContext.Current.CancellationToken);
+        await TestFiles.WriteAllBytesAsync(path, SampleBytes, TestContext.Current.CancellationToken);
         var budget = new ExpandedByteBudget(8);
 
         BoundedArchiveReadResult result = await BoundedArchiveReader.ReadFileAndHashAsync(

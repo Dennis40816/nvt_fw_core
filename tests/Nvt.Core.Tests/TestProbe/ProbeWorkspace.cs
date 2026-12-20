@@ -54,10 +54,11 @@ internal sealed class ProbeWorkspace : IAsyncDisposable
         return process;
     }
 
-    internal void CopyAndRename()
+    internal void CopyAndRename() => Executable = CopyAndRename(Executable, PathFor("renamed output"));
+
+    internal static string CopyAndRename(string executable, string target)
     {
-        string source = Path.GetDirectoryName(Executable)!;
-        string target = PathFor("renamed output");
+        string source = Path.GetDirectoryName(executable)!;
         Directory.CreateDirectory(target);
         foreach (string directory in Directory.GetDirectories(source, "*", SearchOption.AllDirectories))
         {
@@ -67,9 +68,10 @@ internal sealed class ProbeWorkspace : IAsyncDisposable
         {
             _ = new FileInfo(file).CopyTo(Path.Combine(target, Path.GetRelativePath(source, file)));
         }
-        string copied = Path.Combine(target, Path.GetFileName(Executable));
-        Executable = Path.Combine(target, OperatingSystem.IsWindows() ? "worker helper.exe" : "worker helper");
-        TestFiles.Move(copied, Executable);
+        string copied = Path.Combine(target, Path.GetFileName(executable));
+        string renamed = Path.Combine(target, OperatingSystem.IsWindows() ? "worker helper.exe" : "worker helper");
+        TestFiles.Move(copied, renamed);
+        return renamed;
     }
 
     internal static async Task ExitAsync(Process process, int expected, int seconds = 5)
