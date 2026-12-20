@@ -17,6 +17,8 @@ namespace Nvt.Core.Tests.Launcher.Repository;
 /// <summary>Stops a real repository process at deterministic staging and promotion gates.</summary>
 public sealed class RepositoryCrashTests
 {
+    internal const string GatePrefix = "Repository gate: ";
+
     /// <summary>A hard stop preserves the exact physical prefix without inventing committed admission authority.</summary>
     [Theory]
     [InlineData(false)]
@@ -30,69 +32,44 @@ public sealed class RepositoryCrashTests
             InstallFailed = (step, detail) => failedSteps.Add(DescribeFailedStep(step, detail)),
         });
         string marker = fixture.PathFor("installation-gate.txt");
-        var start = new ProcessStartInfo("pwsh")
-        {
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-        };
-        ConfigureProbeStart(start, fixture, marker, afterPromotion);
-        Process? child;
+        ChildProcessFixture child;
         try
         {
-            child = Process.Start(start);
+            child = ChildProcessFixture.Start("pwsh", ProbeArguments(fixture, marker, afterPromotion));
         }
         catch (Win32Exception)
         {
             Assert.Skip("PowerShell 7 is required to load the managed repository crash probe.");
             throw;
         }
-        using Process process = Assert.IsType<Process>(child);
-        Task<string> stdout = process.StandardOutput.ReadToEndAsync(TestContext.Current.CancellationToken);
-        Task<string> stderr = process.StandardError.ReadToEndAsync(TestContext.Current.CancellationToken);
-        try
+        await using ChildProcessFixture process = Assert.IsType<ChildProcessFixture>(child);
+        await process.WaitForOutputAsync(GatePrefix, TestContext.Current.CancellationToken);
+        if (process.HasExited)
         {
-            long elapsed = TimeProvider.System.GetTimestamp();
-            while (!File.Exists(marker) && !process.HasExited && TimeProvider.System.GetElapsedTime(elapsed) < TimeSpan.FromSeconds(60))
-            {
-                await Task.Delay(25, TestContext.Current.CancellationToken);
-            }
-            if (process.HasExited)
-            {
-                Assert.Fail("Repository probe exited before its physical gate: " + await stdout + await stderr);
-            }
-            Assert.True(File.Exists(marker), "Repository probe did not reach its physical gate.");
-            string observed = await TestFiles.ReadAllTextAsync(marker, TestContext.Current.CancellationToken);
-            Assert.Equal(afterPromotion, Directory.Exists(fixture.VersionRoot));
-            Assert.True(Directory.Exists(observed));
-            Assert.Equal(fixture.Package.Files.Count + 3,
-                Directory.EnumerateFiles(observed, "*", SearchOption.AllDirectories).Count());
-            process.Kill(entireProcessTree: true);
-            await process.WaitForExitAsync(TestContext.Current.CancellationToken);
-            await Task.WhenAll(stdout, stderr);
-            await WaitForTreeAsync(fixture, process, Path.Combine(fixture.ManagedRoot, ".staging"), TestContext.Current.CancellationToken);
-            if (afterPromotion)
-            {
-                await WaitForTreeAsync(fixture, process, fixture.VersionRoot, TestContext.Current.CancellationToken);
-            }
-            await AssertInventoryAfterHardStopAsync(fixture, observed, afterPromotion);
-            var restarted = await fixture.InstallAsync();
-            Assert.True(restarted.IsSuccess, restarted.IsSuccess ? string.Empty
-                : DescribeRestartFailure(fixture, process, restarted.Issue + " at " + string.Join(", ", failedSteps)));
-            Assert.Equal(afterPromotion, restarted.WasAlreadyInstalled);
+            Assert.Fail("Repository probe exited before its physical gate: " + process.Output);
         }
-        finally
+        Assert.True(File.Exists(marker), "Repository probe did not reach its physical gate.");
+        string observed = Assert.Single(process.Output.Split('\n'),
+            line => line.StartsWith(GatePrefix, StringComparison.Ordinal))[GatePrefix.Length..];
+        Assert.Equal(afterPromotion, Directory.Exists(fixture.VersionRoot));
+        Assert.True(Directory.Exists(observed));
+        Assert.Equal(fixture.Package.Files.Count + 3,
+            Directory.EnumerateFiles(observed, "*", SearchOption.AllDirectories).Count());
+        process.KillTree();
+        _ = await process.WaitForExitAsync(TestContext.Current.CancellationToken);
+        await WaitForTreeAsync(fixture, process, Path.Combine(fixture.ManagedRoot, ".staging"), TestContext.Current.CancellationToken);
+        if (afterPromotion)
         {
-            if (!process.HasExited)
-            {
-                process.Kill(entireProcessTree: true);
-                await process.WaitForExitAsync(TestContext.Current.CancellationToken);
-            }
+            await WaitForTreeAsync(fixture, process, fixture.VersionRoot, TestContext.Current.CancellationToken);
         }
+        await AssertInventoryAfterHardStopAsync(fixture, observed, afterPromotion);
+        var restarted = await fixture.InstallAsync();
+        Assert.True(restarted.IsSuccess, restarted.IsSuccess ? string.Empty
+            : DescribeRestartFailure(fixture, process, restarted.Issue + " at " + string.Join(", ", failedSteps)));
+        Assert.Equal(afterPromotion, restarted.WasAlreadyInstalled);
     }
 
-    private static async Task WaitForTreeAsync(RepositoryFixture fixture, Process probe, string root, CancellationToken cancellationToken)
+    private static async Task WaitForTreeAsync(RepositoryFixture fixture, ChildProcessFixture probe, string root, CancellationToken cancellationToken)
     {
         long started = TimeProvider.System.GetTimestamp();
         WindowsStableCustodyResult acquired;
@@ -127,7 +104,7 @@ public sealed class RepositoryCrashTests
     /// Names the evidence that a failed restart needs: the issue, the failing step, whether the probe root has exited, and the names and
     /// sizes of everything under the fixture root. Paths are relative, so the message holds no machine path.
     /// </summary>
-    private static string DescribeRestartFailure(RepositoryFixture fixture, Process probe, string issue)
+    private static string DescribeRestartFailure(RepositoryFixture fixture, ChildProcessFixture probe, string issue)
     {
         var text = new StringBuilder("Restart issue ").Append(issue)
             .Append(". Probe root exited: ").Append(probe.HasExited).Append('.');
@@ -149,17 +126,19 @@ public sealed class RepositoryCrashTests
         return text.ToString();
     }
 
-    private static void ConfigureProbeStart(ProcessStartInfo start, RepositoryFixture fixture, string marker, bool afterPromotion)
+    private static string[] ProbeArguments(RepositoryFixture fixture, string marker, bool afterPromotion)
     {
-        start.ArgumentList.Add("-NoProfile");
-        start.ArgumentList.Add("-NonInteractive");
-        start.ArgumentList.Add("-EncodedCommand");
-        start.ArgumentList.Add(Convert.ToBase64String(Encoding.Unicode.GetBytes(ChildScript)));
-        start.Environment["NVT_REPOSITORY_PROBE_CORE"] = typeof(FileSystemManagedVersionRepository).Assembly.Location;
-        start.Environment["NVT_REPOSITORY_PROBE_TESTS"] = Assembly.GetExecutingAssembly().Location;
-        start.Environment["NVT_REPOSITORY_PROBE_ROOT"] = Path.GetDirectoryName(fixture.ManagedRoot)!;
-        start.Environment["NVT_REPOSITORY_PROBE_MARKER"] = marker;
-        start.Environment["NVT_REPOSITORY_PROBE_STAGE"] = afterPromotion ? "1" : "0";
+        var inputs = new Dictionary<string, string>
+        {
+            ["CORE"] = typeof(FileSystemManagedVersionRepository).Assembly.Location,
+            ["TESTS"] = Assembly.GetExecutingAssembly().Location,
+            ["ROOT"] = Path.GetDirectoryName(fixture.ManagedRoot)!,
+            ["MARKER"] = marker,
+            ["STAGE"] = afterPromotion ? "1" : "0",
+        };
+        string script = string.Join('\n', inputs.Select(input =>
+            $"$env:NVT_REPOSITORY_PROBE_{input.Key} = '{input.Value.Replace("'", "''", StringComparison.Ordinal)}'")) + "\n" + ChildScript;
+        return ["-NoProfile", "-NonInteractive", "-EncodedCommand", Convert.ToBase64String(Encoding.Unicode.GetBytes(script))];
     }
 
     private static async Task AssertInventoryAfterHardStopAsync(RepositoryFixture fixture, string observed, bool afterPromotion)
@@ -209,6 +188,7 @@ internal static class InstallationCrashProbe
             string pending = marker + ".pending";
             TestFiles.WriteAllText(pending, path);
             TestFiles.Move(pending, marker);
+            Console.WriteLine(RepositoryCrashTests.GatePrefix + path);
             using var gate = new ManualResetEvent(false);
             gate.WaitOne();
         }
