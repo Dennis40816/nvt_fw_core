@@ -9,8 +9,10 @@ namespace Nvt.Core.Avalonia.Tests.LogConsole;
 
 public sealed class ConsoleStateFenceTests
 {
-    [AvaloniaFact]
-    public void SearchRefreshPublishesAfterExportTimeChange()
+    [AvaloniaTheory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void SearchRefreshPublishesAfterExportChange(int option)
     {
         using var fixture = new ConsoleTestStore();
         using var content = new ConsoleMeasureContent("message");
@@ -19,23 +21,8 @@ public sealed class ConsoleStateFenceTests
         using var controller = fixture.Controller();
         var reads = content.ReadCount;
         controller.SetSearchText("missing");
-        content.OnRead = () => controller.ToggleExportTimeCommand.Execute(null);
-        ConsoleTestView.Pump();
-        Assert.Empty(controller.Projection.Rows);
-        Assert.Equal(2, content.ReadCount - reads);
-    }
-
-    [AvaloniaFact]
-    public void SearchRefreshPublishesAfterExportLevelChange()
-    {
-        using var fixture = new ConsoleTestStore();
-        using var content = new ConsoleMeasureContent("message");
-        fixture.Store.Add(new LogWrite(LogLevel.Info, "app", content));
-        fixture.Fence();
-        using var controller = fixture.Controller();
-        var reads = content.ReadCount;
-        controller.SetSearchText("missing");
-        content.OnRead = () => controller.ToggleExportLevelCommand.Execute(null);
+        var command = new[] { controller.ToggleExportTimeCommand, controller.ToggleExportLevelCommand }[option];
+        content.OnRead = () => command.Execute(null);
         ConsoleTestView.Pump();
         Assert.Empty(controller.Projection.Rows);
         Assert.Equal(2, content.ReadCount - reads);
