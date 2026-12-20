@@ -3,6 +3,7 @@
 using Nvt.Core.Launcher.Activation;
 using Nvt.Core.Launcher.Contracts;
 using Nvt.Core.Launcher.Integration;
+using Nvt.Core.Tests.Launcher.Coordination;
 using Xunit;
 using static Nvt.Core.Tests.Launcher.Integration.VersionManagementExperienceTestSupport;
 using TransactionRepository = Nvt.Core.Tests.Launcher.Coordination.ManagedMutationTestSupport.TransactionRepository;
@@ -236,10 +237,7 @@ public sealed partial class VersionManagementExperienceTests
     [Fact]
     public async Task SourceChangedAfterConfirmationReturnsPackageUnavailableWithoutMutation()
     {
-        VersionManagerState initial = State(
-            [Admission("0.10.5")],
-            active: "0.10.5",
-            lastKnownGood: "0.10.5");
+        VersionManagerState initial = ManagedMutationTestSupport.SingleActiveVersionState();
         using var stateStore = new MemoryStateStore(initial);
         var repository = new TransactionRepository(initial.Admissions);
         using VersionManagementExperience experience = VersionManagementExperienceTestFactory.Create(
@@ -270,10 +268,7 @@ public sealed partial class VersionManagementExperienceTests
     [Fact]
     public async Task CurrentCatalogWithoutRequestedVersionReturnsPackageUnavailableWithoutMutation()
     {
-        VersionManagerState initial = State(
-            [Admission("0.10.5")],
-            active: "0.10.5",
-            lastKnownGood: "0.10.5");
+        VersionManagerState initial = ManagedMutationTestSupport.SingleActiveVersionState();
         using var stateStore = new MemoryStateStore(initial);
         var repository = new TransactionRepository(initial.Admissions);
         var source = new MutableCatalogSource(Catalog("0.10.6"));
@@ -336,10 +331,7 @@ public sealed partial class VersionManagementExperienceTests
     [Fact]
     public async Task ConflictingAlreadyAdmittedInstallReturnsIdentityConflictWithoutMutation()
     {
-        VersionManagerState initial = State(
-            [Admission("0.10.5")],
-            active: "0.10.5",
-            lastKnownGood: "0.10.5");
+        VersionManagerState initial = ManagedMutationTestSupport.SingleActiveVersionState();
         using var stateStore = new MemoryStateStore(initial);
         var repository = new TransactionRepository(initial.Admissions);
         using VersionManagementExperience experience = VersionManagementExperienceTestFactory.Create(
