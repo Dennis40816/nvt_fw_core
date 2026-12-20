@@ -134,7 +134,7 @@ public sealed class SystemExternalProcessRunnerTests
 
             await cancellation.CancelAsync();
 
-            _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run);
+            _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run.WaitAsync(ProcessProbe.FixtureBound, TestContext.Current.CancellationToken));
             await AssertProcessExitedAsync(parentProcess.Value, TestContext.Current.CancellationToken);
             await AssertProcessExitedAsync(childProcess.Value, TestContext.Current.CancellationToken);
         }

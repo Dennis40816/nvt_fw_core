@@ -65,7 +65,7 @@ public sealed class SystemExternalProcessRunnerLifetimeBoundaryTests
                     ScheduleTermination = static termination => Task.FromResult(termination()),
                     // The real root exit is observed by the production seam; no live descendant needs termination.
                     TerminateTree = static _ => { },
-                    Drain = (_, _) => readers.Task,
+                    Drain = (_, _) => readers.Task.WaitAsync(_watchdog, TestToken),
                     Observe = phase =>
                     {
                         if (phase == ExternalProcessRunnerPhase.Detached)

@@ -82,7 +82,7 @@ public sealed partial class PresentationTests
             Assert.True(vm.IsRefreshInProgress);
         }
         finally { release.TrySetResult(); }
-        Exception? observed = await Record.ExceptionAsync(() => refresh);
+        Exception? observed = await Record.ExceptionAsync(() => refresh.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
         if (outcome == 0) { Assert.Null(observed); }
         if (outcome == 1) { Assert.Same(failure, observed); }
         if (outcome == 2) { Assert.IsType<OperationCanceledException>(observed); }
@@ -112,7 +112,7 @@ public sealed partial class PresentationTests
         Task refreshing = fixture.ViewModel.RefreshCommand.ExecuteAsync(null);
         await entered.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
         fixture.ViewModel.RefreshCommand.Cancel();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => refreshing);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => refreshing.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
         Assert.True(observedToken.IsCancellationRequested);
         Assert.False(fixture.ViewModel.IsRefreshInProgress);
     }
@@ -220,7 +220,7 @@ public sealed partial class PresentationTests
         Facade vm = fixture.ViewModel;
         vm.OpenCommand.Execute(null);
         var picker = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
-        Task exporting = vm.ExportWithPickerAsync(() => picker.Task, () => invalidation != 2);
+        Task exporting = vm.ExportWithPickerAsync(() => picker.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken), () => invalidation != 2);
         if (invalidation == 0) { vm.CloseCommand.Execute(null); vm.OpenCommand.Execute(null); }
         if (invalidation == 1) { vm.ShowRunReportsCommand.Execute(null); vm.ShowSystemInformationCommand.Execute(null); }
         fixture.Trace.Clear();

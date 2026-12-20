@@ -90,7 +90,7 @@ public sealed class RuntimeQueryCancellationTests
         });
         var execution = router.ExecuteAsync(new("1", "probe", null), "1", cancellation.Token);
         await cancellation.CancelAsync();
-        var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => execution);
+        var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => execution.WaitAsync(TimeSpan.FromSeconds(3), TestContext.Current.CancellationToken));
         Assert.Equal(cancellation.Token, error.CancellationToken);
     }
 

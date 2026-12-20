@@ -116,7 +116,7 @@ public sealed class PackageStreamAndPlanTests
         await package.ReadStarted.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
         Assert.False(verification.IsCompleted);
         await cancellation.CancelAsync();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => { await verification; });
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => { await verification.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken); });
         Assert.Equal(cancellation.Token, package.LastToken);
         Assert.Equal(0, fixture.Policy.Calls);
         Assert.False(package.WasDisposed);
