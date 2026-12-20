@@ -2,7 +2,7 @@
 
 # Inputs
 
-`NumberScrubber` is a decimal text input with a plain draggable border and optional Alt-wheel adjustment. Code is in `src/Nvt.Core.Avalonia/Inputs/`, namespace `Nvt.Core.Avalonia.Inputs`. It supports bounds, step snapping, read-only input and mixed values. The drag area has no glyph or icon dependency.
+`NumberScrubber` is a decimal text input with a plain draggable border and optional Alt-wheel adjustment. Code is in `src/Nvt.Core.Avalonia/Inputs/`, namespace `Nvt.Core.Avalonia.Inputs`. It supports bounds, step snapping, read-only input and mixed values. The drag area has no glyph or icon dependency. The commit path and the live-edit path parse the text and write `Value` through one private method.
 
 ## Public API and use
 

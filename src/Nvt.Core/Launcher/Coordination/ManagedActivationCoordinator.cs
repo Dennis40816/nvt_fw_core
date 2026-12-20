@@ -357,12 +357,7 @@ public sealed class ManagedActivationCoordinator
         ManagedAppVersion? rollback = pending.PreviousLastKnownGoodVersion;
         if (rollback is null || rollback == failedVersion)
         {
-            ActivationRecoveryDecision unavailableRollback = VersionActivationPolicy.FailActivation(
-                state,
-                failedVersion);
-            return await TrySaveAsync(unavailableRollback.State, cancellationToken).ConfigureAwait(false)
-                ? new(ManagedLauncherOutcome.StartFailed, null, failedVersion)
-                : new(ManagedLauncherOutcome.StateUnavailable, null, failedVersion);
+            return await CompleteFailedRollbackAsync(state, failedVersion, cancellationToken).ConfigureAwait(false);
         }
 
         ManagedVersionHealth rollbackHealth = await GetHealthAsync(
@@ -375,12 +370,7 @@ public sealed class ManagedActivationCoordinator
         }
         if (rollbackHealth == ManagedVersionHealth.Unhealthy)
         {
-            ActivationRecoveryDecision unavailableRollback = VersionActivationPolicy.FailActivation(
-                state,
-                failedVersion);
-            return await TrySaveAsync(unavailableRollback.State, cancellationToken).ConfigureAwait(false)
-                ? new(ManagedLauncherOutcome.StartFailed, null, failedVersion)
-                : new(ManagedLauncherOutcome.StateUnavailable, null, failedVersion);
+            return await CompleteFailedRollbackAsync(state, failedVersion, cancellationToken).ConfigureAwait(false);
         }
 
         ManagedVersionAdmission? rollbackAdmission = state.Admissions.SingleOrDefault(
@@ -414,6 +404,14 @@ public sealed class ManagedActivationCoordinator
             return new(ManagedLauncherOutcome.TerminationUnconfirmed, null, failedVersion);
         }
 
+        return await CompleteFailedRollbackAsync(state, failedVersion, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask<ManagedLauncherResult> CompleteFailedRollbackAsync(
+        VersionManagerState state,
+        ManagedAppVersion failedVersion,
+        CancellationToken cancellationToken)
+    {
         ActivationRecoveryDecision terminal = VersionActivationPolicy.FailActivation(state, failedVersion);
         return await TrySaveAsync(terminal.State, cancellationToken).ConfigureAwait(false)
             ? new(ManagedLauncherOutcome.StartFailed, null, failedVersion)
