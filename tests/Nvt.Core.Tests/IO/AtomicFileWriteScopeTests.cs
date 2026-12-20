@@ -29,7 +29,7 @@ public sealed class AtomicFileWriteScopeTests : IDisposable
             await scope.WriteAsync(_newBytes, TestContext.Current.CancellationToken);
         }
 
-        Assert.Equal(_newBytes, await ReadBytesAsync(path));
+        Assert.Equal(_newBytes, await AtomicOutputMoveTests.ReadBytesAsync(path));
         Assert.Equal(path, Assert.Single(Directory.GetFileSystemEntries(_directory)));
     }
 
@@ -45,7 +45,7 @@ public sealed class AtomicFileWriteScopeTests : IDisposable
             await scope.WriteAsync(_newBytes, TestContext.Current.CancellationToken);
         }
 
-        Assert.Equal(_newBytes, await ReadBytesAsync(path));
+        Assert.Equal(_newBytes, await AtomicOutputMoveTests.ReadBytesAsync(path));
         Assert.Single(Directory.GetFileSystemEntries(_directory));
     }
 
@@ -61,7 +61,7 @@ public sealed class AtomicFileWriteScopeTests : IDisposable
             await scope.WriteAsync(_newBytes, overwrite: true, TestContext.Current.CancellationToken);
         }
 
-        Assert.Equal(_newBytes, await ReadBytesAsync(path));
+        Assert.Equal(_newBytes, await AtomicOutputMoveTests.ReadBytesAsync(path));
         Assert.Single(Directory.GetFileSystemEntries(_directory));
     }
 
@@ -76,7 +76,7 @@ public sealed class AtomicFileWriteScopeTests : IDisposable
             await scope.WriteAsync(_newBytes, overwrite: false, TestContext.Current.CancellationToken);
         }
 
-        Assert.Equal(_newBytes, await ReadBytesAsync(path));
+        Assert.Equal(_newBytes, await AtomicOutputMoveTests.ReadBytesAsync(path));
         Assert.Single(Directory.GetFileSystemEntries(_directory));
     }
 
@@ -93,7 +93,7 @@ public sealed class AtomicFileWriteScopeTests : IDisposable
                 await scope.WriteAsync(_newBytes, overwrite: false, TestContext.Current.CancellationToken));
         }
 
-        Assert.Equal(_priorBytes, await ReadBytesAsync(path));
+        Assert.Equal(_priorBytes, await AtomicOutputMoveTests.ReadBytesAsync(path));
         Assert.Equal(path, Assert.Single(Directory.GetFileSystemEntries(_directory)));
     }
 
@@ -116,7 +116,7 @@ public sealed class AtomicFileWriteScopeTests : IDisposable
                 TestContext.Current.CancellationToken));
         }
 
-        Assert.Equal(_priorBytes, await ReadBytesAsync(path));
+        Assert.Equal(_priorBytes, await AtomicOutputMoveTests.ReadBytesAsync(path));
         Assert.Equal(path, Assert.Single(Directory.GetFileSystemEntries(_directory)));
     }
 
@@ -137,7 +137,7 @@ public sealed class AtomicFileWriteScopeTests : IDisposable
                 cancellation.Token));
         }
 
-        Assert.Equal(_priorBytes, await ReadBytesAsync(path));
+        Assert.Equal(_priorBytes, await AtomicOutputMoveTests.ReadBytesAsync(path));
         Assert.Equal(path, Assert.Single(Directory.GetFileSystemEntries(_directory)));
     }
 
@@ -157,7 +157,7 @@ public sealed class AtomicFileWriteScopeTests : IDisposable
                 cancellation.Token);
         }
 
-        Assert.Equal(_newBytes, await ReadBytesAsync(path));
+        Assert.Equal(_newBytes, await AtomicOutputMoveTests.ReadBytesAsync(path));
     }
 
     /// <summary>A token that is already cancelled stops the write before any file is published.</summary>
@@ -365,12 +365,4 @@ public sealed class AtomicFileWriteScopeTests : IDisposable
     private static IAtomicFileWriteScopePlatform OpenPlatform(string path) => OperatingSystem.IsWindows()
         ? WindowsAtomicFileWriteScope.Open(path)
         : UnixAtomicFileWriteScope.Open(path);
-
-    private static async Task<byte[]> ReadBytesAsync(string path)
-    {
-        await using var input = File.OpenRead(path);
-        using var buffer = new MemoryStream();
-        await input.CopyToAsync(buffer, TestContext.Current.CancellationToken);
-        return buffer.ToArray();
-    }
 }

@@ -111,13 +111,7 @@ public sealed class IndexedReadOnlyList<T> : IReadOnlyList<T>, IList
 
     /// <summary>Enumerates source rows in the selected order, including duplicates.</summary>
     /// <returns>An enumerator over the selected rows.</returns>
-    public IEnumerator<T> GetEnumerator()
-    {
-        for (int index = 0; index < Count; index++)
-        {
-            yield return this[index];
-        }
-    }
+    public IEnumerator<T> GetEnumerator() => FactoryReadOnlyList<T>.EnumerateByIndex(this);
 
     IEnumerator IEnumerable.GetEnumerator()
     {

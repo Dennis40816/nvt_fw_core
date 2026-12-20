@@ -203,14 +203,7 @@ public sealed partial class ManagedLauncherEntryCoordinatorTests : SetupTestWork
     {
         string root = Root(handoffOutcome.ToString());
         using var handoff = new RecordingBootstrapHandoff(handoffOutcome);
-        ManagedLauncherEntryCoordinator coordinator = Create(
-            root,
-            new EntryStateStore(BoundState(root)),
-            new RecordingRootProbe(ManagedInstallationRootStatus.Present),
-            handoff);
-
-        ManagedLauncherEntryResult result = await coordinator.RunAsync(
-            TestContext.Current.CancellationToken);
+        ManagedLauncherEntryResult result = await RunInstalledAsync(root, handoff);
 
         Assert.Equal(expected, result.Outcome);
         Assert.NotEqual(ManagedLauncherEntryOutcome.SetupRequired, result.Outcome);
@@ -229,14 +222,7 @@ public sealed partial class ManagedLauncherEntryCoordinatorTests : SetupTestWork
     {
         string root = Root($"admission-{admissionOutcome}");
         using var handoff = new RecordingBootstrapHandoff(admissionOutcome);
-        ManagedLauncherEntryCoordinator coordinator = Create(
-            root,
-            new EntryStateStore(BoundState(root)),
-            new RecordingRootProbe(ManagedInstallationRootStatus.Present),
-            handoff);
-
-        ManagedLauncherEntryResult result = await coordinator.RunAsync(
-            TestContext.Current.CancellationToken);
+        ManagedLauncherEntryResult result = await RunInstalledAsync(root, handoff);
 
         Assert.Equal(expected, result.Outcome);
         TimeSpan totalDuration = result.TotalElapsed;
@@ -257,14 +243,7 @@ public sealed partial class ManagedLauncherEntryCoordinatorTests : SetupTestWork
     {
         string root = Root(startIssue.ToString());
         using var handoff = new RecordingBootstrapHandoff(startIssue);
-        ManagedLauncherEntryCoordinator coordinator = Create(
-            root,
-            new EntryStateStore(BoundState(root)),
-            new RecordingRootProbe(ManagedInstallationRootStatus.Present),
-            handoff);
-
-        ManagedLauncherEntryResult result = await coordinator.RunAsync(
-            TestContext.Current.CancellationToken);
+        ManagedLauncherEntryResult result = await RunInstalledAsync(root, handoff);
 
         Assert.Equal(expected, result.Outcome);
         Assert.NotEqual(ManagedLauncherEntryOutcome.SetupRequired, result.Outcome);
@@ -688,4 +667,10 @@ public sealed partial class ManagedLauncherEntryCoordinatorTests : SetupTestWork
         Assert.Equal(TimeSpan.FromSeconds(60), ManagedLauncherEntryCoordinator.StartupHangGuard);
         Assert.Equal(TimeSpan.FromMilliseconds(500), ManagedLauncherEntryCoordinator.DefaultCleanupObservationBudget);
     }
+
+    private static ValueTask<ManagedLauncherEntryResult> RunInstalledAsync(
+        string root, IImmutableBootstrapHandoff handoff) =>
+        Create(root, new EntryStateStore(BoundState(root)),
+            new RecordingRootProbe(ManagedInstallationRootStatus.Present), handoff)
+            .RunAsync(TestContext.Current.CancellationToken);
 }

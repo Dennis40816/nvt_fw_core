@@ -1,8 +1,6 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
 using Nvt.Core.TestSupport;
-using System.Buffers;
-using System.Text;
 using Nvt.Core.Processes;
 using Xunit;
 
@@ -31,7 +29,7 @@ public sealed class BoundedProcessOutputReaderBoundaryTests
     [InlineData(65537)]
     public async Task CaptureBoundariesRetainExactExpectedText(int length)
     {
-        string input = CreatePattern(length);
+        string input = BoundedProcessOutputReaderTests.CreatePattern(length);
         using var reader = new StringReader(input);
 
         BoundedProcessOutput actual = await BoundedProcessOutputReader.DrainAsync(reader, TestContext.Current.CancellationToken);
@@ -48,7 +46,7 @@ public sealed class BoundedProcessOutputReaderBoundaryTests
     [InlineData(4097)]
     public async Task ReadBufferBoundariesUseFixedReadRequests(int length)
     {
-        string input = CreatePattern(length);
+        string input = BoundedProcessOutputReaderTests.CreatePattern(length);
         using var reader = new ChunkedReader(input, int.MaxValue);
 
         BoundedProcessOutput actual = await BoundedProcessOutputReader.DrainAsync(reader, TestContext.Current.CancellationToken);
@@ -70,7 +68,7 @@ public sealed class BoundedProcessOutputReaderBoundaryTests
     [InlineData(196745, 17)]
     public async Task SingleAndChunkedSendsRetainIdenticalOutput(int length, int chunkLength)
     {
-        string input = CreatePattern(length);
+        string input = BoundedProcessOutputReaderTests.CreatePattern(length);
         using var single = new StringReader(input);
         using var chunked = new ChunkedReader(input, chunkLength);
 
@@ -99,7 +97,7 @@ public sealed class BoundedProcessOutputReaderBoundaryTests
 
         Assert.Equal(input, actual.Text);
         Assert.True(actual.ReachedEndOfStream);
-        AssertWellFormedUtf16(actual.Text);
+        BoundedProcessOutputReaderTests.AssertWellFormedUtf16(actual.Text);
     }
 
     /// <summary>Truncated capture keeps whole pairs around read, prefix, and ring-wrap boundaries and drops a split prefix pair.</summary>
@@ -125,7 +123,7 @@ public sealed class BoundedProcessOutputReaderBoundaryTests
 
         Assert.Equal(expected, actual.Text);
         Assert.True(actual.ReachedEndOfStream);
-        AssertWellFormedUtf16(actual.Text);
+        BoundedProcessOutputReaderTests.AssertWellFormedUtf16(actual.Text);
     }
 
     /// <summary>Pairs below, at, and above the retained tail start are kept whole or omitted whole.</summary>
@@ -145,7 +143,7 @@ public sealed class BoundedProcessOutputReaderBoundaryTests
         BoundedProcessOutput actual = await BoundedProcessOutputReader.DrainAsync(reader, TestContext.Current.CancellationToken);
 
         Assert.Equal(expected, actual.Text);
-        AssertWellFormedUtf16(actual.Text);
+        BoundedProcessOutputReaderTests.AssertWellFormedUtf16(actual.Text);
     }
 
     /// <summary>A final unpaired high surrogate is dropped from truncated output while a complete pair is retained.</summary>
@@ -163,7 +161,7 @@ public sealed class BoundedProcessOutputReaderBoundaryTests
         BoundedProcessOutput actual = await BoundedProcessOutputReader.DrainAsync(reader, TestContext.Current.CancellationToken);
 
         Assert.Equal(expected, actual.Text);
-        AssertWellFormedUtf16(actual.Text);
+        BoundedProcessOutputReaderTests.AssertWellFormedUtf16(actual.Text);
     }
 
     /// <summary>Untruncated diagnostics retain source characters even when the input itself contains unpaired surrogates.</summary>
@@ -180,7 +178,7 @@ public sealed class BoundedProcessOutputReaderBoundaryTests
     [Fact]
     public async Task StoppedDrainRetainsTruncatedOutputWithoutEndOfStream()
     {
-        string input = CreatePattern(65537);
+        string input = BoundedProcessOutputReaderTests.CreatePattern(65537);
         using var reader = new HeldChunkedReader(input);
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         Task<BoundedProcessOutput> drain = BoundedProcessOutputReader.DrainAsync(reader, stop.Token);
@@ -289,31 +287,9 @@ public sealed class BoundedProcessOutputReaderBoundaryTests
             : input[..prefixLength] + BoundedProcessOutputReader.TruncationMarker + input[^tailLength..];
     }
 
-    private static string CreatePattern(int length)
-    {
-        return string.Create(length, 0, static (buffer, _) =>
-        {
-            for (int index = 0; index < buffer.Length; index++)
-            {
-                buffer[index] = (char)('!' + (index % 90));
-            }
-        });
-    }
-
     private static string PlacePair(string text, int index)
     {
         return text.Remove(index, 2).Insert(index, "\U0001F600");
-    }
-
-    private static void AssertWellFormedUtf16(string value)
-    {
-        ReadOnlySpan<char> remaining = value;
-        while (!remaining.IsEmpty)
-        {
-            OperationStatus status = Rune.DecodeFromUtf16(remaining, out _, out int consumed);
-            Assert.Equal(OperationStatus.Done, status);
-            remaining = remaining[consumed..];
-        }
     }
 
     private sealed class ChunkedReader(string text, int chunkLength) : TextReader
