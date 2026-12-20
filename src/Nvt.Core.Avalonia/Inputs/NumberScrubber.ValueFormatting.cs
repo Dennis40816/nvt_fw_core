@@ -10,6 +10,12 @@ public sealed partial class NumberScrubber
 {
     private void CommitText()
     {
+        ApplyTextToValue();
+        UpdateTextFromValue(force: true);
+    }
+
+    private void ApplyTextToValue()
+    {
         if (_inputBox is null)
         {
             return;
@@ -20,8 +26,6 @@ public sealed partial class NumberScrubber
         {
             SetCurrentValue(ValueProperty, value);
         }
-
-        UpdateTextFromValue(force: true);
     }
 
     private void UpdateTextFromValue(bool force)
