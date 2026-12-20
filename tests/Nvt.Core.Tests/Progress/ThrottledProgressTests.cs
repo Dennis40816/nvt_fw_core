@@ -19,7 +19,7 @@ public sealed class ThrottledProgressTests
     {
         var values = new List<string>();
         var progress = new ThrottledProgress<string>(
-            new CallbackProgress<string>(values.Add), _minimumInterval, static _ => false, new ManualTimeProvider());
+            new InlineProgress<string>(values.Add), _minimumInterval, static _ => false, new ManualTimeProvider());
 
         progress.Report("first");
 
@@ -33,7 +33,7 @@ public sealed class ThrottledProgressTests
         var clock = new ManualTimeProvider();
         var values = new List<string>();
         var progress = new ThrottledProgress<string>(
-            new CallbackProgress<string>(values.Add), _minimumInterval, static _ => false, clock);
+            new InlineProgress<string>(values.Add), _minimumInterval, static _ => false, clock);
 
         progress.Report("first");
         clock.Advance(TimeSpan.FromMilliseconds(119));
@@ -62,7 +62,7 @@ public sealed class ThrottledProgressTests
         var clock = new ManualTimeProvider();
         var values = new List<string>();
         var progress = new ThrottledProgress<string>(
-            new CallbackProgress<string>(values.Add), _minimumInterval, static _ => false, clock);
+            new InlineProgress<string>(values.Add), _minimumInterval, static _ => false, clock);
 
         progress.Report("first");
         clock.Advance(_minimumInterval - TimeSpan.FromTicks(1));
@@ -87,7 +87,7 @@ public sealed class ThrottledProgressTests
         var clock = new ManualTimeProvider();
         var values = new List<string>();
         var progress = new ThrottledProgress<string>(
-            new CallbackProgress<string>(values.Add), _minimumInterval, static value => value == "final", clock);
+            new InlineProgress<string>(values.Add), _minimumInterval, static value => value == "final", clock);
 
         progress.Report("first");
         clock.Advance(TimeSpan.FromMilliseconds(elapsedMilliseconds));
@@ -110,7 +110,7 @@ public sealed class ThrottledProgressTests
         var clock = new ManualTimeProvider();
         var values = new List<string>();
         var progress = new ThrottledProgress<string>(
-            new CallbackProgress<string>(values.Add), _minimumInterval, static _ => false, clock);
+            new InlineProgress<string>(values.Add), _minimumInterval, static _ => false, clock);
 
         progress.Report("first");
         clock.Advance(TimeSpan.FromMilliseconds(60));
@@ -128,7 +128,7 @@ public sealed class ThrottledProgressTests
     {
         var values = new List<string>();
         var progress = new ThrottledProgress<string>(
-            new CallbackProgress<string>(values.Add), TimeSpan.Zero,
+            new InlineProgress<string>(values.Add), TimeSpan.Zero,
             static value => value == "final", new ManualTimeProvider());
 
         progress.Report("first");
@@ -146,9 +146,9 @@ public sealed class ThrottledProgressTests
         var clock = new ManualTimeProvider();
         var values = new List<string>();
         var progress = new ThrottledProgress<string>(
-            new CallbackProgress<string>(values.Add), _minimumInterval, static value => value == "final", clock);
+            new InlineProgress<string>(values.Add), _minimumInterval, static value => value == "final", clock);
         var isValid = true;
-        var caller = new CallbackProgress<string>(value =>
+        var caller = new InlineProgress<string>(value =>
         {
             if (isValid)
             {
@@ -175,7 +175,7 @@ public sealed class ThrottledProgressTests
         var clock = new ManualTimeProvider();
         var values = new ConcurrentQueue<int>();
         var progress = new ThrottledProgress<int>(
-            new CallbackProgress<int>(values.Enqueue), _minimumInterval, static _ => false, clock);
+            new InlineProgress<int>(values.Enqueue), _minimumInterval, static _ => false, clock);
 
         await ReportBatchAsync();
         Assert.Single(values);
@@ -210,7 +210,7 @@ public sealed class ThrottledProgressTests
         var values = new ConcurrentQueue<string>();
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var release = new ManualResetEventSlim();
-        var target = new CallbackProgress<string>(value =>
+        var target = new InlineProgress<string>(value =>
         {
             values.Enqueue(value);
             if (value == "first")
@@ -248,7 +248,7 @@ public sealed class ThrottledProgressTests
         var clock = new Nvt.Core.TestSupport.ManualTimeProvider(DateTimeOffset.UnixEpoch);
         var values = new List<string>();
         var failure = new InvalidOperationException("Synthetic bypass failure.");
-        var progress = new ThrottledProgress<string>(new CallbackProgress<string>(values.Add),
+        var progress = new ThrottledProgress<string>(new InlineProgress<string>(values.Add),
             _minimumInterval, value => value == "invalid" ? throw failure : false, clock);
         progress.Report("first");
         clock.Advance(_minimumInterval);
@@ -265,7 +265,7 @@ public sealed class ThrottledProgressTests
     {
         var values = new List<string>();
         var progress = new ThrottledProgress<string>(
-            new CallbackProgress<string>(values.Add), _minimumInterval, static _ => false, timeProvider: null);
+            new InlineProgress<string>(values.Add), _minimumInterval, static _ => false, timeProvider: null);
 
         progress.Report("first");
 
@@ -287,7 +287,7 @@ public sealed class ThrottledProgressTests
     public void ConstructorRejectsNullBypass()
     {
         var exception = Assert.Throws<ArgumentNullException>(() =>
-            new ThrottledProgress<int>(new CallbackProgress<int>(static _ => { }), _minimumInterval, null!));
+            new ThrottledProgress<int>(new InlineProgress<int>(static _ => { }), _minimumInterval, null!));
 
         Assert.Equal("bypass", exception.ParamName);
     }
@@ -300,14 +300,9 @@ public sealed class ThrottledProgressTests
     {
         var exception = Assert.Throws<ArgumentOutOfRangeException>(() =>
             new ThrottledProgress<int>(
-                new CallbackProgress<int>(static _ => { }), TimeSpan.FromTicks(ticks), static _ => false));
+                new InlineProgress<int>(static _ => { }), TimeSpan.FromTicks(ticks), static _ => false));
 
         Assert.Equal("minimumInterval", exception.ParamName);
-    }
-
-    private sealed class CallbackProgress<T>(Action<T> report) : IProgress<T>
-    {
-        public void Report(T value) => report(value);
     }
 
     private sealed class ManualTimeProvider : TimeProvider
