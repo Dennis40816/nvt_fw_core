@@ -174,26 +174,6 @@
       "path": "tests/Nvt.Core.Tests/Launcher/Transport/ManagedProcessTerminationTests.cs"
     },
     {
-      "symbol": "new ProcessStartInfo",
-      "syntaxHash": "fcbf3aa8d333aa1197f49b6454f34085dd82ac935090f97c9b356c4cebe7f0f7",
-      "member": "Nvt.Core.Tests.Launcher.Windows.StableManagedExecutableLaunchLeaseTests.StartAtValidation(IManagedExecutableLaunchLease,string,Action?)",
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "count": 1,
-      "rule": "childProcessInTests",
-      "path": "tests/Nvt.Core.Tests/Launcher/Windows/StableManagedExecutableLaunchLeaseTests.cs"
-    },
-    {
-      "symbol": "Process.Start",
-      "syntaxHash": "7ab451002dc25adf9649c61603e83a230962d67e1ceac298bde221237d60cd7f",
-      "member": "Nvt.Core.Tests.Launcher.Windows.StableManagedExecutableLaunchLeaseTests.StartAtValidation(IManagedExecutableLaunchLease,string,Action?)",
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "count": 1,
-      "rule": "childProcessInTests",
-      "path": "tests/Nvt.Core.Tests/Launcher/Windows/StableManagedExecutableLaunchLeaseTests.cs"
-    },
-    {
       "symbol": "new Process",
       "syntaxHash": "0e34b2ad58c72298620294861c10395c87e9fc9d1bef9e9f1684525572e07d5a",
       "member": "Nvt.Core.Tests.LinkedProbe.LinkedProbeWorkspace.Start(string[],Action<ProcessStartInfo>?)",
@@ -322,16 +302,6 @@
       "count": 1,
       "rule": "childProcessInTests",
       "path": "tests/Nvt.Core.Tests/TestProbe/ProbeWorkspace.cs"
-    },
-    {
-      "symbol": "Assert.True",
-      "syntaxHash": "94ea7b7f91faf74262a250732b4f99c6727ed918989fc43bf79bb1f12ff1f724",
-      "member": "Nvt.Core.Tests.Processes.SystemExternalProcessRunnerLifetimeTests.SpinUntilAsync(Func<bool>,TimeSpan)",
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "count": 1,
-      "rule": "elapsedAssertionsInTests",
-      "path": "tests/Nvt.Core.Tests/Processes/SystemExternalProcessRunnerLifetimeTests.cs"
     },
     {
       "symbol": "Assert.InRange",
@@ -915,16 +885,6 @@
     },
     {
       "symbol": "Task.Delay",
-      "syntaxHash": "7196612961ea96d6c918fd79404daa9c12d6054f9949657f41439bcd8eece278",
-      "member": "Nvt.Core.Avalonia.Tests.RuntimeQuery.RuntimeQueryGenericCommandsTests.ScreenshotCaptureObservesCancellationAfterStarting()",
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "count": 1,
-      "rule": "timeWaitsInTests",
-      "path": "tests/Nvt.Core.Avalonia.Tests/RuntimeQuery/RuntimeQueryGenericCommandsTests.Cancellation.cs"
-    },
-    {
-      "symbol": "Task.Delay",
       "syntaxHash": "39329e2f6d435e39953be613fb8e4bb0366c23337dd7e3ac0e6f233187ae8887",
       "member": "Nvt.Core.LinkedProbe.Launcher.LauncherModes.WaitForFileAsync(string,CancellationToken)",
       "project": "Nvt.Core.LinkedProbe",
@@ -1045,16 +1005,6 @@
     },
     {
       "symbol": "Task.Delay",
-      "syntaxHash": "6346230d4e65d4b951cb881b3ff46310182c78ea6314e2e317c3c88ccded110c",
-      "member": "Nvt.Core.Tests.Processes.SystemExternalProcessRunnerLifetimeTests.SpinUntilAsync(Func<bool>,TimeSpan)",
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "count": 1,
-      "rule": "timeWaitsInTests",
-      "path": "tests/Nvt.Core.Tests/Processes/SystemExternalProcessRunnerLifetimeTests.cs"
-    },
-    {
-      "symbol": "Task.Delay",
       "syntaxHash": "cb18b25ee2a803838e9c959fb01c75e80e972688975181f63a33863cb6b5e277",
       "member": "Nvt.Core.Tests.Processes.SystemExternalProcessRunnerLifetimeTests.WaitForFileAsync(string,Task)",
       "project": "Nvt.Core.Tests",
@@ -1092,16 +1042,6 @@
       "count": 1,
       "rule": "timeWaitsInTests",
       "path": "tests/Nvt.Core.Tests/RuntimeQuery/RuntimeQueryIpcClientTests.cs"
-    },
-    {
-      "symbol": "Task.Delay",
-      "syntaxHash": "39329e2f6d435e39953be613fb8e4bb0366c23337dd7e3ac0e6f233187ae8887",
-      "member": "Nvt.Core.Tests.RuntimeQuery.RuntimeQueryIpcSecurityTests.WaitForActivePipeAsync(RuntimeQueryIpcServer,NamedPipeServerStream?,CancellationToken)",
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "count": 1,
-      "rule": "timeWaitsInTests",
-      "path": "tests/Nvt.Core.Tests/RuntimeQuery/RuntimeQueryIpcSecurityTests.cs"
     },
     {
       "symbol": "Task.Delay",
