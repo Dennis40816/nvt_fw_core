@@ -37,16 +37,7 @@ internal sealed partial class WindowsSetupPathCustody
             {
                 return new(WindowsSetupStagingCleanupState.ChangedOrUnsafe);
             }
-            try
-            {
-                return Directory.EnumerateFileSystemEntries(path).Any()
-                    ? new(WindowsSetupStagingCleanupState.ChangedOrUnsafe)
-                    : new(WindowsSetupStagingCleanupState.Observed, identity);
-            }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-            {
-                return new(WindowsSetupStagingCleanupState.ChangedOrUnsafe);
-            }
+            return ObserveEmptyDirectory(path, identity, WindowsSetupStagingCleanupState.Observed);
         }
     }
 
@@ -152,16 +143,24 @@ internal sealed partial class WindowsSetupPathCustody
             {
                 return new(WindowsSetupStagingCleanupState.ChangedOrUnsafe);
             }
-            try
-            {
-                return Directory.EnumerateFileSystemEntries(path).Any()
-                    ? new(WindowsSetupStagingCleanupState.ChangedOrUnsafe)
-                    : new(WindowsSetupStagingCleanupState.OwnedDeletionPending, expectedIdentity);
-            }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-            {
-                return new(WindowsSetupStagingCleanupState.ChangedOrUnsafe);
-            }
+            return ObserveEmptyDirectory(path, expectedIdentity, WindowsSetupStagingCleanupState.OwnedDeletionPending);
+        }
+    }
+
+    private static WindowsSetupStagingCleanupResult ObserveEmptyDirectory(
+        string path,
+        WindowsStablePathIdentity identity,
+        WindowsSetupStagingCleanupState successState)
+    {
+        try
+        {
+            return Directory.EnumerateFileSystemEntries(path).Any()
+                ? new(WindowsSetupStagingCleanupState.ChangedOrUnsafe)
+                : new(successState, identity);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return new(WindowsSetupStagingCleanupState.ChangedOrUnsafe);
         }
     }
 

@@ -317,7 +317,7 @@ Every operation checks its phase before accessing handles or invoking callbacks.
 `WindowsSetupPathCustody` is internal. It serves the Launcher first-install setup (see [Launcher](Launcher.md)).
 It holds one writable parent, one staging container and one promotable child.
 All native work uses the stable-custody primitives above.
-It never interprets a Launcher marker.
+It never interprets a Launcher marker. Both staging-child observers share directory enumeration and I/O exception mapping in the private `ObserveEmptyDirectory` step.
 
 - `ObserveEntry` reports the status of one direct child of the parent without following links.
 - `CreateMarker` and `CreateStaging` create the marker file and the staging child. `Promote` moves the staging child to its final name and never replaces an existing entry.
