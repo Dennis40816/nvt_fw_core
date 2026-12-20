@@ -4297,26 +4297,6 @@
     },
     {
       "rule": "RS0030",
-      "syntaxHash": "4d028fc33eef3e162de51d187a1ab38b0bf6569dd5f5b8d306c802bf522c8323",
-      "member": "Nvt.Core.Tests.Launcher.Repository.RepositoryCrashTests.HardStopAfterVerifiedStagingOrPromotionPreservesObservedPrefix(bool)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.Diagnostics.Process.Start(System.Diagnostics.ProcessStartInfo)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Repository/RepositoryCrashTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "19ea8859ee08cc8e63122013d7093579e6a91104ebf919bc336a3f44adbcca85",
-      "member": "Nvt.Core.Tests.Launcher.Repository.RepositoryCrashTests.HardStopAfterVerifiedStagingOrPromotionPreservesObservedPrefix(bool)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.Threading.Tasks.Task.Delay(System.Int32,System.Threading.CancellationToken)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Repository/RepositoryCrashTests.cs"
-    },
-    {
-      "rule": "RS0030",
       "syntaxHash": "5fc4d4591645fee72c649a92e3ccd3f41ab28c03adf6cf16dc7ebe1c35ab1c1c",
       "member": "Nvt.Core.Tests.Launcher.Transport.AnonymousPipeManagedApplicationProcessTests.ExactCustomStatePathReachesManagedApplication()",
       "count": 1,

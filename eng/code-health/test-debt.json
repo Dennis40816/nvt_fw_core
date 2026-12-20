@@ -15,26 +15,6 @@
     },
     {
       "symbol": "new ProcessStartInfo",
-      "syntaxHash": "a277f0099041ca275b726d34d8a64b7301fbc5d7dbabff1966d9d7225dd68f54",
-      "member": "Nvt.Core.Tests.Launcher.Repository.RepositoryCrashTests.HardStopAfterVerifiedStagingOrPromotionPreservesObservedPrefix(bool)",
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "count": 1,
-      "rule": "childProcessInTests",
-      "path": "tests/Nvt.Core.Tests/Launcher/Repository/RepositoryCrashTests.cs"
-    },
-    {
-      "symbol": "Process.Start",
-      "syntaxHash": "2d835ec4d736be1c3a40b22b0e336a2020a1efbd2344a4b8f959841768dac564",
-      "member": "Nvt.Core.Tests.Launcher.Repository.RepositoryCrashTests.HardStopAfterVerifiedStagingOrPromotionPreservesObservedPrefix(bool)",
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "count": 1,
-      "rule": "childProcessInTests",
-      "path": "tests/Nvt.Core.Tests/Launcher/Repository/RepositoryCrashTests.cs"
-    },
-    {
-      "symbol": "new ProcessStartInfo",
       "syntaxHash": "d55c0b7ba51b2ad3d73f6a7826d47c812181a61e1068efbbd2bda48952ee3b8b",
       "member": "Nvt.Core.Tests.Launcher.Transport.InheritedManagedBootstrapIdentityContextTests.DifferentBootstrapFilenameIsRejected()",
       "project": "Nvt.Core.Tests",
@@ -565,16 +545,6 @@
     },
     {
       "symbol": "ReadAllTextAsync",
-      "syntaxHash": "a442f0407a668342653e30faaf72bd78596654d619bbf0430080c8138ee0c9de",
-      "member": "Nvt.Core.Tests.Launcher.Repository.RepositoryCrashTests.HardStopAfterVerifiedStagingOrPromotionPreservesObservedPrefix(bool)",
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "count": 1,
-      "rule": "sourceTextReadsInTests",
-      "path": "tests/Nvt.Core.Tests/Launcher/Repository/RepositoryCrashTests.cs"
-    },
-    {
-      "symbol": "ReadAllTextAsync",
       "syntaxHash": "38bc313fd2988fdfaf0304e83fcb882877c664dec61223dcf82c557d1e731391",
       "member": "Nvt.Core.Tests.Launcher.Repository.RepositoryWriteCustodyTests.InstallPromotionNeverReplacesLateDestination()",
       "project": "Nvt.Core.Tests",
@@ -932,16 +902,6 @@
       "count": 1,
       "rule": "timeWaitsInTests",
       "path": "tests/Nvt.Core.Tests/Files/TestWorkspace.cs"
-    },
-    {
-      "symbol": "Task.Delay",
-      "syntaxHash": "5783e950485bde30791eba45051f4d93f851978fb033b6023d9534397ec34fde",
-      "member": "Nvt.Core.Tests.Launcher.Repository.RepositoryCrashTests.HardStopAfterVerifiedStagingOrPromotionPreservesObservedPrefix(bool)",
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "count": 1,
-      "rule": "timeWaitsInTests",
-      "path": "tests/Nvt.Core.Tests/Launcher/Repository/RepositoryCrashTests.cs"
     },
     {
       "symbol": "Task.Delay",
