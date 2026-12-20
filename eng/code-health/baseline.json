@@ -4567,16 +4567,6 @@
     },
     {
       "rule": "RS0030",
-      "syntaxHash": "bbc8266a6e4819d076eca6e42809853fbe8dab9d063e3fb983e4ce719141518a",
-      "member": "Nvt.Core.Tests.LogConsole.ConsoleBehaviorTests.ReadModuleDocument(string,DirectoryInfo?)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.IO.File.ReadAllText(System.String)",
-      "path": "tests/Nvt.Core.Tests/LogConsole/ConsoleBehaviorTests.cs"
-    },
-    {
-      "rule": "RS0030",
       "syntaxHash": "148cad24bc3fabf01dcaf00dfcfc5b7a2d2db67559fdf317d16ec1272f442eeb",
       "member": "Nvt.Core.Tests.LogConsole.ConsoleLinkTests.ScannerHasNoFileSystemCalls()",
       "count": 3,
@@ -13434,36 +13424,6 @@
       "owner": "NVT CORE",
       "symbol": "VSTHRD003",
       "path": "tests/Nvt.Core.Tests/Processes/SystemExternalProcessRunnerTests.cs"
-    },
-    {
-      "rule": "VSTHRD003",
-      "syntaxHash": "b4cb31d1bcb82918b52de4aa75e20c2958132ca8c5114defc28fac86aef66048",
-      "member": "Nvt.Core.Tests.Progress.BackgroundJobServiceCancellationTests.CompletionWhileCancellingDefersDisposalUntilCancelReturns(bool)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "VSTHRD003",
-      "path": "tests/Nvt.Core.Tests/Progress/BackgroundJobServiceCancellationTests.cs"
-    },
-    {
-      "rule": "VSTHRD003",
-      "syntaxHash": "ca56f945c4291344f0a3447e9fbae770a0c0b62ee1c71c80e7d5e9fd0f0b3371",
-      "member": "Nvt.Core.Tests.Progress.BackgroundJobServiceCancellationTests.CompletionWhileCancellingDefersDisposalUntilCancelReturns(bool)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "VSTHRD003",
-      "path": "tests/Nvt.Core.Tests/Progress/BackgroundJobServiceCancellationTests.cs"
-    },
-    {
-      "rule": "VSTHRD003",
-      "syntaxHash": "ca56f945c4291344f0a3447e9fbae770a0c0b62ee1c71c80e7d5e9fd0f0b3371",
-      "member": "Nvt.Core.Tests.Progress.BackgroundJobServiceCancellationTests.RepeatedCancelKeepsStatusTokenAndDisposalConsistent()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "VSTHRD003",
-      "path": "tests/Nvt.Core.Tests/Progress/BackgroundJobServiceCancellationTests.cs"
     },
     {
       "rule": "VSTHRD003",
