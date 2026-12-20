@@ -52,16 +52,8 @@ public sealed class LinkedBootstrapTests
         start.DisposeLocalCopyOfClientHandle();
         try
         {
-            if (startContext == "v1")
-            {
-                byte[] message = System.Text.Encoding.UTF8.GetBytes(bytes);
-                int split = Math.Min(3, message.Length);
-                await start.WriteAsync(message.AsMemory(0, split), TestContext.Current.CancellationToken);
-                await start.FlushAsync(TestContext.Current.CancellationToken);
-                await start.WriteAsync(message.AsMemory(split), TestContext.Current.CancellationToken);
-                await start.FlushAsync(TestContext.Current.CancellationToken);
-            }
-            start.Dispose();
+            await WriteStartAsync(start, startContext, bytes);
+            await start.DisposeAsync();
             await LinkedProbeWorkspace.ExitAsync(child, exit);
         }
         finally { LinkedLauncherProbe.Stop(child); }
@@ -228,7 +220,7 @@ public sealed class LinkedBootstrapTests
         }
         else
         {
-            using var lease = new ExecutableLease(executable, root);
+            using var lease = new ProbeLease(executable, root);
             started = await handoff.StartAsync(root, identity, lease, TestContext.Current.CancellationToken);
         }
         await using var launch = new BootstrapLaunchTestScope(Assert.IsType<ImmutableBootstrapProcessLaunch>(started.Launch));
@@ -294,6 +286,19 @@ public sealed class LinkedBootstrapTests
         Assert.Throws<ArgumentException>(() => Process.GetProcessById(pid));
     }
 
+    private static async Task WriteStartAsync(AnonymousPipeServerStream start, string startContext, string bytes)
+    {
+        if (startContext == "v1")
+        {
+            byte[] message = System.Text.Encoding.UTF8.GetBytes(bytes);
+            int split = Math.Min(3, message.Length);
+            await start.WriteAsync(message.AsMemory(0, split), TestContext.Current.CancellationToken);
+            await start.FlushAsync(TestContext.Current.CancellationToken);
+            await start.WriteAsync(message.AsMemory(split), TestContext.Current.CancellationToken);
+            await start.FlushAsync(TestContext.Current.CancellationToken);
+        }
+    }
+
     [SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification =
         "Successful creation transfers process, pipe, gate, and lifetime ownership into the returned receipt.")]
     private static ImmutableBootstrapProcessLaunch StartFailure(LinkedProbeWorkspace workspace, string mode, string marker, out Process child)
@@ -311,11 +316,5 @@ public sealed class LinkedBootstrapTests
             return new(Task.FromResult<Process?>(child), pipe, gate, lifetime, ManagedProcessTermination.Instance, TimeSpan.FromMilliseconds(500));
         }
         catch { pipe.Dispose(); gate.Dispose(); lifetime.Dispose(); throw; }
-    }
-
-    private sealed record ExecutableLease(string ExecutablePath, string WorkingDirectory) : IManagedExecutableLaunchLease
-    {
-        public bool TryValidateForStart() => true;
-        public void Dispose() { }
     }
 }
