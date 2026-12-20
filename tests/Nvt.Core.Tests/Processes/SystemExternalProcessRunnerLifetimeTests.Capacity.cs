@@ -79,12 +79,13 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
         {
             var capacity = new ExternalProcessCapacity(limit);
             using var startLine = new Barrier(total + 1);
-            var burst = new ConcurrentStartBurst();
+            var burst = new ConcurrentStartBurst(limit);
             ExternalProcessRunnerSeams seams = CreateBurstSeams(capacity, burst);
 
             // Dedicated threads, so a busy thread pool cannot serialize the start; each blocks at the barrier and
             // then calls RunAsync synchronously, so the reservations compete at once.
-            Task<ExternalProcessResult>[] runs =
+            Task<ExternalProcessResult>[] runs = [];
+            Task<Task<ExternalProcessResult>>[] starts =
             [
                 .. Enumerable.Range(0, total).Select(_ => Task.Factory.StartNew(
                         () =>
@@ -96,18 +97,14 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
                         },
                         TestToken,
                         TaskCreationOptions.LongRunning,
-                        TaskScheduler.Default)
-                    .Unwrap()),
+                        TaskScheduler.Default)),
             ];
             try
             {
                 // Release all workers together once every one is ready at the line.
                 startLine.SignalAndWait(TestToken);
 
-                await SpinUntilAsync(
-                    () => burst.Started == limit &&
-                        runs.Count(run => run.IsFaulted) == total - limit,
-                    _watchdog);
+                runs = await Task.WhenAll(starts).WaitAsync(_watchdog, TestToken);
 
                 AssertBurstAdmittedExactlyTheLimit(runs, burst, capacity, limit, total);
             }
@@ -134,7 +131,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
 
             // Every started run publishes ResourcesReleased only after returning its slot, so once all of them have
             // published, the capacity must be back to zero.
-            await SpinUntilAsync(() => burst.Released == limit, _watchdog);
+            await burst.ResourcesReleased.Task.WaitAsync(_watchdog, TestToken);
             Assert.Equal(0, capacity.InUse);
         }
     }
@@ -318,7 +315,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
     }
 
     /// <summary>Counts started runs and published releases, and holds each exit observation until the gate opens.</summary>
-    private sealed class ConcurrentStartBurst
+    private sealed class ConcurrentStartBurst(int limit)
     {
         // Guard: Interlocked writes and Volatile reads.
         private int _started;
@@ -328,7 +325,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
 
         internal int Started => Volatile.Read(ref _started);
 
-        internal int Released => Volatile.Read(ref _released);
+        internal TaskCompletionSource ResourcesReleased { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         // A started run parks in the exit observation until released, so its slot is held for the whole burst.
         // A refused run throws before ProcessLaunchGate.Start, so it never reaches this. The gate only holds the
@@ -345,7 +342,10 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
         {
             if (phase == ExternalProcessRunnerPhase.ResourcesReleased)
             {
-                _ = Interlocked.Increment(ref _released);
+                if (Interlocked.Increment(ref _released) == limit)
+                {
+                    _ = ResourcesReleased.TrySetResult();
+                }
             }
         }
     }
@@ -366,15 +366,6 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
             {
                 throw new IOException("Injected disposal failure.");
             }
-        }
-    }
-    private static async Task SpinUntilAsync(Func<bool> condition, TimeSpan timeout)
-    {
-        var clock = Stopwatch.StartNew();
-        while (!condition())
-        {
-            Assert.True(clock.Elapsed < timeout, "The concurrent budget burst did not settle in time.");
-            await Task.Delay(20, TestToken);
         }
     }
 }
