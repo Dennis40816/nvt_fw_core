@@ -203,7 +203,7 @@ public sealed class WindowsStablePathCustodyEdgesTests
         using WindowsStablePathCustody original = acquired.Custody!;
         using WindowsStablePathCustody clone = original.TryClone(cancellationToken: TestContext.Current.CancellationToken).Custody!;
         original.Dispose();
-        Assert.Throws<IOException>(() => TestFiles.WriteAllBytes(payload, [2]));
+        Assert.Throws<IOException>(() => TestFiles.WriteAllBytes(payload, [2], FileShare.Read));
         Assert.Throws<IOException>(() => TestFiles.Move(payload, payload + ".moved"));
         Assert.True(clone.RevalidateClosedTree());
         clone.Dispose();

@@ -73,7 +73,7 @@ public sealed partial class RuntimeQueryGenericCommandsTests
         async Task<RuntimeQueryScreenshotResult> CaptureAsync(string destination, CancellationToken token)
         {
             Assert.Equal(cancellation.Token, token);
-            TestFiles.WriteAllBytes(destination, [1, 2, 3]);
+            TestFiles.WriteAllBytes(destination, [1, 2, 3], FileShare.Read);
             committed.SetResult();
             await release.Task.WaitAsync(TestContext.Current.CancellationToken);
             cleaned = true;
