@@ -2,7 +2,7 @@
 
 # Inputs
 
-`NumberScrubber` 是十進位數值文字輸入控制項，具有無圖示的拖曳邊框，並可透過 Alt 加滑鼠滾輪調整。程式碼位於 `src/Nvt.Core.Avalonia/Inputs/`，命名空間為 `Nvt.Core.Avalonia.Inputs`。支援上下限、步長吸附、唯讀輸入及混合值。拖曳區域沒有字形或圖示相依性。
+`NumberScrubber` 是十進位數值文字輸入控制項，具有無圖示的拖曳邊框，並可透過 Alt 加滑鼠滾輪調整。程式碼位於 `src/Nvt.Core.Avalonia/Inputs/`，命名空間為 `Nvt.Core.Avalonia.Inputs`。支援上下限、步長吸附、唯讀輸入及混合值。拖曳區域沒有字形或圖示相依性。 提交路徑與即時編輯路徑以同一個 private 方法解析文字並寫入 `Value`。
 
 ## 公開 API 與使用方式
 

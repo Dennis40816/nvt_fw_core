@@ -281,33 +281,16 @@ public sealed record ManagedFirstInstallationLaunchFailure(
                     ManagedFirstInstallationLaunchIssue.StartFailed or
                     ManagedFirstInstallationLaunchIssue.Unavailable or
                     ManagedFirstInstallationLaunchIssue.Cancelled,
-            ManagedFirstInstallationLaunchStage.LauncherAdmission => issue is
-                ManagedFirstInstallationLaunchIssue.TimedOut or
-                ManagedFirstInstallationLaunchIssue.InvalidReceipt or
-                ManagedFirstInstallationLaunchIssue.Busy or
-                ManagedFirstInstallationLaunchIssue.HealthUnavailable or
-                ManagedFirstInstallationLaunchIssue.InvalidState or
-                ManagedFirstInstallationLaunchIssue.ManagedRootMismatch or
-                ManagedFirstInstallationLaunchIssue.MutationPending or
-                ManagedFirstInstallationLaunchIssue.DamagedLauncher or
-                ManagedFirstInstallationLaunchIssue.ProtocolMismatch or
-                ManagedFirstInstallationLaunchIssue.StartFailed or
-                ManagedFirstInstallationLaunchIssue.RollbackUnavailable or
-                ManagedFirstInstallationLaunchIssue.StateChanged or
-                ManagedFirstInstallationLaunchIssue.StateUnavailable or
-                ManagedFirstInstallationLaunchIssue.InvalidArguments or
-                ManagedFirstInstallationLaunchIssue.InvariantViolation or
-                ManagedFirstInstallationLaunchIssue.InvalidInheritedContext or
-                ManagedFirstInstallationLaunchIssue.StartNotAuthorized or
-                ManagedFirstInstallationLaunchIssue.UndefinedFailure or
-                ManagedFirstInstallationLaunchIssue.UnknownExit or
-                ManagedFirstInstallationLaunchIssue.TerminationUnconfirmed or
-                ManagedFirstInstallationLaunchIssue.Cancelled,
+            ManagedFirstInstallationLaunchStage.LauncherAdmission when
+                issue == ManagedFirstInstallationLaunchIssue.HealthUnavailable => true,
+            ManagedFirstInstallationLaunchStage.ApplicationReady when issue is
+                ManagedFirstInstallationLaunchIssue.Unavailable or
+                ManagedFirstInstallationLaunchIssue.RolledBack => true,
+            ManagedFirstInstallationLaunchStage.LauncherAdmission or
             ManagedFirstInstallationLaunchStage.ApplicationReady => issue is
                 ManagedFirstInstallationLaunchIssue.TimedOut or
                 ManagedFirstInstallationLaunchIssue.InvalidReceipt or
                 ManagedFirstInstallationLaunchIssue.Busy or
-                ManagedFirstInstallationLaunchIssue.Unavailable or
                 ManagedFirstInstallationLaunchIssue.InvalidState or
                 ManagedFirstInstallationLaunchIssue.ManagedRootMismatch or
                 ManagedFirstInstallationLaunchIssue.MutationPending or
@@ -324,7 +307,6 @@ public sealed record ManagedFirstInstallationLaunchFailure(
                 ManagedFirstInstallationLaunchIssue.UndefinedFailure or
                 ManagedFirstInstallationLaunchIssue.UnknownExit or
                 ManagedFirstInstallationLaunchIssue.TerminationUnconfirmed or
-                ManagedFirstInstallationLaunchIssue.RolledBack or
                 ManagedFirstInstallationLaunchIssue.Cancelled,
             ManagedFirstInstallationLaunchStage.None => false,
             _ => false,
