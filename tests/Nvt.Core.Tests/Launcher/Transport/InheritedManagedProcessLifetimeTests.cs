@@ -14,7 +14,6 @@ namespace Nvt.Core.Tests.Launcher.Transport;
 [Collection(ProcessSerialCollection.Name)]
 public sealed class InheritedManagedProcessLifetimeTests
 {
-    private readonly ProcessStartInfo _start = new();
     private static ManagedLifetimeProtocol Protocol { get; } =
         new(TransportFixture.Names, @"Local\CoreFixture.ManagedTree");
     private static string[] LifetimeKeys { get; } =
@@ -107,20 +106,21 @@ public sealed class InheritedManagedProcessLifetimeTests
         using var workspace = TestWorkspace.Create();
         string state = workspace.GetPath("state.json");
         using ManagedProcessLifetimeLease lease = Acquire(state, ManagedProcessLifetimeKind.Application);
-        lease.ApplyInheritedContext(_start);
+        var start = new ProcessStartInfo();
+        lease.ApplyInheritedContext(start);
         string duplicate = WindowsPipeHandles.Duplicate(lease.InheritedHandleValue);
-        _start.Environment[TransportFixture.Names.LifetimeHandle] = duplicate;
+        start.Environment[TransportFixture.Names.LifetimeHandle] = duplicate;
         switch (mismatch)
         {
-            case "context": _start.Environment[TransportFixture.Names.LifetimeContext] = "V1"; break;
-            case "missing-path": _start.Environment[TransportFixture.Names.LifetimeStatePath] = null; break;
-            case "different-path": _start.Environment[TransportFixture.Names.LifetimeStatePath] = workspace.GetPath("other.json"); break;
-            case "role": _start.Environment[TransportFixture.Names.LifetimeKind] = nameof(ManagedProcessLifetimeKind.Launcher); break;
-            case "role-case": _start.Environment[TransportFixture.Names.LifetimeKind] = "application"; break;
-            case "job": _start.Environment[TransportFixture.Names.LifetimeJob] += ".extra"; break;
-            case "job-case": _start.Environment[TransportFixture.Names.LifetimeJob] = lease.JobName.ToUpperInvariant(); break;
+            case "context": start.Environment[TransportFixture.Names.LifetimeContext] = "V1"; break;
+            case "missing-path": start.Environment[TransportFixture.Names.LifetimeStatePath] = null; break;
+            case "different-path": start.Environment[TransportFixture.Names.LifetimeStatePath] = workspace.GetPath("other.json"); break;
+            case "role": start.Environment[TransportFixture.Names.LifetimeKind] = nameof(ManagedProcessLifetimeKind.Launcher); break;
+            case "role-case": start.Environment[TransportFixture.Names.LifetimeKind] = "application"; break;
+            case "job": start.Environment[TransportFixture.Names.LifetimeJob] += ".extra"; break;
+            case "job-case": start.Environment[TransportFixture.Names.LifetimeJob] = lease.JobName.ToUpperInvariant(); break;
         }
-        using var environment = ApplyLifetime(_start);
+        using var environment = ApplyLifetime(start);
         using IInheritedManagedProcessLifetimeCapture capture = Entry().Capture(state, ManagedProcessLifetimeKind.Application, true);
         Assert.Equal(InheritedManagedProcessLifetimeOutcome.InvalidInheritedContext, capture.Outcome);
         AssertConsumed();
@@ -138,9 +138,10 @@ public sealed class InheritedManagedProcessLifetimeTests
         using ManagedProcessLifetimeLease lease = Acquire(state, ManagedProcessLifetimeKind.Application);
         using var arbitrary = new FileStream(workspace.GetPath("arbitrary.txt"), FileMode.Create, FileAccess.ReadWrite, FileShare.Read);
         string duplicate = WindowsPipeHandles.Duplicate(arbitrary.SafeFileHandle.DangerousGetHandle());
-        lease.ApplyInheritedContext(_start);
-        _start.Environment[TransportFixture.Names.LifetimeHandle] = duplicate;
-        using var environment = ApplyLifetime(_start);
+        var start = new ProcessStartInfo();
+        lease.ApplyInheritedContext(start);
+        start.Environment[TransportFixture.Names.LifetimeHandle] = duplicate;
+        using var environment = ApplyLifetime(start);
         using IInheritedManagedProcessLifetimeCapture capture = Entry().Capture(state, ManagedProcessLifetimeKind.Application, true);
         Assert.Equal(InheritedManagedProcessLifetimeOutcome.InvalidInheritedContext, capture.Outcome);
         Assert.False(WindowsPipeHandles.IsOpen(duplicate));

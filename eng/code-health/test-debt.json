@@ -35,6 +35,66 @@
     },
     {
       "symbol": "new ProcessStartInfo",
+      "syntaxHash": "d55c0b7ba51b2ad3d73f6a7826d47c812181a61e1068efbbd2bda48952ee3b8b",
+      "member": "Nvt.Core.Tests.Launcher.Transport.InheritedManagedBootstrapIdentityContextTests.DifferentBootstrapFilenameIsRejected()",
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "count": 1,
+      "rule": "childProcessInTests",
+      "path": "tests/Nvt.Core.Tests/Launcher/Transport/InheritedManagedBootstrapIdentityContextTests.cs"
+    },
+    {
+      "symbol": "new ProcessStartInfo",
+      "syntaxHash": "adaaccac660bf575af465142f6e4a15af2a979b1d676b385a8c7383383fe3d14",
+      "member": "Nvt.Core.Tests.Launcher.Transport.InheritedManagedBootstrapIdentityContextTests.ExactIdentityRoundTripsThroughOneBoundedProcessContext()",
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "count": 1,
+      "rule": "childProcessInTests",
+      "path": "tests/Nvt.Core.Tests/Launcher/Transport/InheritedManagedBootstrapIdentityContextTests.cs"
+    },
+    {
+      "symbol": "new ProcessStartInfo",
+      "syntaxHash": "adaaccac660bf575af465142f6e4a15af2a979b1d676b385a8c7383383fe3d14",
+      "member": "Nvt.Core.Tests.Launcher.Transport.InheritedManagedBootstrapIdentityContextTests.SerializationCharacterBoundaryIsExact(int)",
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "count": 1,
+      "rule": "childProcessInTests",
+      "path": "tests/Nvt.Core.Tests/Launcher/Transport/InheritedManagedBootstrapIdentityContextTests.cs"
+    },
+    {
+      "symbol": "new ProcessStartInfo",
+      "syntaxHash": "d55c0b7ba51b2ad3d73f6a7826d47c812181a61e1068efbbd2bda48952ee3b8b",
+      "member": "Nvt.Core.Tests.Launcher.Transport.InheritedManagedBootstrapIdentityContextTests.SmallestPositiveSerializationLimitIsAccepted()",
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "count": 1,
+      "rule": "childProcessInTests",
+      "path": "tests/Nvt.Core.Tests/Launcher/Transport/InheritedManagedBootstrapIdentityContextTests.cs"
+    },
+    {
+      "symbol": "new ProcessStartInfo",
+      "syntaxHash": "d55c0b7ba51b2ad3d73f6a7826d47c812181a61e1068efbbd2bda48952ee3b8b",
+      "member": "Nvt.Core.Tests.Launcher.Transport.InheritedManagedProcessLifetimeTests.DifferentReadableFileHandleIsRejectedBeforeJobAssignment()",
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "count": 1,
+      "rule": "childProcessInTests",
+      "path": "tests/Nvt.Core.Tests/Launcher/Transport/InheritedManagedProcessLifetimeTests.cs"
+    },
+    {
+      "symbol": "new ProcessStartInfo",
+      "syntaxHash": "d55c0b7ba51b2ad3d73f6a7826d47c812181a61e1068efbbd2bda48952ee3b8b",
+      "member": "Nvt.Core.Tests.Launcher.Transport.InheritedManagedProcessLifetimeTests.InvalidMetadataClosesTransferredNativeHandle(string)",
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "count": 1,
+      "rule": "childProcessInTests",
+      "path": "tests/Nvt.Core.Tests/Launcher/Transport/InheritedManagedProcessLifetimeTests.cs"
+    },
+    {
+      "symbol": "new ProcessStartInfo",
       "syntaxHash": "ff18feabf14daed589ce79dbcedc01ca88b335f724d96b8e67610751ecfa5984",
       "member": "Nvt.Core.Tests.Launcher.Transport.LinkedLauncherProbe.Create(LinkedProbeWorkspace,string,string?,string?)",
       "project": "Nvt.Core.Tests",
@@ -52,6 +112,66 @@
       "count": 1,
       "rule": "childProcessInTests",
       "path": "tests/Nvt.Core.Tests/Launcher/Transport/ManagedProcessLifetimeLeaseTests.cs"
+    },
+    {
+      "symbol": "new Process",
+      "syntaxHash": "6d072ef24fcebb4d36c3cefa8adc2bd8fe7f241814160f895e8576f3cbf10ffa",
+      "member": "Nvt.Core.Tests.Launcher.Transport.ManagedProcessTerminationTests.AlreadyExitedProcessIsConfirmed()",
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "count": 1,
+      "rule": "childProcessInTests",
+      "path": "tests/Nvt.Core.Tests/Launcher/Transport/ManagedProcessTerminationTests.cs"
+    },
+    {
+      "symbol": "new Process",
+      "syntaxHash": "6d072ef24fcebb4d36c3cefa8adc2bd8fe7f241814160f895e8576f3cbf10ffa",
+      "member": "Nvt.Core.Tests.Launcher.Transport.ManagedProcessTerminationTests.DefaultTerminationWaitIsFiveSeconds()",
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "count": 1,
+      "rule": "childProcessInTests",
+      "path": "tests/Nvt.Core.Tests/Launcher/Transport/ManagedProcessTerminationTests.cs"
+    },
+    {
+      "symbol": "new Process",
+      "syntaxHash": "6d072ef24fcebb4d36c3cefa8adc2bd8fe7f241814160f895e8576f3cbf10ffa",
+      "member": "Nvt.Core.Tests.Launcher.Transport.ManagedProcessTerminationTests.NativeFailurePreservesObservationOrder(int)",
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "count": 1,
+      "rule": "childProcessInTests",
+      "path": "tests/Nvt.Core.Tests/Launcher/Transport/ManagedProcessTerminationTests.cs"
+    },
+    {
+      "symbol": "new Process",
+      "syntaxHash": "6d072ef24fcebb4d36c3cefa8adc2bd8fe7f241814160f895e8576f3cbf10ffa",
+      "member": "Nvt.Core.Tests.Launcher.Transport.ManagedProcessTerminationTests.NativeWaitAcceptsExactBoundary(long)",
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "count": 1,
+      "rule": "childProcessInTests",
+      "path": "tests/Nvt.Core.Tests/Launcher/Transport/ManagedProcessTerminationTests.cs"
+    },
+    {
+      "symbol": "new Process",
+      "syntaxHash": "6d072ef24fcebb4d36c3cefa8adc2bd8fe7f241814160f895e8576f3cbf10ffa",
+      "member": "Nvt.Core.Tests.Launcher.Transport.ManagedProcessTerminationTests.NonreturningWaitExpiresAsUnconfirmedTermination()",
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "count": 1,
+      "rule": "childProcessInTests",
+      "path": "tests/Nvt.Core.Tests/Launcher/Transport/ManagedProcessTerminationTests.cs"
+    },
+    {
+      "symbol": "new Process",
+      "syntaxHash": "6d072ef24fcebb4d36c3cefa8adc2bd8fe7f241814160f895e8576f3cbf10ffa",
+      "member": "Nvt.Core.Tests.Launcher.Transport.ManagedProcessTerminationTests.PartialTreeKillFailureIgnoresSubsequentRootExit(bool)",
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "count": 1,
+      "rule": "childProcessInTests",
+      "path": "tests/Nvt.Core.Tests/Launcher/Transport/ManagedProcessTerminationTests.cs"
     },
     {
       "symbol": "new ProcessStartInfo",
@@ -702,6 +822,16 @@
       "count": 1,
       "rule": "sourceTextReadsInTests",
       "path": "tests/Nvt.Core.Tests/Processes/SystemExternalProcessRunnerTests.cs"
+    },
+    {
+      "symbol": "ReadAllTextAsync",
+      "syntaxHash": "767cdd9f7c3ea8cf426d082abe32463f0365cedc3f27271ec7914539ca6ce16c",
+      "member": "Nvt.Core.Tests.Startup.StartupTraceTests.TraceNeverOverwritesAnExistingFileOrBlocksStartup()",
+      "project": "Nvt.Core.Tests",
+      "owner": "NVT CORE",
+      "count": 1,
+      "rule": "sourceTextReadsInTests",
+      "path": "tests/Nvt.Core.Tests/Startup/StartupTraceTests.cs"
     },
     {
       "symbol": "ReadAllTextAsync",
