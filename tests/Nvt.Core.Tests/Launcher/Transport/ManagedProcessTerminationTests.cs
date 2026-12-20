@@ -8,17 +8,21 @@ using Xunit;
 namespace Nvt.Core.Tests.Launcher.Transport;
 
 /// <summary>Preserves fail-closed whole-tree termination, cleanup bounds, and exception order.</summary>
-public sealed class ManagedProcessTerminationTests
+public sealed class ManagedProcessTerminationTests : IDisposable
 {
+    private readonly Process _process = new();
+
+    /// <summary>Disposes the process owned by this test case.</summary>
+    public void Dispose() => _process.Dispose();
+
     /// <summary>A failed whole-tree kill stays unconfirmed even when the root subsequently exits.</summary>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public void PartialTreeKillFailureIgnoresSubsequentRootExit(bool rootExitsDuringKill)
     {
-        using var process = new Process();
         var operations = new AggregateKillFailureOperations(rootExitsDuringKill);
-        ManagedProcessTerminationResult result = new ManagedProcessTermination(operations).ConfirmExited(process);
+        ManagedProcessTerminationResult result = new ManagedProcessTermination(operations).ConfirmExited(_process);
         Assert.False(result.IsExitConfirmed);
         Assert.Null(result.ExitCode);
         Assert.Equal(1, operations.HasExitedCalls);
@@ -28,10 +32,9 @@ public sealed class ManagedProcessTerminationTests
     [Fact]
     public void NonreturningWaitExpiresAsUnconfirmedTermination()
     {
-        using var process = new Process();
         var operations = new ObservedOperations();
         TimeSpan timeout = TimeSpan.FromMilliseconds(25);
-        ManagedProcessTerminationResult result = new ManagedProcessTermination(operations, timeout).ConfirmExited(process);
+        ManagedProcessTerminationResult result = new ManagedProcessTermination(operations, timeout).ConfirmExited(_process);
         Assert.False(result.IsExitConfirmed);
         Assert.Equal(timeout, operations.ObservedTimeout);
     }
@@ -40,9 +43,8 @@ public sealed class ManagedProcessTerminationTests
     [Fact]
     public void DefaultTerminationWaitIsFiveSeconds()
     {
-        using var process = new Process();
         var operations = new ObservedOperations();
-        _ = new ManagedProcessTermination(operations).ConfirmExited(process);
+        _ = new ManagedProcessTermination(operations).ConfirmExited(_process);
         Assert.Equal(TimeSpan.FromSeconds(5), operations.ObservedTimeout);
         Assert.Equal(TimeSpan.FromSeconds(5), ManagedProcessTermination.DefaultWaitTimeout);
     }
@@ -54,10 +56,9 @@ public sealed class ManagedProcessTerminationTests
     [InlineData(21474836470000)]
     public void NativeWaitAcceptsExactBoundary(long ticks)
     {
-        using var process = new Process();
         var operations = new ObservedOperations();
         TimeSpan timeout = TimeSpan.FromTicks(ticks);
-        _ = new ManagedProcessTermination(operations, timeout).ConfirmExited(process);
+        _ = new ManagedProcessTermination(operations, timeout).ConfirmExited(_process);
         Assert.Equal(timeout, operations.ObservedTimeout);
     }
 
@@ -81,9 +82,8 @@ public sealed class ManagedProcessTerminationTests
     [InlineData(3)]
     public void NativeFailurePreservesObservationOrder(int failAt)
     {
-        using var process = new Process();
         var operations = new ObservedOperations(failAt);
-        ManagedProcessTerminationResult result = new ManagedProcessTermination(operations).ConfirmExited(process);
+        ManagedProcessTerminationResult result = new ManagedProcessTermination(operations).ConfirmExited(_process);
         Assert.False(result.IsExitConfirmed);
         Assert.Null(result.ExitCode);
         Assert.Equal(failAt + 1, operations.Calls);
@@ -93,10 +93,9 @@ public sealed class ManagedProcessTerminationTests
     [Fact]
     public void AlreadyExitedProcessIsConfirmed()
     {
-        using var process = new Process();
         var operations = new ExitedOperations();
         Assert.Equal(new ManagedProcessTerminationResult(true, 7),
-            new ManagedProcessTermination(operations).ConfirmExited(process));
+            new ManagedProcessTermination(operations).ConfirmExited(_process));
     }
 
     private sealed class AggregateKillFailureOperations(bool rootExitsDuringKill)

@@ -15,6 +15,8 @@ namespace Nvt.Core.Tests.Launcher.Transport;
 [Collection(ProcessSerialCollection.Name)]
 public sealed class InheritedManagedBootstrapIdentityContextTests
 {
+    private readonly ProcessStartInfo _start = new() { UseShellExecute = false };
+
     /// <summary>The public entry returns the inherited identity once and removes the process variable.</summary>
     [Fact]
     public void PublicCaptureReturnsIdentityOnceAndClearsTheProcessVariable()
@@ -67,10 +69,9 @@ public sealed class InheritedManagedBootstrapIdentityContextTests
     public void ExactIdentityRoundTripsThroughOneBoundedProcessContext()
     {
         var protocol = new InheritedManagedBootstrapIdentityContext(TransportFixture.Descriptor, 128);
-        var start = new ProcessStartInfo { UseShellExecute = false };
         ManagedImmutableBootstrapIdentity identity = Identity(TransportFixture.Descriptor);
-        protocol.Apply(start, identity);
-        string serialized = Assert.IsType<string>(start.Environment[TransportFixture.Names.BootstrapIdentity]);
+        protocol.Apply(_start, identity);
+        string serialized = Assert.IsType<string>(_start.Environment[TransportFixture.Names.BootstrapIdentity]);
         var calls = new List<string>();
         ManagedImmutableBootstrapIdentity? captured = protocol.CaptureAndClear(
             key => { calls.Add(key); return serialized; },
@@ -104,17 +105,16 @@ public sealed class InheritedManagedBootstrapIdentityContextTests
         ProductDescriptor descriptor = TransportFixture.CreateDescriptor(filename);
         var protocol = new InheritedManagedBootstrapIdentityContext(descriptor, 128);
         ManagedImmutableBootstrapIdentity identity = Identity(descriptor);
-        var start = new ProcessStartInfo { UseShellExecute = false };
         string serialized = $"1|{filename}|1|{new string('a', 64)}";
         Assert.Equal(characters, serialized.Length);
         if (characters <= 128)
         {
-            protocol.Apply(start, identity);
-            Assert.Equal(serialized, start.Environment[TransportFixture.Names.BootstrapIdentity]);
+            protocol.Apply(_start, identity);
+            Assert.Equal(serialized, _start.Environment[TransportFixture.Names.BootstrapIdentity]);
         }
         else
         {
-            ArgumentException exception = Assert.Throws<ArgumentException>(() => protocol.Apply(start, identity));
+            ArgumentException exception = Assert.Throws<ArgumentException>(() => protocol.Apply(_start, identity));
             Assert.StartsWith("Inherited Bootstrap identity is oversized.", exception.Message, StringComparison.Ordinal);
         }
         bool cleared = false;
@@ -129,8 +129,7 @@ public sealed class InheritedManagedBootstrapIdentityContextTests
     public void SmallestPositiveSerializationLimitIsAccepted()
     {
         var protocol = new InheritedManagedBootstrapIdentityContext(TransportFixture.Descriptor, 1);
-        var start = new ProcessStartInfo();
-        _ = Assert.Throws<ArgumentException>(() => protocol.Apply(start, Identity(TransportFixture.Descriptor)));
+        _ = Assert.Throws<ArgumentException>(() => protocol.Apply(_start, Identity(TransportFixture.Descriptor)));
         Assert.Null(protocol.CaptureAndClear(_ => "x", static (_, _) => { }));
     }
 
@@ -195,9 +194,8 @@ public sealed class InheritedManagedBootstrapIdentityContextTests
     {
         var protocol = new InheritedManagedBootstrapIdentityContext(TransportFixture.Descriptor, 128);
         ProductDescriptor other = TransportFixture.CreateDescriptor("Other.exe");
-        var start = new ProcessStartInfo();
-        _ = Assert.Throws<ArgumentException>(() => protocol.Apply(start, Identity(other)));
-        Assert.False(start.Environment.ContainsKey(TransportFixture.Names.BootstrapIdentity));
+        _ = Assert.Throws<ArgumentException>(() => protocol.Apply(_start, Identity(other)));
+        Assert.False(_start.Environment.ContainsKey(TransportFixture.Names.BootstrapIdentity));
     }
 
     private static ManagedImmutableBootstrapIdentity Identity(ProductDescriptor descriptor) =>

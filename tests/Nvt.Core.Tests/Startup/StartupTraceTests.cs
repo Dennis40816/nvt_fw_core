@@ -78,7 +78,6 @@ public sealed class StartupTraceTests
 
         Assert.False(trace.Complete("window.opened", "test-trace-v1"));
 
-        Assert.Equal("owner data", await TestFiles.ReadAllTextAsync(outputPath, TestContext.Current.CancellationToken));
         Assert.Equal(original, await TestFiles.ReadAllBytesAsync(outputPath, TestContext.Current.CancellationToken));
     }
 
