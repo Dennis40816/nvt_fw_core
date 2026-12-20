@@ -569,10 +569,7 @@ public sealed partial class VersionManagementExperienceTests
     [Fact]
     public async Task AlreadyAbsentDeleteCommitSaveFailureConvergesOnRestart()
     {
-        VersionManagerState initial = State(
-            [Admission("0.10.5"), Admission("0.10.4")],
-            active: "0.10.5",
-            lastKnownGood: "0.10.5");
+        VersionManagerState initial = Nvt.Core.Tests.Launcher.Coordination.ManagedMutationTestSupport.DeleteInitialState();
         using var stateStore = new FailingStateStore(initial, failOnSave: 2);
         var repository = new TransactionRepository(initial.Admissions)
         {
