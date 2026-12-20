@@ -142,7 +142,7 @@ public sealed class AnonymousPipeManagedApplicationProcess : IManagedApplication
         }
         finally
         {
-            DisposeProcess(process);
+            AnonymousPipeManagedLauncherProcess.DisposeProcess(process);
             lifetime?.Dispose();
         }
     }
@@ -216,16 +216,6 @@ public sealed class AnonymousPipeManagedApplicationProcess : IManagedApplication
             : new(ManagedProcessStartOutcome.TerminationUnconfirmed, null);
     }
 
-    private static void DisposeProcess(Process? process)
-    {
-        try
-        {
-            process?.Dispose();
-        }
-        catch (Exception exception) when (exception is InvalidOperationException or Win32Exception)
-        {
-        }
-    }
     private sealed record ApplicationProtocol(
         ManagedLifetimeProtocol Lifetime,
         string StatePath,
