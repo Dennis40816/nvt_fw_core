@@ -16,6 +16,7 @@ using Nvt.Core.Avalonia.Progress;
 using Nvt.Core.Avalonia.Theme;
 using Nvt.Core.Progress;
 using Xunit;
+using static Nvt.Core.Avalonia.Tests.Choice.ChoiceStylesRenderer;
 using static Nvt.Core.Avalonia.Tests.Dividers.DividerTestHost;
 
 namespace Nvt.Core.Avalonia.Tests.Dividers;
@@ -367,12 +368,5 @@ public sealed partial class DividerStylesRenderer(ITestOutputHelper output)
         label.Bind(TextBlock.FontSizeProperty, new DynamicResourceExtension($"NfcFontSize{size}"));
         label.Bind(TextBlock.ForegroundProperty, new DynamicResourceExtension(strong ? "NfcTextStrongBrush" : "NfcTextSecondaryBrush"));
         return label;
-    }
-
-    private static void Add(Grid grid, Control child, int row, int column)
-    {
-        Grid.SetRow(child, row);
-        Grid.SetColumn(child, column);
-        grid.Children.Add(child);
     }
 }

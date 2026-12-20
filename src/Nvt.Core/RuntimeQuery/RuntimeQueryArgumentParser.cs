@@ -12,6 +12,18 @@ namespace Nvt.Core.RuntimeQuery;
 /// </remarks>
 public static class RuntimeQueryArgumentParser
 {
+    private static readonly Dictionary<string, bool> _booleanAliases = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["true"] = true,
+        ["1"] = true,
+        ["on"] = true,
+        ["yes"] = true,
+        ["false"] = false,
+        ["0"] = false,
+        ["off"] = false,
+        ["no"] = false
+    };
+
     /// <summary>Parses an invariant integer within the inclusive range.</summary>
     public static bool TryGetIntArg(
         IReadOnlyDictionary<string, string>? args,
@@ -184,21 +196,8 @@ public static class RuntimeQueryArgumentParser
             return false;
         }
 
-        if (string.Equals(raw, "true", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(raw, "1", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(raw, "on", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(raw, "yes", StringComparison.OrdinalIgnoreCase))
+        if (_booleanAliases.TryGetValue(raw, out value))
         {
-            value = true;
-            return true;
-        }
-
-        if (string.Equals(raw, "false", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(raw, "0", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(raw, "off", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(raw, "no", StringComparison.OrdinalIgnoreCase))
-        {
-            value = false;
             return true;
         }
 

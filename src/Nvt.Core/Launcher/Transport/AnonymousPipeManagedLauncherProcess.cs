@@ -275,7 +275,7 @@ public sealed class AnonymousPipeManagedLauncherProcess : IManagedLauncherProces
             : new(LauncherProcessStartOutcome.TerminationUnconfirmed, null);
     }
 
-    private static void DisposeProcess(Process? process)
+    internal static void DisposeProcess(Process? process)
     {
         try
         {

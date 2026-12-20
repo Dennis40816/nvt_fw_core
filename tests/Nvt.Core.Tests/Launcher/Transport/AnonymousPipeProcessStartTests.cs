@@ -294,13 +294,6 @@ public sealed class AnonymousPipeProcessStartTests
         Assert.False(WindowsPipeHandles.IsOpen(handle));
     }
 
-    private sealed record ProbeLease(string ExecutablePath, string WorkingDirectory, Func<bool>? Validate = null)
-        : IManagedExecutableLaunchLease
-    {
-        public bool TryValidateForStart() => Validate?.Invoke() ?? true;
-        public void Dispose() { }
-    }
-
     private sealed class ThrowingExecutableLease : IManagedExecutableLaunchLease
     {
         public string ExecutablePath => throw new InvalidOperationException("Executable access wins path errors.");
