@@ -70,18 +70,16 @@ public sealed partial class RuntimeQueryGenericCommandsTests
         var committed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var cleaned = false;
-        var options = Options() with
+        async Task<RuntimeQueryScreenshotResult> CaptureAsync(string destination, CancellationToken token)
         {
-            CaptureScreenshot = async (destination, token) =>
-            {
-                Assert.Equal(cancellation.Token, token);
-                File.WriteAllBytes(destination, [1, 2, 3]);
-                committed.SetResult();
-                await release.Task.WaitAsync(TestContext.Current.CancellationToken);
-                cleaned = true;
-                return RuntimeQueryScreenshotResult.Success(7, 11, 3);
-            }
-        };
+            Assert.Equal(cancellation.Token, token);
+            TestFiles.WriteAllBytes(destination, [1, 2, 3]);
+            committed.SetResult();
+            await release.Task.WaitAsync(TestContext.Current.CancellationToken);
+            cleaned = true;
+            return RuntimeQueryScreenshotResult.Success(7, 11, 3);
+        }
+        var options = Options() with { CaptureScreenshot = CaptureAsync };
         var execution = Router(options).RouteAsync("screenshot", Arg("path", path), cancellation.Token);
         try
         {
