@@ -93,7 +93,7 @@ public sealed partial class RuntimeQueryGenericCommandsTests
             Assert.Equal(new Size(160, 96), content.Bounds.Size);
             using var image = new Bitmap(path);
             Assert.Equal(new PixelSize(width, height), image.PixelSize);
-            var bytes = File.ReadAllBytes(path);
+            var bytes = TestFiles.ReadAllBytes(path);
             Assert.Equal(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }, bytes.Take(8));
             AssertSuccess(response, JsonSerializer.Serialize(new
             {
@@ -186,7 +186,7 @@ public sealed partial class RuntimeQueryGenericCommandsTests
             window.Content = new RacingCaptureContent(path);
             AssertFailure(await Router(Options(window)).RouteAsync("screenshot", Arg("path", path), TestContext.Current.CancellationToken),
                 "FILE_EXISTS", "The screenshot file already exists.");
-            Assert.Equal("racing file", File.ReadAllText(path));
+            Assert.Equal("racing file", TestFiles.ReadAllText(path));
             Assert.Equal(new[] { path }, Directory.GetFiles(workspace.RootPath));
         }
         finally

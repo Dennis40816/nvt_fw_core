@@ -94,7 +94,7 @@ public sealed partial class RuntimeQueryGenericCommandsTests
             var response = await execution.WaitAsync(RuntimeQueryTestValues.WaitBound, TestContext.Current.CancellationToken);
             Assert.True(response.Ok);
             Assert.True(cleaned);
-            Assert.Equal(new byte[] { 1, 2, 3 }, File.ReadAllBytes(path));
+            Assert.Equal(new byte[] { 1, 2, 3 }, TestFiles.ReadAllBytes(path));
             Assert.Equal(new[] { path }, Directory.GetFiles(workspace.RootPath));
         }
         finally

@@ -23,7 +23,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
         using var workspace = TestWorkspace.Create();
         var phases = new PhaseRecorder();
         var stuck = new TaskCompletionSource<BoundedProcessOutput>(TaskCreationOptions.RunContinuationsAsynchronously);
-        SystemExternalProcessRunner runner = CreateRunner(Fast, KillTree, phases, FirstReader(_ => stuck.Task));
+        SystemExternalProcessRunner runner = CreateRunner(Fast, KillTree, phases, FirstReader(_ => stuck.Task.WaitAsync(_watchdog, TestToken)));
 
         ExternalProcessResult result = await runner.RunAsync(QuickExit(workspace.RootPath), TestToken)
             .AsTask()
