@@ -93,7 +93,7 @@ public sealed class RuntimeQueryIpcServer : IAsyncDisposable
     /// <summary>Stops accepting requests and lets an already-read request finish within the supplied shutdown bound.</summary>
     public ValueTask DisposeAsync()
     {
-        var startedAt = Stopwatch.GetTimestamp();
+        var startedAt = TimeProvider.System.GetTimestamp();
         lock (_sync)
         {
             _disposeTask ??= StopAsync(startedAt);

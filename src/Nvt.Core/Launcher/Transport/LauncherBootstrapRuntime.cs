@@ -11,6 +11,7 @@ using Nvt.Core.Launcher.Coordination;
 using Nvt.Core.Launcher.Persistence;
 using Nvt.Core.Launcher.Setup;
 using Nvt.Core.Processes;
+using Nvt.Core.Hosting;
 
 namespace Nvt.Core.Launcher.Transport;
 
@@ -247,9 +248,9 @@ public sealed class LauncherBootstrapRuntime
     /// <summary>Consumes and classifies the outer READY environment before a nested process can inherit it.</summary>
     public LauncherReadyInheritance CaptureNestedReadyContext()
     {
-        string? handle = Environment.GetEnvironmentVariable(
+        string? handle = HostEnvironment.ReadProcessVariable(
             _protocol.Descriptor.ProtocolNames.LauncherReadyHandle);
-        string? expected = Environment.GetEnvironmentVariable(
+        string? expected = HostEnvironment.ReadProcessVariable(
             _protocol.Descriptor.ProtocolNames.ExpectedLauncherReady);
         Environment.SetEnvironmentVariable(_protocol.Descriptor.ProtocolNames.LauncherReadyHandle, null);
         Environment.SetEnvironmentVariable(_protocol.Descriptor.ProtocolNames.ExpectedLauncherReady, null);

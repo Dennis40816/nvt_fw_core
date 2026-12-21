@@ -62,7 +62,7 @@ internal sealed class ImmutableBootstrapProcessLaunch : IImmutableBootstrapLaunc
         ImmutableBootstrapWaitBudget budget,
         CancellationToken cancellationToken)
     {
-        long budgetStarted = Stopwatch.GetTimestamp();
+        long budgetStarted = TimeProvider.System.GetTimestamp();
         if (Interlocked.CompareExchange(ref _state, (int)LaunchPhase.AwaitingAdmission, (int)LaunchPhase.Pending) != (int)LaunchPhase.Pending)
         {
             return new(ImmutableBootstrapAdmissionOutcome.HealthUnavailable);

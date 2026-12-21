@@ -7,6 +7,7 @@ using System.Text;
 using Microsoft.Win32.SafeHandles;
 using Nvt.Core.Processes;
 using Nvt.Core.Launcher.Contracts;
+using Nvt.Core.Hosting;
 
 namespace Nvt.Core.Launcher.Transport;
 
@@ -121,7 +122,7 @@ internal sealed class BootstrapStartGate : IDisposable
 
     private static string? TakeEnvironment(string key)
     {
-        string? value = Environment.GetEnvironmentVariable(key);
+        string? value = HostEnvironment.ReadProcessVariable(key);
         Environment.SetEnvironmentVariable(key, null);
         return value;
     }
@@ -215,7 +216,7 @@ internal sealed class BootstrapAdmissionSignal : IDisposable
     internal static BootstrapAdmissionSignal Capture(LauncherProtocolNames protocolNames)
     {
         ArgumentNullException.ThrowIfNull(protocolNames);
-        string? handle = Environment.GetEnvironmentVariable(
+        string? handle = HostEnvironment.ReadProcessVariable(
             protocolNames.BootstrapAdmissionHandle);
         Environment.SetEnvironmentVariable(
             protocolNames.BootstrapAdmissionHandle,
