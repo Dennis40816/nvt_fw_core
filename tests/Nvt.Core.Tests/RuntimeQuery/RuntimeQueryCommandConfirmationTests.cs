@@ -120,19 +120,7 @@ public sealed class RuntimeQueryCommandConfirmationTests
 
         foreach (var row in RuntimeQueryCommandCases.MissingArguments)
         {
-            await AssertGuardOffMatchesAsync(new RuntimeQueryRequest("1", "probe", (IReadOnlyDictionary<string, string>?)row[0]), "1", args =>
-            {
-                var integer = RuntimeQueryArgumentParser.TryGetIntArg(args, "value", 1, 2, out var intValue, out var intError);
-                var list = RuntimeQueryArgumentParser.TryGetIntListArg(args, "value", 1, 2, out var listValue, out var listError);
-                var number = RuntimeQueryArgumentParser.TryGetDoubleArg(args, "value", 1, 2, out var doubleValue, out var doubleError);
-                var text = RuntimeQueryArgumentParser.TryGetStringArg(args, "value", out var textValue, out var textError);
-                var boolean = RuntimeQueryArgumentParser.TryGetBoolArg(args, "value", out var boolValue, out var boolError);
-                return RuntimeQueryResponseEnvelope.Success(new
-                {
-                    integer, intValue, intError, list, listValue, listError, number, doubleValue, doubleError,
-                    text, textValue, textError, boolean, boolValue, boolError
-                });
-            });
+            await AssertGuardOffMatchesAsync(new RuntimeQueryRequest("1", "probe", (IReadOnlyDictionary<string, string>?)row[0]), "1", ParseEveryArgumentKind);
         }
     }
 
@@ -247,6 +235,33 @@ public sealed class RuntimeQueryCommandConfirmationTests
     {
         var args = new Dictionary<string, string>(StringComparer.Ordinal) { ["value"] = (string)row[0]!, ["confirm"] = "invalid" };
         return AssertGuardOffMatchesAsync(new RuntimeQueryRequest("1", "probe", args), "1", result);
+    }
+
+    private static RuntimeQueryResponseEnvelope ParseEveryArgumentKind(IReadOnlyDictionary<string, string>? args)
+    {
+        var integer = RuntimeQueryArgumentParser.TryGetIntArg(args, "value", 1, 2, out var intValue, out var intError);
+        var list = RuntimeQueryArgumentParser.TryGetIntListArg(args, "value", 1, 2, out var listValue, out var listError);
+        var number = RuntimeQueryArgumentParser.TryGetDoubleArg(args, "value", 1, 2, out var doubleValue, out var doubleError);
+        var text = RuntimeQueryArgumentParser.TryGetStringArg(args, "value", out var textValue, out var textError);
+        var boolean = RuntimeQueryArgumentParser.TryGetBoolArg(args, "value", out var boolValue, out var boolError);
+        return RuntimeQueryResponseEnvelope.Success(new
+        {
+            integer,
+            intValue,
+            intError,
+            list,
+            listValue,
+            listError,
+            number,
+            doubleValue,
+            doubleError,
+            text,
+            textValue,
+            textError,
+            boolean,
+            boolValue,
+            boolError
+        });
     }
 
     private static async Task<RuntimeQueryResponseEnvelope> AssertGuardOffMatchesAsync(

@@ -1227,16 +1227,6 @@
     },
     {
       "rule": "blockingWait",
-      "syntaxHash": "d43ce712a80b6c272e9e8a3bfe88d1a93a88a0091ede9a04e8ff7a031d727ba5",
-      "member": "Nvt.Core.Tests.Progress.BackgroundJobServiceCancellationTests.CompletionWhileCancellingDefersDisposalUntilCancelReturns(bool)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "GetResult",
-      "path": "tests/Nvt.Core.Tests/Progress/BackgroundJobServiceCancellationTests.cs"
-    },
-    {
-      "rule": "blockingWait",
       "syntaxHash": "8711ad272d57772d83789313f284ed3e76083f1fc4cfd3a515cb8847229b6c47",
       "member": "Nvt.Core.Tests.Progress.BackgroundJobServiceTests.RunsOnABackgroundThreadReportsProgressAndAllowsOnlyOneActiveJob()",
       "count": 1,
@@ -1333,26 +1323,6 @@
       "project": "Nvt.Core.Tests",
       "owner": "NVT CORE",
       "symbol": "Result",
-      "path": "tests/Nvt.Core.Tests/Progress/BackgroundJobServiceTests.cs"
-    },
-    {
-      "rule": "blockingWait",
-      "syntaxHash": "9e1c062b692f7714a9afcb03928c37227796d9bc0d3c8f26364aba5b47a0bc31",
-      "member": "Nvt.Core.Tests.Progress.BackgroundJobServiceTests.ReadSnapshotOnAnotherThread(BackgroundJobService<TestProgress, TestResult>)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "GetResult",
-      "path": "tests/Nvt.Core.Tests/Progress/BackgroundJobServiceTests.cs"
-    },
-    {
-      "rule": "blockingWait",
-      "syntaxHash": "2d925efe5793a89ec413c88e7fba55e5842d907b2a88eed7548ab0560c5474b6",
-      "member": "Nvt.Core.Tests.Progress.BackgroundJobServiceTests.WaitForCallbackGate(Task)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "GetResult",
       "path": "tests/Nvt.Core.Tests/Progress/BackgroundJobServiceTests.cs"
     },
     {
@@ -3126,16 +3096,6 @@
       "path": "tests/Nvt.Core.Tests/Nvt.Core.Tests.csproj"
     },
     {
-      "rule": "FORMAT:FINALNEWLINE",
-      "syntaxHash": "0a54ab3d718b1152013a67f65c5c1c73f2c7e54924489e0dbd30e9801fef9bcc",
-      "member": "Nvt.Core.Avalonia.Tests.Progress.FrozenNfcLoadingSurface",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "FINALNEWLINE",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Progress/FrozenNfcLoadingSurface.axaml.cs"
-    },
-    {
       "rule": "FORMAT:IDE0005",
       "syntaxHash": "aa735eecd7bfebf8d5d04e14ccceb504609e7dc5aabb3244025f91ab90bc7657",
       "member": "<global>",
@@ -3144,26 +3104,6 @@
       "owner": "NVT CORE",
       "symbol": "IDE0005",
       "path": "src/Nvt.Core/Threading/UiEventRunner.cs"
-    },
-    {
-      "rule": "FORMAT:WHITESPACE",
-      "syntaxHash": "d902839e326c2bede596e0c7df72aa18e0c68c4d210731edbd48b966e80a39c2",
-      "member": "Nvt.Core.Avalonia.Tests.Panels.WorkspaceShellTests.EveryContentSlotAppearsInItsFrozenRegion()",
-      "count": 5,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "WHITESPACE",
-      "path": "tests/Nvt.Core.Avalonia.Tests/Panels/WorkspaceShellTests.cs"
-    },
-    {
-      "rule": "FORMAT:WHITESPACE",
-      "syntaxHash": "a6cb937cce9d45a81399c6a6000dd88928b9de1193fc9dbedb97658401a48161",
-      "member": "Nvt.Core.Tests.RuntimeQuery.RuntimeQueryCommandConfirmationTests.GuardOffMatchesEveryExistingArgumentRow()",
-      "count": 13,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "WHITESPACE",
-      "path": "tests/Nvt.Core.Tests/RuntimeQuery/RuntimeQueryCommandConfirmationTests.cs"
     },
     {
       "rule": "FORMAT:WHITESPACE",
@@ -13014,26 +12954,6 @@
       "owner": "NVT CORE",
       "symbol": "VSTHRD002",
       "path": "tests/Nvt.Core.Tests/Processes/SystemExternalProcessRunnerLifetimeTests.cs"
-    },
-    {
-      "rule": "VSTHRD002",
-      "syntaxHash": "eabf0ad490e22af7ab18cee58875cf7e48442ed89e53a8f3a8e76313b6f87baf",
-      "member": "Nvt.Core.Tests.Progress.BackgroundJobServiceTests.ReadSnapshotOnAnotherThread(BackgroundJobService<TestProgress, TestResult>)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "VSTHRD002",
-      "path": "tests/Nvt.Core.Tests/Progress/BackgroundJobServiceTests.cs"
-    },
-    {
-      "rule": "VSTHRD002",
-      "syntaxHash": "0343aff4a7293e0cca618c298a2fdb02cebd8d96140af71ecde6a13a5ebc6334",
-      "member": "Nvt.Core.Tests.Progress.BackgroundJobServiceTests.WaitForCallbackGate(Task)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "VSTHRD002",
-      "path": "tests/Nvt.Core.Tests/Progress/BackgroundJobServiceTests.cs"
     },
     {
       "rule": "VSTHRD002",

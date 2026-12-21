@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 using Nvt.Core.Progress;
+using Nvt.Core.TestSupport;
 using Xunit;
 
 namespace Nvt.Core.Tests.Progress;
@@ -89,7 +90,7 @@ public sealed class BackgroundJobServiceCancellationTests
                 secondCancel = service.Cancel();
                 tokenCancelledBeforeCompletion = token.IsCancellationRequested;
                 release.SetResult();
-                handle!.Completion.WaitAsync(TestContext.Current.CancellationToken).GetAwaiter().GetResult();
+                TaskBlock.UntilComplete(handle!.Completion.WaitAsync(TestContext.Current.CancellationToken));
                 sourceAliveAfterCompletion = !token.WaitHandle.WaitOne(0);
                 if (startNextJob)
                 {
