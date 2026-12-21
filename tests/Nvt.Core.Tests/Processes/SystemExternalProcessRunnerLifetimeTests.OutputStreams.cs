@@ -342,7 +342,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
 
     private static async Task<int> ReadPidAsync(string path, Task run)
     {
-        await WaitForFileAsync(path, run);
+        await WaitForFileAsync(path, run).WaitAsync(TestToken);
         long clock = TimeProvider.System.GetTimestamp();
         string? text = null;
         while (TimeProvider.System.GetElapsedTime(clock) < _watchdog)

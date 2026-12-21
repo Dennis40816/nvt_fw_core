@@ -3,7 +3,7 @@
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
-using Avalonia.Threading;
+using Nvt.Core.Avalonia.Threading;
 using Nvt.Core.RuntimeQuery;
 using Nvt.Core.Avalonia.RuntimeQuery;
 using Nvt.Core.TestSupport;
@@ -48,7 +48,7 @@ public sealed partial class RuntimeQueryGenericCommandsTests
         {
             Assert.Equal(cancellation.Token, token);
             entered.SetResult();
-            await new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously).Task.WaitAsync(token);
+            await new SignalWait("capture cancellation").WaitAsync(token);
             return RuntimeQueryScreenshotResult.Success(1, 1, 1);
         }
         var options = Options() with { CaptureScreenshot = CaptureAsync };
@@ -124,6 +124,7 @@ public sealed partial class RuntimeQueryGenericCommandsTests
     [AvaloniaFact]
     public async Task ExitApprovedCloseRunsAfterCancellation()
     {
+        var dispatcher = UiThread.RegisterCurrentDispatcher();
         using var cancellation = new CancellationTokenSource();
         var closed = 0;
         var options = Options() with
@@ -133,7 +134,7 @@ public sealed partial class RuntimeQueryGenericCommandsTests
         };
         AssertSuccess(await Router(options).RouteAsync("exit", Arg("confirm", "true"), cancellation.Token), """{"closing":true}""");
         Assert.Equal(0, closed);
-        Dispatcher.UIThread.RunJobs();
+        dispatcher.RunJobs();
         Assert.Equal(1, closed);
     }
 

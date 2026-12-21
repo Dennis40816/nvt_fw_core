@@ -3,6 +3,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Text;
+using Nvt.Core.Processes;
 using Nvt.Core.TestSupport;
 using Xunit;
 
@@ -48,9 +49,8 @@ internal sealed class ProbeWorkspace : IAsyncDisposable
             info.ArgumentList.Add(argument);
         }
         configure?.Invoke(info);
-        var process = new Process { StartInfo = info };
+        var process = Assert.IsType<Process>(ProcessLaunchGate.Start(info));
         _processes.Add(process);
-        Assert.True(process.Start());
         return process;
     }
 
@@ -149,11 +149,8 @@ internal sealed class ProbeWorkspace : IAsyncDisposable
         var errors = new List<Exception>();
         foreach (var process in _processes)
         {
-            try
-            {
-                await KillAsync(process);
-            }
-            catch (Exception error)
+            Exception? error = await Record.ExceptionAsync(() => KillAsync(process));
+            if (error is not null)
             {
                 errors.Add(error);
             }
@@ -161,20 +158,23 @@ internal sealed class ProbeWorkspace : IAsyncDisposable
         // An exited middle process can leave a leaf outside the root's current process tree.
         foreach (string marker in _pidMarkers)
         {
-            try
+            Exception? error = await Record.ExceptionAsync(async () =>
             {
-                if (File.Exists(marker) && int.TryParse(await File.ReadAllTextAsync(marker, CancellationToken.None),
-                    NumberStyles.None, CultureInfo.InvariantCulture, out int pid))
+                try
                 {
-                    using var child = Process.GetProcessById(pid);
-                    await KillAsync(child);
+                    if (File.Exists(marker) && int.TryParse(await TestFiles.ReadAllTextAsync(marker, CancellationToken.None),
+                        NumberStyles.None, CultureInfo.InvariantCulture, out int pid))
+                    {
+                        using var child = Process.GetProcessById(pid);
+                        await KillAsync(child);
+                    }
                 }
-            }
-            catch (ArgumentException)
-            {
-                // The recorded process has already exited.
-            }
-            catch (Exception error)
+                catch (ArgumentException)
+                {
+                    // The recorded process has already exited.
+                }
+            });
+            if (error is not null)
             {
                 errors.Add(error);
             }

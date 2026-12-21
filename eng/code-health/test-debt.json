@@ -154,16 +154,6 @@
       "path": "tests/Nvt.Core.Tests/Launcher/Transport/ManagedProcessTerminationTests.cs"
     },
     {
-      "symbol": "new Process",
-      "syntaxHash": "0e34b2ad58c72298620294861c10395c87e9fc9d1bef9e9f1684525572e07d5a",
-      "member": "Nvt.Core.Tests.LinkedProbe.LinkedProbeWorkspace.Start(string[],Action<ProcessStartInfo>?)",
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "count": 1,
-      "rule": "childProcessInTests",
-      "path": "tests/Nvt.Core.Tests/LinkedProbe/LinkedProbeWorkspace.cs"
-    },
-    {
       "symbol": "new ProcessStartInfo",
       "syntaxHash": "4bbb8028f1e2800149893a657152294ed62903e07663e448b4c6ec89896b6e47",
       "member": "Nvt.Core.Tests.LinkedProbe.LinkedProbeWorkspace.Start(string[],Action<ProcessStartInfo>?)",
@@ -262,16 +252,6 @@
       "count": 1,
       "rule": "childProcessInTests",
       "path": "tests/Nvt.Core.Tests/SourceFileNavigation/SourceFileNavigatorTests.cs"
-    },
-    {
-      "symbol": "new Process",
-      "syntaxHash": "0e34b2ad58c72298620294861c10395c87e9fc9d1bef9e9f1684525572e07d5a",
-      "member": "Nvt.Core.Tests.TestProbe.ProbeWorkspace.Start(string[],Action<ProcessStartInfo>?)",
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "count": 1,
-      "rule": "childProcessInTests",
-      "path": "tests/Nvt.Core.Tests/TestProbe/ProbeWorkspace.cs"
     },
     {
       "symbol": "new ProcessStartInfo",
