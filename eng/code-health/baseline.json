@@ -3096,6 +3096,16 @@
       "path": "tests/Nvt.Core.Tests/Nvt.Core.Tests.csproj"
     },
     {
+      "rule": "FORMAT:FINALNEWLINE",
+      "syntaxHash": "0a54ab3d718b1152013a67f65c5c1c73f2c7e54924489e0dbd30e9801fef9bcc",
+      "member": "Nvt.Core.Avalonia.Tests.Progress.FrozenNfcLoadingSurface",
+      "count": 1,
+      "project": "Nvt.Core.Avalonia.Tests",
+      "owner": "NVT CORE",
+      "symbol": "FINALNEWLINE",
+      "path": "tests/Nvt.Core.Avalonia.Tests/Progress/FrozenNfcLoadingSurface.axaml.cs"
+    },
+    {
       "rule": "FORMAT:IDE0005",
       "syntaxHash": "aa735eecd7bfebf8d5d04e14ccceb504609e7dc5aabb3244025f91ab90bc7657",
       "member": "<global>",
