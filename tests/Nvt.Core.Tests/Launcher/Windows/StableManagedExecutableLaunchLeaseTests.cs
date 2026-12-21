@@ -35,7 +35,7 @@ public sealed partial class StableManagedExecutableLaunchLeaseTests
         Assert.Equal(executable, lease.ExecutablePath);
         Assert.Equal(Path.GetDirectoryName(executable), lease.WorkingDirectory);
         Assert.Throws<IOException>(() => TestFiles.Move(executable, executable + ".displaced"));
-        Assert.Throws<IOException>(() => TestFiles.WriteAllBytes(executable, PortableExecutable(marker: 9)));
+        Assert.Throws<IOException>(() => TestFiles.WriteAllBytes(executable, PortableExecutable(marker: 9), FileShare.Read));
         Assert.Throws<IOException>(() => Directory.Move(workspace.PathFor("version"), workspace.PathFor("replacement")));
         Assert.True(lease.TryValidateForStart());
         lease.Dispose();
@@ -132,7 +132,7 @@ public sealed partial class StableManagedExecutableLaunchLeaseTests
         {
             Assert.True(fullyVerified.IsAcquired);
             Assert.True(fullyVerified.Lease!.TryValidateForStart());
-            Assert.Throws<IOException>(() => TestFiles.WriteAllBytes(other, [2]));
+            Assert.Throws<IOException>(() => TestFiles.WriteAllBytes(other, [2], FileShare.Read));
         }
         var outer = await StableManagedExecutableLaunchLease.TryCreateAsync(Acquire(workspace.PathFor("version")),
             "probe.exe", bytes.Length, anotherDigest, 200000000, TestContext.Current.CancellationToken);
