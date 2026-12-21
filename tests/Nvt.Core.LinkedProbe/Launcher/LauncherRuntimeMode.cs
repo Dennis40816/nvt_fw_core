@@ -35,20 +35,20 @@ internal static class LauncherRuntimeMode
         Task<int> entry = runtime.RunEntryAsync(root, state, context.CancellationToken).AsTask();
         // RunEntryAsync synchronously captures real lifetime, START, admission, and identity
         // before its first incomplete await. These observations use the production capture path.
-        await File.WriteAllLinesAsync(marker + ".waiting",
-            [entry.IsCompleted.ToString(), Environment.GetEnvironmentVariable(context.ProtocolNames.BootstrapIdentity) ?? "<null>",
+        await ProbeFiles.WriteLinesAsync(marker + ".waiting",
+            [entry.IsCompleted.ToString(), HostEnvironment.GetVariable(context.ProtocolNames.BootstrapIdentity) ?? "<null>",
                 Flags(startHandle), Flags(admissionHandle),
-                Environment.GetEnvironmentVariable(context.ProtocolNames.LifetimeContext) ?? "<null>",
-                Environment.GetEnvironmentVariable(context.ProtocolNames.LifetimeHandle) ?? "<null>",
-                Environment.GetEnvironmentVariable(context.ProtocolNames.LifetimeJob) ?? "<null>",
-                Environment.GetEnvironmentVariable(context.ProtocolNames.LifetimeStatePath) ?? "<null>",
-                Environment.GetEnvironmentVariable(context.ProtocolNames.LifetimeKind) ?? "<null>",
-                Environment.GetEnvironmentVariable(context.ProtocolNames.BootstrapStartContext) ?? "<null>",
-                Environment.GetEnvironmentVariable(context.ProtocolNames.BootstrapStartHandle) ?? "<null>",
-                Environment.GetEnvironmentVariable(context.ProtocolNames.BootstrapAdmissionHandle) ?? "<null>"],
+                HostEnvironment.GetVariable(context.ProtocolNames.LifetimeContext) ?? "<null>",
+                HostEnvironment.GetVariable(context.ProtocolNames.LifetimeHandle) ?? "<null>",
+                HostEnvironment.GetVariable(context.ProtocolNames.LifetimeJob) ?? "<null>",
+                HostEnvironment.GetVariable(context.ProtocolNames.LifetimeStatePath) ?? "<null>",
+                HostEnvironment.GetVariable(context.ProtocolNames.LifetimeKind) ?? "<null>",
+                HostEnvironment.GetVariable(context.ProtocolNames.BootstrapStartContext) ?? "<null>",
+                HostEnvironment.GetVariable(context.ProtocolNames.BootstrapStartHandle) ?? "<null>",
+                HostEnvironment.GetVariable(context.ProtocolNames.BootstrapAdmissionHandle) ?? "<null>"],
             context.CancellationToken).ConfigureAwait(false);
         int exit = await entry.ConfigureAwait(false);
-        await File.WriteAllLinesAsync(marker + ".closed", [Flags(startHandle), Flags(admissionHandle)],
+        await ProbeFiles.WriteLinesAsync(marker + ".closed", [Flags(startHandle), Flags(admissionHandle)],
             context.CancellationToken).ConfigureAwait(false);
         return exit;
     }

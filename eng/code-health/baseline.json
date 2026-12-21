@@ -3757,26 +3757,6 @@
     },
     {
       "rule": "RS0030",
-      "syntaxHash": "ec2c29be2140443b52becdfba074512b65ffa51a16251006af602c27525a7f36",
-      "member": "Nvt.Core.LinkedProbe.Launcher.LauncherModes.RunAsync(ProbeContext,string)",
-      "count": 5,
-      "project": "Nvt.Core.LinkedProbe",
-      "owner": "NVT CORE",
-      "symbol": "M:System.Environment.GetEnvironmentVariable(System.String)",
-      "path": "tests/Nvt.Core.LinkedProbe/Launcher/LauncherModes.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "ec2c29be2140443b52becdfba074512b65ffa51a16251006af602c27525a7f36",
-      "member": "Nvt.Core.LinkedProbe.Launcher.LauncherModes.RunAsync(ProbeContext,string)",
-      "count": 1,
-      "project": "Nvt.Core.LinkedProbe",
-      "owner": "NVT CORE",
-      "symbol": "M:System.IO.File.WriteAllLinesAsync(System.String,System.Collections.Generic.IEnumerable{System.String},System.Threading.CancellationToken)",
-      "path": "tests/Nvt.Core.LinkedProbe/Launcher/LauncherModes.cs"
-    },
-    {
-      "rule": "RS0030",
       "syntaxHash": "3d0558c54df539c8ef9530a65a122b8fb0e7eb18b5265d4a033e5122c4c2e5cc",
       "member": "Nvt.Core.LinkedProbe.Launcher.LauncherModes.RunAsync(ProbeContext,string)",
       "count": 1,
@@ -3814,46 +3794,6 @@
       "owner": "NVT CORE",
       "symbol": "M:System.Threading.Tasks.Task.Delay(System.Int32,System.Threading.CancellationToken)",
       "path": "tests/Nvt.Core.LinkedProbe/Launcher/LauncherModes.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "3e07641b73b2dbe2f7a0cf873616ce13899d0a4ab5fb20810a3320d54ca0be3a",
-      "member": "Nvt.Core.LinkedProbe.Launcher.LauncherModes.WriteIdentityAsync(ProbeContext,IInheritedManagedProcessLifetimeCapture)",
-      "count": 1,
-      "project": "Nvt.Core.LinkedProbe",
-      "owner": "NVT CORE",
-      "symbol": "M:System.IO.File.WriteAllLinesAsync(System.String,System.Collections.Generic.IEnumerable{System.String},System.Threading.CancellationToken)",
-      "path": "tests/Nvt.Core.LinkedProbe/Launcher/LauncherModes.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "5daf3ad54cb4c546ea2b4a4fbd550078d14d8a90d9560b3fa1de3b5f45a7ad68",
-      "member": "Nvt.Core.LinkedProbe.Launcher.LauncherRuntimeMode.RunAsync(ProbeContext)",
-      "count": 9,
-      "project": "Nvt.Core.LinkedProbe",
-      "owner": "NVT CORE",
-      "symbol": "M:System.Environment.GetEnvironmentVariable(System.String)",
-      "path": "tests/Nvt.Core.LinkedProbe/Launcher/LauncherRuntimeMode.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "290baa67c713bd37ca221865136d48923c1a228e37795a7a57b8b27b0bbd3921",
-      "member": "Nvt.Core.LinkedProbe.Launcher.LauncherRuntimeMode.RunAsync(ProbeContext)",
-      "count": 1,
-      "project": "Nvt.Core.LinkedProbe",
-      "owner": "NVT CORE",
-      "symbol": "M:System.IO.File.WriteAllLinesAsync(System.String,System.Collections.Generic.IEnumerable{System.String},System.Threading.CancellationToken)",
-      "path": "tests/Nvt.Core.LinkedProbe/Launcher/LauncherRuntimeMode.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "5daf3ad54cb4c546ea2b4a4fbd550078d14d8a90d9560b3fa1de3b5f45a7ad68",
-      "member": "Nvt.Core.LinkedProbe.Launcher.LauncherRuntimeMode.RunAsync(ProbeContext)",
-      "count": 1,
-      "project": "Nvt.Core.LinkedProbe",
-      "owner": "NVT CORE",
-      "symbol": "M:System.IO.File.WriteAllLinesAsync(System.String,System.Collections.Generic.IEnumerable{System.String},System.Threading.CancellationToken)",
-      "path": "tests/Nvt.Core.LinkedProbe/Launcher/LauncherRuntimeMode.cs"
     },
     {
       "rule": "RS0030",
@@ -4094,16 +4034,6 @@
       "owner": "NVT CORE",
       "symbol": "M:System.IO.File.WriteAllBytes(System.String,System.Byte[])",
       "path": "tests/Nvt.Core.Tests/Files/TestWorkspace.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "d3184c22ceece76f63d7e89b2e42acc30d8cfa48793ef159dc411bea5f6b03ab",
-      "member": "Nvt.Core.Tests.Files.Windows.WindowsStableRelativeWriteTreeEdgesTests.HeldRewriteIsDeniedAndLateChildPreventsPromotionAndExactCleanup()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.IO.File.WriteAllBytes(System.String,System.ReadOnlySpan{System.Byte})",
-      "path": "tests/Nvt.Core.Tests/Files/Windows/WindowsStableRelativeWriteTreeEdgesTests.cs"
     },
     {
       "rule": "RS0030",
