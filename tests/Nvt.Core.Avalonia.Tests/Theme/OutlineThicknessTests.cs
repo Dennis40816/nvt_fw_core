@@ -15,7 +15,7 @@ public sealed class OutlineThicknessTests
     [AvaloniaTheory]
     [InlineData("Nvt.Button.BorderThickness", "actionNeutral", "RoleBorder", false, false)]
     [InlineData("Nvt.Button.BorderThickness", "actionNeutral", "RoleBorder", true, false)]
-    // Only a selected primary button draws the pressed frame, so this token has no unchecked case.
+    // A toned unselected primary button draws no pressed frame, so this case uses a checked one.
     [InlineData("Nvt.Button.PrimaryPressedBorderThickness", "actionPrimary", "PrimaryPressedBorder", true, false)]
     [InlineData("Nvt.Button.MarkedBorderThickness", "actionGhost flat marked", "RoleBorder", false, false)]
     [InlineData("Nvt.Button.MarkedBorderThickness", "actionGhost flat marked", "RoleBorder", true, false)]

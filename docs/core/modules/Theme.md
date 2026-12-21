@@ -244,7 +244,7 @@ The derived brushes support tokens merged into application resources. Merging th
 | Text padding / 文字內距 | 14 horizontal / 水平, 0 vertical / 垂直 |
 | Icon button / 圖示按鈕 | 32 × 32, padding / 內距 0. `small`: `Nvt.Button.SmallIconSize` = 26 |
 | Button border / 按鈕邊界 | `Nvt.Button.BorderThickness` = Thickness 1 |
-| Selected primary button, pressed frame / 已選取主要按鈕的按下邊界 | `Nvt.Button.PrimaryPressedBorderThickness` = Thickness 2 |
+| Primary pressed frame (selected, or keeping its colours) / 主要按鈕按下邊界（已選取或保留原色） | `Nvt.Button.PrimaryPressedBorderThickness` = Thickness 2 |
 | Marked flat ghost border / 標記平面按鈕邊界 | `Nvt.Button.MarkedBorderThickness` = Thickness 2 |
 | Status chip border / 狀態膠囊邊界 | `Nvt.ChipStatus.BorderThickness` = Thickness 1 |
 | Single-line field guidance / 單行欄位原則 | 32, padding / 內距 `12,0`, Pill / Square radius / 圓角 `999` / `6` |
