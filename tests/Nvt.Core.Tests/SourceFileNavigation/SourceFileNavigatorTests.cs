@@ -5,7 +5,6 @@
 // These BCL characterization tests use call-scoped starters and never start real processes.
 
 #pragma warning disable CS1591 // Test fixtures are not part of the library API.
-#pragma warning disable CA1707 // Keep descriptive names consistent with the frozen NFU tests.
 
 using System.ComponentModel;
 using System.Diagnostics;
