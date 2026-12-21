@@ -65,7 +65,7 @@ Frozen parent repository: `Dennis40816/nvt-freeform-helper`; ref: `1.3.x`; full 
 
 ## Token mapping
 
-Every resource reference in `PanelsStyles.axaml` uses an existing `Nfc*` key through `DynamicResource`. `ThemeTokens.axaml` supplies the shared palette.
+Every resource reference in `PanelsStyles.axaml` uses `DynamicResource`, with an existing `Nfc*` key or one of the two `Nvt.Panel.*` thickness keys below. `ThemeTokens.axaml` supplies all of them.
 
 | NFH token | Core token |
 | --- | --- |
@@ -79,6 +79,16 @@ Every resource reference in `PanelsStyles.axaml` uses an existing `Nfc*` key thr
 | `Space12` | `NfcSpace12` |
 | `Space16` | `NfcSpace16` |
 | `FontSizeSectionTitle` | `NfcFontSize16` |
+
+### Outline thickness
+
+`ThemeTokens.axaml` supplies two `Thickness` resources that `PanelsStyles.axaml` reads through `DynamicResource`.
+Override them in application or window resources, before or after the controls are shown.
+
+| Token | Default | Frame |
+| --- | --- | --- |
+| `Nvt.Panel.BorderThickness` | `1` | `CollapsiblePanel` outline, `WorkspaceShell` body and top-layer boxes |
+| `Nvt.Panel.DividerThickness` | `0,1,0,0` | Line between the `CollapsiblePanel` header and its content |
 
 ## Verification
 

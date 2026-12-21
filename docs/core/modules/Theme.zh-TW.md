@@ -257,6 +257,8 @@ Choice 標籤保留原有文字色。文字 class 保留中性角色，僅啟用
 預設值讓兩種主題與兩種外形維持原有外框。已勾選的 soft toggle 在指標停留時使用 pointer-over 線寬，指標離開後回到已勾選線寬。
 沒有 `marked` 的 `flat` 按鈕維持 0 線寬。
 
+`ThemeTokens.axaml` 也放面板與 number scrubber 的框線寬度：`Nvt.Panel.BorderThickness`、`Nvt.Panel.DividerThickness`、`Nvt.NumberScrubber.BorderThickness` 與 `Nvt.NumberScrubber.SpinBorderThickness`。預設值見 [Panels](Panels.zh-TW.md) 與 [Inputs](Inputs.zh-TW.md)。
+
 ## 按鈕角色與狀態
 
 公開 class 為 `actionPrimary`、`actionNeutral`、`actionDanger`、`actionGhost`、`actionIconButton`、`chipAction` 與 `Border.chipStatus`。`flat` 是 `actionGhost` 的修飾 class。`small`、`backed`、`floating` 是下文說明的修飾 class。互動角色同時支援 `Button`／`ToggleButton`。單一角色即完整外觀。舊版面 class `actionTextButton`、`actionChip`、`actionButton` 不是公開角色。沒有全域 Button／ToggleButton 規則，所以未指定角色的控制項不受此檔影響。

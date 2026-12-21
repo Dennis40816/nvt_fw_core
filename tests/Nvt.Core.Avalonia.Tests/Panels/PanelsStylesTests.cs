@@ -59,7 +59,8 @@ public sealed class PanelsStylesTests
         foreach (Match reference in references)
         {
             string key = reference.Groups["key"].Value;
-            Assert.StartsWith("Nfc", key, StringComparison.Ordinal);
+            Assert.True(key.StartsWith("Nfc", StringComparison.Ordinal)
+                || key.StartsWith("Nvt.Panel.", StringComparison.Ordinal), key);
             Assert.True(Application.Current!.TryGetResource(key, ThemeVariant.Light, out _), key);
             Assert.True(Application.Current.TryGetResource(key, ThemeVariant.Dark, out _), key);
         }
