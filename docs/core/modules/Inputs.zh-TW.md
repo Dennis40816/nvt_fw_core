@@ -26,6 +26,8 @@
 
 主程式載入原有的 Avalonia 文字框佈景主題、既有 `Theme/ThemeTokens.axaml` 資源字典及 `Inputs/InputsStyles.axaml` 樣式，使用 `avares://Nvt.Core.Avalonia/` 資源 URI。樣式只保留此控制項及其 `numberScrubber`、`numberScrubberInput`、`numberScrubberSpin`、`focused` 類別的原有基本規則。NFH 的 `panelForm`、`panelFormField`、`settingsPage` 版面情境規則保留在 NFH。不需要新增佈景主題鍵值。
 
+`ThemeTokens.axaml` 另外提供 `Nvt.NumberScrubber.BorderThickness`（`1`，外框）與 `Nvt.NumberScrubber.SpinBorderThickness`（`1,0,0,0`，拖曳區旁的線）。兩者都是即時的 `Thickness` 資源。`inlineInput` 樣式沿用自己的 `Nvt.Input.Inline.BorderThickness`，不畫拖曳區的線。
+
 解析使用 `decimal.TryParse`、`NumberStyles.Float` 及 `CultureInfo.InvariantCulture`。接受前後空白、正負號及指數；拒絕千分位分隔符號及文化特定的小數逗號。空白、無效及超出 decimal 範圍的文字不改變 `Value`。編輯期間，每次可解析的文字變更都立即正規化至步長並限制範圍，同時保留輸入文字。Enter 提交並更新文字；Escape 從目前數值更新文字，保留所有即時數值更新。兩者都不結束編輯。失去焦點時提交、結束編輯並更新文字。`IsMixed` 不會自動清除。
 
 滾輪使用實際垂直差值，可要求 Alt。垂直差值為零時忽略。
@@ -142,7 +144,7 @@ XAML 可以初始化有效的有限範圍：
 
 ## 樣式 token 對應
 
-以下列出所有從 NFH token 對應到既有 Core token 的項目。所有 Core 資源參照都使用 `DynamicResource`；`ThemeTokens.axaml` 未變更。
+以下列出所有從 NFH token 對應到既有 Core token 的項目。所有 Core 資源參照都使用 `DynamicResource`。
 
 | NFH token | Core token |
 | --- | --- |

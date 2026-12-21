@@ -8,7 +8,7 @@
   <Style Selector="Border.numberScrubber">
     <Setter Property="Background" Value="{DynamicResource NfcSurfaceBrush}"/>
     <Setter Property="BorderBrush" Value="{DynamicResource NfcBorderBrush}"/>
-    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="BorderThickness" Value="{DynamicResource Nvt.NumberScrubber.BorderThickness}"/>
     <Setter Property="CornerRadius" Value="10"/>
     <Setter Property="ClipToBounds" Value="True"/>
   </Style>
@@ -33,7 +33,7 @@
   <Style Selector="Border.numberScrubberSpin">
     <Setter Property="Background" Value="{DynamicResource NfcBorderBrush}"/>
     <Setter Property="BorderBrush" Value="{DynamicResource NfcBorderMutedBrush}"/>
-    <Setter Property="BorderThickness" Value="1,0,0,0"/>
+    <Setter Property="BorderThickness" Value="{DynamicResource Nvt.NumberScrubber.SpinBorderThickness}"/>
     <Setter Property="Width" Value="6"/>
     <Setter Property="CornerRadius" Value="0,10,10,0"/>
     <Setter Property="Padding" Value="0"/>

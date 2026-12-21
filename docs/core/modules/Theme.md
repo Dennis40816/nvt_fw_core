@@ -257,6 +257,8 @@ All six are `Thickness` resources read through `DynamicResource`. Override them 
 Defaults retain the existing outlines in both themes and shapes. A checked soft toggle uses its pointer-over thickness while hovered and returns to its checked thickness when the pointer leaves.
 The unmarked `flat` button keeps its zero border thickness.
 
+`ThemeTokens.axaml` also holds the frame widths of the panels and the number scrubber: `Nvt.Panel.BorderThickness`, `Nvt.Panel.DividerThickness`, `Nvt.NumberScrubber.BorderThickness` and `Nvt.NumberScrubber.SpinBorderThickness`. See [Panels](Panels.md) and [Inputs](Inputs.md) for their defaults.
+
 ## Button roles and states
 
 Public classes are `actionPrimary`, `actionNeutral`, `actionDanger`, `actionGhost`, `actionIconButton`, `chipAction` and `Border.chipStatus`. `flat` is a modifier class for `actionGhost`. `small`, `backed` and `floating` are modifiers described below. Interactive roles support both `Button` and `ToggleButton`. A role alone gives the complete look. Former layout classes `actionTextButton`, `actionChip` and `actionButton` are not public roles. No global Button/ToggleButton rule exists, so controls without a role receive no setters from this file.

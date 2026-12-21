@@ -26,6 +26,8 @@ The eleven supported styled properties keep their types and defaults.
 
 The host includes its normal Avalonia text-box theme, the existing `Theme/ThemeTokens.axaml` resource dictionary, and `Inputs/InputsStyles.axaml` styles, using `avares://Nvt.Core.Avalonia/` resource URIs. The styles retain the original base rules for the control and its `numberScrubber`, `numberScrubberInput`, `numberScrubberSpin` and `focused` classes. NFH's layout-context rules for `panelForm`, `panelFormField` and `settingsPage` stay in NFH. No additional theme keys are required.
 
+`ThemeTokens.axaml` also supplies `Nvt.NumberScrubber.BorderThickness` (`1`, the frame) and `Nvt.NumberScrubber.SpinBorderThickness` (`1,0,0,0`, the line beside the drag area). Both are live `Thickness` resources. The `inlineInput` variant keeps its own `Nvt.Input.Inline.BorderThickness` and draws no drag-area line.
+
 Parsing uses `decimal.TryParse` with `NumberStyles.Float` and `CultureInfo.InvariantCulture`. Leading/trailing whitespace, signs and exponents are accepted; thousands separators and culture-specific decimal commas are rejected. Empty, invalid and decimal-out-of-range text leave `Value` unchanged. During editing, each parsable text change normalizes to the step and clamps immediately while keeping the typed text. Enter commits and refreshes text. Escape refreshes text from the current value and keeps all live value updates. Neither key ends editing. Lost focus commits, ends editing and refreshes text. `IsMixed` is never cleared automatically.
 
 Wheel input uses the actual vertical delta, with optional Alt gating. It ignores zero vertical delta.
@@ -142,7 +144,7 @@ Supporting evidence: `src/FreeformHelper.UI/Styles/Tokens.axaml` supplies the fr
 
 ## Style token mappings
 
-Every NFH token mapped to an existing Core token is listed below. All Core resource references use `DynamicResource`; `ThemeTokens.axaml` is unchanged.
+Every NFH token mapped to an existing Core token is listed below. All Core resource references use `DynamicResource`.
 
 | NFH token | Core token |
 | --- | --- |
