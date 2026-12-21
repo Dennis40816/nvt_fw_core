@@ -1736,26 +1736,6 @@
       "path": "tests/Nvt.Core.TestProbe/WindowsProcess.cs"
     },
     {
-      "rule": "nativeImportDuplicates",
-      "syntaxHash": "f6fac422be1f8faa61d3a85e904572a4da8997d1d3ad69b4c69a08eeb40e83cc",
-      "member": "Nvt.Core.LinkedProbe.Launcher.LauncherModes.GetHandleInformation(IntPtr,out uint)",
-      "count": 1,
-      "project": "Nvt.Core.LinkedProbe",
-      "owner": "NVT CORE",
-      "symbol": "kernel32.dll|GetHandleInformation",
-      "path": "tests/Nvt.Core.LinkedProbe/Launcher/LauncherModes.cs"
-    },
-    {
-      "rule": "nativeImportDuplicates",
-      "syntaxHash": "f6fac422be1f8faa61d3a85e904572a4da8997d1d3ad69b4c69a08eeb40e83cc",
-      "member": "Nvt.Core.Tests.Launcher.Transport.WindowsPipeHandles.GetHandleInformation(IntPtr,out uint)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "kernel32.dll|GetHandleInformation",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/WindowsPipeHandles.cs"
-    },
-    {
       "rule": "suppressions",
       "syntaxHash": "babcd6d0cf0c6c732cbdf22149224aa4dbb4af9a2a9273d689b97b880080f066",
       "member": "MSBuild",
@@ -4317,32 +4297,12 @@
     },
     {
       "rule": "RS0030",
-      "syntaxHash": "9a2e2ff86071246ad5cedc60467257f6bb3f4f94d0b753ba520bb5dfff476d02",
-      "member": "Nvt.Core.Launcher.Transport.BootstrapAdmissionSignal.Capture(LauncherProtocolNames)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "M:System.Environment.GetEnvironmentVariable(System.String)",
-      "path": "src/Nvt.Core/Launcher/Transport/BootstrapStartupProtocol.cs"
-    },
-    {
-      "rule": "RS0030",
       "syntaxHash": "6d7afc32f1729a1f15a7612aa340cdc32a274da8a9ec0d2a99a6b2f0fd5b452a",
       "member": "Nvt.Core.Launcher.Transport.BootstrapAdmissionSignal.Capture(LauncherProtocolNames)",
       "count": 1,
       "project": "Nvt.Core",
       "owner": "NVT CORE",
       "symbol": "M:System.Environment.SetEnvironmentVariable(System.String,System.String)",
-      "path": "src/Nvt.Core/Launcher/Transport/BootstrapStartupProtocol.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "537452cf4d03ae8bcc14afa1e1d55d35cd7ed1bd865fe6205d8fea14d5268e00",
-      "member": "Nvt.Core.Launcher.Transport.BootstrapStartGate.TakeEnvironment(string)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "M:System.Environment.GetEnvironmentVariable(System.String)",
       "path": "src/Nvt.Core/Launcher/Transport/BootstrapStartupProtocol.cs"
     },
     {
@@ -4354,16 +4314,6 @@
       "owner": "NVT CORE",
       "symbol": "M:System.Environment.SetEnvironmentVariable(System.String,System.String)",
       "path": "src/Nvt.Core/Launcher/Transport/BootstrapStartupProtocol.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "04a47f8dfb6faca2f0fec33726417a9f448b4f3a3b2f40765ee2fe32346e4186",
-      "member": "Nvt.Core.Launcher.Transport.ImmutableBootstrapProcessLaunch.WaitForAdmissionAsync(ImmutableBootstrapWaitBudget,CancellationToken)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "T:System.Diagnostics.Stopwatch",
-      "path": "src/Nvt.Core/Launcher/Transport/ImmutableBootstrapProcessLaunch.cs"
     },
     {
       "rule": "RS0030",
@@ -4404,26 +4354,6 @@
       "owner": "NVT CORE",
       "symbol": "M:System.Environment.SetEnvironmentVariable(System.String,System.String)",
       "path": "src/Nvt.Core/Launcher/Transport/InheritedPipeApplicationReadySignal.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "8de4c47e2f49e48493039bb26fe99a32778bddd72532a75842514641dd034e12",
-      "member": "Nvt.Core.Launcher.Transport.LauncherBootstrapRuntime.CaptureNestedReadyContext()",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "M:System.Environment.GetEnvironmentVariable(System.String)",
-      "path": "src/Nvt.Core/Launcher/Transport/LauncherBootstrapRuntime.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "af9cc8dbc27a304b291eb0834ff16e5147fe64fbbc3cfa73b86c281339f5dd32",
-      "member": "Nvt.Core.Launcher.Transport.LauncherBootstrapRuntime.CaptureNestedReadyContext()",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "M:System.Environment.GetEnvironmentVariable(System.String)",
-      "path": "src/Nvt.Core/Launcher/Transport/LauncherBootstrapRuntime.cs"
     },
     {
       "rule": "RS0030",
@@ -4544,16 +4474,6 @@
       "owner": "NVT CORE",
       "symbol": "T:System.Diagnostics.Stopwatch",
       "path": "src/Nvt.Core/RuntimeQuery/RuntimeQueryIpcClient.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "b30259a99f340adc4afeb584b78e8bc05f79d45d3d18b3893f5be93f3c7859ca",
-      "member": "Nvt.Core.RuntimeQuery.RuntimeQueryIpcServer.DisposeAsync()",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "T:System.Diagnostics.Stopwatch",
-      "path": "src/Nvt.Core/RuntimeQuery/RuntimeQueryIpcServer.cs"
     },
     {
       "rule": "RS0030",

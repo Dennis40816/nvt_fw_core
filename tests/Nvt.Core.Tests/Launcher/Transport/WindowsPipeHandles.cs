@@ -48,7 +48,6 @@ internal static class WindowsPipeHandles
         IntPtr sourceProcess, IntPtr sourceHandle, IntPtr targetProcess, out SafeFileHandle targetHandle,
         uint desiredAccess, [MarshalAs(UnmanagedType.Bool)] bool inheritHandle, uint options);
 
-    [DllImport("kernel32.dll", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    internal static extern bool GetHandleInformation(IntPtr handle, out uint flags);
+    internal static bool GetHandleInformation(IntPtr handle, out uint flags) =>
+        WindowsNativeMethods.GetHandleInformation(handle, out flags);
 }

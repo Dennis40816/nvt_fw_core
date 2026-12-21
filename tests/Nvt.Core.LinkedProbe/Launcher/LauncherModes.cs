@@ -3,7 +3,6 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.IO.Pipes;
-using System.Runtime.InteropServices;
 using System.Text;
 using Nvt.Core.Hosting;
 using Nvt.Core.Launcher.Contracts;
@@ -214,7 +213,6 @@ internal static class LauncherModes
         return await gate.WaitForStartAsync(_startBytes, context.CancellationToken).ConfigureAwait(false);
     }
 
-    [DllImport("kernel32.dll", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    internal static extern bool GetHandleInformation(IntPtr handle, out uint flags);
+    internal static bool GetHandleInformation(IntPtr handle, out uint flags) =>
+        WindowsNativeMethods.GetHandleInformation(handle, out flags);
 }
