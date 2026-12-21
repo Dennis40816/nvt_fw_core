@@ -1553,6 +1553,10 @@ class Recorder {
     public Recorder(TimeProvider clock) { this.clock = clock; }
     public TimeSpan Between() => this.clock.GetElapsedTime(0);
 }
+static class Timing {
+    static readonly TimeProvider clock = new ManualTimeProvider();
+    public static TimeSpan Read() => clock.GetElapsedTime(0);
+}
 class One {
     readonly Recorder recorder;
     TimeProvider Clock { get; } = new ManualTimeProvider();
@@ -1566,7 +1570,12 @@ class One {
         Assert.Equal(TimeSpan.Zero, first);
         Assert.Equal(TimeSpan.Zero, second);
         Assert.Equal(TimeSpan.Zero, third);
+        var fourth = this.Own();
+        var fifth = Timing.Read();
+        Assert.Equal(TimeSpan.Zero, fourth);
+        Assert.Equal(TimeSpan.Zero, fifth);
     }
+    TimeSpan Own() => clock.GetElapsedTime(0);
 }''')
         self.assertEqual(0, self.rule_counts()["elapsedAssertionsInTests"])
 

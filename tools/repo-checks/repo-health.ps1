@@ -1091,7 +1091,7 @@ public static class HealthSyntaxHost
         readonly HashSet<ISymbol> initialized = new(SymbolEqualityComparer.Default);
         readonly HashSet<(SyntaxNode, SyntaxNode)> virtualClocks = new();
         readonly Dictionary<ExpressionSyntax, BaseObjectCreationExpressionSyntax[]> objects = new();
-        SemanticModel Model(SyntaxNode n, SemanticModel model) => model.Compilation.GetSemanticModel(n.SyntaxTree);
+        SemanticModel Model(SyntaxNode n, SemanticModel model) => n.SyntaxTree == model.SyntaxTree ? model : model.Compilation.GetSemanticModel(n.SyntaxTree);
         static bool Duration(ITypeSymbol t) => t?.ToDisplayString() == "System.TimeSpan" || t is INamedTypeSymbol n
             && n.ContainingNamespace.ToDisplayString() == "System.Threading.Tasks" && (n.Name == "Task" || n.Name == "ValueTask")
             && n.TypeArguments.Length == 1 && n.TypeArguments[0].ToDisplayString() == "System.TimeSpan";
@@ -1154,8 +1154,10 @@ public static class HealthSyntaxHost
             }
             if (symbol == null) return false;
             var origins = Values(symbol,e,model);
-            if (symbol is IFieldSymbol && site is InvocationExpressionSyntax helper && helper.Expression is MemberAccessExpressionSyntax access)
-                return Objects(access.Expression,model).Any(c => origins.Any(v => Virtual(v,c,model)));
+            // A field read through an instance takes the clock its constructor received, when that creation is visible.
+            if (symbol is IFieldSymbol && site is InvocationExpressionSyntax helper && helper.Expression is MemberAccessExpressionSyntax access
+                && Objects(access.Expression,model).ToArray() is { Length: > 0 } creations)
+                return creations.Any(c => origins.Any(v => Virtual(v,c,model)));
             return origins.Any(v => Virtual(v,site,model));
         }
         public bool Measured(ExpressionSyntax e, SemanticModel model, InvocationExpressionSyntax site = null) {
