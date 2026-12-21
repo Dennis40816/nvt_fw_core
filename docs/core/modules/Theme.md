@@ -243,11 +243,19 @@ The derived brushes support tokens merged into application resources. Merging th
 | Button and chip corners / 按鈕與膠囊圓角 | `NfcPillCornerRadius` = 999. Toned icon buttons / 色調圖示按鈕: `NfcCompactCornerRadius` = 6 |
 | Text padding / 文字內距 | 14 horizontal / 水平, 0 vertical / 垂直 |
 | Icon button / 圖示按鈕 | 32 × 32, padding / 內距 0. `small`: `Nvt.Button.SmallIconSize` = 26 |
-| Button and chip border / 按鈕與膠囊邊界 | 1 |
+| Button border / 按鈕邊界 | `Nvt.Button.BorderThickness` = Thickness 1 |
+| Selected primary button, pressed frame / 已選取主要按鈕的按下邊界 | `Nvt.Button.PrimaryPressedBorderThickness` = Thickness 2 |
+| Marked flat ghost border / 標記平面按鈕邊界 | `Nvt.Button.MarkedBorderThickness` = Thickness 2 |
+| Status chip border / 狀態膠囊邊界 | `Nvt.ChipStatus.BorderThickness` = Thickness 1 |
 | Single-line field guidance / 單行欄位原則 | 32, padding / 內距 `12,0`, Pill / Square radius / 圓角 `999` / `6` |
 | Spacing / 間距 | `NfcSpace2/4/8/12/16/24`; `NfcFieldSpacing` = 4 |
 
 All values are logical pixels; do not multiply by DPI again. Button content is centered, single-line, trimmed by character ellipsis and clipped. Icons inherit their composed color role. Containers reserve 4 px for focus; 8 px between adjacent controls is recommended. Joined edges have zero radius; multiline editors and data visuals are not constrained to 32 px. Fonts and fallbacks are unchanged. `FormStyles.axaml` provides shared input-control styles.
+
+Button and status chip outline thickness tokens live in `ThemeTokens.axaml`; soft toggle outline thickness tokens live in `ToggleTokens.axaml`.
+All six are `Thickness` resources read through `DynamicResource`. Override them in application or window resources before or after controls are shown.
+Defaults retain the existing outlines in both themes and shapes. A checked soft toggle uses its pointer-over thickness while hovered and returns to its checked thickness when the pointer leaves.
+The unmarked `flat` button keeps its zero border thickness.
 
 ## Button roles and states
 
@@ -1770,6 +1778,8 @@ The same applies to `Nvt.Toggle.CompactSwitchKnobTravel` on a compact switch.
 | `Nvt.Toggle.CompactSwitchFocusHeight` | `28` | `28` |
 | `Nvt.Toggle.PressedTransform` | `scale(0.98)` | `scale(0.98)` |
 | `Nvt.Toggle.SoftPadding` | `12,0` | `12,0` |
+| `Nvt.Toggle.SoftCheckedBorderThickness` | `1` | `1` |
+| `Nvt.Toggle.SoftCheckedPointerOverBorderThickness` | `2` | `2` |
 
 See [Post-adoption tuning](../post-adoption-tuning.md) for token ownership, shared changes, contrast checks and sheet rendering.
 

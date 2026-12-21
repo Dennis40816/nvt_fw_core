@@ -140,6 +140,10 @@
     </ResourceDictionary>
   </ResourceDictionary.ThemeDictionaries>
   <Thickness x:Key="Nvt.Focus.RingThickness">2</Thickness>
+  <Thickness x:Key="Nvt.Button.BorderThickness">1</Thickness>
+  <Thickness x:Key="Nvt.Button.PrimaryPressedBorderThickness">2</Thickness>
+  <Thickness x:Key="Nvt.Button.MarkedBorderThickness">2</Thickness>
+  <Thickness x:Key="Nvt.ChipStatus.BorderThickness">1</Thickness>
   <x:Double x:Key="NfcControlHeight">32</x:Double>
   <CornerRadius x:Key="NfcCompactCornerRadius">6</CornerRadius>
   <CornerRadius x:Key="NfcSurfaceCornerRadius">8</CornerRadius>

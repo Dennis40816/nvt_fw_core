@@ -81,4 +81,6 @@
   <x:Double x:Key="Nvt.Toggle.CompactSwitchFocusHeight">28</x:Double>
   <transforms:TransformOperations x:Key="Nvt.Toggle.PressedTransform">scale(0.98)</transforms:TransformOperations>
   <Thickness x:Key="Nvt.Toggle.SoftPadding">12,0</Thickness>
+  <Thickness x:Key="Nvt.Toggle.SoftCheckedBorderThickness">1</Thickness>
+  <Thickness x:Key="Nvt.Toggle.SoftCheckedPointerOverBorderThickness">2</Thickness>
 </ResourceDictionary>

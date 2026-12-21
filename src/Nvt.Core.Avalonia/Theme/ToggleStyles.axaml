@@ -256,7 +256,7 @@
           </Border>
           <!-- The checked outline is a non-colour cue that separates a checked toggle from a hovered one. It is drawn over the body, so the layout does not change. -->
           <Border x:Name="ToggleCheckedOutline" IsVisible="False" IsHitTestVisible="False"
-                  BorderBrush="{DynamicResource NfcAccentBorderBrush}" BorderThickness="1" CornerRadius="{TemplateBinding CornerRadius}"/>
+                  BorderBrush="{DynamicResource NfcAccentBorderBrush}" CornerRadius="{TemplateBinding CornerRadius}"/>
           <Border x:Name="ToggleFocusRing" Margin="{DynamicResource Nvt.Controls.FocusRingMargin}" IsVisible="False" IsHitTestVisible="False"
                   BorderBrush="{DynamicResource Nvt.Controls.FocusBrush}" BorderThickness="{DynamicResource Nvt.Focus.RingThickness}"
                   CornerRadius="{DynamicResource Nvt.Shape.FocusCornerRadius}"/>
@@ -269,6 +269,9 @@
         <BrushTransition Property="Foreground" Duration="0:0:0.15"/>
       </Transitions>
     </Setter>
+  </Style>
+  <Style Selector="ToggleButton.toggleSoft /template/ Border#ToggleCheckedOutline">
+    <Setter Property="BorderThickness" Value="{DynamicResource Nvt.Toggle.SoftCheckedBorderThickness}"/>
   </Style>
   <Style Selector="ToggleButton.toggleSoft:pointerover:not(:disabled)">
     <Setter Property="Background" Value="{DynamicResource Nvt.Toggle.SoftPointerOverBrush}"/>
@@ -296,7 +299,7 @@
   </Style>
   <Style Selector="ToggleButton.toggleSoft:checked:pointerover:not(:disabled) /template/ Border#ToggleCheckedOutline">
     <Setter Property="BorderBrush" Value="{DynamicResource NfcAccentStrongBrush}"/>
-    <Setter Property="BorderThickness" Value="2"/>
+    <Setter Property="BorderThickness" Value="{DynamicResource Nvt.Toggle.SoftCheckedPointerOverBorderThickness}"/>
   </Style>
   <Style Selector="ToggleButton.toggleSoft:disabled">
     <Setter Property="Background" Value="{DynamicResource Nvt.Toggle.TransparentBrush}"/>
