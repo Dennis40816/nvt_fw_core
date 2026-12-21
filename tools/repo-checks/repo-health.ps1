@@ -25,7 +25,7 @@ Adopt registers debt that a rule change reveals, when the whole change is synchr
 Test-duplication rules (timeWaitsInTests, elapsedAssertionsInTests, tempPathInTests,
 sourceTextReadsInTests, headlessSessionSetups, childProcessInTests, sameNameFakes) have their own
 ledger, eng/code-health/test-debt.json. EnrollTestDebt (syntax only) creates it once; after that
-the ledger can only shrink. The shared Nvt.Core.TestSupport project is exempt.
+the ledger can only shrink except for AdoptTestDebt at a new test rules revision. The shared Nvt.Core.TestSupport project is exempt.
 Pass -Solution to EnrollTestDebt so that linked files are attributed as Verify does.
 #>
 [CmdletBinding()]
@@ -66,6 +66,7 @@ $script:CheckedLock = $null
 $script:Limits = @{ fileLines = 800; methodLines = 80; partialFiles = 8; stateMembers = 30; axamlCodeBehindLines = 150; viewTypeLines = 800 }
 # Test-duplication rules keep their own ledger (eng/code-health/test-debt.json), apart from the main baseline.
 $script:TestRules = @('timeWaitsInTests', 'elapsedAssertionsInTests', 'tempPathInTests', 'sourceTextReadsInTests', 'headlessSessionSetups', 'childProcessInTests', 'sameNameFakes')
+$script:TestRulesRevision = 2
 $script:SyntaxRules = @('asyncVoid', 'blockingWait', 'suppressions', 'generationFields', 'nativeImportDuplicates', 'fakeClockDuplicates', 'workspaceDuplicates', 'suppressionScopes') + $script:TestRules
 
 function Invoke-Checked([string]$Exe, [string[]]$Arguments) {
@@ -866,8 +867,9 @@ function Read-TestDebt([string]$Text, [string]$Label) {
     catch { throw "Bad test-debt $Label`: invalid JSON: $($_.Exception.Message)" }
     if ($d -isnot [System.Collections.IDictionary]) { throw "Bad test-debt $Label`: expected object" }
     $allowedKeys = @('schemaVersion', 'measurementVersion', 'snapshotCommit', 'findings')
-    foreach ($key in @($d.Keys)) { if ($key -cnotin $allowedKeys) { throw "Bad test-debt $Label`: unknown $key" } }
+    foreach ($key in @($d.Keys)) { if ($key -cnotin ($allowedKeys + 'testRulesRevision')) { throw "Bad test-debt $Label`: unknown $key" } }
     foreach ($key in $allowedKeys) { if (-not $d.Contains($key)) { throw "Bad test-debt $Label`: missing $key" } }
+    if ($d.Contains('testRulesRevision') -and (-not (Test-Count $d.testRulesRevision) -or $d.testRulesRevision -lt 1)) { throw "Bad test-debt $Label`: invalid testRulesRevision" }
     if (-not (Test-Count $d.schemaVersion) -or $d.schemaVersion -ne 1 -or $d.measurementVersion -cne $script:Version) { throw "Bad test-debt $Label`: schema/measurement migration required" }
     if ($d.snapshotCommit -isnot [string] -or $d.snapshotCommit -notmatch '^[0-9a-fA-F]{7,40}$') { throw "Bad test-debt $Label`: invalid snapshotCommit" }
     if ($d.findings -isnot [array]) { throw "Bad test-debt $Label`: findings must be an array" }
@@ -884,6 +886,15 @@ function Read-TestDebt([string]$Text, [string]$Label) {
     }
     return $d
 }
+function Get-TestRulesRevision($Ledger) {
+    if ($null -ne $Ledger -and $Ledger.Contains('testRulesRevision')) { return $Ledger.testRulesRevision }
+    return 1
+}
+function Test-TestDebtAdoption($Allowed, $Current) {
+    return ($null -ne $Allowed -and $null -ne $Current -and $BaseRef.Trim() -and
+        (Get-TestRulesRevision $Current) -gt (Get-TestRulesRevision $Allowed) -and
+        (Get-TestRulesRevision $Current) -eq $script:TestRulesRevision -and $script:TestDebtSourcesUnchanged)
+}
 function Compare-TestDebtLedger($Allowed, $Current) {
     # The ledger of the base ref is the ceiling. Without one, this change is the first enrollment.
     if ($null -eq $Allowed) { return }
@@ -891,11 +902,14 @@ function Compare-TestDebtLedger($Allowed, $Current) {
         Write-Failure 'HC_STATE' @{ locations = @($TestDebtPath); project = $Repo; symbol = 'test-debt' } 'test-debt' 'present' 'deleted' 'The test-debt ledger cannot be deleted.'
         return
     }
+    if ((Get-TestRulesRevision $Current) -lt (Get-TestRulesRevision $Allowed)) {
+        Write-Failure 'HC_STATE' @{ locations = @($TestDebtPath); project = $Repo; symbol = 'test-debt' } 'testRulesRevision' (Get-TestRulesRevision $Allowed) (Get-TestRulesRevision $Current) 'The test rules revision can never go down.'
+    }
     $was = @{}
     foreach ($f in $Allowed.findings) { $was[(Finding-Key $f)] = $f.count }
     foreach ($f in $Current.findings) {
         $old = if ($was.ContainsKey((Finding-Key $f))) { $was[(Finding-Key $f)] } else { 0 }
-        if ($f.count -gt $old) { Write-Failure 'HC_STATE' $f $f.rule $old $f.count 'The test-debt ledger may only shrink after its first enrollment.' }
+        if ($f.count -gt $old -and ($old -gt 0 -or -not (Test-TestDebtAdoption $Allowed $Current))) { Write-Failure 'HC_STATE' $f $f.rule $old $f.count 'The test-debt ledger may only shrink except for new fingerprints in a source-unchanged test rules revision adoption.' }
     }
 }
 function Compare-TestDebtMeasurement($Ledger, $Measurement, [bool]$RequireLower) {
@@ -930,7 +944,7 @@ function Enroll-TestDebt($Measurement, [string]$Path) {
         foreach ($key in @('rule', 'project', 'path', 'member', 'symbol', 'syntaxHash', 'count')) { $entry[$key] = $f[$key] }
         $entries += $entry
     }
-    $ledger = [ordered]@{ schemaVersion = 1; measurementVersion = $script:Version; snapshotCommit = $script:Snapshot; findings = $entries }
+    $ledger = [ordered]@{ schemaVersion = 1; measurementVersion = $script:Version; snapshotCommit = $script:Snapshot; testRulesRevision = $script:TestRulesRevision; findings = $entries }
     $json = ConvertTo-Json -Depth 100 $ledger
     [void](Read-TestDebt $json 'test-debt')
     [void][IO.Directory]::CreateDirectory((Split-Path $Path -Parent))
@@ -944,6 +958,27 @@ function Lower-TestDebt($Ledger, $Measurement, [string]$Path) {
     foreach ($f in $Measurement.testFindings) { $now[(Finding-Key $f)] = $f.count }
     $Ledger.findings = @($Ledger.findings | Where-Object { $now.ContainsKey((Finding-Key $_)) } | ForEach-Object { $_.count = $now[(Finding-Key $_)]; $_ })
     [IO.File]::WriteAllText($Path, (ConvertTo-Json -InputObject $Ledger -Depth 100) + "`n")
+}
+function Add-AdoptedTestDebt($Ledger, $Measurement) {
+    $recorded = @{}
+    foreach ($f in $Ledger.findings) { $recorded[(Finding-Key $f)] = $true }
+    $measured = @{}
+    foreach ($f in $Measurement.testFindings) { $measured[(Finding-Key $f)] = $f.count }
+    # Exemptions can remove old debt too. Keep only measured entries, and never raise an existing count.
+    $Ledger.findings = @($Ledger.findings | Where-Object { $measured.ContainsKey((Finding-Key $_)) } | ForEach-Object {
+        $entry = $_.Clone()
+        $entry.count = [Math]::Min($entry.count, $measured[(Finding-Key $entry)])
+        $entry
+    })
+    $added = 0
+    foreach ($f in @($Measurement.testFindings | Sort-Object { Finding-Key $_ })) {
+        if ($recorded.ContainsKey((Finding-Key $f))) { continue }
+        $entry = @{ owner = (Get-EnrollOwner) }
+        foreach ($key in @('rule', 'project', 'path', 'member', 'symbol', 'syntaxHash', 'count')) { $entry[$key] = $f[$key] }
+        $Ledger.findings += $entry
+        $added++
+    }
+    return $added
 }
 
 $hostSource = @'
@@ -981,7 +1016,7 @@ public static class HealthSyntaxHost
             || parts.Take(parts.Length - 1).Any(p => p.Equals("tests", StringComparison.OrdinalIgnoreCase) || p.Equals("test", StringComparison.OrdinalIgnoreCase) || p.EndsWith(".Tests", StringComparison.OrdinalIgnoreCase) || p.EndsWith(".Test", StringComparison.OrdinalIgnoreCase));
     }
     static readonly string[] FakePrefixes = { "Fake", "Stub", "Spy", "Mock", "Recording", "Dummy" };
-    static bool IsFakeName(string name) => FakePrefixes.Any(p => name.Length > p.Length && name.StartsWith(p, StringComparison.Ordinal) && char.IsUpper(name[p.Length]));
+    static bool IsFakeName(string name) => name == "InlineProgress" || name == "UnusedRepositories" || FakePrefixes.Any(p => name.Length > p.Length && name.StartsWith(p, StringComparison.Ordinal) && char.IsUpper(name[p.Length]));
     static string Qualified(SyntaxNode n)
     {
         var parts = new List<string>();
@@ -1044,6 +1079,118 @@ public static class HealthSyntaxHost
     static int SpanLines(SyntaxTree t, SyntaxNode n) => t.GetLineSpan(n.Span).EndLinePosition.Line - t.GetLineSpan(n.Span).StartLinePosition.Line + 1;
     static int Physical(string text) => text.Length == 0 ? 0 : Microsoft.CodeAnalysis.Text.SourceText.From(text).Lines.Count - ((text.EndsWith("\n") || text.EndsWith("\r")) ? 1 : 0);
     sealed class Unit { public string Path, Project; public SyntaxTree Tree; public SemanticModel Model; }
+    // Follow local initializers/assignments and source helper returns, rather than guessing duration aliases by name.
+    // A helper receiver carries its injected clock (for example new PhaseRecorder(manualTime)).
+    sealed class DurationOrigin
+    {
+        readonly HashSet<ISymbol> active = new(SymbolEqualityComparer.Default);
+        // A true result ends the whole query, so a node seen again has already answered false.
+        readonly HashSet<(SyntaxNode, bool, string)> visited = new();
+        SemanticModel Model(SyntaxNode n, SemanticModel model) => model.Compilation.GetSemanticModel(n.SyntaxTree);
+        static IEnumerable<IMethodSymbol> Methods(InvocationExpressionSyntax call, SemanticModel model) {
+            var info = model.GetSymbolInfo(call);
+            // Framework-only compilation can leave a helper argument's product enum/interface unresolved.
+            return info.Symbol is IMethodSymbol method ? new[]{method} : info.CandidateSymbols.OfType<IMethodSymbol>();
+        }
+        IEnumerable<ExpressionSyntax> Values(ISymbol symbol, SyntaxNode use, SemanticModel model)
+        {
+            foreach (var reference in symbol.DeclaringSyntaxReferences) {
+                var declaration = reference.GetSyntax();
+                if (declaration is VariableDeclaratorSyntax v && v.Initializer != null) yield return v.Initializer.Value;
+                if (declaration is PropertyDeclarationSyntax p && p.ExpressionBody != null) yield return p.ExpressionBody.Expression;
+                var scope = declaration.Ancestors().FirstOrDefault(Callable);
+                if (scope == null) continue;
+                foreach (var assignment in scope.DescendantNodes().OfType<AssignmentExpressionSyntax>())
+                    if ((assignment.SyntaxTree != use.SyntaxTree || assignment.SpanStart < use.SpanStart)
+                        && SymbolEqualityComparer.Default.Equals(Model(assignment,model).GetSymbolInfo(assignment.Left).Symbol,symbol)) yield return assignment.Right;
+            }
+        }
+        static bool VirtualName(string name) => new[]{"Manual", "Fake", "Scripted", "Delegate", "Test"}.Any(p => name.StartsWith(p,StringComparison.Ordinal))
+            && (name.EndsWith("TimeProvider",StringComparison.Ordinal) || name.EndsWith("Clock",StringComparison.Ordinal));
+        public bool Virtual(ExpressionSyntax e, SemanticModel model)
+        {
+            if (e == null) return false;
+            model = Model(e,model);
+            if (VirtualName(model.GetTypeInfo(e).Type?.Name ?? "")) return true;
+            // Constructor declarations can be whole primary-constructor types: their unrelated methods are not origins.
+            if (e is BaseObjectCreationExpressionSyntax creation)
+                return creation.ArgumentList?.Arguments.Any(a => Virtual(a.Expression,model)) == true;
+            var symbol = model.GetSymbolInfo(e).Symbol;
+            if (symbol != null && active.Add(symbol)) {
+                try {
+                    if (Values(symbol,e,model).Any(v => Virtual(v,model))) return true;
+                } finally { active.Remove(symbol); }
+            }
+            if (e is InvocationExpressionSyntax call) {
+                foreach (var method in Methods(call,model)) {
+                    if (!active.Add(method)) continue;
+                    try { if (method.DeclaringSyntaxReferences.Any(r => Returns(r.GetSyntax()).Any(v => Virtual(v,model)))) return true; }
+                    finally { active.Remove(method); }
+                }
+                return (call.Expression is MemberAccessExpressionSyntax access && Virtual(access.Expression,model))
+                    || call.ArgumentList.Arguments.Any(a => Virtual(a.Expression,model));
+            }
+            if (e is IdentifierNameSyntax) return false;
+            return e.ChildNodes().OfType<ExpressionSyntax>().Any(x => Virtual(x,model));
+        }
+        static IEnumerable<ExpressionSyntax> Returns(SyntaxNode declaration) => declaration.DescendantNodes().OfType<ReturnStatementSyntax>()
+            .Where(r => r.Expression != null).Select(r => r.Expression)
+            .Concat(declaration.ChildNodes().OfType<ArrowExpressionClauseSyntax>().Select(a => a.Expression));
+        public bool Measured(ExpressionSyntax e, SemanticModel model, bool virtualReceiver = false, string element = null)
+        {
+            if (!visited.Add((e,virtualReceiver,element))) return false;
+            model = Model(e,model);
+            // Reading one member of a tuple follows that element only, not its measured neighbours.
+            if (element != null && e is TupleExpressionSyntax tuple
+                && tuple.Arguments.FirstOrDefault(a => ElementName(a) == element) is { } match)
+                return Measured(match.Expression,model,virtualReceiver);
+            if (e is InvocationExpressionSyntax call) {
+                var receiver = (call.Expression as MemberAccessExpressionSyntax)?.Expression;
+                if (Call(call) == "GetElapsedTime") return !Virtual(receiver,model) && !(virtualReceiver && receiver is IdentifierNameSyntax);
+                foreach (var method in Methods(call,model).Where(m => m.ReturnType.ToDisplayString().Contains("TimeSpan",StringComparison.Ordinal))) {
+                    if (!active.Add(method)) continue;
+                    try {
+                        bool clocked = Virtual(receiver,model) || call.ArgumentList.Arguments.Any(a => Virtual(a.Expression,model));
+                        if (method.DeclaringSyntaxReferences.Any(r => Returns(r.GetSyntax()).Any(v => Measured(v,model,clocked)))) return true;
+                    } finally { active.Remove(method); }
+                }
+                // A call named after elapsed time counts even when its method does not resolve.
+                string called = Call(call);
+                if ((called.Contains("Elapsed",StringComparison.OrdinalIgnoreCase) || called.Contains("Stopwatch",StringComparison.OrdinalIgnoreCase))
+                    && !Virtual(receiver,model) && !virtualReceiver) return true;
+                // Task/ValueTask wrappers and callbacks preserve the origin of a measured value.
+                return (receiver != null && Measured(receiver,model,virtualReceiver,element))
+                    || call.ArgumentList.Arguments.Any(a => Measured(a.Expression,model,virtualReceiver,element));
+            }
+            if (e is MemberAccessExpressionSyntax access) {
+                bool named = Name(access.Name).Contains("Elapsed",StringComparison.OrdinalIgnoreCase)
+                    || access.Expression.ToString().Contains("Stopwatch",StringComparison.OrdinalIgnoreCase);
+                if (named) return !Virtual(access.Expression,model) && !virtualReceiver;
+                // Task.Result passes the member being read through to the task's value.
+                string read = Name(access.Name);
+                return Measured(access.Expression,model,virtualReceiver,read == "Result" ? element : read);
+            }
+            if (e is IdentifierNameSyntax id) {
+                var symbol = model.GetSymbolInfo(id).Symbol;
+                if (symbol != null && active.Add(symbol)) {
+                    try { if (Values(symbol,id,model).Any(v => Measured(v,model,virtualReceiver,element))) return true; }
+                    finally { active.Remove(symbol); }
+                }
+                return !Virtual(id,model) && !virtualReceiver && (id.Identifier.ValueText.Contains("Elapsed",StringComparison.OrdinalIgnoreCase)
+                    || id.Identifier.ValueText.Contains("Stopwatch",StringComparison.OrdinalIgnoreCase));
+            }
+            if (e is LambdaExpressionSyntax lambda)
+                return lambda.Body is ExpressionSyntax body ? Measured(body,model,virtualReceiver,element) : Returns(lambda).Any(v => Measured(v,model,virtualReceiver,element));
+            return Operands(e).Any(x => Measured(x,model,virtualReceiver,element));
+        }
+        static string ElementName(ArgumentSyntax a) => a.NameColon?.Name.Identifier.ValueText
+            ?? (a.Expression is IdentifierNameSyntax i ? i.Identifier.ValueText
+                : a.Expression is MemberAccessExpressionSyntax m ? Name(m.Name) : null);
+        // The nearest expressions below a node. Arguments, tuple elements and interpolations are not expressions themselves.
+        static IEnumerable<ExpressionSyntax> Operands(SyntaxNode n) => n.ChildNodes()
+            .SelectMany(c => c is ExpressionSyntax x ? new[]{x}.AsEnumerable() : Operands(c));
+    }
+    static bool MeasuredDuration(ExpressionSyntax e, SemanticModel model) => new DurationOrigin().Measured(e,model);
     sealed class Entity
     {
         public string project { get; set; }
@@ -1381,11 +1528,11 @@ public static class HealthSyntaxHost
                     string receiver = c.Expression is MemberAccessExpressionSyntax access ? access.Expression.ToString().Split('.').Last() : "";
                     if ((receiver=="Task" && name=="Delay") || (receiver=="Thread" && name=="Sleep") || (receiver=="SpinWait" && name=="SpinUntil"))
                         Find("timeWaitsInTests",c,receiver + "." + name,null,true,"A real-time wait in a test. Use SignalWait or ManualTimeProvider.");
-                    if (receiver=="Assert" && c.DescendantNodes().OfType<IdentifierNameSyntax>().Any(i => i.Identifier.ValueText.Contains("Elapsed",StringComparison.OrdinalIgnoreCase) || i.Identifier.ValueText.Contains("Stopwatch",StringComparison.OrdinalIgnoreCase)))
+                    if (receiver=="Assert" && c.ArgumentList.Arguments.Any(a => MeasuredDuration(a.Expression,u.Model)))
                         Find("elapsedAssertionsInTests",c,"Assert." + name,null,true,"An assertion on elapsed time. Use ManualTimeProvider and assert on state.");
                     if ((receiver=="Path" && (name=="GetTempPath" || name=="GetTempFileName")) || (receiver=="Directory" && name=="CreateTempSubdirectory"))
                         Find("tempPathInTests",c,receiver + "." + name,null,true,"A temporary path outside TestWorkspace.");
-                    if (!sanctionedReader && new[]{"ReadText","ReadAllText","ReadAllTextAsync","ReadAllLines","ReadAllLinesAsync","OpenText"}.Contains(name))
+                    if (!sanctionedReader && new[]{"ReadText","ReadAllText","ReadAllTextAsync","ReadAllLines","ReadAllLinesAsync","ReadLines","ReadLinesAsync","OpenText"}.Contains(name))
                     {
                         // A read through the shared TestFiles helper is the same read as the File read it replaces, so a call that
                         // moves to the helper keeps its fingerprint. The tests of the helper itself read through it by design.
@@ -1402,10 +1549,17 @@ public static class HealthSyntaxHost
                     if (receiver=="Process" && name=="Start")
                         Find("childProcessInTests",c,"Process.Start",null,true,"A child process in a test. Use ChildProcessFixture.");
                 }
-                foreach (var creation in nodes.OfType<ObjectCreationExpressionSyntax>())
+                foreach (var creation in nodes.OfType<BaseObjectCreationExpressionSyntax>())
                 {
-                    string created = creation.Type.ToString().Split('.').Last();
-                    if (created=="Process" || created=="ProcessStartInfo") Find("childProcessInTests",creation,"new " + created,null,true,"A child process in a test. Use ChildProcessFixture.");
+                    string created = creation is ObjectCreationExpressionSyntax explicitCreation ? explicitCreation.Type.ToString().Split('.').Last() : u.Model.GetTypeInfo(creation).Type?.Name;
+                    // Reconstruct the explicit spelling so changing only new Process() to new() keeps the ledger identity.
+                    if (created=="Process" || created=="ProcessStartInfo") {
+                        // Initializers traditionally omit empty parentheses; preserve those existing ledger hashes too.
+                        var arguments = creation.Initializer != null && (creation.ArgumentList?.Arguments.Count ?? 0) == 0
+                            ? null : creation.ArgumentList ?? SyntaxFactory.ArgumentList();
+                        string fingerprint = Normal(SyntaxFactory.ObjectCreationExpression(SyntaxFactory.IdentifierName(created), arguments, creation.Initializer));
+                        Find("childProcessInTests",creation,"new " + created,fingerprint,true,"A child process in a test. Use ChildProcessFixture.");
+                    }
                 }
                 foreach (var t in nodes.OfType<BaseTypeDeclarationSyntax>().Where(t => IsFakeName(t.Identifier.ValueText) && !Modifier(t.Modifiers,SyntaxKind.PartialKeyword)))
                 {
@@ -1652,8 +1806,9 @@ $script:HealthProjects = @()
 $script:FormatRuns = @()
 $exitCode = 2
 try {
-    if ($Mode -notin @('Measure', 'Verify', 'LowerBaseline', 'Adopt', 'Enroll', 'EnrollTestDebt') -or $Repo -notin @('core', 'nfc', 'nfh', 'nfu')) { throw 'Invalid Mode or Repo' }
+    if ($Mode -notin @('Measure', 'Verify', 'LowerBaseline', 'Adopt', 'Enroll', 'EnrollTestDebt', 'AdoptTestDebt') -or $Repo -notin @('core', 'nfc', 'nfh', 'nfu')) { throw 'Invalid Mode or Repo' }
     if ($Mode -eq 'Adopt' -and -not $BaseRef.Trim()) { throw 'Adopt requires -BaseRef: debt is registered only when the whole change is synchronization-only' }
+    if ($Mode -eq 'AdoptTestDebt' -and -not $BaseRef.Trim()) { throw 'AdoptTestDebt requires -BaseRef' }
     $Root = [IO.Path]::TrimEndingDirectorySeparator([IO.Path]::GetFullPath($Root))
     if (-not (Test-Path -LiteralPath $Root -PathType Container)) { throw "Missing root $Root" }
     Push-Location -LiteralPath $Root
@@ -1698,6 +1853,11 @@ try {
             # Changed paths and the checker's relative paths agree only when -Root is the repository root.
             $rootIsRepository = [string]::Equals([IO.Path]::GetFullPath($Root).TrimEnd('\', '/'), $script:GitRoot.TrimEnd('\', '/'), [StringComparison]::OrdinalIgnoreCase)
             $script:SynchronizationOnly = ($rootIsRepository -and $nonSynchronization.Count -eq 0)
+            $untrackedSources = Invoke-Checked 'git' @('-C', $script:GitRoot, 'ls-files', '-z', '--others', '--exclude-standard', '--', '*.cs', '*.csproj', '*.props', ':!**/.codex/**', ':!**/.claude/**', ':!**/.agents/**')
+            $testDebtChanges = @($script:ChangedPaths) + @($untrackedSources -split [char]0 | Where-Object { $_ })
+            $script:TestDebtSourcesUnchanged = ($rootIsRepository -and @($testDebtChanges | Where-Object {
+                $_ -imatch '\.(cs|csproj|props)$' -and $_ -cne 'eng/code-health/projects.props'
+            }).Count -eq 0)
             Compare-Debt $allowed $baseline 'ceilings' $false
             $testDebtFull = [IO.Path]::GetFullPath((Join-Path $Root $TestDebtPath))
             if (-not $testDebtFull.StartsWith($script:GitRoot + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) { throw 'TestDebtPath must be within the Git repository' }
@@ -1714,10 +1874,12 @@ try {
 
         }
         # H03 provider initialization (fixture tests substitute providers here).
-        if ($Mode -notin @('Measure', 'EnrollTestDebt')) { Initialize-Enforcement $baseline }
+        if ($Mode -ne 'AdoptTestDebt') {
+            if ($Mode -notin @('Measure', 'EnrollTestDebt')) { Initialize-Enforcement $baseline }
+        }
         # With -Solution, EnrollTestDebt attributes files to projects the way Verify does (evaluated Compile items, so a linked file counts for each project). It evaluates only; it does not build.
-        if ($Mode -eq 'EnrollTestDebt' -and $Solution) { $script:HealthProjects = Get-ProjectCoverage $null }
-        $measurement = if ($Mode -in @('Measure', 'EnrollTestDebt')) { Measure-Syntax } else { Measure-Health }
+        if ($Mode -in @('EnrollTestDebt', 'AdoptTestDebt') -and $Solution) { $script:HealthProjects = Get-ProjectCoverage $null }
+        $measurement = if ($Mode -in @('Measure', 'EnrollTestDebt', 'AdoptTestDebt')) { Measure-Syntax } else { Measure-Health }
         if ($Mode -ne 'Measure') { Split-TestFindings $measurement }
         if ($Mode -eq 'Measure') {
             $json = ConvertTo-Json -InputObject $measurement -Depth 100
@@ -1728,6 +1890,26 @@ try {
             if (-not $script:GitRoot) { throw 'EnrollTestDebt requires a Git repository' }
             Enroll-TestDebt $measurement ([IO.Path]::GetFullPath((Join-Path $Root $TestDebtPath)))
             $exitCode = 0
+        }
+        elseif ($Mode -eq 'AdoptTestDebt') {
+            if ($null -eq $testDebt) { throw 'AdoptTestDebt requires an existing test-debt ledger' }
+            $candidate = $testDebt.Clone()
+            $candidate['testRulesRevision'] = $script:TestRulesRevision
+            if (-not (Test-TestDebtAdoption $allowedDebt $candidate) -or (Get-TestRulesRevision $testDebt) -gt $script:TestRulesRevision) {
+                Write-Output 'HC_STATE test-debt:1 AdoptTestDebt refused: increase the base revision to the script revision with no changed .cs, .csproj or .props files (eng/code-health/projects.props excepted).'
+                $script:Failures++
+            }
+            $added = Add-AdoptedTestDebt $candidate $measurement
+            Compare-TestDebtLedger $allowedDebt $candidate
+            Compare-TestDebtMeasurement $candidate $measurement $false
+            if ($script:Failures) { $exitCode = 1 }
+            else {
+                $json = ConvertTo-Json -InputObject $candidate -Depth 100
+                [void](Read-TestDebt $json $TestDebtPath)
+                [IO.File]::WriteAllText($testDebtFull, $json + "`n")
+                Write-Output "HC_STATE test-debt:1 AdoptTestDebt passed; $added new finding fingerprints, test rules revision $script:TestRulesRevision. Run Verify next."
+                $exitCode = 0
+            }
         }
         elseif ($Mode -eq 'Enroll') {
             if (-not $script:GitRoot) { throw 'Enroll requires a Git repository' }

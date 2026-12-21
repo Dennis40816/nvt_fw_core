@@ -45,8 +45,8 @@
     },
     {
       "path": "repo-health.ps1",
-      "sha256": "a6034a7111bb267ed462b72b8fbf39df94813de98a5435f65e263348cefbee75",
-      "byteLength": 146425
+      "sha256": "f62c596f17f3685ff16f21a7435c4dc1485eb9e44e79977c86d841b43b4e8cb2",
+      "byteLength": 160240
     },
     {
       "path": "dup_ratchet.py",

@@ -1394,6 +1394,208 @@ class Sample {
         path.write_text(json.dumps(ledger, indent=2) + "\n")
         self.assert_exit(2, self.run_health("Verify", "-BaseRef", self.base), "not a test-duplication rule")
 
+    def test_target_typed_process_creations_keep_explicit_fingerprints(self) -> None:
+        template = ('using System.Diagnostics; class One { Process p = %s(); '
+                    'void M() { ProcessStartInfo s = %s() { FileName = "probe" }; } }')
+        path = "tests/Fixture.Tests/One.cs"
+        self.write(path, template % ("new Process", "new ProcessStartInfo"))
+        before = [f for f in self.measure()["findings"] if f["rule"] == "childProcessInTests"]
+        self.write(path, template % ("new", "new"))
+        after = [f for f in self.measure()["findings"] if f["rule"] == "childProcessInTests"]
+        keys = lambda fs: sorted((f["member"], f["symbol"], f["syntaxHash"], f["count"]) for f in fs)
+        self.assertEqual(2, len(before))
+        self.assertEqual(keys(before), keys(after))
+        self.write(path, (template % ("new Process", "new ProcessStartInfo"))
+                   .replace('new ProcessStartInfo()', 'new ProcessStartInfo'))
+        self.assertEqual(keys(before), keys([f for f in self.measure()["findings"] if f["rule"] == "childProcessInTests"]))
+        self.write(path, 'class One { System.Text.StringBuilder b = new(); }')
+        self.assertEqual(0, self.rule_counts()["childProcessInTests"])
+
+    def test_readlines_async_and_sync_use_the_shared_reader_fingerprint_and_exemptions(self) -> None:
+        sample = 'class One { void M(string p) { %s.ReadLines(p); %s.ReadLinesAsync(p); } }'
+        self.write("tests/Fixture.Tests/One.cs", sample % ("File", "File"))
+        before = self.source_reads()
+        self.assertEqual(2, len(before))
+        self.write("tests/Fixture.Tests/One.cs", sample % ("TestFiles", "Nvt.Core.TestSupport.TestFiles"))
+        self.assertEqual(before, self.source_reads())
+        self.write("tests/Fixture.Tests/ArchitectureRules.cs", sample % ("File", "File"))
+        self.write("tests/Nvt.Core.TestSupport/Reader.cs", sample % ("File", "File"))
+        self.write("tests/Nvt.Core.TestSupport.Tests/Reader.cs", sample % ("TestFiles", "TestFiles"))
+        self.assertEqual(before, self.source_reads())
+
+    DURATION_SAMPLE = '''using System;
+using System.Threading.Tasks;
+class ManualTimeProvider : TimeProvider { }
+class ScriptedTimeProvider : TimeProvider { }
+class PhaseRecorder(TimeProvider time = null) {
+    TimeProvider clock = time ?? TimeProvider.System;
+    public Task<TimeSpan> BetweenAsync() => Task.FromResult(clock.GetElapsedTime(0));
+}
+class One {
+    static async Task<TimeSpan> CancelWithinAsync() {
+        var returned = Task.Run(() => TimeProvider.System.GetElapsedTime(0));
+        return await returned.WaitAsync(TimeSpan.FromSeconds(1));
+    }
+    async Task M() {
+        var phases = new PhaseRecorder(%s);
+        var first = await phases.BetweenAsync();
+        TimeSpan renamed;
+        renamed = first;
+        Assert.True(renamed < TimeSpan.FromSeconds(1));
+        var cancelled = await CancelWithinAsync();
+        Assert.True(cancelled < TimeSpan.FromSeconds(1));
+    }
+}
+'''
+
+    def test_duration_aliases_follow_initializers_assignments_and_source_helpers(self) -> None:
+        self.write("tests/Fixture.Tests/One.cs", self.DURATION_SAMPLE % "TimeProvider.System")
+        self.assertEqual(2, self.rule_counts()["elapsedAssertionsInTests"])
+
+    def test_duration_helper_with_unresolved_product_arguments_is_still_measured(self) -> None:
+        sample = self.DURATION_SAMPLE.replace("BetweenAsync()", "BetweenAsync(ProductPhase phase)", 1)
+        sample = sample.replace("phases.BetweenAsync()", "phases.BetweenAsync(ProductPhase.Start)")
+        self.write("tests/Fixture.Tests/One.cs", sample % "TimeProvider.System")
+        self.assertEqual(2, self.rule_counts()["elapsedAssertionsInTests"])
+
+    def test_elapsed_values_inside_wrappers_are_found(self) -> None:
+        self.write("tests/Fixture.Tests/One.cs", '''using System;
+using System.Diagnostics;
+class Box { public Box(TimeSpan value) { } }
+class One { void M(Stopwatch watch, Box expected) {
+    var spent = watch.Elapsed;
+    Assert.Equal((0, spent), (0, TimeSpan.Zero));
+    Assert.True(false, $"took {spent}");
+    Assert.Equal(expected, new Box(spent));
+    Assert.True(ElapsedSince(1) < TimeSpan.FromSeconds(1));
+    var result = (Response: expected, Elapsed: spent);
+    Assert.True(result.Elapsed < TimeSpan.FromSeconds(1));
+    Assert.Equal(expected, result.Response);
+    Assert.Equal(expected, Task.Run(() => (Response: expected, Elapsed: spent)).Result.Response);
+} }''')
+        self.assertEqual(5, self.rule_counts()["elapsedAssertionsInTests"])
+
+    def test_virtual_duration_aliases_are_exempt_without_hiding_a_real_measurement(self) -> None:
+        for provider in ("ManualTimeProvider", "ScriptedTimeProvider"):
+            with self.subTest(provider=provider):
+                self.write("tests/Fixture.Tests/One.cs", self.DURATION_SAMPLE % ("new " + provider + "()"))
+                self.assertEqual(1, self.rule_counts()["elapsedAssertionsInTests"])
+
+    def test_direct_virtual_elapsed_values_and_unrelated_durations_are_not_debt(self) -> None:
+        self.write("tests/Fixture.Tests/One.cs", '''using System;
+class ManualTimeProvider : TimeProvider { }
+class One { void M() {
+    TimeProvider clock = new ManualTimeProvider();
+    var measured = clock.GetElapsedTime(0);
+    var duration = TimeSpan.FromSeconds(1);
+    Assert.Equal(duration, measured);
+    Assert.True(clock.GetElapsedTime(0) == duration);
+    Assert.True(duration > TimeSpan.Zero);
+} }''')
+        self.assertEqual(0, self.rule_counts()["elapsedAssertionsInTests"])
+
+    def test_reviewed_fake_names_need_two_files_and_still_skip_partials(self) -> None:
+        self.write("tests/Fixture.Tests/A.cs", "namespace A; class InlineProgress {} class UnusedRepositories {} class Other {} partial class FakeSplit {}")
+        self.assertEqual(0, self.rule_counts()["sameNameFakes"])
+        self.write("tests/Fixture.Tests/B.cs", "namespace B; class InlineProgress {} class UnusedRepositories {} class Other {} partial class FakeSplit {}")
+        self.assertEqual(4, self.rule_counts()["sameNameFakes"])
+
+    def seed_old_scanner_debt(self) -> None:
+        self.seed_test_debt('class One { void M() { File.ReadLines("x"); File.ReadAllText("x"); } }')
+        ledger = json.loads((self.root / TEST_DEBT).read_text())
+        ledger.pop("testRulesRevision", None)
+        ledger["findings"] = [f for f in ledger["findings"] if f["symbol"] != "ReadLines"]
+        self.write(TEST_DEBT, json.dumps(ledger))
+        self.base = self.commit()
+
+    def test_test_debt_revision_adoption_is_accepted_once_and_never_changes_main_baseline(self) -> None:
+        self.seed_old_scanner_debt()
+        baseline = (self.root / BASELINE).read_bytes()
+        self.assert_exit(0, self.run_health("AdoptTestDebt", "-BaseRef", self.base), "1 new finding")
+        self.assertEqual(baseline, (self.root / BASELINE).read_bytes())
+        ledger = json.loads((self.root / TEST_DEBT).read_text())
+        self.assertEqual(2, ledger["testRulesRevision"])
+        self.assertEqual(2, len(ledger["findings"]))
+        self.assert_exit(0, self.run_health("Verify", "-BaseRef", self.base))
+        self.base = self.commit()
+        ledger["findings"].append(dict(ledger["findings"][0], syntaxHash="a" * 64))
+        self.write(TEST_DEBT, json.dumps(ledger))
+        self.assert_exit(1, self.run_health("Verify", "-BaseRef", self.base), "may only shrink")
+        before = (self.root / TEST_DEBT).read_bytes()
+        self.assert_exit(1, self.run_health("AdoptTestDebt", "-BaseRef", self.base), "refused")
+        self.assertEqual(before, (self.root / TEST_DEBT).read_bytes())
+
+    def test_test_debt_adoption_refuses_changed_sources_projects_and_props(self) -> None:
+        self.seed_old_scanner_debt()
+        self.assert_exit(0, self.run_health("AdoptTestDebt", "-BaseRef", self.base))
+        before = (self.root / TEST_DEBT).read_bytes()
+        for path in ("src/Fixture/One.cs", "src/Fixture/Fixture.csproj", "extra.props"):
+            with self.subTest(path=path):
+                target = self.root / path
+                original = target.read_bytes() if target.exists() else None
+                target.write_bytes((original or b"") + b"\n<!-- changed -->" if path.endswith((".props", ".csproj")) else original + b"\n// changed\n")
+                self.git("add", "-A")
+                self.assert_exit(1, self.run_health("Verify", "-BaseRef", self.base), "may only shrink")
+                self.assert_exit(1, self.run_health("AdoptTestDebt", "-BaseRef", self.base), "refused")
+                self.assertEqual(before, (self.root / TEST_DEBT).read_bytes())
+                if original is None:
+                    target.unlink()
+                else:
+                    target.write_bytes(original)
+                self.git("add", "-A")
+
+    def test_test_debt_adoption_refuses_untracked_sources_without_writing(self) -> None:
+        self.seed_old_scanner_debt()
+        before = (self.root / TEST_DEBT).read_bytes()
+        self.write("src/Fixture/Untracked.cs", "class Untracked {}")
+        self.assert_exit(1, self.run_health("AdoptTestDebt", "-BaseRef", self.base), "refused")
+        self.assertEqual(before, (self.root / TEST_DEBT).read_bytes())
+
+    def test_test_debt_adoption_allows_the_projects_props_exception_and_requires_a_base(self) -> None:
+        self.seed_old_scanner_debt()
+        self.assert_exit(2, self.run_health("AdoptTestDebt"), "requires -BaseRef")
+        target = self.root / "eng/code-health/projects.props"
+        target.write_text(target.read_text() + "\n<!-- synchronization -->\n")
+        self.assert_exit(0, self.run_health("AdoptTestDebt", "-BaseRef", self.base))
+        self.assert_exit(0, self.run_health("Verify", "-BaseRef", self.base))
+
+    def test_test_debt_verify_refuses_growth_without_revision_increase_or_with_wrong_revision(self) -> None:
+        self.seed_old_scanner_debt()
+        self.assert_exit(0, self.run_health("AdoptTestDebt", "-BaseRef", self.base))
+        ledger = json.loads((self.root / TEST_DEBT).read_text())
+        for revision in (1, 3):
+            with self.subTest(revision=revision):
+                ledger["testRulesRevision"] = revision
+                self.write(TEST_DEBT, json.dumps(ledger))
+                self.assert_exit(1, self.run_health("Verify", "-BaseRef", self.base), "may only shrink")
+
+    def test_test_debt_revision_cannot_go_down_even_without_growth(self) -> None:
+        self.seed_test_debt('class One { void M() { File.ReadAllText("x"); } }')
+        ledger = json.loads((self.root / TEST_DEBT).read_text())
+        ledger["testRulesRevision"] = 1
+        self.write(TEST_DEBT, json.dumps(ledger))
+        self.assert_exit(1, self.run_health("Verify", "-BaseRef", self.base), "can never go down")
+
+    def test_test_debt_revision_adoption_never_raises_an_existing_count(self) -> None:
+        self.seed_old_scanner_debt()
+        ledger = json.loads((self.root / TEST_DEBT).read_text())
+        ledger["findings"][0]["count"] += 1
+        ledger["testRulesRevision"] = 2
+        self.write(TEST_DEBT, json.dumps(ledger))
+        before = (self.root / TEST_DEBT).read_bytes()
+        self.assert_exit(1, self.run_health("AdoptTestDebt", "-BaseRef", self.base), "may only shrink")
+        self.assertEqual(before, (self.root / TEST_DEBT).read_bytes())
+
+    def test_test_debt_adoption_refuses_measured_growth_of_an_existing_count(self) -> None:
+        self.seed_old_scanner_debt()
+        source = 'class One { void M() { File.ReadLines("x"); File.ReadAllText("x"); File.ReadAllText("x"); } }'
+        self.write("tests/Fixture.Tests/One.cs", source)
+        # Stand in for a rule revision counting more occurrences in unchanged source.
+        self.base = self.commit()
+        before = (self.root / TEST_DEBT).read_bytes()
+        self.assert_exit(1, self.run_health("AdoptTestDebt", "-BaseRef", self.base), "New test duplication")
+        self.assertEqual(before, (self.root / TEST_DEBT).read_bytes())
+
 
 class CheckerHostSettingsTests(unittest.TestCase):
     """The checker fixes the tool language and the MSBuild host limits for every host."""
