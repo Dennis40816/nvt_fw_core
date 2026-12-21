@@ -29,7 +29,7 @@ public sealed class BackgroundJobServiceCancellationTests
                 callbackStatus = service.Snapshot.Status;
             });
             started.SetResult();
-            await release.Task;
+            await release.Task.WaitAsync(TestContext.Current.CancellationToken);
             return "suppressed";
         }, observer: new InlineProgress<BackgroundJobSnapshot<string, string>>(update => updates.Add(update.Status)));
         try
@@ -95,7 +95,7 @@ public sealed class BackgroundJobServiceCancellationTests
                 {
                     next = service.Start(async (_, _) =>
                     {
-                        await releaseNext.Task;
+                        await releaseNext.Task.WaitAsync(TestContext.Current.CancellationToken);
                         return "next";
                     });
                 }
@@ -106,7 +106,7 @@ public sealed class BackgroundJobServiceCancellationTests
             token = jobToken;
             registration = jobToken.Register(() => Interlocked.Increment(ref callbacks));
             started.SetResult();
-            await release.Task;
+            await release.Task.WaitAsync(TestContext.Current.CancellationToken);
             return "suppressed";
         }, observer: observer);
         try
@@ -168,9 +168,4 @@ public sealed class BackgroundJobServiceCancellationTests
     }
 
     private static TaskCompletionSource Signal() => new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-    private sealed class InlineProgress<T>(Action<T> report) : IProgress<T>
-    {
-        public void Report(T value) => report(value);
-    }
 }

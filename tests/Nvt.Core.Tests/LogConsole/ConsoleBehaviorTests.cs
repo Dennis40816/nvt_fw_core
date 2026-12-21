@@ -469,7 +469,7 @@ public sealed class ConsoleBehaviorTests
     {
         root = FindSourceRoot(Path.Combine("docs", "core", "modules", name), root);
         Assert.SkipWhen(root is null, "Module docs folder was not found; documentation hygiene requires a source checkout.");
-        return File.ReadAllText(Path.Combine(root!.FullName, "docs", "core", "modules", name));
+        return TestFiles.ReadAllText(Path.Combine(root!.FullName, "docs", "core", "modules", name));
     }
 
     internal static DirectoryInfo? FindSourceRoot(string relativePath, DirectoryInfo? root)

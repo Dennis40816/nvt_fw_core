@@ -26,8 +26,8 @@ public sealed class InstalledApplicationTests
         Assert.True(acquired.IsAcquired, acquired.Issue.ToString());
         string executable = fixture.InstalledPath(ContractFixture.ApplicationPath);
         Assert.Equal(executable, lease.ExecutablePath);
-        Assert.Throws<IOException>(() => File.Move(executable, executable + ".displaced"));
-        Assert.Throws<IOException>(() => File.WriteAllBytes(executable, RepositoryFixture.PortableExecutable(9)));
+        Assert.Throws<IOException>(() => TestFiles.Move(executable, executable + ".displaced"));
+        Assert.Throws<IOException>(() => TestFiles.WriteAllBytes(executable, RepositoryFixture.PortableExecutable(9), FileShare.Read));
         Assert.True(lease.TryValidateForStart());
         lease.Dispose();
         TestFiles.Move(executable, executable + ".displaced");
