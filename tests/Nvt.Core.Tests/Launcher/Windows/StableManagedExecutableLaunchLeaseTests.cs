@@ -275,7 +275,7 @@ public sealed partial class StableManagedExecutableLaunchLeaseTests
         string executable = workspace.Write("version/probe.exe", bytes);
         WindowsStablePathCustody custody = Acquire(workspace.PathFor("version"));
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        cancellation.Cancel();
+        await cancellation.CancelAsync();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
             await StableManagedExecutableLaunchLease.TryCreateAsync(custody, "probe.exe", 68, Hash(bytes),
                 200000000, cancellation.Token));
