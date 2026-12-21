@@ -8,7 +8,7 @@
     "BannedSymbols.Files.txt": "de16dd734fda8ee8bd1514eb52edb8873d5d21e1b6d7f3759b2094874bebc318",
     "BannedSymbols.Tests.txt": "a7c9797aac63eb1b4a4831ee0e8c4b5966aa4185528218cec5dbcb04579293f4",
     "schema.json": "0095e6b398c1eab4323decbb2517eeaa57f78a622eec9c8ffd90a54941732ea6",
-    "repo-health.ps1": "f62c596f17f3685ff16f21a7435c4dc1485eb9e44e79977c86d841b43b4e8cb2",
+    "repo-health.ps1": "f8078b027f18dae7cde48568f822aafc4908a26752a4d8633403668d8a64342d",
     "dup_ratchet.py": "531996d8cf8405f49d182a16e210a60ca7cb560c95c74cbd7fbc8d1c2e0e64da"
   }
 }

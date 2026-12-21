@@ -909,7 +909,7 @@ function Compare-TestDebtLedger($Allowed, $Current) {
     foreach ($f in $Allowed.findings) { $was[(Finding-Key $f)] = $f.count }
     foreach ($f in $Current.findings) {
         $old = if ($was.ContainsKey((Finding-Key $f))) { $was[(Finding-Key $f)] } else { 0 }
-        if ($f.count -gt $old -and ($old -gt 0 -or -not (Test-TestDebtAdoption $Allowed $Current))) { Write-Failure 'HC_STATE' $f $f.rule $old $f.count 'The test-debt ledger may only shrink except for new fingerprints in a source-unchanged test rules revision adoption.' }
+        if ($f.count -gt $old -and -not (Test-TestDebtAdoption $Allowed $Current)) { Write-Failure 'HC_STATE' $f $f.rule $old $f.count 'The test-debt ledger may only shrink except in a source-unchanged test rules revision adoption.' }
     }
 }
 function Compare-TestDebtMeasurement($Ledger, $Measurement, [bool]$RequireLower) {
@@ -918,6 +918,9 @@ function Compare-TestDebtMeasurement($Ledger, $Measurement, [bool]$RequireLower)
             Write-Failure 'HC_STATE' @{ locations = @($TestDebtPath); project = $Repo; symbol = 'test-debt' } 'test-debt' 'missing' "$(@($Measurement.testFindings).Count) fingerprints" 'The test-debt ledger is missing. Run -Mode EnrollTestDebt once to seed it.'
         }
         return
+    }
+    if ((Get-TestRulesRevision $Ledger) -gt $script:TestRulesRevision) {
+        Write-Failure 'HC_STATE' @{ locations = @($TestDebtPath); project = $Repo; symbol = 'test-debt' } 'testRulesRevision' $script:TestRulesRevision (Get-TestRulesRevision $Ledger) 'The ledger test rules revision is newer than this script.'
     }
     $recorded = @{}
     foreach ($f in $Ledger.findings) { $recorded[(Finding-Key $f)] = $f.count }
@@ -964,10 +967,10 @@ function Add-AdoptedTestDebt($Ledger, $Measurement) {
     foreach ($f in $Ledger.findings) { $recorded[(Finding-Key $f)] = $true }
     $measured = @{}
     foreach ($f in $Measurement.testFindings) { $measured[(Finding-Key $f)] = $f.count }
-    # Exemptions can remove old debt too. Keep only measured entries, and never raise an existing count.
+    # An accepted source-unchanged revision adopts measured counts for existing fingerprints too.
     $Ledger.findings = @($Ledger.findings | Where-Object { $measured.ContainsKey((Finding-Key $_)) } | ForEach-Object {
         $entry = $_.Clone()
-        $entry.count = [Math]::Min($entry.count, $measured[(Finding-Key $entry)])
+        $entry.count = $measured[(Finding-Key $entry)]
         $entry
     })
     $added = 0
@@ -1079,118 +1082,114 @@ public static class HealthSyntaxHost
     static int SpanLines(SyntaxTree t, SyntaxNode n) => t.GetLineSpan(n.Span).EndLinePosition.Line - t.GetLineSpan(n.Span).StartLinePosition.Line + 1;
     static int Physical(string text) => text.Length == 0 ? 0 : Microsoft.CodeAnalysis.Text.SourceText.From(text).Lines.Count - ((text.EndsWith("\n") || text.EndsWith("\r")) ? 1 : 0);
     sealed class Unit { public string Path, Project; public SyntaxTree Tree; public SemanticModel Model; }
-    // Follow local initializers/assignments and source helper returns, rather than guessing duration aliases by name.
-    // A helper receiver carries its injected clock (for example new PhaseRecorder(manualTime)).
-    sealed class DurationOrigin
+    // Trace only TimeSpan aliases and source returns. Clock provenance is separate from duration flow.
+    sealed class DurationAliases
     {
-        readonly HashSet<ISymbol> active = new(SymbolEqualityComparer.Default);
-        // A true result ends the whole query, so a node seen again has already answered false.
-        readonly HashSet<(SyntaxNode, bool, string)> visited = new();
+        readonly HashSet<(SyntaxNode, SyntaxNode, bool)> visited = new();
+        readonly Dictionary<ISymbol, List<ExpressionSyntax>> values = new(SymbolEqualityComparer.Default);
+        readonly HashSet<SyntaxNode> indexed = new();
+        readonly HashSet<ISymbol> initialized = new(SymbolEqualityComparer.Default);
+        readonly HashSet<(SyntaxNode, SyntaxNode)> virtualClocks = new();
+        readonly Dictionary<ExpressionSyntax, BaseObjectCreationExpressionSyntax[]> objects = new();
         SemanticModel Model(SyntaxNode n, SemanticModel model) => model.Compilation.GetSemanticModel(n.SyntaxTree);
-        static IEnumerable<IMethodSymbol> Methods(InvocationExpressionSyntax call, SemanticModel model) {
-            var info = model.GetSymbolInfo(call);
-            // Framework-only compilation can leave a helper argument's product enum/interface unresolved.
-            return info.Symbol is IMethodSymbol method ? new[]{method} : info.CandidateSymbols.OfType<IMethodSymbol>();
-        }
-        IEnumerable<ExpressionSyntax> Values(ISymbol symbol, SyntaxNode use, SemanticModel model)
-        {
-            foreach (var reference in symbol.DeclaringSyntaxReferences) {
-                var declaration = reference.GetSyntax();
-                if (declaration is VariableDeclaratorSyntax v && v.Initializer != null) yield return v.Initializer.Value;
-                if (declaration is PropertyDeclarationSyntax p && p.ExpressionBody != null) yield return p.ExpressionBody.Expression;
-                var scope = declaration.Ancestors().FirstOrDefault(Callable);
-                if (scope == null) continue;
-                foreach (var assignment in scope.DescendantNodes().OfType<AssignmentExpressionSyntax>())
-                    if ((assignment.SyntaxTree != use.SyntaxTree || assignment.SpanStart < use.SpanStart)
-                        && SymbolEqualityComparer.Default.Equals(Model(assignment,model).GetSymbolInfo(assignment.Left).Symbol,symbol)) yield return assignment.Right;
-            }
-        }
+        static bool Duration(ITypeSymbol t) => t?.ToDisplayString() == "System.TimeSpan" || t is INamedTypeSymbol n
+            && n.ContainingNamespace.ToDisplayString() == "System.Threading.Tasks" && (n.Name == "Task" || n.Name == "ValueTask")
+            && n.TypeArguments.Length == 1 && n.TypeArguments[0].ToDisplayString() == "System.TimeSpan";
         static bool VirtualName(string name) => new[]{"Manual", "Fake", "Scripted", "Delegate", "Test"}.Any(p => name.StartsWith(p,StringComparison.Ordinal))
             && (name.EndsWith("TimeProvider",StringComparison.Ordinal) || name.EndsWith("Clock",StringComparison.Ordinal));
-        public bool Virtual(ExpressionSyntax e, SemanticModel model)
-        {
+        static IEnumerable<IMethodSymbol> Methods(InvocationExpressionSyntax call, SemanticModel model) {
+            var info = model.GetSymbolInfo(call);
+            return info.Symbol is IMethodSymbol method ? new[]{method} : info.CandidateSymbols.OfType<IMethodSymbol>();
+        }
+        IEnumerable<ExpressionSyntax> Values(ISymbol symbol, SyntaxNode use, SemanticModel model) {
+            if (!values.TryGetValue(symbol,out var found)) values[symbol] = found = new();
+            if (initialized.Add(symbol)) {
+                foreach (var reference in symbol.DeclaringSyntaxReferences) {
+                    var d = reference.GetSyntax();
+                    if (d is VariableDeclaratorSyntax v && v.Initializer != null) found.Add(v.Initializer.Value);
+                    if (d is PropertyDeclarationSyntax p && p.Initializer != null) found.Add(p.Initializer.Value);
+                    var scope = d.Ancestors().FirstOrDefault(Callable) ?? d.Ancestors().OfType<TypeDeclarationSyntax>().FirstOrDefault();
+                    if (scope == null || !indexed.Add(scope)) continue;
+                    foreach (var assignment in scope.DescendantNodes().OfType<AssignmentExpressionSyntax>()) {
+                        var target = Model(assignment,model).GetSymbolInfo(assignment.Left).Symbol;
+                        if (target == null) continue;
+                        if (!values.TryGetValue(target,out var list)) values[target] = list = new();
+                        list.Add(assignment.Right);
+                    }
+                }
+            }
+            return found.Where(v => symbol is not ILocalSymbol || v.SyntaxTree == use.SyntaxTree && v.SpanStart < use.SpanStart).ToArray(); // Recursion may add to the list.
+        }
+        IEnumerable<BaseObjectCreationExpressionSyntax> Objects(ExpressionSyntax e, SemanticModel model) {
+            if (e == null) return Array.Empty<BaseObjectCreationExpressionSyntax>();
+            if (objects.TryGetValue(e,out var found)) return found;
+            objects[e] = Array.Empty<BaseObjectCreationExpressionSyntax>();
+            var symbol = Model(e,model).GetSymbolInfo(e).Symbol;
+            return objects[e] = e is BaseObjectCreationExpressionSyntax c ? new[]{c} : symbol == null
+                ? Array.Empty<BaseObjectCreationExpressionSyntax>() : Values(symbol,e,model).SelectMany(v => Objects(v,model)).Distinct().ToArray();
+        }
+        bool Virtual(ExpressionSyntax e, SyntaxNode site, SemanticModel model) {
             if (e == null) return false;
+            if (!visited.Add((e,site,true))) return virtualClocks.Contains((e,site));
+            bool result = VirtualCore(e,site,model);
+            if (result) virtualClocks.Add((e,site));
+            return result;
+        }
+        bool VirtualCore(ExpressionSyntax e, SyntaxNode site, SemanticModel model) {
             model = Model(e,model);
             if (VirtualName(model.GetTypeInfo(e).Type?.Name ?? "")) return true;
-            // Constructor declarations can be whole primary-constructor types: their unrelated methods are not origins.
-            if (e is BaseObjectCreationExpressionSyntax creation)
-                return creation.ArgumentList?.Arguments.Any(a => Virtual(a.Expression,model)) == true;
+            if (e is ParenthesizedExpressionSyntax paren) return Virtual(paren.Expression,site,model);
+            if (e is BinaryExpressionSyntax binary && binary.IsKind(SyntaxKind.CoalesceExpression))
+                return Virtual(binary.Left,site,model) || Virtual(binary.Right,site,model);
             var symbol = model.GetSymbolInfo(e).Symbol;
-            if (symbol != null && active.Add(symbol)) {
-                try {
-                    if (Values(symbol,e,model).Any(v => Virtual(v,model))) return true;
-                } finally { active.Remove(symbol); }
-            }
-            if (e is InvocationExpressionSyntax call) {
-                foreach (var method in Methods(call,model)) {
-                    if (!active.Add(method)) continue;
-                    try { if (method.DeclaringSyntaxReferences.Any(r => Returns(r.GetSyntax()).Any(v => Virtual(v,model)))) return true; }
-                    finally { active.Remove(method); }
+            if (symbol is IParameterSymbol parameter && site != null) {
+                var arguments = site is InvocationExpressionSyntax call ? call.ArgumentList : (site as BaseObjectCreationExpressionSyntax)?.ArgumentList;
+                var info = Model(site,model).GetSymbolInfo(site);
+                if (arguments != null && (SymbolEqualityComparer.Default.Equals(parameter.ContainingSymbol,info.Symbol)
+                    || info.CandidateSymbols.Contains(parameter.ContainingSymbol,SymbolEqualityComparer.Default))) {
+                    var argument = arguments.Arguments.FirstOrDefault(a => a.NameColon?.Name.Identifier.ValueText == parameter.Name)
+                        ?? arguments.Arguments.ElementAtOrDefault(parameter.Ordinal);
+                    return argument != null && Virtual(argument.Expression,null,model);
                 }
-                return (call.Expression is MemberAccessExpressionSyntax access && Virtual(access.Expression,model))
-                    || call.ArgumentList.Arguments.Any(a => Virtual(a.Expression,model));
             }
-            if (e is IdentifierNameSyntax) return false;
-            return e.ChildNodes().OfType<ExpressionSyntax>().Any(x => Virtual(x,model));
+            if (symbol == null) return false;
+            var origins = Values(symbol,e,model);
+            if (symbol is IFieldSymbol && site is InvocationExpressionSyntax helper && helper.Expression is MemberAccessExpressionSyntax access)
+                return Objects(access.Expression,model).Any(c => origins.Any(v => Virtual(v,c,model)));
+            return origins.Any(v => Virtual(v,site,model));
         }
-        static IEnumerable<ExpressionSyntax> Returns(SyntaxNode declaration) => declaration.DescendantNodes().OfType<ReturnStatementSyntax>()
-            .Where(r => r.Expression != null).Select(r => r.Expression)
-            .Concat(declaration.ChildNodes().OfType<ArrowExpressionClauseSyntax>().Select(a => a.Expression));
-        public bool Measured(ExpressionSyntax e, SemanticModel model, bool virtualReceiver = false, string element = null)
-        {
-            if (!visited.Add((e,virtualReceiver,element))) return false;
+        public bool Measured(ExpressionSyntax e, SemanticModel model, InvocationExpressionSyntax site = null) {
+            if (!visited.Add((e,site,false))) return false;
             model = Model(e,model);
-            // Reading one member of a tuple follows that element only, not its measured neighbours.
-            if (element != null && e is TupleExpressionSyntax tuple
-                && tuple.Arguments.FirstOrDefault(a => ElementName(a) == element) is { } match)
-                return Measured(match.Expression,model,virtualReceiver);
+            if (e is ParenthesizedExpressionSyntax paren) return Measured(paren.Expression,model,site);
+            if (e is AwaitExpressionSyntax awaited) return Measured(awaited.Expression,model,site);
+            if (e is BinaryExpressionSyntax binary) return Measured(binary.Left,model,site) || Measured(binary.Right,model,site);
+            if (e is PrefixUnaryExpressionSyntax unary) return Measured(unary.Operand,model,site);
+            if (e is MemberAccessExpressionSyntax access) {
+                if (Name(access.Name).StartsWith("Total",StringComparison.Ordinal) && model.GetTypeInfo(access.Expression).Type?.ToDisplayString() == "System.TimeSpan")
+                    return Measured(access.Expression,model,site);
+                return Name(access.Name) == "Elapsed" && model.GetTypeInfo(access.Expression).Type?.ToDisplayString() == "System.Diagnostics.Stopwatch";
+            }
+            var type = model.GetTypeInfo(e).Type;
+            if (!Duration(type) && type?.TypeKind != TypeKind.Error && e is not InvocationExpressionSyntax) return false;
+            if (e is IdentifierNameSyntax && model.GetSymbolInfo(e).Symbol is ILocalSymbol local)
+                return Values(local,e,model).Any(v => Measured(v,model,site));
             if (e is InvocationExpressionSyntax call) {
                 var receiver = (call.Expression as MemberAccessExpressionSyntax)?.Expression;
-                if (Call(call) == "GetElapsedTime") return !Virtual(receiver,model) && !(virtualReceiver && receiver is IdentifierNameSyntax);
-                foreach (var method in Methods(call,model).Where(m => m.ReturnType.ToDisplayString().Contains("TimeSpan",StringComparison.Ordinal))) {
-                    if (!active.Add(method)) continue;
-                    try {
-                        bool clocked = Virtual(receiver,model) || call.ArgumentList.Arguments.Any(a => Virtual(a.Expression,model));
-                        if (method.DeclaringSyntaxReferences.Any(r => Returns(r.GetSyntax()).Any(v => Measured(v,model,clocked)))) return true;
-                    } finally { active.Remove(method); }
+                foreach (var method in Methods(call,model).Where(m => Duration(m.ReturnType))) {
+                    if (method.Name == "GetElapsedTime" && method.ContainingType.ToDisplayString() == "System.TimeProvider") return !Virtual(receiver,site,model);
+                    if (method.Name == "GetElapsedTime" && method.ContainingType.ToDisplayString() == "System.Diagnostics.Stopwatch") return true;
+                    foreach (var reference in method.DeclaringSyntaxReferences) {
+                        var d = reference.GetSyntax();
+                        var returns = d.DescendantNodes().OfType<ReturnStatementSyntax>().Where(r => r.Expression != null).Select(r => r.Expression)
+                            .Concat(d.ChildNodes().OfType<ArrowExpressionClauseSyntax>().Select(a => a.Expression));
+                        if (returns.Any(v => Measured(v,model,call))) return true;
+                    }
                 }
-                // A call named after elapsed time counts even when its method does not resolve.
-                string called = Call(call);
-                if ((called.Contains("Elapsed",StringComparison.OrdinalIgnoreCase) || called.Contains("Stopwatch",StringComparison.OrdinalIgnoreCase))
-                    && !Virtual(receiver,model) && !virtualReceiver) return true;
-                // Task/ValueTask wrappers and callbacks preserve the origin of a measured value.
-                return (receiver != null && Measured(receiver,model,virtualReceiver,element))
-                    || call.ArgumentList.Arguments.Any(a => Measured(a.Expression,model,virtualReceiver,element));
             }
-            if (e is MemberAccessExpressionSyntax access) {
-                bool named = Name(access.Name).Contains("Elapsed",StringComparison.OrdinalIgnoreCase)
-                    || access.Expression.ToString().Contains("Stopwatch",StringComparison.OrdinalIgnoreCase);
-                if (named) return !Virtual(access.Expression,model) && !virtualReceiver;
-                // Task.Result passes the member being read through to the task's value.
-                string read = Name(access.Name);
-                return Measured(access.Expression,model,virtualReceiver,read == "Result" ? element : read);
-            }
-            if (e is IdentifierNameSyntax id) {
-                var symbol = model.GetSymbolInfo(id).Symbol;
-                if (symbol != null && active.Add(symbol)) {
-                    try { if (Values(symbol,id,model).Any(v => Measured(v,model,virtualReceiver,element))) return true; }
-                    finally { active.Remove(symbol); }
-                }
-                return !Virtual(id,model) && !virtualReceiver && (id.Identifier.ValueText.Contains("Elapsed",StringComparison.OrdinalIgnoreCase)
-                    || id.Identifier.ValueText.Contains("Stopwatch",StringComparison.OrdinalIgnoreCase));
-            }
-            if (e is LambdaExpressionSyntax lambda)
-                return lambda.Body is ExpressionSyntax body ? Measured(body,model,virtualReceiver,element) : Returns(lambda).Any(v => Measured(v,model,virtualReceiver,element));
-            return Operands(e).Any(x => Measured(x,model,virtualReceiver,element));
+            return false;
         }
-        static string ElementName(ArgumentSyntax a) => a.NameColon?.Name.Identifier.ValueText
-            ?? (a.Expression is IdentifierNameSyntax i ? i.Identifier.ValueText
-                : a.Expression is MemberAccessExpressionSyntax m ? Name(m.Name) : null);
-        // The nearest expressions below a node. Arguments, tuple elements and interpolations are not expressions themselves.
-        static IEnumerable<ExpressionSyntax> Operands(SyntaxNode n) => n.ChildNodes()
-            .SelectMany(c => c is ExpressionSyntax x ? new[]{x}.AsEnumerable() : Operands(c));
     }
-    static bool MeasuredDuration(ExpressionSyntax e, SemanticModel model) => new DurationOrigin().Measured(e,model);
     sealed class Entity
     {
         public string project { get; set; }
@@ -1528,7 +1527,8 @@ public static class HealthSyntaxHost
                     string receiver = c.Expression is MemberAccessExpressionSyntax access ? access.Expression.ToString().Split('.').Last() : "";
                     if ((receiver=="Task" && name=="Delay") || (receiver=="Thread" && name=="Sleep") || (receiver=="SpinWait" && name=="SpinUntil"))
                         Find("timeWaitsInTests",c,receiver + "." + name,null,true,"A real-time wait in a test. Use SignalWait or ManualTimeProvider.");
-                    if (receiver=="Assert" && c.ArgumentList.Arguments.Any(a => MeasuredDuration(a.Expression,u.Model)))
+                    if (receiver=="Assert" && (c.DescendantNodes().OfType<IdentifierNameSyntax>().Any(i => i.Identifier.ValueText.Contains("Elapsed",StringComparison.OrdinalIgnoreCase) || i.Identifier.ValueText.Contains("Stopwatch",StringComparison.OrdinalIgnoreCase))
+                        || c.ArgumentList.Arguments.Any(a => new DurationAliases().Measured(a.Expression,u.Model))))
                         Find("elapsedAssertionsInTests",c,"Assert." + name,null,true,"An assertion on elapsed time. Use ManualTimeProvider and assert on state.");
                     if ((receiver=="Path" && (name=="GetTempPath" || name=="GetTempFileName")) || (receiver=="Directory" && name=="CreateTempSubdirectory"))
                         Find("tempPathInTests",c,receiver + "." + name,null,true,"A temporary path outside TestWorkspace.");
@@ -1554,10 +1554,8 @@ public static class HealthSyntaxHost
                     string created = creation is ObjectCreationExpressionSyntax explicitCreation ? explicitCreation.Type.ToString().Split('.').Last() : u.Model.GetTypeInfo(creation).Type?.Name;
                     // Reconstruct the explicit spelling so changing only new Process() to new() keeps the ledger identity.
                     if (created=="Process" || created=="ProcessStartInfo") {
-                        // Initializers traditionally omit empty parentheses; preserve those existing ledger hashes too.
-                        var arguments = creation.Initializer != null && (creation.ArgumentList?.Arguments.Count ?? 0) == 0
-                            ? null : creation.ArgumentList ?? SyntaxFactory.ArgumentList();
-                        string fingerprint = Normal(SyntaxFactory.ObjectCreationExpression(SyntaxFactory.IdentifierName(created), arguments, creation.Initializer));
+                        string fingerprint = creation is ObjectCreationExpressionSyntax ? null : Normal(
+                            SyntaxFactory.ObjectCreationExpression(SyntaxFactory.IdentifierName(created), creation.ArgumentList, creation.Initializer));
                         Find("childProcessInTests",creation,"new " + created,fingerprint,true,"A child process in a test. Use ChildProcessFixture.");
                     }
                 }

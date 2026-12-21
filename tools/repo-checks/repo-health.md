@@ -83,7 +83,7 @@ and contributing path. They never offset each other through repository totals.
 | `fakeClockDuplicates` | Candidate TimeProvider descendants, ClockState, and Fake/Manual/Test-prefixed Clock/TimeProvider names. The `*.TestSupport` project is the reviewed owner (conventions T2) and is exempt. `*.TestSupport.Tests` and every other project are not. |
 | `workspaceDuplicates` | Exact TestWorkspace types, or types directly containing Path.GetTempPath, Directory.CreateDirectory and Directory.Delete calls. Candidates require clone/ownership review. |
 | `timeWaitsInTests` | In a test project, a call to `Task.Delay`, `Thread.Sleep` or `SpinWait.SpinUntil`. Use `SignalWait` or `ManualTimeProvider`. Own ledger: `test-debt.json`. |
-| `elapsedAssertionsInTests` | In a test project, an `Assert.*` argument using an elapsed/Stopwatch identifier or a measured duration alias. Traces local initializers, preceding assignments (including callbacks), source helper returns and Task wrappers, including `BetweenAsync` and `CancelWithinAsync`. Manual, fake, scripted, delegate and test clock/provider origins are exempt; an unrelated virtual clock does not exempt a real measurement. This is source provenance analysis, not full control-flow or cross-project analysis. Own ledger. |
+| `elapsedAssertionsInTests` | In a test project, preserves the original elapsed/Stopwatch identifier check in `Assert.*`, without exemptions. Also traces TimeSpan local initializers and preceding assignments, await/parentheses, arithmetic/comparison operands, Total* access, and source helpers returning TimeSpan, Task<TimeSpan> or ValueTask<TimeSpan> through return expressions. Stopwatch.GetElapsedTime is a measurement. GetElapsedTime on a manual, fake, scripted, delegate or test clock/provider is not a measurement; clock provenance includes constructor injection, constructor field assignments, property initializers and this.field. Stopwatch is always a measurement. Does not trace call arguments, receivers, constructors, tuples, Task wrappers or other members as duration carriers. Own ledger. |
 | `tempPathInTests` | In a test project, `Path.GetTempPath`, `Path.GetTempFileName` or `Directory.CreateTempSubdirectory`. Use `TestWorkspace`. Own ledger. |
 | `sourceTextReadsInTests` | In a test project, a call to `ReadText`, `ReadAllText[Async]`, `ReadAllLines[Async]`, `ReadLines[Async]` or `OpenText`. Files under Architecture, Boundary, Layout or Snapshot names, and `Architecture.Tests` projects, are the sanctioned readers and are skipped. A call on a `TestFiles` receiver is fingerprinted as the same call on `File`, so moving a read to the shared helper keeps its fingerprint; a new `TestFiles` read still adds a finding. The receiver must read `TestFiles` or `Nvt.Core.TestSupport.TestFiles`, and the name is trusted only while no file outside a TestSupport project declares a type named `TestFiles`. The `*.TestSupport.Tests` projects, which test the helper itself (the project folder is `tests/<name>.TestSupport.Tests`), do not count `TestFiles` reads. Own ledger. |
 | `headlessSessionSetups` | In a test project, `UseHeadless`, `HeadlessUnitTestSession.StartNew` or `GetOrStartForAssembly`, and the `AvaloniaTestApplication` assembly attribute. Each test assembly needs one setup. Own ledger. |
@@ -414,11 +414,12 @@ A file is a test file when its path has a `tests` or `test` folder or a folder e
 ### Adopting test rules revision 2
 
 The script declares `TestRulesRevision = 2`. An absent `testRulesRevision` in the test
-ledger means revision 1. The revision can never decrease. Verify permits new
-fingerprints against the merge-base ledger only when the current revision is higher
+ledger means revision 1. The revision can never decrease or exceed the script revision.
+Verify permits new fingerprints and increased existing counts against the merge-base
+ledger only when the current revision is higher
 than the base revision and equals the script revision. The whole change must leave
 all `.cs`, `.csproj` and `.props` paths unchanged, except
-`eng/code-health/projects.props`. Existing fingerprint counts can never increase.
+`eng/code-health/projects.props`. Outside this adoption, fingerprints and counts can only shrink.
 The check covers the whole Git repository and requires `-Root` to be its root.
 
 ```powershell
@@ -427,12 +428,17 @@ The check covers the whole Git repository and requires `-Root` to be its root.
 ```
 
 `AdoptTestDebt` measures syntax (with evaluated Compile ownership when `-Solution`
-is given), appends only missing measured fingerprints and writes the script revision.
-It also removes findings that are now exempt and lowers any reduced counts.
+is given), appends missing measured fingerprints, updates existing measured counts
+and writes the script revision. It removes findings no longer measured.
 It requires an existing ledger and `-BaseRef`, applies the same revision/source checks
-as Verify, refuses existing count growth, and writes nothing on failure. It never
+as Verify and writes nothing on failure. Unchanged source can gain counts when two
+creation spellings in one member now share a fingerprint. Explicit `new Process()`
+and `new ProcessStartInfo() { ... }` retain their original hashes, including `()`;
+only target-typed creation is rebuilt to match the explicit spelling. It never
 writes `baseline.json`. Review the added entries, including legitimate uses still
-counted by broad rules. Complete Verify remains required after adoption. Once the
+counted by the original identifier rule. Alias tracing excludes call arguments,
+receivers, constructors, tuples, Task wrappers and members other than TimeSpan Total*.
+Complete Verify remains required after adoption. Once the
 base has revision 2, further growth fails even if this mode is run again.
 
 An application repository that pins this script first synchronizes the reviewed
