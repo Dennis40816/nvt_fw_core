@@ -34,8 +34,8 @@ public sealed partial class StableManagedExecutableLaunchLeaseTests
         Assert.True(acquired.IsAcquired, acquired.Issue.ToString());
         Assert.Equal(executable, lease.ExecutablePath);
         Assert.Equal(Path.GetDirectoryName(executable), lease.WorkingDirectory);
-        Assert.Throws<IOException>(() => File.Move(executable, executable + ".displaced"));
-        Assert.Throws<IOException>(() => File.WriteAllBytes(executable, PortableExecutable(marker: 9)));
+        Assert.Throws<IOException>(() => TestFiles.Move(executable, executable + ".displaced"));
+        Assert.Throws<IOException>(() => TestFiles.WriteAllBytes(executable, PortableExecutable(marker: 9)));
         Assert.Throws<IOException>(() => Directory.Move(workspace.PathFor("version"), workspace.PathFor("replacement")));
         Assert.True(lease.TryValidateForStart());
         lease.Dispose();
@@ -132,7 +132,7 @@ public sealed partial class StableManagedExecutableLaunchLeaseTests
         {
             Assert.True(fullyVerified.IsAcquired);
             Assert.True(fullyVerified.Lease!.TryValidateForStart());
-            Assert.Throws<IOException>(() => File.WriteAllBytes(other, [2]));
+            Assert.Throws<IOException>(() => TestFiles.WriteAllBytes(other, [2]));
         }
         var outer = await StableManagedExecutableLaunchLease.TryCreateAsync(Acquire(workspace.PathFor("version")),
             "probe.exe", bytes.Length, anotherDigest, 200000000, TestContext.Current.CancellationToken);
@@ -302,7 +302,7 @@ public sealed partial class StableManagedExecutableLaunchLeaseTests
         string[] output = await TestFiles.ReadLinesAsync(marker, TestContext.Current.CancellationToken);
         Assert.Equal(["held-start", lease.WorkingDirectory], output);
         Assert.True(lease.TryValidateForStart());
-        Assert.Throws<IOException>(() => File.Move(lease.ExecutablePath, lease.ExecutablePath + ".swapped"));
+        Assert.Throws<IOException>(() => TestFiles.Move(lease.ExecutablePath, lease.ExecutablePath + ".swapped"));
     }
 
     /// <summary>A deterministic late-child gate rejects the same runnable probe before creating any child.</summary>

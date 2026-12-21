@@ -946,16 +946,6 @@
       "path": "tests/Nvt.Core.Tests/Launcher/Coordination/ManagedActivationCoordinatorTests.Concurrency.cs"
     },
     {
-      "rule": "blockingWait",
-      "syntaxHash": "9d3ab84a1ed552d3e26d278c0c7f1260d97752025063f39ae35aab08e71f65fa",
-      "member": "Nvt.Core.Tests.Launcher.Repository.InstallationCrashProbe.Run(string,string,bool)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "GetResult",
-      "path": "tests/Nvt.Core.Tests/Launcher/Repository/RepositoryCrashTests.cs"
-    },
-    {
       "rule": "suppressions",
       "syntaxHash": "c508ea9c50db32aa50126b8fc1b242a9ce2ad35c09439a7855ca58d5e1adec68",
       "member": "Nvt.Core.Tests.Launcher.Transport.ImmutableBootstrapProcessLaunchTests.StartBootstrapTreeCore(string,string,string,bool,out AnonymousPipeClientStream?,out int,int)",
@@ -3197,16 +3187,6 @@
     },
     {
       "rule": "IDE1006",
-      "syntaxHash": "c84b4db65171ca15576bcbe28f932ffc35b9e32d983f01cc2e6ed3cd02faf0ce",
-      "member": "Nvt.Core.Tests.Launcher.Persistence.StatePublicationTests.fields:Prior",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/Launcher/Persistence/StatePublicationTests.cs"
-    },
-    {
-      "rule": "IDE1006",
       "syntaxHash": "1c94bff5cdeab376c34bac3927ef9f96387458a1fcb9ba8c1b7b48e5232ccaa3",
       "member": "Nvt.Core.Tests.Launcher.Transport.LinkedBootstrapTests.fields:ClosedHandles",
       "count": 1,
@@ -3234,16 +3214,6 @@
       "owner": "NVT CORE",
       "symbol": "IDE1006",
       "path": "tests/Nvt.Core.Tests/Launcher/Transport/LinkedBootstrapTests.cs"
-    },
-    {
-      "rule": "IDE1006",
-      "syntaxHash": "e5528c1dab0dbba3d0ff70920cbc3d85e78fee76f15d6ab12dac58a484516817",
-      "member": "Nvt.Core.Tests.Launcher.Verification.BoundedArchiveReaderTests.fields:SampleBytes",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "IDE1006",
-      "path": "tests/Nvt.Core.Tests/Launcher/Verification/BoundedArchiveReaderTests.cs"
     },
     {
       "rule": "IDE1006",
@@ -4227,52 +4197,12 @@
     },
     {
       "rule": "RS0030",
-      "syntaxHash": "0a9c952cc0f2b2b8574db1b5a34b063ebb6596c8a84594e0c13e7615823b942c",
-      "member": "Nvt.Core.Tests.Launcher.Windows.StableManagedExecutableLaunchLeaseTests.AcquiredApplicationLeaseDeniesExecutableSwapUntilReleased()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.IO.File.Move(System.String,System.String)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Windows/StableManagedExecutableLaunchLeaseTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "076bcfaf51e97d51ffe8058ac97e992359b23cd3b8744c9d4f4bd9849202694b",
-      "member": "Nvt.Core.Tests.Launcher.Windows.StableManagedExecutableLaunchLeaseTests.AcquiredApplicationLeaseDeniesExecutableSwapUntilReleased()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.IO.File.WriteAllBytes(System.String,System.Byte[])",
-      "path": "tests/Nvt.Core.Tests/Launcher/Windows/StableManagedExecutableLaunchLeaseTests.cs"
-    },
-    {
-      "rule": "RS0030",
       "syntaxHash": "cf2a97e05ef36819da517f0229810667d27c664d593dd5a84d76820e59ca82b6",
       "member": "Nvt.Core.Tests.Launcher.Windows.StableManagedExecutableLaunchLeaseTests.CopyProbe(TestWorkspace)",
       "count": 1,
       "project": "Nvt.Core.Tests",
       "owner": "NVT CORE",
       "symbol": "M:System.IO.File.Copy(System.String,System.String)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Windows/StableManagedExecutableLaunchLeaseTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "d73d482cb5dbd868e173eb249b242ae952a1c3fbf3a7e1bb8a9bc127fc3a904f",
-      "member": "Nvt.Core.Tests.Launcher.Windows.StableManagedExecutableLaunchLeaseTests.SharedProbeStartsFromDescriptorPathWhileLeaseIsHeld()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.IO.File.Move(System.String,System.String)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Windows/StableManagedExecutableLaunchLeaseTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "604f562ff1017a24e78c40ccbf4aba7cf8caf446c1f50740874faa63a85a6b31",
-      "member": "Nvt.Core.Tests.Launcher.Windows.StableManagedExecutableLaunchLeaseTests.VerifiedTreeDoesNotRehashContentButOuterLauncherDoes()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.IO.File.WriteAllBytes(System.String,System.ReadOnlySpan{System.Byte})",
       "path": "tests/Nvt.Core.Tests/Launcher/Windows/StableManagedExecutableLaunchLeaseTests.cs"
     },
     {
@@ -12934,16 +12864,6 @@
       "owner": "NVT CORE",
       "symbol": "pragma:CA2000",
       "path": "src/Nvt.Core/Processes/SystemExternalProcessRunner.cs"
-    },
-    {
-      "rule": "VSTHRD002",
-      "syntaxHash": "fb9097b4a4b79e2c76fe77863de2bf5089e7a4b2740bb0ae68371371f0aec497",
-      "member": "Nvt.Core.Tests.Launcher.Repository.InstallationCrashProbe.Run(string,string,bool)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "VSTHRD002",
-      "path": "tests/Nvt.Core.Tests/Launcher/Repository/RepositoryCrashTests.cs"
     },
     {
       "rule": "VSTHRD002",

@@ -11,7 +11,7 @@ namespace Nvt.Core.Tests.Launcher.Verification;
 public sealed class BoundedArchiveReaderTests
 {
     private const long FrozenExpandedBytes = 536_870_912;
-    private static readonly byte[] SampleBytes = [1, 2, 3, 4, 5, 6, 7, 8];
+    private static readonly byte[] _sampleBytes = [1, 2, 3, 4, 5, 6, 7, 8];
 
     /// <summary>Actual entry bytes stop at the original one-byte overflow sentinel.</summary>
     [Fact]
@@ -298,7 +298,7 @@ public sealed class BoundedArchiveReaderTests
     [Fact]
     public async Task ShortCopyPreservesActualConsumptionAndWrittenPrefix()
     {
-        await using var source = new MemoryStream(SampleBytes, writable: false);
+        await using var source = new MemoryStream(_sampleBytes, writable: false);
         await using var destination = new MemoryStream();
         var budget = new ExpandedByteBudget(32);
         int transferred = 0;
@@ -312,23 +312,23 @@ public sealed class BoundedArchiveReaderTests
         Assert.Equal(8, result.Length);
         Assert.Equal(8, budget.ConsumedBytes);
         Assert.Equal(8, transferred);
-        Assert.Equal(SampleBytes, destination.ToArray());
+        Assert.Equal(_sampleBytes, destination.ToArray());
     }
 
     /// <summary>Successful copying hashes canonical lowercase SHA-256 and keeps both borrowed streams open.</summary>
     [Fact]
     public async Task CopyHashesExactBytesAndLeavesBorrowedStreamsOpen()
     {
-        await using var source = new MemoryStream(SampleBytes, writable: false);
+        await using var source = new MemoryStream(_sampleBytes, writable: false);
         await using var destination = new MemoryStream();
-        var budget = new ExpandedByteBudget(SampleBytes.Length);
+        var budget = new ExpandedByteBudget(_sampleBytes.Length);
 
         BoundedArchiveReadResult result = await BoundedArchiveReader.CopyAndHashAsync(
-            source, SampleBytes.Length, budget, destination, TestContext.Current.CancellationToken);
+            source, _sampleBytes.Length, budget, destination, TestContext.Current.CancellationToken);
 
         Assert.True(result.IsSuccess);
-        Assert.Equal(Convert.ToHexString(SHA256.HashData(SampleBytes)).ToLowerInvariant(), result.Sha256);
-        Assert.Equal(SampleBytes, destination.ToArray());
+        Assert.Equal(Convert.ToHexString(SHA256.HashData(_sampleBytes)).ToLowerInvariant(), result.Sha256);
+        Assert.Equal(_sampleBytes, destination.ToArray());
         Assert.True(source.CanRead);
         Assert.True(destination.CanWrite);
         Assert.Equal(0, budget.RemainingBytes);
@@ -482,7 +482,7 @@ public sealed class BoundedArchiveReaderTests
     public async Task CallbackFaultPreservesWriteBeforeNotification()
     {
         var fault = new InvalidOperationException("Synthetic callback fault.");
-        await using var source = new MemoryStream(SampleBytes, writable: false);
+        await using var source = new MemoryStream(_sampleBytes, writable: false);
         await using var destination = new MemoryStream();
         var budget = new ExpandedByteBudget(8);
 
@@ -492,7 +492,7 @@ public sealed class BoundedArchiveReaderTests
 
         Assert.Same(fault, observed);
         Assert.Equal(8, budget.ConsumedBytes);
-        Assert.Equal(SampleBytes, destination.ToArray());
+        Assert.Equal(_sampleBytes, destination.ToArray());
         Assert.True(source.CanRead);
         Assert.True(destination.CanWrite);
     }
@@ -503,14 +503,14 @@ public sealed class BoundedArchiveReaderTests
     {
         using var workspace = TestWorkspace.Create();
         string path = workspace.GetPath("payload.dat");
-        await TestFiles.WriteAllBytesAsync(path, SampleBytes, TestContext.Current.CancellationToken);
+        await TestFiles.WriteAllBytesAsync(path, _sampleBytes, TestContext.Current.CancellationToken);
         var budget = new ExpandedByteBudget(8);
 
         BoundedArchiveReadResult result = await BoundedArchiveReader.ReadFileAndHashAsync(
             path, 8, budget, TestContext.Current.CancellationToken);
 
         Assert.True(result.IsSuccess);
-        Assert.Equal(Convert.ToHexString(SHA256.HashData(SampleBytes)).ToLowerInvariant(), result.Sha256);
+        Assert.Equal(Convert.ToHexString(SHA256.HashData(_sampleBytes)).ToLowerInvariant(), result.Sha256);
         using var exclusive = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
         Assert.Equal(8, exclusive.Length);
     }
