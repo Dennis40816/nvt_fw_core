@@ -243,11 +243,19 @@ Choice 標籤保留原有文字色。文字 class 保留中性角色，僅啟用
 | Button and chip corners / 按鈕與膠囊圓角 | `NfcPillCornerRadius` = 999。Toned icon buttons / 色調圖示按鈕：`NfcCompactCornerRadius` = 6 |
 | Text padding / 文字內距 | 14 horizontal / 水平, 0 vertical / 垂直 |
 | Icon button / 圖示按鈕 | 32 × 32, padding / 內距 0. `small`: `Nvt.Button.SmallIconSize` = 26 |
-| Button and chip border / 按鈕與膠囊邊界 | 1 |
+| Button border / 按鈕邊界 | `Nvt.Button.BorderThickness` = Thickness 1 |
+| Primary pressed frame (selected, or keeping its colours) / 主要按鈕按下邊界（已選取或保留原色） | `Nvt.Button.PrimaryPressedBorderThickness` = Thickness 2 |
+| Marked flat ghost border / 標記平面按鈕邊界 | `Nvt.Button.MarkedBorderThickness` = Thickness 2 |
+| Status chip border / 狀態膠囊邊界 | `Nvt.ChipStatus.BorderThickness` = Thickness 1 |
 | Single-line field guidance / 單行欄位原則 | 32, padding / 內距 `12,0`, Pill / Square radius / 圓角 `999` / `6` |
 | Spacing / 間距 | `NfcSpace2/4/8/12/16/24`; `NfcFieldSpacing` = 4 |
 
 以上皆為邏輯像素，不再額外乘 DPI。按鈕內容置中、單行、字元省略並裁切；圖示角色繼承所組合色彩角色。焦點需容器預留 4 px；相鄰控制項建議間隔 8 px。接合邊為零圓角；多行編輯器與資料視覺不套用 32 px。字型與字型 fallback 不變。`FormStyles.axaml` 提供共用輸入控制項樣式。
+
+按鈕與狀態膠囊的外框線寬 token 在 `ThemeTokens.axaml`，soft toggle 的外框線寬 token 在 `ToggleTokens.axaml`。
+六個都是經 `DynamicResource` 讀取的 `Thickness` 資源。應用程式或視窗資源可以覆寫，控制項顯示前後都可以。
+預設值讓兩種主題與兩種外形維持原有外框。已勾選的 soft toggle 在指標停留時使用 pointer-over 線寬，指標離開後回到已勾選線寬。
+沒有 `marked` 的 `flat` 按鈕維持 0 線寬。
 
 ## 按鈕角色與狀態
 
@@ -1769,6 +1777,8 @@ compact 開關的 `Nvt.Toggle.CompactSwitchKnobTravel` 也是如此。
 | `Nvt.Toggle.CompactSwitchFocusHeight` | `28` | `28` |
 | `Nvt.Toggle.PressedTransform` | `scale(0.98)` | `scale(0.98)` |
 | `Nvt.Toggle.SoftPadding` | `12,0` | `12,0` |
+| `Nvt.Toggle.SoftCheckedBorderThickness` | `1` | `1` |
+| `Nvt.Toggle.SoftCheckedPointerOverBorderThickness` | `2` | `2` |
 
 請參閱 [導入後微調指南](../post-adoption-tuning.zh-TW.md)，了解 token 歸屬、共用調整、對比檢查與控制項圖表輸出。
 
