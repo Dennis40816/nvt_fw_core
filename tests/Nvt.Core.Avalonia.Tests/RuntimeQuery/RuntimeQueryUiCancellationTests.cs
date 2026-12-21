@@ -3,7 +3,6 @@
 using System.IO.Pipes;
 using System.Text;
 using Avalonia.Headless.XUnit;
-using Avalonia.Threading;
 using Nvt.Core.Avalonia.RuntimeQuery;
 using Nvt.Core.Avalonia.Threading;
 using Nvt.Core.RuntimeQuery;
@@ -28,7 +27,7 @@ public sealed class RuntimeQueryUiCancellationTests
             (_, _) => throw new InvalidOperationException("Cancellation must not map to a dispatcher failure."));
         try
         {
-            RuntimeQueryTestValues.DispatcherField.SetValue(null, dispatcherAvailable ? Dispatcher.UIThread : null);
+            RuntimeQueryTestValues.DispatcherField.SetValue(null, dispatcherAvailable ? UiThread.RegisterCurrentDispatcher() : null);
             var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => handler(null, "1", cancellation.Token));
             Assert.Equal(cancellation.Token, error.CancellationToken);
         }
@@ -53,7 +52,7 @@ public sealed class RuntimeQueryUiCancellationTests
         }, RuntimeQueryTestValues.NfhError);
         try
         {
-            UiThread.RegisterRunningDispatcher(Dispatcher.UIThread);
+            UiThread.RegisterCurrentDispatcher();
             var execution = Task.Run(() =>
             {
                 var pending = handler(null, "1", cancellation.Token);
@@ -91,7 +90,7 @@ public sealed class RuntimeQueryUiCancellationTests
         }, RuntimeQueryTestValues.NfhError);
         try
         {
-            UiThread.RegisterRunningDispatcher(Dispatcher.UIThread);
+            UiThread.RegisterCurrentDispatcher();
             var execution = handler(null, "1", cancellation.Token);
             await entered.Task.WaitAsync(RuntimeQueryTestValues.WaitBound, TestContext.Current.CancellationToken);
             await cancellation.CancelAsync();
@@ -133,7 +132,7 @@ public sealed class RuntimeQueryUiCancellationTests
         await using var client = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
         try
         {
-            UiThread.RegisterRunningDispatcher(Dispatcher.UIThread);
+            UiThread.RegisterCurrentDispatcher();
             server.Start();
             await client.ConnectAsync(1500, timeout.Token);
             await client.WriteAsync(Encoding.UTF8.GetBytes("{\"version\":\"1\",\"command\":\"probe\",\"args\":null}\n"), timeout.Token);

@@ -2,6 +2,7 @@
 
 using System.Diagnostics;
 using System.Reflection;
+using Nvt.Core.Processes;
 using Nvt.Core.Tests.TestProbe;
 using Xunit;
 
@@ -9,7 +10,7 @@ namespace Nvt.Core.Tests.LinkedProbe;
 
 internal sealed class LinkedProbeWorkspace : IAsyncDisposable
 {
-    private static readonly TimeSpan Bound = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan _bound = TimeSpan.FromSeconds(5);
     private readonly List<Process> _processes = [];
     private readonly Nvt.Core.TestSupport.TestWorkspace _workspace = Nvt.Core.TestSupport.TestWorkspace.Create();
     internal string Root => _workspace.RootPath;
@@ -38,9 +39,8 @@ internal sealed class LinkedProbeWorkspace : IAsyncDisposable
             info.ArgumentList.Add(argument);
         }
         configure?.Invoke(info);
-        var process = new Process { StartInfo = info };
+        var process = Assert.IsType<Process>(ProcessLaunchGate.Start(info));
         _processes.Add(process);
-        Assert.True(process.Start());
         return process;
     }
 
@@ -61,7 +61,7 @@ internal sealed class LinkedProbeWorkspace : IAsyncDisposable
     internal static async Task ExitAsync(Process process, int expected)
     {
         await process.WaitForExitAsync(TestContext.Current.CancellationToken)
-            .WaitAsync(Bound, TestContext.Current.CancellationToken);
+            .WaitAsync(_bound, TestContext.Current.CancellationToken);
         Assert.Equal(expected, process.ExitCode);
     }
 
@@ -70,7 +70,7 @@ internal sealed class LinkedProbeWorkspace : IAsyncDisposable
         var errors = new List<Exception>();
         foreach (Process process in _processes)
         {
-            try
+            Exception? error = await Record.ExceptionAsync(async () =>
             {
                 if (!process.HasExited)
                 {
@@ -84,15 +84,12 @@ internal sealed class LinkedProbeWorkspace : IAsyncDisposable
                     }
                 }
                 await process.WaitForExitAsync(TestContext.Current.CancellationToken)
-                    .WaitAsync(Bound, TestContext.Current.CancellationToken);
-            }
-            catch (Exception error)
+                    .WaitAsync(_bound, TestContext.Current.CancellationToken);
+            });
+            process.Dispose();
+            if (error is not null)
             {
                 errors.Add(error);
-            }
-            finally
-            {
-                process.Dispose();
             }
         }
         await _workspace.DisposeAsync();

@@ -373,7 +373,7 @@ public sealed class SystemExternalProcessRunnerTests
 
             if (run.IsCompleted)
             {
-                ExternalProcessResult result = await run;
+                ExternalProcessResult result = await run.WaitAsync(cancellationToken);
                 Assert.Fail(
                     "The test process exited before publishing readiness: " +
                     $"exit={result.ExitCode}, timedOut={result.TimedOut}, stderr={result.StandardError}");

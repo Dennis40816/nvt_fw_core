@@ -2,7 +2,7 @@
 
 using Nvt.Core.TestSupport;
 using Avalonia.Headless.XUnit;
-using Avalonia.Threading;
+using Nvt.Core.Avalonia.Threading;
 using Nvt.Core.Avalonia.MessageCenter;
 using Nvt.Core.MessageCenter;
 using Xunit;
@@ -16,15 +16,16 @@ public sealed partial class PresentationTests
     [AvaloniaFact]
     public async Task RefreshCommandPublishesProgressUntilHostReloadCompletes()
     {
-        Assert.True(Dispatcher.UIThread.CheckAccess());
+        var dispatcher = UiThread.RegisterCurrentDispatcher();
+        Assert.True(dispatcher.CheckAccess());
         var entered = Gate();
         var release = Gate();
         var fixture = new Fixture(refresh: (vm, token) => vm.RefreshWithProgressAsync(async refreshToken =>
         {
-            Assert.True(Dispatcher.UIThread.CheckAccess());
+            Assert.True(dispatcher.CheckAccess());
             entered.SetResult();
             await release.Task.WaitAsync(refreshToken);
-            Assert.True(Dispatcher.UIThread.CheckAccess());
+            Assert.True(dispatcher.CheckAccess());
         }, token));
         Facade vm = fixture.ViewModel;
         vm.ReportExportFailure();

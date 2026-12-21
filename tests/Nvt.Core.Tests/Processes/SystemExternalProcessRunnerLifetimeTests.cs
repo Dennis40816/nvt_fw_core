@@ -503,7 +503,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
         internal void Block(Process process)
         {
             Capture(process);
-            _open.Task.Wait();
+            TaskBlock.UntilComplete(_open.Task);
             process.Kill(entireProcessTree: true);
         }
 
