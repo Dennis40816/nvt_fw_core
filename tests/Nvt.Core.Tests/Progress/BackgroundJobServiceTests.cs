@@ -561,11 +561,11 @@ public sealed class BackgroundJobServiceTests
     // These callbacks are synchronous. Another thread must acquire the service lock before they return.
     private static BackgroundJobSnapshot<TestProgress, TestResult> ReadSnapshotOnAnotherThread(
         BackgroundJobService<TestProgress, TestResult> service) =>
-        Task.Run(() => service.Snapshot).WaitAsync(TestContext.Current.CancellationToken).GetAwaiter().GetResult();
+        TaskBlock.UntilComplete(Task.Run(() => service.Snapshot).WaitAsync(TestContext.Current.CancellationToken));
 
     // A synchronous cancellation callback cannot await its gate.
     private static void WaitForCallbackGate(Task gate) =>
-        gate.WaitAsync(TestContext.Current.CancellationToken).GetAwaiter().GetResult();
+        TaskBlock.UntilComplete(gate.WaitAsync(TestContext.Current.CancellationToken));
 
     private sealed record TestProgress(int Completed, int Total, string StepText);
 

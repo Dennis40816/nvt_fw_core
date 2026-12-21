@@ -44,9 +44,14 @@ public sealed class WorkspaceShellTests
         var footer = new TextBlock { Text = "Footer" };
         var shell = new WorkspaceShell
         {
-            Title = "Workspace title", Subtitle = "Workspace subtitle", HeaderRight = headerRight,
-            SummaryContent = summary, ToolbarContent = toolbar, LeftContent = left,
-            RightContent = right, FooterContent = footer,
+            Title = "Workspace title",
+            Subtitle = "Workspace subtitle",
+            HeaderRight = headerRight,
+            SummaryContent = summary,
+            ToolbarContent = toolbar,
+            LeftContent = left,
+            RightContent = right,
+            FooterContent = footer,
         };
         Window host = PanelsTestHost.Create(shell);
         try
@@ -93,12 +98,7 @@ public sealed class WorkspaceShellTests
             ContentPresenter footerPresenter = Presenter(shell, footer);
             Assert.Same(layout, footerPresenter.GetVisualParent());
             Assert.Equal(4, Grid.GetRow(footerPresenter));
-            Assert.True(headerRight.IsEffectivelyVisible);
-            Assert.True(summary.IsEffectivelyVisible);
-            Assert.True(toolbar.IsEffectivelyVisible);
-            Assert.True(left.IsEffectivelyVisible);
-            Assert.True(right.IsEffectivelyVisible);
-            Assert.True(footer.IsEffectivelyVisible);
+            Assert.All(new[] { headerRight, summary, toolbar, left, right, footer }, slot => Assert.True(slot.IsEffectivelyVisible));
             Assert.True(left.Bounds.Width > 0);
             Assert.True(right.Bounds.Width > 0);
             Assert.True(summary.TranslatePoint(default, shell)!.Value.Y < toolbar.TranslatePoint(default, shell)!.Value.Y);
