@@ -1394,6 +1394,354 @@ class Sample {
         path.write_text(json.dumps(ledger, indent=2) + "\n")
         self.assert_exit(2, self.run_health("Verify", "-BaseRef", self.base), "not a test-duplication rule")
 
+    def test_target_typed_process_creations_keep_explicit_fingerprints(self) -> None:
+        template = ('using System.Diagnostics; class One { Process p = %s(); '
+                    'void M() { ProcessStartInfo s = %s() { FileName = "probe" }; } }')
+        path = "tests/Fixture.Tests/One.cs"
+        self.write(path, template % ("new Process", "new ProcessStartInfo"))
+        before = [f for f in self.measure()["findings"] if f["rule"] == "childProcessInTests"]
+        self.write(path, template % ("new", "new"))
+        after = [f for f in self.measure()["findings"] if f["rule"] == "childProcessInTests"]
+        keys = lambda fs: sorted((f["member"], f["symbol"], f["syntaxHash"], f["count"]) for f in fs)
+        self.assertEqual(2, len(before))
+        self.assertEqual(keys(before), keys(after))
+        self.write(path, (template % ("new Process", "new ProcessStartInfo"))
+                   .replace('new ProcessStartInfo()', 'new ProcessStartInfo'))
+        without_parentheses = [f for f in self.measure()["findings"] if f["rule"] == "childProcessInTests"]
+        self.assertNotEqual(keys(before), keys(without_parentheses))
+        for spelling, findings in (("new ProcessStartInfo() { FileName = \"probe\" }", before),
+                                   ("new ProcessStartInfo { FileName = \"probe\" }", without_parentheses)):
+            tokens = spelling.replace("()", " ( ) ").replace("{", " { ").replace("}", " } ").replace("=", " = ")
+            expected = hashlib.sha256(" ".join(tokens.split()).encode()).hexdigest()
+            self.assertEqual(expected, next(f["syntaxHash"] for f in findings if f["symbol"] == "new ProcessStartInfo"))
+        self.write(path, 'class One { System.Text.StringBuilder b = new(); }')
+        self.assertEqual(0, self.rule_counts()["childProcessInTests"])
+
+    def test_readlines_async_and_sync_use_the_shared_reader_fingerprint_and_exemptions(self) -> None:
+        sample = 'class One { void M(string p) { %s.ReadLines(p); %s.ReadLinesAsync(p); } }'
+        self.write("tests/Fixture.Tests/One.cs", sample % ("File", "File"))
+        before = self.source_reads()
+        self.assertEqual(2, len(before))
+        self.write("tests/Fixture.Tests/One.cs", sample % ("TestFiles", "Nvt.Core.TestSupport.TestFiles"))
+        self.assertEqual(before, self.source_reads())
+        self.write("tests/Fixture.Tests/ArchitectureRules.cs", sample % ("File", "File"))
+        self.write("tests/Nvt.Core.TestSupport/Reader.cs", sample % ("File", "File"))
+        self.write("tests/Nvt.Core.TestSupport.Tests/Reader.cs", sample % ("TestFiles", "TestFiles"))
+        self.assertEqual(before, self.source_reads())
+
+    DURATION_SAMPLE = '''using System;
+using System.Threading.Tasks;
+class ManualTimeProvider : TimeProvider { }
+class ScriptedTimeProvider : TimeProvider { }
+class PhaseRecorder(TimeProvider time = null) {
+    TimeProvider clock = time ?? TimeProvider.System;
+    public async Task<TimeSpan> BetweenAsync() { return clock.GetElapsedTime(0); }
+}
+class One {
+    static async Task<TimeSpan> CancelWithinAsync() {
+        var returned = Task.Run(() => { return TimeProvider.System.GetElapsedTime(0); });
+        return await returned.WaitAsync(TimeSpan.FromSeconds(1));
+    }
+    async Task M() {
+        var phases = new PhaseRecorder(%s);
+        var first = await phases.BetweenAsync();
+        TimeSpan renamed;
+        renamed = first;
+        Assert.True(renamed < TimeSpan.FromSeconds(1));
+        var cancelled = await CancelWithinAsync();
+        Assert.True(cancelled < TimeSpan.FromSeconds(1));
+    }
+}
+'''
+
+    def test_duration_aliases_follow_initializers_assignments_and_source_helpers(self) -> None:
+        self.write("tests/Fixture.Tests/One.cs", self.DURATION_SAMPLE % "TimeProvider.System")
+        self.assertEqual(2, self.rule_counts()["elapsedAssertionsInTests"])
+
+    def test_duration_helper_with_unresolved_product_arguments_is_still_measured(self) -> None:
+        sample = self.DURATION_SAMPLE.replace("BetweenAsync()", "BetweenAsync(ProductPhase phase)", 1)
+        sample = sample.replace("phases.BetweenAsync()", "phases.BetweenAsync(ProductPhase.Start)")
+        self.write("tests/Fixture.Tests/One.cs", sample % "TimeProvider.System")
+        self.assertEqual(2, self.rule_counts()["elapsedAssertionsInTests"])
+
+    def test_only_legacy_names_are_found_inside_wrappers(self) -> None:
+        self.write("tests/Fixture.Tests/One.cs", '''using System;
+using System.Diagnostics;
+class Box { public Box(TimeSpan value) { } }
+class One { void M(Stopwatch watch, Box expected) {
+    var spent = watch.Elapsed;
+    Assert.Equal((0, spent), (0, TimeSpan.Zero));
+    Assert.True(false, $"took {spent}");
+    Assert.Equal(expected, new Box(spent));
+    Assert.True(ElapsedSince(1) < TimeSpan.FromSeconds(1));
+    var result = (Response: expected, Elapsed: spent);
+    Assert.True(result.Elapsed < TimeSpan.FromSeconds(1));
+    Assert.Equal(expected, result.Response);
+    Assert.Equal(expected, Task.Run(() => (Response: expected, Elapsed: spent)).Result.Response);
+} }''')
+        self.assertEqual(3, self.rule_counts()["elapsedAssertionsInTests"])
+
+    def test_virtual_duration_aliases_are_exempt_without_hiding_a_real_measurement(self) -> None:
+        for provider in ("ManualTimeProvider", "ScriptedTimeProvider"):
+            with self.subTest(provider=provider):
+                sample = self.DURATION_SAMPLE % ("new " + provider + "()")
+                self.write("tests/Fixture.Tests/One.cs", sample)
+                self.assertEqual(1, self.rule_counts()["elapsedAssertionsInTests"])
+                # Shared TestSupport clocks are unresolved in framework-only compilation.
+                self.write("tests/Fixture.Tests/One.cs", sample.replace("class " + provider + " : TimeProvider { }", ""))
+                self.assertEqual(1, self.rule_counts()["elapsedAssertionsInTests"])
+
+    def test_direct_virtual_elapsed_values_and_unrelated_durations_are_not_debt(self) -> None:
+        self.write("tests/Fixture.Tests/One.cs", '''using System;
+class ManualTimeProvider : TimeProvider { }
+class One { void M() {
+    TimeProvider clock = new ManualTimeProvider();
+    var measured = clock.GetElapsedTime(0);
+    var duration = TimeSpan.FromSeconds(1);
+    Assert.Equal(duration, measured);
+    Assert.True(clock.GetElapsedTime(0) == duration);
+    Assert.True(duration > TimeSpan.Zero);
+} }''')
+        self.assertEqual(1, self.rule_counts()["elapsedAssertionsInTests"])
+
+    def test_duration_aliases_include_totals_arithmetic_parentheses_and_value_task_returns(self) -> None:
+        self.write("tests/Fixture.Tests/One.cs", '''using System; using System.Diagnostics; using System.Threading.Tasks;
+class One {
+    static async ValueTask<TimeSpan> Measure(Stopwatch watch) { return (watch.Elapsed); }
+    async Task M(Stopwatch watch) {
+        var first = await Measure(watch);
+        TimeSpan second;
+        second = first + TimeSpan.FromSeconds(1);
+        Assert.True((second).TotalMilliseconds < 1);
+        Assert.True(TimeSpan.Zero < second - TimeSpan.FromSeconds(1));
+        TimeSpan later = TimeSpan.Zero;
+        Assert.Equal(TimeSpan.Zero, later);
+        later = watch.Elapsed;
+    }
+}''')
+        self.assertEqual(2, self.rule_counts()["elapsedAssertionsInTests"])
+
+    def test_non_duration_diamond_aliases_finish_without_findings(self) -> None:
+        chain = "var a0 = 1; " + " ".join(f"var a{i} = a{i-1} + a{i-1};" for i in range(1, 31))
+        self.write("tests/Fixture.Tests/One.cs", "class One { void M() { " + chain + " Assert.Equal(1, a30); } }")
+        self.assertEqual(0, self.rule_counts()["elapsedAssertionsInTests"])
+
+    def test_alias_tracing_does_not_follow_arguments_receivers_constructors_or_other_members(self) -> None:
+        self.write("tests/Fixture.Tests/One.cs", '''using System; using System.Diagnostics;
+class Recorder { public Recorder(TimeSpan value) {} public string Name => ""; }
+class One {
+    static int Count(TimeSpan value) => 1;
+    void M(Stopwatch watch) {
+        Assert.True(watch.IsRunning);
+        var name = new Recorder(watch.Elapsed).Name;
+        var count = Count(watch.Elapsed);
+        var tuple = (Duration: watch.Elapsed, Count: 1);
+        Assert.Equal("", name);
+        Assert.Equal(1, count);
+        Assert.Equal(TimeSpan.Zero, tuple.Duration);
+        var seconds = watch.Elapsed.TotalSeconds;
+        Assert.True(seconds < 1);
+    }
+}''')
+        self.assertEqual(0, self.rule_counts()["elapsedAssertionsInTests"])
+
+    def test_clock_injection_through_test_constructor_property_and_this_field(self) -> None:
+        self.write("tests/Fixture.Tests/One.cs", '''using System; using System.Threading.Tasks;
+class ManualTimeProvider : TimeProvider {}
+class Recorder {
+    readonly TimeProvider clock;
+    public Recorder(TimeProvider clock) { this.clock = clock; }
+    public TimeSpan Between() => this.clock.GetElapsedTime(0);
+}
+static class Timing {
+    static readonly TimeProvider clock = new ManualTimeProvider();
+    public static TimeSpan Read() => clock.GetElapsedTime(0);
+}
+class One {
+    readonly Recorder recorder;
+    TimeProvider Clock { get; } = new ManualTimeProvider();
+    readonly TimeProvider clock;
+    public One() { clock = new ManualTimeProvider(); recorder = new Recorder(clock); }
+    void M() {
+        var first = recorder.Between();
+        var other = new Recorder(Clock);
+        var second = other.Between();
+        var third = this.clock.GetElapsedTime(0);
+        Assert.Equal(TimeSpan.Zero, first);
+        Assert.Equal(TimeSpan.Zero, second);
+        Assert.Equal(TimeSpan.Zero, third);
+        var fourth = this.Own();
+        var fifth = Timing.Read();
+        Assert.Equal(TimeSpan.Zero, fourth);
+        Assert.Equal(TimeSpan.Zero, fifth);
+    }
+    TimeSpan Own() => clock.GetElapsedTime(0);
+}''')
+        self.assertEqual(0, self.rule_counts()["elapsedAssertionsInTests"])
+
+    def test_unused_virtual_clock_never_hides_stopwatch_or_system_measurement(self) -> None:
+        self.write("tests/Fixture.Tests/One.cs", '''using System; using System.Diagnostics;
+class ManualTimeProvider : TimeProvider {}
+class One {
+    static TimeSpan Measure(ManualTimeProvider unused, Stopwatch watch) => watch.Elapsed;
+    static TimeSpan Real(ManualTimeProvider unused) => TimeProvider.System.GetElapsedTime(0);
+    void M(Stopwatch watch) {
+        var duration = Measure(new ManualTimeProvider(), watch);
+        var other = Real(new ManualTimeProvider());
+        Assert.True(duration.TotalSeconds < 1);
+        Assert.True(other < TimeSpan.FromSeconds(1));
+    }
+}''')
+        self.assertEqual(2, self.rule_counts()["elapsedAssertionsInTests"])
+
+    def test_a_field_clock_set_from_a_real_local_and_a_static_stopwatch_reading_are_measured(self) -> None:
+        self.write("tests/Fixture.Tests/One.cs", '''using System; using System.Diagnostics;
+class Recorder {
+    readonly TimeProvider clock;
+    public Recorder() { var source = TimeProvider.System; clock = source; }
+    public TimeSpan Between() => clock.GetElapsedTime(0);
+}
+class One { void M() {
+    var recorder = new Recorder();
+    var spent = recorder.Between();
+    var took = Stopwatch.GetElapsedTime(0);
+    Assert.True(spent < TimeSpan.FromSeconds(1));
+    Assert.True(took < TimeSpan.FromSeconds(1));
+} }''')
+        self.assertEqual(2, self.rule_counts()["elapsedAssertionsInTests"])
+
+    def test_an_untraced_receiver_and_an_inaccessible_overload_keep_real_timing(self) -> None:
+        self.write("tests/Fixture.Tests/One.cs", '''using System; using System.Diagnostics;
+class ManualTimeProvider : TimeProvider {}
+class Recorder {
+    readonly TimeProvider clock;
+    public Recorder(TimeProvider time = null) { clock = time ?? new ManualTimeProvider(); }
+    public TimeSpan Between() => clock.GetElapsedTime(0);
+}
+static class Probe {
+    public static TimeSpan Read(object key) => Stopwatch.GetElapsedTime(0);
+    private static TimeSpan Read(string key) => TimeSpan.Zero;
+}
+class One {
+    static Recorder Real() => new Recorder(TimeProvider.System);
+    void M() {
+        var recorder = Real();
+        var spent = recorder.Between();
+        var read = Probe.Read("a");
+        Assert.True(spent < TimeSpan.FromSeconds(1));
+        Assert.True(read < TimeSpan.FromSeconds(1));
+    }
+}''')
+        self.assertEqual(2, self.rule_counts()["elapsedAssertionsInTests"])
+
+    def test_reviewed_fake_names_need_two_files_and_still_skip_partials(self) -> None:
+        self.write("tests/Fixture.Tests/A.cs", "namespace A; class InlineProgress {} class UnusedRepositories {} class Other {} partial class FakeSplit {}")
+        self.assertEqual(0, self.rule_counts()["sameNameFakes"])
+        self.write("tests/Fixture.Tests/B.cs", "namespace B; class InlineProgress {} class UnusedRepositories {} class Other {} partial class FakeSplit {}")
+        self.assertEqual(4, self.rule_counts()["sameNameFakes"])
+
+    def seed_old_scanner_debt(self) -> None:
+        self.seed_test_debt('class One { void M() { File.ReadLines("x"); File.ReadAllText("x"); } }')
+        ledger = json.loads((self.root / TEST_DEBT).read_text())
+        ledger.pop("testRulesRevision", None)
+        ledger["findings"] = [f for f in ledger["findings"] if f["symbol"] != "ReadLines"]
+        self.write(TEST_DEBT, json.dumps(ledger))
+        self.base = self.commit()
+
+    def test_test_debt_revision_adoption_is_accepted_once_and_never_changes_main_baseline(self) -> None:
+        self.seed_old_scanner_debt()
+        baseline = (self.root / BASELINE).read_bytes()
+        self.assert_exit(0, self.run_health("AdoptTestDebt", "-BaseRef", self.base), "1 new finding")
+        self.assertEqual(baseline, (self.root / BASELINE).read_bytes())
+        ledger = json.loads((self.root / TEST_DEBT).read_text())
+        self.assertEqual(2, ledger["testRulesRevision"])
+        self.assertEqual(2, len(ledger["findings"]))
+        self.assert_exit(0, self.run_health("Verify", "-BaseRef", self.base))
+        self.base = self.commit()
+        ledger["findings"].append(dict(ledger["findings"][0], syntaxHash="a" * 64))
+        self.write(TEST_DEBT, json.dumps(ledger))
+        self.assert_exit(1, self.run_health("Verify", "-BaseRef", self.base), "may only shrink")
+        before = (self.root / TEST_DEBT).read_bytes()
+        self.assert_exit(1, self.run_health("AdoptTestDebt", "-BaseRef", self.base), "refused")
+        self.assertEqual(before, (self.root / TEST_DEBT).read_bytes())
+
+    def test_test_debt_adoption_refuses_changed_sources_projects_and_props(self) -> None:
+        self.seed_old_scanner_debt()
+        self.assert_exit(0, self.run_health("AdoptTestDebt", "-BaseRef", self.base))
+        before = (self.root / TEST_DEBT).read_bytes()
+        for path in ("src/Fixture/One.cs", "src/Fixture/Fixture.csproj", "extra.props"):
+            with self.subTest(path=path):
+                target = self.root / path
+                original = target.read_bytes() if target.exists() else None
+                target.write_bytes((original or b"") + b"\n<!-- changed -->" if path.endswith((".props", ".csproj")) else original + b"\n// changed\n")
+                self.git("add", "-A")
+                self.assert_exit(1, self.run_health("Verify", "-BaseRef", self.base), "may only shrink")
+                self.assert_exit(1, self.run_health("AdoptTestDebt", "-BaseRef", self.base), "refused")
+                self.assertEqual(before, (self.root / TEST_DEBT).read_bytes())
+                if original is None:
+                    target.unlink()
+                else:
+                    target.write_bytes(original)
+                self.git("add", "-A")
+
+    def test_test_debt_adoption_refuses_untracked_sources_without_writing(self) -> None:
+        self.seed_old_scanner_debt()
+        before = (self.root / TEST_DEBT).read_bytes()
+        self.write("src/Fixture/Untracked.cs", "class Untracked {}")
+        self.assert_exit(1, self.run_health("AdoptTestDebt", "-BaseRef", self.base), "refused")
+        self.assertEqual(before, (self.root / TEST_DEBT).read_bytes())
+
+    def test_test_debt_adoption_allows_the_projects_props_exception_and_requires_a_base(self) -> None:
+        self.seed_old_scanner_debt()
+        self.assert_exit(2, self.run_health("AdoptTestDebt"), "requires -BaseRef")
+        target = self.root / "eng/code-health/projects.props"
+        target.write_text(target.read_text() + "\n<!-- synchronization -->\n")
+        self.assert_exit(0, self.run_health("AdoptTestDebt", "-BaseRef", self.base))
+        self.assert_exit(0, self.run_health("Verify", "-BaseRef", self.base))
+
+    def test_test_debt_verify_refuses_growth_without_revision_increase_or_with_wrong_revision(self) -> None:
+        self.seed_old_scanner_debt()
+        self.assert_exit(0, self.run_health("AdoptTestDebt", "-BaseRef", self.base))
+        ledger = json.loads((self.root / TEST_DEBT).read_text())
+        for revision in (1, 3):
+            with self.subTest(revision=revision):
+                ledger["testRulesRevision"] = revision
+                self.write(TEST_DEBT, json.dumps(ledger))
+                self.assert_exit(1, self.run_health("Verify", "-BaseRef", self.base), "may only shrink")
+
+    def test_test_debt_revision_cannot_go_down_even_without_growth(self) -> None:
+        self.seed_test_debt('class One { void M() { File.ReadAllText("x"); } }')
+        ledger = json.loads((self.root / TEST_DEBT).read_text())
+        ledger["testRulesRevision"] = 1
+        self.write(TEST_DEBT, json.dumps(ledger))
+        self.assert_exit(1, self.run_health("Verify", "-BaseRef", self.base), "can never go down")
+
+    def test_test_debt_adoption_accepts_measured_growth_of_an_existing_count(self) -> None:
+        self.seed_test_debt('using System.Diagnostics; class One { void M() { Process p = new Process(); Process q = new(); } }')
+        ledger = json.loads((self.root / TEST_DEBT).read_text())
+        ledger["testRulesRevision"] = 1
+        ledger["findings"][0]["count"] = 1
+        self.write(TEST_DEBT, json.dumps(ledger))
+        self.base = self.commit()
+        self.assert_exit(0, self.run_health("AdoptTestDebt", "-BaseRef", self.base))
+        ledger = json.loads((self.root / TEST_DEBT).read_text())
+        self.assertEqual(2, ledger["findings"][0]["count"])
+        self.assert_exit(0, self.run_health("Verify", "-BaseRef", self.base))
+        self.base = self.commit()
+        ledger["findings"][0]["count"] = 3
+        self.write(TEST_DEBT, json.dumps(ledger))
+        self.assert_exit(1, self.run_health("Verify", "-BaseRef", self.base), "may only shrink")
+
+    def test_future_test_debt_revision_fails_without_growth_or_base_difference(self) -> None:
+        self.seed_test_debt('class One { void M() { File.ReadAllText("x"); } }')
+        ledger = json.loads((self.root / TEST_DEBT).read_text())
+        ledger["testRulesRevision"] = 3
+        self.write(TEST_DEBT, json.dumps(ledger))
+        self.base = self.commit()
+        for args in ((), ("-BaseRef", self.base)):
+            with self.subTest(args=args):
+                self.assert_exit(1, self.run_health("Verify", *args), "newer than this script")
+
 
 class CheckerHostSettingsTests(unittest.TestCase):
     """The checker fixes the tool language and the MSBuild host limits for every host."""
