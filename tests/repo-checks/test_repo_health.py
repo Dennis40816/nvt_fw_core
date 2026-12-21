@@ -1610,6 +1610,30 @@ class One { void M() {
 } }''')
         self.assertEqual(2, self.rule_counts()["elapsedAssertionsInTests"])
 
+    def test_an_untraced_receiver_and_an_inaccessible_overload_keep_real_timing(self) -> None:
+        self.write("tests/Fixture.Tests/One.cs", '''using System; using System.Diagnostics;
+class ManualTimeProvider : TimeProvider {}
+class Recorder {
+    readonly TimeProvider clock;
+    public Recorder(TimeProvider time = null) { clock = time ?? new ManualTimeProvider(); }
+    public TimeSpan Between() => clock.GetElapsedTime(0);
+}
+static class Probe {
+    public static TimeSpan Read(object key) => Stopwatch.GetElapsedTime(0);
+    private static TimeSpan Read(string key) => TimeSpan.Zero;
+}
+class One {
+    static Recorder Real() => new Recorder(TimeProvider.System);
+    void M() {
+        var recorder = Real();
+        var spent = recorder.Between();
+        var read = Probe.Read("a");
+        Assert.True(spent < TimeSpan.FromSeconds(1));
+        Assert.True(read < TimeSpan.FromSeconds(1));
+    }
+}''')
+        self.assertEqual(2, self.rule_counts()["elapsedAssertionsInTests"])
+
     def test_reviewed_fake_names_need_two_files_and_still_skip_partials(self) -> None:
         self.write("tests/Fixture.Tests/A.cs", "namespace A; class InlineProgress {} class UnusedRepositories {} class Other {} partial class FakeSplit {}")
         self.assertEqual(0, self.rule_counts()["sameNameFakes"])

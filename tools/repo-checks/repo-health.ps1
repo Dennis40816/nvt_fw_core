@@ -1091,7 +1091,13 @@ public static class HealthSyntaxHost
         readonly HashSet<ISymbol> initialized = new(SymbolEqualityComparer.Default);
         readonly HashSet<(SyntaxNode, SyntaxNode)> virtualClocks = new();
         readonly Dictionary<ExpressionSyntax, BaseObjectCreationExpressionSyntax[]> objects = new();
-        SemanticModel Model(SyntaxNode n, SemanticModel model) => n.SyntaxTree == model.SyntaxTree ? model : model.Compilation.GetSemanticModel(n.SyntaxTree);
+        // One accessibility-respecting model per tree, shared by every assertion: a new one per node binds it again.
+        static readonly Dictionary<(Compilation, SyntaxTree), SemanticModel> Models = new();
+        static SemanticModel Model(SyntaxNode n, SemanticModel model) {
+            var key = (model.Compilation, n.SyntaxTree);
+            if (!Models.TryGetValue(key,out var found)) Models[key] = found = model.Compilation.GetSemanticModel(n.SyntaxTree);
+            return found;
+        }
         static bool Duration(ITypeSymbol t) => t?.ToDisplayString() == "System.TimeSpan" || t is INamedTypeSymbol n
             && n.ContainingNamespace.ToDisplayString() == "System.Threading.Tasks" && (n.Name == "Task" || n.Name == "ValueTask")
             && n.TypeArguments.Length == 1 && n.TypeArguments[0].ToDisplayString() == "System.TimeSpan";
@@ -1154,10 +1160,11 @@ public static class HealthSyntaxHost
             }
             if (symbol == null) return false;
             var origins = Values(symbol,e,model);
-            // A field read through an instance takes the clock its constructor received, when that creation is visible.
+            // A field read through another instance takes the clock that instance's creation passed in.
+            // this.M() and Type.M() have no creation to read, so they keep the field's own origins, like a bare M().
             if (symbol is IFieldSymbol && site is InvocationExpressionSyntax helper && helper.Expression is MemberAccessExpressionSyntax access
-                && Objects(access.Expression,model).ToArray() is { Length: > 0 } creations)
-                return creations.Any(c => origins.Any(v => Virtual(v,c,model)));
+                && access.Expression is not ThisExpressionSyntax && Model(access,model).GetSymbolInfo(access.Expression).Symbol is not INamedTypeSymbol)
+                return Objects(access.Expression,model).Any(c => origins.Any(v => Virtual(v,c,model)));
             return origins.Any(v => Virtual(v,site,model));
         }
         public bool Measured(ExpressionSyntax e, SemanticModel model, InvocationExpressionSyntax site = null) {
