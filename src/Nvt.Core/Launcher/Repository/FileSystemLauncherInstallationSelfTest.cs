@@ -9,8 +9,8 @@ namespace Nvt.Core.Launcher.Repository;
 /// <summary>Composes existing strict state readers and launcher verification into one read-only query.</summary>
 public sealed class FileSystemLauncherInstallationSelfTest : ILauncherInstallationSelfTest
 {
-    private readonly string BootstrapFileName;
-    private readonly int MaximumBootstrapBytes;
+    private readonly string _bootstrapFileName;
+    private readonly int _maximumBootstrapBytes;
     private readonly string _managedRoot;
     private readonly IVersionManagerStateReader _appStateStore;
     private readonly ILauncherBootstrapStateStore _launcherStateStore;
@@ -35,8 +35,8 @@ public sealed class FileSystemLauncherInstallationSelfTest : ILauncherInstallati
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumBootstrapBytes);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(maximumBootstrapBytes,
             ManagedImmutableBootstrapIdentity.MaximumExecutableBytes);
-        BootstrapFileName = descriptor.BootstrapExecutableFileName;
-        MaximumBootstrapBytes = maximumBootstrapBytes;
+        _bootstrapFileName = descriptor.BootstrapExecutableFileName;
+        _maximumBootstrapBytes = maximumBootstrapBytes;
         ArgumentException.ThrowIfNullOrWhiteSpace(managedRoot);
         _managedRoot = ManagedRootPathIdentity.Normalize(managedRoot);
         _appStateStore = appStateStore ?? throw new ArgumentNullException(nameof(appStateStore));
@@ -189,14 +189,14 @@ public sealed class FileSystemLauncherInstallationSelfTest : ILauncherInstallati
         {
             if (!RepositoryPathSafety.TryResolveRelativeFile(
                 _managedRoot,
-                BootstrapFileName,
+                _bootstrapFileName,
                 out string bootstrapPath))
             {
                 return (null, LauncherInstallationSelfTestIssue.BootstrapInvalid);
             }
             byte[]? bytes = await RepositoryPathSafety.ReadBoundedFileAsync(
                 bootstrapPath,
-                MaximumBootstrapBytes,
+                _maximumBootstrapBytes,
                 cancellationToken).ConfigureAwait(false);
             return bytes is null
                 ? (null, LauncherInstallationSelfTestIssue.BootstrapInvalid)

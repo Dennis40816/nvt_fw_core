@@ -208,8 +208,9 @@ internal static class InstallationCrashProbe
         };
         var repository = new FileSystemManagedVersionRepository(ContractFixture.Descriptor, package.Policy,
             PackageFixture.FrozenLimits, new AdmissionCodec(), operations);
-        var result = repository.InstallAsync(Path.Combine(fixtureRoot, "managed"), Path.Combine(fixtureRoot, "source"),
-            candidate, CancellationToken.None).AsTask().GetAwaiter().GetResult();
+        var result = TaskBlock.UntilComplete(repository.InstallAsync(
+            Path.Combine(fixtureRoot, "managed"), Path.Combine(fixtureRoot, "source"),
+            candidate, CancellationToken.None).AsTask());
         throw new InvalidOperationException("Repository probe completed before its gate: " + result.Issue);
     }
 }

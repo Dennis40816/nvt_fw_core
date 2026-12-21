@@ -35,14 +35,7 @@ internal static class SelfCheck
             names.BootstrapIdentity,
             Path.GetDirectoryName(core.Location) ?? string.Empty,
         ];
-        context.CancellationToken.ThrowIfCancellationRequested();
-        await using (var writer = new StreamWriter(marker))
-        {
-            foreach (string line in lines)
-            {
-                await writer.WriteLineAsync(line.AsMemory(), context.CancellationToken);
-            }
-        }
+        await ProbeFiles.WriteLinesAsync(marker, lines, context.CancellationToken).ConfigureAwait(false);
         return ProbeExitCodes.Success;
     }
 }
