@@ -52,7 +52,7 @@ public sealed class WindowsStableRelativeWriteTreeEdgesTests
             file.Write([1, 2, 3, 4]);
         }
         string payload = Path.Combine(tree.StagingPath, "payload");
-        Assert.Throws<IOException>(() => File.WriteAllBytes(payload, [9]));
+        Assert.Throws<IOException>(() => TestFiles.WriteAllBytes(payload, [9], FileShare.Read));
         string foreign = Path.Combine(tree.StagingPath, "foreign");
         Assert.Equal(WindowsStableCustodyIssue.Changed, tree.PrepareForPromotion(staging =>
             TestFiles.WriteAllText(Path.Combine(staging, "foreign"), "foreign")));

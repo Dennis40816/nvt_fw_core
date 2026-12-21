@@ -16,7 +16,7 @@ It runs from any folder under any executable name.
 | Solution entry, copy target, and Core friend assembly entry | NVT CORE | The skeleton supplies this wiring. |
 | `tests/Nvt.Core.Tests/LinkedProbe/` | NVT CORE | Skeleton tests verify the shared contract. |
 
-The shared source files are `Program.cs`, `ProbeInputs.cs`, `ModeAttribute.cs`, `ProbeContext.cs`, `ProbeExitCodes.cs`, `ProtocolNames.cs`, and `SelfCheck.cs`.
+The shared source files are `Program.cs`, `ProbeInputs.cs`, `ModeAttribute.cs`, `ProbeContext.cs`, `ProbeExitCodes.cs`, `ProbeFiles.cs`, `ProtocolNames.cs`, and `SelfCheck.cs`.
 Lanes request shared-file changes from NVT CORE.
 SDK globbing includes new mode files without project edits.
 The skeleton contains no Launcher or Recovery mode.

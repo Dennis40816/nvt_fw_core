@@ -120,13 +120,13 @@ internal static class LauncherModes
             {
                 var handle = new IntPtr(long.Parse(inheritedHandle!, CultureInfo.InvariantCulture));
                 if (!GetHandleInformation(handle, out uint flags)) { throw new InvalidOperationException("Captured handle is closed."); }
-                await File.WriteAllLinesAsync(marker + ".context",
+                await ProbeFiles.WriteLinesAsync(marker + ".context",
                     [(flags & 1u).ToString(CultureInfo.InvariantCulture),
-                        Environment.GetEnvironmentVariable(names.LifetimeContext) ?? "<null>",
-                        Environment.GetEnvironmentVariable(names.LifetimeHandle) ?? "<null>",
-                        Environment.GetEnvironmentVariable(names.LifetimeJob) ?? "<null>",
-                        Environment.GetEnvironmentVariable(names.LifetimeStatePath) ?? "<null>",
-                        Environment.GetEnvironmentVariable(names.LifetimeKind) ?? "<null>"], context.CancellationToken).ConfigureAwait(false);
+                        HostEnvironment.GetVariable(names.LifetimeContext) ?? "<null>",
+                        HostEnvironment.GetVariable(names.LifetimeHandle) ?? "<null>",
+                        HostEnvironment.GetVariable(names.LifetimeJob) ?? "<null>",
+                        HostEnvironment.GetVariable(names.LifetimeStatePath) ?? "<null>",
+                        HostEnvironment.GetVariable(names.LifetimeKind) ?? "<null>"], context.CancellationToken).ConfigureAwait(false);
                 if (!await WaitForFileAsync(marker + ".release", context.CancellationToken).ConfigureAwait(false)) { return ProbeExitCodes.HandshakeTimedOut; }
                 capture.Dispose();
                 await File.WriteAllTextAsync(marker + ".disposed", GetHandleInformation(handle, out _).ToString(), context.CancellationToken).ConfigureAwait(false);
@@ -183,7 +183,7 @@ internal static class LauncherModes
         ManagedImmutableBootstrapIdentity? identity = capture.Outcome == InheritedManagedProcessLifetimeOutcome.Captured
             ? InheritedManagedProcessLifetime.CaptureAndClearBootstrapIdentity(Descriptor(context), 128) : null;
         string? after = HostEnvironment.GetVariable(context.ProtocolNames.BootstrapIdentity);
-        await File.WriteAllLinesAsync(context.Inputs.Required("marker"),
+        await ProbeFiles.WriteLinesAsync(context.Inputs.Required("marker"),
             [capture.Outcome.ToString(), before ?? "<null>", after ?? "<null>", identity?.FileName ?? "<null>",
                 identity?.Length.ToString(CultureInfo.InvariantCulture) ?? "<null>", identity?.Sha256 ?? "<null>"],
             context.CancellationToken).ConfigureAwait(false);

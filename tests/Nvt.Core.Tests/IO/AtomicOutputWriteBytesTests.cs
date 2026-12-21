@@ -327,10 +327,9 @@ public sealed class AtomicOutputWriteBytesTests : IDisposable
         string temporary = Path.Combine(directory, $".{Path.GetFileName(destination)}.{Guid.NewGuid():N}.tmp");
         try
         {
-            await using (var stream = createStream is null
-                ? new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None,
-                    64 * 1024, FileOptions.Asynchronous | FileOptions.WriteThrough)
-                : createStream(temporary))
+            createStream ??= static path => new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None,
+                64 * 1024, FileOptions.Asynchronous | FileOptions.WriteThrough);
+            await using (var stream = createStream(temporary))
             {
                 await stream.WriteAsync(bytes, cancellationToken).ConfigureAwait(false);
                 await stream.FlushAsync(cancellationToken).ConfigureAwait(false);

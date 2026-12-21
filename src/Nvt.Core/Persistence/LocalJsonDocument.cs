@@ -13,7 +13,7 @@ public static class LocalJsonDocument
     private static readonly Encoding _utf32Le = new UTF32Encoding(false, false);
     private static readonly Encoding _utf32Be = new UTF32Encoding(true, false);
 
-    private static readonly JsonSerializerOptions Options = CreateFrozenOptions();
+    private static readonly JsonSerializerOptions _options = CreateFrozenOptions();
 
     /// <summary>Creates independent mutable serializer options with the local-state defaults.</summary>
     /// <returns>A fresh copy with indented output and null properties omitted.</returns>
@@ -48,7 +48,7 @@ public static class LocalJsonDocument
         Encoding? sourceEncoding = PositionAfterLegacyByteOrderMark(stream);
         if (sourceEncoding is null)
         {
-            return await JsonSerializer.DeserializeAsync<T>(stream, Options, cancellationToken)
+            return await JsonSerializer.DeserializeAsync<T>(stream, _options, cancellationToken)
                 .ConfigureAwait(false);
         }
 
@@ -57,7 +57,7 @@ public static class LocalJsonDocument
             sourceEncoding,
             _utf8,
             leaveOpen: true);
-        return await JsonSerializer.DeserializeAsync<T>(utf8Stream, Options, cancellationToken)
+        return await JsonSerializer.DeserializeAsync<T>(utf8Stream, _options, cancellationToken)
             .ConfigureAwait(false);
     }
 
