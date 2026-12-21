@@ -41,7 +41,7 @@
     <Style Selector="^ /template/ Border.panelBlockRoot">
       <Setter Property="Background" Value="{DynamicResource NfcSurfaceSubtleBrush}" />
       <Setter Property="BorderBrush" Value="{DynamicResource NfcBorderBrush}" />
-      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="BorderThickness" Value="{DynamicResource Nvt.Panel.BorderThickness}" />
       <Setter Property="CornerRadius" Value="{DynamicResource NfcCompactCornerRadius}" />
       <Setter Property="Padding" Value="0" />
       <Setter Property="ClipToBounds" Value="False" />
@@ -78,7 +78,7 @@
     <Style Selector="^ /template/ Border.panelBlockContent">
       <Setter Property="Padding" Value="10" />
       <Setter Property="BorderBrush" Value="Transparent" />
-      <Setter Property="BorderThickness" Value="0,1,0,0" />
+      <Setter Property="BorderThickness" Value="{DynamicResource Nvt.Panel.DividerThickness}" />
     </Style>
   </Style>
   <Style Selector="panels|WorkspaceShell">
@@ -107,7 +107,7 @@
             <Border Grid.Row="3"
                     Background="{DynamicResource NfcSurfaceBrush}"
                     BorderBrush="{DynamicResource NfcBorderBrush}"
-                    BorderThickness="1"
+                    BorderThickness="{DynamicResource Nvt.Panel.BorderThickness}"
                     CornerRadius="{DynamicResource NfcCompactCornerRadius}"
                     Padding="8">
               <Grid ColumnSpacing="{DynamicResource NfcSpace12}">
@@ -127,7 +127,7 @@
     <Style Selector="^ /template/ Border.workspaceTopLayerBox">
       <Setter Property="Background" Value="{DynamicResource NfcSurfaceSubtleBrush}" />
       <Setter Property="BorderBrush" Value="{DynamicResource NfcBorderBrush}" />
-      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="BorderThickness" Value="{DynamicResource Nvt.Panel.BorderThickness}" />
       <Setter Property="CornerRadius" Value="{DynamicResource NfcCompactCornerRadius}" />
       <Setter Property="Padding" Value="10,8" />
     </Style>

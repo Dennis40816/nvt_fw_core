@@ -144,6 +144,10 @@
   <Thickness x:Key="Nvt.Button.PrimaryPressedBorderThickness">2</Thickness>
   <Thickness x:Key="Nvt.Button.MarkedBorderThickness">2</Thickness>
   <Thickness x:Key="Nvt.ChipStatus.BorderThickness">1</Thickness>
+  <Thickness x:Key="Nvt.Panel.BorderThickness">1</Thickness>
+  <Thickness x:Key="Nvt.Panel.DividerThickness">0,1,0,0</Thickness>
+  <Thickness x:Key="Nvt.NumberScrubber.BorderThickness">1</Thickness>
+  <Thickness x:Key="Nvt.NumberScrubber.SpinBorderThickness">1,0,0,0</Thickness>
   <x:Double x:Key="NfcControlHeight">32</x:Double>
   <CornerRadius x:Key="NfcCompactCornerRadius">6</CornerRadius>
   <CornerRadius x:Key="NfcSurfaceCornerRadius">8</CornerRadius>

@@ -65,7 +65,7 @@
 
 ## Token 對應
 
-`PanelsStyles.axaml` 的每個資源參照都透過 `DynamicResource` 使用現有 `Nfc*` 鍵。`ThemeTokens.axaml` 提供共用色票。
+`PanelsStyles.axaml` 的每個資源參照都透過 `DynamicResource`，鍵是現有的 `Nfc*` 或下面兩個 `Nvt.Panel.*` 寬度鍵。`ThemeTokens.axaml` 提供全部的鍵。
 
 | NFH token | Core token |
 | --- | --- |
@@ -79,6 +79,16 @@
 | `Space12` | `NfcSpace12` |
 | `Space16` | `NfcSpace16` |
 | `FontSizeSectionTitle` | `NfcFontSize16` |
+
+### 框線寬度
+
+`ThemeTokens.axaml` 提供兩個 `Thickness` 資源，`PanelsStyles.axaml` 透過 `DynamicResource` 讀取。
+在應用程式或視窗資源覆寫即可，控制項顯示前後都有效。
+
+| Token | 預設值 | 框線 |
+| --- | --- | --- |
+| `Nvt.Panel.BorderThickness` | `1` | `CollapsiblePanel` 外框、`WorkspaceShell` 主體與上層區塊 |
+| `Nvt.Panel.DividerThickness` | `0,1,0,0` | `CollapsiblePanel` 標題與內容之間的線 |
 
 ## 驗證
 
