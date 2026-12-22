@@ -19,6 +19,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
         }
 
         using var workspace = TestWorkspace.Create();
+        using var children = EndChildrenBeforeCleanup();
         var budget = new ExternalProcessCapacity(1);
         var termination = new TerminationSeam();
         var phases = new PhaseRecorder();
@@ -75,12 +76,14 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
         const int limit = 3;
         const int total = 8;
         using var workspace = TestWorkspace.Create();
+        using var children = EndChildrenBeforeCleanup();
         for (int iteration = 0; iteration < 10; iteration++)
         {
             var capacity = new ExternalProcessCapacity(limit);
             using var startLine = new Barrier(total + 1);
             var burst = new ConcurrentStartBurst(limit);
             ExternalProcessRunnerSeams seams = CreateBurstSeams(capacity, burst);
+            seams = seams with { ObserveExit = Tracking(seams.ObserveExit) };
 
             // Dedicated threads, so a busy thread pool cannot serialize the start; each blocks at the barrier and
             // then calls RunAsync synchronously, so the reservations compete at once.
@@ -236,6 +239,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
         }
 
         using var workspace = TestWorkspace.Create();
+        using var children = EndChildrenBeforeCleanup();
         var capacity = new ExternalProcessCapacity(1);
         var phases = new PhaseRecorder();
         var disposal = new ThrowingDisposal();
@@ -246,6 +250,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
             Observe = phases.Record,
             Capacity = capacity,
             DisposeResource = disposal.Dispose,
+            ObserveExit = Tracking(ExternalProcessRunnerSeams.Production.ObserveExit),
         });
 
         ExternalProcessResult result = await runner.RunAsync(QuickExit(workspace.RootPath), TestToken)
@@ -278,6 +283,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
         }
 
         using var workspace = TestWorkspace.Create();
+        using var children = EndChildrenBeforeCleanup();
         var capacity = new ExternalProcessCapacity(1);
         var phases = new PhaseRecorder();
         var termination = new TerminationSeam();
@@ -289,6 +295,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
             Observe = phases.Record,
             Capacity = capacity,
             DisposeResource = disposal.Dispose,
+            ObserveExit = Tracking(ExternalProcessRunnerSeams.Production.ObserveExit),
         });
         using var cancellation = new CancellationTokenSource();
         try

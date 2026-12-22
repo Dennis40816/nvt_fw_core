@@ -21,6 +21,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
         }
 
         using var workspace = TestWorkspace.Create();
+        using var children = EndChildrenBeforeCleanup();
         var phases = new PhaseRecorder();
         var stuck = new TaskCompletionSource<BoundedProcessOutput>(TaskCreationOptions.RunContinuationsAsynchronously);
         SystemExternalProcessRunner runner = CreateRunner(Fast, KillTree, phases, FirstReader(_ => stuck.Task.WaitAsync(_watchdog, TestToken)));
@@ -50,6 +51,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
         }
 
         using var workspace = TestWorkspace.Create();
+        using var children = EndChildrenBeforeCleanup();
         SystemExternalProcessRunner runner = CreateRunner(Fast, KillTree, new PhaseRecorder(), FirstReader(_ => Task.FromException<BoundedProcessOutput>(new IOException("read failed"))));
 
         ExternalProcessResult result = await runner.RunAsync(QuickExit(workspace.RootPath), TestToken)
@@ -70,6 +72,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
         }
 
         using var workspace = TestWorkspace.Create();
+        using var children = EndChildrenBeforeCleanup();
         var capacity = new ExternalProcessCapacity(1);
         var phases = new PhaseRecorder();
         SystemExternalProcessRunner runner = CreateRunner(
@@ -96,6 +99,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
         }
 
         using var workspace = TestWorkspace.Create();
+        using var children = EndChildrenBeforeCleanup();
         using var cancellation = new CancellationTokenSource();
         var phases = new PhaseRecorder();
         phases.When(ExternalProcessRunnerPhase.Started, cancellation.Cancel);
@@ -118,12 +122,13 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
         }
 
         using var workspace = TestWorkspace.Create();
+        using var children = EndChildrenBeforeCleanup();
         string marker = workspace.GetPath("held.pid");
         var phases = new PhaseRecorder();
         SystemExternalProcessRunner runner = CreateRunner(ExternalProcessCleanupTiming.Default, KillTree, phases);
 
         ExternalProcessResult result = await runner.RunAsync(
-                ProbeTree(workspace.RootPath, "tree-root-exit", marker, TimeSpan.FromSeconds(HelperLifetimeSeconds * 2)),
+                ProbeTree(ProcessProbe.DetachedWorkingDirectory(workspace), "tree-root-exit", marker, TimeSpan.FromSeconds(HelperLifetimeSeconds * 2)),
                 TestToken)
             .AsTask()
             .WaitAsync(_watchdog, TestToken);
@@ -146,6 +151,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
         }
 
         using var workspace = TestWorkspace.Create();
+        using var children = EndChildrenBeforeCleanup();
         string marker = workspace.GetPath("held.pid");
         using var cancellation = new CancellationTokenSource();
         var phases = new PhaseRecorder();
@@ -159,7 +165,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
         SystemExternalProcessRunner runner = CreateRunner(ExternalProcessCleanupTiming.Default, KillTree, phases);
 
         _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => runner.RunAsync(
-                ProbeTree(workspace.RootPath, "tree-root-exit", marker, TimeSpan.FromSeconds(HelperLifetimeSeconds * 2)),
+                ProbeTree(ProcessProbe.DetachedWorkingDirectory(workspace), "tree-root-exit", marker, TimeSpan.FromSeconds(HelperLifetimeSeconds * 2)),
                 cancellation.Token)
             .AsTask()
             .WaitAsync(_watchdog, TestToken));
@@ -179,6 +185,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
         }
 
         using var workspace = TestWorkspace.Create();
+        using var children = EndChildrenBeforeCleanup();
         string pingPidFile = workspace.GetPath("orphan.pid");
         string orphanReady = pingPidFile + ".ready";
         string innerPidFile = pingPidFile + ".middle";
@@ -235,6 +242,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
         }
 
         using var workspace = TestWorkspace.Create();
+        using var children = EndChildrenBeforeCleanup();
         string pingPidFile = workspace.GetPath("stopped-orphan.pid");
         string orphanReady = pingPidFile + ".ready";
         string innerPidFile = pingPidFile + ".middle";
@@ -380,6 +388,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
         }
 
         using var workspace = TestWorkspace.Create();
+        using var children = EndChildrenBeforeCleanup();
         string marker = workspace.GetPath("descendant.txt");
         int descendant = 0;
         try
@@ -433,6 +442,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
         {
             using var process = Process.GetProcessById(processId);
             process.Kill(entireProcessTree: true);
+            _ = process.WaitForExit(_watchdog);
         }
         catch (ArgumentException)
         {
