@@ -45,8 +45,11 @@ action 引數格式如下：
 ```
 
 不使用密碼、encoded command 或 execution policy switch。
-`list`／`status` 將舊的 `pwsh.exe -WindowStyle Hidden` action 標為 `DefinitionOutdated`。
+排程以 Priority 4（一般優先權）執行。
+舊版安裝用 Priority 7，action 是上面這個，或更早的 `pwsh.exe -WindowStyle Hidden`。
+`list`／`status` 將這兩種舊形式標為 `DefinitionOutdated`。
 `run`／`remove` 以代碼 4 拒絕這個過期定義。
+重新執行 `install` 之前，排程的每次執行也會失敗。
 `install`／`add` 只在其餘欄位完全符合要求的白名單定義時重新註冊。
 更新須取得 runner 鎖、確認程序已退出，且排程狀態為 Ready。
 重新匯出並確認 headless 定義後，才清理根目錄舊排程。
@@ -98,7 +101,7 @@ pwsh -NoProfile -File .\tools\nvt-sched\nvt-sched.ps1 remove -Id commander-tick
 `list`／`status` 是同一個唯讀查詢：顯示 `\NVT\` 工作及根目錄本 SID 的舊名稱。
 舊名稱標 `Legacy: True`、`Unmanaged`，一般 run／remove 不操作它們。
 原有 `Installed`、`DefinitionMismatch`、`NotInstalled`、`Unmanaged` 意義不變；
-新增的 `DefinitionOutdated` 表示舊 action 尚未更新。
+新增的 `DefinitionOutdated` 表示舊版定義尚未更新。
 定義不符仍可查完成紀錄，但不能執行。`-Json` 固定輸出陣列；新增 `TaskPath` 是為了
 區分資料夾，`Legacy` 是為了指出遷移殘留。最近成功、退出碼、排程結果、下次時間及
 最近五筆歷史照舊。證據讀不到即顯示未知，不修復檔案。查詢失敗回非零，不落錯誤紀錄，
