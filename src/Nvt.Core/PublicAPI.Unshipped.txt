@@ -742,6 +742,9 @@ static Nvt.Core.Theming.ColorSeed.Derive(uint token, uint defaultSeed, uint seed
 Nvt.Core.Processes.ExternalProcessStartInfo.EnvironmentOverride.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>?
 Nvt.Core.Processes.ExternalProcessStartInfo.ExternalProcessStartInfo(string! executablePath, string! workingDirectory, System.Collections.Generic.IEnumerable<string!>! arguments, System.TimeSpan timeout, System.Collections.Generic.IReadOnlyDictionary<string!, string!>? environment) -> void
 Nvt.Core.Files.Windows.WindowsFileHandles
+Nvt.Core.Files.Windows.WindowsFileLease
+Nvt.Core.Files.Windows.WindowsFileLease.Dispose() -> void
+Nvt.Core.Files.Windows.WindowsFileLease.Stream.get -> System.IO.FileStream!
 Nvt.Core.Files.Windows.WindowsStablePathIdentity
 Nvt.Core.Files.Windows.WindowsStablePathIdentity.FileIdHigh.get -> ulong
 Nvt.Core.Files.Windows.WindowsStablePathIdentity.FileIdHigh.init -> void
@@ -756,6 +759,7 @@ static Nvt.Core.Files.Windows.WindowsFileHandles.CreateRelative(Microsoft.Win32.
 static Nvt.Core.Files.Windows.WindowsFileHandles.OpenIdentityHandle(string! path, out int nativeError) -> Microsoft.Win32.SafeHandles.SafeFileHandle!
 static Nvt.Core.Files.Windows.WindowsFileHandles.TryGetAttributes(Microsoft.Win32.SafeHandles.SafeFileHandle! handle, out System.IO.FileAttributes attributes, out int nativeError) -> bool
 static Nvt.Core.Files.Windows.WindowsFileHandles.TryGetIdentity(Microsoft.Win32.SafeHandles.SafeFileHandle! handle, out Nvt.Core.Files.Windows.WindowsStablePathIdentity identity, out int nativeError) -> bool
+static Nvt.Core.Files.Windows.WindowsFileLease.TryAcquire(string! absolutePath) -> Nvt.Core.Files.Windows.WindowsFileLease?
 Nvt.Core.Launcher.Contracts.ContractValidation
 static Nvt.Core.Launcher.Contracts.ContractValidation.IsSafeRelativePath(string? value) -> bool
 static Nvt.Core.Launcher.Contracts.ContractValidation.IsLowerHex(string? value, int length) -> bool
