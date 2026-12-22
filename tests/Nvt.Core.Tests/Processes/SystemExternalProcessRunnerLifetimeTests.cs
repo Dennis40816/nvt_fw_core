@@ -43,6 +43,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
         }
 
         using var workspace = TestWorkspace.Create();
+        using var children = EndChildrenBeforeCleanup();
         var termination = new TerminationSeam();
         var phases = new PhaseRecorder();
         SystemExternalProcessRunner runner = CreateRunner(Fast, termination.Block, phases);
@@ -83,6 +84,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
         }
 
         using var workspace = TestWorkspace.Create();
+        using var children = EndChildrenBeforeCleanup();
         var termination = new TerminationSeam();
         var phases = new PhaseRecorder();
         SystemExternalProcessRunner runner = CreateRunner(Fast, termination.Block, phases);
@@ -121,6 +123,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
         }
 
         using var workspace = TestWorkspace.Create();
+        using var children = EndChildrenBeforeCleanup();
         var termination = new TerminationSeam();
         SystemExternalProcessRunner runner = CreateRunner(Fast, termination.Refuse(refusal), new PhaseRecorder());
         try
@@ -150,6 +153,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
         }
 
         using var workspace = TestWorkspace.Create();
+        using var children = EndChildrenBeforeCleanup();
         var termination = new TerminationSeam();
         var phases = new PhaseRecorder();
         SystemExternalProcessRunner runner = CreateRunner(Fast, termination.Refuse("aggregate"), phases);
@@ -179,6 +183,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
         }
 
         using var workspace = TestWorkspace.Create();
+        using var children = EndChildrenBeforeCleanup();
         var termination = new TerminationSeam();
         var phases = new PhaseRecorder();
         SystemExternalProcessRunner runner = CreateRunner(Fast, termination.Ignore, phases);
@@ -211,6 +216,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
         }
 
         using var workspace = TestWorkspace.Create();
+        using var children = EndChildrenBeforeCleanup();
         using var cancellation = new CancellationTokenSource();
         var phases = new PhaseRecorder();
         Exception? cancelFailure = null;
@@ -235,6 +241,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
         }
 
         using var workspace = TestWorkspace.Create();
+        using var children = EndChildrenBeforeCleanup();
         using var cancellation = new CancellationTokenSource();
         var phases = new PhaseRecorder();
         phases.When(ExternalProcessRunnerPhase.ExitSignaled, cancellation.Cancel);
@@ -257,6 +264,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
         }
 
         using var workspace = TestWorkspace.Create();
+        using var children = EndChildrenBeforeCleanup();
         using var cancellation = new CancellationTokenSource();
         var phases = new PhaseRecorder();
         Exception? cancelFailure = null;
@@ -284,6 +292,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
         }
 
         using var workspace = TestWorkspace.Create();
+        using var children = EndChildrenBeforeCleanup();
         using var cancellation = new CancellationTokenSource();
         var termination = new TerminationSeam();
         var phases = new PhaseRecorder();
@@ -296,7 +305,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
         {
             Timing = Fast,
             TerminateTree = termination.KillAndCapture,
-            ObserveExit = static (_, _) => Task.FromException(new InvalidOperationException("exit observation failed")),
+            ObserveExit = Tracking(static (_, _) => Task.FromException(new InvalidOperationException("exit observation failed"))),
             Observe = phases.Record,
         });
         try
@@ -352,7 +361,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
         process.Kill(entireProcessTree: true);
     }
 
-    private static SystemExternalProcessRunner CreateRunner(
+    private SystemExternalProcessRunner CreateRunner(
         ExternalProcessCleanupTiming timing,
         Action<Process> terminateTree,
         PhaseRecorder phases,
@@ -365,6 +374,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
             Timing = timing,
             TerminateTree = terminateTree,
             Drain = drain ?? ExternalProcessRunnerSeams.Production.Drain,
+            ObserveExit = Tracking(ExternalProcessRunnerSeams.Production.ObserveExit),
             Observe = phases.Record,
             // Each test gets its own budget so detached work never bleeds across tests or into production's.
             Capacity = budget ?? new ExternalProcessCapacity(int.MaxValue),
