@@ -7,6 +7,16 @@ using Path = Avalonia.Controls.Shapes.Path;
 
 namespace Nvt.Core.Avalonia.Dialogs;
 
+/// <summary>Names a button of a <see cref="ConfirmDialog"/>.</summary>
+public enum ConfirmDialogButton
+{
+    /// <summary>The affirmative button.</summary>
+    Confirm,
+
+    /// <summary>The cancel button.</summary>
+    Cancel,
+}
+
 /// <summary>A modal confirmation prompt that returns true for Confirm, false for Cancel and no result for a dismissal.</summary>
 public sealed partial class ConfirmDialog : Window
 {
