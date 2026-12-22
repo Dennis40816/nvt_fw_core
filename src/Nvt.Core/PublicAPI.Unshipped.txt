@@ -800,3 +800,4 @@ Nvt.Core.Launcher.Coordination.LauncherBootstrapCoordinator.LauncherBootstrapCoo
 *REMOVED*static readonly Nvt.Core.Launcher.Coordination.LauncherBootstrapCoordinator.DefaultReadyDeadline -> System.TimeSpan
 *REMOVED*static readonly Nvt.Core.Launcher.Coordination.ManagedActivationCoordinator.DefaultReadyDeadline -> System.TimeSpan
 *REMOVED*static readonly Nvt.Core.Launcher.Coordination.ManagedActivationCoordinator.DefaultWriterLeaseTimeout -> System.TimeSpan
+Nvt.Core.Processes.SystemExternalProcessRunner.RunAsync(Nvt.Core.Processes.ExternalProcessStartInfo! startInfo, System.IDisposable! releaseOnExit, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Processes.ExternalProcessResult!>
