@@ -1,5 +1,7 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
+using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -20,6 +22,8 @@ public sealed partial class NumberScrubber
             return;
         }
 
+        // The text box takes the focus, so a screen reader needs the name that the host gave to this control.
+        _inputBox.Bind(AutomationProperties.NameProperty, this.GetObservable(AutomationProperties.NameProperty));
         _inputBox.GotFocus += OnInputFocus;
         _inputBox.LostFocus += OnInputLostFocus;
         _inputBox.KeyDown += OnInputKeyDown;

@@ -2,6 +2,7 @@
 
 using System.Globalization;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
@@ -54,6 +55,19 @@ public sealed partial class NumberScrubberTests
         Assert.Equal(BindingMode.TwoWay,
             NumberScrubber.ValueProperty.GetMetadata<NumberScrubber>().DefaultBindingMode);
         Assert.Equal("0", Input(control).Text);
+    }
+
+    /// <summary>The accessible name given to the control reaches the text box that takes the focus.</summary>
+    [AvaloniaFact]
+    public void AccessibleNameReachesTheTextBox()
+    {
+        var control = new NumberScrubber();
+        AutomationProperties.SetName(control, "Target cap");
+        Assert.Equal("Target cap", AutomationProperties.GetName(Input(control)));
+        AutomationProperties.SetName(control, "Gain");
+        Assert.Equal("Gain", AutomationProperties.GetName(Input(control)));
+        control.ClearValue(AutomationProperties.NameProperty);
+        Assert.Null(AutomationProperties.GetName(Input(control)));
     }
 
     /// <summary>Parsing uses invariant Float syntax without grouping in every current culture.</summary>
