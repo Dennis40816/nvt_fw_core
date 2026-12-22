@@ -282,12 +282,12 @@ Core 在兩處與凍結的 NFC 受控啟動不同。第一，它拒絕來源接�
 | reader-stop reserve | 總期限內最後一秒。 |
 | 取消回呼 | 只送出訊號，不執行 OS 終止或資源釋放。 |
 | 終止 | 每次 invocation 一個背景工作，使用 `Kill(entireProcessTree: true)`。 |
-| 退出及輸出 | 觀察 `WaitForExitAsync`，並行排空兩個串流，保留有界部分輸出。 |
+| 退出及輸出 | 觀察退出，並行排空兩個串流，保留有界部分輸出。在 Windows 上，`WaitForExitAsync` 完成且 process 物件已 signaled 之後才回報退出，仍在收尾的子程序不會啟動輸出持有寬限。 |
 | 正式 observer | null；排序及故障 seams 維持 internal。 |
 
 兩個串流及退出觀察先啟動，之後才註冊取消並送出 `Started`。選取終止訊號時已觀察到的呼叫者取消，優先於同時發生的退出或 timeout。自然退出等待串流或取消直到 grace 時點；仍開啟的串流啟動終止，而沒有取消的 grace 到期送出 `OutputHeldAfterExit`。其他終止訊號立即啟動終止。終止、退出及串流 settlement 共用 reader-stop 時點。未完成的 reader 收到 `CancelAsync`，全部終止工作及取消派送共用最後期限。
 
-清理優先順序維持 `TerminationUnconfirmed`、`OutputStreamHeldOpen`、`OutputReadFailed`，最後為 `Complete`。aggregate、Win32、invalid-operation 及 unsupported 終止失敗使用既有外部清理結果。Timeout 回傳 exit code -1 及 `TimedOut == true`；自然退出保留直接子程序的 exit code。取消使用呼叫者 token 並保留完整文字 `The external process run was canceled; observed cleanup: {cleanup}.`。
+清理優先順序維持 `TerminationUnconfirmed`、`OutputStreamHeldOpen`、`OutputReadFailed`，最後為 `Complete`。aggregate、Win32、invalid-operation 及 unsupported 終止失敗使用既有外部清理結果。Timeout 回傳 exit code -1 及 `TimedOut == true`；自然退出保留直接子程序的 exit code。退出要觀察到才算數，所以收尾時間超過呼叫 timeout 的子程序會回報為逾時，即使它的 exit code 已經可讀。取消使用呼叫者 token 並保留完整文字 `The external process run was canceled; observed cleanup: {cleanup}.`。
 
 只要任何追蹤工作尚未完成，`Release` 就保留原有容量。完成後先觀察所有晚到的 fault，個別釋放 stdout、stderr、process、reader-stop source 及 exit-observation source，最後歸還容量。全部釋放成功送出 `ResourcesReleased`；任一釋放失敗送出 `ResourcesReleaseFailed`。Invocation gate 是 private `System.Threading.Lock`，兩個 lock statement 皆保留。Runner 不承接 Launcher Job 或 READY 狀態。未持有任何重新導向串流的後代仍不在其觀察契約內。
 
