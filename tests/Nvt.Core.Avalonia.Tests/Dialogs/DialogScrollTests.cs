@@ -40,6 +40,8 @@ public sealed class DialogScrollTests
         host.RunJobs();
 
         Assert.Equal(lines > 1, scroll.Offset.Y > 0);
+        // The viewport clips the message, so scrolled text stays 8 px or more below the title.
+        Assert.True(host.BoundsOf("MessageScroll").Top >= titleBounds.Bottom + 8);
         Assert.Equal(titleBounds, host.BoundsOf("TitleText"));
         Assert.Equal(buttonBounds, host.BoundsOf(button));
     }

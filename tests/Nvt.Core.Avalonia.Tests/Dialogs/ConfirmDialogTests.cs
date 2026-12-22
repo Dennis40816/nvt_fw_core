@@ -311,7 +311,7 @@ public sealed class ConfirmDialogTests
                 row => Assert.Equal(new GridLength(1, GridUnitType.Star), row.Height),
                 row => Assert.Equal(GridLength.Auto, row.Height));
             Assert.Equal(15, dialog.FindControl<SelectableTextBlock>("TitleText")!.FontSize);
-            Assert.Equal(new Thickness(0, 8, 0, 0), dialog.FindControl<SelectableTextBlock>("MessageText")!.Margin);
+            Assert.Equal(new Thickness(0, 8, 0, 0), dialog.FindControl<ScrollViewer>("MessageScroll")!.Margin);
             Grid footer = Assert.IsAssignableFrom<Grid>(grid.Children[^1]);
             WrapPanel actions = Assert.IsType<WrapPanel>(footer.Children[^1]);
             Assert.Equal(HorizontalAlignment.Right, actions.HorizontalAlignment);

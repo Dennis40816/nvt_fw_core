@@ -20,11 +20,11 @@
                            Foreground="{DynamicResource NfcTextStrongBrush}"/>
       <ScrollViewer x:Name="MessageScroll"
                     Grid.Row="1"
+                    Margin="0,8,0,0"
                     HorizontalScrollBarVisibility="Disabled"
                     VerticalScrollBarVisibility="Auto">
         <StackPanel Spacing="{DynamicResource NfcSpace8}">
           <SelectableTextBlock x:Name="MessageText"
-                               Margin="0,8,0,0"
                                TextWrapping="Wrap"
                                Foreground="{DynamicResource NfcTextBrush}"/>
           <SelectableTextBlock x:Name="ConsequencesText"
