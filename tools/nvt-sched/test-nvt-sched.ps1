@@ -1,12 +1,13 @@
 # Copyright (c) 2026 Dennis Liu. All rights reserved.
 #requires -Version 7.0
 # Offline tests: every Task Scheduler call is replaced before exercising commands.
-# Fixtures stay beside this script; only an isolated tick copy with mocked inputs is launched.
+# Fixtures go to a new system temp folder; only an isolated tick copy with mocked inputs is launched.
 [CmdletBinding()]
 param([switch]$ShowExamples)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'nvt-sched.ps1')
-$testRoot = Join-Path $PSScriptRoot ('.test-' + [guid]::NewGuid().ToString('N'))
+# Outside the repository, so an interrupted or running test leaves nothing to commit.
+$testRoot = [IO.Path]::GetFullPath((Join-Path ([IO.Path]::GetTempPath()) ('nvt-sched-test-' + [guid]::NewGuid().ToString('N'))))
 $null = New-Item -ItemType Directory -Path $testRoot
 $previousCommanderDir = $env:COMMANDER_DIR
 $commanderRoot = Join-Path $testRoot 'commander space 中文'
@@ -249,13 +250,14 @@ try {
     $mockCli = Join-Path $testRoot 'mock-cli.ps1'
     Set-Content -LiteralPath $mockCli -Value @'
 param([string]$Scenario, [switch]$AsJson)
-. (Join-Path (Split-Path $PSScriptRoot -Parent) 'nvt-sched.ps1')
+$sourceRoot = '__SOURCE__'
+. (Join-Path $sourceRoot 'nvt-sched.ps1')
 function Get-NvtSid { 'S-1-5-21-1234' }
 function Get-NvtProcessProbe { param($ProcessId) @{ Kind = 'Missing' } }
 function Get-NvtDataRoot { Join-Path $PSScriptRoot 'cli-data\NVT\sched' }
 function Get-NvtEntry {
     param($TaskId)
-    @{ Script = Join-Path (Split-Path $PSScriptRoot -Parent) 'nvt-sched.ps1'; SuccessExitCodes = @(0, 10); Description = '測試每 {0} 分鐘，腳本 {1}，維護 commander. Mock every {0} minutes, script {1}, maintainer commander.' }
+    @{ Script = Join-Path $sourceRoot 'nvt-sched.ps1'; SuccessExitCodes = @(0, 10); Description = '測試每 {0} 分鐘，腳本 {1}，維護 commander. Mock every {0} minutes, script {1}, maintainer commander.' }
 }
 function ConvertTo-NvtAccountSid([string]$UserId) {
     if ($UserId -cne '{{ACCOUNT}}') { throw 'Fake unresolved identity.' }
@@ -297,10 +299,10 @@ function Export-ScheduledTask {
     if ($TaskPath -cne '\NVT\' -or $TaskName -cne (Get-NvtName 'commander-tick')) { throw 'Wrong export target.' }
     if ($Scenario -eq 'ExportFailure') { throw 'discard-this-export-error' }
     $expected = ConvertTo-NvtXml (New-NvtDefinition 'commander-tick').Xml
-    $fixture = Get-Content -LiteralPath (Join-Path (Split-Path $PSScriptRoot -Parent) 'registered-task.fixture.xml') -Raw
+    $fixture = Get-Content -LiteralPath (Join-Path $sourceRoot 'registered-task.fixture.xml') -Raw
     $bindings = @{
         '{{CONHOST_PATH}}' = Get-NvtConsolePath; '{{PWSH_PATH}}' = Get-NvtHostPath
-        '{{RUNNER_PATH}}' = Join-Path (Split-Path $PSScriptRoot -Parent) 'nvt-sched-runner.ps1'
+        '{{RUNNER_PATH}}' = Join-Path $sourceRoot 'nvt-sched-runner.ps1'
         '{{COMMANDER_DIR}}' = $script:CommanderDir
         '{{WORKING_DIR}}' = Split-Path (Get-NvtEntry 'commander-tick').Script -Parent
     }
@@ -328,6 +330,7 @@ function Enable-ScheduledTask { Deny-Mutation }
 function Stop-ScheduledTask { Deny-Mutation }
 Invoke-NvtCli -Command list -Json:$AsJson
 '@
+    (Get-Content -LiteralPath $mockCli -Raw).Replace('__SOURCE__', $PSScriptRoot.Replace("'", "''")) | Set-Content -LiteralPath $mockCli -NoNewline
     $script:baseline = (New-NvtDefinition 'commander-tick').Xml
     $fixture = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'registered-task.fixture.xml') -Raw
     $bindings = @{
@@ -1493,8 +1496,8 @@ exit $LASTEXITCODE
     $env:COMMANDER_DIR = $previousCommanderDir
     # Validate the absolute target, remove junctions non-recursively, then fixtures.
     $resolved = [IO.Path]::GetFullPath($testRoot)
-    $expectedParent = [IO.Path]::GetFullPath($PSScriptRoot).TrimEnd('\')
-    if ([IO.Path]::GetDirectoryName($resolved) -ne $expectedParent -or [IO.Path]::GetFileName($resolved) -notmatch '^\.test-[a-f0-9]{32}$') {
+    $expectedParent = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\')
+    if ([IO.Path]::GetDirectoryName($resolved) -ne $expectedParent -or [IO.Path]::GetFileName($resolved) -notmatch '^nvt-sched-test-[a-f0-9]{32}$') {
         throw 'Unsafe fixture cleanup target.'
     }
     foreach ($item in Get-ChildItem -LiteralPath $resolved -Force) {
