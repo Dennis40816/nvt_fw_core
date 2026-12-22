@@ -9,6 +9,7 @@ import io
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import tempfile
 import unittest
@@ -281,6 +282,97 @@ class ReportTests(unittest.TestCase):
             gate.report(self.api, FixedHistory(), 7, OWNER, APP, "")
         self.assertEqual(["pending", "pending"], [state for state, _ in self.api.statuses()])
 
+    def shared_head_world(self, heads, verdicts):
+        """Open pull requests `heads` (number -> head), listed in this order. `verdicts` maps a number to a function.
+
+        The function receives the call count of that number and returns a Result. It may call `move` to give
+        a pull request another head, as a push does while the gate runs.
+        """
+        calls: dict[int, int] = {}
+
+        def move(number, head):
+            for entry in self.api.open_pulls:
+                if entry["number"] == number:
+                    entry["head"]["sha"] = head
+            pull = self.api.pr if number == 7 else self.api.others[(REPOSITORY, number)]
+            pull["head"]["sha"] = head
+
+        for number, head in heads.items():
+            pull = {**copy.deepcopy(self.api.pr), "number": number, "head": {"sha": head}}
+            if number == 7:
+                self.api.pr = pull
+            else:
+                self.api.others[(REPOSITORY, number)] = pull
+        self.api.open_pulls = [{"number": number, "head": {"sha": head}} for number, head in heads.items()]
+
+        def evaluate_by_number(api, history, number, owner, app):
+            calls[number] = calls.get(number, 0) + 1
+            return verdicts[number](calls[number], move)
+
+        return mock.patch.object(gate, "evaluate", evaluate_by_number)
+
+    def run_report(self):
+        with redirect_stdout(io.StringIO()):
+            return gate.report(self.api, FixedHistory(), 7, OWNER, APP, "")
+
+    def written(self, head):
+        return [(body["state"], body["description"]) for path, body in self.api.posts if path == f"statuses/{head}"]
+
+    @staticmethod
+    def stays(head, passed=True, reason="ok"):
+        return lambda call, move: gate.Result(head, passed, True, reason)
+
+    def test_a_head_that_moved_during_the_run_is_judged_again_for_the_pull_request_that_keeps_it(self):
+        def seven(call, move):
+            if call == 3:
+                move(7, OTHER)
+            return gate.Result(HEAD if call < 3 else OTHER, call < 3, True, "ok" if call < 3 else "The head moved")
+
+        with self.shared_head_world({7: HEAD, 8: HEAD}, {7: seven, 8: self.stays(HEAD, False, "The approval was dismissed")}):
+            result = self.run_report()
+        self.assertEqual(OTHER, result.head)
+        # The success of pull request 7 stays on HEAD for the moment; the run then writes the verdict of pull request 8.
+        self.assertEqual([("pending", "Evaluating"), ("success", "ok"), ("pending", "Evaluating"),
+                          ("pending", "The approval was dismissed")], self.written(HEAD))
+        self.assertEqual([("pending", "The head moved")], self.written(OTHER))
+
+    def test_a_head_that_did_not_move_is_not_judged_again_for_other_pull_requests(self):
+        with self.shared_head_world({7: HEAD, 8: HEAD}, {7: self.stays(HEAD), 8: self.stays(HEAD, False, "held")}):
+            self.run_report()
+        self.assertEqual([("pending", "Evaluating"), ("success", "ok")], self.written(HEAD))
+
+    def test_a_pull_request_that_moves_while_it_is_judged_again_leaves_the_head_to_the_next_one(self):
+        third = "d" * 40
+
+        def seven(call, move):
+            if call == 3:
+                move(7, OTHER)
+            return gate.Result(HEAD if call < 3 else OTHER, call < 3, True, "ok" if call < 3 else "The head moved")
+
+        def nine(call, move):
+            move(9, third)
+            return gate.Result(third, False, True, "The head moved again")
+
+        heads = {9: HEAD, 8: HEAD, 7: HEAD}
+        with self.shared_head_world(heads, {7: seven, 8: self.stays(HEAD, False, "The approval was dismissed"), 9: nine}):
+            self.run_report()
+        self.assertEqual([("pending", "Evaluating"), ("success", "ok"), ("pending", "Evaluating"),
+                          ("pending", "Evaluating"), ("pending", "The approval was dismissed")], self.written(HEAD))
+        self.assertEqual([("pending", "The head moved again")], self.written(third))
+
+    def test_an_error_while_the_old_head_is_judged_again_closes_that_head(self):
+        def seven(call, move):
+            if call == 3:
+                move(7, OTHER)
+            return gate.Result(HEAD if call < 3 else OTHER, call < 3, True, "ok" if call < 3 else "The head moved")
+
+        with self.shared_head_world({7: HEAD, 8: HEAD}, {7: seven, 8: self.stays(HEAD)}):
+            self.api.pages = mock.Mock(side_effect=gate.GateError("offline"))
+            with self.assertRaises(gate.GateError):
+                self.run_report()
+        self.assertEqual("pending", self.written(HEAD)[-1][0])
+        self.assertEqual([("pending", "Evaluating"), ("success", "ok")], self.written(HEAD)[:2])
+
     def test_an_error_leaves_the_head_pending(self):
         self.api.unresolved_threads = mock.Mock(side_effect=gate.GateError("offline"))
         with self.assertRaises(gate.GateError):
@@ -452,12 +544,200 @@ class HistoryTests(unittest.TestCase):
         self.assertIsNone(self.history.clean_chain(head, self.registered, self.base))
 
 
+def parse_mappings(text):
+    """Parse the block mappings of a workflow into nested dicts, without PyYAML.
+
+    Only the subset that the callers use: plain keys, one-line values, `{}`, flow lists of plain words and nested
+    mappings. A sequence is skipped with every line below it. Steps are sequences, so their content is not checked.
+    Anything else raises, so that YAML cannot read a line differently from this parser:
+    - a line below a one-line value, because YAML folds it into the value (for example `|| true` under `if:`);
+    - a quoted or other key that is not plain, because YAML decodes escapes in it;
+    - a value that starts with `{`, `[`, `&`, `*`, `!`, `|` or `>`, because a flow mapping, an anchor, an alias,
+      a tag or a block scalar can hide keys from this parser;
+    - a sequence under `jobs`, because GitHub requires a mapping there;
+    - a duplicate key.
+    """
+    root = {}
+    stack = [(-1, root)]
+    sequence = scalar = None
+    for line in text.splitlines():
+        content = re.sub(r"(?:^|\s)#.*", "", line).rstrip()
+        if not content:
+            continue
+        indent = len(content) - len(content.lstrip(" "))
+        item = content.strip()
+        if sequence is not None and (indent > sequence or indent == sequence and item.startswith("-")):
+            continue
+        if scalar is not None and indent > scalar:
+            raise ValueError(f"line below a one-line value: {line!r}")
+        sequence = scalar = None
+        if item.startswith("-") and stack[-1][1] is root.get("jobs"):
+            raise ValueError(f"sequence under jobs: {line!r}")
+        while stack[-1][0] >= indent:
+            stack.pop()
+        if item.startswith("-"):
+            sequence = indent
+            continue
+        key, colon, value = item.partition(":")
+        key, value = key.rstrip(), value.strip()
+        if not colon or not re.fullmatch(r"[A-Za-z0-9_-]+", key) or key in stack[-1][1]:
+            raise ValueError(f"unsupported or duplicate line: {line!r}")
+        if (value.startswith(tuple("{[&*!|>")) and value != "{}"
+                and not re.fullmatch(r"\[[A-Za-z0-9_, -]*\]", value)):
+            raise ValueError(f"unsupported value: {line!r}")
+        if not value:
+            stack[-1][1][key] = {}
+            stack.append((indent, stack[-1][1][key]))
+            continue
+        if value.startswith("["):
+            value = [part.strip() for part in value[1:-1].split(",") if part.strip()]
+        stack[-1][1][key] = value
+        scalar = indent
+    return root
+
+
+def key_paths(tree, key, prefix=()):
+    for name, value in tree.items():
+        if name == key:
+            yield prefix + (name,)
+        if isinstance(value, dict):
+            yield from key_paths(value, key, prefix + (name,))
+
+
+class ParseMappingsTests(unittest.TestCase):
+    def test_a_line_below_a_one_line_value_raises(self):
+        # YAML folds `|| true` into the fork check, so the check is always true.
+        text = ("jobs:\n"
+                "  evaluate:\n"
+                "    if: github.event.pull_request.head.repo.full_name == github.repository\n"
+                "      || true\n")
+        with self.assertRaises(ValueError):
+            parse_mappings(text)
+
+    def test_a_key_that_is_not_plain_raises(self):
+        # YAML reads each of these keys as `concurrency`. \x5c is a backslash.
+        for key in ('"concurrency"', "'concurrency'", '"concurrenc\x5cu0079"', '"concurrenc\x5cx79"'):
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                parse_mappings(f"{key}: owner-gate\n")
+
+    def test_a_value_that_can_hide_keys_raises(self):
+        # Each text adds a second concurrency block that the parser would read as a string.
+        texts = (
+            "jobs:\n  extra: {runs-on: ubuntu-latest, concurrency: owner-gate, steps: [{run: 'true'}]}\n",
+            "jobs:\n  extra: &job {runs-on: ubuntu-latest, concurrency: owner-gate}\n",
+            "jobs:\n  evaluate:\n    concurrency: *group\n",
+        )
+        for text in texts:
+            with self.subTest(text=text), self.assertRaises(ValueError):
+                parse_mappings(text)
+
+    def test_a_sequence_under_jobs_raises(self):
+        for text in ("jobs:\n  - evaluate\n", "jobs:\n- evaluate\n"):
+            with self.subTest(text=text), self.assertRaises(ValueError):
+                parse_mappings(text)
+
+
 class CallerExampleTests(unittest.TestCase):
-    def test_the_documented_caller_runs_one_evaluation_at_a_time(self):
+    """The repository caller and the README example keep the structure that the gate relies on."""
+
+    TRIGGERS = {
+        "pull_request": {"types": ["opened", "synchronize", "reopened", "ready_for_review", "edited", "labeled",
+                                   "unlabeled", "closed"]},
+        "pull_request_review": {"types": ["submitted", "edited", "dismissed"]},
+    }
+    SAME_REPOSITORY = "github.event.pull_request.head.repo.full_name == github.repository"
+    GROUP = {"group": "owner-gate-${{ github.event.pull_request.number }}", "cancel-in-progress": "false",
+             "queue": "max"}
+
+    def callers(self):
         readme = (ROOT / "actions" / "owner-gate" / "README.md").read_text(encoding="utf-8")
-        caller = readme.split("```yaml\n", 1)[1].split("```", 1)[0]
-        self.assertIn("    concurrency:\n      group: owner-gate\n      cancel-in-progress: false\n      queue: max\n", caller)
-        self.assertNotIn("actions/checkout", caller)
+        yield "README example", readme.split("```yaml\n", 1)[1].split("```", 1)[0]
+        yield "owner-gate.yml", (ROOT / ".github" / "workflows" / "owner-gate.yml").read_text(encoding="utf-8")
+
+    def test_the_callers_run_on_pull_request_events_only(self):
+        # Without pull_request_review the status stays pending after the approval.
+        # Any other event has no pull request number, so its runs would share one group.
+        for name, caller in self.callers():
+            with self.subTest(caller=name):
+                self.assertEqual(self.TRIGGERS, parse_mappings(caller).get("on"))
+
+    def test_the_callers_skip_pull_requests_of_forks(self):
+        for name, caller in self.callers():
+            with self.subTest(caller=name):
+                evaluate = parse_mappings(caller).get("jobs", {}).get("evaluate", {})
+                self.assertEqual(self.SAME_REPOSITORY, evaluate.get("if"))
+
+    def test_the_callers_run_one_evaluation_at_a_time_per_pull_request(self):
+        # The group sits on the evaluate job only. A workflow group or a group on another job is a mistake.
+        for name, caller in self.callers():
+            with self.subTest(caller=name):
+                workflow = parse_mappings(caller)
+                self.assertEqual([("jobs", "evaluate", "concurrency")], list(key_paths(workflow, "concurrency")))
+                self.assertEqual(self.GROUP, workflow["jobs"]["evaluate"]["concurrency"])
+
+    USES = re.compile(r"^ +(?:- )?uses: Dennis40816/nvt_fw_core/actions/owner-gate@(?:[0-9a-f]{40}|<full commit SHA>)$")
+
+    def test_the_callers_run_only_the_owner_gate_action(self):
+        # The callers have a write token, so they must not run pull request code. These checks read the file as
+        # written. A YAML escape could hide a name from them, and the runner reads other spellings of an action
+        # name, such as actions//checkout. So the callers run no commands and use no action but owner-gate.
+        for name, caller in self.callers():
+            with self.subTest(caller=name):
+                self.assertNotIn("\\", caller, "the callers use no escapes")
+                self.assertNotRegex(caller, r"(?i)(?<![\w-])run\s*['\"]?\s*:", "the callers run no commands")
+                uses = [line for line in caller.splitlines() if re.search(r"(?i)(?<![\w-])uses(?![\w-])", line)]
+                self.assertTrue(uses, "the caller uses the owner-gate action")
+                for line in uses:
+                    self.assertRegex(line, self.USES, "every step uses the owner-gate action")
+
+
+class PinnedActionTests(unittest.TestCase):
+    """The repository caller runs the action code that these tests load, not an older version."""
+
+    CALLER = ".github/workflows/owner-gate.yml"
+    PIN = re.compile(r"^ +(?:- )?uses: Dennis40816/nvt_fw_core/actions/owner-gate@(\S+)$", re.MULTILINE)
+    RUNTIME = ("actions/owner-gate/action.yml", "actions/owner-gate/owner_gate.py")
+    MAIN = "origin/main"
+
+    def git(self, *arguments):
+        return subprocess.run(["git", "-C", str(ROOT), *arguments], capture_output=True, text=True)
+
+    def output(self, *arguments):
+        result = self.git(*arguments)
+        return result.stdout.strip() if result.returncode == 0 else None
+
+    def blobs(self, revision):
+        return tuple(self.output("rev-parse", "--verify", "--quiet", f"{revision}:{path}") for path in self.RUNTIME)
+
+    def changes_owner_gate(self, main):
+        """True when this branch or the working tree changes the caller or the action, or the base is unknown."""
+        base = self.output("merge-base", "HEAD", main)
+        return base is None or self.git("diff", "--quiet", base, "--", self.CALLER, "actions/owner-gate").returncode != 0
+
+    def test_the_repository_caller_pins_the_tested_action(self):
+        caller = (ROOT / self.CALLER).read_text(encoding="utf-8")
+        pins = set(self.PIN.findall(caller))
+        self.assertEqual(1, len(pins), "every step of the caller must use the same pin")
+        pin = pins.pop()
+        self.assertRegex(pin, r"\A[0-9a-f]{40}\Z", "pin a full commit SHA")
+        main = self.output("rev-parse", "--verify", "--quiet", f"{self.MAIN}^{{commit}}")
+        self.assertIsNotNone(main, f"{self.MAIN} is missing. Fetch the full history of main.")
+        self.assertEqual(0, self.git("merge-base", "--is-ancestor", pin, main).returncode,
+                         f"{pin} is not in {self.MAIN}. Pin a commit that main holds.")
+        pinned = self.blobs(pin)
+        tested = tuple(self.output("hash-object", "--", path) for path in self.RUNTIME)
+        # A pull request that changes the action cannot pin its own code. It passes while main still runs the
+        # pinned code, and the next pull request pins the merge commit.
+        if pinned in (tested, self.blobs(main)):
+            return
+        line = next(number for number, text in enumerate(caller.splitlines(), 1) if pin in text)
+        message = (f"The owner-gate pin {pin[:8]} is behind actions/owner-gate on {self.MAIN}. Open a pull request "
+                   f"that changes line {line} of {self.CALLER} to pin {main}.")
+        if self.changes_owner_gate(main):
+            self.fail(message)
+        # Other pull requests only warn: the deployed gate keeps the code it already ran.
+        print(f"::warning file={self.CALLER},line={line}::{message}")
+        self.skipTest(message)
 
 
 class ActionTests(unittest.TestCase):

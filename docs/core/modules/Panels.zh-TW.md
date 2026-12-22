@@ -65,7 +65,7 @@
 
 ## Token 對應
 
-`PanelsStyles.axaml` 的每個資源參照都透過 `DynamicResource` 使用現有 `Nfc*` 鍵。`ThemeTokens.axaml` 提供共用色票。
+`PanelsStyles.axaml` 的每個資源參照都透過 `DynamicResource`，鍵是現有的 `Nfc*` 或下面兩個 `Nvt.Panel.*` 寬度鍵。`ThemeTokens.axaml` 提供全部的鍵。
 
 | NFH token | Core token |
 | --- | --- |
@@ -73,13 +73,22 @@
 | `BrushBgPanel` | `NfcSurfaceBrush` |
 | `BrushBorder` | `NfcBorderBrush` |
 | `BrushTextPrimary` | `NfcTextStrongBrush` |
-| `BrushTextSubtle` | `NfcTextSecondaryBrush` |
 | `BrushTextMuted` | `NfcTextMutedBrush` |
 | `RadiusSm` | `NfcCompactCornerRadius` |
 | `Space2` | `NfcSpace2` |
 | `Space12` | `NfcSpace12` |
 | `Space16` | `NfcSpace16` |
 | `FontSizeSectionTitle` | `NfcFontSize16` |
+
+### 框線寬度
+
+`ThemeTokens.axaml` 提供兩個 `Thickness` 資源，`PanelsStyles.axaml` 透過 `DynamicResource` 讀取。
+在應用程式或視窗資源覆寫即可，控制項顯示前後都有效。
+
+| Token | 預設值 | 框線 |
+| --- | --- | --- |
+| `Nvt.Panel.BorderThickness` | `1` | `CollapsiblePanel` 外框、`WorkspaceShell` 主體與上層區塊 |
+| `Nvt.Panel.DividerThickness` | `0,1,0,0` | `CollapsiblePanel` 標題與內容之間的線 |
 
 ## 驗證
 
@@ -111,6 +120,7 @@ NFH 導入不在本次抽出範圍內。導入 PR 依下列方式驗證展開／
 - 以通用名稱取代 `HidePanelBlock` 與 `ReviewWorkspaceShell`。工作區唯一新增的屬性是兩個 `GridLength` 欄寬。
 - NFH 使用圖示字型的 `ExpandMore` 與 `ExpandLess` 字元。Core 在相同的 20×20 容器中以向量 `Path` 繪製，收合時朝下、展開時朝上。置中於容器的固定 12×6 版面與 1.5 線寬取代 `IconSizeSm=12` 字型圖示；現有 token 沒有適用的圖示尺寸／幾何資源。不新增圖示屬性或圖示字型相依項目。
 - 面板標頭預設使用 Core 的 `actionGhost` 共用角色，採 32 px 高度、膠囊圓角與 14,0 內距。移除局部背景／邊界／狀態／範本覆寫，只保留 stretch 內容、選取文字命中規則與展開／chevron 行為。panel root 不裁切外側焦點框；焦點、停用與 checked 均依共用規則。
+- NFH 以 `BrushTextSubtle` 設定的標頭文字與 chevron 顏色，改為標頭按鈕的前景色。`UseGhostHeader=true`（預設）時，這是 `actionGhost` 角色的前景色。
 - NFH 以全域規則對切換按鈕內所有 `SelectableTextBlock` 設定 `IsHitTestVisible=False` 與 `Focusable=False`。Core 只在面板標頭內套用這兩個設定，因此可選取的標頭內容不會擋住切換。
 - 工作區內容仍沿用使用端字型；共用按鈕角色為面板標頭提供既有 Core 字型別名。
 - Core 對應的筆刷值可能與 NFH 色彩不同。對應依據是語意，不代表像素完全相等。NFH 採用 Core 的色彩並審查導入圖片。

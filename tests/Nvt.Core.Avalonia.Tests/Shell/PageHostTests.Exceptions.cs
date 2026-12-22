@@ -113,7 +113,7 @@ public sealed partial class PageHostTests
 
         Assert.Same(failure, actual);
         Assert.Equal("Synthetic assignment failure.", actual.Message);
-        Assert.Equal(MaterializationOrder.Take(failureStage + 1), events);
+        Assert.Equal(_materializationOrder.Take(failureStage + 1), events);
         Assert.Same(context, content.DataContext);
         Assert.Same(hostContext, host.DataContext);
         Assert.Same(failureStage == 1 ? template : null, host.ContentTemplate);

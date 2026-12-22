@@ -6,10 +6,173 @@ Each `core-v*` release ships `Nvt.Core` and `Nvt.Core.Avalonia` with the same ve
 
 ## Unreleased
 
+### Added
+
+- `Nvt.Core.Files.Windows.WindowsFileLease` holds one file on a local fixed drive open for reading. Until disposal, the file cannot be written, deleted or renamed, and its ancestor folders cannot be deleted or renamed. `TryAcquire` returns null when the path is not accepted, a level is a link or another reparse point, or the file cannot be held. It is Windows only and returns null elsewhere.
+- `Nvt.Core.Avalonia` adds six live `Thickness` tokens for button, status chip and soft toggle outlines: `Nvt.Button.BorderThickness` (1), `Nvt.Button.PrimaryPressedBorderThickness` (2), `Nvt.Button.MarkedBorderThickness` (2), `Nvt.ChipStatus.BorderThickness` (1), `Nvt.Toggle.SoftCheckedBorderThickness` (1) and `Nvt.Toggle.SoftCheckedPointerOverBorderThickness` (2). Application and window resources can override them, including after controls are shown. Defaults preserve the existing outlines.
+- `Nvt.Core.Avalonia` adds four more live `Thickness` tokens for the frames of `CollapsiblePanel`, `WorkspaceShell` and `NumberScrubber`: `Nvt.Panel.BorderThickness` (1), `Nvt.Panel.DividerThickness` (0,1,0,0), `Nvt.NumberScrubber.BorderThickness` (1) and `Nvt.NumberScrubber.SpinBorderThickness` (1,0,0,0). They live in `ThemeTokens.axaml`. Defaults preserve the existing outlines.
+
 ### Changed
 
-- `Nvt.Core.Avalonia`: a `ComboBox` drop-down now shows ten standard rows before it scrolls. The new token `Nvt.ComboBox.DropDownMaxHeight` is 330. Before, the drop-down used the Avalonia default of 200 DIP, about six rows. A `MaxDropDownHeight` set on a control still wins.
 - `Nvt.Core.Fonts` 0.1.2 carries the new component `LICENSE` (Part 1 grant, MIT text and third-party notices) in its package. The font files, the font license texts and the C# API are the same as in 0.1.1. The release tag will be `core-fonts-v0.1.2`.
+
+## 0.9.18 - 2026-12-22
+
+Tag `core-v0.9.18` on commit `e4154df50c1dd6bd2aadb049626f220176035089` of branch `fix/processes/exit-signaled-0.9.17` (#533).
+
+This release is 0.9.17 plus one fix that NFC needs for 1.3.0. The packages are `Nvt.Core`, `Nvt.Core.Avalonia` and `Nvt.Core.TestSupport`.
+The public C# API does not change. `Nvt.Core.Avalonia` and `Nvt.Core.TestSupport` change only their version.
+
+### Fixed
+
+- `Nvt.Core` `SystemExternalProcessRunner` no longer treats a child that is still being torn down as exited. On Windows the exit code can be readable before the process object is signaled, while the child still holds its output pipes. A busy machine then could report `OutputStreamHeldOpen` or `TerminationUnconfirmed` for a child that had finished normally. The runner now waits for the process object, within the same timeout and cancellation. The public API does not change.
+
+### Known limitations
+
+- On a very busy machine `Nvt.Core` `SystemExternalProcessRunner` can report `TerminationUnconfirmed`. A run has one 5 s cleanup deadline. When a child exits while a descendant still holds its output, the runner first waits 2 s and then ends the process tree, so `Process.Kill(entireProcessTree: true)` has about 3 s. If it has not returned by the deadline, the result is `TerminationUnconfirmed` instead of `OutputStreamHeldOpen`. 0.9.17 does the same. This release does not change the product time limits; a later release will evaluate them.
+
+## 0.9.17 - 2026-12-19
+
+Tag `core-v0.9.17` on commit `1398c9f2e291dd2e649aa709d20ad558fe2c6a56` (#458).
+
+This release adds two public APIs that NFC needs to delete its own copies (#457). The packages are `Nvt.Core`, `Nvt.Core.Avalonia` and `Nvt.Core.TestSupport`.
+`PublicAPI.Unshipped.txt` records the C# API changes. All of them are additions. `Nvt.Core.Avalonia` and `Nvt.Core.TestSupport` change only their version.
+
+### Added
+
+- `Nvt.Core.IO.AtomicFileWriteScope` publishes bytes through a sibling temporary file below a parent folder that must already exist and must not be redirected. It has `Open`, `HasExactDirectoryPath` and two `WriteAsync` overloads (replace, and an explicit overwrite choice that adds a cancellation check before the publish). It has no callback overload.
+- `Nvt.Core.Launcher.Contracts.ContractValidation.IsLowerHex(string?, int)` is public. The behavior is unchanged.
+
+## 0.9.16 - 2026-12-16
+
+Tag `core-v0.9.16` on commit `c1caf61f09de30d41b5db909f7448dd7b848c9c6` (#451).
+
+This release lets the NFC infrastructure tests use the existing Launcher repository test hooks (#450). The packages are `Nvt.Core`, `Nvt.Core.Avalonia` and `Nvt.Core.TestSupport`.
+The public C# API and the behavior do not change. `Nvt.Core.Avalonia` and `Nvt.Core.TestSupport` change only their version.
+
+### Changed
+
+- `Nvt.Core` grants `NvtFwCombiner.Infrastructure.Tests` access to its internals so NFC can reuse the existing Launcher repository hooks for cancellation and version-folder changes before lease creation. The public C# API and behavior are unchanged.
+
+## 0.9.15 - 2026-12-16
+
+Tag `core-v0.9.15` on commit `9ef5320845f58629db70e3faa8e3d5b5ccd383e3` (#447).
+
+This release makes existing Launcher types and members public, so that a tool can delete its own copies of them (#442, #446). The packages are `Nvt.Core`, `Nvt.Core.Avalonia` and `Nvt.Core.TestSupport`.
+`PublicAPI.Unshipped.txt` records the C# API changes. All of them are additions. Behavior does not change. `Nvt.Core.Avalonia` and `Nvt.Core.TestSupport` change only their version.
+
+### Added
+
+- `Nvt.Core` makes `UpdateCatalogSnapshot.FindNewestNewerThan` and `UpdateCatalogSnapshot.FindNewestNotifyNewerThan` public. Each returns the newest admitted entry that is newer than the given version, or null. The second one returns only entries that ask for a notification.
+- `Nvt.Core` makes `VersionManagerState.CreateDurableSnapshotToken` public, with `VersionManagerState.DurableSnapshotToken` and its `Matches` method. A host can check whether two states have the same durable fields.
+- `Nvt.Core` makes `ManagedProcessLifetimeLease` public, with `TryAcquire`, `Acquire`, `GetStatus`, `ApplyInheritedContext`, `InheritedHandleValue`, `TerminateTreeAndConfirmEmpty`, `TryReleaseAcceptedTree` and `Dispose`. `ManagedProcessLifetimeLeaseAcquisitionOutcome` and the constructor of `ManagedLifetimeProtocol` are public too.
+- `Nvt.Core` makes `InheritedManagedBootstrapIdentityContext` public, with its constructor, `MaximumSerializedCharacters`, `Apply` and the `CaptureAndClear` overload that takes read and clear accessors.
+- `Nvt.Core` makes `StableManagedExecutableLaunchLease` public, with the `TryAcquireAsync` overload that takes the path, size, SHA-256 and size limit. `ExecutablePath`, `WorkingDirectory`, `TryValidateForStart` and `Dispose` are public too.
+
+## 0.9.14 - 2026-12-15
+
+Tag `core-v0.9.14` on commit `0e44d8b99abd3589373f009105c7a0d605961842` (#438).
+
+This release bounds the Launcher Bootstrap writer wait (#437). The packages are `Nvt.Core`, `Nvt.Core.Avalonia` and `Nvt.Core.TestSupport`. No public C# API changes. `Nvt.Core.Avalonia` and `Nvt.Core.TestSupport` change only their version.
+
+### Changed
+
+- `Nvt.Core` Launcher Bootstrap now waits at most `ManagedLauncherEntryCoordinator.StartupHangGuard` (60 s) for the application-state writer. Before, `LauncherBootstrapRuntime` and `LauncherBootstrapCoordinator` waited until the writer was free or the caller cancelled, and Bootstrap passes no cancellation. A writer that stays busy now ends Bootstrap with `Busy` or `StateUnavailable`, and the recorded launcher state stays as it was. Setup's first writer wait and the App reload after READY still wait until acquisition or cancellation. `LauncherBootstrapCoordinator.StartupWriterLeaseTimeout` keeps its name and value for those two waits. The public API does not change.
+
+## 0.9.13 - 2026-12-12
+
+Tag `core-v0.9.13` on commit `251e72c394c94b5056be929d4c4375619e2bb55e` (#432).
+
+This release adds a history tree, theme seeds and APIs for layout, RuntimeQuery, processes and files. It also changes Launcher startup and setup. The three packages are `Nvt.Core`, `Nvt.Core.Avalonia` and `Nvt.Core.TestSupport`.
+`PublicAPI.Unshipped.txt` records the C# API changes. `Nvt.Core` changes public Launcher constructor signatures and removes Launcher deadline members. Breaking changes lists each one. `Nvt.Core.TestSupport` has no public API changes. The default palette stays the same. Hosts that override accent or surface colors should review the derived colors in Light and Dark.
+
+### Added
+
+- `Nvt.Core` adds `HistoryNode(id, parentId = null)` with read-only `Id` and `ParentId` properties. `HistoryLayout.Create` maps nodes in newest-first order to one `HistoryRowLayout` per node. Each row exposes `Lane`, `Up`, `Down`, `PassingLanes` and `JoiningLanes`.
+- `HistoryEntry(id, parentId, title, meta, details)` holds the content for one history row. It exposes `Id`, `ParentId`, `Title`, `Meta` and `Details` as read-only properties.
+- `Nvt.Core.Avalonia` adds `HistoryTreeView()` with independently expandable rows. Hosts can read and set `Entries`, `CurrentId`, `CurrentLabel` and `DetailsTemplate`. The control exposes `EntriesProperty`, `CurrentIdProperty`, `CurrentLabelProperty` and `DetailsTemplateProperty`. Load `ExpanderStyles.axaml` and `HistoryStyles.axaml` after Fluent. `HistoryTokens.axaml` defines `Nvt.History.LaneWidth`, `Nvt.History.NodeSize` and `Nvt.History.LineThickness`.
+- `Nvt.Core` adds `BalancedWrapLayout.Calculate` for wrapping items with optional last-row balancing. The resulting `WrapLayoutPlan` reports the total `Width` and `Height`. `Positions` follows the input order.
+- `Nvt.Core` adds `RuntimeQueryCommandDecisions.Page` for listing and switching pages. `RuntimeQueryCommandDecisions.Exit` returns `Response` and `ShouldClose`. `RuntimeQueryCommandDecision` defines `Accepted = 0`, `NeedsConfirmation = 1` and `Rejected = 2`.
+- `Nvt.Core` adds `ColorSeed.Derive` to adapt token colors to a new seed. `ColorMix.Blend` mixes sRGB colors. `ColorContrast.Ratio` measures WCAG contrast. `ColorContrast.EnsureRatio` adjusts foreground lightness to improve contrast.
+- `Nvt.Core.Avalonia` adds `ThemeSeeds()` with the `HasResources` getter and `TryGetResource` method. Hosts can read and set `LightAccent`, `LightNeutral`, `LightDanger`, `LightSuccess` and `LightWarning`. Hosts can also read and set `DarkAccent`, `DarkNeutral`, `DarkDanger`, `DarkSuccess` and `DarkWarning`. Merge `ThemeSeeds` after `ThemeTokens.axaml`. Set the seeds before the first resource lookup.
+- `Nvt.Core.Avalonia` adds the optional `PopupSurfaceTokens.axaml` dictionary for Fluent `ComboBox` drop-downs, `MenuFlyout`, `ContextMenu` and `Flyout`. It uses `NfcSurfaceBrush` and `NfcBorderBrush` from application resources. Fluent keeps its templates and item styles.
+- `Nvt.Core` adds an `ExternalProcessStartInfo` constructor overload that takes the complete child environment as its fifth argument. `EnvironmentOverride` exposes a read-only copy. A null value inherits the host environment. An empty dictionary clears all variables.
+- `WindowsFileHandles.OpenIdentityHandle` opens a Windows file or directory for identification. `TryGetIdentity` and `TryGetAttributes` read an open handle. `CreateRelative` opens or creates one child relative to a directory handle. It returns the native NTSTATUS.
+- `WindowsStablePathIdentity` provides a parameterless constructor and a constructor that takes `VolumeSerialNumber`, `FileIdLow` and `FileIdHigh`. Each property supports `get` and `init`. On Unix, `RegularFileGuard.ReadUnixIdentity` returns the device and inode.
+- `ContractValidation.IsSafeRelativePath` lets hosts apply the Launcher rules for relative paths. `RepositoryPathSafety.TryNormalizeExactAbsolutePath` accepts only fully qualified paths that already match their normalized form. `RepositoryPathSafety.HasReparseComponent` checks an entry and its ancestors for reparse points.
+- `StableLauncherHandoff` now implements `IImmutableBootstrapHandoff`. `StableLauncherHandoff.StartAsync(managedRoot, expectedIdentity, cancellationToken)` starts the installed Bootstrap from the absolute root the caller supplies. It verifies the executable name, length and SHA-256 before launch.
+
+### Changed
+
+- Six `NfcAccent*` brushes now follow `NfcAccentBrush`. Explicit application overrides still win. Hosts can override individual brushes to keep their previous colors.
+- `BoundedFileReader` now allows read, write and delete sharing in `IdentityOnly` mode. Hosts can identify a file while another process writes it. `CaptureBytes` keeps read-only sharing.
+- Setup recovery reports `HealthUnavailable` when a staging directory lacks its seed. It offers no cleanup action in that case.
+- If a delete stops after rechecking inventory, `VersionManagementExperience.DeleteAsync` returns that inventory without publishing it.
+- `VersionManagementExperience` now cancels a superseded check before restoring the source status.
+
+### Fixed
+
+- Each supervised Launcher startup operation now gets one 60-second hang guard, `ManagedLauncherEntryCoordinator.StartupHangGuard`, in place of nine separate deadlines. Slow first launches can finish after READY without leaving Setup in recovery. Setup's first writer acquisition and the application's reload after READY wait for the writer or cancellation.
+- Launcher startup no longer fails because time passed. It waits for local health checks and the startup state writer until they finish, fail with a typed error, or the caller cancels. The 250 ms threshold only signals progress. Bootstrap admission gets its full budget after local checks pass.
+- Launcher now finishes writing a claimed ADMITTED receipt even if the caller cancels the operation.
+- Application and Launcher starts now report `TerminationUnconfirmed` when the lifetime lease remains busy at the deadline.
+- If the caller cancels before process creation, Launcher waits up to the cleanup limit before reporting cancellation.
+- Launcher now finishes Bootstrap process tree cleanup when the final custody check rejects the launch.
+- `ManagedVersionInstallResult.FailureDetail` now reports `version-tree-creation:Contended` when a sharing violation blocks the staging or versions directory. It previously reported `version-tree-creation:ReparsePoint`.
+- Core now frees the native attribute list buffer after a contained Windows process start with inherited handles. Core also frees the buffer if initialization fails. The caller receives the original Windows error.
+- Retrying a queued write in the Log Console no longer duplicates the entry. If a write fails after changing stored entries, the next writer pass publishes a reset with all retained entries.
+
+### Breaking changes
+
+- The `ManagedSetupLayout` constructor now requires a fourth argument, `writeProbePrefix`. Pass a safe filename prefix for the product's temporary write probes. Setup uses it for both destination checks.
+- The `ManagedApplicationStartupCoordinator` constructor now requires `IVersionManagementExperience` in place of `IManagedApplicationInitialization`. Pass the host's version management experience.
+- The `ManagedApplicationStartupResult` constructor now takes `VersionManagementSnapshot` in place of `ManagedMutationSnapshot`. `ManagedApplicationStartupResult.Snapshot` now returns `VersionManagementSnapshot`. After READY, the snapshot includes inventory, catalog and source status. Recompile hosts that use the changed Launcher APIs.
+- `ManagedLauncherEntryCoordinator` no longer has `DefaultHealthObservationDeadline` or the constructor parameter `healthObservationDeadline`. Local health observation has no time limit. Remove the argument. Use the new `RunAsync(Action?, CancellationToken)` overload to show progress.
+- Launcher startup deadlines are removed: `LauncherBootstrapCoordinator.DefaultReadyDeadline` and its constructor parameter `readyDeadline`, `ManagedActivationCoordinator.DefaultReadyDeadline` and `DefaultWriterLeaseTimeout`, `ManagedLauncherEntryCoordinator.DefaultAdmissionOperationCutoff`, `DefaultAdmissionDeadline`, `DefaultCompletionOperationCutoff` and `DefaultCompletionDeadline`, and `ManagedFirstInstallationExperience.DefaultAdmissionOperationCutoff` and `WriterLeaseTimeout`. The `ManagedLauncherEntryCoordinator` and `ManagedFirstInstallationExperience` constructors no longer take `admissionOperationCutoff` or `completionOperationCutoff`. Remove those arguments. Supervised startup uses `ManagedLauncherEntryCoordinator.StartupHangGuard`. `ManagedActivationCoordinator` still accepts `readyDeadline`.
+
+## 0.9.12 - 2026-12-04
+
+Tag `core-v0.9.12` on commit `eeea66735a8ea4cf81b6fa29efcda1fb97497338` (#361).
+
+This release adds adoption APIs and changes the button appearance. It also fixes Log Console interaction. The three packages are `Nvt.Core`, `Nvt.Core.Avalonia` and `Nvt.Core.TestSupport`.
+The C# API additions stay in `PublicAPI.Unshipped.txt`. No existing public C# API is removed or changed. `Nvt.Core.TestSupport` has no public API change. The appearance and keyboard changes below require host review before adoption.
+
+### Added
+
+- `Nvt.Core`: `CsvQuoting.QuoteAlways(string)` encloses every field in double quotes. It doubles embedded double quotes. It rejects null with `ArgumentNullException`. `Quote` reuses it when quoting is needed.
+- `Nvt.Core`: `InheritedManagedProcessLifetime.CaptureAndClearBootstrapIdentity(ProductDescriptor, int)` reads and removes the inherited Bootstrap identity variable. It returns null for absent, invalid or oversized values. It also returns null if the variable cannot be read and removed. The application calls it only after lifetime capture reports `Captured`. The method does not enforce that order.
+- `Nvt.Core`: `ManagedAppVersion.FromAssembly(Assembly)` reads the single `VersionCore` assembly metadata value. It uses the canonical stable version parser. Missing or duplicate metadata throws `InvalidOperationException`. Invalid version text throws `FormatException`. It does not use the informational or file version.
+- `Nvt.Core.Avalonia`: `ButtonTone` exposes the attached `ToneProperty`, `GetTone(Button)` and `SetTone(Button, ButtonToneKind)`. `ButtonToneKind` has `Default`, `Accent`, `Danger` and `Neutral` values. `Default` lets the role classes choose the tone. An explicit tone changes enabled, unselected toned buttons.
+- `Nvt.Core.Avalonia`: `ConfirmDialog.DefaultButton` has a getter and setter. `ConfirmDialogButton` has `Confirm = 0` and `Cancel = 1`. The chosen button becomes the default and moves to the rightmost position. Undefined values throw `ArgumentOutOfRangeException`. The host stores any remembered choice.
+- Theme: `ButtonToneTokens.axaml` supplies 15 derived brushes through `ThemeTokens.axaml`. The keys are `Nvt.Button.<Tone>.RestBrush`, `HoverFillBrush`, `HoverBorderBrush`, `PressedFillBrush` and `PressedBorderBrush`. `<Tone>` is `Accent`, `Danger` or `Neutral`. Accent brushes follow the application accent. The `small` icon modifier uses `Nvt.Button.SmallIconSize` (26 DIP). The `backed` icon modifier adds `NfcSurfaceBrush` at rest. The `floating` modifier retains the previous role colors and ignores tone colors, `small`, `backed` and compact icon corners.
+- `Nvt.Core`: `Nvt.Core.Inputs.DecimalInputRules` holds invariant decimal parsing, step snapping, clamping, step and drag arithmetic and formatting.
+- `Nvt.Core`: `ManagedVersionInstallResult.FailureDetail` can name the step that failed an install. It is a stable diagnostic string without paths, exception messages or UI text. It is null on success and when the failure records no step.
+- `Nvt.Core`: `TextExportWriter.WriteAsync` writes UTF-8 text through `AtomicOutput`, with a BOM only on request. A missing parent folder throws `DirectoryNotFoundException`. `AppBuildChannel.IsDevelopmentVersion` classifies an informational version.
+- `Nvt.Core.Avalonia`: `StoragePickerPaths` returns the local path of a picker result. `FilePickerOptionFactory` builds open and save options from caller-supplied labels and patterns. `TextExportHost` writes text to the clipboard and saves it through the save picker, with the outcome `Unavailable`, `Cancelled` or `Saved`.
+- `Nvt.Core.Avalonia`: the attached property `FocusOnRevealBehavior.KeepsFocus` marks a surface that keeps the keyboard. While the surface is visible and enabled, reveals outside it do not take focus.
+- `Nvt.Core`: `MemoizedIndexedReadOnlyList<T>.MaterializedCount` is public again. It returns the number of rows created.
+
+### Changed
+
+- `Nvt.Core.Avalonia`: `NumberScrubber` takes its numeric decisions from `DecimalInputRules`. Its public API and behavior are unchanged.
+- `Nvt.Core.Avalonia`: a `ComboBox` drop-down now shows ten standard rows before it scrolls. The new token `Nvt.ComboBox.DropDownMaxHeight` is 330. Before, the drop-down used the Avalonia default of 200 DIP, about six rows. A `MaxDropDownHeight` set on a control still wins.
+- Theme: toolbar and header actions in the Log Console use button tones. The list's Jump to latest button keeps its filled primary appearance through `floating`.
+- Theme: toned Danger buttons use the red focus ring. An explicit Accent or Neutral tone on a toned danger text button uses the blue ring. Selected chips keep the blue ring.
+- `FocusOnRevealBehavior` moves focus without showing a keyboard focus ring. Tab and arrow-key navigation still show the ring.
+- `Nvt.Core`: native imports on Windows now use an assembly-wide System32 search path.
+
+### Fixed
+
+- Log Console: keyboard navigation finds the target row again after revealing it. Selection and focus stay on that entry when revealing changes the projection.
+- Log Console: clearing a paused view resumes following. A later pause counts new events from the new pause point.
+- Log Console: copied text no longer ends with a lone high surrogate when the 65,536-character limit splits a surrogate pair.
+
+### Breaking changes
+
+- Theme: enabled, unselected `actionPrimary`, `actionNeutral`, `actionDanger`, non-flat `actionGhost`, `actionIconButton` and `chipAction` buttons now have no visible fill or border at rest. Hover and open flyouts use tone fills and borders. Press uses stronger tone fills and borders. Disabled, unselected toned buttons also have no fill or border. The primary pressed inner edge is absent on unselected toned buttons. Add `floating` where a host needs the previous role colors.
+- Theme: `actionIconButton` now defaults to Accent, including with `actionNeutral` or `actionGhost`. `actionDanger` selects Danger. Set `ButtonTone.Tone="Neutral"` where an icon must remain neutral. Toned icon corners change from pill corners to 6 DIP. Text buttons and chips keep pill corners.
+- Theme: checked toggles and `chipAction.active` keep their selected colors. `actionGhost.flat`, toggle roles, `floating` buttons and the Console search flag keep their previous colors. `ButtonTone.Tone` does not override those colors.
+- Dialogs: Enter now invokes OK in `WarningDialog`. It invokes Confirm in `ConfirmDialog` by default. Enter invokes another button when that button has keyboard focus. `emphasizeCancel` does not change the default. Set `DefaultButton = ConfirmDialogButton.Cancel` for a destructive confirmation. Role buttons with `IsDefault="True"` now have a SemiBold label. Being the default adds no filled appearance.
 
 ## 0.9.11 - 2026-11-30
 

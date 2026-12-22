@@ -22,7 +22,7 @@ public enum ManagedLauncherEntryOutcome
     RecoveryRequired,
     /// <summary>Another process owns the bounded launch transaction.</summary>
     Busy,
-    /// <summary>Local health could not be established before its hard deadline.</summary>
+    /// <summary>Local health or Bootstrap admission could not be established.</summary>
     HealthUnavailable,
     /// <summary>The exact Bootstrap was admitted but process creation or READY failed.</summary>
     LaunchFailed,
@@ -43,35 +43,12 @@ public sealed class ManagedLauncherEntryCoordinator
     /// <summary>Delay before Presentation may show non-blocking startup progress.</summary>
     public static readonly TimeSpan ProgressDelay = TimeSpan.FromMilliseconds(250);
 
-    /// <summary>Hard cutoff for state and exact-root health observation.</summary>
-    public static TimeSpan DefaultHealthObservationDeadline => ProgressDelay;
+    /// <summary>Anti-hang guard for each supervised startup operation.</summary>
+    public static readonly TimeSpan StartupHangGuard = TimeSpan.FromSeconds(60);
 
-    /// <summary>
-    /// Admission work cutoff, including exact Bootstrap hashing on cold or scanned storage,
-    /// while leaving bounded time to prove outer-tree cleanup.
-    /// </summary>
-    public static readonly TimeSpan DefaultAdmissionOperationCutoff = TimeSpan.FromSeconds(5);
-
-    /// <summary>Completion work cutoff, leaving bounded time to prove outer-tree cleanup.</summary>
-    public static readonly TimeSpan DefaultCompletionOperationCutoff = TimeSpan.FromMilliseconds(44500);
-
-    /// <summary>Maximum caller-visible cleanup observation after either operation cutoff.</summary>
+    /// <summary>Observation reserved for cleanup after failure or cancellation.</summary>
     public static readonly TimeSpan DefaultCleanupObservationBudget = TimeSpan.FromMilliseconds(500);
 
-    /// <summary>Hard deadline for bounded local entry admission including cleanup observation.</summary>
-    public static TimeSpan DefaultAdmissionDeadline =>
-        DefaultAdmissionOperationCutoff + DefaultCleanupObservationBudget;
-
-    /// <summary>Independent Bootstrap/READY deadline including cleanup observation.</summary>
-    public static TimeSpan DefaultCompletionDeadline =>
-        DefaultCompletionOperationCutoff + DefaultCleanupObservationBudget;
-
-    private sealed record EntryBudgets(
-        TimeSpan AdmissionOperationCutoff,
-        TimeSpan CompletionOperationCutoff,
-        TimeSpan HealthObservationDeadline);
-
-    private readonly EntryBudgets _budgets;
     private readonly string _defaultManagedRoot;
     private readonly IImmutableBootstrapHandoff _handoff;
     private readonly IManagedDistributionPayloadSource _payloadSource;
@@ -80,7 +57,8 @@ public sealed class ManagedLauncherEntryCoordinator
     private readonly IVersionManagerStateStore _stateStore;
     private readonly TimeProvider _timeProvider;
     private readonly Action<Exception>? _observerDiagnostics;
-    /// <summary>Creates the one bounded local entry coordinator.</summary>
+
+    /// <summary>Creates the local entry coordinator.</summary>
     public ManagedLauncherEntryCoordinator(
         string defaultManagedRoot,
         IVersionManagerStateStore stateStore,
@@ -88,10 +66,7 @@ public sealed class ManagedLauncherEntryCoordinator
         IManagedDistributionPayloadSource payloadSource,
         ManagedAppVersion runningLauncherVersion,
         IImmutableBootstrapHandoff handoff,
-        TimeSpan? admissionOperationCutoff = null,
-        TimeSpan? completionOperationCutoff = null,
         TimeProvider? timeProvider = null,
-        TimeSpan? healthObservationDeadline = null,
         Action<Exception>? observerDiagnostics = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(defaultManagedRoot);
@@ -103,52 +78,44 @@ public sealed class ManagedLauncherEntryCoordinator
         _payloadSource = payloadSource ?? throw new ArgumentNullException(nameof(payloadSource));
         _runningLauncherVersion = runningLauncherVersion;
         _handoff = handoff ?? throw new ArgumentNullException(nameof(handoff));
-        TimeSpan admission = admissionOperationCutoff ?? DefaultAdmissionOperationCutoff;
-        TimeSpan completion = completionOperationCutoff ?? DefaultCompletionOperationCutoff;
-        TimeSpan health = healthObservationDeadline ?? DefaultHealthObservationDeadline;
-        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(admission, TimeSpan.Zero, nameof(admissionOperationCutoff));
-        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(completion, TimeSpan.Zero, nameof(completionOperationCutoff));
-        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(health, TimeSpan.Zero, nameof(healthObservationDeadline));
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(admission, SetupWaitBudget.MaximumTimerDuration, nameof(admissionOperationCutoff));
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(completion, SetupWaitBudget.MaximumTimerDuration, nameof(completionOperationCutoff));
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(health, SetupWaitBudget.MaximumTimerDuration, nameof(healthObservationDeadline));
-        _budgets = new(admission, completion, health);
         _timeProvider = timeProvider ?? TimeProvider.System;
         _observerDiagnostics = observerDiagnostics;
     }
+
+    /// <summary>Routes one invocation without a progress notification.</summary>
+    public ValueTask<ManagedLauncherEntryResult> RunAsync(CancellationToken cancellationToken) =>
+        RunAsync(null, cancellationToken);
+
     /// <summary>Routes one invocation without Registry, Catalog, package, or full inventory access.</summary>
+    /// <param name="showCheckingInstallation">Signals the host once if local observation is pending at <see cref="ProgressDelay"/>.</param>
+    /// <param name="cancellationToken">Cancels the wait, including when the user closes the progress hint.</param>
     public async ValueTask<ManagedLauncherEntryResult> RunAsync(
+        Action? showCheckingInstallation,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         long started = _timeProvider.GetTimestamp();
-        using var deadline = new CancellationTokenSource(_budgets.AdmissionOperationCutoff, _timeProvider);
+        LocalHealthObservation localHealth = await ObserveIsolatedHealthAsync(
+            showCheckingInstallation, cancellationToken).ConfigureAwait(false);
+        if (localHealth.Outcome is { } localOutcome)
+        {
+            return Result(localOutcome, localHealth.ManagedRoot, started);
+        }
+
+        string rootIdentity = localHealth.ManagedRoot!;
+        long admissionStarted = _timeProvider.GetTimestamp();
+        using CancellationTokenSource deadline = new(StartupHangGuard, _timeProvider);
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(
             cancellationToken,
             deadline.Token);
-        HandoffObservation? observation = null;
+        ImmutableBootstrapStartResult? handoff = null;
         try
         {
-            HealthObservationResult health = await ObserveHealthWithinDeadlineAsync(
-                deadline, started, cancellationToken).ConfigureAwait(false);
-            if (health.TerminalResult is { } terminal)
-            {
-                return terminal;
-            }
-            LocalHealthObservation localHealth = health.Observation!;
-            if (localHealth.Outcome is { } localOutcome)
-            {
-                return Result(localOutcome, localHealth.ManagedRoot, started);
-            }
-            string rootIdentity = localHealth.ManagedRoot!;
-            observation = new(rootIdentity, null);
-
-            ImmutableBootstrapStartResult handoff = await _handoff.StartAsync(
+            handoff = await _handoff.StartAsync(
                 rootIdentity,
                 localHealth.Bootstrap!,
                 linked.Token).ConfigureAwait(false);
             using IImmutableBootstrapLaunch? launch = handoff.Launch;
-            observation = new(rootIdentity, launch);
             if (!handoff.HasValidShape)
             {
                 return Result(
@@ -183,76 +150,34 @@ public sealed class ManagedLauncherEntryCoordinator
             }
             IImmutableBootstrapLaunch admittedLaunch = launch!;
 
-            var context = new EntryContext(rootIdentity, started, admittedLaunch, deadline, linked);
+            var context = new EntryContext(rootIdentity, started, admissionStarted, admittedLaunch, deadline, linked);
             return await CompleteInstalledAsync(context, cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (
             deadline.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
         {
             return Result(
-                observation?.Launch is not null
+                handoff?.Launch is not null
                     ? ManagedLauncherEntryOutcome.TerminationUnconfirmed
                     : ManagedLauncherEntryOutcome.HealthUnavailable,
-                observation?.ManagedRoot,
+                rootIdentity,
                 started);
         }
-    }
-
-    private async ValueTask<HealthObservationResult> ObserveHealthWithinDeadlineAsync(
-        CancellationTokenSource admissionDeadline,
-        long started,
-        CancellationToken cancellationToken)
-    {
-        using (var healthDeadline = new CancellationTokenSource(
-            _budgets.HealthObservationDeadline,
-            _timeProvider))
-        using (var healthLinked = CancellationTokenSource.CreateLinkedTokenSource(
-            cancellationToken,
-            admissionDeadline.Token,
-            healthDeadline.Token))
-        {
-            try
-            {
-                LocalHealthObservation observed = await AwaitIsolatedReadOnlyObservationAsync(
-                    ObserveLocalHealthAsync, healthLinked.Token).ConfigureAwait(false);
-                return new(observed, TerminalResult: null);
-            }
-            catch (OperationCanceledException) when (
-                healthDeadline.IsCancellationRequested &&
-                !admissionDeadline.IsCancellationRequested &&
-                !cancellationToken.IsCancellationRequested)
-            {
-                // Capture elapsed time before retiring the health timer, as at the source boundary.
-                return new(Observation: null, Result(
-                    ManagedLauncherEntryOutcome.HealthUnavailable, managedRoot: null, started));
-            }
-        }
-
     }
 
     private async ValueTask<ManagedLauncherEntryResult> CompleteInstalledAsync(
         EntryContext context,
         CancellationToken cancellationToken)
     {
-        TimeSpan admissionDuration = _timeProvider.GetElapsedTime(context.Started);
-        if (admissionDuration >= _budgets.AdmissionOperationCutoff)
+        ImmutableBootstrapWaitBudget budget = RemainingBudget(_timeProvider.GetElapsedTime(context.AdmissionStarted));
+        if (budget.RemainingOperation == TimeSpan.Zero)
         {
             CancelDeadline(context.Deadline);
         }
         ImmutableBootstrapAdmissionResult admission = await context.Launch
-            .WaitForAdmissionAsync(
-                Budget(
-                    _budgets.AdmissionOperationCutoff,
-                    admissionDuration),
-                context.Linked.Token).ConfigureAwait(false);
-        if (!admission.HasValidShape)
-        {
-            return Result(
-                ManagedLauncherEntryOutcome.TerminationUnconfirmed,
-                context.ManagedRoot,
-                context.Started);
-        }
-        if (admission.Outcome == ImmutableBootstrapAdmissionOutcome.TerminationUnconfirmed)
+            .WaitForAdmissionAsync(budget, context.Linked.Token).ConfigureAwait(false);
+        if (!admission.HasValidShape ||
+            admission.Outcome == ImmutableBootstrapAdmissionOutcome.TerminationUnconfirmed)
         {
             return Result(
                 ManagedLauncherEntryOutcome.TerminationUnconfirmed,
@@ -261,7 +186,7 @@ public sealed class ManagedLauncherEntryCoordinator
         }
         if (admission.Outcome == ImmutableBootstrapAdmissionOutcome.Admitted &&
             (cancellationToken.IsCancellationRequested ||
-                _timeProvider.GetElapsedTime(context.Started) >= _budgets.AdmissionOperationCutoff))
+                _timeProvider.GetElapsedTime(context.AdmissionStarted) >= StartupHangGuard))
         {
             return await ObserveCleanupAsync(context, cancellationToken).ConfigureAwait(false);
         }
@@ -297,9 +222,7 @@ public sealed class ManagedLauncherEntryCoordinator
         CancellationToken cancellationToken)
     {
         CancelDeadline(context.Deadline);
-        TimeSpan cleanupRemaining = SetupWaitBudget.Remaining(
-            _budgets.AdmissionOperationCutoff + DefaultCleanupObservationBudget,
-            _timeProvider.GetElapsedTime(context.Started));
+        TimeSpan cleanupRemaining = RemainingBudget(_timeProvider.GetElapsedTime(context.AdmissionStarted)).RemainingTotal;
         if (cleanupRemaining == TimeSpan.Zero)
         {
             return Result(
@@ -307,13 +230,7 @@ public sealed class ManagedLauncherEntryCoordinator
                 context.ManagedRoot,
                 context.Started);
         }
-        // Early caller cancellation can leave the operation plus cleanup reserve above the timer ceiling.
-        TimeSpan cleanupTimer = cleanupRemaining > SetupWaitBudget.MaximumTimerDuration
-            ? SetupWaitBudget.MaximumTimerDuration
-            : cleanupRemaining;
-        using var cleanupDeadline = new CancellationTokenSource(
-            cleanupTimer,
-            _timeProvider);
+        using CancellationTokenSource cleanupDeadline = new(cleanupRemaining, _timeProvider);
         ImmutableBootstrapCompletionResult cleanup;
         try
         {
@@ -329,14 +246,7 @@ public sealed class ManagedLauncherEntryCoordinator
                 context.ManagedRoot,
                 context.Started);
         }
-        if (!cleanup.HasValidShape)
-        {
-            return Result(
-                ManagedLauncherEntryOutcome.TerminationUnconfirmed,
-                context.ManagedRoot,
-                context.Started);
-        }
-        if (cleanup.Outcome == ImmutableBootstrapCompletionOutcome.TerminationUnconfirmed)
+        if (!cleanup.HasValidShape || cleanup.Outcome == ImmutableBootstrapCompletionOutcome.TerminationUnconfirmed)
         {
             return Result(
                 ManagedLauncherEntryOutcome.TerminationUnconfirmed,
@@ -356,9 +266,7 @@ public sealed class ManagedLauncherEntryCoordinator
     {
         TimeSpan admissionElapsed = _timeProvider.GetElapsedTime(context.Started);
         long completionStarted = _timeProvider.GetTimestamp();
-        using var completionDeadline = new CancellationTokenSource(
-            _budgets.CompletionOperationCutoff,
-            _timeProvider);
+        using CancellationTokenSource completionDeadline = new(StartupHangGuard, _timeProvider);
         using var completionLinked = CancellationTokenSource.CreateLinkedTokenSource(
             cancellationToken,
             completionDeadline.Token);
@@ -367,9 +275,7 @@ public sealed class ManagedLauncherEntryCoordinator
         {
             completion = await context.Launch
                 .WaitForCompletionAsync(
-                    new ImmutableBootstrapWaitBudget(
-                        _budgets.CompletionOperationCutoff,
-                        _budgets.CompletionOperationCutoff + DefaultCleanupObservationBudget),
+                    RemainingBudget(_timeProvider.GetElapsedTime(completionStarted)),
                     completionLinked.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (
@@ -378,15 +284,9 @@ public sealed class ManagedLauncherEntryCoordinator
         {
             return CompletionResult(ManagedLauncherEntryOutcome.TerminationUnconfirmed, context, admissionElapsed);
         }
-        if (!completion.HasValidShape)
-        {
-            return CompletionResult(ManagedLauncherEntryOutcome.TerminationUnconfirmed, context, admissionElapsed);
-        }
-        if (completion.Outcome == ImmutableBootstrapCompletionOutcome.TerminationUnconfirmed)
-        {
-            return CompletionResult(ManagedLauncherEntryOutcome.TerminationUnconfirmed, context, admissionElapsed);
-        }
-        if (_timeProvider.GetElapsedTime(completionStarted) >= _budgets.CompletionOperationCutoff)
+        if (!completion.HasValidShape ||
+            completion.Outcome == ImmutableBootstrapCompletionOutcome.TerminationUnconfirmed ||
+            _timeProvider.GetElapsedTime(completionStarted) >= StartupHangGuard)
         {
             return CompletionResult(ManagedLauncherEntryOutcome.TerminationUnconfirmed, context, admissionElapsed);
         }
@@ -423,17 +323,12 @@ public sealed class ManagedLauncherEntryCoordinator
     private sealed record EntryContext(
         string ManagedRoot,
         long Started,
+        long AdmissionStarted,
         IImmutableBootstrapLaunch Launch,
         CancellationTokenSource Deadline,
         CancellationTokenSource Linked);
 
-    private sealed record HealthObservationResult(
-        LocalHealthObservation? Observation,
-        ManagedLauncherEntryResult? TerminalResult);
-
-    private sealed record HandoffObservation(string ManagedRoot, IImmutableBootstrapLaunch? Launch);
-
-    private async ValueTask<LocalHealthObservation> ObserveLocalHealthAsync(
+    private async Task<LocalHealthObservation> ObserveLocalHealthAsync(
         CancellationToken cancellationToken)
     {
         ManagedDistributionPayloadEntryAdmissionResult payload = await _payloadSource
@@ -532,12 +427,14 @@ public sealed class ManagedLauncherEntryCoordinator
             bootstrap);
     }
 
-    private async ValueTask<T> AwaitIsolatedReadOnlyObservationAsync<T>(
-        Func<CancellationToken, ValueTask<T>> observe,
+    private async ValueTask<LocalHealthObservation> ObserveIsolatedHealthAsync(
+        Action? showCheckingInstallation,
         CancellationToken cancellationToken)
     {
-        Func<Task<T>> run = () => observe(cancellationToken).AsTask();
-        Task<T> pending = Task.Run(run, CancellationToken.None);
+        using ITimer? progress = showCheckingInstallation is null
+            ? null
+            : _timeProvider.CreateTimer(_ => ShowProgress(showCheckingInstallation), null, ProgressDelay, Timeout.InfiniteTimeSpan);
+        Task<LocalHealthObservation> pending = Task.Run(() => ObserveLocalHealthAsync(cancellationToken), cancellationToken);
         try
         {
             return await pending.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -549,13 +446,25 @@ public sealed class ManagedLauncherEntryCoordinator
         }
     }
 
+    private void ShowProgress(Action showCheckingInstallation)
+    {
+        try
+        {
+            showCheckingInstallation();
+        }
+        catch (Exception exception) when (SetupExceptionPolicy.IsNonFatal(exception))
+        {
+            SetupExceptionPolicy.ReportDiagnostics(exception, _observerDiagnostics);
+        }
+    }
+
     private async Task ObserveAbandonedReadOnlyTaskAsync(Task pending)
     {
         try
         {
             await pending.WaitAsync(CancellationToken.None).ConfigureAwait(false);
         }
-        // The caller already has its timeout/cancellation result; fatal exceptions still propagate.
+        // The caller has already cancelled the read-only observation.
         // Any non-fatal failure of the abandoned observation, including its own cancellation, is reported to the diagnostics callback.
         catch (Exception exception) when (SetupExceptionPolicy.IsNonFatal(exception))
         {
@@ -583,6 +492,15 @@ public sealed class ManagedLauncherEntryCoordinator
         deadline.Cancel();
     }
 
-    private static ImmutableBootstrapWaitBudget Budget(TimeSpan operation, TimeSpan elapsed) =>
-        SetupWaitBudget.FromElapsed(operation, elapsed, DefaultCleanupObservationBudget);
+    internal static ImmutableBootstrapWaitBudget RemainingBudget(TimeSpan elapsed)
+    {
+        return new(
+            Remaining(StartupHangGuard, elapsed),
+            Remaining(StartupHangGuard + DefaultCleanupObservationBudget, elapsed));
+    }
+
+    private static TimeSpan Remaining(TimeSpan total, TimeSpan elapsed)
+    {
+        return elapsed >= total ? TimeSpan.Zero : total - elapsed;
+    }
 }

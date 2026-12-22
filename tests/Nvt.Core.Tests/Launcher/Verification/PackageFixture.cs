@@ -57,7 +57,9 @@ internal sealed class PackageFixture
         // A synthetic schema solely for proving the mandatory adapter boundary.
         fixture.ManifestBytes = JsonSerializer.SerializeToUtf8Bytes(new
         {
-            schema = "fixture-1", role = "reference", assetName = "fixture.spdx.json",
+            schema = "fixture-1",
+            role = "reference",
+            assetName = "fixture.spdx.json",
             files = declarations.Select(file => new { path = file.Path, size = file.Size, sha256 = file.Sha256 }),
         });
         if (mutateManifest is not null)

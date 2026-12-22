@@ -9,6 +9,16 @@ It targets `net10.0`.
 It adds no package.
 The controller and controls live in `Nvt.Core.Avalonia.LogConsole`. The controller owns projection and durable state; the list is described under [List view](#list-view).
 
+Internal mechanisms in `Nvt.Core.LogConsole` include `ConsoleRowSelection` (replace, add,
+remove, toggle, inclusive range, group membership, and expansion sets), `ConsoleCopyText`
+(the 65,536 UTF-16 character clipboard builder with surrogate-safe truncation), and
+`ConsoleLevelSummary` (level-set classification and hidden error counts).
+`ConsoleExportFormatter.Prefix` and `Suffix` are shared by export and bounded copy:
+absolute local time with invariant culture, optional level, stable source ID, and ` ×N`.
+Copy keeps its character cap; export preserves the complete content. Screen time options
+remain independent. These types and helpers stay internal; the same-version Avalonia
+package consumes them through `InternalsVisibleTo`, without adding public API.
+
 ## Design and provenance
 
 This implements the approved Console design.
@@ -17,6 +27,14 @@ The behavior reference is the earlier NFH console and the approved console redes
 An NFH measurement included product projection and UI work; the Core performance test measures only projection.
 These workloads do not establish a comparable UI speedup.
 The non-UI layer includes no UI or product logic.
+
+Selection, copy text and level summary extraction: the frozen baseline is recorded in the extraction commit message. Extracted paths:
+
+- `src/Nvt.Core.Avalonia/LogConsole/ConsoleRowInteraction.cs`
+- `src/Nvt.Core.Avalonia/LogConsole/ConsoleRowSelection.cs`
+- `src/Nvt.Core.Avalonia/LogConsole/ConsoleCopyText.cs`
+- `src/Nvt.Core.Avalonia/LogConsole/ConsoleLevelSummary.cs`
+- `src/Nvt.Core/LogConsole/ConsoleExportFormatter.cs`
 
 ## State structure
 
@@ -107,6 +125,9 @@ Rejected writes and empty batches do not advance that fence.
 Cancellation or store disposal cancels a pending barrier without blocking a thread.
 Calling CaptureLatestAsync after disposal throws ObjectDisposedException.
 Writer failures fault outstanding barriers with the original exception and requeue unconsumed ownership.
+A write leaves the queue only together with its ring entry and group membership, so a retry never applies it twice.
+A failure after the ring changed makes the next writer turn publish a reset that carries the whole retained snapshot.
+Those ring entries stop counting as pending, so a later write is still admitted and starts that turn.
 The diagnostic trace also reports writer failures.
 A callback that disposes the store leaves cleanup for the writer before it stops.
 A throwing content Dispose does not prevent other cleanup; each content disposal is invoked once.
@@ -919,7 +940,9 @@ Position and set-size automation properties are initialized with the peer and up
 only while that presenter has a peer. Release clears the metadata; ordinary realization and recycling
 without peers perform no automation property writes. Text notifications are sent after the painting
 measure publishes its text, within the presenter's measure pass.
-Detached views and disposed controllers produce neutral peer values. Lifecycle checks observe the
+Detached views and disposed controllers produce neutral peer values.
+An internal `ConsoleAutomationPeer` owns neutral metadata and interaction guards shared by list and row peers.
+Lifecycle checks observe the
 controller's existing disposal flag with a volatile read, without entering its scheduling lock.
 
 Focus B uses the existing inset focus-ring margin so viewport-edge rings remain within the row.

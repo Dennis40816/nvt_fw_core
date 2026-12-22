@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
 
@@ -28,6 +29,8 @@ internal sealed record WindowsStableCustodyResult(
     bool IsExactChildMissing = false)
 {
     internal bool IsAcquired => Custody is not null && Issue == WindowsStableCustodyIssue.None;
+    /// <summary>Names the failed open behind a failed acquisition, for diagnostics only.</summary>
+    internal WindowsStableOpenFailure? OpenFailure { get; init; }
     internal static WindowsStableCustodyResult Failure(WindowsStableCustodyIssue issue)
     {
         return new(null, issue);
@@ -40,6 +43,17 @@ internal sealed record WindowsStableCustodyResult(
             Issue: WindowsStableCustodyIssue.Unavailable,
             IsExactChildMissing: true);
     }
+}
+/// <summary>
+/// One failed no-follow open. RelativePath is relative to the operation root, with '/' separators. Status is the NTSTATUS
+/// of the open, or the Win32 error of a CreateFile open or of the attribute query behind a failed type check. It is 0 when
+/// an attribute query succeeded but named a reparse point or the wrong type.
+/// </summary>
+internal readonly record struct WindowsStableOpenFailure(string Step, string RelativePath, int Status)
+{
+    // Test and CI output prints this text, so it holds no machine path.
+    public override string ToString() =>
+        string.Create(CultureInfo.InvariantCulture, $"{Step} {RelativePath}: 0x{Status:X8}");
 }
 internal readonly record struct WindowsStableTreeLimits
 {
@@ -105,7 +119,11 @@ internal readonly record struct WindowsStableTreeLimits
         new(maximumDirectories);
 }
 
-internal readonly record struct WindowsStablePathIdentity(
+/// <summary>Identifies a file on a Windows volume using the complete 128-bit file ID.</summary>
+/// <param name="VolumeSerialNumber">Serial number of the containing volume.</param>
+/// <param name="FileIdLow">Low 64 bits of the file ID.</param>
+/// <param name="FileIdHigh">High 64 bits of the file ID.</param>
+public readonly record struct WindowsStablePathIdentity(
     ulong VolumeSerialNumber,
     ulong FileIdLow,
     ulong FileIdHigh);
@@ -381,9 +399,16 @@ internal sealed partial class WindowsStablePathCustody : IDisposable
         WindowsStableTreeLimits? treeLimits,
         CancellationToken cancellationToken)
     {
-        return OperatingSystem.IsWindows()
-            ? TryAcquireWindows(rootPath, relativeFileName, kind, testHook, treeLimits, cancellationToken)
-            : WindowsStableCustodyResult.Failure(WindowsStableCustodyIssue.Unavailable);
+        if (!OperatingSystem.IsWindows())
+        {
+            return WindowsStableCustodyResult.Failure(WindowsStableCustodyIssue.Unavailable);
+        }
+        using var observation = new OpenFailureObservation(rootPath);
+        WindowsStableCustodyResult acquired =
+            TryAcquireWindows(rootPath, relativeFileName, kind, testHook, treeLimits, cancellationToken);
+        return acquired.IsAcquired || observation.Failure is not { } failure
+            ? acquired
+            : acquired with { OpenFailure = failure };
     }
 
     private static partial WindowsStableCustodyResult TryAcquireWindows(
@@ -414,10 +439,12 @@ internal sealed partial class WindowsStablePathCustody : IDisposable
         {
             int error = Marshal.GetLastPInvokeError();
             volume.Dispose();
+            OpenFailureObservation.Record("Open", volumeRoot, error);
             return MapWin32Error(error);
         }
         if (!HasExpectedType(volume, directory: true))
         {
+            OpenFailureObservation.RecordTypeCheck(volumeRoot);
             volume.Dispose();
             return WindowsStableCustodyIssue.ReparsePoint;
         }
@@ -445,10 +472,12 @@ internal sealed partial class WindowsStablePathCustody : IDisposable
             if (status != NativeMethods.StatusSuccess)
             {
                 handle.Dispose();
+                OpenFailureObservation.Record("Open", Path.Combine(current, component), status);
                 return MapStatus(status);
             }
             if (!HasExpectedType(handle, directory: true))
             {
+                OpenFailureObservation.RecordTypeCheck(Path.Combine(current, component));
                 handle.Dispose();
                 return WindowsStableCustodyIssue.ReparsePoint;
             }
@@ -496,82 +525,39 @@ internal sealed partial class WindowsStablePathCustody : IDisposable
         bool requestDeleteAccess,
         CancellationToken cancellationToken)
     {
-        int fileCount = 0;
-        int directoryCount = 0;
-        long totalBytes = 0;
-        var pending = new Queue<(string Path, SafeFileHandle Handle)>();
-        pending.Enqueue((rootPath, rootHandle));
-        while (pending.TryDequeue(out (string Path, SafeFileHandle Handle) directory))
+        var capture = new TreeCaptureContext(rootPath, files, limits, allowDeleteShare, requestDeleteAccess);
+        capture.Pending.Enqueue((rootPath, rootHandle));
+        while (capture.Pending.TryDequeue(out (string Path, SafeFileHandle Handle) directory))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            int maximumChildren = checked(
-                limits.MaximumFiles - fileCount +
-                limits.MaximumDirectories - directoryCount +
-                1);
-            if (!TryEnumerateChildNames(
-                    directory.Path,
-                    maximumChildren,
-                    out string[] first))
+            int maximumChildren = checked(limits.MaximumFiles - capture.Files.Count +
+                limits.MaximumDirectories - capture.DirectoryCount + 1);
+            if (!TryEnumerateChildNames(directory.Path, maximumChildren, out string[] first))
             {
                 return WindowsStableCustodyIssue.Unavailable;
             }
             foreach (string name in first)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                string absolute = Path.Combine(directory.Path, name);
-                FileAttributes attributes = File.GetAttributes(absolute);
-                bool isDirectory = (attributes & FileAttributes.Directory) != 0;
-                if ((attributes & FileAttributes.ReparsePoint) != 0)
+                WindowsStableCustodyIssue issue = OpenCapturedChild(directory, name, capture,
+                    out SafeFileHandle? child, out (string Path, bool IsDirectory) entry);
+                if (issue != WindowsStableCustodyIssue.None || child is null)
                 {
-                    return WindowsStableCustodyIssue.ReparsePoint;
+                    child?.Dispose();
+                    return issue;
                 }
-                int status = OpenRelative(
-                    directory.Handle,
-                    name,
-                    isDirectory,
-                    writableParent: false,
-                    allowWriteShare: false,
-                    allowDeleteShare,
-                    requestDeleteAccess,
-                    out SafeFileHandle child);
-                if (status != NativeMethods.StatusSuccess)
+                if (!HasExpectedType(child, entry.IsDirectory))
                 {
-                    child.Dispose();
-                    return MapStatus(status);
-                }
-                if (!HasExpectedType(child, isDirectory))
-                {
+                    OpenFailureObservation.RecordTypeCheck(entry.Path);
                     child.Dispose();
                     return WindowsStableCustodyIssue.ReparsePoint;
                 }
                 handles.Add(child);
-                identities.Add((absolute, child));
-                if (isDirectory)
+                identities.Add((entry.Path, child));
+                issue = RecordCapturedChild(capture, entry, child);
+                if (issue != WindowsStableCustodyIssue.None)
                 {
-                    if (++directoryCount > limits.MaximumDirectories)
-                    {
-                        return WindowsStableCustodyIssue.Unavailable;
-                    }
-                    pending.Enqueue((absolute, child));
-                }
-                else
-                {
-                    if (++fileCount > limits.MaximumFiles)
-                    {
-                        return WindowsStableCustodyIssue.Unavailable;
-                    }
-                    long length = RandomAccess.GetLength(child);
-                    if (length < 0 ||
-                        totalBytes > limits.MaximumBytes - length)
-                    {
-                        return WindowsStableCustodyIssue.Unavailable;
-                    }
-                    totalBytes += length;
-                    string relative = NormalizeRelativeFile(Path.GetRelativePath(rootPath, absolute));
-                    if (!files.TryAdd(relative, new(absolute, child)))
-                    {
-                        return WindowsStableCustodyIssue.Changed;
-                    }
+                    return issue;
                 }
             }
             if (!TryEnumerateChildNames(directory.Path, first.Length + 1, out string[] second) ||
@@ -580,6 +566,92 @@ internal sealed partial class WindowsStablePathCustody : IDisposable
                 return WindowsStableCustodyIssue.Changed;
             }
             topology.Add(directory.Path, second);
+        }
+        return WindowsStableCustodyIssue.None;
+    }
+
+    private sealed class TreeCaptureContext(
+        string rootPath,
+        Dictionary<string, HeldEntry> files,
+        WindowsStableTreeLimits limits,
+        bool allowDeleteShare,
+        bool requestDeleteAccess)
+    {
+        internal readonly string RootPath = rootPath;
+        internal readonly Dictionary<string, HeldEntry> Files = files;
+        internal readonly WindowsStableTreeLimits Limits = limits;
+        internal readonly bool AllowDeleteShare = allowDeleteShare;
+        internal readonly bool RequestDeleteAccess = requestDeleteAccess;
+        internal readonly Queue<(string Path, SafeFileHandle Handle)> Pending = new();
+        internal int DirectoryCount;
+        internal long TotalBytes;
+    }
+
+    private static WindowsStableCustodyIssue OpenCapturedChild(
+        (string Path, SafeFileHandle Handle) directory,
+        string name,
+        TreeCaptureContext capture,
+        out SafeFileHandle? child,
+        out (string Path, bool IsDirectory) entry)
+    {
+        string absolute = Path.Combine(directory.Path, name);
+        FileAttributes attributes = File.GetAttributes(absolute);
+        bool isDirectory = (attributes & FileAttributes.Directory) != 0;
+        entry = (absolute, isDirectory);
+        if ((attributes & FileAttributes.ReparsePoint) != 0)
+        {
+            child = null;
+            OpenFailureObservation.Record("ReparseAttribute", absolute, 0);
+            return WindowsStableCustodyIssue.ReparsePoint;
+        }
+        int status = OpenRelative(
+            directory.Handle,
+            name,
+            isDirectory,
+            writableParent: false,
+            allowWriteShare: false,
+            capture.AllowDeleteShare,
+            capture.RequestDeleteAccess,
+            out child);
+        if (status == NativeMethods.StatusSuccess)
+        {
+            return WindowsStableCustodyIssue.None;
+        }
+        OpenFailureObservation.Record("Open", absolute, status);
+        return MapStatus(status);
+    }
+
+    private static WindowsStableCustodyIssue RecordCapturedChild(
+        TreeCaptureContext capture,
+        (string Path, bool IsDirectory) entry,
+        SafeFileHandle child)
+    {
+        if (entry.IsDirectory)
+        {
+            if (++capture.DirectoryCount > capture.Limits.MaximumDirectories)
+            {
+                return WindowsStableCustodyIssue.Unavailable;
+            }
+            capture.Pending.Enqueue((entry.Path, child));
+        }
+        else
+        {
+            if (capture.Files.Count >= capture.Limits.MaximumFiles)
+            {
+                return WindowsStableCustodyIssue.Unavailable;
+            }
+            long length = RandomAccess.GetLength(child);
+            if (length < 0 ||
+                capture.TotalBytes > capture.Limits.MaximumBytes - length)
+            {
+                return WindowsStableCustodyIssue.Unavailable;
+            }
+            capture.TotalBytes += length;
+            string relative = NormalizeRelativeFile(Path.GetRelativePath(capture.RootPath, entry.Path));
+            if (!capture.Files.TryAdd(relative, new(entry.Path, child)))
+            {
+                return WindowsStableCustodyIssue.Changed;
+            }
         }
         return WindowsStableCustodyIssue.None;
     }

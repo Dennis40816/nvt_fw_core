@@ -52,7 +52,7 @@ public sealed partial class ManagedMutationCoordinator : IManagedApplicationInit
         CancellationToken cancellationToken)
     {
         return await InitializeWithWriterLeaseTimeoutAsync(
-            ManagedActivationCoordinator.DefaultWriterLeaseTimeout,
+            LauncherBootstrapCoordinator.StartupWriterLeaseTimeout,
             cancellationToken).ConfigureAwait(false);
     }
 
@@ -133,13 +133,10 @@ public sealed partial class ManagedMutationCoordinator : IManagedApplicationInit
             }
             if (state.PendingMutation is not null)
             {
-                state = await ReconcilePendingMutationAsync(state, cancellationToken).ConfigureAwait(false);
-                ManagedVersionInventoryReadResult recoveredInventory = await InventoryAsync(
-                    state,
-                    cancellationToken).ConfigureAwait(false);
-                current = WithInventory(current, state, recoveredInventory);
-                _current = current;
-                if (!recoveredInventory.IsSuccess || state.PendingMutation is not null)
+                current = await RecoverPendingMutationAndRefreshInventoryAsync(
+                    current, state, cancellationToken).ConfigureAwait(false);
+                state = current.State!;
+                if (current.InventoryIssue != ManagedVersionInventoryReadIssue.None || state.PendingMutation is not null)
                 {
                     return new(
                         new(ManagedVersionDeleteBlock.RecoveryRequired, RequiresRollbackLossWarning: false),
@@ -173,7 +170,7 @@ public sealed partial class ManagedMutationCoordinator : IManagedApplicationInit
                     decision,
                     VersionDeleteOperationIssue.PolicyBlocked,
                     RepositoryIssue: null,
-                    PublishObservedInventory(current, inventory));
+                    current with { Inventory = inventory });
             }
             if (decision.RequiresRollbackLossWarning && !rollbackLossConfirmed)
             {
@@ -181,7 +178,7 @@ public sealed partial class ManagedMutationCoordinator : IManagedApplicationInit
                     decision,
                     VersionDeleteOperationIssue.RollbackConfirmationRequired,
                     RepositoryIssue: null,
-                    PublishObservedInventory(current, inventory));
+                    current with { Inventory = inventory });
             }
             ManagedVersionAdmission exactAdmission = admission ??
                 throw new InvalidOperationException("Delete target admission is absent.");

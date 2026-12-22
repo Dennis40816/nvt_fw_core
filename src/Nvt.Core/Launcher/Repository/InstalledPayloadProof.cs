@@ -129,10 +129,6 @@ internal sealed class InstalledPayloadProof(FileSystemManagedVersionRepository r
             return actual.Length == expected.Count && actual.All(expected.Contains)
                 ? null : ManagedVersionDamageReason.UnexpectedPath;
         }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
         {
             return ManagedVersionDamageReason.Unreadable;
@@ -140,9 +136,9 @@ internal sealed class InstalledPayloadProof(FileSystemManagedVersionRepository r
     }
 
     internal static HashSet<string> BuildExpectedFiles(IReadOnlyList<PackageFile> files) =>
-        new(files.Select(file => file.Path).Concat(MetadataPaths), StringComparer.OrdinalIgnoreCase);
+        new(files.Select(file => file.Path).Concat(_metadataPaths), StringComparer.OrdinalIgnoreCase);
 
-    private static readonly string[] MetadataPaths = [ManagedPackageVerifier.ManifestFileName,
+    private static readonly string[] _metadataPaths = [ManagedPackageVerifier.ManifestFileName,
         ManagedPackageVerifier.ChecksumFileName, ManagedPackageVerifier.AdmissionFileName];
 
     internal static bool HasExactTopology(WindowsStablePathCustody custody, IReadOnlyList<PackageFile> files)

@@ -59,7 +59,8 @@ public sealed class PanelsStylesTests
         foreach (Match reference in references)
         {
             string key = reference.Groups["key"].Value;
-            Assert.StartsWith("Nfc", key, StringComparison.Ordinal);
+            Assert.True(key.StartsWith("Nfc", StringComparison.Ordinal)
+                || key.StartsWith("Nvt.Panel.", StringComparison.Ordinal), key);
             Assert.True(Application.Current!.TryGetResource(key, ThemeVariant.Light, out _), key);
             Assert.True(Application.Current.TryGetResource(key, ThemeVariant.Dark, out _), key);
         }
@@ -87,13 +88,7 @@ public sealed class PanelsStylesTests
     private static XDocument ReadStyles()
     {
         string relativePath = Path.Combine("src", "Nvt.Core.Avalonia", "Panels", "PanelsStyles.axaml");
-        DirectoryInfo? directory = new(AppContext.BaseDirectory);
-        while (directory != null && !File.Exists(Path.Combine(directory.FullName, relativePath)))
-        {
-            directory = directory.Parent;
-        }
-
-        Assert.NotNull(directory);
+        DirectoryInfo directory = RepositoryFiles.FindRootContaining(relativePath);
         return XDocument.Load(Path.Combine(directory.FullName, relativePath));
     }
 }

@@ -39,7 +39,9 @@ public static class BoundedFileReader
             {
                 Mode = FileMode.Open,
                 Access = FileAccess.Read,
-                Share = FileShare.Read,
+                Share = mode == FileCaptureMode.IdentityOnly
+                    ? FileShare.ReadWrite | FileShare.Delete
+                    : FileShare.Read,
                 Options = FileOptions.Asynchronous | FileOptions.SequentialScan,
                 BufferSize = 64 * 1024,
             });

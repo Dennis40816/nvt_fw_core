@@ -140,6 +140,31 @@ public sealed class VersionManagerState
         string? managedRootIdentity = null,
         VersionSourceRegistryState? sourceRegistryState = null)
     {
+        (string? normalizedUpdateSource, ManagedVersionAdmission[] installed) =
+            NormalizeSourceAndAdmissions(updateSource, admissions, sourceRegistryState);
+        HashSet<ManagedAppVersion> versions = ValidateActivationReferences(
+            installed, activeVersion, lastKnownGoodVersion, pendingActivation, failedActivationVersion);
+        ValidatePendingMutation(installed, versions, pendingActivation, pendingMutation);
+
+        Array.Sort(installed, static (left, right) => right.Version.CompareTo(left.Version));
+        return new(
+            managedRootIdentity is null ? null : ManagedRootPathIdentity.Normalize(managedRootIdentity),
+            normalizedUpdateSource,
+            activeVersion,
+            lastKnownGoodVersion,
+            installed,
+            pendingActivation,
+            failedActivationVersion,
+            retentionReviewDue,
+            pendingMutation,
+            sourceRegistryState);
+    }
+
+    private static (string? UpdateSource, ManagedVersionAdmission[] Installed) NormalizeSourceAndAdmissions(
+        string? updateSource,
+        IEnumerable<ManagedVersionAdmission> admissions,
+        VersionSourceRegistryState? sourceRegistryState)
+    {
         ArgumentNullException.ThrowIfNull(admissions);
         string? normalizedUpdateSource = string.IsNullOrWhiteSpace(updateSource)
             ? null
@@ -156,11 +181,20 @@ public sealed class VersionManagerState
         if (installed.GroupBy(admission => admission.Version).Any(group => group.Count() != 1) ||
             installed.Any(admission =>
                 string.IsNullOrWhiteSpace(admission.AdmissionIdentity) ||
-                !IsLowerSha256(admission.ReleaseManifestSha256)))
+                !ContractValidation.IsLowerSha256(admission.ReleaseManifestSha256)))
         {
             throw new ArgumentException("Installed admissions are inconsistent.", nameof(admissions));
         }
+        return (normalizedUpdateSource, installed);
+    }
 
+    private static HashSet<ManagedAppVersion> ValidateActivationReferences(
+        ManagedVersionAdmission[] installed,
+        ManagedAppVersion? activeVersion,
+        ManagedAppVersion? lastKnownGoodVersion,
+        PendingVersionActivation? pendingActivation,
+        ManagedAppVersion? failedActivationVersion)
+    {
         HashSet<ManagedAppVersion> versions = [.. installed.Select(admission => admission.Version)];
         if ((activeVersion is not null && !versions.Contains(activeVersion.Value)) ||
             (lastKnownGoodVersion is not null && !versions.Contains(lastKnownGoodVersion.Value)) ||
@@ -191,12 +225,21 @@ public sealed class VersionManagerState
                 throw new ArgumentException("Pending activation identity differs from installed admission.");
             }
         }
+        return versions;
+    }
+
+    private static void ValidatePendingMutation(
+        ManagedVersionAdmission[] installed,
+        HashSet<ManagedAppVersion> versions,
+        PendingVersionActivation? pendingActivation,
+        PendingManagedVersionMutation? pendingMutation)
+    {
         if (pendingMutation is { } mutation)
         {
             if (!Enum.IsDefined(mutation.Kind) ||
                 pendingActivation is not null ||
                 string.IsNullOrWhiteSpace(mutation.Admission.AdmissionIdentity) ||
-                !IsLowerSha256(mutation.Admission.ReleaseManifestSha256) ||
+                !ContractValidation.IsLowerSha256(mutation.Admission.ReleaseManifestSha256) ||
                 (mutation.Kind == ManagedVersionMutationKind.Delete &&
                  !installed.Contains(mutation.Admission)) ||
                 (mutation.Kind == ManagedVersionMutationKind.Install &&
@@ -205,19 +248,6 @@ public sealed class VersionManagerState
                 throw new ArgumentException("Pending managed-version mutation is inconsistent.", nameof(pendingMutation));
             }
         }
-
-        Array.Sort(installed, static (left, right) => right.Version.CompareTo(left.Version));
-        return new(
-            managedRootIdentity is null ? null : ManagedRootPathIdentity.Normalize(managedRootIdentity),
-            normalizedUpdateSource,
-            activeVersion,
-            lastKnownGoodVersion,
-            installed,
-            pendingActivation,
-            failedActivationVersion,
-            retentionReviewDue,
-            pendingMutation,
-            sourceRegistryState);
     }
 
     /// <summary>Creates the first durable root binding after its packaged seed payload was verified.</summary>
@@ -246,12 +276,14 @@ public sealed class VersionManagerState
     }
 
     /// <summary>Captures all durable fields for exact generation comparison by read-only observers.</summary>
-    internal DurableSnapshotToken CreateDurableSnapshotToken()
+    /// <returns>A token that compares equal only to a state with the same durable fields.</returns>
+    public DurableSnapshotToken CreateDurableSnapshotToken()
     {
         return new(this);
     }
 
-    internal sealed class DurableSnapshotToken
+    /// <summary>Holds the durable fields of one state for exact comparison with another state.</summary>
+    public sealed class DurableSnapshotToken
     {
         private readonly VersionManagerState _state;
 
@@ -260,7 +292,10 @@ public sealed class VersionManagerState
             _state = state;
         }
 
-        internal bool Matches(DurableSnapshotToken other)
+        /// <summary>Compares every durable field with the state of another token.</summary>
+        /// <param name="other">The token to compare with.</param>
+        /// <returns><see langword="true"/> when all durable fields are equal.</returns>
+        public bool Matches(DurableSnapshotToken other)
         {
             ArgumentNullException.ThrowIfNull(other);
             return _state.HasSameDurableSnapshot(other._state);
@@ -281,28 +316,16 @@ public sealed class VersionManagerState
                SourceRegistryState == other.SourceRegistryState;
     }
 
-    private static bool IsLowerSha256(string? value)
-    {
-        return value is { Length: 64 } &&
-               value.All(static character => character is (>= '0' and <= '9') or (>= 'a' and <= 'f'));
-    }
-
     internal static string NormalizeRegistrySource(
         string updateSource,
         bool requireAlreadyNormalized)
     {
-        if (!Path.IsPathFullyQualified(updateSource))
-        {
-            throw new ArgumentException(
-                "Registry-managed update source must be fully qualified.",
-                nameof(updateSource));
-        }
+        ContractValidation.Reject(!Path.IsPathFullyQualified(updateSource),
+            "Registry-managed update source must be fully qualified.", nameof(updateSource));
         string normalized = Path.TrimEndingDirectorySeparator(Path.GetFullPath(updateSource));
-        return !requireAlreadyNormalized || PathComparer.Equals(normalized, updateSource)
-            ? normalized
-            : throw new ArgumentException(
-                "Registry-managed update source must already be normalized.",
-                nameof(updateSource));
+        ContractValidation.Reject(!(!requireAlreadyNormalized || PathComparer.Equals(normalized, updateSource)),
+            "Registry-managed update source must already be normalized.", nameof(updateSource));
+        return normalized;
     }
 
     private static StringComparer PathComparer => OperatingSystem.IsWindows()

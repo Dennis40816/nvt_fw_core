@@ -62,69 +62,25 @@ public static partial class RuntimeQueryGenericCommands
     }
 
     private static RuntimeQueryResponseEnvelope Page(
-        IRuntimeQueryNavigation navigation, IReadOnlyDictionary<string, string>? args)
-    {
-        if (args is null || !args.TryGetValue("name", out var name))
-        {
-            return RuntimeQueryResponseEnvelope.Success(new { pages = navigation.Pages.ToArray(), currentPage = navigation.CurrentPage });
-        }
-
-        if (string.IsNullOrWhiteSpace(name))
-        {
-            return RuntimeQueryResponseEnvelope.Failure(RuntimeQueryGenericFailureCodes.InvalidArguments,
-                "Argument '--name' requires a page name.");
-        }
-
-        if (!navigation.Pages.Contains(name, StringComparer.Ordinal))
-        {
-            return RuntimeQueryResponseEnvelope.Failure(RuntimeQueryGenericFailureCodes.UnknownPage,
-                $"Unknown page '{name}'. Valid pages: {string.Join(", ", navigation.Pages)}.");
-        }
-
-        return navigation.SwitchPage(name) switch
-        {
-            RuntimeQueryPageResult.Switched => RuntimeQueryResponseEnvelope.Success(new { currentPage = navigation.CurrentPage }),
-            RuntimeQueryPageResult.NeedsConfirmation => RuntimeQueryResponseEnvelope.Failure(
-                RuntimeQueryGenericFailureCodes.UserConfirmationRequired, "Page switching requires confirmation."),
-            RuntimeQueryPageResult.Rejected => RuntimeQueryResponseEnvelope.Failure(
-                RuntimeQueryGenericFailureCodes.PageRejected, "The page switch was rejected."),
-            _ => throw new InvalidOperationException("The tool returned an unknown page result.")
-        };
-    }
+        IRuntimeQueryNavigation navigation, IReadOnlyDictionary<string, string>? args) =>
+        RuntimeQueryCommandDecisions.Page(() => navigation.Pages, () => navigation.CurrentPage,
+            name => (RuntimeQueryCommandDecision)navigation.SwitchPage(name), args);
 
     private static RuntimeQueryResponseEnvelope Exit(
         RuntimeQueryGenericCommandOptions options, IReadOnlyDictionary<string, string>? args)
     {
-        RuntimeQueryExitResult result;
-        if (options.DecideExitRequest is { } decideExitRequest)
+        var (response, shouldClose) = RuntimeQueryCommandDecisions.Exit(
+            () => (RuntimeQueryCommandDecision)options.DecideExit(),
+            options.DecideExitRequest is { } decideExitRequest
+                ? confirmed => (RuntimeQueryCommandDecision)decideExitRequest(new RuntimeQueryExitRequest(confirmed))
+                : null,
+            args);
+        if (shouldClose)
         {
-            _ = RuntimeQueryArgumentParser.TryGetBoolArg(args, "confirm", out var confirmed, out var error);
-            if (error is not null)
-            {
-                return error;
-            }
-
-            result = decideExitRequest(new RuntimeQueryExitRequest(confirmed));
-        }
-        else
-        {
-            result = options.DecideExit();
+            Dispatcher.UIThread.Post(options.Close, DispatcherPriority.Background);
         }
 
-        switch (result)
-        {
-            case RuntimeQueryExitResult.Closing:
-                var response = RuntimeQueryResponseEnvelope.Success(new { closing = true });
-                Dispatcher.UIThread.Post(options.Close, DispatcherPriority.Background);
-                return response;
-            case RuntimeQueryExitResult.NeedsConfirmation:
-                return RuntimeQueryResponseEnvelope.Failure(
-                    RuntimeQueryGenericFailureCodes.UserConfirmationRequired, "Exit requires confirmation.");
-            case RuntimeQueryExitResult.Rejected:
-                return RuntimeQueryResponseEnvelope.Failure(RuntimeQueryGenericFailureCodes.ExitRejected, "Exit was rejected.");
-            default:
-                throw new InvalidOperationException("The tool returned an unknown exit result.");
-        }
+        return response;
     }
 
     private static RuntimeQueryResponseEnvelope NoMainWindow() => RuntimeQueryResponseEnvelope.Failure(

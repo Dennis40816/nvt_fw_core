@@ -37,7 +37,8 @@ public sealed class RuntimeQueryIpcSecurityTests
             await using var client = new NamedPipeClientStream(
                 ".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
             await client.ConnectAsync(RuntimeQueryTestValues.ClientTimeoutMs, timeout.Token);
-            var pipe = await WaitForActivePipeAsync(server, previousPipe, timeout.Token);
+            var pipe = Assert.IsType<NamedPipeServerStream>(server.ActivePipe);
+            Assert.NotSame(previousPipe, pipe);
             var security = pipe.GetAccessControl();
             var rules = security.GetAccessRules(includeExplicit: true, includeInherited: true, typeof(SecurityIdentifier))
                 .Cast<PipeAccessRule>().ToArray();
@@ -129,11 +130,15 @@ public sealed class RuntimeQueryIpcSecurityTests
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(5));
         first.Start();
-        _ = await WaitForActivePipeAsync(first, null, timeout.Token);
-        second.Start();
-        var exception = await failed.Task.WaitAsync(timeout.Token);
-        Assert.True(exception is IOException or UnauthorizedAccessException);
-        await stopped.Task.WaitAsync(timeout.Token);
+        await using (var client = new NamedPipeClientStream(
+            ".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly))
+        {
+            await client.ConnectAsync(RuntimeQueryTestValues.ClientTimeoutMs, timeout.Token);
+            second.Start();
+            var exception = await failed.Task.WaitAsync(timeout.Token);
+            Assert.True(exception is IOException or UnauthorizedAccessException);
+            await stopped.Task.WaitAsync(timeout.Token);
+        }
 
         for (var request = 0; request < 2; request++)
         {
@@ -151,21 +156,5 @@ public sealed class RuntimeQueryIpcSecurityTests
         Assert.Equal(1, events.Count(kind => kind == RuntimeQueryDiagnostic.Stopped));
         Assert.DoesNotContain(RuntimeQueryDiagnostic.ShutdownFailed, events);
         Assert.DoesNotContain(RuntimeQueryDiagnostic.ShutdownTimedOut, events);
-    }
-
-    private static async Task<NamedPipeServerStream> WaitForActivePipeAsync(
-        RuntimeQueryIpcServer server, NamedPipeServerStream? previousPipe, CancellationToken cancellationToken)
-    {
-        while (true)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var pipe = server.ActivePipe;
-            if (pipe is not null && !ReferenceEquals(pipe, previousPipe))
-            {
-                return pipe;
-            }
-
-            await Task.Delay(10, cancellationToken);
-        }
     }
 }

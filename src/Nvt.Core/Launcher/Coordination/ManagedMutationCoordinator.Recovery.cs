@@ -7,6 +7,18 @@ namespace Nvt.Core.Launcher.Coordination;
 
 public sealed partial class ManagedMutationCoordinator
 {
+    private async ValueTask<ManagedMutationSnapshot> RecoverPendingMutationAndRefreshInventoryAsync(
+        ManagedMutationSnapshot current,
+        VersionManagerState state,
+        CancellationToken cancellationToken)
+    {
+        state = await ReconcilePendingMutationAsync(state, cancellationToken).ConfigureAwait(false);
+        ManagedVersionInventoryReadResult inventory = await InventoryAsync(
+            state, cancellationToken).ConfigureAwait(false);
+        _current = WithInventory(current, state, inventory);
+        return _current;
+    }
+
     private async ValueTask<VersionManagerState> ReconcilePendingMutationAsync(
         VersionManagerState state,
         CancellationToken cancellationToken)

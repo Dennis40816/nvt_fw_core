@@ -72,6 +72,25 @@ public sealed class FileSystemVersionManagerWriteLeaseTests
         Assert.False(again.HoldsStatePath(secondPath));
     }
 
+    /// <summary>Startup can acquire the exact file once the current writer releases it.</summary>
+    [Fact]
+    public async Task StartupWriterAcquiresFileAfterCurrentWriterReleasesIt()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows sharing violations are required.");
+        using var workspace = new StateFileWorkspace();
+        string path = workspace.PathFor();
+        var store = new VersionManagerStateFile(path, 1_048_576);
+        using VersionManagerWriteLeaseResult first = await store.TryAcquireWriteLeaseAsync(TimeSpan.Zero, Token);
+        Assert.True(first.HoldsStatePath(path));
+
+        Task<VersionManagerWriteLeaseResult> waiting = store.TryAcquireWriteLeaseAsync(Timeout.InfiniteTimeSpan, Token).AsTask();
+        Assert.False(waiting.IsCompleted);
+        first.Dispose();
+
+        using VersionManagerWriteLeaseResult next = await waiting;
+        Assert.True(next.HoldsStatePath(path));
+    }
+
     /// <summary>The key preserves the frozen filename and first 24 lowercase SHA-256 characters.</summary>
     [Fact]
     public void LockFilenamePreservesFrozenIdentityDerivation()
@@ -121,11 +140,11 @@ public sealed class FileSystemVersionManagerWriteLeaseTests
         Process process = workspace.Start(["--mode", "hold-lock", "--lock-path", lockPath, "--lock-ready", ready]);
         Assert.Equal("STARTED", await process.StandardOutput.ReadLineAsync(Token).AsTask().WaitAsync(TimeSpan.FromSeconds(60), Token));
         Assert.Equal("LOCK_HELD", await process.StandardOutput.ReadLineAsync(Token).AsTask().WaitAsync(TimeSpan.FromSeconds(10), Token));
-        Assert.Equal("ready", await File.ReadAllTextAsync(ready, Token));
+        Assert.Equal("ready", await TestFiles.ReadAllTextAsync(ready, Token));
         Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(path)!, "*.tmp"));
         string residue = Path.Combine(Path.GetDirectoryName(path)!, $".{Path.GetFileName(path)}.{Guid.NewGuid():N}.tmp");
         byte[] partial = [0xA7, 0];
-        await File.WriteAllBytesAsync(residue, partial, Token);
+        await TestFiles.WriteAllBytesAsync(residue, partial, Token);
         using VersionManagerWriteLeaseResult contended = await state.TryAcquireWriteLeaseAsync(TimeSpan.Zero, Token);
         Assert.Equal(VersionManagerWriteLeaseIssue.Busy, contended.Issue);
         Assert.False(contended.HoldsStatePath(path));
@@ -140,7 +159,7 @@ public sealed class FileSystemVersionManagerWriteLeaseTests
         byte[] replacement = SyntheticStateCodec.Encode("replacement", true);
         await state.WriteAsync(replacement, Token);
         Assert.Equal(replacement, await state.ReadAsync(Token));
-        Assert.Equal(partial, await File.ReadAllBytesAsync(residue, Token));
+        Assert.Equal(partial, await TestFiles.ReadAllBytesAsync(residue, Token));
         recovered.Dispose();
         Assert.False(recovered.HoldsStatePath(path));
         Assert.False(fake.HoldsStatePath(path));
@@ -245,7 +264,7 @@ public sealed class FileSystemVersionManagerWriteLeaseTests
             path, TimeSpan.Zero, operations, Token);
         Assert.True(result.HoldsStatePath(path));
         Assert.NotNull(opened);
-        opened.Dispose();
+        await opened.DisposeAsync();
         Assert.False(result.HoldsStatePath(path));
     }
 
@@ -281,7 +300,7 @@ public sealed class FileSystemVersionManagerWriteLeaseTests
         Assert.Equal(VersionManagerWriteLeaseIssue.Unavailable, blocked.Issue);
     }
 
-    /// <summary>Negative waits are rejected at the smallest negative tick and extreme value.</summary>
+    /// <summary>Finite negative waits are rejected at the smallest negative tick and extreme value.</summary>
     [Theory]
     [InlineData(-1L)]
     [InlineData(long.MinValue)]
@@ -304,8 +323,10 @@ public sealed class FileSystemVersionManagerWriteLeaseTests
     }
 
     /// <summary>Cancellation interrupts contention without granting custody.</summary>
-    [Fact]
-    public async Task CancellationDuringRetryPropagates()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CancellationDuringRetryPropagates(bool startup)
     {
         using var workspace = new StateFileWorkspace();
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(Token);
@@ -314,14 +335,15 @@ public sealed class FileSystemVersionManagerWriteLeaseTests
         {
             attempts++;
             throw NativeIo(32);
-        }, static () => 0, (delay, token) =>
+        }, static () => 0, async (delay, token) =>
         {
             Assert.Equal(TimeSpan.FromMilliseconds(50), delay);
-            cancellation.Cancel();
-            return Task.FromCanceled(token);
+            await cancellation.CancelAsync();
+            token.ThrowIfCancellationRequested();
         });
+        TimeSpan wait = startup ? Timeout.InfiniteTimeSpan : TimeSpan.FromSeconds(1);
         await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
-            await FileSystemVersionManagerWriteLease.TryAcquireAsync(workspace.PathFor(), TimeSpan.FromSeconds(1), operations, cancellation.Token));
+            await FileSystemVersionManagerWriteLease.TryAcquireAsync(workspace.PathFor(), wait, operations, cancellation.Token));
         Assert.Equal(1, attempts);
     }
 
@@ -331,7 +353,7 @@ public sealed class FileSystemVersionManagerWriteLeaseTests
     {
         using var workspace = new StateFileWorkspace();
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(Token);
-        cancellation.Cancel();
+        await cancellation.CancelAsync();
         string path = workspace.PathFor("nested/state.bin");
         await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
             await FileSystemVersionManagerWriteLease.TryAcquireAsync(path, TimeSpan.Zero, cancellation.Token));

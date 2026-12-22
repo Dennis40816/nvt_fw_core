@@ -5,7 +5,11 @@ change (see [When a pin synchronization reveals debt](#when-a-pin-synchronizatio
 This page tells you how to change code that carries debt without raising a failure that you did not expect.
 The rules of the checker are in [repo-health.md](repo-health.md). This page is the practical side of them.
 
-The two ledgers are `eng/code-health/baseline.json` and `eng/code-health/test-debt.json`.
+The fingerprint ledgers are `eng/code-health/baseline.json` and `eng/code-health/test-debt.json`.
+The optional `eng/code-health/dup-baseline.json` records the total duplicated C# tokens under
+`src/`. Verify requires an exact total; LowerBaseline lowers it after the other checks pass.
+Include that file in the same change when duplication falls. It never grows against the base
+ref. See [Duplicate-code ratchet](repo-health.md#duplicate-code-ratchet).
 `removeBy` is optional on a finding. Core's ledgers carry none.
 A ledger of an application can still carry dates from an older enrollment
 (see [Remove the `removeBy` dates of a ledger](#remove-the-removeby-dates-of-a-ledger)).
@@ -73,6 +77,12 @@ relative order. If Verify reports an ambiguous identity, restore the original la
 Lowering debt is allowed. If the change removes the finding, the ledger goes down. If the change only
 reshapes the finding, the old fingerprint is removed and a new one is added, and the new one is new
 debt. Revert the reshape, or fix the finding in the same change.
+
+Merge a duplicate native import group (`nativeImportDuplicates`, rule R9) only when one declaration can
+remain in the scanned sources. Every declaration in a group has a fingerprint, and the shared declaration
+that a merge creates is a new member. If any copy must stay, for example in a project that cannot see the
+shared home, the group is still a finding and the shared declaration adds a new fingerprint. Leave such a
+group as it is, and name it in the task brief and the PR.
 
 ## Order of work
 

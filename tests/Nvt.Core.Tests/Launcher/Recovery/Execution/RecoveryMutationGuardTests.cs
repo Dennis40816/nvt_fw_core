@@ -4,6 +4,7 @@ using Nvt.Core.Launcher.Persistence;
 using Nvt.Core.Launcher.Recovery;
 using Xunit;
 using static Nvt.Core.Tests.Launcher.Recovery.Execution.RecoveryEvidenceFixture;
+using TestSymbolicLinks = Nvt.Core.Tests.Files.TestSymbolicLinks;
 
 namespace Nvt.Core.Tests.Launcher.Recovery.Execution;
 
@@ -244,14 +245,7 @@ public sealed partial class RecoveryMutationGuardTests
         string outside = Path.Combine(Path.GetDirectoryName(fixture.ManagedRoot)!, "outside.txt");
         await WriteAsync(outside, "outside", TestContext.Current.CancellationToken);
         File.Delete(payload);
-        try
-        {
-            _ = File.CreateSymbolicLink(payload, outside);
-        }
-        catch (UnauthorizedAccessException)
-        {
-            Assert.Skip("Windows symbolic-link privilege is required.");
-        }
+        TestSymbolicLinks.CreateFileOrSkip(payload, outside);
         using VersionManagerWriteLeaseResult lease =
             await new RecoveryLeaseSource(fixture.Transaction.StatePathIdentity)
                 .TryAcquireWriteLeaseAsync(
@@ -349,14 +343,7 @@ public sealed partial class RecoveryMutationGuardTests
         string outside = Path.Combine(Path.GetDirectoryName(fixture.ManagedRoot)!, "outside-marker");
         await WriteAsync(outside, "outside", TestContext.Current.CancellationToken);
         File.Delete(marker);
-        try
-        {
-            _ = File.CreateSymbolicLink(marker, outside);
-        }
-        catch (UnauthorizedAccessException)
-        {
-            Assert.Skip("Windows symbolic-link privilege is required.");
-        }
+        TestSymbolicLinks.CreateFileOrSkip(marker, outside);
         using VersionManagerWriteLeaseResult lease =
             await new RecoveryLeaseSource(fixture.Transaction.StatePathIdentity)
                 .TryAcquireWriteLeaseAsync(
@@ -390,14 +377,7 @@ public sealed partial class RecoveryMutationGuardTests
             fixture.ManagedRoot);
         string outside = Path.Combine(Path.GetDirectoryName(fixture.ManagedRoot)!, "outside-staging");
         _ = Directory.CreateDirectory(outside);
-        try
-        {
-            _ = Directory.CreateSymbolicLink(staging, outside);
-        }
-        catch (UnauthorizedAccessException)
-        {
-            Assert.Skip("Windows symbolic-link privilege is required.");
-        }
+        TestSymbolicLinks.CreateDirectoryOrSkip(staging, outside);
         using VersionManagerWriteLeaseResult lease =
             await new RecoveryLeaseSource(fixture.Transaction.StatePathIdentity)
                 .TryAcquireWriteLeaseAsync(

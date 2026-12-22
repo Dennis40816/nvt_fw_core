@@ -16,7 +16,7 @@ internal static class ActivationFixture
         Admission(Older), Admission(Active), Admission(Candidate),
     ];
     internal static readonly string Root = Path.GetFullPath(Path.Combine(
-        Path.GetTempPath(), "core-activation-" + Guid.NewGuid().ToString("N")));
+        AppContext.BaseDirectory, "core-activation-" + Guid.NewGuid().ToString("N")));
     internal static readonly string Source = Path.TrimEndingDirectorySeparator(Path.Combine(Root, "source"));
     internal const string Digest = ContractFixture.ManifestSha;
     internal const string OtherDigest = ContractFixture.PackageSha;

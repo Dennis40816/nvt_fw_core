@@ -292,7 +292,7 @@ public sealed partial class WindowsStablePathCustodyAcquisitionContractTests
         }
     }
 
-    private static SafeFileHandle OpenProbe(string path, bool directory, uint shareMode = 0)
+    internal static SafeFileHandle OpenProbe(string path, bool directory, uint shareMode = 0)
     {
         SafeFileHandle handle = WindowsStablePathCustody.NativeMethods.CreateFile(
             path,

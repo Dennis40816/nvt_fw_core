@@ -2,7 +2,7 @@
 
 # Inputs
 
-`NumberScrubber` is a decimal text input with a plain draggable border and optional Alt-wheel adjustment. Code is in `src/Nvt.Core.Avalonia/Inputs/`, namespace `Nvt.Core.Avalonia.Inputs`. It supports bounds, step snapping, read-only input and mixed values. The drag area has no glyph or icon dependency.
+`NumberScrubber` is a decimal text input with a plain draggable border and optional Alt-wheel adjustment. Code is in `src/Nvt.Core.Avalonia/Inputs/`, namespace `Nvt.Core.Avalonia.Inputs`. It supports bounds, step snapping, read-only input and mixed values. The drag area has no glyph or icon dependency. The commit path and the live-edit path parse the text and write `Value` through one private method.
 
 ## Public API and use
 
@@ -25,6 +25,8 @@ The eleven supported styled properties keep their types and defaults.
 | `ScrubHint` | `string?` | `null` | New property: drag-area tooltip; null or empty means no tooltip. Whitespace is retained. |
 
 The host includes its normal Avalonia text-box theme, the existing `Theme/ThemeTokens.axaml` resource dictionary, and `Inputs/InputsStyles.axaml` styles, using `avares://Nvt.Core.Avalonia/` resource URIs. The styles retain the original base rules for the control and its `numberScrubber`, `numberScrubberInput`, `numberScrubberSpin` and `focused` classes. NFH's layout-context rules for `panelForm`, `panelFormField` and `settingsPage` stay in NFH. No additional theme keys are required.
+
+`ThemeTokens.axaml` also supplies `Nvt.NumberScrubber.BorderThickness` (`1`, the frame) and `Nvt.NumberScrubber.SpinBorderThickness` (`1,0,0,0`, the line beside the drag area). Both are live `Thickness` resources. The `inlineInput` variant keeps its own `Nvt.Input.Inline.BorderThickness` and draws no drag-area line.
 
 Parsing uses `decimal.TryParse` with `NumberStyles.Float` and `CultureInfo.InvariantCulture`. Leading/trailing whitespace, signs and exponents are accepted; thousands separators and culture-specific decimal commas are rejected. Empty, invalid and decimal-out-of-range text leave `Value` unchanged. During editing, each parsable text change normalizes to the step and clamps immediately while keeping the typed text. Enter commits and refreshes text. Escape refreshes text from the current value and keeps all live value updates. Neither key ends editing. Lost focus commits, ends editing and refreshes text. `IsMixed` is never cleared automatically.
 
@@ -89,6 +91,30 @@ Widening the other bound and calling `CoerceValue` still left those values diffe
 Later valid source updates recovered. This evidence does not establish a uniform rejection contract.
 The probe changed no production range behavior and is not part of the library.
 
+## Value rules in Core
+
+`Nvt.Core.Inputs.DecimalInputRules` in `src/Nvt.Core/Inputs/` owns the numeric decisions without Avalonia dependencies. The control keeps its public API and UI lifecycle. It passes text, numeric settings and upward drag distance to these five static methods:
+
+| Method | Result and behavior |
+| --- | --- |
+| `TryParseText(text, step, snapToStep, minimum, maximum, out value)` | Parses invariant Float syntax, optionally rounds to the nearest step with midpoints away from zero, then clamps. Returns false for empty, invalid or out-of-range text. Nonpositive steps skip snapping. |
+| `Clamp(value, minimum, maximum)` | Clamps without rounding, lower bound first. Used for external `Value` and bound changes. |
+| `ApplySteps(startValue, steps, step, snapToStep, minimum, maximum)` | Rounds the step count when requested, multiplies by the step, adds to the start value and clamps. Returns `decimal?`; null means no publication for a nonpositive step or zero delta. |
+| `ApplyDrag(startValue, deltaPixels, pixelsPerStep, step, snapToStep, minimum, maximum)` | Converts upward distance to steps with `Math.Max(1.0, pixelsPerStep)`, then uses the same step arithmetic. Returns null for a nonpositive step. A zero delta still returns the clamped start value so the control refreshes its text. |
+| `Format(value, format)` | Formats with invariant culture; null, empty and whitespace formats use default decimal formatting. |
+
+Text commit and live edits share `TryParseText`. Wheel input uses `ApplySteps`; dragging uses `ApplyDrag`, which shares the private step calculation. Keyboard Enter uses text commit; there is no keyboard step path, and Page Up/Down remain unhandled. Decimal division, multiplication and addition still overflow before clamping. Drag-distance conversion still precedes the nonpositive-step check, including conversion overflow. No saturation, range validation, settings object or separate public snapping method is added.
+
+The refactor baseline is `Dennis40816/nvt_fw_core`, ref `origin/main`, full commit `0e9214f711367103400057be3bce1ecba5dbb2f7`. Numeric source paths are `src/Nvt.Core.Avalonia/Inputs/NumberScrubber.ValueFormatting.cs`, `NumberScrubber.Input.cs` and `NumberScrubber.Scrub.cs` in the same directory. `NumberScrubber.Properties.cs` delegates external clamping to Core.
+
+Pure xUnit cases now live in `tests/Nvt.Core.Tests/Inputs/DecimalInputRulesTests.cs` and `DecimalInputRulesSteppingTests.cs`. Test migration:
+
+- `FormattingKeepsLiteralDisplay` moves from the UI project to `DecimalInputRulesTests`, retaining all six formats and exact displays under `de-DE`: `0.###`, `0.00`, `+0.0;-0.0;0`, `0.00E+00`, empty and two spaces. The UI project keeps two display cases, `0.00` and two spaces, to check that the control passes its format string.
+- All 14 numeric cases of `SnapAndClampKeepLiteralBoundaries` are in the identically named Core test. The UI test retains four cases (`1.25`, `1.26`, `-1.26` at step `0.5`, and `1.25` at step `0`) to check pending text and Enter commit. The other 10 UI data rows move to Core: `1.24`, `-1.24`, `-1.25`, `0.25`, `-0.25` at step `0.5`; `999` and `-999` at step `1`; `1.25` at step `-1`; both decimal endpoints at step `1`.
+- No other UI test is deleted. Parsing/edit feedback, endpoint publication and overflow retention stay covered in UI tests. Focus, pointer capture, wheel handling, drag origin, event order and formatting feedback retain their UI coverage. Two new UI tests pin pending-text publication for rounded-zero deltas and nonpositive steps. Core additionally covers those numeric matrices, no-op differences, disabled snapping, lower-first clamping and conversion/multiplication/addition overflow.
+
+The changed UI boundary test fixes its existing `FORMAT:WHITESPACE` finding (`cee42239...`) by putting initializer assignments on separate lines. The other three NumberScrubber baseline members keep their statements unchanged. No file under `eng/code-health/` is changed.
+
 ## Internal state
 
 One nullable `ScrubSession` stores the drag's start point and start value. Release and capture loss clear the session.
@@ -118,7 +144,7 @@ Supporting evidence: `src/FreeformHelper.UI/Styles/Tokens.axaml` supplies the fr
 
 ## Style token mappings
 
-Every NFH token mapped to an existing Core token is listed below. All Core resource references use `DynamicResource`; `ThemeTokens.axaml` is unchanged.
+Every NFH token mapped to an existing Core token is listed below. All Core resource references use `DynamicResource`.
 
 | NFH token | Core token |
 | --- | --- |
@@ -134,12 +160,13 @@ The outer border of `NumberScrubber` uses `NfcBorderBrush`, which measures 3.6:1
 
 ## Verification and NFH adoption
 
-Headless characterization tests in `tests/Nvt.Core.Avalonia.Tests/Inputs/` reuse the existing `ThemeTestApplication`. They pin literal values and display strings across `en-US`, `de-DE` and `zh-TW`, signs, exponents, whitespace, rejected separators, invalid/out-of-range input, midpoint snapping, finite bounds and both decimal endpoints. They cover live value-change sequences, Enter/Escape handling, real focus loss, mixed focus, wheel modifiers/fractional deltas, drag pixel steps, real pointer capture/loss, read-only behavior, separate tooltips, and compiled light/dark base styles.
+Plain xUnit tests in `tests/Nvt.Core.Tests/Inputs/` pin parsing, formatting, snapping, bounds, step/drag arithmetic and overflow without a UI session. Headless characterization tests in `tests/Nvt.Core.Avalonia.Tests/Inputs/` reuse the existing `ThemeTestApplication`. They retain parsing and edit feedback across `en-US`, `de-DE` and `zh-TW`, live value-change sequences, Enter/Escape handling, real focus loss, mixed focus, wheel modifiers/fractional deltas, drag pixel steps, real pointer capture/loss, read-only behavior, separate tooltips, and compiled light/dark base styles.
 
 Run with `AVALONIA_TELEMETRY_OPTOUT=1`:
 
 ```text
 dotnet build Nvt.Core.sln --no-restore
+dotnet test tests/Nvt.Core.Tests/Nvt.Core.Tests.csproj --no-build --filter "FullyQualifiedName~Nvt.Core.Tests.Inputs"
 dotnet test tests/Nvt.Core.Avalonia.Tests/Nvt.Core.Avalonia.Tests.csproj --no-build --filter "FullyQualifiedName~Nvt.Core.Avalonia.Tests.Inputs"
 ```
 
@@ -151,7 +178,7 @@ Value and event behavior must remain identical. NFH UI snapshots may change due 
 
 ## Known differences
 
-- Namespace, copyright headers and public XML documentation are Core-specific. The partial-file split and numeric operations are retained.
+- Namespace, copyright headers and public XML documentation are Core-specific. The control retains its partial-file split; numeric operations now live in `Nvt.Core.Inputs.DecimalInputRules` with the same behavior.
 - Avalonia 12 replaces `GotFocusEventArgs` with `FocusChangedEventArgs`; only the focus-handler parameter type is adapted. The binding-mode reference uses an imported `Avalonia.Data` namespace to avoid collision with `Nvt.Core.Avalonia`.
 - The hardcoded product tooltip becomes the single optional `ScrubHint` property. The unused source XAML namespaces are omitted; no NFH icon resources are imported.
 - Core's existing colors replace NFH's tokens through the mapping above, so visual snapshots can differ. No matching existing Core token fits the following typed values; they remain literals rather than introducing keys:

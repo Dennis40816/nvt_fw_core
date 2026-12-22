@@ -2,6 +2,7 @@
 
 using Nvt.Core.Launcher.Setup;
 using Nvt.Core.Launcher.Transport;
+using Nvt.Core.Tests.Progress;
 using Xunit;
 
 namespace Nvt.Core.Tests.Launcher.Setup;
@@ -354,14 +355,6 @@ public sealed partial class ManagedFirstInstallationExperienceTests : FirstInsta
         Assert.Equal(0, materializer.Transaction.CompleteCount);
         Assert.False(state.ContractViolated);
         Assert.False(materializer.Transaction.ContractViolated);
-    }
-
-    private sealed class InlineProgress<T>(Action<T> report) : IProgress<T>
-    {
-        public void Report(T value)
-        {
-            report(value);
-        }
     }
 
     // Guard: the single installation invocation serializes callbacks and the final assertion.

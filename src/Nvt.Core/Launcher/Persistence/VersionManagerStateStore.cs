@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
+using Nvt.Core.Launcher.Contracts;
 using Nvt.Core.Launcher.Activation;
 
 namespace Nvt.Core.Launcher.Persistence;
@@ -27,10 +28,8 @@ public sealed class VersionManagerWriteLeaseResult : IDisposable
     public VersionManagerWriteLeaseResult(VersionManagerWriteLeaseIssue issue, IDisposable? lease = null)
     {
         bool succeeded = issue == VersionManagerWriteLeaseIssue.None;
-        if (succeeded != (lease is not null))
-        {
-            throw new ArgumentException("A successful writer lease must own exactly one handle.", nameof(lease));
-        }
+        ContractValidation.Reject(succeeded != (lease is not null),
+            "A successful writer lease must own exactly one handle.", nameof(lease));
         Issue = issue;
         _lease = lease;
     }
@@ -71,7 +70,7 @@ internal interface IVersionManagerWriteLeaseCustody : IDisposable
 public interface IVersionManagerStateStore : IVersionManagerStateReader
 {
     /// <summary>Tries to own the store's canonical state path across one complete transaction.</summary>
-    /// <param name="waitTimeout">Maximum bounded contention wait; zero makes an immediate attempt.</param>
+    /// <param name="waitTimeout">Maximum contention wait. Zero tries once. <see cref="Timeout.InfiniteTimeSpan"/> waits until acquisition or cancellation.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>An exclusive lease or a typed busy/unavailable outcome.</returns>
     ValueTask<VersionManagerWriteLeaseResult> TryAcquireWriteLeaseAsync(
@@ -94,10 +93,6 @@ public interface IVersionManagerStateStore : IVersionManagerStateReader
         {
             await SaveAsync(state, cancellationToken).ConfigureAwait(false);
             return new(VersionManagerStateSaveIssue.None);
-        }
-        catch (OperationCanceledException)
-        {
-            throw;
         }
         catch (Exception exception) when (
             exception is IOException or UnauthorizedAccessException or InvalidOperationException)

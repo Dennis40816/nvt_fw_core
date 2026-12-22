@@ -76,29 +76,19 @@ public sealed class UpdateCatalogVersionSnapshot
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumPackageBytes);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumReleaseNoteBytes);
-        if (publishedAt.Offset != TimeSpan.Zero)
-        {
-            throw new ArgumentException("Publication timestamp must be normalized UTC.", nameof(publishedAt));
-        }
-        if (!ContractValidation.IsSafeRelativePath(packagePath.Value))
-        {
-            throw new ArgumentException("Package path is unsafe.", nameof(packagePath));
-        }
+        ContractValidation.Reject(publishedAt.Offset != TimeSpan.Zero,
+            "Publication timestamp must be normalized UTC.", nameof(publishedAt));
+        ContractValidation.Reject(!ContractValidation.IsSafeRelativePath(packagePath.Value),
+            "Package path is unsafe.", nameof(packagePath));
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(packageSize);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(packageSize, maximumPackageBytes);
-        if (!ContractValidation.IsLowerSha256(packageSha256))
-        {
-            throw new ArgumentException("Package digest must be lowercase SHA-256.", nameof(packageSha256));
-        }
-        if (!ContractValidation.IsLowerSha256(releaseManifestSha256))
-        {
-            throw new ArgumentException("Manifest digest must be lowercase SHA-256.", nameof(releaseManifestSha256));
-        }
+        ContractValidation.Reject(!ContractValidation.IsLowerSha256(packageSha256),
+            "Package digest must be lowercase SHA-256.", nameof(packageSha256));
+        ContractValidation.Reject(!ContractValidation.IsLowerSha256(releaseManifestSha256),
+            "Manifest digest must be lowercase SHA-256.", nameof(releaseManifestSha256));
         ArgumentNullException.ThrowIfNull(releaseNotes);
-        if (Encoding.UTF8.GetByteCount(releaseNotes) > maximumReleaseNoteBytes)
-        {
-            throw new ArgumentException("Release notes exceed the byte ceiling.", nameof(releaseNotes));
-        }
+        ContractValidation.Reject(Encoding.UTF8.GetByteCount(releaseNotes) > maximumReleaseNoteBytes,
+            "Release notes exceed the byte ceiling.", nameof(releaseNotes));
         if (!Enum.IsDefined(notificationPolicy))
         {
             throw new ArgumentOutOfRangeException(nameof(notificationPolicy));

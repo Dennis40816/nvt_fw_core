@@ -5,9 +5,9 @@ namespace Nvt.Core.Locale;
 /// <summary>Provides cached, immutable common labels and list-paging text.</summary>
 public sealed class CommonTextResources
 {
-    private static readonly Lazy<CommonTextResources> English = new(
+    private static readonly Lazy<CommonTextResources> _english = new(
         static () => new CommonTextResources(CommonLanguage.English));
-    private static readonly Lazy<CommonTextResources> TraditionalChinese = new(
+    private static readonly Lazy<CommonTextResources> _traditionalChinese = new(
         static () => new CommonTextResources(CommonLanguage.TraditionalChinese));
 
     private CommonTextResources(CommonLanguage language)
@@ -48,8 +48,8 @@ public sealed class CommonTextResources
     {
         return language switch
         {
-            CommonLanguage.English => English.Value,
-            CommonLanguage.TraditionalChinese => TraditionalChinese.Value,
+            CommonLanguage.English => _english.Value,
+            CommonLanguage.TraditionalChinese => _traditionalChinese.Value,
             _ => throw new ArgumentOutOfRangeException(nameof(language), language, null),
         };
     }

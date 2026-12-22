@@ -21,90 +21,17 @@ public sealed partial class FileSystemManagedVersionRepository
         try
         {
             string versionsRoot = Path.Combine(Path.GetFullPath(managedRoot), VersionsDirectoryName);
-            bool versionsRootExists;
-            try
+            if (!ReadVersionsRoot(versionsRoot, out bool versionsRootExists))
             {
-                FileAttributes attributes = File.GetAttributes(versionsRoot);
-                versionsRootExists = (attributes & FileAttributes.Directory) != 0;
-                if (!versionsRootExists)
-                {
-                    return ManagedVersionInventoryReadResult.Unavailable();
-                }
-            }
-            catch (FileNotFoundException)
-            {
-                versionsRootExists = false;
-            }
-            catch (DirectoryNotFoundException)
-            {
-                versionsRootExists = false;
+                return ManagedVersionInventoryReadResult.Unavailable();
             }
             var rows = new List<InstalledVersionSnapshot>();
-            foreach (ManagedVersionAdmission admission in admissions)
+            var roles = new InventoryRoles(activeVersion, lastKnownGoodVersion, failedActivationVersion);
+            await AddAdmittedRowsAsync(versionsRoot, admissions, roles, rows, cancellationToken).ConfigureAwait(false);
+            if (versionsRootExists && !await AddUnadmittedRowsAsync(
+                versionsRoot, admissions, roles, rows, cancellationToken).ConfigureAwait(false))
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                string target = RepositoryPathSafety.GetExactVersionDirectory(versionsRoot, admission.Version);
-                ManagedVersionDamageReason? damage = failedActivationVersion == admission.Version
-                    ? ManagedVersionDamageReason.FailedActivation
-                    : await proof.VerifyAsync(
-                        target,
-                        admission,
-                        cancellationToken).ConfigureAwait(false);
-                rows.Add(new(
-                    admission.Version,
-                    admission.AdmissionIdentity,
-                    damage is null ? ManagedVersionIntegrity.Healthy : ManagedVersionIntegrity.Damaged,
-                    damage,
-                    activeVersion == admission.Version,
-                    lastKnownGoodVersion == admission.Version,
-                    ManagedVersionAdmissionState.Admitted,
-                    admission));
-            }
-
-            if (versionsRootExists)
-            {
-                if (!RepositoryPathSafety.IsSafeExistingDirectory(versionsRoot))
-                {
-                    return ManagedVersionInventoryReadResult.Unavailable();
-                }
-
-                string[] directories = [.. operations.EnumerateDirectories(versionsRoot)];
-                HashSet<ManagedAppVersion> known = [.. admissions.Select(admission => admission.Version)];
-                foreach (string directory in directories)
-                {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    string name = Path.GetFileName(directory);
-                    if (ManagedAppVersion.TryParse(name, out ManagedAppVersion version) && known.Add(version))
-                    {
-                        ManagedVersionAdmission? observed = await ReadAdmissionAsync(
-                            directory,
-                            cancellationToken).ConfigureAwait(false);
-                        if (observed is null && !operations.DirectoryExists(directory))
-                        {
-                            return ManagedVersionInventoryReadResult.Unavailable();
-                        }
-                        bool hasMatchingSelfAdmission = observed?.Version == version;
-                        ManagedVersionDamageReason? damage = hasMatchingSelfAdmission
-                            ? await proof.VerifyAsync(
-                                directory,
-                                observed!,
-                                cancellationToken).ConfigureAwait(false)
-                            : ManagedVersionDamageReason.UnexpectedPath;
-                        if (!operations.DirectoryExists(directory))
-                        {
-                            return ManagedVersionInventoryReadResult.Unavailable();
-                        }
-                        rows.Add(new(
-                            version,
-                            observed?.AdmissionIdentity ?? $"unadmitted:{version}",
-                            damage is null ? ManagedVersionIntegrity.Healthy : ManagedVersionIntegrity.Damaged,
-                            damage,
-                            activeVersion == version,
-                            lastKnownGoodVersion == version,
-                            ManagedVersionAdmissionState.Unadmitted,
-                            observed));
-                    }
-                }
+                return ManagedVersionInventoryReadResult.Unavailable();
             }
 
             return ManagedVersionInventoryReadResult.Success(ManagedVersionInventory.Create(rows));
@@ -118,6 +45,105 @@ public sealed partial class FileSystemManagedVersionRepository
             return ManagedVersionInventoryReadResult.Unavailable();
         }
     }
+
+    private static bool ReadVersionsRoot(string versionsRoot, out bool versionsRootExists)
+    {
+        try
+        {
+            FileAttributes attributes = File.GetAttributes(versionsRoot);
+            versionsRootExists = (attributes & FileAttributes.Directory) != 0;
+            return versionsRootExists;
+        }
+        catch (FileNotFoundException)
+        {
+            versionsRootExists = false;
+        }
+        catch (DirectoryNotFoundException)
+        {
+            versionsRootExists = false;
+        }
+        return true;
+    }
+
+    private async ValueTask AddAdmittedRowsAsync(string versionsRoot,
+        IReadOnlyList<ManagedVersionAdmission> admissions, InventoryRoles roles,
+        List<InstalledVersionSnapshot> rows, CancellationToken cancellationToken)
+    {
+        foreach (ManagedVersionAdmission admission in admissions)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            string target = RepositoryPathSafety.GetExactVersionDirectory(versionsRoot, admission.Version);
+            ManagedVersionDamageReason? damage = roles.FailedActivationVersion == admission.Version
+                ? ManagedVersionDamageReason.FailedActivation
+                : await proof.VerifyAsync(
+                    target,
+                    admission,
+                    cancellationToken).ConfigureAwait(false);
+            rows.Add(new(
+                admission.Version,
+                admission.AdmissionIdentity,
+                damage is null ? ManagedVersionIntegrity.Healthy : ManagedVersionIntegrity.Damaged,
+                damage,
+                roles.ActiveVersion == admission.Version,
+                roles.LastKnownGoodVersion == admission.Version,
+                ManagedVersionAdmissionState.Admitted,
+                admission));
+        }
+    }
+
+    private async ValueTask<bool> AddUnadmittedRowsAsync(string versionsRoot,
+        IReadOnlyList<ManagedVersionAdmission> admissions, InventoryRoles roles,
+        List<InstalledVersionSnapshot> rows, CancellationToken cancellationToken)
+    {
+        if (!RepositoryPathSafety.IsSafeExistingDirectory(versionsRoot))
+        {
+            return false;
+        }
+
+        string[] directories = [.. operations.EnumerateDirectories(versionsRoot)];
+        HashSet<ManagedAppVersion> known = [.. admissions.Select(admission => admission.Version)];
+        foreach (string directory in directories)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            string name = Path.GetFileName(directory);
+            if (ManagedAppVersion.TryParse(name, out ManagedAppVersion version) && known.Add(version))
+            {
+                ManagedVersionAdmission? observed = await ReadAdmissionAsync(
+                    directory,
+                    cancellationToken).ConfigureAwait(false);
+                if (observed is null && !operations.DirectoryExists(directory))
+                {
+                    return false;
+                }
+                bool hasMatchingSelfAdmission = observed?.Version == version;
+                ManagedVersionDamageReason? damage = hasMatchingSelfAdmission
+                    ? await proof.VerifyAsync(
+                        directory,
+                        observed!,
+                        cancellationToken).ConfigureAwait(false)
+                    : ManagedVersionDamageReason.UnexpectedPath;
+                if (!operations.DirectoryExists(directory))
+                {
+                    return false;
+                }
+                rows.Add(new(
+                    version,
+                    observed?.AdmissionIdentity ?? $"unadmitted:{version}",
+                    damage is null ? ManagedVersionIntegrity.Healthy : ManagedVersionIntegrity.Damaged,
+                    damage,
+                    roles.ActiveVersion == version,
+                    roles.LastKnownGoodVersion == version,
+                    ManagedVersionAdmissionState.Unadmitted,
+                    observed));
+            }
+        }
+        return true;
+    }
+
+    private readonly record struct InventoryRoles(
+        ManagedAppVersion? ActiveVersion,
+        ManagedAppVersion? LastKnownGoodVersion,
+        ManagedAppVersion? FailedActivationVersion);
 
     /// <inheritdoc />
     public async ValueTask<ManagedVersionDeleteIssue> DeleteAsync(

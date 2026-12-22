@@ -60,7 +60,7 @@ internal sealed class ManagedSetupMarkerIO
     {
         ManagedSetupRecoveryPayloadIdentity? payload = marker.Payload;
         ManagedSetupRecoveryCandidateIdentity? candidate = marker.Candidate;
-        return marker.TransactionId is { Length: 32 } && marker.TransactionId.All(static c => c is >= '0' and <= '9' or >= 'a' and <= 'f') &&
+        return ContractValidation.IsLowerHex(marker.TransactionId, 32) &&
             RepositoryPathSafety.TryNormalizeExactAbsolutePath(marker.ManagedRootIdentity, out _) &&
             RepositoryPathSafety.TryNormalizeExactAbsolutePath(marker.StatePathIdentity, out _) &&
             marker.Phase is StagingPhase or RootPromotedPhase or BootstrapLaunchRecordedPhase &&

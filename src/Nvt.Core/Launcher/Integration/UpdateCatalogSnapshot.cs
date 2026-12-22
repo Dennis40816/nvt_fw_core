@@ -24,12 +24,10 @@ public sealed class UpdateCatalogSnapshot
         ArgumentNullException.ThrowIfNull(limits);
         ArgumentNullException.ThrowIfNull(versions);
         UpdateCatalogVersionSnapshot[] rows = [.. versions];
-        if (rows.Length < 1 || rows.Length > limits.MaximumCatalogEntries ||
+        ContractValidation.Reject(rows.Length < 1 || rows.Length > limits.MaximumCatalogEntries ||
             rows.Any(static row => row is null) ||
-            rows.Select(static row => row.Version).Distinct().Count() != rows.Length)
-        {
-            throw new ArgumentException("Update catalog snapshot is inconsistent.", nameof(versions));
-        }
+            rows.Select(static row => row.Version).Distinct().Count() != rows.Length,
+            "Update catalog snapshot is inconsistent.", nameof(versions));
         foreach (UpdateCatalogVersionSnapshot row in rows)
         {
             ValidatePackage(limits, row);
@@ -41,10 +39,16 @@ public sealed class UpdateCatalogSnapshot
     /// <summary>Gets the admitted entries ordered newest first through an owned read-only view.</summary>
     public IReadOnlyList<UpdateCatalogVersionSnapshot> Versions { get; }
 
-    internal UpdateCatalogVersionSnapshot? FindNewestNewerThan(ManagedAppVersion current) =>
+    /// <summary>Finds the newest admitted entry that is newer than the given version.</summary>
+    /// <param name="current">The version to compare with.</param>
+    /// <returns>The newest newer entry, or <see langword="null"/> when none is newer.</returns>
+    public UpdateCatalogVersionSnapshot? FindNewestNewerThan(ManagedAppVersion current) =>
         Versions.FirstOrDefault(version => version.Version > current);
 
-    internal UpdateCatalogVersionSnapshot? FindNewestNotifyNewerThan(ManagedAppVersion current) =>
+    /// <summary>Finds the newest admitted entry that is newer than the given version and asks for a notification.</summary>
+    /// <param name="current">The version to compare with.</param>
+    /// <returns>The newest newer entry with the notify policy, or <see langword="null"/> when none matches.</returns>
+    public UpdateCatalogVersionSnapshot? FindNewestNotifyNewerThan(ManagedAppVersion current) =>
         Versions.FirstOrDefault(version => version.Version > current &&
             version.NotificationPolicy == UpdateNotificationPolicy.Notify);
 
@@ -59,9 +63,7 @@ public sealed class UpdateCatalogSnapshot
             package.Version, package.PublishedAt, package.PackagePath, package.PackageSize,
             package.PackageSha256, package.ReleaseManifestSha256, package.ReleaseNotes,
             package.NotificationPolicy);
-        if (package.PackagePath.Value!.Length > limits.MaximumRelativePathCharacters)
-        {
-            throw new ArgumentException("Package path is unsafe.", nameof(package));
-        }
+        ContractValidation.Reject(package.PackagePath.Value!.Length > limits.MaximumRelativePathCharacters,
+            "Package path is unsafe.", nameof(package));
     }
 }

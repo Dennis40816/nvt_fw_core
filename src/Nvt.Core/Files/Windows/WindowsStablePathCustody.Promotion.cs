@@ -733,70 +733,25 @@ internal sealed partial class WindowsStablePathCustody
         string absoluteRoot,
         CancellationToken cancellationToken)
     {
-        if (!OperatingSystem.IsWindows() ||
-            !TryNormalizeAbsoluteLocalPath(absoluteRoot, out string root) ||
-            Path.GetDirectoryName(root) is not { } parent ||
-            Path.GetPathRoot(root) is not { } volumeRoot)
-        {
-            return false;
-        }
-
-        var handles = new List<SafeFileHandle>();
-        try
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var identities = new List<(string Path, SafeFileHandle Handle)>();
-            WindowsStableCustodyIssue issue = OpenAncestorChain(
-                volumeRoot,
-                parent,
-                handles,
-                identities,
-                out SafeFileHandle? parentHandle);
-            if (issue != WindowsStableCustodyIssue.None || parentHandle is null)
-            {
-                return false;
-            }
-            string name = Path.GetFileName(root);
-            int first = OpenRelative(
-                parentHandle,
-                name,
-                directory: true,
-                writableParent: false,
-                allowWriteShare: false,
-                allowDeleteShare: false,
-                requestDeleteAccess: false,
-                out SafeFileHandle firstHandle);
-            firstHandle.Dispose();
-            if (!IsExactChildMissingStatus(first))
-            {
-                return false;
-            }
-            int second = OpenRelative(
-                parentHandle,
-                name,
-                directory: true,
-                writableParent: false,
-                allowWriteShare: false,
-                allowDeleteShare: false,
-                requestDeleteAccess: false,
-                out SafeFileHandle secondHandle);
-            secondHandle.Dispose();
-            return IsExactChildMissingStatus(second) && RevalidateIdentities(identities);
-        }
-        finally
-        {
-            DisposeHandles(handles);
-        }
+        return TryObserveExactMissingEntry(absoluteRoot, directory: true, cancellationToken);
     }
 
     internal static bool TryObserveExactMissingFile(
         string absoluteFile,
         CancellationToken cancellationToken = default)
     {
+        return TryObserveExactMissingEntry(absoluteFile, directory: false, cancellationToken);
+    }
+
+    private static bool TryObserveExactMissingEntry(
+        string absolutePath,
+        bool directory,
+        CancellationToken cancellationToken)
+    {
         if (!OperatingSystem.IsWindows() ||
-            !TryNormalizeAbsoluteLocalPath(absoluteFile, out string file) ||
-            Path.GetDirectoryName(file) is not { } parent ||
-            Path.GetPathRoot(file) is not { } volumeRoot)
+            !TryNormalizeAbsoluteLocalPath(absolutePath, out string path) ||
+            Path.GetDirectoryName(path) is not { } parent ||
+            Path.GetPathRoot(path) is not { } volumeRoot)
         {
             return false;
         }
@@ -816,11 +771,11 @@ internal sealed partial class WindowsStablePathCustody
             {
                 return false;
             }
-            string name = Path.GetFileName(file);
+            string name = Path.GetFileName(path);
             int first = OpenRelative(
                 parentHandle,
                 name,
-                directory: false,
+                directory,
                 writableParent: false,
                 allowWriteShare: false,
                 allowDeleteShare: false,
@@ -834,7 +789,7 @@ internal sealed partial class WindowsStablePathCustody
             int second = OpenRelative(
                 parentHandle,
                 name,
-                directory: false,
+                directory,
                 writableParent: false,
                 allowWriteShare: false,
                 allowDeleteShare: false,

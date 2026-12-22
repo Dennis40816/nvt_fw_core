@@ -20,7 +20,9 @@ public sealed class RuntimeQueryCommandConfirmationDeliveryTests
     {
         var args = new Dictionary<string, string>(StringComparer.Ordinal)
         {
-            ["confirm"] = "true", ["CaseKey"] = " unchanged ", ["Confirm"] = "keep"
+            ["confirm"] = "true",
+            ["CaseKey"] = " unchanged ",
+            ["Confirm"] = "keep"
         };
         var original = args.ToArray();
         var calls = 0;
@@ -68,7 +70,8 @@ public sealed class RuntimeQueryCommandConfirmationDeliveryTests
             calls++;
             Assert.Same(args, received);
             return Task.FromResult(expected);
-        }) { ReceivesConfirmation = receivesConfirmation };
+        })
+        { ReceivesConfirmation = receivesConfirmation };
         var router = new RuntimeQueryCommandRouter([command], requireConfirmation: false);
 
         Assert.Same(expected, await router.RouteAsync("probe", args, TestContext.Current.CancellationToken));
@@ -89,7 +92,8 @@ public sealed class RuntimeQueryCommandConfirmationDeliveryTests
             calls++;
             Assert.Same(args, received);
             return Task.FromResult(expected);
-        }) { ReceivesConfirmation = true };
+        })
+        { ReceivesConfirmation = true };
         var router = new RuntimeQueryCommandRouter([command], requireConfirmation: true);
 
         Assert.Equal(runs ? expected : RuntimeQueryResponseEnvelope.Failure(code!, message!), await router.RouteAsync("probe", args, TestContext.Current.CancellationToken));
@@ -108,7 +112,8 @@ public sealed class RuntimeQueryCommandConfirmationDeliveryTests
             calls++;
             Assert.Null(args);
             return Task.FromResult(RuntimeQueryResponseEnvelope.Success(null));
-        }, RuntimeQueryStartupPhase.AfterStartup) { ReceivesConfirmation = true };
+        }, RuntimeQueryStartupPhase.AfterStartup)
+        { ReceivesConfirmation = true };
         var router = new RuntimeQueryCommandRouter([command], requireConfirmation);
         var parsed = router.ParseStartupArguments(["--probe", "--confirm"]);
 

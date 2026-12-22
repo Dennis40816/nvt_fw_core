@@ -68,11 +68,7 @@ internal static class BoundedProcessOutputReader
         ArgumentNullException.ThrowIfNull(reader);
 
         char[] readBuffer = ArrayPool<char>.Shared.Rent(ReadBufferLength);
-        char[]? tail = null;
-        var prefix = new StringBuilder();
-        long totalCharacters = 0;
-        int tailCount = 0;
-        int tailWriteIndex = 0;
+        var capture = new CaptureState { Prefix = new StringBuilder() };
         bool reachedEndOfStream = false;
         try
         {
@@ -106,40 +102,64 @@ internal static class BoundedProcessOutputReader
                     break;
                 }
 
-                totalCharacters = totalCharacters > long.MaxValue - read
+                capture.TotalCharacters = capture.TotalCharacters > long.MaxValue - read
                     ? long.MaxValue
-                    : totalCharacters + read;
-                int offset = 0;
-                if (prefix.Length < PrefixLength)
-                {
-                    int prefixCount = Math.Min(PrefixLength - prefix.Length, read);
-                    _ = prefix.Append(readBuffer, 0, prefixCount);
-                    offset = prefixCount;
-                }
-
-                if (offset < read)
-                {
-                    tail ??= ArrayPool<char>.Shared.Rent(TailLength);
-                    AppendTail(
-                        readBuffer.AsSpan(offset, read - offset),
-                        tail.AsSpan(0, TailLength),
-                        ref tailWriteIndex,
-                        ref tailCount);
-                }
+                    : capture.TotalCharacters + read;
+                CaptureChunk(ref capture, readBuffer, read);
             }
 
-            string text = totalCharacters <= MaximumCapturedCharacters
-                ? CreateCompleteOutput(prefix, tail, tailCount)
-                : CreateTruncatedOutput(prefix, tail!, tailWriteIndex);
-            return new BoundedProcessOutput(text, reachedEndOfStream);
+            return CreateOutput(in capture, reachedEndOfStream);
         }
         finally
         {
-            ArrayPool<char>.Shared.Return(readBuffer, clearArray: true);
-            if (tail is not null)
-            {
-                ArrayPool<char>.Shared.Return(tail, clearArray: true);
-            }
+            ReturnBuffers(readBuffer, capture.Tail);
+        }
+    }
+
+    private struct CaptureState
+    {
+        internal StringBuilder Prefix;
+        internal char[]? Tail;
+        internal long TotalCharacters;
+        internal int TailCount;
+        internal int TailWriteIndex;
+    }
+
+    private static void CaptureChunk(ref CaptureState capture, char[] readBuffer, int read)
+    {
+        int offset = 0;
+        if (capture.Prefix.Length < PrefixLength)
+        {
+            int prefixCount = Math.Min(PrefixLength - capture.Prefix.Length, read);
+            _ = capture.Prefix.Append(readBuffer, 0, prefixCount);
+            offset = prefixCount;
+        }
+
+        if (offset < read)
+        {
+            capture.Tail ??= ArrayPool<char>.Shared.Rent(TailLength);
+            AppendTail(
+                readBuffer.AsSpan(offset, read - offset),
+                capture.Tail.AsSpan(0, TailLength),
+                ref capture.TailWriteIndex,
+                ref capture.TailCount);
+        }
+    }
+
+    private static BoundedProcessOutput CreateOutput(in CaptureState capture, bool reachedEndOfStream)
+    {
+        string text = capture.TotalCharacters <= MaximumCapturedCharacters
+            ? CreateCompleteOutput(capture.Prefix, capture.Tail, capture.TailCount)
+            : CreateTruncatedOutput(capture.Prefix, capture.Tail!, capture.TailWriteIndex);
+        return new BoundedProcessOutput(text, reachedEndOfStream);
+    }
+
+    private static void ReturnBuffers(char[] readBuffer, char[]? tail)
+    {
+        ArrayPool<char>.Shared.Return(readBuffer, clearArray: true);
+        if (tail is not null)
+        {
+            ArrayPool<char>.Shared.Return(tail, clearArray: true);
         }
     }
 

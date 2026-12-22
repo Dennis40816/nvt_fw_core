@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
 using Nvt.Core.RuntimeQuery;
+using Nvt.Core.TestSupport;
 using Xunit;
 
 namespace Nvt.Core.Tests.RuntimeQuery;
@@ -249,13 +250,14 @@ public sealed class RuntimeQueryStartupRuntimeTests
     [Fact]
     public async Task BeforeFirstFramePassAwaitsHandler()
     {
-        var release = new TaskCompletionSource<RuntimeQueryResponseEnvelope>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new SignalWait("startup handler release");
         var laterCalled = false;
         var shared = new RuntimeQueryCommand("shared", RuntimeQueryCommandRisk.ReadOnly,
-            (invocation, _, _) =>
+            async (invocation, _, _) =>
             {
                 Assert.Equal(RuntimeQueryInvocation.Startup, invocation);
-                return release.Task;
+                await release.WaitAsync(CancellationToken.None);
+                return RuntimeQueryResponseEnvelope.Success(null);
             },
             RuntimeQueryStartupPhase.BeforeFirstFrameAndRuntime);
         var router = new RuntimeQueryCommandRouter(
@@ -271,7 +273,7 @@ public sealed class RuntimeQueryStartupRuntimeTests
         var execution = router.ExecuteStartupPhaseAsync(parsed.Calls, RuntimeQueryStartupPhase.BeforeFirstFrame, TestContext.Current.CancellationToken);
         Assert.False(execution.IsCompleted);
         Assert.False(laterCalled);
-        release.SetResult(RuntimeQueryResponseEnvelope.Success(null));
+        release.Set();
         Assert.Equal(2, (await execution.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken)).Count);
         Assert.True(laterCalled);
     }

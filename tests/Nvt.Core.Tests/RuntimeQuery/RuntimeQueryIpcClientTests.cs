@@ -3,6 +3,7 @@
 using System.Text;
 using System.Text.Json;
 using Nvt.Core.RuntimeQuery;
+using Nvt.Core.TestSupport;
 using Xunit;
 
 namespace Nvt.Core.Tests.RuntimeQuery;
@@ -76,13 +77,13 @@ public sealed class RuntimeQueryIpcClientTests
     public async Task SendRequestUsesOneTotalTimeoutBudget()
     {
         var pipeName = RuntimeQueryTestValues.NewPipeName();
-        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var started = new SignalWait("IPC client started");
         var connected = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
         var serverTask = Task.Run(async () =>
         {
-            await started.Task;
+            await started.WaitAsync(CancellationToken.None);
             await Task.Delay(1800, timeout.Token);
             await using var peer = RuntimeQueryTestValues.CreatePeer(pipeName);
             await peer.WaitForConnectionAsync(timeout.Token);
@@ -92,7 +93,7 @@ public sealed class RuntimeQueryIpcClientTests
         }, TestContext.Current.CancellationToken);
         var clientTask = Task.Run(() =>
         {
-            started.SetResult();
+            started.Set();
             long startTimestamp = TimeProvider.System.GetTimestamp();
             var response = RuntimeQueryIpcClient.SendRequest(pipeName,
                 new RuntimeQueryRequest("1", "probe", null), 3000, RuntimeQueryTestValues.NfhError);

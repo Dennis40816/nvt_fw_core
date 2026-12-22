@@ -52,6 +52,12 @@ public sealed record ManagedVersionInstallResult(
     ManagedVersionInstallIssue Issue,
     bool WasAlreadyInstalled)
 {
+    /// <summary>
+    /// Gets the stable short name of the failing step, such as <c>require-new</c>, without paths, exception messages or UI
+    /// text. It is null on success and when the failure records no step.
+    /// </summary>
+    public string? FailureDetail { get; init; }
+
     /// <summary>Gets whether a complete admitted version is present.</summary>
     public bool IsSuccess => Admission is not null && Issue == ManagedVersionInstallIssue.None;
 }

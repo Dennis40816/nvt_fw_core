@@ -43,6 +43,10 @@ public static class RuntimeQueryCommandLineCases
         { ["query", "help", "--timeout-ms"], InvalidArguments(TimeoutError) },
         { ["query", "help", "--timeout-ms", "--json-compact"], InvalidArguments(TimeoutError) },
         { ["query", "help", "--timeout-ms=abc"], InvalidArguments(TimeoutError) },
+        { ["query", "help", "--timeout-ms="], InvalidArguments(TimeoutError) },
+        { ["query", "help", "--timeout-ms=2147483648"], InvalidArguments(TimeoutError) },
+        { ["query", "help", "--json-compact", "--timeout-ms=5000", "--timeout-ms=0", "bare"], InvalidArguments(TimeoutError) },
+        { ["query", "help", "bare", "--timeout-ms=0"], InvalidArguments(UnexpectedToken) },
         // An empty command is distinct from the frozen query-only usage case.
         { ["query", ""], InvalidArguments("Unsupported query command ''. Supported: " + SupportedCommandText + ".") }
     };
@@ -59,15 +63,21 @@ public static class RuntimeQueryCommandLineCases
         { ["query", "help", "--key=a=b"], Request("help", "{\"key\":\"a=b\"}"), SuccessJson },
         { ["query", "help", "--key", " spaced value "], Request("help", "{\"key\":\" spaced value \"}"), SuccessJson },
         { ["query", "help", "--=x"], Request("help", "{\"=x\":\"true\"}"), SuccessJson },
-        { ["query", "help", "--a=b=c"], Request("help", "{\"a\":\"b=c\"}"), SuccessJson }
+        { ["query", "help", "--a=b=c"], Request("help", "{\"a\":\"b=c\"}"), SuccessJson },
+        { ["query", "help", "--", ""], Request("help", "{\"\":\"\"}"), SuccessJson },
+        { ["query", "help", "--=x", "value"], Request("help", "{\"=x\":\"value\"}"), SuccessJson },
+        { ["query", "help", "--json-compact=true", "--json-pretty=false"], Request("help", "{\"json-compact\":\"true\",\"json-pretty\":\"false\"}"), SuccessJson },
+        { ["query", "help", "--key", "--json-compact"], Request("help", "{\"key\":\"true\"}"), SuccessReply + Environment.NewLine }
     };
 
-    /// <summary>Three frozen timeout rows that inspect parsing without a pipe connection.</summary>
+    /// <summary>Timeout defaults, inclusive limits and repeated options without a pipe connection.</summary>
     public static TheoryData<string[], int> Timeouts => new()
     {
         { ["query", "help"], 1500 },
         { ["query", "help", "--timeout-ms", "1"], 1 },
-        { ["query", "help", "--timeout-ms", "120000"], 120000 }
+        { ["query", "help", "--timeout-ms", "120000"], 120000 },
+        { ["query", "help", "--TIMEOUT-MS= +120000 "], 120000 },
+        { ["query", "help", "--timeout-ms=1", "--TIMEOUT-MS", "5000"], 5000 }
     };
 
     /// <summary>Output switches, exact request frames and exact stdout.</summary>

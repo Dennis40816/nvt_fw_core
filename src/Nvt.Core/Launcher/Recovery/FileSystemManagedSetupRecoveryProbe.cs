@@ -89,10 +89,6 @@ public sealed class FileSystemManagedSetupRecoveryProbe : IManagedSetupRecoveryP
                             ? new(ManagedSetupRecoveryFactKind.Exact, exact)
                             : Fact(ManagedSetupRecoveryFactKind.IdentityMismatch);
             }
-            catch (OperationCanceledException)
-            {
-                throw;
-            }
             catch (UnauthorizedAccessException)
             {
                 return Fact(ManagedSetupRecoveryFactKind.AccessDenied);

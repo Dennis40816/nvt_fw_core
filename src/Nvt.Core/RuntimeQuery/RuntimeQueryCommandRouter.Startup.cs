@@ -39,54 +39,66 @@ public sealed partial class RuntimeQueryCommandRouter
                 continue;
             }
 
-            var grammarValid = seen.Add(name);
-            if (!grammarValid)
+            var repeated = !seen.Add(name);
+            if (repeated)
             {
                 issues.Add(new(option, $"{option} is given more than once."));
             }
 
-            IReadOnlyDictionary<string, string>? args = null;
-            if (isConfirmation || command!.StartupValueKey is null)
-            {
-                if (separator >= 0)
-                {
-                    grammarValid = false;
-                    issues.Add(new(option, $"{option} does not take a value."));
-                }
-                else if (isConfirmation)
-                {
-                    confirmed = true;
-                }
-            }
-            else
-            {
-                string? value = null;
-                if (separator >= 0)
-                {
-                    value = token[(separator + 1)..];
-                }
-                else if (index + 1 < arguments.Count && !arguments[index + 1].StartsWith("--", StringComparison.Ordinal))
-                {
-                    value = arguments[++index];
-                }
+            // Past the check above, command is null only for the --confirm flag.
+            var parsed = ParseStartupValue((token, separator, option, command), arguments, ref index, issues);
+            confirmed |= parsed.Confirmed;
 
-                if (string.IsNullOrWhiteSpace(value))
-                {
-                    grammarValid = false;
-                    issues.Add(new(option, $"{option} requires a value."));
-                }
-                else
-                {
-                    args = new Dictionary<string, string>(StringComparer.Ordinal) { [command.StartupValueKey] = value };
-                }
-            }
-
-            if (!isConfirmation)
+            if (command is not null)
             {
-                pending.Add((new(command!, args), grammarValid));
+                pending.Add((new(command, parsed.Args), !repeated && parsed.ValueValid));
             }
         }
 
+        var calls = ValidateStartupCalls(pending, confirmed, issues);
+
+        return new(calls.AsReadOnly(), remaining.AsReadOnly(), issues.AsReadOnly());
+    }
+
+    /// <summary>Reads the value or flag of one startup option. A null command is the --confirm flag.</summary>
+    private static (IReadOnlyDictionary<string, string>? Args, bool ValueValid, bool Confirmed) ParseStartupValue(
+        (string Token, int Separator, string Option, RuntimeQueryCommand? Command) description,
+        IReadOnlyList<string> arguments, ref int index, List<RuntimeQueryStartupIssue> issues)
+    {
+        var valueKey = description.Command?.StartupValueKey;
+        if (valueKey is null)
+        {
+            if (description.Separator >= 0)
+            {
+                issues.Add(new(description.Option, $"{description.Option} does not take a value."));
+                return (null, false, false);
+            }
+
+            return (null, true, description.Command is null);
+        }
+
+        string? value = null;
+        if (description.Separator >= 0)
+        {
+            value = description.Token[(description.Separator + 1)..];
+        }
+        else if (index + 1 < arguments.Count && !arguments[index + 1].StartsWith("--", StringComparison.Ordinal))
+        {
+            value = arguments[++index];
+        }
+
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            issues.Add(new(description.Option, $"{description.Option} requires a value."));
+            return (null, false, false);
+        }
+
+        return (new Dictionary<string, string>(StringComparer.Ordinal) { [valueKey] = value }, true, false);
+    }
+
+    private List<RuntimeQueryStartupCall> ValidateStartupCalls(
+        List<(RuntimeQueryStartupCall Call, bool GrammarValid)> pending, bool confirmed, List<RuntimeQueryStartupIssue> issues)
+    {
         var calls = new List<RuntimeQueryStartupCall>();
         foreach (var (call, grammarValid) in pending)
         {
@@ -103,7 +115,7 @@ public sealed partial class RuntimeQueryCommandRouter
             }
         }
 
-        return new(calls.AsReadOnly(), remaining.AsReadOnly(), issues.AsReadOnly());
+        return calls;
     }
 
     /// <summary>Runs one startup phase in command-line order and stops after the first failed response.</summary>

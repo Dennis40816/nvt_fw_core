@@ -186,8 +186,8 @@ public sealed class RepositoryProgressTests
         IProgress<ManagedFirstInstallationProgress>? progress) =>
         MaterializeWithAsync(fixture, fixture.Repository.WithInstallationProgress(progress));
 
-    private static async ValueTask<ManagedVersionInstallResult> MaterializeWithAsync(RepositoryFixture fixture,
-        FileSystemManagedVersionRepository repository)
+    internal static async ValueTask<ManagedVersionInstallResult> MaterializeWithAsync(RepositoryFixture fixture,
+        FileSystemManagedVersionRepository repository, bool requireNew = false)
     {
         WindowsStableCustodyIssue issue = WindowsStableRelativeWriteRoot.TryAcquire(fixture.ManagedRoot,
             out WindowsStableRelativeWriteRoot? writeRoot);
@@ -197,7 +197,7 @@ public sealed class RepositoryProgressTests
             Assert.NotNull(writeRoot);
             return await repository
                 .MaterializeVerifiedPayloadWithinHeldRootAsync(writeRoot, fixture.SourceRoot,
-                    fixture.Package.Candidate, requireNew: false, TestContext.Current.CancellationToken);
+                    fixture.Package.Candidate, requireNew, TestContext.Current.CancellationToken);
         }
     }
 

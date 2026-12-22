@@ -118,10 +118,8 @@ public sealed class ModuleDocumentationTests
 
     private static string DocumentPath(string name)
     {
-        DirectoryInfo? root = new(AppContext.BaseDirectory);
         var relative = Path.Combine("docs", "core", "modules", name);
-        while (root is not null && !File.Exists(Path.Combine(root.FullName, relative))) root = root.Parent;
-        Assert.NotNull(root);
+        DirectoryInfo root = RepositoryFiles.FindRootContaining(relative);
         return Path.Combine(root.FullName, relative);
     }
 

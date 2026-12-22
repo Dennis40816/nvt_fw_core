@@ -1,6 +1,5 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
-using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -16,6 +15,7 @@ using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Nvt.Core.Avalonia.Focus;
 using Nvt.Core.Avalonia.Progress;
+using Nvt.Core.Avalonia.Tests.Testing;
 using Xunit;
 
 namespace Nvt.Core.Avalonia.Tests.Progress;
@@ -270,15 +270,7 @@ public sealed class LoadingSurfaceTests
             Assert.Equal(new PixelSize(640, 360), frame.PixelSize);
             Assert.Equal(new Vector(96, 96), frame.Dpi);
             Assert.Equal(PixelFormat.Rgba8888, frame.Format);
-            int stride = frame.PixelSize.Width * 4;
-            byte[] pixels = new byte[stride * frame.PixelSize.Height];
-            GCHandle handle = GCHandle.Alloc(pixels, GCHandleType.Pinned);
-            try
-            {
-                frame.CopyPixels(new PixelRect(frame.PixelSize), handle.AddrOfPinnedObject(), pixels.Length, stride);
-            }
-            finally { handle.Free(); }
-            return pixels;
+            return CapturedFramePixels.Read(frame);
         }
         finally { host.Close(); }
     }

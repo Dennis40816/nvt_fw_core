@@ -40,7 +40,8 @@ public sealed class ToolTipStylesRenderer
                 var columns = CreatePreviewColumns(comparison);
                 var sheet = new StackPanel
                 {
-                    Margin = new Thickness(32), Spacing = 24,
+                    Margin = new Thickness(32),
+                    Spacing = 24,
                     Children =
                     {
                         new TextBlock { Text = "Tooltip / wrapping and themed text", FontSize = 24 },
@@ -65,8 +66,10 @@ public sealed class ToolTipStylesRenderer
                     Assert.Equal(new Vector(96, 96), frame.Dpi);
                     string name = preview switch
                     {
-                        0 => "tooltip-light.png", 1 => "tooltip-dark.png",
-                        2 => "tooltip-square-light.png", _ => "tooltip-before-light.png",
+                        0 => "tooltip-light.png",
+                        1 => "tooltip-dark.png",
+                        2 => "tooltip-square-light.png",
+                        _ => "tooltip-before-light.png",
                     };
                     string path = Path.Combine(destination, name);
                     frame.Save(path, PngBitmapEncoderOptions.Default);

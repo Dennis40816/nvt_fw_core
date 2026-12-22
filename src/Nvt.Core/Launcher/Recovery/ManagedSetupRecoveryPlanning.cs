@@ -47,12 +47,8 @@ public sealed class ManagedSetupRecoveryEvidenceObservation
     /// <summary>Creates one incomplete observation without destructive authority.</summary>
     public ManagedSetupRecoveryEvidenceObservation(ManagedSetupRecoveryEvidenceIssue issue)
     {
-        if (issue == ManagedSetupRecoveryEvidenceIssue.None)
-        {
-            throw new ArgumentException(
-                "Exact recovery evidence requires all typed snapshots and its opaque token.",
-                nameof(issue));
-        }
+        ContractValidation.Reject(issue == ManagedSetupRecoveryEvidenceIssue.None,
+            "Exact recovery evidence requires all typed snapshots and its opaque token.", nameof(issue));
         Issue = issue;
     }
 

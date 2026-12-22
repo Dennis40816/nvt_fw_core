@@ -45,7 +45,7 @@ public sealed class SingleWriterTests
         Exception? failure = null;
         store.Changed += (_, changes) =>
         {
-            try
+            failure = Record.Exception(() =>
             {
                 Assert.True(changes.Version > previousVersion);
                 if (retained.Except(changes.Snapshot.Entries.Select(e => e.EntryId)).Any()) Assert.NotEmpty(changes.AddedEntries);
@@ -55,8 +55,7 @@ public sealed class SingleWriterTests
                 Assert.Equal(changes.Snapshot.Entries.Select(e => e.EntryId).Order(), retained.Order());
                 previousVersion = changes.Version;
                 observed.Enqueue(changes.Snapshot.LastSequence);
-            }
-            catch (Exception exception) { failure = exception; }
+            }) ?? failure;
         };
         store.SetReady(true);
         using var start = new Barrier(9);
@@ -111,20 +110,21 @@ public sealed class SingleWriterTests
         using var waitCancellation = StoreRegressionSupport.CreateWaitCancellation();
         using var store = LogStoreTests.CreateStore(pending: 100_000);
         var oldGeneration = store.Generation;
-        using var entered = new CountdownEvent(8);
         using var release = new ManualResetEventSlim();
         var accepted = new CountingContent("enqueued old");
         store.Add(new LogWrite(LogLevel.Info, "app", accepted));
         var rejected = Enumerable.Range(0, 8).Select(_ => new CountingContent("unenqueued old")).ToArray();
+        var entered = rejected.ToDictionary(content => content,
+            _ => new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously));
         var producers = rejected.Select(content => Task.Run(() => store.AddBatch(oldGeneration, Writes(content)),
             waitCancellation.Token)).ToArray();
         IEnumerable<LogWrite> Writes(CountingContent content)
         {
-            entered.Signal();
+            entered[content].SetResult();
             release.Wait(waitCancellation.Token);
             yield return new LogWrite(LogLevel.Info, "app", content);
         }
-        entered.Wait(waitCancellation.Token);
+        await Task.WhenAll(entered.Values.Select(signal => signal.Task)).WaitAsync(waitCancellation.Token);
         store.Clear();
         Assert.False(store.IsCurrent(oldGeneration));
         var newId = store.Add(LogLevel.Info, "app", "new");
@@ -195,29 +195,45 @@ public sealed class SingleWriterTests
     public async Task InlineSchedulerAndBlockedCallbackNeverRunOnProducer()
     {
         using var waitCancellation = StoreRegressionSupport.CreateWaitCancellation();
-        using var entered = new ManualResetEventSlim();
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var release = new ManualResetEventSlim();
-        using var completed = new ManualResetEventSlim();
-        var producerThread = Environment.CurrentManagedThreadId;
-        var callbackThread = producerThread;
+        var completed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var ranInsideAdd = false;
         using var store = new LogStore(schedule: action => action());
         store.Changed += (_, _) =>
         {
-            callbackThread = Environment.CurrentManagedThreadId;
-            entered.Set();
+            ranInsideAdd |= _insideAdd;
+            entered.TrySetResult();
             release.Wait(waitCancellation.Token);
-            completed.Set();
+            completed.TrySetResult();
         };
         store.SetReady(true);
-        store.Add(LogLevel.Info, "app", "first");
-        entered.Wait(waitCancellation.Token);
+        AddOnProducer(store, "first");
+        await entered.Task.WaitAsync(waitCancellation.Token);
         try
         {
-            await Task.Run(() => store.Add(LogLevel.Info, "app", "second"), waitCancellation.Token).WaitAsync(waitCancellation.Token);
-            Assert.NotEqual(producerThread, callbackThread);
+            await Task.Run(() => AddOnProducer(store, "second"), waitCancellation.Token).WaitAsync(waitCancellation.Token);
+            Assert.False(ranInsideAdd);
         }
         finally { release.Set(); }
-        completed.Wait(waitCancellation.Token);
+        await completed.Task.WaitAsync(waitCancellation.Token);
+    }
+
+    // True only while this thread is inside a producer Add call; thread ids are reused by the pool, so they cannot tell.
+    [ThreadStatic]
+    private static bool _insideAdd;
+
+    private static void AddOnProducer(LogStore store, string message)
+    {
+        _insideAdd = true;
+        try
+        {
+            store.Add(LogLevel.Info, "app", message);
+        }
+        finally
+        {
+            _insideAdd = false;
+        }
     }
 
     /// <summary>An empty or faulted empty enumerable cannot evict a retained entry or publish a version.</summary>

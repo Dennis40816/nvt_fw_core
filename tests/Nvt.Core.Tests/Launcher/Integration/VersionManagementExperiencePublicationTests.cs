@@ -14,28 +14,33 @@ namespace Nvt.Core.Tests.Launcher.Integration;
 /// <summary>Checks mutation publication against the observations made by each operation.</summary>
 public sealed class VersionManagementExperiencePublicationTests
 {
-    /// <summary>A rejected delete publishes the damaged inventory observed by its second read.</summary>
-    [Fact]
-    public async Task RejectedDeletePublishesItsSecondInventoryRead()
+    /// <summary>A stopped delete returns its recheck while the next source check uses the last published inventory.</summary>
+    [Theory]
+    [InlineData("policy", VersionDeleteOperationIssue.PolicyBlocked)]
+    [InlineData("confirmation", VersionDeleteOperationIssue.RollbackConfirmationRequired)]
+    [InlineData("retire", VersionDeleteOperationIssue.StateUnavailable)]
+    [InlineData("save", VersionDeleteOperationIssue.StateUnavailable)]
+    public async Task StoppedDeleteReturnsSecondInventoryWithoutPublishingIt(string stop, VersionDeleteOperationIssue issue)
     {
-        using var store = new MemoryStateStore(Initial());
+        var active = Admission("0.10.5");
+        var rollback = Admission("0.10.4");
+        using var store = new MemoryStateStore(State([active, rollback], "0.10.5", "0.10.4"));
+        if (stop == "save") { store.FailOnSave = 1; }
         var repository = new DamageOnSecondInventoryRepository();
         using VersionManagementExperience experience = VersionManagementExperienceTestFactory.Create(
-            ManagedAppVersion.Parse("0.10.5"), "managed-root", store,
-            new FixedCatalogSource(Catalog("0.10.6")), repository);
+            active.Version, "managed-root", store, new FixedCatalogSource(Catalog("0.10.6")), repository,
+            sourceRegistry: null, launcherFence: stop == "retire" ? new DenyingMutationFence(rollback) : null);
 
         VersionDeleteOperationResult deleted = await experience.DeleteAsync(
-            ManagedAppVersion.Parse("0.10.5"), false, TestContext.Current.CancellationToken);
+            stop == "policy" ? active.Version : rollback.Version, stop is "retire" or "save", TestContext.Current.CancellationToken);
         VersionManagementSnapshot checkedSnapshot = await experience.CheckAsync(
             false, TestContext.Current.CancellationToken);
 
-        Assert.Equal(VersionDeleteOperationIssue.PolicyBlocked, deleted.OperationIssue);
-        Assert.Equal(ManagedVersionDeleteBlock.ActiveVersion, deleted.Decision.Block);
-        Assert.Equal(ManagedVersionIntegrity.Damaged, Assert.Single(deleted.Snapshot.Inventory.Versions).Integrity);
-        Assert.Same(deleted.Snapshot.Inventory, checkedSnapshot.Inventory);
-        Assert.Equal(ManagedVersionIntegrity.Damaged, Assert.Single(checkedSnapshot.Inventory.Versions).Integrity);
+        Assert.Equal(issue, deleted.OperationIssue);
+        Assert.Equal(stop == "save" ? 1 : 0, store.SaveCount);
         Assert.Equal(2, repository.InventoryCount);
-        Assert.Equal(0, store.SaveCount);
+        Assert.Equal(ManagedVersionIntegrity.Damaged, deleted.Snapshot.Inventory.Find(rollback.Version)!.Integrity);
+        Assert.Equal(ManagedVersionIntegrity.Healthy, checkedSnapshot.Inventory.Find(rollback.Version)!.Integrity);
     }
 
     /// <summary>Operations that cannot reload must retain an earlier failed registry commit's unavailable state.</summary>

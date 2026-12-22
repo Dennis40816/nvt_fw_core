@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
 using Avalonia.Input;
+using Nvt.Core.Inputs;
 
 namespace Nvt.Core.Avalonia.Inputs;
 
@@ -35,9 +36,13 @@ public sealed partial class NumberScrubber
 
         var current = e.GetPosition(this);
         var deltaPixels = session.StartPoint.Y - current.Y;
-        var stepPixels = Math.Max(1.0, ScrubPixelsPerStep);
-        var steps = (decimal)(deltaPixels / stepPixels);
-        ApplyScrubSteps(session, steps);
+        if (DecimalInputRules.ApplyDrag(session.StartValue, deltaPixels, ScrubPixelsPerStep,
+            SmallChange, SnapToStep, Minimum, Maximum) is { } value)
+        {
+            SetCurrentValue(ValueProperty, value);
+            UpdateTextFromValue(force: true);
+        }
+
         e.Handled = true;
     }
 
@@ -60,40 +65,11 @@ public sealed partial class NumberScrubber
 
     private void StepBy(decimal steps)
     {
-        if (SmallChange <= 0)
+        if (DecimalInputRules.ApplySteps(Value, steps, SmallChange, SnapToStep,
+            Minimum, Maximum) is { } value)
         {
-            return;
+            SetCurrentValue(ValueProperty, value);
+            UpdateTextFromValue(force: true);
         }
-
-        if (SnapToStep)
-        {
-            steps = Math.Round(steps, 0, MidpointRounding.AwayFromZero);
-        }
-
-        var delta = steps * SmallChange;
-        if (delta == 0)
-        {
-            return;
-        }
-
-        SetCurrentValue(ValueProperty, Clamp(Value + delta));
-        UpdateTextFromValue(force: true);
-    }
-
-    private void ApplyScrubSteps(ScrubSession session, decimal steps)
-    {
-        if (SmallChange <= 0)
-        {
-            return;
-        }
-
-        if (SnapToStep)
-        {
-            steps = Math.Round(steps, 0, MidpointRounding.AwayFromZero);
-        }
-
-        var newValue = session.StartValue + steps * SmallChange;
-        SetCurrentValue(ValueProperty, Clamp(newValue));
-        UpdateTextFromValue(force: true);
     }
 }

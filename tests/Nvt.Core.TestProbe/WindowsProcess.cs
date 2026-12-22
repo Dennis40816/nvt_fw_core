@@ -162,20 +162,20 @@ internal static class WindowsProcess
     private struct StartupInfo
     {
         internal uint Size;
-        private IntPtr reserved;
-        private IntPtr desktop;
-        private IntPtr title;
-        private uint x;
-        private uint y;
-        private uint xSize;
-        private uint ySize;
-        private uint xCountChars;
-        private uint yCountChars;
-        private uint fillAttribute;
+        private IntPtr _reserved;
+        private IntPtr _desktop;
+        private IntPtr _title;
+        private uint _x;
+        private uint _y;
+        private uint _xSize;
+        private uint _ySize;
+        private uint _xCountChars;
+        private uint _yCountChars;
+        private uint _fillAttribute;
         internal uint Flags;
-        private ushort showWindow;
-        private ushort reserved2;
-        private IntPtr reservedBytes;
+        private ushort _showWindow;
+        private ushort _reserved2;
+        private IntPtr _reservedBytes;
         internal IntPtr StandardInput;
         internal IntPtr StandardOutput;
         internal IntPtr StandardError;
@@ -194,7 +194,7 @@ internal static class WindowsProcess
         internal IntPtr Process;
         internal IntPtr Thread;
         internal uint ProcessId;
-        private uint threadId;
+        private uint _threadId;
     }
 #pragma warning restore IDE0044
 

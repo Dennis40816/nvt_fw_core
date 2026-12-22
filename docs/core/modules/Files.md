@@ -4,7 +4,7 @@
 
 ## Breaking changes before 0.9.0
 
-`RegularFileGuard.ReadUnixIdentity` is internal.
+`RegularFileGuard.ReadUnixIdentity` was internal before 0.9.0. It is public again from 0.9.13 so hosts can compare Unix file identities.
 Use the public `RequirePath` and `RequireOpenHandle` guards for file admission.
 Core retains its Unix identity tests through internal test visibility.
 
@@ -76,6 +76,26 @@ public static partial class RegularFileGuard
 {
     public static void RequirePath(string path);
     public static void RequireOpenHandle(Microsoft.Win32.SafeHandles.SafeFileHandle handle, string displayPath);
+    public static (long Device, long Inode)? ReadUnixIdentity(string path);
+}
+public readonly record struct WindowsStablePathIdentity(
+    ulong VolumeSerialNumber, ulong FileIdLow, ulong FileIdHigh);
+public static class WindowsFileHandles
+{
+    public static SafeFileHandle OpenIdentityHandle(string path, out int nativeError);
+    public static bool TryGetIdentity(
+        SafeFileHandle handle, out WindowsStablePathIdentity identity, out int nativeError);
+    public static bool TryGetAttributes(
+        SafeFileHandle handle, out FileAttributes attributes, out int nativeError);
+    public static int CreateRelative(
+        SafeFileHandle parent, string name, uint desiredAccess, uint shareAccess,
+        uint createOptions, uint createDisposition, out SafeFileHandle handle);
+}
+public sealed class WindowsFileLease : IDisposable
+{
+    public static WindowsFileLease? TryAcquire(string absolutePath);
+    public FileStream Stream { get; }
+    public void Dispose();
 }
 ```
 
@@ -95,7 +115,7 @@ BoundedReadResult result = await BoundedFileReader.ReadAndHashAsync(
     .ConfigureAwait(false);
 ```
 
-`Length` equals the supplied measured length. `Sha256` holds the 32 raw hash bytes. `IdentityOnly` returns `Bytes == null`; `CaptureBytes` returns an array containing exactly the bytes that were hashed, including an empty array for empty content. Returned arrays are mutable and belong to the caller. The hash describes the bytes actually read; the length and position checks cannot detect every same-length content change.
+`Length` equals the supplied measured length. `Sha256` holds the 32 raw hash bytes. `IdentityOnly` opens a path with read, write and delete sharing, so a host can identify a file that another process is writing; `CaptureBytes` keeps read-only sharing. `IdentityOnly` returns `Bytes == null`; `CaptureBytes` returns an array containing exactly the bytes that were hashed, including an empty array for empty content. Returned arrays are mutable and belong to the caller. The hash describes the bytes actually read; the length and position checks cannot detect every same-length content change.
 
 ## Read rules
 
@@ -159,7 +179,7 @@ Additional test methods:
 
 `ResolveExistingRelativeFileUnderRoot` validates the relative path and root arguments first. It rejects fully qualified paths, backslashes, colons, NUL, and empty, current, or parent segments before resolving the existing root. It then checks containment, existence, reparse points, and regular-file status in that order. `ResolveFileNameUnderRoot` accepts only plain filenames; it does not create or require the root or target. These frozen generic guards have no 512-character path ceiling. Stricter product/package path admission stays in NFC.
 
-`RegularFileGuard.RequirePath` preserves the Windows device, directory, and reparse-point attribute mask and Unix `lstat` regular-file mask. `RequireOpenHandle` validates the handle, display path, and invalid/closed state in that order, then uses Windows `GetFileType` or Unix `fstat`. `ReadUnixIdentity` is an internal non-Windows helper: it follows `stat`, returns device/inode on success, returns null for native errors 2 (`ENOENT`) and 20 (`ENOTDIR`), and preserves other native errors. The complete `UnixFileStatus` layout is unchanged.
+`RegularFileGuard.RequirePath` preserves the Windows device, directory, and reparse-point attribute mask and Unix `lstat` regular-file mask. `RequireOpenHandle` validates the handle, display path, and invalid/closed state in that order, then uses Windows `GetFileType` or Unix `fstat`. `ReadUnixIdentity` is a public non-Windows helper: it follows `stat`, returns device/inode on success, returns null for native errors 2 (`ENOENT`) and 20 (`ENOTDIR`), and preserves other native errors. The complete `UnixFileStatus` layout is unchanged.
 
 Only these guard messages were renamed; all other messages, exception types, predicates, and ordering remain frozen:
 
@@ -234,7 +254,9 @@ dotnet test Nvt.Core.sln --no-build
 ```
 ## Windows held custody
 
-`Nvt.Core.Files.Windows` owns the sole internal Windows native path, promotion and relative write-tree implementation. These types are internal collaborators for Core consumers; they add no public Files API. Native structures, constructors, snapshots and deterministic test hooks stay internal.
+`WindowsSetupPathCustody` shares the read-only staging-child observation open, and `WindowsStablePathCustody` shares the two-probe exact-missing observation while retaining entry-specific native open flags and access rights.
+
+`Nvt.Core.Files.Windows` owns the sole internal Windows native path, promotion and relative write-tree implementation. These types are internal collaborators for Core consumers. The public Windows surface is `WindowsFileLease` (below), `WindowsFileHandles` and `WindowsStablePathIdentity`: `OpenIdentityHandle` opens a path with zero desired access and full sharing, `TryGetIdentity` and `TryGetAttributes` read a borrowed handle and return the Win32 error, and `CreateRelative` opens one child of a directory handle and returns the raw NTSTATUS. The four `CreateRelative` flag values go unchanged to `NtCreateFile`, and a name that is not one path component returns `STATUS_OBJECT_NAME_INVALID` with an invalid handle. These members are Windows only; on other platforms the native calls throw. `ReadUnixIdentity` is the non-Windows counterpart and throws on Windows. Each method forwards to the stable custody implementation. `WindowsStablePathCustodyNativeTests` covers these forwards. Native structures, constructors, snapshots and deterministic test hooks stay internal.
 
 The required immutable-tree seam is:
 
@@ -263,6 +285,28 @@ Acquisition normalizes local fixed-volume absolute paths and rejects relative, U
 `TryAcquireFile`, `TryAcquireWritableParent`, `TryAcquirePromotableTree`, and the delete-capable acquisition methods retain their separate sharing contracts. Missing-child evidence requires two observations below the same held parent and does not collapse inaccessible ancestors or a creation race into absence. `TryClone` duplicates existing handles rather than reacquiring by path, preserves sharing, and independently owns every duplicate. Failed acquisition, cancellation, interrupted cloning and hook faults release partial ownership. Borrowed held roots remain caller-owned.
 
 `OpenReadOnlyFile` transfers a duplicate into a caller-owned stream. Its fixed stream buffer is 4,096 bytes. Complete reads use `BoundedFileReader.ReadAndHashAsync` with its existing 65,536-byte buffer, trailing-byte probe and final length/position checks; custody adds no private hash loop.
+
+### Read-only file lease
+
+`WindowsFileLease.TryAcquire(absolutePath)` wraps `TryAcquireFile` for a host that must keep one file unchanged while another process reads it.
+
+```csharp
+using WindowsFileLease? lease = WindowsFileLease.TryAcquire(scriptPath);
+if (lease is null)
+{
+    return false;
+}
+// Read lease.Stream, then keep the lease until the child process has exited.
+```
+
+- The path must be fully qualified and on a local fixed drive. UNC and device paths, drive roots, alternate data streams, folders and missing files are refused.
+- Every level is opened without following links. A link or another reparse point at any level is refused.
+- Until disposal, the file cannot be written, deleted or renamed, and no ancestor folder can be deleted or renamed. Other files in those folders stay writable.
+- Every held level is checked against its path again before the lease is returned.
+- `TryAcquire` returns null on any of these refusals, including a file that another handle can still write. It gives no reason. It throws `IOException` if the stream cannot be created from the held handle, and nothing stays locked. On other platforms than Windows it always returns null.
+- The lease owns `Stream`. Disposing only the stream releases nothing; dispose the lease. Repeated disposal is harmless.
+
+Frozen source for this lease: NFC `origin/1.3.0`, commit `1599130b6d8569dd431628788a24fcfbe33c221a`, `OpenWindowsFile` in `src/NvtFwCombiner.Infrastructure/ExternalTools/StagedArtifactFileLease.cs` and `src/NvtFwCombiner.Platform/Files/WindowsNoFollowPath*.cs`. Path restrictions, access and share flags and identity checks are the same. Known differences: the stream reads a duplicate of the held file handle, so disposing the stream alone leaves the file locked; an I/O or access exception while the path is opened returns null instead of propagating; the NFC test hook is internal. `RejectsFileSwappedForLinkDuringAcquisition` and `LocksFileAndAncestorsUntilDisposed` in `WindowsFileLeaseTests` port the two NFC cases of `StagedArtifactFileLeaseTests`.
 
 ### Promotion and relative write contract
 
@@ -301,11 +345,11 @@ Every operation checks its phase before accessing handles or invoking callbacks.
 `WindowsSetupPathCustody` is internal. It serves the Launcher first-install setup (see [Launcher](Launcher.md)).
 It holds one writable parent, one staging container and one promotable child.
 All native work uses the stable-custody primitives above.
-It never interprets a Launcher marker.
+It never interprets a Launcher marker. Both staging-child observers share directory enumeration and I/O exception mapping in the private `ObserveEmptyDirectory` step.
 
 - `ObserveEntry` reports the status of one direct child of the parent without following links.
 - `CreateMarker` and `CreateStaging` create the marker file and the staging child. `Promote` moves the staging child to its final name and never replaces an existing entry.
-- `ProbeWriteAccess` checks that the parent accepts a new entry, and reports any residue.
+- `ProbeWriteAccess(string prefix, out bool residue)` creates a file in the held parent directory. Launcher supplies the prefix from `ManagedSetupLayout`. The name ends with a 32-digit hexadecimal GUID and `.tmp`. The probe writes one byte, flushes it to disk and closes the file with delete-on-close. It reports whether the file remains.
 - `ObserveEmptyStagingChild` and `DeleteObservedEmptyStagingChild` work on one direct, empty child of the staging child. The delete call needs the identity from the observation. A changed identity returns `ChangedOrUnsafe` and deletes nothing.
 - `ObserveOwnedStagingDeletion` only observes a deletion that is already pending. It never issues another delete.
 - Each cleanup method closes the handle it opened before it returns. This also holds when the internal status hook for that open throws.

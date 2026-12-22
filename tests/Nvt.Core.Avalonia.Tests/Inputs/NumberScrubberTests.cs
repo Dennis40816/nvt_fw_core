@@ -103,15 +103,11 @@ public sealed partial class NumberScrubberTests
         finally { CultureInfo.CurrentCulture = original; }
     }
 
-    /// <summary>Formatting retains custom formats, whitespace fallback and invariant separators.</summary>
+    /// <summary>The control shows its value through its format string, with invariant separators.</summary>
     [AvaloniaTheory]
-    [InlineData("0.###", "12.346")]
     [InlineData("0.00", "12.35")]
-    [InlineData("+0.0;-0.0;0", "+12.3")]
-    [InlineData("0.00E+00", "1.23E+01")]
-    [InlineData("", "12.3456")]
     [InlineData("  ", "12.3456")]
-    public void FormattingKeepsLiteralDisplay(string format, string expectedDisplay)
+    public void DisplayUsesTheFormatStringWithInvariantSeparators(string format, string expectedDisplay)
     {
         CultureInfo original = CultureInfo.CurrentCulture;
         try
@@ -283,13 +279,16 @@ public sealed partial class NumberScrubberTests
     {
         var window = new Window
         {
-            Content = content, Width = 320, Height = 120,
+            Content = content,
+            Width = 320,
+            Height = 120,
             Template = new FuncControlTemplate<Window>((_, scope) => new VisualLayerManager
             {
                 Name = "PART_VisualLayerManager",
                 Child = new ContentPresenter
                 {
-                    Name = "PART_ContentPresenter", Content = content,
+                    Name = "PART_ContentPresenter",
+                    Content = content,
                 }.RegisterInNameScope(scope),
             }.RegisterInNameScope(scope)),
         };

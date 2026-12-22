@@ -97,15 +97,15 @@ public sealed class LauncherBootstrapState
         ManagedLauncherIdentity? failed)
     {
         string root = ManagedRootPathIdentity.Normalize(managedRootIdentity);
-        return (active is null) != (lastKnownGood is null)
-            ? throw new ArgumentException("Launcher active and last-known-good must be absent together.")
-            : pending is not null &&
-            (pending.PreviousActive != active || pending.PreviousLastKnownGood != lastKnownGood)
-            ? throw new ArgumentException("Launcher pending transaction does not preserve exact prior state.", nameof(pending))
-            : pending is { Phase: LauncherActivationPhase.ActiveLaunchRecorded } &&
-              pending.Candidate != active
-            ? throw new ArgumentException("Active launcher guard does not match current active state.", nameof(pending))
-            : new(root, active, lastKnownGood, pending, failed);
+        ContractValidation.Reject((active is null) != (lastKnownGood is null),
+            "Launcher active and last-known-good must be absent together.");
+        ContractValidation.Reject(pending is not null &&
+            (pending.PreviousActive != active || pending.PreviousLastKnownGood != lastKnownGood),
+            "Launcher pending transaction does not preserve exact prior state.", nameof(pending));
+        ContractValidation.Reject(pending is { Phase: LauncherActivationPhase.ActiveLaunchRecorded } &&
+            pending.Candidate != active,
+            "Active launcher guard does not match current active state.", nameof(pending));
+        return new(root, active, lastKnownGood, pending, failed);
     }
 
     internal bool IsBoundToManagedRoot(string managedRoot)

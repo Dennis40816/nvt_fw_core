@@ -216,7 +216,7 @@ public sealed class LocalJsonDocumentTests
         Encoding encoding = GetBomEncoding(encodingName);
         using var stream = new MemoryStream([.. encoding.GetPreamble(), .. encoding.GetBytes("{}")]);
         using var cancellation = new CancellationTokenSource();
-        cancellation.Cancel();
+        await cancellation.CancelAsync();
 
         _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
             await LocalJsonDocument.DeserializeAsync<JsonElement>(stream, cancellation.Token));

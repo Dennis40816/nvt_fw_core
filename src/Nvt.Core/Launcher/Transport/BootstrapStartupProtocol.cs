@@ -3,11 +3,11 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.IO.Pipes;
-using System.Runtime.InteropServices;
 using System.Text;
 using Microsoft.Win32.SafeHandles;
 using Nvt.Core.Processes;
 using Nvt.Core.Launcher.Contracts;
+using Nvt.Core.Hosting;
 
 namespace Nvt.Core.Launcher.Transport;
 
@@ -26,10 +26,9 @@ internal enum BootstrapStartGateInheritanceOutcome
 }
 
 /// <summary>One-use parent authorization captured before Root Bootstrap may inspect managed state.</summary>
-internal sealed partial class BootstrapStartGate : IDisposable
+internal sealed class BootstrapStartGate : IDisposable
 {
     internal const string ContextVersion = "v1";
-    private const uint HandleFlagInherit = 1;
     // Guard: the claimed operation owns the handle; Dispose is caller-serialized, as in the frozen source.
     private SafePipeHandle? _handle;
 
@@ -60,7 +59,7 @@ internal sealed partial class BootstrapStartGate : IDisposable
 #pragma warning disable CA2000 // Ownership transfers into the returned one-use gate.
         var ownedHandle = new SafePipeHandle(new IntPtr(rawHandle), ownsHandle: true);
 #pragma warning restore CA2000
-        if (!SetHandleInformation(ownedHandle.DangerousGetHandle(), HandleFlagInherit, flags: 0))
+        if (!ProcessLaunchGate.TryClearInheritance(ownedHandle.DangerousGetHandle()))
         {
             ownedHandle.Dispose();
             return new(BootstrapStartGateInheritanceOutcome.Invalid, null);
@@ -123,14 +122,10 @@ internal sealed partial class BootstrapStartGate : IDisposable
 
     private static string? TakeEnvironment(string key)
     {
-        string? value = Environment.GetEnvironmentVariable(key);
+        string? value = HostEnvironment.ReadProcessVariable(key);
         Environment.SetEnvironmentVariable(key, null);
         return value;
     }
-
-    [LibraryImport("kernel32.dll", EntryPoint = "SetHandleInformation", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static partial bool SetHandleInformation(IntPtr handle, uint mask, uint flags);
 }
 
 /// <summary>Parent-owned one-use START authority. Pending may become Authorized or Aborted once.</summary>
@@ -200,10 +195,9 @@ internal sealed class BootstrapStartAuthorization : IDisposable
     private enum AuthorizationPhase { Pending, Authorized, Aborted }
 }
 
-internal sealed partial class BootstrapAdmissionSignal : IDisposable
+internal sealed class BootstrapAdmissionSignal : IDisposable
 {
     private const string AdmittedLine = "ADMITTED\n";
-    private const uint HandleFlagInherit = 1;
     // Guard: the claimed operation owns the handle; Dispose is caller-serialized, as in the frozen source.
     private SafePipeHandle? _handle;
     // Guard: Interlocked claims reporting; Volatile publishes the terminal AdmissionPhase.
@@ -222,7 +216,7 @@ internal sealed partial class BootstrapAdmissionSignal : IDisposable
     internal static BootstrapAdmissionSignal Capture(LauncherProtocolNames protocolNames)
     {
         ArgumentNullException.ThrowIfNull(protocolNames);
-        string? handle = Environment.GetEnvironmentVariable(
+        string? handle = HostEnvironment.ReadProcessVariable(
             protocolNames.BootstrapAdmissionHandle);
         Environment.SetEnvironmentVariable(
             protocolNames.BootstrapAdmissionHandle,
@@ -240,10 +234,7 @@ internal sealed partial class BootstrapAdmissionSignal : IDisposable
 #pragma warning disable CA2000 // Ownership transfers into the returned one-use admission signal.
         var ownedHandle = new SafePipeHandle(new IntPtr(rawHandle), ownsHandle: true);
 #pragma warning restore CA2000
-        if (!SetHandleInformation(
-                ownedHandle.DangerousGetHandle(),
-                HandleFlagInherit,
-                flags: 0))
+        if (!ProcessLaunchGate.TryClearInheritance(ownedHandle.DangerousGetHandle()))
         {
             ownedHandle.Dispose();
             return new(BootstrapAdmissionInheritanceOutcome.Invalid, null);
@@ -251,7 +242,8 @@ internal sealed partial class BootstrapAdmissionSignal : IDisposable
         return new(BootstrapAdmissionInheritanceOutcome.Inherited, ownedHandle);
     }
 
-    internal async ValueTask<bool> ReportAdmittedAsync(CancellationToken cancellationToken)
+    internal async ValueTask<bool> ReportAdmittedAsync(
+        CancellationToken cancellationToken, Action? beforeWrite = null, Action? beforeFlush = null)
     {
         if (Outcome == BootstrapAdmissionInheritanceOutcome.NotInherited)
         {
@@ -261,6 +253,7 @@ internal sealed partial class BootstrapAdmissionSignal : IDisposable
         {
             return false;
         }
+        cancellationToken.ThrowIfCancellationRequested();
         int prior = Interlocked.CompareExchange(ref _reported, (int)AdmissionPhase.Reporting, (int)AdmissionPhase.Pending);
         if (prior == (int)AdmissionPhase.Reported)
         {
@@ -274,9 +267,11 @@ internal sealed partial class BootstrapAdmissionSignal : IDisposable
         {
             await using var pipe = new AnonymousPipeClientStream(PipeDirection.Out, _handle!);
             _handle = null;
-            await pipe.WriteAsync(Encoding.UTF8.GetBytes(AdmittedLine), cancellationToken)
+            beforeWrite?.Invoke();
+            await pipe.WriteAsync(Encoding.UTF8.GetBytes(AdmittedLine), CancellationToken.None)
                 .ConfigureAwait(false);
-            await pipe.FlushAsync(cancellationToken).ConfigureAwait(false);
+            beforeFlush?.Invoke();
+            await pipe.FlushAsync(CancellationToken.None).ConfigureAwait(false);
             Volatile.Write(ref _reported, (int)AdmissionPhase.Reported);
             return true;
         }
@@ -297,8 +292,4 @@ internal sealed partial class BootstrapAdmissionSignal : IDisposable
     }
 
     private enum AdmissionPhase { Reporting = -1, Pending, Reported, Failed }
-
-    [LibraryImport("kernel32.dll", EntryPoint = "SetHandleInformation", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static partial bool SetHandleInformation(IntPtr handle, uint mask, uint flags);
 }

@@ -4,6 +4,7 @@ using System.Reflection;
 using System.Text;
 using System.Text.RegularExpressions;
 using Nvt.Core.LogConsole;
+using Nvt.Core.TestSupport;
 using Nvt.Core.Time;
 using Xunit;
 
@@ -254,12 +255,12 @@ public sealed class ConsoleBehaviorTests
     public async Task EagerSchedulerDeliversOneCallbackAtATimeInVersionOrder()
     {
         using var waitCancellation = StoreRegressionSupport.CreateWaitCancellation();
-        using var completedSecond = new ManualResetEventSlim();
+        var completedSecond = new SignalWait("second callback completed");
         using var store = new LogStore(clock: LogStoreTests.FixedClock(), schedule: action => action());
         var active = 0;
         var maximum = 0;
         var completed = new System.Collections.Concurrent.ConcurrentQueue<long>();
-        var faults = new System.Collections.Concurrent.ConcurrentQueue<Exception>();
+        var faults = new System.Collections.Concurrent.ConcurrentQueue<Exception?>();
         store.Changed += (_, changes) =>
         {
             var current = Interlocked.Increment(ref active);
@@ -268,15 +269,17 @@ public sealed class ConsoleBehaviorTests
             while (current > previous && Interlocked.CompareExchange(ref maximum, current, previous) != previous);
             try
             {
-                if (changes.Version == 1)
+                faults.Enqueue(Record.Exception(() =>
                 {
-                    store.Add(LogLevel.Info, "app", "second");
-                    using var inside = store.CaptureSnapshot();
-                    Assert.Equal(1, inside.Version);
-                }
-                completed.Enqueue(changes.Version);
+                    if (changes.Version == 1)
+                    {
+                        store.Add(LogLevel.Info, "app", "second");
+                        using var inside = store.CaptureSnapshot();
+                        Assert.Equal(1, inside.Version);
+                    }
+                    completed.Enqueue(changes.Version);
+                }));
             }
-            catch (Exception exception) { faults.Enqueue(exception); }
             finally
             {
                 Interlocked.Decrement(ref active);
@@ -285,9 +288,8 @@ public sealed class ConsoleBehaviorTests
         };
         store.SetReady(true);
         store.Add(LogLevel.Info, "app", "first");
-        await Task.Run(() => completedSecond.Wait(waitCancellation.Token),
-            waitCancellation.Token).WaitAsync(waitCancellation.Token);
-        Assert.Empty(faults);
+        await completedSecond.WaitAsync(waitCancellation.Token);
+        Assert.All(faults, fault => Assert.Null(fault));
         Assert.Equal(1, maximum);
         Assert.Equal(new long[] { 1, 2 }, completed);
     }
@@ -465,9 +467,15 @@ public sealed class ConsoleBehaviorTests
 
     internal static string ReadModuleDocument(string name, DirectoryInfo? root)
     {
-        while (root is not null && !File.Exists(Path.Combine(root.FullName, "docs", "core", "modules", name))) root = root.Parent;
+        root = FindSourceRoot(Path.Combine("docs", "core", "modules", name), root);
         Assert.SkipWhen(root is null, "Module docs folder was not found; documentation hygiene requires a source checkout.");
-        return File.ReadAllText(Path.Combine(root!.FullName, "docs", "core", "modules", name));
+        return TestFiles.ReadAllText(Path.Combine(root!.FullName, "docs", "core", "modules", name));
+    }
+
+    internal static DirectoryInfo? FindSourceRoot(string relativePath, DirectoryInfo? root)
+    {
+        while (root is not null && !File.Exists(Path.Combine(root.FullName, relativePath))) root = root.Parent;
+        return root;
     }
 
     /// <summary>Hex identifiers require commit-like length and abbreviated identifiers need a digit.</summary>
@@ -612,8 +620,10 @@ public sealed class ConsoleBehaviorTests
         internal static char CharacterAt(int offset) => offset switch
         {
             >= 1021 and < 1027 => "needle"[offset - 1021],
-            2047 => '\ud83d', 2048 => '\ude00',
-            4094 => '\r', 4095 => '\n',
+            2047 => '\ud83d',
+            2048 => '\ude00',
+            4094 => '\r',
+            4095 => '\n',
             _ => 'x',
         };
         public void Dispose() => Disposals++;

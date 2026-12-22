@@ -2,9 +2,7 @@
 
 using Nvt.Core.Launcher.Activation;
 using Nvt.Core.Launcher.Contracts;
-using Nvt.Core.Launcher.Persistence;
-
-using Nvt.Core.Launcher.Coordination;
+using Nvt.Core.Tests.Launcher.Transport;
 
 namespace Nvt.Core.Tests.Launcher.Coordination;
 
@@ -44,20 +42,10 @@ public sealed partial class LauncherBootstrapCoordinatorTests
                 admission,
                 cancellationToken);
             return verified.IsVerified
-                ? new(verified.Identity, NoOpExecutableLease.Instance, InstalledLauncherIssue.None)
+                ? new(verified.Identity, _executableLease, InstalledLauncherIssue.None)
                 : new(null, null, verified.Issue);
         }
     }
 
-    private sealed class NoOpExecutableLease : IManagedExecutableLaunchLease
-    {
-        internal static readonly NoOpExecutableLease Instance = new();
-        public string ExecutablePath => "SyntheticApp.Launcher.exe";
-        public string WorkingDirectory => ".";
-        public bool TryValidateForStart()
-        {
-            return true;
-        }
-        public void Dispose() { }
-    }
+    private static readonly ProbeLease _executableLease = new("SyntheticApp.Launcher.exe", ".");
 }

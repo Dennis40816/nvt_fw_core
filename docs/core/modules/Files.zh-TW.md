@@ -4,7 +4,7 @@
 
 ## 0.9.0 前的不相容變更
 
-`RegularFileGuard.ReadUnixIdentity` 已改為 internal。
+`RegularFileGuard.ReadUnixIdentity` 在 0.9.0 前改為 internal。0.9.13 起重新公開，讓主機比對 Unix 檔案 identity。
 檔案准入請使用公開的 `RequirePath` 與 `RequireOpenHandle`。
 Core 透過既有的內部測試可見性保留 Unix identity 測試。
 
@@ -76,6 +76,26 @@ public static partial class RegularFileGuard
 {
     public static void RequirePath(string path);
     public static void RequireOpenHandle(Microsoft.Win32.SafeHandles.SafeFileHandle handle, string displayPath);
+    public static (long Device, long Inode)? ReadUnixIdentity(string path);
+}
+public readonly record struct WindowsStablePathIdentity(
+    ulong VolumeSerialNumber, ulong FileIdLow, ulong FileIdHigh);
+public static class WindowsFileHandles
+{
+    public static SafeFileHandle OpenIdentityHandle(string path, out int nativeError);
+    public static bool TryGetIdentity(
+        SafeFileHandle handle, out WindowsStablePathIdentity identity, out int nativeError);
+    public static bool TryGetAttributes(
+        SafeFileHandle handle, out FileAttributes attributes, out int nativeError);
+    public static int CreateRelative(
+        SafeFileHandle parent, string name, uint desiredAccess, uint shareAccess,
+        uint createOptions, uint createDisposition, out SafeFileHandle handle);
+}
+public sealed class WindowsFileLease : IDisposable
+{
+    public static WindowsFileLease? TryAcquire(string absolutePath);
+    public FileStream Stream { get; }
+    public void Dispose();
 }
 ```
 
@@ -159,7 +179,7 @@ BoundedReadResult result = await BoundedFileReader.ReadAndHashAsync(
 
 `ResolveExistingRelativeFileUnderRoot` 先驗證相對路徑與根目錄參數，再拒絕完整限定路徑、反斜線、冒號、NUL，以及空白段落、目前目錄段落或父目錄段落，然後解析既有根目錄。接著依序檢查包含關係、存在性、重新解析點及一般檔案狀態。`ResolveFileNameUnderRoot` 只接受單純檔名，不會建立或要求根目錄及目標存在。這些凍結的一般防護沒有 512 字元路徑上限；更嚴格的產品或套件路徑政策留在 NFC。
 
-`RegularFileGuard.RequirePath` 保留 Windows 裝置、目錄與重新解析點屬性遮罩，以及 Unix `lstat` 的一般檔案遮罩。`RequireOpenHandle` 依序驗證控制代碼、顯示路徑、無效或已關閉狀態，再使用 Windows `GetFileType` 或 Unix `fstat`。`ReadUnixIdentity` 是內部的非 Windows helper，透過 `stat` 跟隨連結，成功時回傳裝置及 inode，原生錯誤 2（`ENOENT`）與 20（`ENOTDIR`）回傳 null，其他原生錯誤維持例外。完整 `UnixFileStatus` 配置未變。
+`RegularFileGuard.RequirePath` 保留 Windows 裝置、目錄與重新解析點屬性遮罩，以及 Unix `lstat` 的一般檔案遮罩。`RequireOpenHandle` 依序驗證控制代碼、顯示路徑、無效或已關閉狀態，再使用 Windows `GetFileType` 或 Unix `fstat`。`ReadUnixIdentity` 是公開的非 Windows helper，透過 `stat` 跟隨連結，成功時回傳裝置及 inode，原生錯誤 2（`ENOENT`）與 20（`ENOTDIR`）回傳 null，其他原生錯誤維持例外。完整 `UnixFileStatus` 配置未變。
 
 只改名下列防護訊息；其他訊息、例外型別、判斷式與順序保持凍結版本：
 
@@ -234,7 +254,9 @@ dotnet test Nvt.Core.sln --no-build
 ```
 ## Windows held custody
 
-`Nvt.Core.Files.Windows` 擁有唯一的 internal Windows 原生路徑、promotion 與相對寫入樹實作。這些型別供 Core 內部協作使用，不新增公開 Files API。原生結構、建構式、snapshot 及確定性測試 hook 均維持 internal。
+`WindowsSetupPathCustody` 共用唯讀 staging child 觀察的開啟流程，`WindowsStablePathCustody` 共用兩次 probe 的精確缺席觀察，並保留各項目類型的原生開啟旗標與存取權限。
+
+`Nvt.Core.Files.Windows` 擁有唯一的 internal Windows 原生路徑、promotion 與相對寫入樹實作。這些型別供 Core 內部協作使用。公開的 Windows 介面是 `WindowsFileLease`（見下節）、`WindowsFileHandles` 與 `WindowsStablePathIdentity`：`OpenIdentityHandle` 以零存取權與完整共用開啟路徑，`TryGetIdentity` 與 `TryGetAttributes` 讀取借用的控制代碼並回傳 Win32 錯誤，`CreateRelative` 在目錄控制代碼下開啟一個子項目並回傳原始 NTSTATUS。`CreateRelative` 的四個旗標值原樣傳給 `NtCreateFile`，名稱不是單一路徑元件時回傳 `STATUS_OBJECT_NAME_INVALID` 與無效的控制代碼。這些成員只支援 Windows，其他平台的原生呼叫會擲出例外。`ReadUnixIdentity` 是對應的非 Windows 版本，在 Windows 上會擲出例外。每個方法都轉呼叫 stable custody 實作。`WindowsStablePathCustodyNativeTests` 涵蓋這些轉呼叫。原生結構、建構式、snapshot 及確定性測試 hook 均維持 internal。
 
 不可變樹必須使用以下介面：
 
@@ -263,6 +285,28 @@ Core 不會自行擴大上限。admission allowance 保留整棵樹的總空間�
 `TryAcquireFile`、`TryAcquireWritableParent`、`TryAcquirePromotableTree` 與 delete-capable 方法保留不同 sharing 合約。缺少子項目的證據須在同一 held parent 下觀察兩次，不能把無法存取的祖先或建立競態視為缺少。`TryClone` 複製現有 handle，不重新依路徑取得；sharing 不變，每份複本有獨立所有權。取得失敗、取消、中斷 clone 與 hook 故障均釋放部分所有權。借用的 held root 仍屬呼叫端。
 
 `OpenReadOnlyFile` 將複製的 handle 交給呼叫端擁有的串流，固定串流緩衝區為 4,096 位元組。完整讀取使用 `BoundedFileReader.ReadAndHashAsync`，保留其 65,536 位元組緩衝區、尾端一位元組 probe 與最後長度／位置檢查；custody 不新增私有雜湊迴圈。
+
+### 唯讀檔案租約
+
+`WindowsFileLease.TryAcquire(absolutePath)` 包住 `TryAcquireFile`。主機在另一個程序讀檔期間要保持檔案不變時使用。
+
+```csharp
+using WindowsFileLease? lease = WindowsFileLease.TryAcquire(scriptPath);
+if (lease is null)
+{
+    return false;
+}
+// 讀取 lease.Stream，並保留租約直到子程序結束。
+```
+
+- 路徑必須是本機固定磁碟上的完整絕對路徑。UNC 與裝置路徑、磁碟根目錄、alternate data stream、資料夾與不存在的檔案都會拒絕。
+- 每一層開啟時都不跟隨連結。任何一層是連結或其他 reparse point 都會拒絕。
+- 釋放前，檔案不可寫入、刪除或改名，上層資料夾不可刪除或改名。這些資料夾裡的其他檔案仍可寫入。
+- 回傳租約前，會再以路徑核對每一層持有的識別。
+- 上述任一拒絕情況 `TryAcquire` 都回傳 null，包含其他控制代碼仍可寫入的檔案。它不說明原因。無法用持有的控制代碼建立 stream 時會丟出 `IOException`，此時不留下任何鎖定。Windows 以外的平台一律回傳 null。
+- `Stream` 由租約擁有。只釋放 stream 不會解除鎖定，要釋放租約。重複釋放沒有影響。
+
+此租約的凍結來源：NFC `origin/1.3.0`，commit `1599130b6d8569dd431628788a24fcfbe33c221a`，`src/NvtFwCombiner.Infrastructure/ExternalTools/StagedArtifactFileLease.cs` 的 `OpenWindowsFile`，以及 `src/NvtFwCombiner.Platform/Files/WindowsNoFollowPath*.cs`。路徑限制、存取與共用旗標、識別核對都相同。已知差異：stream 讀取的是持有控制代碼的複本，所以只釋放 stream 時檔案仍保持鎖定；開啟路徑期間的 I/O 或存取例外改為回傳 null，不再往外丟；NFC 的測試 hook 是 internal。`WindowsFileLeaseTests` 的 `RejectsFileSwappedForLinkDuringAcquisition` 與 `LocksFileAndAncestorsUntilDisposed` 移植自 `StagedArtifactFileLeaseTests` 的兩個 NFC 案例。
 
 ### Promotion 與相對寫入合約
 
@@ -301,11 +345,11 @@ write tree 只儲存一個封閉的生命週期 phase：`Writing`、`Prepared`�
 `WindowsSetupPathCustody` 為 internal，供 Launcher 首次安裝的 setup 使用（見 [Launcher](Launcher.zh-TW.md)）。
 它持有一個可寫入的 parent、一個 staging container 與一個可 promote 的 child。
 所有原生操作都使用上述的 stable custody primitive。
-它不解讀 Launcher 的 marker。
+它不解讀 Launcher 的 marker。兩個 staging-child 觀察方法在 private `ObserveEmptyDirectory` 步驟共用目錄枚舉與 I/O 例外映射。
 
 - `ObserveEntry` 回報 parent 的某個直接子項目的狀態，不跟隨連結。
 - `CreateMarker` 與 `CreateStaging` 建立 marker 檔與 staging child。`Promote` 將 staging child 移到最終名稱，且不會取代既有項目。
-- `ProbeWriteAccess` 檢查 parent 是否接受新項目，並回報殘留。
+- `ProbeWriteAccess(string prefix, out bool residue)` 在持有的父目錄中建立探測檔。Launcher 從 `ManagedSetupLayout` 取得檔名前綴。前綴後接 32 位十六進位 GUID 和 `.tmp`。探測程序寫入一個位元組並同步到磁碟。檔案設為關閉時刪除。關閉後，方法會回報檔案是否仍存在。
 - `ObserveEmptyStagingChild` 與 `DeleteObservedEmptyStagingChild` 只處理 staging child 之下一個直接、空的子項目。刪除呼叫需要觀察時取得的 identity。identity 改變時回傳 `ChangedOrUnsafe`，且不刪除任何東西。
 - `ObserveOwnedStagingDeletion` 只觀察已在等待中的刪除，不會再發出另一次刪除。
 - 每個清理方法在回傳前都會關閉自己開啟的 handle。該次開啟的 internal 狀態 hook 擲出例外時也一樣。

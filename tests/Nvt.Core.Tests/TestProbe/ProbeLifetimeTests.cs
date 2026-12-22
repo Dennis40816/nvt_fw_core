@@ -3,6 +3,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using Xunit;
+using ProcessMarkerWaiter = Nvt.Core.TestSupport.ProcessMarkerWaiter;
 
 namespace Nvt.Core.Tests.TestProbe;
 
@@ -56,8 +57,7 @@ public sealed class ProbeLifetimeTests
         }
         else if (mode != "silent-wait")
         {
-            await ProbeWorkspace.MarkerAsync(marker);
-            string pid = await File.ReadAllTextAsync(marker, TestContext.Current.CancellationToken);
+            string pid = await ProbeWorkspace.MarkerAsync(marker);
             Assert.True(int.TryParse(pid, NumberStyles.None, CultureInfo.InvariantCulture, out int id));
             Assert.Equal(id.ToString(CultureInfo.InvariantCulture), pid);
             if (mode == "tree-grandchild")
@@ -74,7 +74,7 @@ public sealed class ProbeLifetimeTests
             {
                 await ProbeWorkspace.MarkerAsync(marker + ".ready");
                 await ProbeWorkspace.FileAsync(marker + ".ready", "ready");
-                int middleId = int.Parse(await File.ReadAllTextAsync(marker + ".middle", TestContext.Current.CancellationToken), CultureInfo.InvariantCulture);
+                int middleId = await ProcessMarkerWaiter.WaitAsync(marker + ".middle", TestContext.Current.CancellationToken);
                 try
                 {
                     using var middle = Process.GetProcessById(middleId);
@@ -165,5 +165,15 @@ public sealed class ProbeLifetimeTests
         await ProbeWorkspace.ExitAsync(child, 42);
         Assert.Empty(await ProbeWorkspace.ReadAsync(root.StandardOutput));
         Assert.Empty(await ProbeWorkspace.ReadAsync(root.StandardError));
+    }
+
+    [Fact]
+    public void DisposedJobAllowsAnotherDisposeButRefusesTerminate()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Named Jobs require Windows.");
+        using var job = new ProbeJob();
+        job.Dispose();
+        job.Dispose();
+        Assert.Throws<ObjectDisposedException>(() => job.Terminate(42));
     }
 }

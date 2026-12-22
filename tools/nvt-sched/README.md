@@ -47,8 +47,11 @@ The action arguments have this form:
 ```
 
 The action uses no password, encoded command, or execution policy switch.
-`list` and `status` report the previous `pwsh.exe -WindowStyle Hidden` action as `DefinitionOutdated`.
-`run` and `remove` reject that outdated definition with code 4.
+The task runs with priority 4, the normal process priority.
+Earlier installs used priority 7, with this action or with `pwsh.exe -WindowStyle Hidden`.
+`list` and `status` report those two forms as `DefinitionOutdated`.
+`run` and `remove` reject an outdated definition with code 4.
+The scheduled tick also fails until `install` runs again.
 `install` and `add` replace it only when every other field matches the requested allowlisted definition.
 Updating requires the runner lock, confirmed worker exit, and a ready task.
 The tool verifies the exported headless definition before cleaning up any legacy task.
@@ -71,7 +74,7 @@ without it, Task Scheduler cannot explain the job's purpose, cadence or maintain
 Changing the interval updates its text.
 The principal remains the current user's SID with InteractiveToken/LeastPrivilege.
 `install` and the compatible `add` command have the same behavior.
-They update the exact outdated action described above.
+They update the exact outdated forms described above.
 They refuse other definition changes and disabled tasks.
 
 Installation registers the new task, exports it and validates execution settings,
@@ -103,7 +106,7 @@ pwsh -NoProfile -File .\tools\nvt-sched\nvt-sched.ps1 remove -Id commander-tick
 SID legacy tasks at root. Root leftovers have `Legacy: True`, are `Unmanaged`, and
 are not run/removed by normal commands. `Installed`, `DefinitionMismatch`,
 `NotInstalled` and `Unmanaged` retain their previous meanings.
-`DefinitionOutdated` identifies the previous action. JSON is always an array.
+`DefinitionOutdated` identifies an earlier definition. JSON is always an array.
 Added `TaskPath` prevents ambiguity between folders; `Legacy` identifies
 remaining old names. Existing completion fields and the newest five history
 entries remain, with unknown/unreadable evidence shown as null and never repaired.

@@ -160,19 +160,22 @@ public sealed class ButtonToneTests(ITestOutputHelper output)
         finally { host.Close(); }
     }
 
-    private static void AssertBlends(Control consumer, bool dark)
+    internal static void AssertBlends(Control consumer, bool dark)
     {
-        (double accentHover, double hover, double pressed, double hoverBorder, double pressedBorder) =
-            dark ? (0.21, 0.18, 0.28, 0.55, 0.70) : (0.20, 0.16, 0.26, 0.45, 0.60);
+        (int accentHover, int hover, int pressed, int hoverBorder, int pressedBorder) =
+            dark ? (21, 18, 28, 55, 70) : (20, 16, 26, 45, 60);
         Color surface = ResourceColor(consumer, "NfcSurfaceBrush");
         foreach ((string tone, string targetKey, _) in _tones)
         {
             Color target = ResourceColor(consumer, targetKey);
             Color Actual(string state) => ResourceColor(consumer, $"Nvt.Button.{tone}.{state}");
-            Color Blend(double amount)
+            Color Blend(int targetParts)
             {
-                byte Channel(byte from, byte to) => (byte)Math.Round(from + amount * (to - from));
-                return Color.FromRgb(Channel(surface.R, target.R), Channel(surface.G, target.G), Channel(surface.B, target.B));
+                // Average 100 integer parts using decimal arithmetic, independently of ColorMix's floating-point delta.
+                byte Average(byte background, byte foreground) =>
+                    (byte)decimal.Round(((100 - targetParts) * background + targetParts * foreground) / 100m);
+                return Color.FromArgb(Average(surface.A, target.A), Average(surface.R, target.R),
+                    Average(surface.G, target.G), Average(surface.B, target.B));
             }
 
             Color fill = Blend(tone == "Accent" ? accentHover : hover);

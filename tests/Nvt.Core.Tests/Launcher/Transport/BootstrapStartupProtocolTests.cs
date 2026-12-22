@@ -52,7 +52,7 @@ public sealed class BootstrapStartupProtocolTests
         AssertStartEnvironmentCleared();
         Assert.Equal(0u, WindowsPipeHandles.Flags(duplicate) & 1u);
         pipe.Write("START\n"u8);
-        pipe.Flush();
+        await pipe.FlushAsync(CancellationToken.None);
         Assert.True(await gate.WaitForStartAsync(TestContext.Current.CancellationToken));
         Assert.False(await gate.WaitForStartAsync(TestContext.Current.CancellationToken));
     }
@@ -92,8 +92,8 @@ public sealed class BootstrapStartupProtocolTests
         caller.CancelAfter(TimeSpan.FromSeconds(5));
         Task<bool> pending = gate.WaitForStartAsync(caller.Token).AsTask();
         Assert.False(pending.IsCompleted);
-        caller.Cancel();
-        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => await pending);
+        await caller.CancelAsync();
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => await pending.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
         Assert.False(WindowsPipeHandles.IsOpen(duplicate));
         Assert.False(await gate.WaitForStartAsync(TestContext.Current.CancellationToken));
     }
@@ -114,7 +114,7 @@ public sealed class BootstrapStartupProtocolTests
         using var environment = StartEnvironment("v1", duplicate);
         using BootstrapStartGate gate = BootstrapStartGate.Capture(TransportFixture.Names);
         pipe.Write(Encoding.UTF8.GetBytes(text));
-        pipe.Dispose();
+        await pipe.DisposeAsync();
         Assert.Equal(accepted, await gate.WaitForStartAsync(TestContext.Current.CancellationToken));
     }
 
@@ -128,7 +128,7 @@ public sealed class BootstrapStartupProtocolTests
         using var environment = StartEnvironment("v1", duplicate);
         using BootstrapStartGate gate = BootstrapStartGate.Capture(TransportFixture.Names);
         pipe.Write(Convert.FromHexString("C328"));
-        pipe.Dispose();
+        await pipe.DisposeAsync();
         Assert.False(await gate.WaitForStartAsync(TestContext.Current.CancellationToken));
     }
 
@@ -161,7 +161,7 @@ public sealed class BootstrapStartupProtocolTests
         using var environment = StartEnvironment("v1", duplicate);
         using BootstrapStartGate gate = BootstrapStartGate.Capture(TransportFixture.Names);
         using var caller = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        caller.Cancel();
+        await caller.CancelAsync();
         _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
             await gate.WaitForStartAsync(caller.Token));
         Assert.False(WindowsPipeHandles.IsOpen(duplicate));
@@ -183,27 +183,27 @@ public sealed class BootstrapStartupProtocolTests
     public async Task BootstrapStartAuthorizationRaceHasExactlyOneWinner()
     {
         using var authorization = new BootstrapStartAuthorization(TransportFixture.Names);
-        var ready = new CountdownEvent(2);
-        using (ready)
+        var authorizeReady = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var abortReady = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Task<bool> authorize = Task.Run(async () =>
         {
-            var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            Task<bool> authorize = Task.Run(async () =>
-            {
-                ready.Signal();
-                await release.Task.WaitAsync(TestContext.Current.CancellationToken);
-                return authorization.TryAuthorize();
-            }, TestContext.Current.CancellationToken);
-            Task<bool> abort = Task.Run(async () =>
-            {
-                ready.Signal();
-                await release.Task.WaitAsync(TestContext.Current.CancellationToken);
-                return authorization.TryAbort();
-            }, TestContext.Current.CancellationToken);
-            Assert.True(ready.Wait(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
-            release.SetResult();
-            bool[] results = await Task.WhenAll(authorize, abort);
-            _ = Assert.Single(results, static value => value);
-        }
+            authorizeReady.SetResult();
+            await release.Task.WaitAsync(TestContext.Current.CancellationToken);
+            return authorization.TryAuthorize();
+        }, TestContext.Current.CancellationToken);
+        Task<bool> abort = Task.Run(async () =>
+        {
+            abortReady.SetResult();
+            await release.Task.WaitAsync(TestContext.Current.CancellationToken);
+            return authorization.TryAbort();
+        }, TestContext.Current.CancellationToken);
+        await Task.WhenAll(authorizeReady.Task, abortReady.Task)
+            .WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
+        Assert.True(authorizeReady.Task.IsCompletedSuccessfully && abortReady.Task.IsCompletedSuccessfully);
+        release.SetResult();
+        bool[] results = await Task.WhenAll(authorize, abort);
+        _ = Assert.Single(results, static value => value);
     }
 
     /// <summary>Missing ADMITTED inheritance is an idempotent success without a write.</summary>
@@ -244,17 +244,32 @@ public sealed class BootstrapStartupProtocolTests
     }
 
     /// <summary>ADMITTED is exactly nine UTF-8 bytes, emitted once, with EOF after the owned handle closes.</summary>
-    [Fact]
-    public async Task BootstrapAdmissionWritesExactBytesOnce()
+    [Theory]
+    [InlineData("entry")]
+    [InlineData("write")]
+    [InlineData("flush")]
+    public async Task AdmissionCancellationPreservesFallbackAndWritesExactlyOnce(string cancelAt)
     {
         RequireWindows();
         using var pipe = new AnonymousPipeServerStream(PipeDirection.In, HandleInheritability.Inheritable);
         string duplicate = WindowsPipeHandles.DuplicateClient(pipe);
         using var environment = AdmissionEnvironment(duplicate);
+        using var expiry = new CancellationTokenSource();
         using BootstrapAdmissionSignal signal = BootstrapAdmissionSignal.Capture(TransportFixture.Names);
         Assert.Equal(0u, WindowsPipeHandles.Flags(duplicate) & 1u);
         pipe.DisposeLocalCopyOfClientHandle();
-        Assert.True(await signal.ReportAdmittedAsync(TestContext.Current.CancellationToken));
+        if (cancelAt == "entry")
+        {
+            await expiry.CancelAsync();
+            _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => signal.ReportAdmittedAsync(expiry.Token).AsTask());
+        }
+        else
+        {
+            Assert.True(await signal.ReportAdmittedAsync(expiry.Token,
+                beforeWrite: cancelAt == "write" ? expiry.Cancel : null,
+                beforeFlush: cancelAt == "flush" ? expiry.Cancel : null));
+        }
+        Assert.True(expiry.IsCancellationRequested);
         Assert.True(await signal.ReportAdmittedAsync(TestContext.Current.CancellationToken));
         using var bytes = new MemoryStream();
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
@@ -273,7 +288,7 @@ public sealed class BootstrapStartupProtocolTests
         string duplicate = WindowsPipeHandles.DuplicateClient(pipe);
         using var environment = AdmissionEnvironment(duplicate);
         using BootstrapAdmissionSignal signal = BootstrapAdmissionSignal.Capture(TransportFixture.Names);
-        pipe.Dispose();
+        await pipe.DisposeAsync();
         Assert.False(await signal.ReportAdmittedAsync(TestContext.Current.CancellationToken));
         Assert.False(await signal.ReportAdmittedAsync(TestContext.Current.CancellationToken));
         Assert.False(WindowsPipeHandles.IsOpen(duplicate));

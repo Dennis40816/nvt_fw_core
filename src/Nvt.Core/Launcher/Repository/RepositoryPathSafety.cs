@@ -5,14 +5,17 @@ using Nvt.Core.Launcher.Persistence;
 
 namespace Nvt.Core.Launcher.Repository;
 
-internal static class RepositoryPathSafety
+/// <summary>Checks exact filesystem paths used by managed repositories and update sources.</summary>
+public static class RepositoryPathSafety
 {
-    internal static bool TryNormalizeExactAbsolutePath(string? value, out string normalized) =>
+    /// <summary>Accepts only fully qualified paths already in normalized form, excluding device and alternate stream paths.</summary>
+    public static bool TryNormalizeExactAbsolutePath(string? value, out string normalized) =>
         Nvt.Core.Launcher.Transport.LifetimeStatePath.TryNormalizeExactAbsolutePath(value, out normalized);
 
     internal static StringComparer PathComparer => Nvt.Core.Launcher.Transport.LifetimeStatePath.PathComparer;
 
-    internal static bool HasReparseComponent(string path)
+    /// <summary>Checks an existing entry and its ancestors for reparse points. Filesystem access errors propagate.</summary>
+    public static bool HasReparseComponent(string path)
     {
         string? current = path;
         while (!string.IsNullOrEmpty(current))

@@ -9,6 +9,7 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Nvt.Core.Avalonia.RuntimeQuery;
 using Nvt.Core.RuntimeQuery;
+using Nvt.Core.TestSupport;
 using Xunit;
 using TestFiles = Nvt.Core.TestSupport.TestFiles;
 
@@ -31,10 +32,10 @@ public sealed partial class RuntimeQueryGenericCommandsTests
             Assert.Skip("Root-relative paths are invalid only on Windows.");
         }
 
-        using var workspace = new ScreenshotWorkspace();
+        using var workspace = TestWorkspace.Create();
         var path = value switch
         {
-            "wrong-extension" => workspace.PathFor("capture.jpg"),
+            "wrong-extension" => workspace.GetPath("capture.jpg"),
             "root-relative" => Path.DirectorySeparatorChar + "capture.png",
             _ => value
         };
@@ -45,7 +46,7 @@ public sealed partial class RuntimeQueryGenericCommandsTests
         };
         AssertFailure(await Router(options).RouteAsync("screenshot", path is null ? null : Arg("path", path), TestContext.Current.CancellationToken),
             "INVALID_ARGUMENTS", "Argument '--path' must be an absolute path ending in '.png'.");
-        Assert.Empty(Directory.GetFiles(workspace.DirectoryPath));
+        Assert.Empty(Directory.GetFiles(workspace.RootPath));
     }
 
     /// <summary>An existing destination remains unchanged and prevents either capture path.</summary>
@@ -54,8 +55,8 @@ public sealed partial class RuntimeQueryGenericCommandsTests
     [InlineData(true)]
     public async Task ScreenshotDoesNotReplaceExistingFile(bool customCapture)
     {
-        using var workspace = new ScreenshotWorkspace();
-        var path = workspace.PathFor("capture.png");
+        using var workspace = TestWorkspace.Create();
+        var path = workspace.GetPath("capture.png");
         byte[] original = [1, 2, 3, 4];
         TestFiles.WriteAllBytes(path, original, FileShare.Read);
         var options = Options() with
@@ -68,7 +69,7 @@ public sealed partial class RuntimeQueryGenericCommandsTests
         AssertFailure(await Router(options).RouteAsync("screenshot", Arg("path", path), TestContext.Current.CancellationToken),
             "FILE_EXISTS", "The screenshot file already exists.");
         Assert.Equal(original, TestFiles.ReadAllBytes(path));
-        Assert.Equal(new[] { path }, Directory.GetFiles(workspace.DirectoryPath));
+        Assert.Equal(new[] { path }, Directory.GetFiles(workspace.RootPath));
     }
 
     /// <summary>Default capture lays out fixed content and saves a PNG at the current size and scaling.</summary>
@@ -77,8 +78,8 @@ public sealed partial class RuntimeQueryGenericCommandsTests
     [InlineData(1.5, 240, 144)]
     public async Task ScreenshotWritesLaidOutPngWithoutTemporaryFiles(double scaling, int width, int height)
     {
-        using var workspace = new ScreenshotWorkspace();
-        var path = workspace.PathFor("capture.PNG");
+        using var workspace = TestWorkspace.Create();
+        var path = workspace.GetPath("capture.PNG");
         var window = CaptureWindow();
         try
         {
@@ -92,13 +93,16 @@ public sealed partial class RuntimeQueryGenericCommandsTests
             Assert.Equal(new Size(160, 96), content.Bounds.Size);
             using var image = new Bitmap(path);
             Assert.Equal(new PixelSize(width, height), image.PixelSize);
-            var bytes = File.ReadAllBytes(path);
+            var bytes = TestFiles.ReadAllBytes(path);
             Assert.Equal(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }, bytes.Take(8));
             AssertSuccess(response, JsonSerializer.Serialize(new
             {
-                path, pixelWidth = width, pixelHeight = height, fileSize = (long)bytes.Length
+                path,
+                pixelWidth = width,
+                pixelHeight = height,
+                fileSize = (long)bytes.Length
             }, RuntimeQueryProtocol.CompactJsonOptions));
-            Assert.Equal(new[] { path }, Directory.GetFiles(workspace.DirectoryPath));
+            Assert.Equal(new[] { path }, Directory.GetFiles(workspace.RootPath));
         }
         finally
         {
@@ -112,8 +116,8 @@ public sealed partial class RuntimeQueryGenericCommandsTests
     [InlineData(true)]
     public async Task ScreenshotTreatsDestinationFolderAsExisting(bool customCapture)
     {
-        using var workspace = new ScreenshotWorkspace();
-        var path = workspace.PathFor("destination.png");
+        using var workspace = TestWorkspace.Create();
+        var path = workspace.GetPath("destination.png");
         Directory.CreateDirectory(path);
         var options = Options() with
         {
@@ -124,7 +128,7 @@ public sealed partial class RuntimeQueryGenericCommandsTests
         };
         AssertFailure(await Router(options).RouteAsync("screenshot", Arg("path", path), TestContext.Current.CancellationToken),
             "FILE_EXISTS", "The screenshot file already exists.");
-        Assert.Empty(Directory.GetFiles(workspace.DirectoryPath));
+        Assert.Empty(Directory.GetFiles(workspace.RootPath));
         Assert.True(Directory.Exists(path));
     }
 
@@ -134,8 +138,8 @@ public sealed partial class RuntimeQueryGenericCommandsTests
     [InlineData(true)]
     public async Task ScreenshotRejectsMissingFolder(bool customCapture)
     {
-        using var workspace = new ScreenshotWorkspace();
-        var path = Path.Combine(workspace.DirectoryPath, "missing", "capture.png");
+        using var workspace = TestWorkspace.Create();
+        var path = workspace.GetPath("missing/capture.png");
         var options = Options() with
         {
             GetMainWindow = () => throw new InvalidOperationException("Folder checks must precede window lookup."),
@@ -152,8 +156,8 @@ public sealed partial class RuntimeQueryGenericCommandsTests
     [AvaloniaFact]
     public async Task ScreenshotRefusesMinimizedWindow()
     {
-        using var workspace = new ScreenshotWorkspace();
-        var path = workspace.PathFor("capture.png");
+        using var workspace = TestWorkspace.Create();
+        var path = workspace.GetPath("capture.png");
         var window = CaptureWindow();
         try
         {
@@ -161,7 +165,7 @@ public sealed partial class RuntimeQueryGenericCommandsTests
             window.WindowState = WindowState.Minimized;
             AssertFailure(await Router(Options(window)).RouteAsync("screenshot", Arg("path", path), TestContext.Current.CancellationToken),
                 "CAPTURE_UNAVAILABLE", "The main window has no visible size to capture.");
-            Assert.Empty(Directory.GetFiles(workspace.DirectoryPath));
+            Assert.Empty(Directory.GetFiles(workspace.RootPath));
         }
         finally
         {
@@ -173,8 +177,8 @@ public sealed partial class RuntimeQueryGenericCommandsTests
     [AvaloniaFact]
     public async Task ScreenshotHandlesFileAppearingAfterInitialCheck()
     {
-        using var workspace = new ScreenshotWorkspace();
-        var path = workspace.PathFor("capture.png");
+        using var workspace = TestWorkspace.Create();
+        var path = workspace.GetPath("capture.png");
         var window = CaptureWindow();
         try
         {
@@ -182,8 +186,8 @@ public sealed partial class RuntimeQueryGenericCommandsTests
             window.Content = new RacingCaptureContent(path);
             AssertFailure(await Router(Options(window)).RouteAsync("screenshot", Arg("path", path), TestContext.Current.CancellationToken),
                 "FILE_EXISTS", "The screenshot file already exists.");
-            Assert.Equal("racing file", File.ReadAllText(path));
-            Assert.Equal(new[] { path }, Directory.GetFiles(workspace.DirectoryPath));
+            Assert.Equal("racing file", TestFiles.ReadAllText(path));
+            Assert.Equal(new[] { path }, Directory.GetFiles(workspace.RootPath));
         }
         finally
         {
@@ -195,10 +199,10 @@ public sealed partial class RuntimeQueryGenericCommandsTests
     [AvaloniaFact]
     public async Task ScreenshotWithoutMainWindowReturnsFailure()
     {
-        using var workspace = new ScreenshotWorkspace();
-        AssertFailure(await Router(Options()).RouteAsync("screenshot", Arg("path", workspace.PathFor("capture.png")), TestContext.Current.CancellationToken),
+        using var workspace = TestWorkspace.Create();
+        AssertFailure(await Router(Options()).RouteAsync("screenshot", Arg("path", workspace.GetPath("capture.png")), TestContext.Current.CancellationToken),
             "NO_MAIN_WINDOW", "The main window is not available.");
-        Assert.Empty(Directory.GetFiles(workspace.DirectoryPath));
+        Assert.Empty(Directory.GetFiles(workspace.RootPath));
     }
 
     /// <summary>A replacement gets the absolute path and invocation token before any Core layout or window lookup.</summary>
@@ -206,9 +210,9 @@ public sealed partial class RuntimeQueryGenericCommandsTests
     public async Task ScreenshotDelegateOwnsLayoutAndReturnsExactData()
     {
         using var cancellation = new CancellationTokenSource();
-        using var workspace = new ScreenshotWorkspace();
-        var path = workspace.PathFor("capture.PNG");
-        var suppliedPath = Path.Combine(workspace.DirectoryPath, ".", "capture.PNG");
+        using var workspace = TestWorkspace.Create();
+        var path = workspace.GetPath("capture.PNG");
+        var suppliedPath = Path.Combine(workspace.RootPath, ".", "capture.PNG");
         var window = CaptureWindow();
         try
         {
@@ -232,10 +236,13 @@ public sealed partial class RuntimeQueryGenericCommandsTests
             var response = await Router(options).RouteAsync("screenshot", Arg("path", suppliedPath), cancellation.Token);
             AssertSuccess(response, JsonSerializer.Serialize(new
             {
-                path, pixelWidth = 17, pixelHeight = 19, fileSize = 23L
+                path,
+                pixelWidth = 17,
+                pixelHeight = 19,
+                fileSize = 23L
             }, RuntimeQueryProtocol.CompactJsonOptions));
             Assert.Equal(1, calls);
-            Assert.Empty(Directory.GetFiles(workspace.DirectoryPath));
+            Assert.Empty(Directory.GetFiles(workspace.RootPath));
         }
         finally
         {
@@ -249,13 +256,13 @@ public sealed partial class RuntimeQueryGenericCommandsTests
     [InlineData("FILE_EXISTS", "The destination appeared during capture.")]
     public async Task ScreenshotReturnsToolFailureUnchanged(string code, string message)
     {
-        using var workspace = new ScreenshotWorkspace();
+        using var workspace = TestWorkspace.Create();
         var result = RuntimeQueryScreenshotResult.Failure(code, message);
         var options = Options() with { CaptureScreenshot = (_, _) => Task.FromResult(result) };
-        var response = await Router(options).RouteAsync("screenshot", Arg("path", workspace.PathFor("capture.png")), TestContext.Current.CancellationToken);
+        var response = await Router(options).RouteAsync("screenshot", Arg("path", workspace.GetPath("capture.png")), TestContext.Current.CancellationToken);
         AssertFailure(response, code, message);
         Assert.Same(result.Error, response.Error);
-        Assert.Empty(Directory.GetFiles(workspace.DirectoryPath));
+        Assert.Empty(Directory.GetFiles(workspace.RootPath));
     }
 
     /// <summary>Synchronous and asynchronous delegate exceptions escape unchanged.</summary>
@@ -264,21 +271,23 @@ public sealed partial class RuntimeQueryGenericCommandsTests
     [InlineData(true)]
     public async Task ScreenshotDelegateExceptionsEscape(bool asynchronous)
     {
-        using var workspace = new ScreenshotWorkspace();
+        using var workspace = TestWorkspace.Create();
         var expected = new InvalidOperationException("Synthetic capture failure.");
         var options = Options() with
         {
             CaptureScreenshot = (_, _) => asynchronous ? Task.FromException<RuntimeQueryScreenshotResult>(expected) : throw expected
         };
         var actual = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            Router(options).RouteAsync("screenshot", Arg("path", workspace.PathFor("capture.png")), TestContext.Current.CancellationToken));
+            Router(options).RouteAsync("screenshot", Arg("path", workspace.GetPath("capture.png")), TestContext.Current.CancellationToken));
         Assert.Same(expected, actual);
-        Assert.Empty(Directory.GetFiles(workspace.DirectoryPath));
+        Assert.Empty(Directory.GetFiles(workspace.RootPath));
     }
 
     private static Window CaptureWindow() => new()
     {
-        Width = 160, Height = 96, Background = Brushes.White,
+        Width = 160,
+        Height = 96,
+        Background = Brushes.White,
         Content = new Border { Background = Brushes.Red }
     };
 
@@ -291,11 +300,4 @@ public sealed partial class RuntimeQueryGenericCommandsTests
         }
     }
 
-    private sealed class ScreenshotWorkspace : IDisposable
-    {
-        public string DirectoryPath { get; } = Path.Combine(Path.GetTempPath(), $"nvt-core-query-test-{Guid.NewGuid():N}");
-        public ScreenshotWorkspace() => Directory.CreateDirectory(DirectoryPath);
-        public string PathFor(string name) => Path.Combine(DirectoryPath, name);
-        public void Dispose() => Directory.Delete(DirectoryPath, recursive: true);
-    }
 }

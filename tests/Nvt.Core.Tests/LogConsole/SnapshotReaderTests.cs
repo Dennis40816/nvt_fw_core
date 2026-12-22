@@ -89,12 +89,9 @@ public sealed class SnapshotReaderTests
         Assert.Empty(callbacks);
     }
 
-    /// <summary>Cancellation and disposal end outstanding barriers without needing a writer turn.</summary>
-    /// <param name="dispose">Whether store disposal supplies cancellation.</param>
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task LatestCaptureCancelsWithoutWriterTurn(bool dispose)
+    /// <summary>Token cancellation ends an outstanding barrier without needing a writer turn.</summary>
+    [Fact]
+    public async Task LatestCaptureCancelsWithoutWriterTurn()
     {
         using var waitCancellation = StoreRegressionSupport.CreateWaitCancellation();
         var callbacks = new ConcurrentQueue<Action>();
@@ -103,25 +100,41 @@ public sealed class SnapshotReaderTests
         store.Add(LogLevel.Info, "app", "queued");
         var capture = Latest(store, cancellation.Token);
         Assert.False(capture.IsCompleted);
-        if (dispose) store.Dispose(); else cancellation.Cancel();
+
+        await cancellation.CancelAsync();
+
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => capture.WaitAsync(waitCancellation.Token));
         Assert.True(capture.IsCanceled);
-        if (!dispose)
-        {
-            var next = Latest(store, waitCancellation.Token);
-            Take(callbacks)();
-            using var snapshot = await next;
-            Assert.Single(snapshot.Entries);
-        }
-        else
-        {
-            await Assert.ThrowsAsync<ObjectDisposedException>(() => Latest(store, waitCancellation.Token));
-            Take(callbacks)();
-        }
+        var next = Latest(store, waitCancellation.Token);
+        Take(callbacks)();
+        using var snapshot = await next;
+        Assert.Single(snapshot.Entries);
         using var alreadyCancelled = new CancellationTokenSource();
-        alreadyCancelled.Cancel();
-        if (dispose) await Assert.ThrowsAsync<ObjectDisposedException>(() => Latest(store, alreadyCancelled.Token));
-        else await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Latest(store, alreadyCancelled.Token));
+        await alreadyCancelled.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Latest(store, alreadyCancelled.Token));
+    }
+
+    /// <summary>Disposal cancels an outstanding barrier and rejects subsequent readers without a writer turn.</summary>
+    [Fact]
+    public async Task LatestCaptureDisposalCancelsWithoutWriterTurn()
+    {
+        using var waitCancellation = StoreRegressionSupport.CreateWaitCancellation();
+        var callbacks = new ConcurrentQueue<Action>();
+        using var store = new LogStore(schedule: callbacks.Enqueue);
+        using var cancellation = new CancellationTokenSource();
+        store.Add(LogLevel.Info, "app", "queued");
+        var capture = Latest(store, cancellation.Token);
+        Assert.False(capture.IsCompleted);
+
+        store.Dispose();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => capture.WaitAsync(waitCancellation.Token));
+        Assert.True(capture.IsCanceled);
+        await Assert.ThrowsAsync<ObjectDisposedException>(() => Latest(store, waitCancellation.Token));
+        Take(callbacks)();
+        using var alreadyCancelled = new CancellationTokenSource();
+        await alreadyCancelled.CancelAsync();
+        await Assert.ThrowsAsync<ObjectDisposedException>(() => Latest(store, alreadyCancelled.Token));
     }
 
     /// <summary>Both writer callback types read the publication instead of waiting on themselves.</summary>

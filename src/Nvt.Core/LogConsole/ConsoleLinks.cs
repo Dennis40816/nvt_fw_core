@@ -42,7 +42,8 @@ public static partial class ConsoleLinkScanner
         ArgumentNullException.ThrowIfNull(text);
         // Delegate to the segmented engine so path names, starts and quote boundaries have one definition.
         // Both entry points preserve the same scalar-aware grammar and UTF-16 span offsets.
-        return Scan(new InMemoryLogTextContent(text));
+        using var content = new InMemoryLogTextContent(text);
+        return Scan(content);
     }
 
     private static LinkTarget ParsePath(string value)

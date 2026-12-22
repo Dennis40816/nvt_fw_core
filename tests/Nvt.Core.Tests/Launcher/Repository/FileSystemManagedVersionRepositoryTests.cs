@@ -58,27 +58,20 @@ public sealed class FileSystemManagedVersionRepositoryTests
             // A package whose length differs from the admitted catalog entry is unavailable.
             await File.AppendAllTextAsync(packagePath, "x", TestContext.Current.CancellationToken);
         }
-        FileStream? held = kind == 2
+        await using FileStream? held = kind == 2
             ? new FileStream(packagePath, FileMode.Open, FileAccess.Read, FileShare.None)
             : null;
-        try
-        {
-            var installed = await fixture.InstallAsync();
+        var installed = await fixture.InstallAsync();
 
-            Assert.False(installed.IsSuccess);
-            Assert.Equal(kind switch
-            {
-                0 => ManagedVersionInstallIssue.PackageUnavailable,
-                1 => ManagedVersionInstallIssue.InvalidPayload,
-                _ => ManagedVersionInstallIssue.PromotionFailed,
-            }, installed.Issue);
-            Assert.False(Directory.Exists(fixture.VersionRoot));
-            fixture.AssertEmptyStaging();
-        }
-        finally
+        Assert.False(installed.IsSuccess);
+        Assert.Equal(kind switch
         {
-            held?.Dispose();
-        }
+            0 => ManagedVersionInstallIssue.PackageUnavailable,
+            1 => ManagedVersionInstallIssue.InvalidPayload,
+            _ => ManagedVersionInstallIssue.PromotionFailed,
+        }, installed.Issue);
+        Assert.False(Directory.Exists(fixture.VersionRoot));
+        fixture.AssertEmptyStaging();
     }
 
     /// <summary>A complete installation promotes and later physical content tamper is damaged.</summary>
@@ -93,6 +86,7 @@ public sealed class FileSystemManagedVersionRepositoryTests
         await File.AppendAllTextAsync(fixture.InstalledPath("README.txt"), "tampered", TestContext.Current.CancellationToken);
         var damaged = await fixture.InventoryAsync(installed.Admission!);
         Assert.False(installed.WasAlreadyInstalled);
+        Assert.Null(installed.FailureDetail);
         Assert.Equal(1, healthy.Inventory!.HealthyCount);
         Assert.Equal(1, damaged.Inventory!.DamagedCount);
         Assert.Equal(ManagedVersionDamageReason.ContentMismatch, Assert.Single(damaged.Inventory.Versions).DamageReason);
@@ -119,6 +113,8 @@ public sealed class FileSystemManagedVersionRepositoryTests
         Assert.True(second.IsSuccess, second.Issue.ToString());
         Assert.True(second.WasAlreadyInstalled);
         Assert.Equal(ManagedVersionInstallIssue.IdentityConflict, conflict.Issue);
+        Assert.Equal("admission-comparison", conflict.FailureDetail);
+        Assert.Null(second.FailureDetail);
         Assert.Equal(first.Admission, second.Admission);
         Assert.Equal(fixture.Package.Files["README.txt"], await TestFiles.ReadAllBytesAsync(fixture.InstalledPath("README.txt"),
             TestContext.Current.CancellationToken));
@@ -239,6 +235,7 @@ public sealed class FileSystemManagedVersionRepositoryTests
 
         Assert.Equal(ManagedVersionInstallIssue.PromotionFailed, result.Issue);
         Assert.StartsWith("AcquireManagedRoot: ", Assert.Single(steps), StringComparison.Ordinal);
+        Assert.StartsWith("managed-root-capture:", result.FailureDetail, StringComparison.Ordinal);
     }
 
     /// <summary>An installation stopped by an exception names the source lines that raised it, without a machine path.</summary>
@@ -258,6 +255,7 @@ public sealed class FileSystemManagedVersionRepositoryTests
 
         Assert.Equal(ManagedVersionInstallIssue.PromotionFailed, result.Issue);
         string step = Assert.Single(steps);
+        Assert.Equal("exception:IOException", result.FailureDetail);
         Assert.StartsWith("IOException: 0x80070020 at ", step, StringComparison.Ordinal);
         Assert.Contains("FileSystemManagedVersionRepository.cs:", step, StringComparison.Ordinal);
         Assert.DoesNotContain(Path.DirectorySeparatorChar, step);

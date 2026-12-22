@@ -45,16 +45,54 @@ internal static class ConsoleAccessibilitySupport
     internal static void AssertNeutral(ConsoleRowAutomationPeer row, ConsoleListAutomationPeer list,
         ISelectionProvider selection, IScrollProvider scroll)
     {
-        Read(row); Read(list);
-        Assert.Empty(row.GetName()); Assert.Empty(list.GetName());
-        Assert.Empty(row.GetChildren()!); Assert.Empty(list.GetChildren()!);
-        Assert.False(row.IsSelected); Assert.Null(row.SelectionContainer);
+        AssertNeutral(row); AssertNeutral(list);
+        Assert.False(row.IsSelected); Assert.False(row.ShowsMenu); Assert.Null(row.SelectionContainer);
         Assert.Equal(ExpandCollapseState.LeafNode, row.ExpandCollapseState);
         Assert.Equal(0, row.PositionInSet); Assert.Equal(0, row.SizeOfSet);
         Assert.Empty(selection.GetSelection()); Assert.False(selection.CanSelectMultiple);
         Assert.False(selection.IsSelectionRequired); Assert.False(scroll.VerticallyScrollable);
+        Assert.False(scroll.HorizontallyScrollable);
+        Assert.Equal(-1, scroll.HorizontalScrollPercent); Assert.Equal(0, scroll.HorizontalViewSize);
         Assert.Equal(-1, scroll.VerticalScrollPercent); Assert.Equal(0, scroll.VerticalViewSize);
         Assert.Null(row.GetProvider<ISelectionItemProvider>()); Assert.Null(list.GetProvider<ISelectionProvider>());
+        Assert.Null(row.GetProvider<IExpandCollapseProvider>()); Assert.Null(list.GetProvider<IScrollProvider>());
+    }
+    internal static void AssertNeutral(AutomationPeer peer)
+    {
+        Read(peer);
+        Assert.Equal(string.Empty, peer.GetAcceleratorKey());
+        Assert.Equal(string.Empty, peer.GetAccessKey());
+        Assert.Equal(AutomationControlType.Custom, peer.GetAutomationControlType());
+        Assert.Equal(string.Empty, peer.GetAutomationId());
+        Assert.Equal(default, peer.GetBoundingRectangle());
+        Assert.Equal(string.Empty, peer.GetClassName());
+        Assert.Equal(string.Empty, peer.GetName());
+        Assert.Equal(string.Empty, peer.GetHelpText());
+        Assert.Equal(string.Empty, peer.GetPlaceholderText());
+        Assert.Equal(string.Empty, peer.GetItemType());
+        Assert.Equal(string.Empty, peer.GetItemStatus());
+        Assert.Equal(string.Empty, peer.GetLocalizedControlType());
+        Assert.Null(peer.GetLabeledBy());
+        Assert.Null(peer.GetLandmarkType());
+        Assert.Equal(0, peer.GetHeadingLevel());
+        Assert.Null(peer.GetParent());
+        Assert.Empty(peer.GetChildren()!);
+        Assert.False(peer.HasKeyboardFocus());
+        Assert.False(peer.IsContentElement());
+        Assert.False(peer.IsControlElement());
+        Assert.False(peer.IsEnabled());
+        Assert.False(peer.IsKeyboardFocusable());
+        Assert.True(peer.IsOffscreen());
+    }
+    internal static void ConfigureMetadata(Control owner, Control label)
+    {
+        AutomationProperties.SetAcceleratorKey(owner, "Ctrl+L");
+        AutomationProperties.SetAccessKey(owner, "L");
+        AutomationProperties.SetAutomationId(owner, "console-peer");
+        AutomationProperties.SetHelpText(owner, "Peer help");
+        AutomationProperties.SetLandmarkType(owner, AutomationLandmarkType.Main);
+        AutomationProperties.SetHeadingLevel(owner, 2);
+        AutomationProperties.SetLabeledBy(owner, label);
     }
     internal static Border Ring(ConsoleRowPresenter row) => Assert.Single(
         AdornerLayer.GetAdornerLayer(row)!.Children.OfType<Border>(), ring => AdornerLayer.GetAdornedElement(ring) == row);

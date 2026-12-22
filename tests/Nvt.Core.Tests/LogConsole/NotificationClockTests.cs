@@ -143,7 +143,7 @@ public sealed class NotificationClockTests
     {
         using var waitCancellation = StoreRegressionSupport.CreateWaitCancellation();
         var callbacks = new ConcurrentQueue<Action>();
-        using var entered = new ManualResetEventSlim();
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var release = new ManualResetEventSlim();
         var clockCalls = 0;
         var turns = 0;
@@ -151,7 +151,7 @@ public sealed class NotificationClockTests
         {
             if (Interlocked.Increment(ref clockCalls) == 1)
             {
-                entered.Set();
+                entered.TrySetResult();
                 release.Wait(waitCancellation.Token);
                 throw new InvalidOperationException("clock unavailable");
             }
@@ -165,7 +165,7 @@ public sealed class NotificationClockTests
         var turn = Task.Run(Take(callbacks), waitCancellation.Token);
         try
         {
-            entered.Wait(waitCancellation.Token);
+            await entered.Task.WaitAsync(waitCancellation.Token);
             if (add) store.Add(LogLevel.Info, "app", "overlap", DateTimeOffset.UnixEpoch);
             else store.SetReady(true);
         }

@@ -6,7 +6,6 @@ using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Presenters;
-using Avalonia.Controls.Shapes;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
@@ -35,70 +34,75 @@ public sealed class DividerStylesTests(ITestOutputHelper output)
     {
         double textMinimum = double.MaxValue, disabledMinimum = double.MaxValue;
         foreach (bool section in new[] { false, true })
-        foreach (ExpandDirection direction in new[] { ExpandDirection.Down, ExpandDirection.Up })
-        {
-            var expander = new Expander { Header = "Details", Content = new Border { Height = 24 },
-                ExpandDirection = direction, Width = 240, VerticalAlignment = VerticalAlignment.Center };
-            if (section) expander.Classes.Add("section");
-            Window host = Create(expander, dark);
-            try
+            foreach (ExpandDirection direction in new[] { ExpandDirection.Down, ExpandDirection.Up })
             {
-                ThemeShapes.SetShape(host.Resources, square ? ThemeShape.Square : ThemeShape.Pill);
-                Show(host);
-                ToggleButton header = Header(expander);
-                Assert.Equal("Details", header.Content);
-                Assert.Equal("Details", ControlAutomationPeer.CreatePeerForElement(header)!.GetName());
-                foreach (bool expanded in new[] { false, true })
-                foreach (DividerState state in States)
+                var expander = new Expander
                 {
-                    expander.IsExpanded = expanded;
-                    expander.IsEnabled = !state.Disabled;
-                    SetState(header, state);
-                    Flush(host);
-                    Assert.Equal(section ? 44 : 32, header.Bounds.Height);
-                    Assert.Equal(226, header.Bounds.Width);
-                    Assert.Equal(new Thickness(12, 0), header.Padding);
-                    Assert.Equal(new Thickness(0), header.BorderThickness);
-                    Assert.Equal(new Thickness(1), expander.BorderThickness);
-                    Assert.Null(header.FocusAdorner);
-                    Assert.Equal(new CornerRadius(square ? 6 : 999), header.CornerRadius);
-                    Assert.Equal(expanded, Part<Border>(expander, "ExpanderContent").IsVisible);
-                    Border divider = Part<Border>(expander, "ExpanderContent");
-                    Assert.Equal(expanded, divider.IsVisible);
-                    Assert.Equal(direction == ExpandDirection.Up ? new Thickness(0, 0, 0, 1) : new Thickness(0, 1, 0, 0), divider.BorderThickness);
-                    Assert.Equal(ResourceColor(header, "NfcDividerBrush"), ColorOf(divider.BorderBrush));
-                    Assert.Equal(new Thickness(24, 12, 12, 12), divider.Padding);
-                    string fill = !state.Disabled && state.Pressed ? "Nvt.Controls.ExpanderPressedBrush"
-                        : !state.Disabled && state.Over ? "NfcSelectionSurfaceBrush" : "NfcSurfaceSubtleBrush";
-                    string text = state.Disabled ? "Nvt.Controls.ExpanderDisabledForegroundBrush" : state.Pressed ? "Nvt.Controls.ExpanderPressedForegroundBrush" : "NfcTextBrush";
-                    Assert.Equal(ResourceColor(header, fill), ColorOf(header.Background));
-                    Assert.Equal(ResourceColor(header, text), ColorOf(header.Foreground));
-                    ContentPresenter presenter = Part<ContentPresenter>(header, "ExpanderHeaderPresenter");
-                    Assert.Equal(ResourceColor(header, "Nvt.Divider.TransparentBrush"), ColorOf(presenter.Background));
-                    Assert.Equal(ColorOf(header.Foreground), ColorOf(presenter.Foreground));
-                    Assert.Equal(172, presenter.Bounds.Width);
-                    Border ring = Part<Border>(header, "ExpanderFocusRing");
-                    Assert.Equal(state.Focus && !state.Disabled, ring.IsVisible);
-                    Assert.Equal(new CornerRadius(square ? 10 : 999), ring.CornerRadius);
-                    if (ring.IsVisible) VerifyRing(header, ring);
-                    var chevron = Part<Path>(header, "ExpanderChevron");
-                    Assert.Equal(new Size(12, 6), chevron.Bounds.Size);
-                    Assert.Equal(1.5, chevron.StrokeThickness);
-                    Assert.Equal(ColorOf(header.Foreground), ColorOf(chevron.Stroke));
-                    bool rotated = expanded != (direction == ExpandDirection.Up);
-                    Assert.Equal(rotated ? -1 : 1, chevron.RenderTransform!.Value.M11, 5);
-                    Point headerPosition = header.TranslatePoint(default, expander)!.Value;
-                    Point contentPosition = Part<Border>(expander, "ExpanderContent").TranslatePoint(default, expander)!.Value;
-                    if (expanded) Assert.Equal(direction == ExpandDirection.Down, headerPosition.Y < contentPosition.Y);
-                    Color surface = ResourceColor(header, fill == "Nvt.Divider.TransparentBrush" ? "NfcSurfaceBrush" : fill);
-                    double contrast = Contrast(ColorOf(header.Foreground), surface);
-                    Assert.True(contrast >= (state.Disabled ? 3 : 4.5), $"{state.Name}: {contrast:F3}");
-                    if (state.Disabled) disabledMinimum = Math.Min(disabledMinimum, contrast);
-                    else textMinimum = Math.Min(textMinimum, contrast);
+                    Header = "Details",
+                    Content = new Border { Height = 24 },
+                    ExpandDirection = direction,
+                    Width = 240,
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                if (section) expander.Classes.Add("section");
+                Window host = Create(expander, dark);
+                try
+                {
+                    ThemeShapes.SetShape(host.Resources, square ? ThemeShape.Square : ThemeShape.Pill);
+                    Show(host);
+                    ToggleButton header = Header(expander);
+                    Assert.Equal("Details", header.Content);
+                    Assert.Equal("Details", ControlAutomationPeer.CreatePeerForElement(header)!.GetName());
+                    foreach (bool expanded in new[] { false, true })
+                        foreach (DividerState state in States)
+                        {
+                            expander.IsExpanded = expanded;
+                            expander.IsEnabled = !state.Disabled;
+                            SetState(header, state);
+                            Flush(host);
+                            Assert.Equal(section ? 44 : 32, header.Bounds.Height);
+                            Assert.Equal(226, header.Bounds.Width);
+                            Assert.Equal(new Thickness(12, 0), header.Padding);
+                            Assert.Equal(new Thickness(0), header.BorderThickness);
+                            Assert.Equal(new Thickness(1), expander.BorderThickness);
+                            Assert.Null(header.FocusAdorner);
+                            Assert.Equal(new CornerRadius(square ? 6 : 999), header.CornerRadius);
+                            Border divider = Part<Border>(expander, "ExpanderContent");
+                            Assert.Equal(expanded, divider.IsVisible);
+                            Assert.Equal(direction == ExpandDirection.Up ? new Thickness(0, 0, 0, 1) : new Thickness(0, 1, 0, 0), divider.BorderThickness);
+                            Assert.Equal(ResourceColor(header, "NfcDividerBrush"), ColorOf(divider.BorderBrush));
+                            Assert.Equal(new Thickness(24, 12, 12, 12), divider.Padding);
+                            string fill = !state.Disabled && state.Pressed ? "Nvt.Controls.ExpanderPressedBrush"
+                                : !state.Disabled && state.Over ? "NfcSelectionSurfaceBrush" : "NfcSurfaceSubtleBrush";
+                            string text = state.Disabled ? "Nvt.Controls.ExpanderDisabledForegroundBrush" : state.Pressed ? "Nvt.Controls.ExpanderPressedForegroundBrush" : "NfcTextBrush";
+                            Assert.Equal(ResourceColor(header, fill), ColorOf(header.Background));
+                            Assert.Equal(ResourceColor(header, text), ColorOf(header.Foreground));
+                            ContentPresenter presenter = Part<ContentPresenter>(header, "ExpanderHeaderPresenter");
+                            Assert.Equal(ResourceColor(header, "Nvt.Divider.TransparentBrush"), ColorOf(presenter.Background));
+                            Assert.Equal(ColorOf(header.Foreground), ColorOf(presenter.Foreground));
+                            Assert.Equal(172, presenter.Bounds.Width);
+                            Border ring = Part<Border>(header, "ExpanderFocusRing");
+                            Assert.Equal(state.Focus && !state.Disabled, ring.IsVisible);
+                            Assert.Equal(new CornerRadius(square ? 10 : 999), ring.CornerRadius);
+                            if (ring.IsVisible) VerifyRing(header, ring);
+                            var chevron = Part<Path>(header, "ExpanderChevron");
+                            Assert.Equal(new Size(12, 6), chevron.Bounds.Size);
+                            Assert.Equal(1.5, chevron.StrokeThickness);
+                            Assert.Equal(ColorOf(header.Foreground), ColorOf(chevron.Stroke));
+                            bool rotated = expanded != (direction == ExpandDirection.Up);
+                            Assert.Equal(rotated ? -1 : 1, chevron.RenderTransform!.Value.M11, 5);
+                            Point headerPosition = header.TranslatePoint(default, expander)!.Value;
+                            Point contentPosition = Part<Border>(expander, "ExpanderContent").TranslatePoint(default, expander)!.Value;
+                            if (expanded) Assert.Equal(direction == ExpandDirection.Down, headerPosition.Y < contentPosition.Y);
+                            Color surface = ResourceColor(header, fill == "Nvt.Divider.TransparentBrush" ? "NfcSurfaceBrush" : fill);
+                            double contrast = Contrast(ColorOf(header.Foreground), surface);
+                            Assert.True(contrast >= (state.Disabled ? 3 : 4.5), $"{state.Name}: {contrast:F3}");
+                            if (state.Disabled) disabledMinimum = Math.Min(disabledMinimum, contrast);
+                            else textMinimum = Math.Min(textMinimum, contrast);
+                        }
                 }
+                finally { host.Close(); }
             }
-            finally { host.Close(); }
-        }
         output.WriteLine($"{(dark ? "Dark" : "Light")}/{(square ? "Square" : "Pill")}: text {textMinimum:F3}:1; disabled {disabledMinimum:F3}:1");
     }
 
@@ -109,58 +113,68 @@ public sealed class DividerStylesTests(ITestOutputHelper output)
     public void ProgressThicknessAndPillEndsStayExact(bool dark)
     {
         foreach ((string role, double thickness) in new[] { ("", 6d), ("thin", 3d), ("thick", 10d) })
-        foreach (bool indeterminate in new[] { false, true })
-        foreach (bool reduced in new[] { false, true })
-        {
-            var bar = new ProgressBar { Width = 300, Value = 50, IsIndeterminate = indeterminate,
-                VerticalAlignment = VerticalAlignment.Center };
-            if (role.Length > 0) bar.Classes.Add(role);
-            if (reduced) bar.Classes.Add("reducedMotion");
-            Window host = Create(bar, dark);
-            try
-            {
-                Show(host);
-                foreach (ThemeShape shape in new[] { ThemeShape.Pill, ThemeShape.Square, ThemeShape.Pill })
+            foreach (bool indeterminate in new[] { false, true })
+                foreach (bool reduced in new[] { false, true })
                 {
-                    ThemeShapes.SetShape(host.Resources, shape);
-                    Flush(host);
-                    Assert.Equal(thickness, bar.Bounds.Height);
-                    Assert.False(bar.ShowProgressText);
-                    Border track = Part<Border>(bar, "ProgressBarRoot");
-                    Assert.Equal(thickness, track.Bounds.Height);
-                    Assert.Equal(new CornerRadius(shape == ThemeShape.Square ? 1 : thickness / 2), track.CornerRadius);
-                    Assert.Equal(ResourceColor(bar, "Nvt.Progress.TrackBrush"), ColorOf(track.Background));
-                    if (indeterminate && reduced)
+                    var bar = new ProgressBar
                     {
-                        Border indicator = Part<Border>(bar, "ReducedMotionIndicator");
-                        Assert.Equal(new Size(100, thickness), indicator.Bounds.Size);
-                        Assert.Equal(new CornerRadius(shape == ThemeShape.Square ? 1 : thickness / 2), indicator.CornerRadius);
-                        Assert.Null(indicator.RenderTransform);
-                    }
-                    else
+                        Width = 300,
+                        Value = 50,
+                        IsIndeterminate = indeterminate,
+                        VerticalAlignment = VerticalAlignment.Center
+                    };
+                    if (role.Length > 0) bar.Classes.Add(role);
+                    if (reduced) bar.Classes.Add("reducedMotion");
+                    Window host = Create(bar, dark);
+                    try
                     {
-                        string[] parts = indeterminate ? ["IndeterminateProgressBarIndicator", "IndeterminateProgressBarIndicator2"] : ["PART_Indicator"];
-                        foreach (string part in parts)
+                        Show(host);
+                        foreach (ThemeShape shape in new[] { ThemeShape.Pill, ThemeShape.Square, ThemeShape.Pill })
                         {
-                            Border indicator = Part<Border>(bar, part);
-                            Assert.Equal(thickness, indicator.Bounds.Height);
-                            Assert.Equal(new CornerRadius(shape == ThemeShape.Square ? 1 : thickness / 2), indicator.CornerRadius);
-                            Assert.Equal(ResourceColor(bar, "Nvt.Progress.IndicatorBrush"), ColorOf(indicator.Background));
+                            ThemeShapes.SetShape(host.Resources, shape);
+                            Flush(host);
+                            Assert.Equal(thickness, bar.Bounds.Height);
+                            Assert.False(bar.ShowProgressText);
+                            Border track = Part<Border>(bar, "ProgressBarRoot");
+                            Assert.Equal(thickness, track.Bounds.Height);
+                            Assert.Equal(new CornerRadius(shape == ThemeShape.Square ? 1 : thickness / 2), track.CornerRadius);
+                            Assert.Equal(ResourceColor(bar, "Nvt.Progress.TrackBrush"), ColorOf(track.Background));
+                            if (indeterminate && reduced)
+                            {
+                                Border indicator = Part<Border>(bar, "ReducedMotionIndicator");
+                                Assert.Equal(new Size(100, thickness), indicator.Bounds.Size);
+                                Assert.Equal(new CornerRadius(shape == ThemeShape.Square ? 1 : thickness / 2), indicator.CornerRadius);
+                                Assert.Null(indicator.RenderTransform);
+                            }
+                            else
+                            {
+                                string[] parts = indeterminate ? ["IndeterminateProgressBarIndicator", "IndeterminateProgressBarIndicator2"] : ["PART_Indicator"];
+                                foreach (string part in parts)
+                                {
+                                    Border indicator = Part<Border>(bar, part);
+                                    Assert.Equal(thickness, indicator.Bounds.Height);
+                                    Assert.Equal(new CornerRadius(shape == ThemeShape.Square ? 1 : thickness / 2), indicator.CornerRadius);
+                                    Assert.Equal(ResourceColor(bar, "Nvt.Progress.IndicatorBrush"), ColorOf(indicator.Background));
+                                }
+                                if (!indeterminate) Assert.Equal(150, Part<Border>(bar, "PART_Indicator").Bounds.Width);
+                            }
                         }
-                        if (!indeterminate) Assert.Equal(150, Part<Border>(bar, "PART_Indicator").Bounds.Width);
                     }
+                    finally { host.Close(); }
                 }
-            }
-            finally { host.Close(); }
-        }
     }
 
     /// <summary>Proves that the existing ProgressIndicator identity, caller settings, values, and new tokens survive together.</summary>
     [AvaloniaFact]
     public void ProgressIndicatorProjectsFractionsAndUsesProgressBarTokens()
     {
-        var indicator = new ProgressIndicator { Maximum = 1, Width = 300, VerticalAlignment = VerticalAlignment.Center,
-            Progress = new ProgressUpdate(0.42, "Synthetic step") };
+        var indicator = new ProgressIndicator
+        {
+            Maximum = 1,
+            Width = 300,
+            VerticalAlignment = VerticalAlignment.Center,
+            Progress = new ProgressUpdate(0.42, "Synthetic step")
+        };
         Window host = Create(indicator);
         try
         {
@@ -194,30 +208,37 @@ public sealed class DividerStylesTests(ITestOutputHelper output)
     public void VerticalProgressBarsKeepTheirWidth(bool dark)
     {
         foreach ((string role, double thickness) in new[] { ("", 6d), ("thin", 3d), ("thick", 10d) })
-        foreach (bool indeterminate in new[] { false, true })
-        foreach (bool reduced in new[] { false, true })
-        {
-            var bar = new ProgressBar { Orientation = Orientation.Vertical, Height = 120, Value = 50,
-                IsIndeterminate = indeterminate, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-            if (role.Length > 0) bar.Classes.Add(role);
-            if (reduced) bar.Classes.Add("reducedMotion");
-            Window host = Create(bar, dark);
-            try
-            {
-                Show(host);
-                Assert.Equal(thickness, bar.Bounds.Width);
-                Assert.Equal(120, bar.Bounds.Height);
-                Border track = Part<Border>(bar, "ProgressBarRoot");
-                Assert.Equal(new CornerRadius(thickness / 2), track.CornerRadius);
-                if (indeterminate && reduced)
-                    Assert.Equal(new Size(thickness, 40), Part<Border>(bar, "ReducedMotionIndicator").Bounds.Size);
-                else if (!indeterminate)
-                    Assert.Equal(new Size(thickness, 60), Part<Border>(bar, "PART_Indicator").Bounds.Size);
-                else
-                    Assert.Equal(thickness, Part<Border>(bar, "IndeterminateProgressBarIndicator").Bounds.Height);
-            }
-            finally { host.Close(); }
-        }
+            foreach (bool indeterminate in new[] { false, true })
+                foreach (bool reduced in new[] { false, true })
+                {
+                    var bar = new ProgressBar
+                    {
+                        Orientation = Orientation.Vertical,
+                        Height = 120,
+                        Value = 50,
+                        IsIndeterminate = indeterminate,
+                        HorizontalAlignment = HorizontalAlignment.Center,
+                        VerticalAlignment = VerticalAlignment.Center
+                    };
+                    if (role.Length > 0) bar.Classes.Add(role);
+                    if (reduced) bar.Classes.Add("reducedMotion");
+                    Window host = Create(bar, dark);
+                    try
+                    {
+                        Show(host);
+                        Assert.Equal(thickness, bar.Bounds.Width);
+                        Assert.Equal(120, bar.Bounds.Height);
+                        Border track = Part<Border>(bar, "ProgressBarRoot");
+                        Assert.Equal(new CornerRadius(thickness / 2), track.CornerRadius);
+                        if (indeterminate && reduced)
+                            Assert.Equal(new Size(thickness, 40), Part<Border>(bar, "ReducedMotionIndicator").Bounds.Size);
+                        else if (!indeterminate)
+                            Assert.Equal(new Size(thickness, 60), Part<Border>(bar, "PART_Indicator").Bounds.Size);
+                        else
+                            Assert.Equal(thickness, Part<Border>(bar, "IndeterminateProgressBarIndicator").Bounds.Height);
+                    }
+                    finally { host.Close(); }
+                }
     }
 
     /// <summary>Checks identical native and Border dividers in both orientations and weights.</summary>
@@ -227,31 +248,35 @@ public sealed class DividerStylesTests(ITestOutputHelper output)
     public void SeparatorAndBorderDividersMatch(bool dark)
     {
         foreach (bool vertical in new[] { false, true })
-        foreach (bool strong in new[] { false, true })
-        {
-            var separator = new Separator();
-            var border = new Border { Classes = { "divider" } };
-            foreach (Control control in new Control[] { separator, border })
+            foreach (bool strong in new[] { false, true })
             {
-                if (vertical) control.Classes.Add("vertical");
-                if (strong) control.Classes.Add("strong");
+                var separator = new Separator();
+                var border = new Border { Classes = { "divider" } };
+                foreach (Control control in new Control[] { separator, border })
+                {
+                    if (vertical) control.Classes.Add("vertical");
+                    if (strong) control.Classes.Add("strong");
+                }
+                var panel = new StackPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    Spacing = 16,
+                    Children = { new Grid { Width = 120, Height = 80, Children = { separator } },
+                    new Grid { Width = 120, Height = 80, Children = { border } } }
+                };
+                Window host = Create(panel, dark);
+                try
+                {
+                    Show(host);
+                    Assert.Equal(vertical ? new Size(1, 80) : new Size(120, 1), separator.Bounds.Size);
+                    Assert.Equal(separator.Bounds.Size, border.Bounds.Size);
+                    Assert.Equal(new Thickness(0), separator.Margin);
+                    Assert.Equal(new Thickness(0), border.Margin);
+                    Assert.Equal(ColorOf(separator.Background), ColorOf(border.Background));
+                    Assert.Equal(ResourceColor(separator, strong ? "NfcBorderBrush" : "NfcDividerBrush"), ColorOf(border.Background));
+                }
+                finally { host.Close(); }
             }
-            var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16,
-                Children = { new Grid { Width = 120, Height = 80, Children = { separator } },
-                    new Grid { Width = 120, Height = 80, Children = { border } } } };
-            Window host = Create(panel, dark);
-            try
-            {
-                Show(host);
-                Assert.Equal(vertical ? new Size(1, 80) : new Size(120, 1), separator.Bounds.Size);
-                Assert.Equal(separator.Bounds.Size, border.Bounds.Size);
-                Assert.Equal(new Thickness(0), separator.Margin);
-                Assert.Equal(new Thickness(0), border.Margin);
-                Assert.Equal(ColorOf(separator.Background), ColorOf(border.Background));
-                Assert.Equal(ResourceColor(separator, strong ? "NfcBorderBrush" : "NfcDividerBrush"), ColorOf(border.Background));
-            }
-            finally { host.Close(); }
-        }
     }
 
     /// <summary>Checks splitter hit geometry, active line width, disabled precedence, focus, and resize cursors.</summary>

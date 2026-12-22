@@ -24,7 +24,8 @@ public sealed class StableLauncherHandoffTests
     [InlineData(false)]
     public void StableLauncherHandoffRejectsRelativeAuthorityPaths(bool root)
     {
-        string absolute = Path.GetFullPath(Path.GetTempPath());
+        using var workspace = TestWorkspace.Create();
+        string absolute = workspace.RootPath;
         ArgumentException exception = Assert.Throws<ArgumentException>(() => Create(
             root ? "relative-root" : absolute, root ? Path.Combine(absolute, "state.json") : "relative-state.json"));
         Assert.Equal(root ? "managedRoot" : "statePath", exception.ParamName);
@@ -37,7 +38,7 @@ public sealed class StableLauncherHandoffTests
     {
         using var workspace = TestWorkspace.Create();
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        cancellation.Cancel();
+        await cancellation.CancelAsync();
         _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
             Create(workspace.RootPath, workspace.GetPath("state.json")).TryStartLauncherAsync(cancellation.Token).AsTask());
     }
@@ -59,7 +60,7 @@ public sealed class StableLauncherHandoffTests
         using var workspace = TestWorkspace.Create();
         using var lease = Lease(workspace.RootPath);
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        cancellation.Cancel();
+        await cancellation.CancelAsync();
         _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
             Create(workspace.RootPath, workspace.GetPath("state.json")).StartAsync(workspace.RootPath, Identity(), lease, cancellation.Token).AsTask());
         Assert.Equal(1, lease.DisposeCount);
@@ -113,9 +114,9 @@ public sealed class StableLauncherHandoffTests
             static _ => throw new InvalidOperationException("Injected start failure."));
         ImmutableBootstrapStartResult start = await handoff.StartAsync(workspace.RootPath, Identity(), lease, TestContext.Current.CancellationToken);
         Assert.True(start.IsStarted);
-        using IImmutableBootstrapLaunch launch = Assert.IsAssignableFrom<IImmutableBootstrapLaunch>(start.Launch);
+        await using var launch = new BootstrapLaunchTestScope(Assert.IsType<ImmutableBootstrapProcessLaunch>(start.Launch));
         ImmutableBootstrapAdmissionResult result = await launch.WaitForAdmissionAsync(
-            new ImmutableBootstrapWaitBudget(TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(5_500)), TestContext.Current.CancellationToken);
+            TransportFixture.StartupBudget, TestContext.Current.CancellationToken);
         Assert.Equal(ImmutableBootstrapAdmissionOutcome.LaunchFailed, result.Outcome);
         Assert.Null(result.ExitCode);
         Assert.Equal(ImmutableBootstrapExitIssue.StartFailed, result.ExitIssue);
@@ -134,23 +135,18 @@ public sealed class StableLauncherHandoffTests
         ImmutableBootstrapStartResult start = await Create(workspace.RootPath, state)
             .StartAsync(workspace.RootPath, Identity(), lease, TestContext.Current.CancellationToken);
         Assert.True(start.IsStarted);
-        using IImmutableBootstrapLaunch launch = Assert.IsAssignableFrom<IImmutableBootstrapLaunch>(start.Launch);
+        await using var launch = new BootstrapLaunchTestScope(Assert.IsType<ImmutableBootstrapProcessLaunch>(start.Launch));
         InvalidDataException exception = await Assert.ThrowsAsync<InvalidDataException>(async () =>
-            await launch.WaitForAdmissionAsync(new ImmutableBootstrapWaitBudget(TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(5_500)),
+            await launch.WaitForAdmissionAsync(TransportFixture.StartupBudget,
                 TestContext.Current.CancellationToken));
         Assert.Equal("Bootstrap tree changed after executable verification.", exception.Message);
         Assert.Equal(1, lease.DisposeCount);
-        launch.Dispose();
-        // The frozen Dispose starts background cleanup; wait for exclusive reacquisition before deleting the fixture.
-        var protocol = new ManagedLifetimeProtocol(TransportFixture.Names, JobNamePrefix);
-        long startTimestamp = TimeProvider.System.GetTimestamp();
-        ManagedProcessLifetimeLease? released;
-        while ((released = ManagedProcessLifetimeLease.TryAcquire(protocol, state,
-                   Nvt.Core.Launcher.Coordination.ManagedProcessLifetimeKind.Bootstrap)) is null && TimeProvider.System.GetElapsedTime(startTimestamp) < TimeSpan.FromMilliseconds(5_000))
-        {
-            await Task.Delay(25, TestContext.Current.CancellationToken);
-        }
-        using (released) { Assert.NotNull(released); }
+        // The background cleanup treats the refused start as "no process" and still empties the tree.
+        await launch.DisposeAsync();
+        using ManagedProcessLifetimeLease? released = ManagedProcessLifetimeLease.TryAcquire(
+            new ManagedLifetimeProtocol(TransportFixture.Names, JobNamePrefix), state,
+            Nvt.Core.Launcher.Coordination.ManagedProcessLifetimeKind.Bootstrap);
+        Assert.NotNull(released);
     }
 
     /// <summary>A concurrent Bootstrap lifetime is reported as typed contention and consumes the incoming lease.</summary>
@@ -179,7 +175,8 @@ public sealed class StableLauncherHandoffTests
     [InlineData(200000001L)]
     public void InvalidExecutableCeilingIsRejected(long maximum)
     {
-        ArgumentOutOfRangeException exception = Assert.Throws<ArgumentOutOfRangeException>(() => Create(Path.GetTempPath(), Path.Combine(Path.GetTempPath(), "state.json"), maximumExecutableBytes: maximum));
+        using var workspace = TestWorkspace.Create();
+        ArgumentOutOfRangeException exception = Assert.Throws<ArgumentOutOfRangeException>(() => Create(workspace.RootPath, workspace.GetPath("state.json"), maximumExecutableBytes: maximum));
         Assert.Equal("maximumExecutableBytes", exception.ParamName);
     }
 
@@ -190,7 +187,8 @@ public sealed class StableLauncherHandoffTests
     [InlineData(200000000L)]
     public void ExecutableCeilingBoundaryIsAccepted(long maximum)
     {
-        _ = Create(Path.GetTempPath(), Path.Combine(Path.GetTempPath(), "state.json"), maximumExecutableBytes: maximum);
+        using var workspace = TestWorkspace.Create();
+        _ = Create(workspace.RootPath, workspace.GetPath("state.json"), maximumExecutableBytes: maximum);
     }
 
     /// <summary>An owned lease cannot widen the caller's explicit executable ceiling.</summary>
@@ -211,7 +209,8 @@ public sealed class StableLauncherHandoffTests
     [InlineData(0)]
     public void NonpositiveIdentityCeilingIsRejected(int maximum)
     {
-        ArgumentOutOfRangeException exception = Assert.Throws<ArgumentOutOfRangeException>(() => Create(Path.GetTempPath(), Path.Combine(Path.GetTempPath(), "state.json"), maximumIdentityCharacters: maximum));
+        using var workspace = TestWorkspace.Create();
+        ArgumentOutOfRangeException exception = Assert.Throws<ArgumentOutOfRangeException>(() => Create(workspace.RootPath, workspace.GetPath("state.json"), maximumIdentityCharacters: maximum));
         Assert.Equal("maximumBootstrapIdentityCharacters", exception.ParamName);
     }
 
@@ -225,7 +224,8 @@ public sealed class StableLauncherHandoffTests
     [InlineData(5000001L, false)]
     public void CleanupObservationBoundaryIsExact(long ticks, bool accepted)
     {
-        Action create = () => _ = Create(Path.GetTempPath(), Path.Combine(Path.GetTempPath(), "state.json"), maximumCleanupObservation: TimeSpan.FromTicks(ticks));
+        using var workspace = TestWorkspace.Create();
+        Action create = () => _ = Create(workspace.RootPath, workspace.GetPath("state.json"), maximumCleanupObservation: TimeSpan.FromTicks(ticks));
         if (accepted) { Assert.Null(Record.Exception(create)); }
         else { Assert.Equal("maximumCleanupObservation", Assert.Throws<ArgumentOutOfRangeException>(create).ParamName); }
     }
@@ -412,34 +412,25 @@ public sealed class StableLauncherHandoffTests
         string statePath = workspace.GetPath("state.json");
         string marker = workspace.GetPath("owned-child.txt");
         var lease = new CountingLease(executable, root);
+        var termination = new SignaledRootTermination();
         using var environment = new ProtocolEnvironmentScope(
             ("CORE_TEST_PROBE_MODE", "tree-root-wait"), ("CORE_TEST_PROBE_TREE_MARKER", marker));
-        ImmutableBootstrapStartResult start = await Create(root, statePath).StartAsync(
+        ImmutableBootstrapStartResult start = await Create(root, statePath, termination: termination).StartAsync(
             root, Measure(executable), lease, TestContext.Current.CancellationToken);
         Assert.True(start.IsStarted);
         Assert.True(start.HasValidShape);
-        using IImmutableBootstrapLaunch launch = Assert.IsAssignableFrom<IImmutableBootstrapLaunch>(start.Launch);
-        long startTimestamp = TimeProvider.System.GetTimestamp();
-        int childId = 0;
-        while (TimeProvider.System.GetElapsedTime(startTimestamp) < TimeSpan.FromSeconds(5) && childId == 0)
-        {
-            if (File.Exists(marker))
-            {
-                try { _ = int.TryParse(await File.ReadAllTextAsync(marker, TestContext.Current.CancellationToken),
-                    System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out childId); }
-                catch (IOException) { }
-            }
-            if (childId == 0) { await Task.Delay(10, TestContext.Current.CancellationToken); }
-        }
-        Assert.NotEqual(0, childId);
+        await using var launch = new BootstrapLaunchTestScope(Assert.IsType<ImmutableBootstrapProcessLaunch>(start.Launch));
+        int childId = await ProcessMarkerWaiter.WaitAsync(marker, TestContext.Current.CancellationToken);
         using Process child = Process.GetProcessById(childId);
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        cancellation.Cancel();
+        await cancellation.CancelAsync();
         ImmutableBootstrapAdmissionResult admission = await launch.WaitForAdmissionAsync(
-            new ImmutableBootstrapWaitBudget(TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(5_500)), cancellation.Token);
+            TransportFixture.StartupBudget, cancellation.Token);
         Assert.Equal(ImmutableBootstrapAdmissionOutcome.HealthUnavailable, admission.Outcome);
         Assert.True(admission.HasValidShape);
-        Assert.True(child.WaitForExit(5_000));
+        await SignalWait.WaitAsync(child.WaitForExitAsync(TestContext.Current.CancellationToken),
+            "Bootstrap descendant exit", cancellationToken: TestContext.Current.CancellationToken);
+        Assert.True(termination.RootSignaled);
         Assert.Equal(1, lease.DisposeCount);
         Assert.Equal(ManagedProcessLifetimeLeaseAcquisitionOutcome.Acquired,
             ManagedProcessLifetimeLease.Acquire(new ManagedLifetimeProtocol(TransportFixture.Names, JobNamePrefix),
@@ -471,9 +462,10 @@ public sealed class StableLauncherHandoffTests
         ManagedImmutableBootstrapIdentity? identity = null, Action<string>? beforeProcessStart = null,
         Action? afterExecutableAcquired = null, Func<IManagedExecutableLaunchLease, bool>? validateLauncherForStart = null,
         Func<Process, bool>? hasExited = null, Func<Process, int>? getExitCode = null,
-        long maximumExecutableBytes = 200_000_000, int maximumIdentityCharacters = 128, TimeSpan? maximumCleanupObservation = null) =>
+        long maximumExecutableBytes = 200_000_000, int maximumIdentityCharacters = 128, TimeSpan? maximumCleanupObservation = null,
+        IManagedProcessTermination? termination = null) =>
         new(TransportFixture.Descriptor, maximumExecutableBytes, maximumIdentityCharacters, JobNamePrefix,
-            root, state, maximumCleanupObservation ?? TimeSpan.FromMilliseconds(500), ManagedProcessTermination.Instance,
+            root, state, maximumCleanupObservation ?? TimeSpan.FromMilliseconds(500), termination ?? ManagedProcessTermination.Instance,
             beforeProcessStart, afterExecutableAcquired, identity, validateLauncherForStart, hasExited, getExitCode);
     private static ManagedImmutableBootstrapIdentity Identity(long length = 1) =>
         ManagedImmutableBootstrapIdentity.Create(TransportFixture.Descriptor, TransportFixture.Descriptor.BootstrapExecutableFileName, length, new string('a', 64));
@@ -503,5 +495,21 @@ public sealed class StableLauncherHandoffTests
         public string WorkingDirectory => directory;
         public bool TryValidateForStart() => valid;
         public void Dispose() => Interlocked.Increment(ref _disposals);
+    }
+
+    // Windows sets the exit code and empties the Job before it closes the root's handles. One of them is the
+    // inherited lifetime lease. The process object is signaled only after the handles are closed. Cleanup releases
+    // its process handle right after this call, so the wait runs here.
+    private sealed class SignaledRootTermination : IManagedProcessTermination
+    {
+        // The cleanup worker writes; assertions read only after the admission result.
+        internal bool RootSignaled { get; private set; }
+
+        public ManagedProcessTerminationResult ConfirmExited(Process process)
+        {
+            ManagedProcessTerminationResult result = ManagedProcessTermination.Instance.ConfirmExited(process);
+            RootSignaled = process.WaitForExit(5_000);
+            return result;
+        }
     }
 }

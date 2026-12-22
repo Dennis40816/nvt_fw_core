@@ -222,20 +222,13 @@ public sealed partial class RootedPathGuardTests
         using var workspace = new TestWorkspace();
         string file = workspace.Write("target/input.bin", [1]);
         string link = workspace.PathFor("link");
-        try
+        if (linkKind == "File")
         {
-            if (linkKind == "File")
-            {
-                _ = File.CreateSymbolicLink(link, file);
-            }
-            else
-            {
-                _ = Directory.CreateSymbolicLink(link, workspace.PathFor("target"));
-            }
+            TestSymbolicLinks.CreateFileOrSkip(link, file);
         }
-        catch (Exception exception) when (exception is UnauthorizedAccessException or IOException or PlatformNotSupportedException)
+        else
         {
-            Assert.Skip("Symbolic links are not available in this environment.");
+            TestSymbolicLinks.CreateDirectoryOrSkip(link, workspace.PathFor("target"));
         }
 
         if (linkKind == "Root")

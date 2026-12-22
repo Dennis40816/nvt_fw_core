@@ -169,11 +169,9 @@ public sealed record ManagedFirstInstallationLaunchFailure(
 
     /// <summary>Gets the optional exit code only when it agrees with the typed failure reason.</summary>
     public int? ExitCode { get; } =
-        HasValidFailureShape(Stage, Issue, ExitCode)
-            ? ExitCode
-            : throw new ArgumentException(
-                "Bootstrap boundary, issue, and exit code contradict one another.",
-                nameof(ExitCode));
+        ContractValidation.RejectOrReturn(!HasValidFailureShape(Stage, Issue, ExitCode),
+            "Bootstrap boundary, issue, and exit code contradict one another.",
+            nameof(ExitCode), ExitCode);
 
     /// <summary>Gets whether the current record still contains one non-contradictory failure.</summary>
     public bool HasValidShape =>
@@ -283,33 +281,16 @@ public sealed record ManagedFirstInstallationLaunchFailure(
                     ManagedFirstInstallationLaunchIssue.StartFailed or
                     ManagedFirstInstallationLaunchIssue.Unavailable or
                     ManagedFirstInstallationLaunchIssue.Cancelled,
-            ManagedFirstInstallationLaunchStage.LauncherAdmission => issue is
-                ManagedFirstInstallationLaunchIssue.TimedOut or
-                ManagedFirstInstallationLaunchIssue.InvalidReceipt or
-                ManagedFirstInstallationLaunchIssue.Busy or
-                ManagedFirstInstallationLaunchIssue.HealthUnavailable or
-                ManagedFirstInstallationLaunchIssue.InvalidState or
-                ManagedFirstInstallationLaunchIssue.ManagedRootMismatch or
-                ManagedFirstInstallationLaunchIssue.MutationPending or
-                ManagedFirstInstallationLaunchIssue.DamagedLauncher or
-                ManagedFirstInstallationLaunchIssue.ProtocolMismatch or
-                ManagedFirstInstallationLaunchIssue.StartFailed or
-                ManagedFirstInstallationLaunchIssue.RollbackUnavailable or
-                ManagedFirstInstallationLaunchIssue.StateChanged or
-                ManagedFirstInstallationLaunchIssue.StateUnavailable or
-                ManagedFirstInstallationLaunchIssue.InvalidArguments or
-                ManagedFirstInstallationLaunchIssue.InvariantViolation or
-                ManagedFirstInstallationLaunchIssue.InvalidInheritedContext or
-                ManagedFirstInstallationLaunchIssue.StartNotAuthorized or
-                ManagedFirstInstallationLaunchIssue.UndefinedFailure or
-                ManagedFirstInstallationLaunchIssue.UnknownExit or
-                ManagedFirstInstallationLaunchIssue.TerminationUnconfirmed or
-                ManagedFirstInstallationLaunchIssue.Cancelled,
+            ManagedFirstInstallationLaunchStage.LauncherAdmission when
+                issue == ManagedFirstInstallationLaunchIssue.HealthUnavailable => true,
+            ManagedFirstInstallationLaunchStage.ApplicationReady when issue is
+                ManagedFirstInstallationLaunchIssue.Unavailable or
+                ManagedFirstInstallationLaunchIssue.RolledBack => true,
+            ManagedFirstInstallationLaunchStage.LauncherAdmission or
             ManagedFirstInstallationLaunchStage.ApplicationReady => issue is
                 ManagedFirstInstallationLaunchIssue.TimedOut or
                 ManagedFirstInstallationLaunchIssue.InvalidReceipt or
                 ManagedFirstInstallationLaunchIssue.Busy or
-                ManagedFirstInstallationLaunchIssue.Unavailable or
                 ManagedFirstInstallationLaunchIssue.InvalidState or
                 ManagedFirstInstallationLaunchIssue.ManagedRootMismatch or
                 ManagedFirstInstallationLaunchIssue.MutationPending or
@@ -326,7 +307,6 @@ public sealed record ManagedFirstInstallationLaunchFailure(
                 ManagedFirstInstallationLaunchIssue.UndefinedFailure or
                 ManagedFirstInstallationLaunchIssue.UnknownExit or
                 ManagedFirstInstallationLaunchIssue.TerminationUnconfirmed or
-                ManagedFirstInstallationLaunchIssue.RolledBack or
                 ManagedFirstInstallationLaunchIssue.Cancelled,
             ManagedFirstInstallationLaunchStage.None => false,
             _ => false,
@@ -385,11 +365,9 @@ public sealed record ManagedFirstInstallationResult(
 
     /// <summary>Gets the exact post-promotion failure, when this result is launch-terminal.</summary>
     public ManagedFirstInstallationLaunchFailure? LaunchFailure { get; } =
-        IsValidLaunchFailureShape(Outcome, LaunchFailure)
-            ? LaunchFailure
-            : throw new ArgumentException(
-                "First-install result carries an invalid launch-failure shape.",
-                nameof(LaunchFailure));
+        ContractValidation.RejectOrReturn(!IsValidLaunchFailureShape(Outcome, LaunchFailure),
+            "First-install result carries an invalid launch-failure shape.",
+            nameof(LaunchFailure), LaunchFailure);
 
     /// <summary>Gets whether this is one complete terminal presentation result.</summary>
     public bool HasValidShape =>

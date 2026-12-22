@@ -51,7 +51,7 @@ internal sealed class FirstInstallationAttempt(
         try
         {
             using (VersionManagerWriteLeaseResult lease = await _services.StateStore.TryAcquireWriteLeaseAsync(
-                ManagedFirstInstallationExperience.WriterLeaseTimeout, cancellationToken).ConfigureAwait(false))
+                LauncherBootstrapCoordinator.StartupWriterLeaseTimeout, cancellationToken).ConfigureAwait(false))
             {
                 if (!lease.HoldsStatePath(_services.StatePathIdentity))
                 {
@@ -183,8 +183,7 @@ internal sealed class FirstInstallationAttempt(
                 MapTransactionFailure(recorded));
         }
 
-        _admission = FirstInstallationAdmission.Create(
-            _services.AdmissionOperationCutoff, _services.TimeProvider, cancellationToken);
+        _admission = FirstInstallationAdmission.Create(_services.TimeProvider, cancellationToken);
         ManagedExecutableLaunchLeaseResult acquired;
         try
         {
@@ -206,7 +205,7 @@ internal sealed class FirstInstallationAttempt(
                 ManagedFirstInstallationLaunchIssue.TimedOut);
         }
         cancellationToken.ThrowIfCancellationRequested();
-        if (_services.TimeProvider.GetElapsedTime(_admission!.Started) >= _services.AdmissionOperationCutoff)
+        if (_services.TimeProvider.GetElapsedTime(_admission!.Started) >= ManagedLauncherEntryCoordinator.StartupHangGuard)
         {
             return LaunchFailure(
                 _plan,
@@ -251,19 +250,13 @@ internal sealed class FirstInstallationAttempt(
             activeAdmissionDeadline.IsCancellationRequested &&
             !cancellationToken.IsCancellationRequested)
         {
-            return LaunchFailure(
-                _plan,
-                ManagedFirstInstallationOutcome.InstalledButLaunchFailed,
-                ManagedFirstInstallationLaunchStage.BootstrapStart,
-                ManagedFirstInstallationLaunchIssue.TimedOut);
+            return InterruptedLaunchFailure(
+                ManagedFirstInstallationLaunchStage.BootstrapStart, ManagedFirstInstallationLaunchIssue.TimedOut);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            return LaunchFailure(
-                _plan,
-                ManagedFirstInstallationOutcome.InstalledButLaunchFailed,
-                ManagedFirstInstallationLaunchStage.BootstrapStart,
-                ManagedFirstInstallationLaunchIssue.Cancelled);
+            return InterruptedLaunchFailure(
+                ManagedFirstInstallationLaunchStage.BootstrapStart, ManagedFirstInstallationLaunchIssue.Cancelled);
         }
         IImmutableBootstrapLaunch? launch = started.Launch;
         try
@@ -311,29 +304,21 @@ internal sealed class FirstInstallationAttempt(
         {
             admission = await admittedLaunch
                 .WaitForAdmissionAsync(
-                    RemainingBudget(
-                        _admission!.Started,
-                        _services.AdmissionOperationCutoff,
-                        ManagedLauncherEntryCoordinator.DefaultCleanupObservationBudget),
+                    ManagedLauncherEntryCoordinator.RemainingBudget(
+                        _services.TimeProvider.GetElapsedTime(_admission!.Started)),
                     activeAdmissionLinked.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (
             activeAdmissionDeadline.IsCancellationRequested &&
             !cancellationToken.IsCancellationRequested)
         {
-            return LaunchFailure(
-                _plan,
-                ManagedFirstInstallationOutcome.InstalledButLaunchFailed,
-                ManagedFirstInstallationLaunchStage.LauncherAdmission,
-                ManagedFirstInstallationLaunchIssue.TimedOut);
+            return InterruptedLaunchFailure(
+                ManagedFirstInstallationLaunchStage.LauncherAdmission, ManagedFirstInstallationLaunchIssue.TimedOut);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            return LaunchFailure(
-                _plan,
-                ManagedFirstInstallationOutcome.InstalledButLaunchFailed,
-                ManagedFirstInstallationLaunchStage.LauncherAdmission,
-                ManagedFirstInstallationLaunchIssue.Cancelled);
+            return InterruptedLaunchFailure(
+                ManagedFirstInstallationLaunchStage.LauncherAdmission, ManagedFirstInstallationLaunchIssue.Cancelled);
         }
         if (!admission.HasValidShape)
         {
@@ -353,7 +338,7 @@ internal sealed class FirstInstallationAttempt(
                 ManagedFirstInstallationLaunchIssue.TerminationUnconfirmed,
                 admission.ExitCode);
         }
-        if (_services.TimeProvider.GetElapsedTime(_admission!.Started) >= _services.AdmissionOperationCutoff)
+        if (_services.TimeProvider.GetElapsedTime(_admission!.Started) >= ManagedLauncherEntryCoordinator.StartupHangGuard)
         {
             return LaunchFailure(
                 _plan,
@@ -385,8 +370,8 @@ internal sealed class FirstInstallationAttempt(
     {
         ImmutableBootstrapCompletionResult completion;
         long completionStarted = _services.TimeProvider.GetTimestamp();
-        using var completionDeadline = new CancellationTokenSource(
-            _services.CompletionOperationCutoff,
+        using CancellationTokenSource completionDeadline = new(
+            ManagedLauncherEntryCoordinator.StartupHangGuard,
             _services.TimeProvider);
         using var completionLinked = CancellationTokenSource.CreateLinkedTokenSource(
             cancellationToken,
@@ -394,29 +379,21 @@ internal sealed class FirstInstallationAttempt(
         try
         {
             completion = await admittedLaunch.WaitForCompletionAsync(
-                RemainingBudget(
-                    completionStarted,
-                    _services.CompletionOperationCutoff,
-                    ManagedLauncherEntryCoordinator.DefaultCleanupObservationBudget),
+                ManagedLauncherEntryCoordinator.RemainingBudget(
+                    _services.TimeProvider.GetElapsedTime(completionStarted)),
                 completionLinked.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (
             completionDeadline.IsCancellationRequested &&
             !cancellationToken.IsCancellationRequested)
         {
-            return LaunchFailure(
-                _plan,
-                ManagedFirstInstallationOutcome.InstalledButLaunchFailed,
-                ManagedFirstInstallationLaunchStage.ApplicationReady,
-                ManagedFirstInstallationLaunchIssue.TimedOut);
+            return InterruptedLaunchFailure(
+                ManagedFirstInstallationLaunchStage.ApplicationReady, ManagedFirstInstallationLaunchIssue.TimedOut);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            return LaunchFailure(
-                _plan,
-                ManagedFirstInstallationOutcome.InstalledButLaunchFailed,
-                ManagedFirstInstallationLaunchStage.ApplicationReady,
-                ManagedFirstInstallationLaunchIssue.Cancelled);
+            return InterruptedLaunchFailure(
+                ManagedFirstInstallationLaunchStage.ApplicationReady, ManagedFirstInstallationLaunchIssue.Cancelled);
         }
         if (!completion.HasValidShape)
         {
@@ -436,38 +413,45 @@ internal sealed class FirstInstallationAttempt(
                 ManagedFirstInstallationLaunchIssue.TerminationUnconfirmed,
                 completion.ExitCode);
         }
-        // Keep the frozen cutoff predicate, using one observation for the whole receipt.
-        TimeSpan completionElapsed = _services.TimeProvider.GetElapsedTime(completionStarted);
-        if (completionElapsed >= _services.CompletionOperationCutoff ||
-            completion.Outcome != ImmutableBootstrapCompletionOutcome.Ready)
+        bool timedOut = _services.TimeProvider.GetElapsedTime(completionStarted) >=
+            ManagedLauncherEntryCoordinator.StartupHangGuard;
+        if (timedOut || completion.Outcome != ImmutableBootstrapCompletionOutcome.Ready)
         {
             return LaunchFailure(
                 _plan,
                 ManagedFirstInstallationOutcome.InstalledButLaunchFailed,
                 ManagedFirstInstallationLaunchStage.ApplicationReady,
-                completionElapsed >= _services.CompletionOperationCutoff
+                timedOut
                     ? ManagedFirstInstallationLaunchIssue.TimedOut
                     : cancellationToken.IsCancellationRequested
                         ? ManagedFirstInstallationLaunchIssue.Cancelled
                         : MapBootstrapCompletionFailure(completion),
-                completionElapsed >= _services.CompletionOperationCutoff ||
-                    cancellationToken.IsCancellationRequested
-                        ? null
-                        : completion.ExitCode);
+                timedOut || cancellationToken.IsCancellationRequested ? null : completion.ExitCode);
         }
         return null;
     }
 
+    private ManagedFirstInstallationResult InterruptedLaunchFailure(
+        ManagedFirstInstallationLaunchStage stage,
+        ManagedFirstInstallationLaunchIssue issue)
+    {
+        return LaunchFailure(
+            _plan,
+            ManagedFirstInstallationOutcome.InstalledButLaunchFailed,
+            stage,
+            issue);
+    }
+
     private async ValueTask<ManagedFirstInstallationResult> FinalizeAsync()
     {
-        using var finalizationDeadline = new CancellationTokenSource(
-            ManagedFirstInstallationExperience.WriterLeaseTimeout,
+        using CancellationTokenSource finalizationDeadline = new(
+            ManagedLauncherEntryCoordinator.StartupHangGuard,
             _services.TimeProvider);
         try
         {
             using VersionManagerWriteLeaseResult finalizeLease = await _services.StateStore
                 .TryAcquireWriteLeaseAsync(
-                    ManagedFirstInstallationExperience.WriterLeaseTimeout,
+                    LauncherBootstrapCoordinator.StartupWriterLeaseTimeout,
                     finalizationDeadline.Token).ConfigureAwait(false);
             if (!finalizeLease.HoldsStatePath(_services.StatePathIdentity))
             {
@@ -495,11 +479,5 @@ internal sealed class FirstInstallationAttempt(
         {
             return Result(_plan, ManagedFirstInstallationOutcome.RecoveryRequired);
         }
-    }
-
-    private ImmutableBootstrapWaitBudget RemainingBudget(long started, TimeSpan operationCutoff, TimeSpan cleanupBudget)
-    {
-        TimeSpan elapsed = _services.TimeProvider.GetElapsedTime(started);
-        return SetupWaitBudget.FromElapsed(operationCutoff, elapsed, cleanupBudget);
     }
 }

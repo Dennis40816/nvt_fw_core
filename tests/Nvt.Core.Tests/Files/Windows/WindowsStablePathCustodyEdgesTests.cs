@@ -2,6 +2,7 @@
 
 using Nvt.Core.Files.Windows;
 using Xunit;
+using TestFiles = Nvt.Core.TestSupport.TestFiles;
 
 namespace Nvt.Core.Tests.Files.Windows;
 
@@ -31,7 +32,7 @@ public sealed class WindowsStablePathCustodyEdgesTests
         {
             for (int index = 0; index < 4097 + offset; index++)
             {
-                File.WriteAllBytes(Path.Combine(root, $"f{index:D4}"), []);
+                TestFiles.WriteAllBytes(Path.Combine(root, $"f{index:D4}"), []);
             }
         }
         else if (dimension == "directories")
@@ -96,7 +97,7 @@ public sealed class WindowsStablePathCustodyEdgesTests
             Assert.Throws<InvalidOperationException>(() =>
                 WindowsStablePathCustody.TryAcquireImmutableTree(root, _installedLimits, cancellation.Token, Hook));
         }
-        File.WriteAllBytes(payload, [4]);
+        TestFiles.WriteAllBytes(payload, [4]);
         Directory.Move(root, root + ".released");
     }
 
@@ -137,7 +138,7 @@ public sealed class WindowsStablePathCustodyEdgesTests
             acquired.Custody?.Dispose();
             Assert.False(acquired.IsAcquired);
         }
-        File.WriteAllBytes(leaf, [3]);
+        TestFiles.WriteAllBytes(leaf, [3]);
         Directory.Move(workspace.PathFor("tree"), workspace.PathFor("released"));
     }
 
@@ -150,19 +151,12 @@ public sealed class WindowsStablePathCustodyEdgesTests
         string target = Directory.CreateDirectory(workspace.PathFor("target")).FullName;
         workspace.Write("target/leaf", [1]);
         string link = workspace.PathFor("link");
-        try
-        {
-            Directory.CreateSymbolicLink(link, target);
-        }
-        catch (UnauthorizedAccessException error)
-        {
-            Assert.Skip($"Symbolic-link privilege is unavailable: {error.Message}");
-        }
+        TestSymbolicLinks.CreateDirectoryOrSkip(link, target);
         var acquired = WindowsStablePathCustody.TryAcquireFile(Path.Combine(link, "leaf"),
             cancellationToken: TestContext.Current.CancellationToken);
         Assert.Null(acquired.Custody);
         Assert.Equal(WindowsStableCustodyIssue.ReparsePoint, acquired.Issue);
-        File.WriteAllBytes(Path.Combine(target, "leaf"), [2]);
+        TestFiles.WriteAllBytes(Path.Combine(target, "leaf"), [2]);
     }
 
     /// <summary>Each possible interrupted duplicate is released while the original keeps its identity.</summary>
@@ -193,7 +187,7 @@ public sealed class WindowsStablePathCustodyEdgesTests
             Assert.True(custody.RevalidateClosedTree());
         }
         custody.Dispose();
-        File.WriteAllBytes(payload, [2]);
+        TestFiles.WriteAllBytes(payload, [2]);
         Directory.Move(root, root + ".released");
     }
 
@@ -209,11 +203,11 @@ public sealed class WindowsStablePathCustodyEdgesTests
         using WindowsStablePathCustody original = acquired.Custody!;
         using WindowsStablePathCustody clone = original.TryClone(cancellationToken: TestContext.Current.CancellationToken).Custody!;
         original.Dispose();
-        Assert.Throws<IOException>(() => File.WriteAllBytes(payload, [2]));
-        Assert.Throws<IOException>(() => File.Move(payload, payload + ".moved"));
+        Assert.Throws<IOException>(() => TestFiles.WriteAllBytes(payload, [2], FileShare.Read));
+        Assert.Throws<IOException>(() => TestFiles.Move(payload, payload + ".moved"));
         Assert.True(clone.RevalidateClosedTree());
         clone.Dispose();
-        File.WriteAllBytes(payload, [2]);
+        TestFiles.WriteAllBytes(payload, [2]);
     }
 
     /// <summary>The native rename layout preserves both supported pointer widths and its exact error message.</summary>

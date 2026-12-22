@@ -11,11 +11,11 @@ namespace Nvt.Core.Tests.Launcher.Integration;
 public sealed partial class VersionManagementExperienceTests
 {
     /// <summary>
-    /// Superseding a running check restores the prior source status before it cancels the check, so a
-    /// check whose cancellation completes inline never returns the transient Checking snapshot.
+    /// A check that completes inside cancellation observes Checking. The superseding operation
+    /// then restores the connected source before returning.
     /// </summary>
     [Fact]
-    public async Task SupersessionRestoresSourceStatusBeforeCancellingTheRunningCheck()
+    public async Task SupersessionCancelsInlineCheckBeforeRestoringSourceStatus()
     {
         VersionManagerState initial = State(
             [Admission("0.10.5")],
@@ -44,7 +44,7 @@ public sealed partial class VersionManagementExperienceTests
 
         Assert.True(source.CancellationCompletedTheCheckInline);
         Assert.Equal(VersionSourceStatus.Connected, restored.SourceStatus);
-        Assert.Equal(VersionSourceStatus.Connected, interruptedResult.SourceStatus);
+        Assert.Equal(VersionSourceStatus.Checking, interruptedResult.SourceStatus);
     }
 
     /// <summary>Completes the second load inside the cancellation callback, so the whole interrupted check runs inline.</summary>

@@ -32,14 +32,12 @@ public sealed record ManagedDistributionPayloadIdentity
         ManagedImmutableBootstrapIdentity bootstrap)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumDescriptorBytes);
-        if (!IsLowerSourceCommit(sourceCommit) ||
+        ContractValidation.Reject(!ContractValidation.IsLowerSourceCommit(sourceCommit) ||
             launcherSize <= 0 ||
             !ContractValidation.IsLowerSha256(launcherSha256) ||
             (descriptorSize <= 0 || descriptorSize > maximumDescriptorBytes) ||
-            !ContractValidation.IsLowerSha256(descriptorSha256))
-        {
-            throw new ArgumentException("Distribution Launcher payload identity is invalid.");
-        }
+            !ContractValidation.IsLowerSha256(descriptorSha256),
+            "Distribution Launcher payload identity is invalid.");
         LauncherVersion = launcherVersion;
         SourceCommit = sourceCommit;
         LauncherSize = launcherSize;
@@ -63,12 +61,6 @@ public sealed record ManagedDistributionPayloadIdentity
     public string DescriptorSha256 { get; }
     /// <summary>Gets the exact descriptor-bound Root Bootstrap identity.</summary>
     public ManagedImmutableBootstrapIdentity Bootstrap { get; }
-
-    private static bool IsLowerSourceCommit(string? value)
-    {
-        return value is { Length: 40 } &&
-            value.All(static character => character is (>= '0' and <= '9') or (>= 'a' and <= 'f'));
-    }
 }
 
 /// <summary>Stable read-only payload inspection result.</summary>

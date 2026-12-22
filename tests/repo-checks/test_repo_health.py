@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import copy
+import hashlib
 import json
+import shutil
 import subprocess
 import unittest
 from pathlib import Path
 
 from test_doc_sync import GitRepositoryTests
+from test_dup_ratchet import source as duplicate_source
 
 REPOSITORY = Path(__file__).resolve().parents[2]
 CHECKER = REPOSITORY / "tools/repo-checks/repo-health.ps1"
@@ -28,6 +31,7 @@ class RepoHealthTests(GitRepositoryTests):
         self.fixture_checker = self.root / "fixture-checker.ps1"
         source = CHECKER.read_text(encoding="utf-8")
         source = source.replace("if ($Mode -notin @('Measure', 'EnrollTestDebt')) { Initialize-Enforcement $baseline }",
+            "if ($Mode -notin @('Measure', 'EnrollTestDebt') -and (Test-Path (Join-Path $Root 'eng/core-health.lock.json'))) { Test-BundleDrift }\n"
             "if ($baseline -and @($baseline.findings + $allowed.findings | Where-Object { $_.rule -notin $script:SyntaxRules }).Count) { throw 'HC_NOT_IMPLEMENTED: fixture has no diagnostic provider' }")
         source = source.replace("else { Measure-Health }", "else { Measure-Syntax }")
         # Pin the removeBy clock, so the fixtures do not expire with the real date.
@@ -36,7 +40,7 @@ class RepoHealthTests(GitRepositoryTests):
         source = source.replace(clock, "function Get-HealthToday { return [DateTime]'2026-10-10' }")
         schema_path = (REPOSITORY / "tools/repo-checks/csharp/schema.json").as_posix()
         source = source.replace("Join-Path $PSScriptRoot 'csharp/schema.json'", "'" + schema_path + "'")
-        self.fixture_checker.write_text(source, encoding="utf-8")
+        self.fixture_checker.write_text(source, encoding="utf-8", newline="\n")
         self.write("global.json", (REPOSITORY / "global.json").read_text(encoding="utf-8"))
         self.write("src/Fixture/Fixture.csproj",
                    '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup>'
@@ -49,12 +53,12 @@ class RepoHealthTests(GitRepositoryTests):
         start = source.index("function Get-HealthToday { return [DateTime]'")
         end = source.index("' }", start)
         head = "function Get-HealthToday { return [DateTime]'"
-        self.fixture_checker.write_text(source[:start] + head + date + source[end:], encoding="utf-8")
+        self.fixture_checker.write_text(source[:start] + head + date + source[end:], encoding="utf-8", newline="\n")
 
-    def run_health(self, mode: str = "Measure", *args: str) -> subprocess.CompletedProcess[str]:
+    def run_health(self, mode: str = "Measure", *args: str, repo: str = "core") -> subprocess.CompletedProcess[str]:
         # Ordinary subprocesses use the current console; no detached window.
         return subprocess.run(["pwsh", "-NoProfile", "-File", str(self.fixture_checker), "-Mode", mode,
-                               "-Repo", "core", "-Root", str(self.root), *args],
+                               "-Repo", repo, "-Root", str(self.root), *args],
                               env=self.env, capture_output=True, encoding="utf-8", timeout=90)
 
     def measure(self) -> dict:
@@ -94,6 +98,129 @@ class RepoHealthTests(GitRepositoryTests):
         self.assertEqual(code, result.returncode, result.stdout + result.stderr)
         if text:
             self.assertIn(text, result.stdout)
+
+    def bundle_fixture(self) -> dict:
+        # Reuse the syntax fixture and real drift gate without building a solution.
+        bundle = self.root / "tools/repo-checks/csharp"
+        shutil.copytree(REPOSITORY / "tools/repo-checks/csharp", bundle)
+        shutil.copytree(REPOSITORY / "eng/core-health", self.root / "eng/core-health")
+        shutil.copyfile(REPOSITORY / ".editorconfig", self.root / ".editorconfig")
+        shutil.copyfile(self.fixture_checker, bundle.parent / "repo-health.ps1")
+        helper = CHECKER.with_name("dup_ratchet.py")
+        shutil.copyfile(helper, self.fixture_checker.with_name(helper.name))
+        shutil.copyfile(helper, bundle.parent / helper.name)
+        self.write(".gitattributes", "tools/repo-checks/** text eol=lf\neng/core-health/** text eol=lf\n")
+        files = {p.name: hashlib.sha256(p.read_bytes()).hexdigest()
+                 for p in (self.root / "eng/core-health").iterdir()}
+        files.update({name: hashlib.sha256((bundle.parent / name).read_bytes()).hexdigest()
+                      for name in ("repo-health.ps1", "dup_ratchet.py")})
+        lock = {"schemaVersion": 1, "coreCommit": self.base, "files": files}
+        self.write("eng/core-health.lock.json", json.dumps(lock))
+        return lock
+
+    def test_changed_duplicate_helper_fails_drift_in_core_and_way_b(self) -> None:
+        self.bundle_fixture()
+        self.enroll()
+        self.write("eng/code-health/dup-baseline.json", "{}\n")
+        for repo in ("core", "nfc"):
+            for location in ("tools/repo-checks/dup_ratchet.py", "dup_ratchet.py") if repo == "core" else ("dup_ratchet.py",):
+                with self.subTest(repo=repo, location=location):
+                    helper = self.root / location
+                    original = helper.read_bytes()
+                    helper.write_bytes(original + b"# changed helper\n")
+                    result = self.run_health("Verify", "-BaseRef", self.base, repo=repo)
+                    self.assert_exit(2, result, "HC_DRIFT")
+                    self.assertIn("dup_ratchet.py", result.stdout)
+                    helper.write_bytes(original)
+
+    def test_duplicate_helper_entry_cannot_be_dropped(self) -> None:
+        lock = self.bundle_fixture()
+        self.enroll()
+        del lock["files"]["dup_ratchet.py"]
+        self.write("eng/core-health.lock.json", json.dumps(lock))
+        for repo in ("core", "nfc"):
+            for base in ((), ("-BaseRef", self.base), ("-BaseRef", self.base, "-CoreRoot", str(self.root))):
+                with self.subTest(repo=repo, base=base):
+                    result = self.run_health("Verify", *base, repo=repo)
+                    self.assert_exit(2, result, "dup_ratchet.py")
+                    self.assertIn("Core lock must include" if repo == "core" else "entry was removed", result.stdout)
+
+    def test_way_b_core_root_rejects_changed_helper_even_with_matching_lock_hash(self) -> None:
+        lock = self.bundle_fixture()
+        self.enroll()
+        lock["coreCommit"] = self.base
+        self.write("eng/core-health.lock.json", json.dumps(lock))
+        helper = self.root / "dup_ratchet.py"
+        helper.write_bytes(helper.read_bytes() + b"# changed helper\n")
+        lock["files"][helper.name] = hashlib.sha256(helper.read_bytes()).hexdigest()
+        self.write("eng/core-health.lock.json", json.dumps(lock))
+        self.write("tools/repo-checks/csharp/.editorconfig", "")
+        self.assert_exit(2, self.run_health("Verify", "-BaseRef", self.base, "-CoreRoot", str(self.root), repo="nfc"),
+                         "dup_ratchet.py differs from approved Core revision")
+
+    def test_old_application_lock_without_duplicate_baseline_still_passes(self) -> None:
+        lock = self.bundle_fixture()
+        del lock["files"]["dup_ratchet.py"]
+        self.write("eng/core-health.lock.json", json.dumps(lock))
+        self.enroll()
+        lock["coreCommit"] = self.base
+        self.write("eng/core-health.lock.json", json.dumps(lock))
+        self.base = self.commit()
+        self.write("tools/repo-checks/csharp/.editorconfig", "")
+        for trust in ((), ("-CoreRoot", str(self.root))):
+            with self.subTest(trust=trust):
+                self.assert_exit(0, self.run_health("Verify", "-BaseRef", self.base, *trust, repo="nfc"))
+        self.write("eng/code-health/dup-baseline.json", "{}\n")
+        # The helper must not parse this invalid baseline or execute at all.
+        self.write("dup_ratchet.py", "raise RuntimeError('unverified helper ran')\n")
+        for mode in ("Verify", "LowerBaseline"):
+            for trust in ((), ("-CoreRoot", str(self.root))):
+                with self.subTest(mode=mode, trust=trust):
+                    self.assert_exit(2, self.run_health(mode, "-BaseRef", self.base, *trust, repo="nfc"),
+                                     "dup-baseline.json requires a dup_ratchet.py lock entry")
+
+    def test_duplicate_helper_and_lock_changed_after_drift_check_still_fail(self) -> None:
+        # Stand in for a build step: replace both files between the drift check and the ratchet.
+        source = self.fixture_checker.read_text(encoding="utf-8")
+        check = "{ Test-BundleDrift }"
+        self.assertEqual(1, source.count(check))
+        source = source.replace(check, "{ Test-BundleDrift; Copy-Item late/dup_ratchet.py dup_ratchet.py; "
+                                       "Copy-Item late/lock.json eng/core-health.lock.json }")
+        self.fixture_checker.write_text(source, encoding="utf-8", newline="\n")
+        lock = self.bundle_fixture()
+        self.enroll()
+        self.write("eng/code-health/dup-baseline.json", "{}\n")
+        changed = "raise SystemExit('unpinned helper ran')\n"
+        lock["files"]["dup_ratchet.py"] = hashlib.sha256(changed.encode()).hexdigest()
+        self.write("late/dup_ratchet.py", changed)
+        self.write("late/lock.json", json.dumps(lock))
+        result = self.run_health("Verify", "-BaseRef", self.base)
+        self.assert_exit(2, result, "HC_DRIFT eng/core-health.lock.json:1 dup_ratchet.py SHA-256 differs from lock")
+        self.assertEqual(changed, (self.root / "dup_ratchet.py").read_text(encoding="utf-8"))
+        self.assertNotIn("unpinned helper ran", result.stdout + result.stderr)
+
+    def test_duplicate_ratchet_runs_in_verify_and_lowerbaseline(self) -> None:
+        tool = REPOSITORY / "tools/repo-checks/dup_ratchet.py"
+        self.bundle_fixture()
+        self.write("src/Fixture/First.cs", duplicate_source("First"))
+        self.write("src/Fixture/Second.cs", duplicate_source("Second"))
+        self.enroll()
+        seeded = subprocess.run(["python", "-B", str(tool), "--repo", "core", "--root", str(self.root), "--update"],
+                                capture_output=True, text=True, encoding="utf-8", timeout=30)
+        self.assert_exit(0, seeded)
+        dup_path = self.root / "eng/code-health/dup-baseline.json"
+        self.assert_exit(0, self.run_health("Verify", "-BaseRef", self.base), "duplicated tokens")
+        self.git("rm", "src/Fixture/Second.cs")
+        self.assert_exit(1, self.run_health("Verify", "-BaseRef", self.base), "run repo-health.ps1 -Mode LowerBaseline")
+        self.assert_exit(0, self.run_health("LowerBaseline", "-BaseRef", self.base), "baseline written: 0")
+        self.assertEqual(0, json.loads(dup_path.read_bytes())["repos"]["core"]["tokens"])
+        self.assert_exit(0, self.run_health("Verify", "-BaseRef", self.base))
+        self.write("src/Fixture/Second.cs", duplicate_source("Second"))
+        before = {p: p.read_bytes() for p in (dup_path, self.root / BASELINE)}
+        for mode in ("Verify", "LowerBaseline"):
+            with self.subTest(mode=mode):
+                self.assert_exit(1, self.run_health(mode, "-BaseRef", self.base), "src/Fixture/Second.cs (lines ")
+                self.assertEqual(before, {p: p.read_bytes() for p in before})
 
     def test_async_methods_local_functions_and_void_delegate_lambdas(self) -> None:
         self.write("src/Fixture/One.cs", '''using System; using System.Threading.Tasks;
@@ -1266,6 +1393,354 @@ class Sample {
         ledger["findings"][0]["rule"] = "asyncVoid"
         path.write_text(json.dumps(ledger, indent=2) + "\n")
         self.assert_exit(2, self.run_health("Verify", "-BaseRef", self.base), "not a test-duplication rule")
+
+    def test_target_typed_process_creations_keep_explicit_fingerprints(self) -> None:
+        template = ('using System.Diagnostics; class One { Process p = %s(); '
+                    'void M() { ProcessStartInfo s = %s() { FileName = "probe" }; } }')
+        path = "tests/Fixture.Tests/One.cs"
+        self.write(path, template % ("new Process", "new ProcessStartInfo"))
+        before = [f for f in self.measure()["findings"] if f["rule"] == "childProcessInTests"]
+        self.write(path, template % ("new", "new"))
+        after = [f for f in self.measure()["findings"] if f["rule"] == "childProcessInTests"]
+        keys = lambda fs: sorted((f["member"], f["symbol"], f["syntaxHash"], f["count"]) for f in fs)
+        self.assertEqual(2, len(before))
+        self.assertEqual(keys(before), keys(after))
+        self.write(path, (template % ("new Process", "new ProcessStartInfo"))
+                   .replace('new ProcessStartInfo()', 'new ProcessStartInfo'))
+        without_parentheses = [f for f in self.measure()["findings"] if f["rule"] == "childProcessInTests"]
+        self.assertNotEqual(keys(before), keys(without_parentheses))
+        for spelling, findings in (("new ProcessStartInfo() { FileName = \"probe\" }", before),
+                                   ("new ProcessStartInfo { FileName = \"probe\" }", without_parentheses)):
+            tokens = spelling.replace("()", " ( ) ").replace("{", " { ").replace("}", " } ").replace("=", " = ")
+            expected = hashlib.sha256(" ".join(tokens.split()).encode()).hexdigest()
+            self.assertEqual(expected, next(f["syntaxHash"] for f in findings if f["symbol"] == "new ProcessStartInfo"))
+        self.write(path, 'class One { System.Text.StringBuilder b = new(); }')
+        self.assertEqual(0, self.rule_counts()["childProcessInTests"])
+
+    def test_readlines_async_and_sync_use_the_shared_reader_fingerprint_and_exemptions(self) -> None:
+        sample = 'class One { void M(string p) { %s.ReadLines(p); %s.ReadLinesAsync(p); } }'
+        self.write("tests/Fixture.Tests/One.cs", sample % ("File", "File"))
+        before = self.source_reads()
+        self.assertEqual(2, len(before))
+        self.write("tests/Fixture.Tests/One.cs", sample % ("TestFiles", "Nvt.Core.TestSupport.TestFiles"))
+        self.assertEqual(before, self.source_reads())
+        self.write("tests/Fixture.Tests/ArchitectureRules.cs", sample % ("File", "File"))
+        self.write("tests/Nvt.Core.TestSupport/Reader.cs", sample % ("File", "File"))
+        self.write("tests/Nvt.Core.TestSupport.Tests/Reader.cs", sample % ("TestFiles", "TestFiles"))
+        self.assertEqual(before, self.source_reads())
+
+    DURATION_SAMPLE = '''using System;
+using System.Threading.Tasks;
+class ManualTimeProvider : TimeProvider { }
+class ScriptedTimeProvider : TimeProvider { }
+class PhaseRecorder(TimeProvider time = null) {
+    TimeProvider clock = time ?? TimeProvider.System;
+    public async Task<TimeSpan> BetweenAsync() { return clock.GetElapsedTime(0); }
+}
+class One {
+    static async Task<TimeSpan> CancelWithinAsync() {
+        var returned = Task.Run(() => { return TimeProvider.System.GetElapsedTime(0); });
+        return await returned.WaitAsync(TimeSpan.FromSeconds(1));
+    }
+    async Task M() {
+        var phases = new PhaseRecorder(%s);
+        var first = await phases.BetweenAsync();
+        TimeSpan renamed;
+        renamed = first;
+        Assert.True(renamed < TimeSpan.FromSeconds(1));
+        var cancelled = await CancelWithinAsync();
+        Assert.True(cancelled < TimeSpan.FromSeconds(1));
+    }
+}
+'''
+
+    def test_duration_aliases_follow_initializers_assignments_and_source_helpers(self) -> None:
+        self.write("tests/Fixture.Tests/One.cs", self.DURATION_SAMPLE % "TimeProvider.System")
+        self.assertEqual(2, self.rule_counts()["elapsedAssertionsInTests"])
+
+    def test_duration_helper_with_unresolved_product_arguments_is_still_measured(self) -> None:
+        sample = self.DURATION_SAMPLE.replace("BetweenAsync()", "BetweenAsync(ProductPhase phase)", 1)
+        sample = sample.replace("phases.BetweenAsync()", "phases.BetweenAsync(ProductPhase.Start)")
+        self.write("tests/Fixture.Tests/One.cs", sample % "TimeProvider.System")
+        self.assertEqual(2, self.rule_counts()["elapsedAssertionsInTests"])
+
+    def test_only_legacy_names_are_found_inside_wrappers(self) -> None:
+        self.write("tests/Fixture.Tests/One.cs", '''using System;
+using System.Diagnostics;
+class Box { public Box(TimeSpan value) { } }
+class One { void M(Stopwatch watch, Box expected) {
+    var spent = watch.Elapsed;
+    Assert.Equal((0, spent), (0, TimeSpan.Zero));
+    Assert.True(false, $"took {spent}");
+    Assert.Equal(expected, new Box(spent));
+    Assert.True(ElapsedSince(1) < TimeSpan.FromSeconds(1));
+    var result = (Response: expected, Elapsed: spent);
+    Assert.True(result.Elapsed < TimeSpan.FromSeconds(1));
+    Assert.Equal(expected, result.Response);
+    Assert.Equal(expected, Task.Run(() => (Response: expected, Elapsed: spent)).Result.Response);
+} }''')
+        self.assertEqual(3, self.rule_counts()["elapsedAssertionsInTests"])
+
+    def test_virtual_duration_aliases_are_exempt_without_hiding_a_real_measurement(self) -> None:
+        for provider in ("ManualTimeProvider", "ScriptedTimeProvider"):
+            with self.subTest(provider=provider):
+                sample = self.DURATION_SAMPLE % ("new " + provider + "()")
+                self.write("tests/Fixture.Tests/One.cs", sample)
+                self.assertEqual(1, self.rule_counts()["elapsedAssertionsInTests"])
+                # Shared TestSupport clocks are unresolved in framework-only compilation.
+                self.write("tests/Fixture.Tests/One.cs", sample.replace("class " + provider + " : TimeProvider { }", ""))
+                self.assertEqual(1, self.rule_counts()["elapsedAssertionsInTests"])
+
+    def test_direct_virtual_elapsed_values_and_unrelated_durations_are_not_debt(self) -> None:
+        self.write("tests/Fixture.Tests/One.cs", '''using System;
+class ManualTimeProvider : TimeProvider { }
+class One { void M() {
+    TimeProvider clock = new ManualTimeProvider();
+    var measured = clock.GetElapsedTime(0);
+    var duration = TimeSpan.FromSeconds(1);
+    Assert.Equal(duration, measured);
+    Assert.True(clock.GetElapsedTime(0) == duration);
+    Assert.True(duration > TimeSpan.Zero);
+} }''')
+        self.assertEqual(1, self.rule_counts()["elapsedAssertionsInTests"])
+
+    def test_duration_aliases_include_totals_arithmetic_parentheses_and_value_task_returns(self) -> None:
+        self.write("tests/Fixture.Tests/One.cs", '''using System; using System.Diagnostics; using System.Threading.Tasks;
+class One {
+    static async ValueTask<TimeSpan> Measure(Stopwatch watch) { return (watch.Elapsed); }
+    async Task M(Stopwatch watch) {
+        var first = await Measure(watch);
+        TimeSpan second;
+        second = first + TimeSpan.FromSeconds(1);
+        Assert.True((second).TotalMilliseconds < 1);
+        Assert.True(TimeSpan.Zero < second - TimeSpan.FromSeconds(1));
+        TimeSpan later = TimeSpan.Zero;
+        Assert.Equal(TimeSpan.Zero, later);
+        later = watch.Elapsed;
+    }
+}''')
+        self.assertEqual(2, self.rule_counts()["elapsedAssertionsInTests"])
+
+    def test_non_duration_diamond_aliases_finish_without_findings(self) -> None:
+        chain = "var a0 = 1; " + " ".join(f"var a{i} = a{i-1} + a{i-1};" for i in range(1, 31))
+        self.write("tests/Fixture.Tests/One.cs", "class One { void M() { " + chain + " Assert.Equal(1, a30); } }")
+        self.assertEqual(0, self.rule_counts()["elapsedAssertionsInTests"])
+
+    def test_alias_tracing_does_not_follow_arguments_receivers_constructors_or_other_members(self) -> None:
+        self.write("tests/Fixture.Tests/One.cs", '''using System; using System.Diagnostics;
+class Recorder { public Recorder(TimeSpan value) {} public string Name => ""; }
+class One {
+    static int Count(TimeSpan value) => 1;
+    void M(Stopwatch watch) {
+        Assert.True(watch.IsRunning);
+        var name = new Recorder(watch.Elapsed).Name;
+        var count = Count(watch.Elapsed);
+        var tuple = (Duration: watch.Elapsed, Count: 1);
+        Assert.Equal("", name);
+        Assert.Equal(1, count);
+        Assert.Equal(TimeSpan.Zero, tuple.Duration);
+        var seconds = watch.Elapsed.TotalSeconds;
+        Assert.True(seconds < 1);
+    }
+}''')
+        self.assertEqual(0, self.rule_counts()["elapsedAssertionsInTests"])
+
+    def test_clock_injection_through_test_constructor_property_and_this_field(self) -> None:
+        self.write("tests/Fixture.Tests/One.cs", '''using System; using System.Threading.Tasks;
+class ManualTimeProvider : TimeProvider {}
+class Recorder {
+    readonly TimeProvider clock;
+    public Recorder(TimeProvider clock) { this.clock = clock; }
+    public TimeSpan Between() => this.clock.GetElapsedTime(0);
+}
+static class Timing {
+    static readonly TimeProvider clock = new ManualTimeProvider();
+    public static TimeSpan Read() => clock.GetElapsedTime(0);
+}
+class One {
+    readonly Recorder recorder;
+    TimeProvider Clock { get; } = new ManualTimeProvider();
+    readonly TimeProvider clock;
+    public One() { clock = new ManualTimeProvider(); recorder = new Recorder(clock); }
+    void M() {
+        var first = recorder.Between();
+        var other = new Recorder(Clock);
+        var second = other.Between();
+        var third = this.clock.GetElapsedTime(0);
+        Assert.Equal(TimeSpan.Zero, first);
+        Assert.Equal(TimeSpan.Zero, second);
+        Assert.Equal(TimeSpan.Zero, third);
+        var fourth = this.Own();
+        var fifth = Timing.Read();
+        Assert.Equal(TimeSpan.Zero, fourth);
+        Assert.Equal(TimeSpan.Zero, fifth);
+    }
+    TimeSpan Own() => clock.GetElapsedTime(0);
+}''')
+        self.assertEqual(0, self.rule_counts()["elapsedAssertionsInTests"])
+
+    def test_unused_virtual_clock_never_hides_stopwatch_or_system_measurement(self) -> None:
+        self.write("tests/Fixture.Tests/One.cs", '''using System; using System.Diagnostics;
+class ManualTimeProvider : TimeProvider {}
+class One {
+    static TimeSpan Measure(ManualTimeProvider unused, Stopwatch watch) => watch.Elapsed;
+    static TimeSpan Real(ManualTimeProvider unused) => TimeProvider.System.GetElapsedTime(0);
+    void M(Stopwatch watch) {
+        var duration = Measure(new ManualTimeProvider(), watch);
+        var other = Real(new ManualTimeProvider());
+        Assert.True(duration.TotalSeconds < 1);
+        Assert.True(other < TimeSpan.FromSeconds(1));
+    }
+}''')
+        self.assertEqual(2, self.rule_counts()["elapsedAssertionsInTests"])
+
+    def test_a_field_clock_set_from_a_real_local_and_a_static_stopwatch_reading_are_measured(self) -> None:
+        self.write("tests/Fixture.Tests/One.cs", '''using System; using System.Diagnostics;
+class Recorder {
+    readonly TimeProvider clock;
+    public Recorder() { var source = TimeProvider.System; clock = source; }
+    public TimeSpan Between() => clock.GetElapsedTime(0);
+}
+class One { void M() {
+    var recorder = new Recorder();
+    var spent = recorder.Between();
+    var took = Stopwatch.GetElapsedTime(0);
+    Assert.True(spent < TimeSpan.FromSeconds(1));
+    Assert.True(took < TimeSpan.FromSeconds(1));
+} }''')
+        self.assertEqual(2, self.rule_counts()["elapsedAssertionsInTests"])
+
+    def test_an_untraced_receiver_and_an_inaccessible_overload_keep_real_timing(self) -> None:
+        self.write("tests/Fixture.Tests/One.cs", '''using System; using System.Diagnostics;
+class ManualTimeProvider : TimeProvider {}
+class Recorder {
+    readonly TimeProvider clock;
+    public Recorder(TimeProvider time = null) { clock = time ?? new ManualTimeProvider(); }
+    public TimeSpan Between() => clock.GetElapsedTime(0);
+}
+static class Probe {
+    public static TimeSpan Read(object key) => Stopwatch.GetElapsedTime(0);
+    private static TimeSpan Read(string key) => TimeSpan.Zero;
+}
+class One {
+    static Recorder Real() => new Recorder(TimeProvider.System);
+    void M() {
+        var recorder = Real();
+        var spent = recorder.Between();
+        var read = Probe.Read("a");
+        Assert.True(spent < TimeSpan.FromSeconds(1));
+        Assert.True(read < TimeSpan.FromSeconds(1));
+    }
+}''')
+        self.assertEqual(2, self.rule_counts()["elapsedAssertionsInTests"])
+
+    def test_reviewed_fake_names_need_two_files_and_still_skip_partials(self) -> None:
+        self.write("tests/Fixture.Tests/A.cs", "namespace A; class InlineProgress {} class UnusedRepositories {} class Other {} partial class FakeSplit {}")
+        self.assertEqual(0, self.rule_counts()["sameNameFakes"])
+        self.write("tests/Fixture.Tests/B.cs", "namespace B; class InlineProgress {} class UnusedRepositories {} class Other {} partial class FakeSplit {}")
+        self.assertEqual(4, self.rule_counts()["sameNameFakes"])
+
+    def seed_old_scanner_debt(self) -> None:
+        self.seed_test_debt('class One { void M() { File.ReadLines("x"); File.ReadAllText("x"); } }')
+        ledger = json.loads((self.root / TEST_DEBT).read_text())
+        ledger.pop("testRulesRevision", None)
+        ledger["findings"] = [f for f in ledger["findings"] if f["symbol"] != "ReadLines"]
+        self.write(TEST_DEBT, json.dumps(ledger))
+        self.base = self.commit()
+
+    def test_test_debt_revision_adoption_is_accepted_once_and_never_changes_main_baseline(self) -> None:
+        self.seed_old_scanner_debt()
+        baseline = (self.root / BASELINE).read_bytes()
+        self.assert_exit(0, self.run_health("AdoptTestDebt", "-BaseRef", self.base), "1 new finding")
+        self.assertEqual(baseline, (self.root / BASELINE).read_bytes())
+        ledger = json.loads((self.root / TEST_DEBT).read_text())
+        self.assertEqual(2, ledger["testRulesRevision"])
+        self.assertEqual(2, len(ledger["findings"]))
+        self.assert_exit(0, self.run_health("Verify", "-BaseRef", self.base))
+        self.base = self.commit()
+        ledger["findings"].append(dict(ledger["findings"][0], syntaxHash="a" * 64))
+        self.write(TEST_DEBT, json.dumps(ledger))
+        self.assert_exit(1, self.run_health("Verify", "-BaseRef", self.base), "may only shrink")
+        before = (self.root / TEST_DEBT).read_bytes()
+        self.assert_exit(1, self.run_health("AdoptTestDebt", "-BaseRef", self.base), "refused")
+        self.assertEqual(before, (self.root / TEST_DEBT).read_bytes())
+
+    def test_test_debt_adoption_refuses_changed_sources_projects_and_props(self) -> None:
+        self.seed_old_scanner_debt()
+        self.assert_exit(0, self.run_health("AdoptTestDebt", "-BaseRef", self.base))
+        before = (self.root / TEST_DEBT).read_bytes()
+        for path in ("src/Fixture/One.cs", "src/Fixture/Fixture.csproj", "extra.props"):
+            with self.subTest(path=path):
+                target = self.root / path
+                original = target.read_bytes() if target.exists() else None
+                target.write_bytes((original or b"") + b"\n<!-- changed -->" if path.endswith((".props", ".csproj")) else original + b"\n// changed\n")
+                self.git("add", "-A")
+                self.assert_exit(1, self.run_health("Verify", "-BaseRef", self.base), "may only shrink")
+                self.assert_exit(1, self.run_health("AdoptTestDebt", "-BaseRef", self.base), "refused")
+                self.assertEqual(before, (self.root / TEST_DEBT).read_bytes())
+                if original is None:
+                    target.unlink()
+                else:
+                    target.write_bytes(original)
+                self.git("add", "-A")
+
+    def test_test_debt_adoption_refuses_untracked_sources_without_writing(self) -> None:
+        self.seed_old_scanner_debt()
+        before = (self.root / TEST_DEBT).read_bytes()
+        self.write("src/Fixture/Untracked.cs", "class Untracked {}")
+        self.assert_exit(1, self.run_health("AdoptTestDebt", "-BaseRef", self.base), "refused")
+        self.assertEqual(before, (self.root / TEST_DEBT).read_bytes())
+
+    def test_test_debt_adoption_allows_the_projects_props_exception_and_requires_a_base(self) -> None:
+        self.seed_old_scanner_debt()
+        self.assert_exit(2, self.run_health("AdoptTestDebt"), "requires -BaseRef")
+        target = self.root / "eng/code-health/projects.props"
+        target.write_text(target.read_text() + "\n<!-- synchronization -->\n")
+        self.assert_exit(0, self.run_health("AdoptTestDebt", "-BaseRef", self.base))
+        self.assert_exit(0, self.run_health("Verify", "-BaseRef", self.base))
+
+    def test_test_debt_verify_refuses_growth_without_revision_increase_or_with_wrong_revision(self) -> None:
+        self.seed_old_scanner_debt()
+        self.assert_exit(0, self.run_health("AdoptTestDebt", "-BaseRef", self.base))
+        ledger = json.loads((self.root / TEST_DEBT).read_text())
+        for revision in (1, 3):
+            with self.subTest(revision=revision):
+                ledger["testRulesRevision"] = revision
+                self.write(TEST_DEBT, json.dumps(ledger))
+                self.assert_exit(1, self.run_health("Verify", "-BaseRef", self.base), "may only shrink")
+
+    def test_test_debt_revision_cannot_go_down_even_without_growth(self) -> None:
+        self.seed_test_debt('class One { void M() { File.ReadAllText("x"); } }')
+        ledger = json.loads((self.root / TEST_DEBT).read_text())
+        ledger["testRulesRevision"] = 1
+        self.write(TEST_DEBT, json.dumps(ledger))
+        self.assert_exit(1, self.run_health("Verify", "-BaseRef", self.base), "can never go down")
+
+    def test_test_debt_adoption_accepts_measured_growth_of_an_existing_count(self) -> None:
+        self.seed_test_debt('using System.Diagnostics; class One { void M() { Process p = new Process(); Process q = new(); } }')
+        ledger = json.loads((self.root / TEST_DEBT).read_text())
+        ledger["testRulesRevision"] = 1
+        ledger["findings"][0]["count"] = 1
+        self.write(TEST_DEBT, json.dumps(ledger))
+        self.base = self.commit()
+        self.assert_exit(0, self.run_health("AdoptTestDebt", "-BaseRef", self.base))
+        ledger = json.loads((self.root / TEST_DEBT).read_text())
+        self.assertEqual(2, ledger["findings"][0]["count"])
+        self.assert_exit(0, self.run_health("Verify", "-BaseRef", self.base))
+        self.base = self.commit()
+        ledger["findings"][0]["count"] = 3
+        self.write(TEST_DEBT, json.dumps(ledger))
+        self.assert_exit(1, self.run_health("Verify", "-BaseRef", self.base), "may only shrink")
+
+    def test_future_test_debt_revision_fails_without_growth_or_base_difference(self) -> None:
+        self.seed_test_debt('class One { void M() { File.ReadAllText("x"); } }')
+        ledger = json.loads((self.root / TEST_DEBT).read_text())
+        ledger["testRulesRevision"] = 3
+        self.write(TEST_DEBT, json.dumps(ledger))
+        self.base = self.commit()
+        for args in ((), ("-BaseRef", self.base)):
+            with self.subTest(args=args):
+                self.assert_exit(1, self.run_health("Verify", *args), "newer than this script")
 
 
 class CheckerHostSettingsTests(unittest.TestCase):

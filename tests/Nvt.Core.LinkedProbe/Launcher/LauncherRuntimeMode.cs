@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
 using System.Globalization;
-using System.Runtime.InteropServices;
+using Nvt.Core.Hosting;
 using Nvt.Core.Launcher.Activation;
 using Nvt.Core.Launcher.Contracts;
 using Nvt.Core.Launcher.Persistence;
@@ -17,13 +17,13 @@ internal static class LauncherRuntimeMode
         string marker = context.Inputs.Required("marker");
         string state = context.Inputs.Required("state-path");
         string root = context.Inputs.Optional("managed-root") ?? Environment.CurrentDirectory;
-        string? startHandle = Environment.GetEnvironmentVariable(context.ProtocolNames.BootstrapStartHandle);
-        string? admissionHandle = Environment.GetEnvironmentVariable(context.ProtocolNames.BootstrapAdmissionHandle);
+        string? startHandle = HostEnvironment.GetVariable(context.ProtocolNames.BootstrapStartHandle);
+        string? admissionHandle = HostEnvironment.GetVariable(context.ProtocolNames.BootstrapAdmissionHandle);
         var runtime = new LauncherBootstrapRuntime(LauncherModes.Descriptor(context), 4096, 128,
             LauncherModes.JobNamePrefix, (actualRoot, actualState) =>
             {
                 if (actualRoot != Path.GetFullPath(root) || actualState != Path.GetFullPath(state) ||
-                    Environment.GetEnvironmentVariable(context.ProtocolNames.BootstrapIdentity) is not null)
+                    HostEnvironment.GetVariable(context.ProtocolNames.BootstrapIdentity) is not null)
                 {
                     throw new InvalidOperationException("Runtime composition context differs.");
                 }
@@ -35,26 +35,26 @@ internal static class LauncherRuntimeMode
         Task<int> entry = runtime.RunEntryAsync(root, state, context.CancellationToken).AsTask();
         // RunEntryAsync synchronously captures real lifetime, START, admission, and identity
         // before its first incomplete await. These observations use the production capture path.
-        await File.WriteAllLinesAsync(marker + ".waiting",
-            [entry.IsCompleted.ToString(), Environment.GetEnvironmentVariable(context.ProtocolNames.BootstrapIdentity) ?? "<null>",
+        await ProbeFiles.WriteLinesAsync(marker + ".waiting",
+            [entry.IsCompleted.ToString(), HostEnvironment.GetVariable(context.ProtocolNames.BootstrapIdentity) ?? "<null>",
                 Flags(startHandle), Flags(admissionHandle),
-                Environment.GetEnvironmentVariable(context.ProtocolNames.LifetimeContext) ?? "<null>",
-                Environment.GetEnvironmentVariable(context.ProtocolNames.LifetimeHandle) ?? "<null>",
-                Environment.GetEnvironmentVariable(context.ProtocolNames.LifetimeJob) ?? "<null>",
-                Environment.GetEnvironmentVariable(context.ProtocolNames.LifetimeStatePath) ?? "<null>",
-                Environment.GetEnvironmentVariable(context.ProtocolNames.LifetimeKind) ?? "<null>",
-                Environment.GetEnvironmentVariable(context.ProtocolNames.BootstrapStartContext) ?? "<null>",
-                Environment.GetEnvironmentVariable(context.ProtocolNames.BootstrapStartHandle) ?? "<null>",
-                Environment.GetEnvironmentVariable(context.ProtocolNames.BootstrapAdmissionHandle) ?? "<null>"],
+                HostEnvironment.GetVariable(context.ProtocolNames.LifetimeContext) ?? "<null>",
+                HostEnvironment.GetVariable(context.ProtocolNames.LifetimeHandle) ?? "<null>",
+                HostEnvironment.GetVariable(context.ProtocolNames.LifetimeJob) ?? "<null>",
+                HostEnvironment.GetVariable(context.ProtocolNames.LifetimeStatePath) ?? "<null>",
+                HostEnvironment.GetVariable(context.ProtocolNames.LifetimeKind) ?? "<null>",
+                HostEnvironment.GetVariable(context.ProtocolNames.BootstrapStartContext) ?? "<null>",
+                HostEnvironment.GetVariable(context.ProtocolNames.BootstrapStartHandle) ?? "<null>",
+                HostEnvironment.GetVariable(context.ProtocolNames.BootstrapAdmissionHandle) ?? "<null>"],
             context.CancellationToken).ConfigureAwait(false);
         int exit = await entry.ConfigureAwait(false);
-        await File.WriteAllLinesAsync(marker + ".closed", [Flags(startHandle), Flags(admissionHandle)],
+        await ProbeFiles.WriteLinesAsync(marker + ".closed", [Flags(startHandle), Flags(admissionHandle)],
             context.CancellationToken).ConfigureAwait(false);
         return exit;
     }
 
     private static string Flags(string? raw) => raw is not null &&
-        GetHandleInformation(new IntPtr(long.Parse(raw, CultureInfo.InvariantCulture)), out uint flags)
+        LauncherModes.GetHandleInformation(new IntPtr(long.Parse(raw, CultureInfo.InvariantCulture)), out uint flags)
             ? (flags & 1u).ToString(CultureInfo.InvariantCulture) : "closed";
 
     private sealed class StateStore(string marker) : IVersionManagerStateStore
@@ -89,8 +89,4 @@ internal static class LauncherRuntimeMode
         public ValueTask<InstalledLauncherResult> VerifyAsync(string managedRoot, ManagedVersionAdmission admission, CancellationToken cancellationToken) => throw new InvalidOperationException("Launcher verification cannot run.");
         public ValueTask<InstalledLauncherLaunchResult> AcquireLaunchLeaseAsync(string managedRoot, ManagedVersionAdmission admission, CancellationToken cancellationToken) => throw new InvalidOperationException("Launcher acquisition cannot run.");
     }
-
-    [DllImport("kernel32.dll", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool GetHandleInformation(IntPtr handle, out uint flags);
 }

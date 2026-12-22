@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
 using Nvt.Core.ReportList;
+using Nvt.Core.TestSupport;
 using Xunit;
 
 namespace Nvt.Core.Tests.ReportList;
@@ -59,9 +60,9 @@ public sealed class ReportIndexedReadOnlyListsTests
     {
         object expected = new();
         int invocationCount = 0;
-        using var factoryEntered = new ManualResetEventSlim(initialState: false);
+        var factoryEntered = new SignalWait("factory entered", TimeSpan.FromSeconds(5));
         using var releaseFactory = new ManualResetEventSlim(initialState: false);
-        using var secondReaderStarted = new ManualResetEventSlim(initialState: false);
+        var secondReaderStarted = new SignalWait("second reader started", TimeSpan.FromSeconds(5));
         var rows = new MemoizedIndexedReadOnlyList<object>(
             1,
             _ =>
@@ -71,10 +72,11 @@ public sealed class ReportIndexedReadOnlyListsTests
                 releaseFactory.Wait(TestContext.Current.CancellationToken);
                 return expected;
             });
-        Task<object> firstReader = StartDedicatedReader(() => rows[0]);
-        Assert.True(factoryEntered.Wait(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
+        Task<object> firstReader = StartDedicatedReaderAsync(() => rows[0]);
+        await factoryEntered.WaitAsync(TestContext.Current.CancellationToken);
+        Assert.True(factoryEntered.IsSet);
         Thread? secondReaderThread = null;
-        Task<object> secondReader = StartDedicatedReader(() =>
+        Task<object> secondReader = StartDedicatedReaderAsync(() =>
         {
             Volatile.Write(ref secondReaderThread, Thread.CurrentThread);
             secondReaderStarted.Set();
@@ -83,7 +85,8 @@ public sealed class ReportIndexedReadOnlyListsTests
 
         try
         {
-            Assert.True(secondReaderStarted.Wait(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
+            await secondReaderStarted.WaitAsync(TestContext.Current.CancellationToken);
+            Assert.True(secondReaderStarted.IsSet);
             Assert.True(SpinWait.SpinUntil(
                 () => Volatile.Read(ref secondReaderThread) is { } thread &&
                     (thread.ThreadState & ThreadState.WaitSleepJoin) != 0,
@@ -101,7 +104,7 @@ public sealed class ReportIndexedReadOnlyListsTests
         Assert.Equal(1, rows.MaterializedCount);
         Assert.All(results, result => Assert.Same(expected, result));
 
-        static Task<object> StartDedicatedReader(Func<object> reader)
+        static Task<object> StartDedicatedReaderAsync(Func<object> reader)
         {
             return Task.Factory.StartNew(
                 reader,

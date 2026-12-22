@@ -45,7 +45,7 @@ public sealed class ProcessLaunchGateTests
 
         Assert.Equal(0, process.ExitCode);
         Assert.Empty(leaked);
-        Assert.Equal("started", await File.ReadAllTextAsync(
+        Assert.Equal("started", await TestFiles.ReadAllTextAsync(
             marker,
             TestContext.Current.CancellationToken));
     }
@@ -101,7 +101,7 @@ public sealed class ProcessLaunchGateTests
 
         Assert.Equal(0, recovered.ExitCode);
         Assert.Empty(leaked);
-        Assert.Equal("started", await File.ReadAllTextAsync(
+        Assert.Equal("started", await TestFiles.ReadAllTextAsync(
             recoveredMarker,
             TestContext.Current.CancellationToken));
     }
@@ -203,7 +203,7 @@ public sealed class ProcessLaunchGateTests
         string[] expected = [environmentValue, Path.GetFullPath(workingDirectory), .. arguments];
         Assert.Equal(
             expected,
-            await File.ReadAllLinesAsync(marker, TestContext.Current.CancellationToken));
+            await TestFiles.ReadLinesAsync(marker, TestContext.Current.CancellationToken));
     }
 
     /// <summary>Final validation runs after native preparation and rejects changed custody.</summary>
@@ -253,9 +253,9 @@ public sealed class ProcessLaunchGateTests
         string firstMarker = workspace.GetPath("containment/gate-first.txt");
         string secondMarker = workspace.GetPath("containment/gate-second.txt");
         _ = Directory.CreateDirectory(Path.GetDirectoryName(firstMarker)!);
-        using var firstValidationEntered = new ManualResetEventSlim();
+        var firstValidationEntered = new SignalWait("firstValidationEntered", TimeSpan.FromSeconds(2));
         using var releaseFirstValidation = new ManualResetEventSlim();
-        using var secondAttemptingStart = new ManualResetEventSlim();
+        var secondAttemptingStart = new SignalWait("secondAttemptingStart", TimeSpan.FromSeconds(2));
         using var secondValidationEntered = new ManualResetEventSlim();
         int secondMayStart = 1;
 
@@ -273,9 +273,8 @@ public sealed class ProcessLaunchGateTests
             TestContext.Current.CancellationToken,
             TaskCreationOptions.LongRunning,
             TaskScheduler.Default);
-        Assert.True(firstValidationEntered.Wait(
-            TimeSpan.FromSeconds(2),
-            TestContext.Current.CancellationToken));
+        await firstValidationEntered.WaitAsync(TestContext.Current.CancellationToken);
+        Assert.True(firstValidationEntered.IsSet);
 
         Task<Process?> secondStart = Task.Factory.StartNew(
             () =>
@@ -293,9 +292,8 @@ public sealed class ProcessLaunchGateTests
             TestContext.Current.CancellationToken,
             TaskCreationOptions.LongRunning,
             TaskScheduler.Default);
-        Assert.True(secondAttemptingStart.Wait(
-            TimeSpan.FromSeconds(2),
-            TestContext.Current.CancellationToken));
+        await secondAttemptingStart.WaitAsync(TestContext.Current.CancellationToken);
+        Assert.True(secondAttemptingStart.IsSet);
         Assert.False(secondValidationEntered.Wait(
             TimeSpan.FromMilliseconds(200),
             TestContext.Current.CancellationToken));

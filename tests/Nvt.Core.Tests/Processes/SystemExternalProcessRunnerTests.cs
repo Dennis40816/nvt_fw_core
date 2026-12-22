@@ -3,6 +3,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
+using Nvt.Core.Hosting;
 using Nvt.Core.Processes;
 using Nvt.Core.TestSupport;
 using Xunit;
@@ -14,6 +15,41 @@ namespace Nvt.Core.Tests.Processes;
 [Collection(ProcessSerialCollection.Name)]
 public sealed class SystemExternalProcessRunnerTests
 {
+    /// <summary>Existing requests inherit the host environment unchanged.</summary>
+    [Fact]
+    public void NullOverrideInheritsHostEnvironment()
+    {
+        var request = new ExternalProcessStartInfo("tool", "work", [], TimeSpan.FromSeconds(1));
+
+        ProcessStartInfo actual = SystemExternalProcessRunner.CreateProcessStartInfo(request);
+
+        Assert.Null(request.EnvironmentOverride);
+        Assert.Equal(HostEnvironment.GetVariable("PATH"), actual.Environment["PATH"]);
+    }
+
+    /// <summary>An explicit empty environment clears all inherited variables.</summary>
+    [Fact]
+    public void EmptyOverrideDoesNotInheritHostEnvironment()
+    {
+        Dictionary<string, string> empty = [];
+        var request = new ExternalProcessStartInfo("tool", "work", [], TimeSpan.FromSeconds(1), empty);
+
+        Assert.Empty(SystemExternalProcessRunner.CreateProcessStartInfo(request).Environment);
+    }
+
+    /// <summary>The runner passes exactly the host-selected variables to the child.</summary>
+    [Fact]
+    public void EnvironmentOverrideReplacesHostEnvironment()
+    {
+        Dictionary<string, string> expected = new() { ["TEMP"] = "work", ["CUSTOM"] = "value" };
+        var request = new ExternalProcessStartInfo("tool", "work", [], TimeSpan.FromSeconds(1), expected);
+
+        ProcessStartInfo actual = SystemExternalProcessRunner.CreateProcessStartInfo(request);
+
+        Assert.Equal(expected.Keys.Order(StringComparer.Ordinal), actual.Environment.Keys.Order(StringComparer.Ordinal));
+        Assert.All(expected, pair => Assert.Equal(pair.Value, actual.Environment[pair.Key]));
+    }
+
     /// <summary>Approved external tools never allocate a visible console or use a shell.</summary>
     [Fact]
     public void CreateProcessStartInfoIsHeadlessAndShellFree()
@@ -96,15 +132,15 @@ public sealed class SystemExternalProcessRunnerTests
                 run,
                 TestContext.Current.CancellationToken);
 
-            cancellation.Cancel();
+            await cancellation.CancelAsync();
 
-            _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run);
+            _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run.WaitAsync(ProcessProbe.FixtureBound, TestContext.Current.CancellationToken));
             await AssertProcessExitedAsync(parentProcess.Value, TestContext.Current.CancellationToken);
             await AssertProcessExitedAsync(childProcess.Value, TestContext.Current.CancellationToken);
         }
         finally
         {
-            cancellation.Cancel();
+            await cancellation.CancelAsync();
 
             // Kill first so the join cannot wait on pending cleanup timers of a frozen manual clock.
             KillTestProcessTree(parentProcess ?? (parentReady.Task.IsCompletedSuccessfully ? await parentReady.Task : null));
@@ -170,7 +206,7 @@ public sealed class SystemExternalProcessRunnerTests
         }
         finally
         {
-            cancellation.Cancel();
+            await cancellation.CancelAsync();
 
             // Kill first so the join cannot wait on pending cleanup timers of a frozen manual clock.
             KillTestProcessTree(parentProcess ?? (parentReady.Task.IsCompletedSuccessfully ? await parentReady.Task : null));
@@ -269,7 +305,7 @@ public sealed class SystemExternalProcessRunnerTests
         }
         finally
         {
-            cancellation.Cancel();
+            await cancellation.CancelAsync();
             try
             {
                 _ = await run.WaitAsync(ProcessProbe.FixtureBound, TestContext.Current.CancellationToken);
@@ -337,7 +373,7 @@ public sealed class SystemExternalProcessRunnerTests
 
             if (run.IsCompleted)
             {
-                ExternalProcessResult result = await run;
+                ExternalProcessResult result = await run.WaitAsync(cancellationToken);
                 Assert.Fail(
                     "The test process exited before publishing readiness: " +
                     $"exit={result.ExitCode}, timedOut={result.TimedOut}, stderr={result.StandardError}");

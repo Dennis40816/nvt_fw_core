@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import itertools
 import json
 import os
 from pathlib import Path, PurePosixPath
@@ -274,33 +275,86 @@ def post_status(api: Api, head: str, state: str, description: str, run_url: str)
     api.post(f"statuses/{head}", body)
 
 
+REPAIR_ROUNDS = 12
+
+
 def report(api: Api, history: History, number: int, owner_login: str, app_login: str, run_url: str) -> Result:
     """Marks the head pending, then writes a verdict that fresh reads agree with.
 
     Runs of different events can overlap. A success is read twice before it is written, and every writer reads
     once more after its write, so a run that read old data corrects itself.
+
+    The head of the pull request can move during the run, and the run has then written to a head that it no longer
+    judges. Another open pull request can hold that head. The run judges each such pull request again and writes
+    its own verdict. A head is clean when the last write to it came from a finished judgment of a pull request
+    that holds it. When the run fails or runs out of rounds, it marks every head that is not clean as pending.
     """
-    def read() -> Result:
-        return evaluate(api, history, number, owner_login, app_login)
+    last: dict[str, int] = {}
+    clean: dict[str, int] = {}
+    state: dict[str, str] = {}
+    sequence = itertools.count(1)
 
-    def differs(result: Result) -> Result | None:
-        again = read()
-        same = (again.head, again.state, again.reason) == (result.head, result.state, result.reason)
-        return None if same else again
+    def write(head: str, new_state: str, description: str) -> None:
+        last[head], state[head] = next(sequence), "unknown"  # A failed post can still have reached GitHub.
+        post_status(api, head, new_state, description, run_url)
+        state[head] = new_state
 
-    head = api.get(f"pulls/{number}")["head"]["sha"]
-    post_status(api, head, "pending", "Evaluating", run_url)
-    result = read()
-    for _ in range(4):
-        changed = differs(result) if result.passed else None
-        if changed is None:
-            post_status(api, result.head, result.state, result.reason, run_url)
-            changed = differs(result)
+    def read(target: int) -> Result:
+        return evaluate(api, history, target, owner_login, app_login)
+
+    def settle(target: int, result: Result) -> Result:
+        def differs(old: Result) -> Result | None:
+            again = read(target)
+            same = (again.head, again.state, again.reason) == (old.head, old.state, old.reason)
+            return None if same else again
+
+        for _ in range(4):
+            changed = differs(result) if result.passed else None
             if changed is None:
-                return result
-        result = changed
-    post_status(api, result.head, "pending", "The pull request kept changing; trigger the gate again", run_url)
-    return Result(result.head, False, result.registered, "The pull request kept changing")
+                write(result.head, result.state, result.reason)
+                changed = differs(result)
+                if changed is None:
+                    return result
+            result = changed
+        write(result.head, "pending", "The pull request kept changing; trigger the gate again")
+        return Result(result.head, False, result.registered, "The pull request kept changing")
+
+    def judge_pull_request(target: int) -> Result:
+        write(api.get(f"pulls/{target}")["head"]["sha"], "pending", "Evaluating")
+        final = settle(target, read(target))
+        clean[final.head] = last[final.head]
+        return final
+
+    def dirty() -> list[str]:
+        return [head for head in last if clean.get(head) != last[head]]
+
+    def unconfirmed() -> list[str]:
+        return [head for head in dirty() if state[head] != "pending"]
+
+    def holders(head: str) -> list[int]:
+        return [pr["number"] for pr in api.pages("pulls?state=open") if pr["head"]["sha"] == head]
+
+    try:
+        final = judge_pull_request(number)
+        for _ in range(REPAIR_ROUNDS):
+            others = [(head, other) for head in dirty() for other in holders(head)]
+            if not others:
+                return final
+            judge_pull_request(others[0][1])
+    except BaseException:
+        close_open_heads(api, unconfirmed(), run_url)
+        raise
+    close_open_heads(api, unconfirmed(), run_url)
+    return final
+
+
+def close_open_heads(api: Api, heads: list[str], run_url: str) -> None:
+    """Best effort: a head that no judgment confirmed must not keep a success."""
+    for head in heads:
+        try:
+            post_status(api, head, "pending", "The gate stopped before it confirmed this head; trigger it again", run_url)
+        except Exception as error:  # noqa: BLE001 - the original failure is raised by the caller
+            print(f"could not mark {head[:12]} pending: {error}", file=sys.stderr)
 
 
 def dependents(api: Api, merged: int) -> list[int]:

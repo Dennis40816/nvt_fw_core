@@ -30,8 +30,6 @@ public abstract class FirstInstallationTestSupport : SetupTestWorkspace
         IFreshInstallationCandidateSource source,
         IManagedFirstInstallationRootMaterializer materializer,
         IImmutableBootstrapLeaseHandoff handoff,
-        TimeSpan? admissionOperationCutoff = null,
-        TimeSpan? completionOperationCutoff = null,
         TimeProvider? timeProvider = null,
         Action<Exception>? observerDiagnostics = null)
     {
@@ -48,8 +46,6 @@ public abstract class FirstInstallationTestSupport : SetupTestWorkspace
             source,
             materializer,
             handoff,
-            admissionOperationCutoff,
-            completionOperationCutoff,
             timeProvider ?? new ManualTimeProvider(DateTimeOffset.UnixEpoch),
             observerDiagnostics);
     }
@@ -144,7 +140,8 @@ public abstract class FirstInstallationTestSupport : SetupTestWorkspace
         ImmutableBootstrapAdmissionOutcome admissionOutcome =
             ImmutableBootstrapAdmissionOutcome.Admitted,
         VersionManagerStateLoadResult? finalState = null,
-        Action<Exception>? observerDiagnostics = null)
+        Action<Exception>? observerDiagnostics = null,
+        TimeProvider? timeProvider = null)
     {
         string root = Root($"install-{Guid.NewGuid():N}");
         FreshInstallationCandidate candidate = Candidate();
@@ -166,7 +163,8 @@ public abstract class FirstInstallationTestSupport : SetupTestWorkspace
             source,
             materializer,
             handoff,
-            observerDiagnostics: observerDiagnostics);
+            timeProvider,
+            observerDiagnostics);
         ManagedFirstInstallationPlanResult prepared = await experience.PrepareAsync(
             root,
             TestContext.Current.CancellationToken);

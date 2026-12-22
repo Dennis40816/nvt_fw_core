@@ -1,0 +1,26 @@
+<!-- Copyright (c) 2026 Dennis Liu. All rights reserved. -->
+<Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:history="clr-namespace:Nvt.Core.Avalonia.History" x:DataType="history:HistoryTreeView">
+  <Style Selector="history|HistoryTreeView">
+    <Setter Property="Background" Value="{DynamicResource NfcSurfaceBrush}" />
+  </Style>
+  <Style Selector="history|HistoryTreeView history|HistoryLines">
+    <Setter Property="LineBrush" Value="{DynamicResource NfcTextSecondaryBrush}" />
+    <Setter Property="SurfaceBrush" Value="{DynamicResource NfcSurfaceBrush}" />
+    <Setter Property="LaneWidth" Value="{DynamicResource Nvt.History.LaneWidth}" />
+    <Setter Property="NodeSize" Value="{DynamicResource Nvt.History.NodeSize}" />
+    <Setter Property="LineThickness" Value="{DynamicResource Nvt.History.LineThickness}" />
+    <Setter Property="HeaderHeight" Value="{DynamicResource NfcControlHeight}" />
+  </Style>
+  <Style Selector="history|HistoryTreeView TextBlock.historyMeta">
+    <Setter Property="Foreground" Value="{DynamicResource NfcTextSecondaryBrush}" />
+    <Setter Property="Margin" Value="{DynamicResource Nvt.Expander.HeaderPadding}" />
+  </Style>
+  <Style Selector="history|HistoryTreeView Expander.historyRow /template/ ToggleButton#ExpanderHeader">
+    <Setter Property="AutomationProperties.Name" Value="{Binding (AutomationProperties.Name), RelativeSource={RelativeSource TemplatedParent}}" />
+  </Style>
+  <!-- Rows touch each other so that the lines stay connected. The focus ring therefore sits inside the header. -->
+  <Style Selector="history|HistoryTreeView Expander.historyRow /template/ ToggleButton#ExpanderHeader /template/ Border#ExpanderFocusRing">
+    <Setter Property="Margin" Value="{DynamicResource Nvt.Controls.InsetFocusRingMargin}" />
+  </Style>
+</Styles>

@@ -1,10 +1,8 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
-using System.Globalization;
 using System.Text;
-using Nvt.Core.LogConsole;
 
-namespace Nvt.Core.Avalonia.LogConsole;
+namespace Nvt.Core.LogConsole;
 
 // One bounded builder for all clipboard paths; it never materializes a complete large message.
 internal static class ConsoleCopyText
@@ -24,14 +22,9 @@ internal static class ConsoleCopyText
         {
             if (text.Length == MaximumCharacters) break;
             if (text.Length != 0) Append(text, "\n");
-            if (options.IncludeTime) Append(text, ConsoleTimeFormatter.Format(row.Timestamp, row.Timestamp,
-                ConsoleTimeMode.Absolute, string.Empty, CultureInfo.InvariantCulture, TimeZoneInfo.Local) + " ");
-            if (options.IncludeLevel) Append(text, "[" + row.Level + "] ");
-            Append(text, "[");
-            Append(text, row.SourceId);
-            Append(text, "] ");
+            foreach (var part in ConsoleExportFormatter.Prefix(row, options)) Append(text, part);
             AppendContent(text, row.TextContent);
-            if (row.Count > 1) Append(text, " ×" + row.Count.ToString(CultureInfo.InvariantCulture));
+            Append(text, ConsoleExportFormatter.Suffix(row));
         }
         return Complete(text.ToString());
     }

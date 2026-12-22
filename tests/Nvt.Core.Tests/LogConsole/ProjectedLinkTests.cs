@@ -14,7 +14,7 @@ public sealed class ProjectedLinkTests
     {
         var text = new string('x', 1022) + " " + @"C:\Demo\file.cs:7:2";
         using var store = LogStoreTests.CreateStore(characters: 128, pending: 128);
-        var content = new ReadContent(text, 42);
+        using var content = new ReadContent(text, 42);
         store.Add(new LogWrite(LogLevel.Info, "app", content));
         using var snapshot = LogStoreTests.Capture(store);
         using var projection = ConsoleProjector.Project(snapshot, new ConsoleFilter(), new ConsoleViewState());
@@ -38,7 +38,7 @@ public sealed class ProjectedLinkTests
         const string text = "https://example.test/export_(v2)";
         var originalId = store.Add(LogLevel.Info, "app", text);
         store.Add(LogLevel.Info, "app", "other");
-        var representative = new ReadContent(text, 9);
+        using var representative = new ReadContent(text, 9);
         var survivorId = store.Add(new LogWrite(LogLevel.Info, "app", representative));
         var cache = new ConsoleLinkCache();
         ConsoleRowId groupId;
@@ -70,7 +70,7 @@ public sealed class ProjectedLinkTests
     public void RowCacheHitIgnoresSearchAndSourceNames()
     {
         using var store = LogStoreTests.CreateStore();
-        var content = new ReadContent("https://example.test", 4);
+        using var content = new ReadContent("https://example.test", 4);
         store.Add(new LogWrite(LogLevel.Info, "app", content));
         using var snapshot = LogStoreTests.Capture(store);
         using var initial = ConsoleProjector.Project(snapshot, new ConsoleFilter(), new ConsoleViewState());
@@ -146,12 +146,14 @@ public sealed class ProjectedLinkTests
     public void GroupCacheTracksRepresentativeTextVersion()
     {
         using var store = LogStoreTests.CreateStore();
-        store.Add(new LogWrite(LogLevel.Info, "app", new ReadContent("https://example.test", 1)));
+        using var earlier = new ReadContent("https://example.test", 1);
+        store.Add(new LogWrite(LogLevel.Info, "app", earlier));
         using var before = LogStoreTests.Capture(store);
         using var first = ConsoleProjector.Project(before, new ConsoleFilter { Deduplicate = true }, new ConsoleViewState());
         var cache = new ConsoleLinkCache();
         var index = cache.GetLinks(before, first.Rows[0]);
-        store.Add(new LogWrite(LogLevel.Info, "app", new ReadContent("https://example.test", 2)));
+        using var later = new ReadContent("https://example.test", 2);
+        store.Add(new LogWrite(LogLevel.Info, "app", later));
         using var after = LogStoreTests.Capture(store);
         using var second = ConsoleProjector.Project(after, new ConsoleFilter { Deduplicate = true }, new ConsoleViewState());
         Assert.Equal(first.Rows[0].Id, second.Rows[0].Id);
@@ -170,7 +172,8 @@ public sealed class ProjectedLinkTests
         using var first = ConsoleProjector.Project(before, new ConsoleFilter { Deduplicate = true }, new ConsoleViewState());
         var cache = new ConsoleLinkCache();
         Assert.Single(cache.GetLinks(before, first.Rows[0]).Spans);
-        store.Add(new LogWrite(LogLevel.Info, "app", new InMemoryLogTextContent(text), LinkSpans: []));
+        using var content = new InMemoryLogTextContent(text);
+        store.Add(new LogWrite(LogLevel.Info, "app", content, LinkSpans: []));
         using var after = LogStoreTests.Capture(store);
         using var second = ConsoleProjector.Project(after, new ConsoleFilter { Deduplicate = true }, new ConsoleViewState());
         Assert.Equal(first.Rows[0].Id, second.Rows[0].Id);

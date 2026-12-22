@@ -3,10 +3,10 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO.Pipes;
-using System.Runtime.InteropServices;
 using System.Security;
 using System.Text;
 using Nvt.Core.Processes;
+using Nvt.Core.Tests.Launcher.Transport;
 using Nvt.Core.TestSupport;
 using Xunit;
 
@@ -37,9 +37,9 @@ public sealed class ProcessLaunchGateBoundaryTests
         Assert.Equal("startInfo", Assert.Throws<ArgumentNullException>(() =>
             ProcessLaunchGate.StartContained(null!, null!, null!)).ParamName);
         Assert.Equal("inheritedHandles", Assert.Throws<ArgumentNullException>(() =>
-            ProcessLaunchGate.StartContained(new ProcessStartInfo(), null!, null!)).ParamName);
+            ProcessLaunchGate.StartContained(ProcessProbe.Create("exit"), null!, null!)).ParamName);
         Assert.Equal("validateImmediatelyBeforeStart", Assert.Throws<ArgumentNullException>(() =>
-            ProcessLaunchGate.StartContained(new ProcessStartInfo(), [], null!)).ParamName);
+            ProcessLaunchGate.StartContained(ProcessProbe.Create("exit"), [], null!)).ParamName);
     }
 
     /// <summary>Ordinary starts use the shared probe's exit mode and retain the requested exit code.</summary>
@@ -90,9 +90,9 @@ public sealed class ProcessLaunchGateBoundaryTests
     {
         using var workspace = TestWorkspace.Create();
         string marker = workspace.GetPath("ordinary.txt");
-        using var entered = new ManualResetEventSlim();
+        var entered = new SignalWait("entered", TimeSpan.FromSeconds(2));
         using var release = new ManualResetEventSlim();
-        using var attempting = new ManualResetEventSlim();
+        var attempting = new SignalWait("attempting", TimeSpan.FromSeconds(2));
         Task<Process?> contained = Task.Factory.StartNew(() =>
             ProcessLaunchGate.StartContained(ProcessProbe.Create("exit"), [], () =>
             {
@@ -103,7 +103,7 @@ public sealed class ProcessLaunchGateBoundaryTests
         Task<Process?>? ordinary = null;
         try
         {
-            Assert.True(entered.Wait(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
+            await entered.WaitAsync(TestContext.Current.CancellationToken);
             Task nullChecks = Task.Run(PublicNullChecksPreserveOrder, TestContext.Current.CancellationToken);
             await nullChecks.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
             ordinary = Task.Factory.StartNew(() =>
@@ -111,7 +111,7 @@ public sealed class ProcessLaunchGateBoundaryTests
                 attempting.Set();
                 return ProcessLaunchGate.Start(ArgumentProbe(marker, workspace.RootPath));
             }, TestContext.Current.CancellationToken, TaskCreationOptions.LongRunning, TaskScheduler.Default);
-            Assert.True(attempting.Wait(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
+            await attempting.WaitAsync(TestContext.Current.CancellationToken);
             await Task.Delay(TimeSpan.FromMilliseconds(200), TestContext.Current.CancellationToken);
             Assert.False(ordinary.IsCompleted);
             Assert.False(File.Exists(marker));
@@ -393,10 +393,10 @@ public sealed class ProcessLaunchGateBoundaryTests
         }
         using var pipe = new AnonymousPipeServerStream(PipeDirection.In, HandleInheritability.Inheritable);
         IntPtr handle = ProcessInheritedHandle.Parse("HANDLE", pipe.GetClientHandleAsString()).Handle;
-        Assert.NotEqual(0, GetHandleInformation(handle, out uint before));
+        Assert.True(WindowsPipeHandles.GetHandleInformation(handle, out uint before));
         Assert.Equal(1u, before & 1u);
         Assert.True(ProcessLaunchGate.TryClearInheritance(handle));
-        Assert.NotEqual(0, GetHandleInformation(handle, out uint after));
+        Assert.True(WindowsPipeHandles.GetHandleInformation(handle, out uint after));
         Assert.Equal(0u, after & 1u);
         Assert.True(ProcessLaunchGate.TryClearInheritance(handle));
     }
@@ -497,9 +497,4 @@ public sealed class ProcessLaunchGateBoundaryTests
 
     private static Task ExitAsync(Process child) => child.WaitForExitAsync(TestContext.Current.CancellationToken)
         .WaitAsync(ProcessProbe.FixtureBound, TestContext.Current.CancellationToken);
-
-#pragma warning disable SYSLIB1054 // This test-only query needs no unsafe code or shared project change.
-    [DllImport("kernel32.dll", SetLastError = true)]
-    private static extern int GetHandleInformation(IntPtr handle, out uint flags);
-#pragma warning restore SYSLIB1054
 }

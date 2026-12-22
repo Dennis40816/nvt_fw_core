@@ -1,6 +1,5 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
-using System.Globalization;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -95,22 +94,12 @@ public sealed partial class NumberScrubber
 
     private void OnInputTextChanged(object? sender, TextChangedEventArgs e)
     {
-        if (!_isEditing || _inputBox is null)
+        if (!_isEditing)
         {
             return;
         }
 
-        var text = _inputBox.Text?.Trim();
-        if (string.IsNullOrWhiteSpace(text))
-        {
-            return;
-        }
-
-        if (decimal.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed))
-        {
-            var normalized = NormalizeToStep(parsed);
-            SetCurrentValue(ValueProperty, Clamp(normalized));
-        }
+        ApplyTextToValue();
     }
 
     private void OnPointerWheelChanged(object? sender, PointerWheelEventArgs e)

@@ -2,8 +2,8 @@
 
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
-using Avalonia.Layout;
 using Nvt.Core.Avalonia.Tests.Theme;
+using static Nvt.Core.Avalonia.Tests.Choice.ChoiceStylesRenderer;
 using static Nvt.Core.Avalonia.Tests.Toggle.ToggleTestHost;
 
 namespace Nvt.Core.Avalonia.Tests.Toggle;

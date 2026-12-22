@@ -3,21 +3,19 @@
 using Nvt.Core.Launcher.Activation;
 using Nvt.Core.Launcher.Contracts;
 using Nvt.Core.Launcher.Persistence;
+using Nvt.Core.Launcher.Setup;
 
 namespace Nvt.Core.Launcher.Coordination;
 
 /// <summary>Single Application owner for Bootstrap launcher selection, readiness, and exact rollback.</summary>
 public sealed partial class LauncherBootstrapCoordinator
 {
-    /// <summary>The bounded default nested READY deadline.</summary>
-    public static readonly TimeSpan DefaultReadyDeadline = TimeSpan.FromSeconds(20);
-    /// <summary>The dedicated short startup writer contention budget.</summary>
-    public static readonly TimeSpan StartupWriterLeaseTimeout = TimeSpan.FromMilliseconds(250);
+    /// <summary>Setup and the App reload after READY wait for the state writer until acquisition or cancellation. Bootstrap uses <see cref="ManagedLauncherEntryCoordinator.StartupHangGuard"/>.</summary>
+    public static readonly TimeSpan StartupWriterLeaseTimeout = Timeout.InfiniteTimeSpan;
     private readonly IVersionManagerStateStore _appStateStore;
     private readonly ILauncherBootstrapStateStore _launcherStateStore;
     private readonly string _managedRoot;
     private readonly IManagedLauncherProcess _process;
-    private readonly TimeSpan _readyDeadline;
     private readonly IInstalledLauncherRepository _repository;
     private readonly string _statePath;
 
@@ -28,8 +26,7 @@ public sealed partial class LauncherBootstrapCoordinator
         IVersionManagerStateStore appStateStore,
         ILauncherBootstrapStateStore launcherStateStore,
         IInstalledLauncherRepository repository,
-        IManagedLauncherProcess process,
-        TimeSpan? readyDeadline = null)
+        IManagedLauncherProcess process)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(statePath);
         _managedRoot = ManagedRootPathIdentity.Normalize(managedRoot);
@@ -38,15 +35,13 @@ public sealed partial class LauncherBootstrapCoordinator
         _launcherStateStore = launcherStateStore ?? throw new ArgumentNullException(nameof(launcherStateStore));
         _repository = repository ?? throw new ArgumentNullException(nameof(repository));
         _process = process ?? throw new ArgumentNullException(nameof(process));
-        _readyDeadline = readyDeadline ?? DefaultReadyDeadline;
-        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(_readyDeadline, TimeSpan.Zero);
     }
 
     /// <summary>Runs one launcher selection and recorded fallback transaction.</summary>
     public async ValueTask<LauncherBootstrapResult> RunAsync(CancellationToken cancellationToken)
     {
         VersionManagerWriteLeaseResult lease = await _appStateStore.TryAcquireWriteLeaseAsync(
-            StartupWriterLeaseTimeout,
+            ManagedLauncherEntryCoordinator.StartupHangGuard,
             cancellationToken).ConfigureAwait(false);
         if (!lease.IsAcquired)
         {
@@ -106,7 +101,7 @@ public sealed partial class LauncherBootstrapCoordinator
                     return Result(LauncherBootstrapOutcome.StateUnavailable, failed: active);
                 }
                 lease.Dispose();
-                return await LaunchExistingAsync(
+                return await LaunchAsync(isCandidate: false,
                     appState,
                     launcherState!,
                     active,
@@ -171,7 +166,7 @@ public sealed partial class LauncherBootstrapCoordinator
                     return Result(LauncherBootstrapOutcome.StateUnavailable, failed: desired);
                 }
                 lease.Dispose();
-                return await LaunchExistingAsync(
+                return await LaunchAsync(isCandidate: false,
                     appState,
                     launcherState,
                     desired,
@@ -196,7 +191,7 @@ public sealed partial class LauncherBootstrapCoordinator
                 return Result(LauncherBootstrapOutcome.StateUnavailable);
             }
             lease.Dispose();
-            return await LaunchCandidateAsync(
+            return await LaunchAsync(isCandidate: true,
                 appState,
                 launcherState,
                 desired,
@@ -210,7 +205,8 @@ public sealed partial class LauncherBootstrapCoordinator
         }
     }
 
-    private async ValueTask<LauncherBootstrapResult> LaunchExistingAsync(
+    private async ValueTask<LauncherBootstrapResult> LaunchAsync(
+        bool isCandidate,
         VersionManagerState appState,
         LauncherBootstrapState launcherState,
         ManagedLauncherIdentity launcher,
@@ -226,54 +222,25 @@ public sealed partial class LauncherBootstrapCoordinator
             _statePath,
             launcher,
             executableLease,
-            _readyDeadline,
+            ManagedLauncherEntryCoordinator.StartupHangGuard,
             cancellationToken).ConfigureAwait(false);
         return start.Outcome switch
         {
             LauncherProcessStartOutcome.Ready =>
-                await ValidateExistingReadyAsync(launcher, start.ReadyAdmission, cancellationToken)
-                    .ConfigureAwait(false),
+                isCandidate
+                    ? await CommitCandidateReadyAsync(launcher, start.ReadyAdmission, cancellationToken)
+                        .ConfigureAwait(false)
+                    : await ValidateExistingReadyAsync(launcher, start.ReadyAdmission, cancellationToken)
+                        .ConfigureAwait(false),
             LauncherProcessStartOutcome.TerminationUnconfirmed =>
                 Result(LauncherBootstrapOutcome.TerminationUnconfirmed, failed: launcher),
             LauncherProcessStartOutcome.StartFailed or
             LauncherProcessStartOutcome.ExitedBeforeReady or
             LauncherProcessStartOutcome.ReadyTimeout or
             LauncherProcessStartOutcome.InvalidReadySignal =>
-                await ClearActiveLaunchAsync(launcher, cancellationToken).ConfigureAwait(false),
-            _ => throw new InvalidOperationException("Managed launcher returned an undefined process outcome."),
-        };
-    }
-
-    private async ValueTask<LauncherBootstrapResult> LaunchCandidateAsync(
-        VersionManagerState appState,
-        LauncherBootstrapState launcherState,
-        ManagedLauncherIdentity candidate,
-        IManagedExecutableLaunchLease executableLease,
-        CancellationToken cancellationToken)
-    {
-        if (HasCrossJournalConflict(appState, launcherState))
-        {
-            return Result(LauncherBootstrapOutcome.AppMutationPending, failed: candidate);
-        }
-        LauncherProcessStartResult start = await _process.StartUntilReadyAsync(
-            _managedRoot,
-            _statePath,
-            candidate,
-            executableLease,
-            _readyDeadline,
-            cancellationToken).ConfigureAwait(false);
-        return start.Outcome switch
-        {
-            LauncherProcessStartOutcome.Ready =>
-                await CommitCandidateReadyAsync(candidate, start.ReadyAdmission, cancellationToken)
-                    .ConfigureAwait(false),
-            LauncherProcessStartOutcome.TerminationUnconfirmed =>
-                Result(LauncherBootstrapOutcome.TerminationUnconfirmed, failed: candidate),
-            LauncherProcessStartOutcome.StartFailed or
-            LauncherProcessStartOutcome.ExitedBeforeReady or
-            LauncherProcessStartOutcome.ReadyTimeout or
-            LauncherProcessStartOutcome.InvalidReadySignal =>
-                await RecordAndLaunchRollbackAsync(candidate, cancellationToken).ConfigureAwait(false),
+                isCandidate
+                    ? await RecordAndLaunchRollbackAsync(launcher, cancellationToken).ConfigureAwait(false)
+                    : await ClearActiveLaunchAsync(launcher, cancellationToken).ConfigureAwait(false),
             _ => throw new InvalidOperationException("Managed launcher returned an undefined process outcome."),
         };
     }
@@ -283,15 +250,9 @@ public sealed partial class LauncherBootstrapCoordinator
         ManagedVersionAdmission? readyAdmission,
         CancellationToken cancellationToken)
     {
-        using VersionManagerWriteLeaseResult lease = await _appStateStore.TryAcquireWriteLeaseAsync(
-            StartupWriterLeaseTimeout,
-            cancellationToken).ConfigureAwait(false);
-        if (!lease.IsAcquired)
-        {
-            return Result(LauncherBootstrapOutcome.StateUnavailable, failed: candidate);
-        }
-        (LauncherBootstrapOutcome issue, VersionManagerState? appState, LauncherBootstrapState? launcherState) =
-            await LoadConsistentStatesAsync(cancellationToken).ConfigureAwait(false);
+        using StartupStateLease lease = await AcquireStartupStateLeaseAsync(cancellationToken)
+            .ConfigureAwait(false);
+        (LauncherBootstrapOutcome issue, VersionManagerState? appState, LauncherBootstrapState? launcherState) = lease.States;
         if (issue != LauncherBootstrapOutcome.Ready)
         {
             return Result(issue, failed: candidate);
@@ -316,15 +277,9 @@ public sealed partial class LauncherBootstrapCoordinator
         ManagedLauncherIdentity candidate,
         CancellationToken cancellationToken)
     {
-        using VersionManagerWriteLeaseResult lease = await _appStateStore.TryAcquireWriteLeaseAsync(
-            StartupWriterLeaseTimeout,
-            cancellationToken).ConfigureAwait(false);
-        if (!lease.IsAcquired)
-        {
-            return Result(LauncherBootstrapOutcome.StateUnavailable, failed: candidate);
-        }
-        (LauncherBootstrapOutcome issue, VersionManagerState? appState, LauncherBootstrapState? launcherState) =
-            await LoadConsistentStatesAsync(cancellationToken).ConfigureAwait(false);
+        using StartupStateLease lease = await AcquireStartupStateLeaseAsync(cancellationToken)
+            .ConfigureAwait(false);
+        (LauncherBootstrapOutcome issue, VersionManagerState? appState, LauncherBootstrapState? launcherState) = lease.States;
         if (issue != LauncherBootstrapOutcome.Ready)
         {
             return Result(issue, failed: candidate);
@@ -384,7 +339,7 @@ public sealed partial class LauncherBootstrapCoordinator
             _statePath,
             rollback,
             executableLease,
-            _readyDeadline,
+            ManagedLauncherEntryCoordinator.StartupHangGuard,
             cancellationToken).ConfigureAwait(false);
         if (start.Outcome != LauncherProcessStartOutcome.Ready)
         {
@@ -394,15 +349,13 @@ public sealed partial class LauncherBootstrapCoordinator
                     : LauncherBootstrapOutcome.RollbackUnavailable,
                 failed: pending.Candidate);
         }
-        using VersionManagerWriteLeaseResult lease = await _appStateStore.TryAcquireWriteLeaseAsync(
-            StartupWriterLeaseTimeout,
-            cancellationToken).ConfigureAwait(false);
+        using StartupStateLease lease = await AcquireStartupStateLeaseAsync(cancellationToken)
+            .ConfigureAwait(false);
         if (!lease.IsAcquired)
         {
             return Result(LauncherBootstrapOutcome.StateUnavailable, failed: pending.Candidate);
         }
-        (LauncherBootstrapOutcome issue, VersionManagerState? reloadedApp, LauncherBootstrapState? reloaded) =
-            await LoadConsistentStatesAsync(cancellationToken).ConfigureAwait(false);
+        (LauncherBootstrapOutcome issue, VersionManagerState? reloadedApp, LauncherBootstrapState? reloaded) = lease.States;
         ManagedVersionAdmission? activeAdmission = reloadedApp is null ? null : FindActiveAdmission(reloadedApp);
         if (issue != LauncherBootstrapOutcome.Ready ||
             reloadedApp!.PendingActivation is not null ||
@@ -423,15 +376,13 @@ public sealed partial class LauncherBootstrapCoordinator
         ManagedVersionAdmission? readyAdmission,
         CancellationToken cancellationToken)
     {
-        using VersionManagerWriteLeaseResult lease = await _appStateStore.TryAcquireWriteLeaseAsync(
-            StartupWriterLeaseTimeout,
-            cancellationToken).ConfigureAwait(false);
+        using StartupStateLease lease = await AcquireStartupStateLeaseAsync(cancellationToken)
+            .ConfigureAwait(false);
         if (!lease.IsAcquired)
         {
             return Result(LauncherBootstrapOutcome.StateUnavailable, failed: launcher);
         }
-        (LauncherBootstrapOutcome issue, VersionManagerState? appState, LauncherBootstrapState? launcherState) =
-            await LoadConsistentStatesAsync(cancellationToken).ConfigureAwait(false);
+        (LauncherBootstrapOutcome issue, VersionManagerState? appState, LauncherBootstrapState? launcherState) = lease.States;
         ManagedVersionAdmission? activeAdmission = appState is null ? null : FindActiveAdmission(appState);
         if (issue != LauncherBootstrapOutcome.Ready ||
             appState!.PendingMutation is not null ||
@@ -452,15 +403,13 @@ public sealed partial class LauncherBootstrapCoordinator
         ManagedLauncherIdentity launcher,
         CancellationToken cancellationToken)
     {
-        using VersionManagerWriteLeaseResult lease = await _appStateStore.TryAcquireWriteLeaseAsync(
-            StartupWriterLeaseTimeout,
-            cancellationToken).ConfigureAwait(false);
+        using StartupStateLease lease = await AcquireStartupStateLeaseAsync(cancellationToken)
+            .ConfigureAwait(false);
         if (!lease.IsAcquired)
         {
             return Result(LauncherBootstrapOutcome.StateUnavailable, failed: launcher);
         }
-        (LauncherBootstrapOutcome issue, VersionManagerState? appState, LauncherBootstrapState? state) =
-            await LoadConsistentStatesAsync(cancellationToken).ConfigureAwait(false);
+        (LauncherBootstrapOutcome issue, VersionManagerState? appState, LauncherBootstrapState? state) = lease.States;
         if (issue != LauncherBootstrapOutcome.Ready || state!.Pending is not
             { Candidate: var guarded, Phase: LauncherActivationPhase.ActiveLaunchRecorded } ||
             guarded != launcher)
@@ -471,6 +420,36 @@ public sealed partial class LauncherBootstrapCoordinator
         return await TrySaveLauncherStateAsync(appState!, cleared, cancellationToken).ConfigureAwait(false)
             ? Result(LauncherBootstrapOutcome.StartFailed, failed: launcher)
             : Result(LauncherBootstrapOutcome.StateUnavailable, failed: launcher);
+    }
+
+    private async ValueTask<StartupStateLease> AcquireStartupStateLeaseAsync(CancellationToken cancellationToken)
+    {
+        VersionManagerWriteLeaseResult? writer = await _appStateStore.TryAcquireWriteLeaseAsync(
+            ManagedLauncherEntryCoordinator.StartupHangGuard,
+            cancellationToken).ConfigureAwait(false);
+        try
+        {
+            (LauncherBootstrapOutcome, VersionManagerState?, LauncherBootstrapState?) states = writer.IsAcquired
+                ? await LoadConsistentStatesAsync(cancellationToken).ConfigureAwait(false)
+                : (LauncherBootstrapOutcome.StateUnavailable, null, null);
+            var scope = new StartupStateLease(writer, states);
+            writer = null;
+            return scope;
+        }
+        finally
+        {
+            writer?.Dispose();
+        }
+    }
+
+    private sealed class StartupStateLease(
+        VersionManagerWriteLeaseResult writer,
+        (LauncherBootstrapOutcome, VersionManagerState?, LauncherBootstrapState?) states) : IDisposable
+    {
+        internal bool IsAcquired => writer.IsAcquired;
+        internal (LauncherBootstrapOutcome, VersionManagerState?, LauncherBootstrapState?) States => states;
+
+        public void Dispose() => writer.Dispose();
     }
 
     private async ValueTask<(LauncherBootstrapOutcome, VersionManagerState?)> LoadAppStateAsync(

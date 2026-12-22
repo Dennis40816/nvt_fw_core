@@ -14,7 +14,7 @@ namespace Nvt.Core.Avalonia.Tests.LogConsole;
 public sealed class ConsoleAutomationStateTests
 {
     [AvaloniaFact]
-    public void Select_UnacceptedRequest_DoesNotAssignViewState()
+    public void SelectUnacceptedRequestDoesNotAssignViewState()
     {
         using var content = new InMemoryLogTextContent("message");
         using var projection = Project(Row(content));
@@ -25,7 +25,10 @@ public sealed class ConsoleAutomationStateTests
             var original = view.ViewState;
             var requests = new List<ConsoleViewState>();
             view.ViewStateRequested += (_, state) => requests.Add(state);
-            Assert.IsType<ConsoleRowAutomationPeer>(List(view).GetChildren()![0]).Select();
+            var selection = Assert.IsAssignableFrom<ISelectionItemProvider>(
+                List(view).GetChildren()![0].GetProvider<ISelectionItemProvider>());
+
+            selection.Select();
             Assert.Same(original, view.ViewState);
             Assert.Equal([1L], Assert.Single(requests).Selection);
         }

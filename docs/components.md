@@ -8,7 +8,7 @@ This plan combines the module inventory with the accelerated assignments. NVT CO
 
 ## Roadmap
 
-Dates, versions and the status of planned work are in [ROADMAP.md](../ROADMAP.md). This file records where each module lives and where it came from.
+Planned work, target versions and their order are in the private roadmap, linked from [ROADMAP.md](../ROADMAP.md). This file records where each module lives and where it came from.
 
 ## Components
 
@@ -51,7 +51,7 @@ For shared-CI progress, use the [single status table](shared-ci/README.md#curren
 
 | Module | Source tool | Owning session | Target library | Target folder | Stage | Status |
 |---|---|---|---|---|---|---|
-| Codex dispatch queue | Commander; NVT Core | NVT CORE | Tool scripts | `tools/codex-queue/` | 1 → 2 | Merged into `main`; uses Codex defaults for model and effort, and the fast service tier on every run. |
+| Codex dispatch queue | Commander; NVT Core | NVT CORE | Tool scripts | `tools/codex-queue/` | 1 → 2 | Merged into `main`; uses Codex defaults for model and effort, and the standard service tier unless a run passes `-Fast`. |
 | Windows scheduler | Commander; NVT Core | NVT CORE | Tool scripts | `tools/nvt-sched/` | 1 → 2 | Merged into `main`; the owner registered the task on a real machine. |
 | Repository checker engines | NFC; NFH; NFU | NVT CORE | Checker scripts | `tools/repo-checks/` | 1 → 2 | Merged into `main` with NFC's engines; tools supply their own policy values. |
 | GitHub App writes | NVT Core; NFC | NVT CORE | PowerShell module | `tools/gh-app/` | 1 → 2 | Module added with offline tests; repository adoption follows separately. |
@@ -65,9 +65,10 @@ For shared-CI progress, use the [single status table](shared-ci/README.md#curren
 | Shared icon names and style | Core | Core | `Nvt.Core.Avalonia` | `src/Nvt.Core.Avalonia/Icons/` | 1 → 2 | Shared [icon names and style](core/modules/Icons.md) added. Applications adopt separately. |
 | Reveal focus and tooltips | NFC | NVT CORE | `Nvt.Core.Avalonia` | `src/Nvt.Core.Avalonia/Focus/` | 1 → 2 | Merged into `main`; NFC adopts first. |
 | Loading, progress, and cancellation surface | NFC; NFH; NFU | NVT CORE | `Nvt.Core.Avalonia` | `src/Nvt.Core.Avalonia/Progress/` | 1 → 2 | Part of the Progress module; UI controls follow the data and job tasks. NFC adopts first. |
-| Cards, dialogs, and input controls | NFH | NFH | `Nvt.Core.Avalonia` | `src/Nvt.Core.Avalonia/Primitives/`; `src/Nvt.Core.Avalonia/Inputs/`; `src/Nvt.Core.Avalonia/Panels/`; `src/Nvt.Core.Avalonia/Dialogs/` | 1 → 2 | Pull requests open; NFH adoption follows its Avalonia 12 upgrade. |
+| Cards, dialogs, and input controls | NFH | NFH | `Nvt.Core`; `Nvt.Core.Avalonia` | `src/Nvt.Core/Inputs/`; `src/Nvt.Core/Layout/`; `src/Nvt.Core.Avalonia/Primitives/`; `src/Nvt.Core.Avalonia/Inputs/`; `src/Nvt.Core.Avalonia/Panels/`; `src/Nvt.Core.Avalonia/Dialogs/` | 1 → 2 | NumberScrubber delegates numeric rules to `Nvt.Core.Inputs.DecimalInputRules`; pure xUnit coverage lives in Core. See [Inputs](core/modules/Inputs.md). [Primitives](core/modules/Primitives.md): `BalancedWrapPanel` delegates numeric wrapping, balancing and positions to `Nvt.Core.Layout.BalancedWrapLayout`; its public API is unchanged. NFH adoption follows its Avalonia 12 upgrade. |
 | Message Center and diagnostic presentation | NFC | NFC | `Nvt.Core`; `Nvt.Core.Avalonia` | `src/Nvt.Core/MessageCenter/`; `src/Nvt.Core.Avalonia/MessageCenter/` | 2 | Display contract and session, refresh coordinator, and export workflow (M01–M03) merged into `main`; the [presentation view model](core/modules/MessageCenter.md) (M04) is in `Nvt.Core.Avalonia`; product providers, reports, and export destinations stay in NFC. |
 | Report lists and history presentation | NFC | NFC | `Nvt.Core`; `Nvt.Core.Avalonia` | `src/Nvt.Core/ReportList/`; `src/Nvt.Core.Avalonia/ReportList/` | 1 → 2 | Indexed read-only lists merged into `main`; the windowed and load-more [paging models](core/modules/ReportList.md) with `ReportListLabels` in an open pull request; product schemas and export policy stay in NFC. |
+| History tree | NVT Core | NVT CORE | `Nvt.Core` (`Nvt.Core.History.HistoryEntry`); `Nvt.Core.Avalonia` (`HistoryTreeView`) | `src/Nvt.Core/History/`; `src/Nvt.Core.Avalonia/History/` | 1 | New module with no source tool, so it has no zero-difference baseline. Unreleased and not yet used by a tool. See [History](core/modules/History.md). |
 | Console | NFH | NFH | `Nvt.Core`; `Nvt.Core.Avalonia` | `src/Nvt.Core/LogConsole/`; `src/Nvt.Core.Avalonia/LogConsole/` | 2 | The [model, controller, toolbar and list](core/modules/LogConsole.md) are merged into `main`. Row interaction is in review. NFH trial first; full shared import planned by 10-18. |
 | Shell, navigation, and workspace | NFC | NFC | `Nvt.Core`; `Nvt.Core.Avalonia` | `src/Nvt.Core/Shell/`; `src/Nvt.Core.Avalonia/Shell/` | 2 | Navigation history (#54) and the page host helpers (#77) merged into `main`; guards and shortcuts stay in NFC. |
 | Localization and accessibility resources | NFC | NFC | `Nvt.Core` | `src/Nvt.Core/Locale/` | 1 → 2 | Common text merged into `main`; only common strings are shared. |
@@ -84,6 +85,7 @@ For shared-CI progress, use the [single status table](shared-ci/README.md#curren
 |---|---|---|---|---|---|---|
 | JSON/settings codec and latest-save coordinator | NFC | NVT CORE | `Nvt.Core` | `src/Nvt.Core/Persistence/` | 1 → 2 | Merged into `main`; NFC adopts first. |
 | Atomic stream output | NFU | NVT CORE | `Nvt.Core` | `src/Nvt.Core/IO/` | 1 → 2 | Merged into `main`; NFU adopts in its next 0.2.x patch. |
+| [File picker, clipboard, text export and build channel](core/modules/Dialogs.md#platform-file-and-clipboard-helpers) | NFH (`d5b5d131`); NFC compared only | NVT CORE | `Nvt.Core`; `Nvt.Core.Avalonia` | `src/Nvt.Core/IO/`; `src/Nvt.Core/Hosting/`; `src/Nvt.Core.Avalonia/Dialogs/` | 1 → 2 | Shared mechanisms extracted; no adopting tool yet. Product options and UI policy stay in tools. |
 | Known folders and host environment readers | NFH | NVT CORE | `Nvt.Core` | `src/Nvt.Core/Hosting/` | 1 → 2 | New for the NFH rewrite; the readers are permanent seams. NFH replaces its direct calls. |
 | File path guard, bounded reads, and hashing | NFC | NFC | `Nvt.Core` | `src/Nvt.Core/Files/` | 1 → 2 | Bounded read in an open pull request; path guard and hashing planned. |
 | Process execution and containment | NFC | NFC | `Nvt.Core` | `src/Nvt.Core/Processes/` | 1 → 2 | Bounded output reader merged into `main`; execution, containment, and executable trust policy stay in each tool. |
@@ -92,6 +94,7 @@ For shared-CI progress, use the [single status table](shared-ci/README.md#curren
 | Observed UI event operations | NFC, NFH, NFU | NVT CORE | `Nvt.Core`; NFC verified source copy | `src/Nvt.Core/Threading/` | 3 | UiEventRunner added for H04; app handler migrations remain in their repositories. |
 | Coalesced refresh, undo, and UI dispatch | NFH | NFH | `Nvt.Core`; `Nvt.Core.Avalonia` | `src/Nvt.Core/Lifecycle/`; `src/Nvt.Core.Avalonia/Threading/` | 1 → 2 | Refresh and undo merged into `main`; UI dispatch in an open pull request. |
 | CSV quoting | NFU | NFU | `Nvt.Core` | `src/Nvt.Core/Csv/` | 1 → 2 | Pull request open; replay columns stay in NFU. |
+| Theme color math | New in Core | NVT CORE | `Nvt.Core` | `src/Nvt.Core/Theming/` | 2 | Color math for theme seeds. `ThemeSeeds` in `Nvt.Core.Avalonia` is the resource provider that uses it. |
 | Source-file navigation | NFU | NFU | `Nvt.Core` | `src/Nvt.Core/SourceFileNavigation/` | 1 → 2 | Pull request open; the tool supplies editor and operating-system policy. |
 | Universal result/validation framework | No shared source | NVT CORE | None | None | 0; excluded | No common implementation; retain product result types and built-in validation. |
 
@@ -100,7 +103,7 @@ For shared-CI progress, use the [single status table](shared-ci/README.md#curren
 | Module | Source tool | Owning session | Target library | Target folder | Stage | Status |
 |---|---|---|---|---|---|---|
 | Background job lifecycle | NFU | NVT CORE | `Nvt.Core` | `src/Nvt.Core/Progress/` | 1 → 2 | Part of the Progress module (owner, 2026-10-06); extraction in progress. |
-| Runtime Query automation transport and envelope | NFH | NFH | `Nvt.Core`; `Nvt.Core.Avalonia` | `src/Nvt.Core/RuntimeQuery/`; `src/Nvt.Core.Avalonia/RuntimeQuery/` | 1 → 2 | Transport, pipe security, command router, `--confirm` guard, command line and startup entry merged into `main`; the UI-thread step and server host are in `Nvt.Core.Avalonia`. Tool commands stay in each tool. |
+| Runtime Query automation transport and envelope | NFH | NFH | `Nvt.Core`; `Nvt.Core.Avalonia` | `src/Nvt.Core/RuntimeQuery/`; `src/Nvt.Core.Avalonia/RuntimeQuery/` | 1 → 2 | Transport, pipe security, command router, `--confirm` guard, command line and startup entry merged into `main`; page and exit decisions are in `Nvt.Core` ([frozen extraction baseline](core/modules/RuntimeQuery.md#frozen-page-and-exit-decision-baseline)); the UI-thread step, server host and deferred close remain in `Nvt.Core.Avalonia`. Tool commands stay in each tool. |
 
 ## NFH candidates (extract when a second tool needs them)
 

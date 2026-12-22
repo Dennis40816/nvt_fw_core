@@ -214,15 +214,7 @@ public sealed class EmbeddedManagedDistributionPayloadSource : IManagedDistribut
     private async ValueTask<DescriptorProjectionResult> ProjectDescriptorAsync(
         CancellationToken cancellationToken)
     {
-        Stream? descriptorStream;
-        try
-        {
-            descriptorStream = _openDescriptor();
-        }
-        catch (Exception exception) when (IsResourceUnavailable(exception))
-        {
-            return DescriptorProjectionResult.Failure(ManagedDistributionPayloadIssue.Unavailable);
-        }
+        Stream? descriptorStream = OpenResource(_openDescriptor);
         if (descriptorStream is null)
         {
             return DescriptorProjectionResult.Failure(ManagedDistributionPayloadIssue.Unavailable);
@@ -257,8 +249,7 @@ public sealed class EmbeddedManagedDistributionPayloadSource : IManagedDistribut
                 byte[] descriptorBytes = buffer.AsSpan(0, count).ToArray();
                 ManagedSetupPayloadDescriptor? document = _descriptorReader.ReadValidated(descriptorBytes);
                 return document is not null && document.Bootstrap is not null &&
-                    document.SourceCommit is { Length: 40 } &&
-                    document.SourceCommit.All(static c => c is >= '0' and <= '9' or >= 'a' and <= 'f') &&
+                    ContractValidation.IsLowerSourceCommit(document.SourceCommit) &&
                     ManagedAppVersion.TryParse(
                         document.LauncherVersion,
                         out ManagedAppVersion version) &&
@@ -308,15 +299,7 @@ public sealed class EmbeddedManagedDistributionPayloadSource : IManagedDistribut
 
     private ResourceLengthResult ObserveBootstrapLength()
     {
-        Stream? bootstrap;
-        try
-        {
-            bootstrap = _openBootstrap();
-        }
-        catch (Exception exception) when (IsResourceUnavailable(exception))
-        {
-            return new(0, ManagedDistributionPayloadIssue.Unavailable);
-        }
+        Stream? bootstrap = OpenResource(_openBootstrap);
         if (bootstrap is null)
         {
             return new(0, ManagedDistributionPayloadIssue.Unavailable);
@@ -342,15 +325,7 @@ public sealed class EmbeddedManagedDistributionPayloadSource : IManagedDistribut
         bool captureBytes,
         CancellationToken cancellationToken)
     {
-        Stream? bootstrap;
-        try
-        {
-            bootstrap = _openBootstrap();
-        }
-        catch (Exception exception) when (IsResourceUnavailable(exception))
-        {
-            return BootstrapReadResult.Failure(ManagedDistributionPayloadIssue.Unavailable);
-        }
+        Stream? bootstrap = OpenResource(_openBootstrap);
         if (bootstrap is null)
         {
             return BootstrapReadResult.Failure(ManagedDistributionPayloadIssue.Unavailable);
@@ -385,6 +360,18 @@ public sealed class EmbeddedManagedDistributionPayloadSource : IManagedDistribut
             {
                 return BootstrapReadResult.Failure(ManagedDistributionPayloadIssue.Unavailable);
             }
+        }
+    }
+
+    private static Stream? OpenResource(Func<Stream?> openResource)
+    {
+        try
+        {
+            return openResource();
+        }
+        catch (Exception exception) when (IsResourceUnavailable(exception))
+        {
+            return null;
         }
     }
 

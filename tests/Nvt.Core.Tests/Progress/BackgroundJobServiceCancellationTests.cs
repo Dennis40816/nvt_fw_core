@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 using Nvt.Core.Progress;
+using Nvt.Core.TestSupport;
 using Xunit;
 
 namespace Nvt.Core.Tests.Progress;
@@ -29,7 +30,7 @@ public sealed class BackgroundJobServiceCancellationTests
                 callbackStatus = service.Snapshot.Status;
             });
             started.SetResult();
-            await release.Task;
+            await release.Task.WaitAsync(TestContext.Current.CancellationToken);
             return "suppressed";
         }, observer: new InlineProgress<BackgroundJobSnapshot<string, string>>(update => updates.Add(update.Status)));
         try
@@ -89,13 +90,13 @@ public sealed class BackgroundJobServiceCancellationTests
                 secondCancel = service.Cancel();
                 tokenCancelledBeforeCompletion = token.IsCancellationRequested;
                 release.SetResult();
-                handle!.Completion.WaitAsync(TestContext.Current.CancellationToken).GetAwaiter().GetResult();
+                TaskBlock.UntilComplete(handle!.Completion.WaitAsync(TestContext.Current.CancellationToken));
                 sourceAliveAfterCompletion = !token.WaitHandle.WaitOne(0);
                 if (startNextJob)
                 {
                     next = service.Start(async (_, _) =>
                     {
-                        await releaseNext.Task;
+                        await releaseNext.Task.WaitAsync(TestContext.Current.CancellationToken);
                         return "next";
                     });
                 }
@@ -106,7 +107,7 @@ public sealed class BackgroundJobServiceCancellationTests
             token = jobToken;
             registration = jobToken.Register(() => Interlocked.Increment(ref callbacks));
             started.SetResult();
-            await release.Task;
+            await release.Task.WaitAsync(TestContext.Current.CancellationToken);
             return "suppressed";
         }, observer: observer);
         try
@@ -139,7 +140,7 @@ public sealed class BackgroundJobServiceCancellationTests
             releaseNext.TrySetResult();
             await handle.Completion.WaitAsync(TestContext.Current.CancellationToken);
             if (next is not null) await next.Completion.WaitAsync(TestContext.Current.CancellationToken);
-            registration.Dispose();
+            await registration.DisposeAsync();
         }
     }
 
@@ -168,9 +169,4 @@ public sealed class BackgroundJobServiceCancellationTests
     }
 
     private static TaskCompletionSource Signal() => new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-    private sealed class InlineProgress<T>(Action<T> report) : IProgress<T>
-    {
-        public void Report(T value) => report(value);
-    }
 }

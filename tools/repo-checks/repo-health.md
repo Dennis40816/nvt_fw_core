@@ -83,12 +83,12 @@ and contributing path. They never offset each other through repository totals.
 | `fakeClockDuplicates` | Candidate TimeProvider descendants, ClockState, and Fake/Manual/Test-prefixed Clock/TimeProvider names. The `*.TestSupport` project is the reviewed owner (conventions T2) and is exempt. `*.TestSupport.Tests` and every other project are not. |
 | `workspaceDuplicates` | Exact TestWorkspace types, or types directly containing Path.GetTempPath, Directory.CreateDirectory and Directory.Delete calls. Candidates require clone/ownership review. |
 | `timeWaitsInTests` | In a test project, a call to `Task.Delay`, `Thread.Sleep` or `SpinWait.SpinUntil`. Use `SignalWait` or `ManualTimeProvider`. Own ledger: `test-debt.json`. |
-| `elapsedAssertionsInTests` | In a test project, an `Assert.*` call whose arguments use an identifier containing `Elapsed` or `Stopwatch`. Own ledger. |
+| `elapsedAssertionsInTests` | In a test project, preserves the original elapsed/Stopwatch identifier check in `Assert.*`, without exemptions. Also traces TimeSpan local initializers and preceding assignments, await/parentheses, arithmetic/comparison operands, Total* access, and source helpers returning TimeSpan, Task<TimeSpan> or ValueTask<TimeSpan> through return expressions. Stopwatch.GetElapsedTime is a measurement. GetElapsedTime on a manual, fake, scripted, delegate or test clock/provider is not a measurement; clock provenance includes constructor injection, constructor field assignments, property initializers and this.field. Stopwatch is always a measurement. Does not trace call arguments, receivers, constructors, tuples, Task wrappers or other members as duration carriers. Own ledger. |
 | `tempPathInTests` | In a test project, `Path.GetTempPath`, `Path.GetTempFileName` or `Directory.CreateTempSubdirectory`. Use `TestWorkspace`. Own ledger. |
-| `sourceTextReadsInTests` | In a test project, a call to `ReadText`, `ReadAllText[Async]`, `ReadAllLines[Async]` or `OpenText`. Files under Architecture, Boundary, Layout or Snapshot names, and `Architecture.Tests` projects, are the sanctioned readers and are skipped. A call on a `TestFiles` receiver is fingerprinted as the same call on `File`, so moving a read to the shared helper keeps its fingerprint; a new `TestFiles` read still adds a finding. The receiver must read `TestFiles` or `Nvt.Core.TestSupport.TestFiles`, and the name is trusted only while no file outside a TestSupport project declares a type named `TestFiles`. The `*.TestSupport.Tests` projects, which test the helper itself (the project folder is `tests/<name>.TestSupport.Tests`), do not count `TestFiles` reads. Own ledger. |
+| `sourceTextReadsInTests` | In a test project, a call to `ReadText`, `ReadAllText[Async]`, `ReadAllLines[Async]`, `ReadLines[Async]` or `OpenText`. Files under Architecture, Boundary, Layout or Snapshot names, and `Architecture.Tests` projects, are the sanctioned readers and are skipped. A call on a `TestFiles` receiver is fingerprinted as the same call on `File`, so moving a read to the shared helper keeps its fingerprint; a new `TestFiles` read still adds a finding. The receiver must read `TestFiles` or `Nvt.Core.TestSupport.TestFiles`, and the name is trusted only while no file outside a TestSupport project declares a type named `TestFiles`. The `*.TestSupport.Tests` projects, which test the helper itself (the project folder is `tests/<name>.TestSupport.Tests`), do not count `TestFiles` reads. Own ledger. |
 | `headlessSessionSetups` | In a test project, `UseHeadless`, `HeadlessUnitTestSession.StartNew` or `GetOrStartForAssembly`, and the `AvaloniaTestApplication` assembly attribute. Each test assembly needs one setup. Own ledger. |
-| `childProcessInTests` | In a test project, `new Process`, `new ProcessStartInfo` and `Process.Start`. Use `ChildProcessFixture`. Own ledger. |
-| `sameNameFakes` | In a test project, a non-partial type named `Fake`, `Stub`, `Spy`, `Mock`, `Recording` or `Dummy` plus an upper-case letter, declared in two or more files. Every participant is a finding. Own ledger. |
+| `childProcessInTests` | In a test project, `new Process`, `new ProcessStartInfo` (including target-typed `new()` using the resolved type) and `Process.Start`. Both creation spellings share a fingerprint. Use `ChildProcessFixture`. Own ledger. |
+| `sameNameFakes` | In a test project, a non-partial type named `Fake`, `Stub`, `Spy`, `Mock`, `Recording` or `Dummy` plus an upper-case letter, declared in two or more files. The reviewed names `InlineProgress` and `UnusedRepositories` also count. Every participant is a finding. Own ledger. |
 | `sourceTextAssertions` | Discovery: ReadText, ReadAllText/Lines/Bytes (including Async), OpenText; Contains/DoesNotContain/Matches/DoesNotMatch calls in the same file. All locations retained, with a separate Architecture.Tests or Tests+Architecture/Boundary/Layout/Snapshot filter flag. These counts do not prove source dependence. |
 
 Tracked C# source is measured in Git trees; standalone fixture trees use all files.
@@ -186,23 +186,25 @@ The lock records `schemaVersion=1`, `coreCommit` and a `files` map.
 The commit uses 40 lowercase hex digits.
 Each SHA-256 uses 64 lowercase hex digits.
 The map requires the six distributed filenames.
-It also accepts `repo-health.ps1` as a verified file.
-The manifest lists the checker in `verifiedFiles`.
-The generator does not distribute the checker.
+It also accepts `repo-health.ps1` and `dup_ratchet.py` as verified files.
+The manifest lists both in `verifiedFiles`.
+The generator does not distribute them.
 Hash inputs use raw LF UTF-8 bytes without a BOM.
 No Git filters apply.
-An old application lock without `repo-health.ps1` skips the checker hash and blob checks.
+An old application lock may omit either verified entry.
+It skips the hash and blob checks for that file.
 All six distributed file checks still apply.
 
 An application supplies `-CoreRoot <local approved Core checkout>` for Git blob checks.
 Each distributed copy must match its canonical blob at `coreCommit`.
-The running checker (`$PSCommandPath`) must match `tools/repo-checks/repo-health.ps1` at that pin.
-Its SHA-256 must also match the lock when the checker entry is present.
-When the lock has the checker entry, a missing checker path, a BOM or a CR is a tool error.
-A pull request cannot drop the entry that the base lock has.
+The running checker and `dup_ratchet.py` beside it must match their canonical files at that pin.
+Their canonical paths are `tools/repo-checks/repo-health.ps1` and `tools/repo-checks/dup_ratchet.py`.
+Each file must match its lock SHA-256 when its entry is present.
+For a verified entry, a missing file, a BOM or a CR is a tool error.
+A pull request cannot drop an entry that the base lock has.
 A lock-only run with `-BaseRef` also rejects a lock that adds the entry to a base lock without it, because the base
 lock has no hash to compare. That change is a pin synchronization with `-CoreRoot`.
-Core also requires that the running script has the same bytes as `tools/repo-checks/repo-health.ps1` of its tree.
+Core also requires that both files beside the running checker have the same bytes as their canonical tree files.
 The checker trusts the checkout named by `-CoreRoot`.
 The owner reviews changes to CI and the checker that select this checkout.
 The Core checkout needs a full clone.
@@ -211,11 +213,11 @@ An application may move its pin only with `-CoreRoot`.
 The new pin must be reachable from that checkout's HEAD.
 It must descend from the previous pin.
 The six copies must match the new pin.
-The checker must match the new pin when its lock entry is present.
+Each verified file must match the new pin when its lock entry is present.
 
 Without `-CoreRoot`, an application runs in lock-only mode.
 Each distributed file must match its lock hash.
-The running checker must match its lock hash when that entry is present.
+Each verified file beside the running checker must match its lock hash when its entry is present.
 With `-BaseRef`, every lock hash must equal the merge-base lock.
 The pin must also equal the merge-base pin.
 Without `-BaseRef`, the pin must equal the committed HEAD pin.
@@ -223,8 +225,8 @@ Application CI must always pass `-BaseRef`.
 Without it, matching edits to a file and its lock hash are accepted.
 
 Core compares each distributed copy with its canonical file and lock hash.
-Core always requires the `repo-health.ps1` lock entry.
-It compares that hash with `tools/repo-checks/repo-health.ps1` in the working tree.
+Core always requires both verified lock entries.
+It compares each hash with its canonical file in the working tree.
 The old application lock exception does not apply to Core.
 A Core change updates the canonical file, any distributed copy, the manifest and the lock hash.
 The pin may stay behind the tree.
@@ -233,7 +235,7 @@ The pin must belong to HEAD's history.
 Core needs a full clone (`fetch-depth: 0`).
 A moved pin must descend from the previous pin.
 Its six canonical bundle files must match this tree.
-Its checker blob must also match this tree.
+Its verified blobs must also match this tree.
 Core ignores `-CoreRoot`.
 The owner reviews the Core change.
 The steps are in `csharp/README.md`.
@@ -334,6 +336,55 @@ repository root.
 Adopt runs after the build and format stages. A failure of those stages stops it first. New analyzer
 warning IDs without a ledger entry and format findings cannot be adopted with it.
 
+### Duplicate-code ratchet
+
+When `eng/code-health/dup-baseline.json` exists, Verify also runs `dup_ratchet.py`
+next to the checker, using Python 3.10 or later on PATH. No workflow change is needed in Core.
+The lock must include `dup_ratchet.py` before this step can run.
+Verify and LowerBaseline check bundle drift before this step.
+Immediately before it runs, the helper is hashed again against the lock that the drift check verified.
+An old application lock without that entry works only while this baseline is absent.
+It finds exact C# token runs of at least 75 tokens under `src/`, ignoring comments and using
+directives. It excludes `bin`, `obj`, `.g.cs`, `.g.i.cs` and `.designer.cs`; tracked and
+untracked non-ignored source files both count. Every copy counts, and overlapping groups
+count each token once per file.
+
+- Above the total baseline: Verify fails and prints the growing files and line ranges.
+- Below it: Verify fails and asks for `-Mode LowerBaseline` in the same change.
+- With `-BaseRef`, the working baseline cannot exceed the merge-base baseline. A missing
+  baseline at that ref permits first introduction. Without `-BaseRef`, HEAD is the ceiling.
+- LowerBaseline writes a lower total and never raises it. It runs this step only after the
+  other health checks pass. Include `eng/code-health/dup-baseline.json` with the code change.
+- Without the file, the checker skips this step and needs no Python for it. When the file exists at
+  the base ref, removing it fails Verify.
+
+This is a total-only ratchet: removing an old copy can offset a new one. Differently written
+implementations and non-C# code are outside its scope. The `files` map provides diagnostics,
+not separate ceilings. The JSON keeps the source tool's `config` and `repos` format.
+
+An application enables it by seeding its own baseline once, then including it in the change:
+
+```powershell
+python -B tools/repo-checks/dup_ratchet.py --repo nfc --root . --update
+```
+
+Replace `nfc` with the application's repo key. For a checker in `.core`, run
+`.core/tools/repo-checks/dup_ratchet.py` with the same arguments from the application root.
+A local checker copy also needs `dup_ratchet.py` next to `repo-health.ps1`. Synchronize both
+from the same approved Core commit. Keep the existing lock/pin synchronization rules.
+The helper is verified, not distributed. Its optional lock entry is defined in the schema.
+
+To run only this Verify step without building a solution, from the repository root:
+
+```powershell
+. ./tools/repo-checks/repo-health.ps1 -FunctionsOnly
+$Root = (Get-Location).Path
+$Repo = 'core'
+$script:AllowedCommit = 'origin/main'
+Test-BundleDrift
+if ((Invoke-DupRatchet) -ne 0) { throw 'Duplicate-code ratchet failed' }
+```
+
 ### Test-duplication ledger
 
 The seven test rules above (`timeWaitsInTests` to `sameNameFakes`) answer to the testing
@@ -354,11 +405,49 @@ A file is a test file when its path has a `tests` or `test` folder or a folder e
   It also fails with `run LowerBaseline` when a recorded fingerprint shrinks and the ledger
   was not lowered. LowerBaseline lowers the ledger and never adds to it.
 - The ledger of the base ref is the ceiling. A ledger that grows, or is deleted, against
-  the base ref fails. When the base ref has no ledger, the change is the first enrollment.
+  the base ref fails, except for the revision adoption below. When the base ref has no ledger, the change is the first enrollment.
 - When the ledger is missing and a test rule has findings, Verify fails and names
   `EnrollTestDebt`.
 - A repository that pins this script must seed its own ledger in its gate pull request.
   `baseline.json` and the bundle schema do not change.
+
+### Adopting test rules revision 2
+
+The script declares `TestRulesRevision = 2`. An absent `testRulesRevision` in the test
+ledger means revision 1. The revision can never decrease or exceed the script revision.
+Verify permits new fingerprints and increased existing counts against the merge-base
+ledger only when the current revision is higher
+than the base revision and equals the script revision. The whole change must leave
+all `.cs`, `.csproj` and `.props` paths unchanged, except
+`eng/code-health/projects.props`. Outside this adoption, fingerprints and counts can only shrink.
+The check covers the whole Git repository and requires `-Root` to be its root.
+
+```powershell
+./tools/repo-checks/repo-health.ps1 -Mode AdoptTestDebt -Repo core -Root . -Solution Nvt.Core.sln -BaseRef origin/main
+./tools/repo-checks/repo-health.ps1 -Mode Verify -Repo core -Root . -Solution Nvt.Core.sln -BaseRef origin/main
+```
+
+`AdoptTestDebt` measures syntax (with evaluated Compile ownership when `-Solution`
+is given), appends missing measured fingerprints, updates existing measured counts
+and writes the script revision. It removes findings no longer measured.
+It requires an existing ledger and `-BaseRef`, applies the same revision/source checks
+as Verify and writes nothing on failure. Unchanged source can gain counts when two
+creation spellings in one member now share a fingerprint. Explicit `new Process()`
+and `new ProcessStartInfo() { ... }` retain their original hashes, including `()`;
+only target-typed creation is rebuilt to match the explicit spelling. It never
+writes `baseline.json`. Review the added entries, including legitimate uses still
+counted by the original identifier rule. Alias tracing excludes call arguments,
+receivers, constructors, tuples, Task wrappers and members other than TimeSpan Total*.
+Complete Verify remains required after adoption. Once the
+base has revision 2, further growth fails even if this mode is run again.
+
+An application repository that pins this script first synchronizes the reviewed
+checker and its `repo-health.ps1` lock hash/pin using its existing bundle workflow.
+In a change without C#, project or props edits (except `projects.props`), run
+`AdoptTestDebt` with the application's repo key, solution, checker path and base ref,
+then run Verify and include its own `test-debt.json`. When moving the pin in the same
+change, pass `-CoreRoot` to Verify as required by the provenance check. Do not copy
+Core's test ledger. A first enrollment writes the current script revision directly.
 
 ### First enrollment (seeding)
 

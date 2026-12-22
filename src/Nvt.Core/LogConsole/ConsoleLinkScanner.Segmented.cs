@@ -17,48 +17,82 @@ public static partial class ConsoleLinkScanner
         var text = new SegmentedCursor(content);
         var spans = new List<ConsoleLinkSpan>();
         var excluded = new List<(int Start, int Length)>();
+        var context = new ScanContext(text, spans, excluded);
+
+        // URLs reserve their ranges before any path candidates are considered.
+        ScanUrls(ref context);
+
+        // Oversized quoted targets also exclude their ranges from later passes.
+        ScanQuotedPaths(ref context);
+
+        ScanAbsolutePaths(ref context);
+
+        // Relative paths and filename locations fill the remaining eligible ranges.
+        ScanRelativePaths(ref context);
+
+        return spans.OrderBy(span => span.Start).ToImmutableArray();
+    }
+
+    private static void ScanUrls(ref ScanContext context)
+    {
+        var text = context.Text;
         for (var start = 0; start < text.Length; start++)
         {
             if (start != 0 && IsUrlWord(text.Before(start))) continue;
             var prefix = text.Matches(start, "https://") ? 8 : text.Matches(start, "http://") ? 7
                 : text.Matches(start, "ftp://") ? 6 : 0;
             if (prefix == 0) continue;
-            var end = TargetEnd(start + prefix);
+            var end = context.TargetEnd(start + prefix);
             if (end == start + prefix) continue;
-            if (WithinCap(start, end - start))
-                Add(start, end - start, new LinkTarget(LinkKind.Url, TrimTarget(text.Read(start, end - start))));
+            if (context.WithinCap(start, end - start))
+                context.Add(start, end - start, new LinkTarget(LinkKind.Url, TrimTarget(text.Read(start, end - start))));
             start = end - 1;
         }
+    }
+
+    private static void ScanQuotedPaths(ref ScanContext context)
+    {
+        var text = context.Text;
         for (var start = 0; start < text.Length; start++)
         {
             if (QuoteBoundaryAt(text, start) != QuoteBoundary.Open) continue;
             if (!TryQuotedRange(text, start, out var end, out var hasSeparator)) continue;
-            var suffixEnd = LocationEnd(end + 1);
-            if (end > start + 1 && (hasSeparator || suffixEnd != end + 1 && LooksLikeFileName(start + 1, end)))
+            var suffixEnd = context.LocationEnd(end + 1);
+            if (end > start + 1 && (hasSeparator || suffixEnd != end + 1 && context.LooksLikeFileName(start + 1, end)))
             {
                 // Cap first, then overlap: oversized quotes exclude the whole range even around a URL.
-                if (WithinCap(start, suffixEnd - start, quoteCharacters: 2) && !Overlaps(start, suffixEnd - start))
+                if (context.WithinCap(start, suffixEnd - start, quoteCharacters: 2) && !context.Overlaps(start, suffixEnd - start))
                 {
                     var path = text.Read(start + 1, end - start - 1);
                     var suffix = text.Read(end + 1, suffixEnd - end - 1);
-                    Add(start, suffixEnd - start, ParsePath(path + suffix));
+                    context.Add(start, suffixEnd - start, ParsePath(path + suffix));
                 }
                 start = suffixEnd - 1;
             }
         }
+    }
+
+    private static void ScanAbsolutePaths(ref ScanContext context)
+    {
+        var text = context.Text;
         for (var start = 0; start < text.Length; start++)
         {
             var prefix = IsDriveLetter(text.At(start)) && text.At(start + 1) == ':' && IsSeparator(text.At(start + 2)) ? 3
                 : text.At(start) == '\\' && text.At(start + 1) == '\\' ? 2 : 0;
             if (prefix == 0 || !IsPathStart(text.ScalarAt(start), text.Before(start), absolutePrefix: true)) continue;
-            var end = PathEnd(start + prefix);
-            if (!Overlaps(start, end - start) && WithinCap(start, end - start))
+            var end = context.PathEnd(start + prefix);
+            if (!context.Overlaps(start, end - start) && context.WithinCap(start, end - start))
             {
                 var value = TrimTarget(text.Read(start, end - start));
-                Add(start, value.Length, ParsePath(value));
+                context.Add(start, value.Length, ParsePath(value));
             }
             start = end - 1;
         }
+    }
+
+    private static void ScanRelativePaths(ref ScanContext context)
+    {
+        var text = context.Text;
         for (var start = 0; start < text.Length; start++)
         {
             if (!IsPathStart(text.ScalarAt(start), text.Before(start))) continue;
@@ -66,27 +100,32 @@ public static partial class ConsoleLinkScanner
             while (nameEnd < text.Length && IsPathName(text.ScalarAt(nameEnd)))
                 nameEnd += text.ScalarAt(nameEnd).Utf16SequenceLength;
             var hasSeparator = IsSeparator(text.At(nameEnd));
-            var end = hasSeparator ? PathEnd(nameEnd) : LocationEnd(nameEnd);
-            if (!hasSeparator && (end == nameEnd || IsPathName(text.ScalarAt(end)) || !LooksLikeFileName(start, nameEnd)))
+            var end = hasSeparator ? context.PathEnd(nameEnd) : context.LocationEnd(nameEnd);
+            if (!hasSeparator && (end == nameEnd || IsPathName(text.ScalarAt(end)) || !context.LooksLikeFileName(start, nameEnd)))
             {
                 start = nameEnd - 1;
                 continue;
             }
-            if (!Overlaps(start, end - start) && WithinCap(start, end - start))
+            if (!context.Overlaps(start, end - start) && context.WithinCap(start, end - start))
             {
                 var value = TrimTarget(text.Read(start, end - start));
-                Add(start, value.Length, ParsePath(value));
+                context.Add(start, value.Length, ParsePath(value));
             }
             start = end - 1;
         }
-        return spans.OrderBy(span => span.Start).ToImmutableArray();
+    }
 
-        int TargetEnd(int offset)
+    private readonly struct ScanContext(SegmentedCursor text, List<ConsoleLinkSpan> spans,
+        List<(int Start, int Length)> excluded)
+    {
+        internal SegmentedCursor Text => text;
+
+        internal int TargetEnd(int offset)
         {
             while (offset < text.Length && !IsTargetBoundary(text.At(offset))) offset++;
             return offset;
         }
-        int PathEnd(int offset)
+        internal int PathEnd(int offset)
         {
             while (offset < text.Length)
             {
@@ -96,7 +135,7 @@ public static partial class ConsoleLinkScanner
             }
             return LocationEnd(offset);
         }
-        int LocationEnd(int offset)
+        internal int LocationEnd(int offset)
         {
             var first = text.At(offset);
             if (first is not ('(' or ':')) return offset;
@@ -111,32 +150,32 @@ public static partial class ConsoleLinkScanner
             if (first == '(') return text.At(end) == ')' ? end + 1 : offset;
             return end;
         }
-        int PositiveNumberEnd(int offset)
+        internal int PositiveNumberEnd(int offset)
         {
             if (text.At(offset) is < '1' or > '9') return offset;
             var end = offset + 1;
             while (text.At(end) is >= '0' and <= '9') end++;
             return end;
         }
-        bool LooksLikeFileName(int start, int end)
+        internal bool LooksLikeFileName(int start, int end)
         {
             for (var offset = start + 1; offset < end - 1; offset++)
                 if (text.At(offset) == '.' && Rune.IsLetter(text.ScalarAt(offset + 1))) return true;
             return false;
         }
-        bool WithinCap(int start, int length, int quoteCharacters = 0)
+        internal bool WithinCap(int start, int length, int quoteCharacters = 0)
         {
             if (length - quoteCharacters <= MaxTargetLength) return true;
             excluded.Add((start, length));
             return false;
         }
-        void Add(int start, int length, LinkTarget target)
+        internal void Add(int start, int length, LinkTarget target)
         {
             if (target.Kind == LinkKind.Url) length = target.Path.Length;
             if (length == 0 || Overlaps(start, length)) return;
             spans.Add(new ConsoleLinkSpan(start, length, target));
         }
-        bool Overlaps(int start, int length) => spans.Any(s => start < s.Start + s.Length && s.Start < start + length)
+        internal bool Overlaps(int start, int length) => spans.Any(s => start < s.Start + s.Length && s.Start < start + length)
             || excluded.Any(s => start < s.Start + s.Length && s.Start < start + length);
     }
 

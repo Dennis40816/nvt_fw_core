@@ -59,10 +59,6 @@ public sealed class LauncherBootstrapStateFile
             await AtomicOutput.WriteBytesAsync(StatePathIdentity, bytes, cancellationToken).ConfigureAwait(false);
             return new(LauncherBootstrapStateSaveIssue.None);
         }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
         catch (Exception exception) when (
             exception is IOException or UnauthorizedAccessException or InvalidOperationException)
         {

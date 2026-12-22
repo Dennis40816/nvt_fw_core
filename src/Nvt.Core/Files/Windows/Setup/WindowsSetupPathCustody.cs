@@ -154,10 +154,10 @@ internal sealed partial class WindowsSetupPathCustody : IDisposable
             : _closedTree.TryClone(cancellationToken: cancellationToken);
     }
 
-    internal int ProbeWriteAccess(out bool residue)
+    internal int ProbeWriteAccess(string prefix, out bool residue)
     {
         ThrowIfDisposed();
-        string name = $".managed-setup-probe-{Guid.NewGuid():N}.tmp";
+        string name = $"{prefix}{Guid.NewGuid():N}.tmp";
         residue = false;
         int status = Open(ParentHandle, name, Native.WriteData | Native.WriteAttributes | Native.Delete | Native.Synchronize,
             0, Native.NonDirectoryFile | Native.SynchronousIoNonAlert | Native.DeleteOnClose |

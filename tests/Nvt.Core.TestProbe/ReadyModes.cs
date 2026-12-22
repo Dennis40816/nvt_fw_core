@@ -38,7 +38,11 @@ internal static class ReadyModes
         string? argsPath = inputs.Optional("args-path");
         if (argsPath is not null)
         {
-            await File.WriteAllLinesAsync(argsPath, inputs.Payload);
+            await using var writer = new StreamWriter(argsPath);
+            foreach (string argument in inputs.Payload)
+            {
+                await writer.WriteLineAsync(argument);
+            }
         }
         if (mode == "ready-tree-root")
         {

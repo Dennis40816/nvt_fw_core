@@ -1,7 +1,5 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
-#pragma warning disable CS1591 // Test fixtures are not part of the library API.
-
 using Nvt.Core.Launcher.Contracts;
 using Xunit;
 
@@ -136,7 +134,7 @@ public sealed class PackageContractTests
             nameof(ManagedPackageVerificationResult), nameof(ManagedExecutableLaunchIssue),
             nameof(ManagedExecutableLaunchLeaseResult), nameof(ManagedLauncherIdentity),
             nameof(ManagedImmutableBootstrapIdentity), nameof(InstalledLauncherIssue), nameof(InstalledLauncherResult),
-            nameof(InstalledLauncherLaunchResult),
+            nameof(InstalledLauncherLaunchResult), nameof(ContractValidation),
         ];
         IEnumerable<string> actual = typeof(ProductDescriptor).Assembly.GetExportedTypes()
             .Where(static type => type.Namespace == "Nvt.Core.Launcher.Contracts")

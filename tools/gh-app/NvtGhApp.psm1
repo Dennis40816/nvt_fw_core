@@ -214,6 +214,23 @@ function Invoke-GhAppGh {
     }
 }
 
+# The first 300 characters of gh's error text as ": <text>", or '' when there is none. The caller removes its own
+# token first. Any other GitHub token pattern is also removed, and line breaks become spaces.
+function Get-GhAppErrorDetail {
+    param([AllowNull()][string]$ErrorText)
+    if ([string]::IsNullOrWhiteSpace($ErrorText)) { return '' }
+    $text = $ErrorText -replace '(gh[opsur]_|github_pat_)[A-Za-z0-9_]+', '[redacted]'
+    $text = ($text -replace '[\x00-\x20\x7f]+', ' ').Trim()
+    if ($text.Length -gt 300) { $text = $text.Substring(0, 300) }
+    ": $text"
+}
+
+# The failure for gh output that should be JSON and is not. The start of the output shows what came back instead.
+function Get-GhAppNotJsonFailure {
+    param([string]$ApiPath, [AllowNull()][string]$Output)
+    "HTTP unknown $ApiPath (output is not JSON)$(Get-GhAppErrorDetail $Output)"
+}
+
 function Invoke-GhAppGhOnce {
     param([hashtable]$Context, [string[]]$Arguments, [string]$ApiPath,
         [AllowNull()][string]$InputText, [switch]$AsApp, [int[]]$AllowedExitCodes = @(0), [switch]$AllowNotFound,
@@ -257,6 +274,8 @@ function Invoke-GhAppGhOnce {
         if ($process.ExitCode -notin $AllowedExitCodes) {
             if ($AllowNotFound -and $status -eq '404') { return $null }
             $failure = "HTTP $status $ApiPath"
+            # With no status the message alone cannot show the cause, so add the start of gh's error text.
+            if ($status -eq 'unknown') { $failure += Get-GhAppErrorDetail $errorText }
             throw 'Child failed.'
         }
         [pscustomobject]@{ Output = $output; ExitCode = $process.ExitCode; ErrorText = $errorText }
@@ -286,7 +305,7 @@ function Invoke-GhAppApi {
         -AsApp:$AsApp -AllowNotFound:$AllowNotFound -PreparedToken $PreparedToken
     if ($null -eq $result -or [string]::IsNullOrWhiteSpace($result.Output)) { return $null }
     try { ConvertFrom-Json -InputObject $result.Output -ErrorAction Stop }
-    catch { throw "HTTP unknown $path" }
+    catch { throw (Get-GhAppNotJsonFailure $path $result.Output) }
 }
 
 function Get-GhAppItems {
@@ -332,7 +351,7 @@ function Get-GhAppPullRequest {
         '--json', 'state,headRefOid,headRefName,baseRefName,baseRefOid,mergeStateStatus,isCrossRepository,mergeCommit,isDraft,author')
     $result = Invoke-GhAppGh -Context $Context -Arguments $arguments -ApiPath $path -Read
     try { $pr = ConvertFrom-Json -InputObject $result.Output -ErrorAction Stop }
-    catch { throw "HTTP unknown $path" }
+    catch { throw (Get-GhAppNotJsonFailure $path $result.Output) }
     if ($pr.isCrossRepository) { throw "Repository mismatch. Expected $($Context.owner)/$($Context.repo)." }
     Assert-GhAppBranch $pr.headRefName
     $null = Assert-GhAppSha "head of #$Number" $pr.headRefOid
@@ -399,11 +418,16 @@ $script:CoreProtectedPaths = '(?i)' + (($script:CoreProtectedPathGroups.Values |
 $script:CoreDebtLedgers = @('eng/code-health/baseline.json', 'eng/code-health/test-debt.json')
 # NFC also lists its current development base 1.3.0 (NFC roadmap P-2, owner 2026-11-17). Owner 2026-11-26 21:14: only screen changes and
 # changes to output bytes need the owner; NFC CODEOWNERS and its rulesets still hold those back from a tier B merge.
+# nvt-testdata holds the Golden and test inputs, for main only (owner Q278, 2026-12-15 12:22). RefuseRemovedFiles: every file of the pull
+# request must be added or modified. A removed or renamed file, or a file with any other status, is refused, because deleting data needs the
+# owner first. The repository has no workflow; the Runs check of the readiness accepts that only when the head also has no commit status and
+# no check run, the same rule as for every repository.
 $script:TierBScopes = @(
     @{ Repository = 'Dennis40816/nvt_fw_core'; BasePattern = '^main$'; ProtectedPathPattern = $script:CoreProtectedPaths; DebtLedgers = $script:CoreDebtLedgers },
     @{ Repository = 'Dennis40816/nvt-freeform-helper'; BasePattern = '^.+$' },
     @{ Repository = 'Dennis40816/nvt-event-buffer-replay'; BasePattern = '^.+$' },
-    @{ Repository = 'Dennis40816/nvt_fw_combiner'; BasePattern = '^\d+\.\d+\.x$|^1\.3\.0$' }
+    @{ Repository = 'Dennis40816/nvt_fw_combiner'; BasePattern = '^\d+\.\d+\.x$|^1\.3\.0$' },
+    @{ Repository = 'Dennis40816/nvt-testdata'; BasePattern = '^main$'; RefuseRemovedFiles = $true }
 )
 
 function New-GhAppCheckRow {
@@ -465,12 +489,33 @@ function Test-GhAppNoCiRepository {
     return $true
 }
 
+function Get-GhAppLatestReviewVerdict {
+    param([object[]]$Reviews, [string]$Head, [string]$Pattern, [bool]$Custom)
+    # Only the first non-empty line of a review counts (the NFU record rule), so a rejection that quotes an acceptance cannot pass.
+    # A review counts as an acceptance in state COMMENTED or APPROVED only. A later verdict on the same head replaces an earlier one:
+    # a rejection and a dismissed record both cancel the acceptance before them.
+    # What a rejection looks like is known for the default format only (`Review record: <head> <verdict>`). A custom pattern names
+    # the acceptance and nothing else, so with a custom pattern every review on the head that has a body, a dismissed or a
+    # CHANGES_REQUESTED state is a verdict, and the latest one decides. A review without a body (the container of inline comments)
+    # is not a verdict.
+    $accept = [regex]::new($Pattern, [Text.RegularExpressions.RegexOptions]::None, [TimeSpan]::FromSeconds(2))
+    $verdict = [regex]::new('^Review record: ' + [regex]::Escape($Head) + ' \S+', [Text.RegularExpressions.RegexOptions]::None, [TimeSpan]::FromSeconds(2))
+    $verdicts = @(foreach ($review in @($Reviews | Where-Object { $_.state -cne 'PENDING' -and [string]$_.commit_id -ceq $Head })) {
+        $lines = @([string]$review.body -split "\r?\n" | Where-Object { $_.Trim().Length -gt 0 })
+        $firstLine = $(if ($lines.Count -gt 0) { [string]$lines[0] } else { '' })
+        $isAccept = ($review.state -cin @('COMMENTED', 'APPROVED')) -and $accept.IsMatch($firstLine)
+        $isOther = $verdict.IsMatch($firstLine) -or ($Custom -and ($firstLine.Length -gt 0 -or $review.state -ceq 'DISMISSED'))
+        if ($isAccept -or $review.state -ceq 'CHANGES_REQUESTED' -or $isOther) {
+            $stamp = $(if ($null -ne $review.PSObject.Properties['submitted_at'] -and $review.submitted_at) { [DateTimeOffset]$review.submitted_at } else { [DateTimeOffset]::MinValue })
+            [pscustomobject]@{ Review = $review; Accept = $isAccept; Time = $stamp; Id = [long]$review.id }
+        }
+    })
+    if ($verdicts.Count -gt 0) { return @($verdicts | Sort-Object -Property Time, Id)[-1] }
+}
+
 function Get-GhAppReadiness {
-    param([hashtable]$Context, [int]$Number, $Pr, [string]$ExpectedHeadSha, [string]$ReviewRecordPattern)
+    param([hashtable]$Context, [int]$Number, $Pr, [string]$ExpectedHeadSha, [string]$ReviewRecordPattern, [string]$Worktree)
     $head = Assert-GhAppSha "head of #$Number" $Pr.headRefOid
-    $custom = -not [string]::IsNullOrEmpty($ReviewRecordPattern)
-    if (-not $custom) { $ReviewRecordPattern = $script:DefaultReviewRecordPattern }
-    $pattern = $ReviewRecordPattern.Replace('{HEAD}', [regex]::Escape($head))
     $checks = [Collections.Generic.List[object]]::new()
     $checks.Add((New-GhAppCheckRow 'State' ($Pr.state -ceq 'OPEN') "state is $($Pr.state)"))
     $checks.Add((New-GhAppCheckRow 'Draft' (-not $Pr.isDraft) $(if ($Pr.isDraft) { 'the PR is still a draft' } else { 'not a draft' })))
@@ -481,7 +526,7 @@ function Get-GhAppReadiness {
     } else {
         $checks.Add((New-GhAppCheckRow 'Head' $true "head is $head; no expected head given"))
     }
-    # BLOCKED is the normal state before the owner approves. BEHIND would change the head at merge time and void the review record.
+    # BLOCKED is the normal state before the owner approves. BEHIND would change the head at merge time.
     $stateDetail = "merge state is $($Pr.mergeStateStatus)"
     if ($Pr.mergeStateStatus -ceq 'BEHIND') { $stateDetail += "; update the branch first, or the head changes at merge time" }
     elseif ($Pr.mergeStateStatus -ceq 'DIRTY') { $stateDetail += '; the branch conflicts with its base' }
@@ -489,33 +534,38 @@ function Get-GhAppReadiness {
     $checks.Add((New-GhAppCheckRow 'MergeState' ($Pr.mergeStateStatus -cin @('CLEAN', 'BLOCKED', 'UNSTABLE', 'HAS_HOOKS')) $stateDetail))
 
     $reviews = @(Get-GhAppItems $Context "pulls/$Number/reviews")
-    # Only the first non-empty line of a review counts (the NFU record rule), so a rejection that quotes an acceptance cannot pass.
-    # A review counts as an acceptance in state COMMENTED or APPROVED only. A later verdict on the same head replaces an earlier one:
-    # a rejection and a dismissed record both cancel the acceptance before them.
-    # What a rejection looks like is known for the default format only (`Review record: <head> <verdict>`). A custom pattern names
-    # the acceptance and nothing else, so with a custom pattern every review on the head that has a body, a dismissed or a
-    # CHANGES_REQUESTED state is a verdict, and the latest one decides. A review without a body (the container of inline comments)
-    # is not a verdict.
-    $accept = [regex]::new($pattern, [Text.RegularExpressions.RegexOptions]::None, [TimeSpan]::FromSeconds(2))
-    $verdict = [regex]::new('^Review record: ' + [regex]::Escape($head) + ' \S+', [Text.RegularExpressions.RegexOptions]::None, [TimeSpan]::FromSeconds(2))
-    $verdicts = @(foreach ($review in @($reviews | Where-Object { $_.state -cne 'PENDING' -and [string]$_.commit_id -ceq $head })) {
-        $lines = @([string]$review.body -split "\r?\n" | Where-Object { $_.Trim().Length -gt 0 })
-        $firstLine = $(if ($lines.Count -gt 0) { [string]$lines[0] } else { '' })
-        $isAccept = ($review.state -cin @('COMMENTED', 'APPROVED')) -and $accept.IsMatch($firstLine)
-        $isOther = $verdict.IsMatch($firstLine) -or ($custom -and ($firstLine.Length -gt 0 -or $review.state -ceq 'DISMISSED'))
-        if ($isAccept -or $review.state -ceq 'CHANGES_REQUESTED' -or $isOther) {
-            $stamp = $(if ($null -ne $review.PSObject.Properties['submitted_at'] -and $review.submitted_at) { [DateTimeOffset]$review.submitted_at } else { [DateTimeOffset]::MinValue })
-            [pscustomobject]@{ Review = $review; Accept = $isAccept; Time = $stamp; Id = [long]$review.id }
-        }
-    })
-    $latestVerdict = $(if ($verdicts.Count -gt 0) { @($verdicts | Sort-Object -Property Time, Id)[-1] } else { $null })
-    if ($null -ne $latestVerdict -and $latestVerdict.Accept) {
-        $checks.Add((New-GhAppCheckRow 'ReviewRecord' $true "the latest verdict on this head accepts it; review $($latestVerdict.Review.id) by $($latestVerdict.Review.user.login)"))
-    } elseif ($null -ne $latestVerdict) {
-        $checks.Add((New-GhAppCheckRow 'ReviewRecord' $false "the latest verdict on this head is review $($latestVerdict.Review.id), which does not accept it (state $($latestVerdict.Review.state))"))
-    } else {
-        $checks.Add((New-GhAppCheckRow 'ReviewRecord' $false "no review on this head matches the pattern $pattern"))
+    $custom = -not [string]::IsNullOrEmpty($ReviewRecordPattern)
+    if (-not $custom) { $ReviewRecordPattern = $script:DefaultReviewRecordPattern }
+    $current = $head
+    for ($merges = 0; ; $merges++) {
+        $pattern = $ReviewRecordPattern.Replace('{HEAD}', [regex]::Escape($current))
+        $latestVerdict = Get-GhAppLatestReviewVerdict $reviews $current $pattern $custom
+        if ($null -ne $latestVerdict) { break }
+        if ($merges -eq 0) { $detail = "no review on this head matches the pattern $pattern" }
+        if (-not $Worktree) { break }
+        if ($merges -ge 20) { $detail += '; no verdict within 20 clean base merges'; break }
+        try {
+            if ($merges -eq 0) {
+                $baseSha = Get-GhAppBranchTip $Context $Pr.baseRefName
+                Sync-GhAppReviewCommits $Context $Worktree @($head, $baseSha)
+            }
+            $step = Get-GhAppCleanBaseMergeParent $Worktree $current $baseSha $Pr.baseRefName
+            if ($step.Kind -cne 'Clean') { $detail += "; $($step.Reason)"; break }
+            $current = $step.Parent
+        } catch { $detail += "; $($_.Exception.Message)"; break }
     }
+    if ($null -ne $latestVerdict) {
+        $review = $latestVerdict.Review
+        if (-not $latestVerdict.Accept) {
+            $onHead = $(if ($merges) { $current } else { 'this head' })
+            $detail = "the latest verdict on $onHead is review $($review.id), which does not accept it (state $($review.state))"
+        } elseif ($merges) {
+            $detail = "review $($review.id) by $($review.user.login) on $current carries over $merges clean base merge(s)"
+        } else {
+            $detail = "the latest verdict on this head accepts it; review $($review.id) by $($review.user.login)"
+        }
+    }
+    $checks.Add((New-GhAppCheckRow 'ReviewRecord' ($null -ne $latestVerdict -and $latestVerdict.Accept) $detail))
 
     # The latest run of each workflow decides. An older failed run stays in the PR rollup for good, because the App cannot re-run it.
     $runs = Get-GhAppLatestRuns $Context $head
@@ -552,12 +602,12 @@ function Get-GhAppReadiness {
 function Get-GhAppPullRequestReadiness {
     [CmdletBinding()]
     param([Parameter(Mandatory)][ValidateRange(1, 2147483647)][int]$Number,
-        [string]$ExpectedHeadSha, [string]$ReviewRecordPattern, [Alias('Repo')][string]$Repository)
+        [string]$ExpectedHeadSha, [string]$ReviewRecordPattern, [Alias('Repo')][string]$Repository, [string]$Worktree)
     $context = Get-GhAppContext $Repository
     if ($PSBoundParameters.ContainsKey('ExpectedHeadSha')) { $null = Assert-GhAppSha 'ExpectedHeadSha' $ExpectedHeadSha }
     Assert-GhAppReviewRecordPattern $ReviewRecordPattern
     $pr = Get-GhAppPullRequest $context $Number
-    Get-GhAppReadiness $context $Number $pr $ExpectedHeadSha $ReviewRecordPattern
+    Get-GhAppReadiness $context $Number $pr $ExpectedHeadSha $ReviewRecordPattern -Worktree $Worktree
 }
 
 # The content of a pull request as git patch-id: the diff from the merge base of the head and the base, to the head.
@@ -602,7 +652,7 @@ function Request-GhAppOwnerReview {
     if ($ExpectedHeadSha -and $head -cne $ExpectedHeadSha) { throw "#$Number head changed. Expected $ExpectedHeadSha; found $head." }
     if ($CheckReadiness) {
         # The checks cover the head that the ledger records, so a head that moves later fails the merge proof instead.
-        $readiness = Get-GhAppReadiness $context $Number $pr $ExpectedHeadSha $ReviewRecordPattern
+        $readiness = Get-GhAppReadiness $context $Number $pr $ExpectedHeadSha $ReviewRecordPattern -Worktree $Worktree
         if (-not $readiness.Ready) {
             $failed = @($readiness.Checks | Where-Object { $_.Result -ceq 'FAIL' } | ForEach-Object { "$($_.Name): $($_.Detail)" })
             throw "#$Number is not ready for owner review. $($failed -join '; ')"
@@ -935,7 +985,7 @@ function Get-GhAppBotIdentity {
     $path = "/users/$([Uri]::EscapeDataString($Context.botLogin))"
     $result = Invoke-GhAppGh -Context $Context -Arguments @('api', $path, '--hostname', 'github.com', '--method', 'GET') -ApiPath $path -Read
     try { $id = [long](ConvertFrom-Json -InputObject $result.Output -ErrorAction Stop).id }
-    catch { throw "HTTP unknown $path" }
+    catch { throw (Get-GhAppNotJsonFailure $path $result.Output) }
     if ($id -lt 1) { throw "HTTP unknown $path" }
     @{ Name = $Context.botLogin; Email = "$id+$($Context.botLogin)@users.noreply.github.com" }
 }
@@ -1100,6 +1150,12 @@ function Publish-GhAppByGit {
     [pscustomobject]@{ Files = $files.Count; Tree = $tree; Commit = $commit }
 }
 
+function Get-GhAppBranchTip {
+    param([hashtable]$Context, [string]$Branch)
+    $ref = Invoke-GhAppApi $Context GET "git/ref/heads/$([Uri]::EscapeDataString($Branch))"
+    Assert-GhAppSha "tip of $Branch" $ref.object.sha
+}
+
 # An owner review closes the branch to pushes. Two pushes keep the content that the owner saw, so they stay allowed:
 #   base-merge  the pushed commit is the old head plus one clean merge of the base branch. This is the rule of
 #               Assert-GhAppReviewHistory: the old head is the review request head (or a clean chain from it), the second
@@ -1107,6 +1163,9 @@ function Publish-GhAppByGit {
 #   rebase      the pushed commit has the patch-id that the review request recorded, and it gives the same tree as the
 #               request head once both are merged into the current base. The patch-id is only a screen, because it ignores
 #               white space and line numbers. A request recorded without a patch-id cannot prove this.
+# The base is the current tip of the base branch. GitHub moves the PR's base.sha only when the head is pushed, so base.sha
+# lags once the base branch moves, and a clean merge of the newer base could never be proven against it. base.sha must
+# be an ancestor of the tip: a base branch rewritten since the last head push could drop commits that the head holds.
 # The pushed commit does not exist yet, so a probe commit with the same tree and parents stands in for it. The probe is
 # a local object only. $Candidate is the one local commit that the caller verifies and publishes. The function returns
 # the kind, or $null for every other push and for any failure to prove one.
@@ -1116,22 +1175,22 @@ function Get-GhAppReviewedPushKind {
         $number = [int]$Pr.number
         $request = Get-GhAppReviewRequest $Context $number $LedgerPath
         $baseRef = [string]$Pr.base.ref
-        $baseSha = Assert-GhAppSha "base of #$number" $Pr.base.sha
+        $prBase = Assert-GhAppSha "base of #$number" $Pr.base.sha
         if ($baseRef -cne $request.Base) { return $null }
-        Sync-GhAppReviewCommits $Context $Worktree (@($Parents) + $baseSha + $request.Head)
-        $tree = Assert-GhAppSha 'local tree' (Invoke-GhAppGit $Worktree @('rev-parse', '--verify', "$Candidate^{tree}")).Trim()
+        $baseSha = Get-GhAppBranchTip $Context $baseRef
+        Sync-GhAppReviewCommits $Context $Worktree (@($Parents) + $prBase + $baseSha + $request.Head)
+        $kept = Invoke-GhAppGit -Worktree $Worktree -Arguments @('merge-base', '--is-ancestor', $prBase, $baseSha) -AllowedExitCodes @(0, 1) -Result
+        if ($kept.ExitCode -ne 0) { return $null }
         if ($Parents.Count -eq 2) {
             try {
                 $old = [pscustomobject]@{ headRefOid = $Parents[0]; baseRefName = $baseRef; baseRefOid = $baseSha }
                 $null = Assert-GhAppReviewHistory $Context $number $Worktree $old $request
-                $contained = Invoke-GhAppGit -Worktree $Worktree -Arguments @('merge-base', '--is-ancestor', $Parents[1], $baseSha) -AllowedExitCodes @(0, 1) -Result
-                if ($contained.ExitCode -eq 0) {
-                    $merge = Invoke-GhAppGit -Worktree $Worktree -Arguments @('merge-tree', '--write-tree', $Parents[0], $Parents[1]) -AllowedExitCodes @(0, 1) -Result
-                    if ($merge.ExitCode -eq 0 -and (Assert-GhAppSha 'recomputed merge tree' ($merge.Output.Split("`n")[0].Trim())) -ceq $tree) { return 'base-merge' }
-                }
+                $step = Get-GhAppCleanBaseMergeParent $Worktree $Candidate $baseSha $baseRef -Parents $Parents
+                if ($step.Kind -ceq 'Clean') { return 'base-merge' }
             } catch { }
         }
         if ($request.PatchId) {
+            $tree = Assert-GhAppSha 'local tree' (Invoke-GhAppGit $Worktree @('rev-parse', '--verify', "$Candidate^{tree}")).Trim()
             $probeArguments = @('-c', 'user.name=gh-app', '-c', 'user.email=gh-app@example.invalid', '-c', 'commit.gpgSign=false', 'commit-tree', $tree)
             foreach ($parent in $Parents) { $probeArguments += @('-p', $parent) }
             $probeArguments += @('-m', 'probe')
@@ -1686,6 +1745,27 @@ function Get-GhAppIntegratedTree {
     Assert-GhAppSha 'integrated tree' ($result.Output.Split("`n")[0].Trim())
 }
 
+function Get-GhAppCleanBaseMergeParent {
+    param([string]$Worktree, [string]$Commit, [string]$BaseSha, [string]$BaseName, [string[]]$Parents)
+    # A push supplies the parents it will publish with the candidate tree. Existing commits have their own parents.
+    if ($null -eq $Parents) {
+        $Parents = @((Invoke-GhAppGit $Worktree @('rev-list', '--parents', '-n', '1', $Commit)).Trim().Split(' ') | Select-Object -Skip 1)
+    }
+    if ($Parents.Count -ne 2) { return @{ Kind = 'NonMerge'; Reason = "$Commit is not a two-parent merge" } }
+    $first = Assert-GhAppSha 'first parent' $Parents[0]
+    $second = Assert-GhAppSha 'second parent' $Parents[1]
+    $contained = Invoke-GhAppGit -Worktree $Worktree -Arguments @('merge-base', '--is-ancestor', $second, $BaseSha) -AllowedExitCodes @(0, 1) -Result
+    if ($contained.ExitCode -ne 0) { return @{ Kind = 'OutsideBase'; Reason = "second parent $second is not contained in $BaseName" } }
+    # Recompute even when the tree matches a parent. A conflict could have been resolved wholly to that parent.
+    # merge-tree writes only objects. It leaves the index, worktree and refs untouched.
+    $result = Invoke-GhAppGit -Worktree $Worktree -Arguments @('merge-tree', '--write-tree', $first, $second) -AllowedExitCodes @(0, 1) -Result
+    if ($result.ExitCode -ne 0) { return @{ Kind = 'Conflict'; Reason = 'recomputed merge conflicts' } }
+    $tree = Assert-GhAppSha 'recomputed merge tree' ($result.Output.Split("`n")[0].Trim())
+    $actual = (Invoke-GhAppGit $Worktree @('rev-parse', '--verify', "$Commit^{tree}")).Trim()
+    if ($tree -cne $actual) { return @{ Kind = 'Edited'; Reason = 'merge tree differs from the clean automatic merge' } }
+    return @{ Kind = 'Clean'; Parent = $first }
+}
+
 function Assert-GhAppReviewHistory {
     # Outcome is optional. Given with an Approval, it lets a rebased head stand in for the approved commit, and it tells the
     # caller so: PatchReuse is set when only the exact content proof held. The patch-id is a screen. The decision is the
@@ -1717,23 +1797,13 @@ function Assert-GhAppReviewHistory {
         for ($count = 0; $current -cne $Request.Head; $count++) {
             $chain.Add($current)
             if ($count -ge 20) { throw "#$Number stop: review request $($Request.Head) was not reached within 20 first-parent commits from $head." }
-            $parents = (Invoke-GhAppGit $Worktree @('rev-list', '--parents', '-n', '1', $current)).Trim().Split(' ')
-            if ($parents.Length -ne 3) {
+            $step = Get-GhAppCleanBaseMergeParent $Worktree $current $base $Pr.baseRefName
+            if ($step.Kind -ceq 'NonMerge') {
                 throw "#$Number stop: head $head adds commits after review request $($Request.Head); owner approval and a new review request required."
             }
-            $first = Assert-GhAppSha 'first parent' $parents[1]
-            $second = Assert-GhAppSha 'second parent' $parents[2]
-            $contained = Invoke-GhAppGit -Worktree $Worktree -Arguments @('merge-base', '--is-ancestor', $second, $base) -AllowedExitCodes @(0, 1) -Result
-            if ($contained.ExitCode -ne 0) { throw "#$Number stop: second parent $second is not contained in $($Pr.baseRefName); owner approval and a new review request required." }
-            # Every merge is recomputed. A blob comparison alone would accept a conflict resolved
-            # wholly to either parent, so no shortcut is taken.
-            # merge-tree writes only objects: it leaves the index, worktree, and refs untouched.
-            $result = Invoke-GhAppGit -Worktree $Worktree -Arguments @('merge-tree', '--write-tree', $first, $second) -AllowedExitCodes @(0, 1) -Result
-            if ($result.ExitCode -ne 0) { throw "#$Number stop: recomputed merge conflicts; manual resolution requires owner approval." }
-            $tree = Assert-GhAppSha 'recomputed merge tree' ($result.Output.Split("`n")[0].Trim())
-            $actual = (Invoke-GhAppGit $Worktree @('rev-parse', '--verify', "$current^{tree}")).Trim()
-            if ($tree -cne $actual) { throw "#$Number stop: merge tree differs from the clean automatic merge; manual resolution requires owner approval." }
-            $current = $first
+            if ($step.Kind -ceq 'OutsideBase') { throw "#$Number stop: $($step.Reason); owner approval and a new review request required." }
+            if ($step.Kind -cne 'Clean') { throw "#$Number stop: $($step.Reason); manual resolution requires owner approval." }
+            $current = $step.Parent
         }
         $chain.Add($Request.Head)
         return ,$chain.ToArray()
@@ -1846,14 +1916,16 @@ function Read-GhAppChecks {
     $checks = @()
     if (-not [string]::IsNullOrWhiteSpace($result.Output)) {
         try { $checks = @(ConvertFrom-Json -InputObject $result.Output -ErrorAction Stop) }
-        catch { throw "HTTP unknown $ApiPath" }
+        catch { throw (Get-GhAppNotJsonFailure $ApiPath $result.Output) }
     }
     $checks = @($checks | Where-Object { $null -ne $_ })
     if ($checks.Count -eq 0 -and $result.ExitCode -ne 0) {
         # The whole message, case-sensitive, with exit code 1. gh 2.92.0 prints "no checks reported on the '<branch>' branch"
         # for both calls; the "no required checks reported ..." wording is accepted too.
         $noChecks = "^no (required )?checks reported on the '[^'\r\n]+' branch$"
-        if ($result.ExitCode -ne 1 -or ([string]$result.ErrorText).Trim() -cnotmatch $noChecks) { throw "HTTP unknown $ApiPath" }
+        if ($result.ExitCode -ne 1 -or ([string]$result.ErrorText).Trim() -cnotmatch $noChecks) {
+            throw "HTTP unknown $ApiPath (gh exit $($result.ExitCode))$(Get-GhAppErrorDetail $result.ErrorText)"
+        }
     }
     [pscustomobject]@{ Checks = $checks; ExitCode = $result.ExitCode }
 }
@@ -2111,13 +2183,14 @@ function Get-GhAppUnresolvedThreadCount {
 # Merges a pull request of tier B. The owner does not approve a tier B pull request, so the tool proves each condition itself
 # and refuses when one fails. The conditions: the repository and base are in $script:TierBScopes, the PR is ready and written
 # by the App, the head is the expected head, a review record accepts that head, the latest run of every workflow succeeded,
-# no review thread is open, and the merge state is CLEAN. The merge names the head as its boundary, and each merge adds one
+# no review thread is open, and the merge state is CLEAN. Core adds its path floor and debt ledgers; nvt-testdata adds that every file
+# is added or modified. The merge names the head as its boundary, and each merge adds one
 # line to tier-b-merges.jsonl next to the review ledger.
 function Merge-GhAppTierBPullRequest {
     [CmdletBinding()]
     param([Parameter(Mandatory)][object]$Number,
         [Parameter(Mandatory)][string]$ExpectedHeadSha, [Parameter(Mandatory)][Alias('Log')][string]$LogPath,
-        [string]$LedgerPath, [string]$ReviewRecordPattern, [string]$DeleteBranchPrefix, [Alias('Repo')][string]$Repository)
+        [string]$LedgerPath, [string]$ReviewRecordPattern, [string]$DeleteBranchPrefix, [Alias('Repo')][string]$Repository, [string]$Worktree)
     $Number = ConvertTo-GhAppPullRequestNumber $Number
     $context = Get-GhAppContext $Repository
     $head = Assert-GhAppSha 'ExpectedHeadSha' $ExpectedHeadSha
@@ -2137,20 +2210,37 @@ function Merge-GhAppTierBPullRequest {
         if (-not [regex]::IsMatch([string]$pr.baseRefName, $scope[0].BasePattern, [Text.RegularExpressions.RegexOptions]::None, [TimeSpan]::FromSeconds(2))) {
             $refusals.Add("Base: $($pr.baseRefName) is not a tier B base of $name")
         }
-        $readiness = Get-GhAppReadiness $context $Number $pr $head $ReviewRecordPattern
+        $readiness = Get-GhAppReadiness $context $Number $pr $head $ReviewRecordPattern -Worktree $Worktree
         foreach ($row in @($readiness.Checks | Where-Object { $_.Result -ceq 'FAIL' })) { $refusals.Add("$($row.Name): $($row.Detail)") }
         # Readiness also accepts BLOCKED, the state before an owner approves. A tier B merge has no owner approval, so only CLEAN counts.
         if ($pr.mergeStateStatus -cne 'CLEAN') { $refusals.Add("MergeState: must be CLEAN, is $($pr.mergeStateStatus)") }
         $unresolved = Get-GhAppUnresolvedThreadCount $context $Number
         if ($unresolved -gt 0) { $refusals.Add("Threads: $unresolved review thread(s) are not resolved") }
-        if ($scope[0].ContainsKey('ProtectedPathPattern')) {
-            # The file list must be complete, or a protected file could sit outside it. GitHub returns at most 3,000 files.
+        $pathFloor = $scope[0].ContainsKey('ProtectedPathPattern')
+        $addOrModifyOnly = $scope[0].ContainsKey('RefuseRemovedFiles') -and $scope[0].RefuseRemovedFiles -eq $true
+        if ($pathFloor -or $addOrModifyOnly) {
+            # The file list must be complete, or a protected, removed or renamed file could sit outside it. GitHub returns at most 3,000 files.
             $meta = Invoke-GhAppApi $context GET "pulls/$Number"
             $changed = $(if ($null -ne $meta -and $null -ne $meta.PSObject.Properties['changed_files']) { [int]$meta.changed_files } else { -1 })
             $listedCount = @($readiness.Files).Count
             if ($changed -lt 0 -or $changed -gt 3000 -or $changed -ne $listedCount) {
-                $refusals.Add("Files: the pull request changes $changed file(s) and $listedCount were listed; the path floor cannot be proven")
+                $unproven = $(if ($pathFloor) { 'the path floor cannot be proven' } else { 'that no file is removed or renamed cannot be proven' })
+                $refusals.Add("Files: the pull request changes $changed file(s) and $listedCount were listed; $unproven")
             }
+        }
+        if ($addOrModifyOnly) {
+            # Allow-list, so a status GitHub adds later, or a missing one, is refused too. A renamed file names its old path.
+            $notAdded = @(foreach ($file in $readiness.Files) {
+                if ($file.Status -cnotin @('added', 'modified') -or $file.Previous) {
+                    $shown = $(if ($file.Previous) { "$($file.Previous) -> $($file.Path)" } else { $file.Path })
+                    "$shown ($(if ($file.Status) { $file.Status } else { 'no status' }))"
+                }
+            })
+            if ($notAdded.Count -gt 0) {
+                $refusals.Add("Files: $(@($notAdded | Select-Object -Unique -First 3) -join ', ') is not an added or modified file; in $name only the owner approves removing or renaming data")
+            }
+        }
+        if ($pathFloor) {
             $protected = @(foreach ($file in $readiness.Files) {
                 foreach ($path in @($file.Path, $file.Previous)) {
                     if ($path -and [regex]::IsMatch($path, $scope[0].ProtectedPathPattern, [Text.RegularExpressions.RegexOptions]::None, [TimeSpan]::FromSeconds(2))) { $path }
@@ -2188,9 +2278,11 @@ function Merge-GhAppTierBPullRequest {
         throw
     }
     $runNames = @($readiness.Checks | Where-Object { $_.Name.StartsWith('Run: ', [StringComparison]::Ordinal) } | ForEach-Object { $_.Name.Substring(5) })
+    $basis = 'tier B: review record accepts this head; latest run of every workflow succeeded; no open review thread; merge state CLEAN'
+    if ($addOrModifyOnly) { $basis += '; every file is added or modified' }
     $entry = [ordered]@{ owner = $context.owner; repo = $context.repo; number = $Number; head = $head; base = [string]$pr.baseRefName
         mergeSha = $mergeSha; mergedAt = (Get-GhAppUtcNow).ToString('o'); mergedBy = $context.botLogin; operator = [Environment]::UserName
-        basis = 'tier B: review record accepts this head; latest run of every workflow succeeded; no open review thread; merge state CLEAN'
+        basis = $basis
         workflows = $runNames }
     $auditPath = Join-Path (Split-Path $LedgerPath) 'tier-b-merges.jsonl'
     try { [IO.File]::AppendAllText($auditPath, (ConvertTo-Json $entry -Compress) + "`n", [Text.UTF8Encoding]::new($false)) }

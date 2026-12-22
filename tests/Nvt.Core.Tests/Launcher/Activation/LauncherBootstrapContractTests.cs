@@ -162,7 +162,7 @@ public sealed class LauncherBootstrapContractTests
             LauncherBootstrapState.Create(Root, active, active, guard, failed: null));
     }
 
-    private static string Root => Path.GetFullPath(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N")));
+    private static string Root => Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, Guid.NewGuid().ToString("N")));
 
     private static ManagedLauncherIdentity CreateIdentity(
         ManagedAppVersion? owner = null,

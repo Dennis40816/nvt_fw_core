@@ -8,6 +8,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Media;
 using Avalonia.Media.TextFormatting;
 using Avalonia.Platform;
+using Nvt.Core.Avalonia.Testing;
 using Xunit;
 
 namespace Nvt.Core.Fonts.Tests;
@@ -175,20 +176,7 @@ public sealed class FontTests
         }
         finally
         {
-            await DisposeSessionAsync(session);
-        }
-    }
-
-    private static async ValueTask DisposeSessionAsync(HeadlessUnitTestSession session)
-    {
-        try
-        {
-            await session.DisposeAsync();
-        }
-        catch (NullReferenceException exception) when (exception.StackTrace?.TrimStart().StartsWith(
-            "at Avalonia.Headless.HeadlessUnitTestSession.DisposeAsync()", StringComparison.Ordinal) == true)
-        {
-            // Avalonia.Headless 12.1.1 can capture a null dispatch task before StartNew assigns Task.Run's result.
+            await AvaloniaTestHost.DisposeSessionAsync(session);
         }
     }
 

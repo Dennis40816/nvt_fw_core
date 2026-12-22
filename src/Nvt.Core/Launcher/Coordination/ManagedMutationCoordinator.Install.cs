@@ -52,13 +52,10 @@ public sealed partial class ManagedMutationCoordinator
             }
             if (state.PendingMutation is not null)
             {
-                state = await ReconcilePendingMutationAsync(state, cancellationToken).ConfigureAwait(false);
-                ManagedVersionInventoryReadResult recoveredInventory = await InventoryAsync(
-                    state,
-                    cancellationToken).ConfigureAwait(false);
-                current = WithInventory(current, state, recoveredInventory);
-                _current = current;
-                if (!recoveredInventory.IsSuccess || state.PendingMutation is not null)
+                current = await RecoverPendingMutationAndRefreshInventoryAsync(
+                    current, state, cancellationToken).ConfigureAwait(false);
+                state = current.State!;
+                if (current.InventoryIssue != ManagedVersionInventoryReadIssue.None || state.PendingMutation is not null)
                 {
                     return new(
                         new(null, ManagedVersionInstallIssue.StateUnavailable, WasAlreadyInstalled: false),
@@ -104,7 +101,7 @@ public sealed partial class ManagedMutationCoordinator
                             new(null, ManagedVersionInstallIssue.InvalidPayload, WasAlreadyInstalled: false),
                             _current)
                     : new(
-                        new(null, ManagedVersionInstallIssue.IdentityConflict, WasAlreadyInstalled: false),
+                        new(null, ManagedVersionInstallIssue.IdentityConflict, WasAlreadyInstalled: false) { FailureDetail = "state-admission-comparison" },
                         _current);
             }
             VersionManagerState prepared = state.WithPendingMutation(
@@ -125,21 +122,16 @@ public sealed partial class ManagedMutationCoordinator
                 cancellationToken).ConfigureAwait(false);
             if (!result.IsSuccess || result.Admission != expectedAdmission)
             {
-                state = await ReconcilePendingMutationAsync(
-                    state,
-                    cancellationToken).ConfigureAwait(false);
-                ManagedVersionInventoryReadResult failedInventoryResult = await InventoryAsync(
-                    state,
-                    cancellationToken).ConfigureAwait(false);
-                _current = WithInventory(current, state, failedInventoryResult);
-                ManagedVersionInstallIssue issue = !failedInventoryResult.IsSuccess ||
-                    state.PendingMutation is not null
+                current = await RecoverPendingMutationAndRefreshInventoryAsync(
+                    current, state, cancellationToken).ConfigureAwait(false);
+                ManagedVersionInstallIssue issue = current.InventoryIssue != ManagedVersionInventoryReadIssue.None ||
+                    current.State!.PendingMutation is not null
                     ? ManagedVersionInstallIssue.StateUnavailable
                     : result.Issue == ManagedVersionInstallIssue.None
                         ? ManagedVersionInstallIssue.InvalidPayload
                         : result.Issue;
                 return new(
-                    new(null, issue, WasAlreadyInstalled: false),
+                    new(null, issue, WasAlreadyInstalled: false) { FailureDetail = result.FailureDetail },
                     _current);
             }
 

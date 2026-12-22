@@ -161,7 +161,7 @@ public sealed partial class WindowsStablePathCustodyAcquisitionContractTests
         using var workspace = SharedTestWorkspace.Create();
         string target = PrepareRoot(workspace, kind);
         string link = workspace.GetPath("case/link");
-        CreateDirectoryLink(link, target);
+        TestSymbolicLinks.CreateDirectoryOrSkip(link, target);
 
         WindowsStableCustodyResult acquired = Acquire(kind, link, TestContext.Current.CancellationToken);
         using (acquired.Custody)
@@ -198,19 +198,35 @@ public sealed partial class WindowsStablePathCustodyAcquisitionContractTests
         {
             AssertFailure(acquired, WindowsStableCustodyIssue.Unavailable);
             Assert.Equal([WindowsStableCustodyStage.BeforeRootOpen], stages);
+            Assert.Null(acquired.OpenFailure);
         }
         AssertReleasedFixture(workspace.GetPath("case"));
     }
 
-    private static void CreateDirectoryLink(string link, string target)
+    /// <summary>An acquisition nested in a stage hook gives the scope back, so the outer failure still names its open.</summary>
+    [Fact]
+    public void NestedAcquisitionKeepsTheOuterOpenFailure()
     {
-        try
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows native custody is required.");
+        using var workspace = SharedTestWorkspace.Create();
+        string root = PrepareRoot(workspace, "immutable");
+        string other = Directory.CreateDirectory(workspace.GetPath("other")).FullName;
+
+        using (SafeFileHandle blocker = OpenProbe(root, directory: true))
         {
-            _ = Directory.CreateSymbolicLink(link, target);
+            WindowsStableCustodyResult acquired = Acquire("immutable", root, TestContext.Current.CancellationToken,
+                AtStage(WindowsStableCustodyStage.BeforeRootOpen, () =>
+                {
+                    using WindowsStablePathCustody? inner =
+                        Acquire("immutable", other, TestContext.Current.CancellationToken).Custody;
+                    Assert.NotNull(inner);
+                }));
+            using (acquired.Custody)
+            {
+                AssertFailure(acquired, WindowsStableCustodyIssue.Contended);
+                Assert.Equal(new WindowsStableOpenFailure("Open", ".", unchecked((int)0xC0000043)), acquired.OpenFailure);
+            }
         }
-        catch (UnauthorizedAccessException exception)
-        {
-            Assert.Skip($"Symbolic-link privilege is unavailable: {exception.Message}");
-        }
+        AssertReleasedFixture(workspace.GetPath("case"));
     }
 }

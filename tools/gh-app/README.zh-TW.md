@@ -117,17 +117,20 @@ Push-GhAppBranch -Worktree . -LocalBase '<LOCAL_BASE_SHA>' `
 已開啟 PR 需要 `-AllowOpenPr`。任何 owner review 都會禁止 push，即使有這個選項，只有兩個例外。
 兩個例外都保留 owner 看過的內容，也都仍需要 `-AllowOpenPr`：
 
-- `base-merge`：推出的 commit 是舊 head 加一個乾淨的 base merge。舊 head 是審核請求的 head，或從它出發的乾淨鏈。第二個 parent（`-ExtraParent`）已包含在 base 分支裡。推出的樹與重算的 merge 樹相同。這與合併證明的規則相同，不需要 patch-id。
-- `rebase`：推出的 commit 的 patch-id 等於審核請求記下的 patch-id，而且與請求 head 各自合併進目前 base 後的 tree 相同。沒有 patch-id 的舊登記無法證明，所以會被拒絕。
+- `base-merge`：推出的 commit 是舊 head 加一個乾淨的 base merge。舊 head 是審核請求的 head，或從它出發的乾淨鏈。第二個 parent（`-ExtraParent`）已包含在 base 分支目前的 tip 裡。推出的樹與重算的 merge 樹相同。這與合併證明的規則相同，不需要 patch-id。
+- `rebase`：推出的 commit 的 patch-id 等於審核請求記下的 patch-id，而且與請求 head 各自合併進 base 分支目前的 tip 後的 tree 相同。沒有 patch-id 的舊登記無法證明，所以會被拒絕。
+
+兩種證明都用 `GET git/ref/heads/<base>` 讀 tip，不用 PR 的 `base.sha`。GitHub 只在 head 被推送時更新 `base.sha`，所以 base 分支前進後它會落後。
+PR 的 `base.sha` 必須是 tip 的祖先。上次推送 head 之後被改寫過的 base 分支，什麼都證明不了。
 
 Owner review 之後，`-KeepCommits` 只允許一個重建的 commit，而且 parents 的值與順序都必須符合證明。不同時在寫入 push log 或任何遠端資料前拒絕。
 
 推出的 commit 還不存在，所以函式在本機建立一個樹與 parent 相同的探測 commit。探測 commit 不改任何 ref。
-`rebase` 除了 patch-id 之外，還要求整合後的 tree 相同：請求的 head 與探測 commit 各自合併進目前 base，必須得到同一棵 tree。只比 patch-id 不夠，因為它忽略空白與行號。
+`rebase` 除了 patch-id 之外，還要求整合後的 tree 相同：請求的 head 與探測 commit 各自合併進 base 分支目前的 tip，必須得到同一棵 tree。只比 patch-id 不夠，因為它忽略空白與行號。
 函式只讀一次 `HEAD`。檢查、diff 與發布的 commit 都用這一個 commit，即使 `HEAD` 在中途移動也一樣。
 函式從 ledger（`-LedgerPath`，預設值與其他函式相同）讀審核請求。
 符合例外時，函式在推送前往 push log 附加一行：`<時間> push after owner review kind=base-merge|rebase pr=#N branch=B parents=...`。檔案是 `-PushLogPath`，預設為 ledger 旁的 `push-after-review.log`。回傳物件的 `OwnerReviewPush` 帶有種類。
-其他在 owner review 之後的推送一律以 `#N has an owner review; push refused. Open a follow-up PR instead.` 拒絕，包括內容有改、用 `-KeepCommits` 推超過一個 commit、ledger 沒有該 PR 的登記，以及任何無法證明內容的情況。
+其他在 owner review 之後的推送一律以 `#N has an owner review; push refused. Open a follow-up PR instead.` 拒絕，包括內容有改、用 `-KeepCommits` 推超過一個 commit、ledger 沒有該 PR 的登記、base 分支的 tip 不包含 PR 的 `base.sha`，以及任何無法證明內容的情況。
 
 ```powershell
 Push-GhAppBranch -Worktree . -LocalBase '<LOCAL_BASE_SHA>' `
@@ -285,6 +288,11 @@ Sync-GhAppLabels -DefinitionPath .\tools\gh-app\labels.json -Apply -IssuesLogPat
 Pattern 裡的 `{HEAD}` 會換成 head SHA。
 預設是 `^Review record: {HEAD} accept\b`。
 Record 寫成 `Verdict: accept` 的 repository，傳 `-ReviewRecordPattern '^Verdict: accept$'`。
+
+傳入 `-Worktree` 時，`ReviewRecord` 最多可跨 20 次乾淨的 base 合併沿用接受紀錄。
+每次合併都必須恰有兩個父提交，第二個父提交必須在目前的 base 分支歷史中，且 `git merge-tree --write-tree` 必須能無衝突地重算出完全相同的 tree。
+檢查從目前的 head 開始，沿第一個父提交回溯，遇到有結論的 head 就停下來，以該 head 最新的結論為準。
+未傳入 `-Worktree` 時，只看目前的 head。
 
 判斷依據是每個 workflow 最新的一次 run，不是 PR 的狀態 rollup。
 Review record 貼在 CI 之後時，PR 的 rollup 可能永遠留著一個較舊的失敗 run，而 App 不能重跑它（見[App 沒有的權限](#app-沒有的權限)）。
@@ -461,7 +469,7 @@ S 之後出現非 merge commit、second parent 不在 base、merge tree 被修�
 模組等待必要 checks 通過及 merge state 為 clean，並在合併前重新核對 ledger、核准與歷史，再以 `sha` 等於 H 合併。
 repository 可能沒有設定必要 checks。這時 `gh pr checks --required` 沒有輸出、訊息為 `no checks reported on the '<branch>' branch`（gh 2.92.0；舊寫法是 `no required checks reported on the '<branch>' branch`）、結束碼為 1。模組只把這個明確的回答當成一種狀態，不當成失敗，改讀該 head 的全部 checks。
 比對的是整句訊息，區分大小寫，且結束碼要是 1。前後多出文字、有第二行、結束碼不同或大小寫不同，都算失敗。
-其他沒有清單的失敗（登入失敗、斷線、不認得的訊息）在兩次呼叫中都以 `HTTP unknown` 停止合併，絕不當成「沒有 checks」。
+其他沒有清單的失敗（登入失敗、斷線、不認得的訊息）在兩次呼叫中都以 `HTTP unknown` 停止合併，訊息附上 gh 的結束碼與錯誤內容開頭，絕不當成「沒有 checks」。
 其中有失敗或取消就停止（`checks failed`），有進行中就等待。
 該 head 完全沒有 check（第二次呼叫也是同一句訊息）時，函式不再只靠 `CLEAN` 就放行。
 還沒有 check 的 head，可能屬於 workflow 尚未啟動的 repository。
@@ -538,7 +546,7 @@ Invoke-GhAppRead -Arguments @('pr', 'view', '7', '--json', 'state,headRefOid')
 
 下列條件全部成立才合併：
 
-1. repo 在模組內的 B 級清單裡，且 base 分支符合清單項目。清單包含 freeform helper、replay 工具、combiner 的開發分支 `X.Y.x` 與目前的開發基底 `1.3.0`，以及 Core 的 `main`。清單外的 repo 在發出任何呼叫之前就被拒。Core 哪些變更算 B 由機械判級（commander 工具的 `pr-tier.ps1`）決定。依 owner 2026-11-06 08:24 的決定（「不涉及 UI 或新功能就不需要我核准」），B 是 `src` 的 bug 修正與重構、tests、文件、其他 tools，以及只降不增的債務檔。A 是 UI、新功能、核准機制本身、放寬 guard／ratchet／baseline，以及版本與 release 檔。因為判級工具在這個 repository 之外，Core 在模組裡另有一道路徑底線：PR 只要改到或改名離開下列群組的路徑，不論判級結果，一律以 `Paths: <檔案> is a protected path of <repo>; only the owner approves a change there` 拒絕（`$script:CoreProtectedPathGroups` 命名了這些群組）：
+1. repo 在模組內的 B 級清單裡，且 base 分支符合清單項目。清單包含 freeform helper、replay 工具、combiner 的開發分支 `X.Y.x` 與目前的開發基底 `1.3.0`、Core 的 `main`，以及 nvt-testdata 的 `main`。清單外的 repo 在發出任何呼叫之前就被拒。Core 哪些變更算 B 由機械判級（commander 工具的 `pr-tier.ps1`）決定。依 owner 2026-11-06 08:24 的決定（「不涉及 UI 或新功能就不需要我核准」），B 是 `src` 的 bug 修正與重構、tests、文件、其他 tools，以及只降不增的債務檔。A 是 UI、新功能、核准機制本身、放寬 guard／ratchet／baseline，以及版本與 release 檔。因為判級工具在這個 repository 之外，Core 在模組裡另有一道路徑底線：PR 只要改到或改名離開下列群組的路徑，不論判級結果，一律以 `Paths: <檔案> is a protected path of <repo>; only the owner approves a change there` 拒絕（`$script:CoreProtectedPathGroups` 命名了這些群組）：
    - UI 檔案：`.axaml`、`.xaml`、`.axaml.cs`；`src` 與 `examples` 底下任何 `Views`、`Theme`、`Icons` 資料夾、圖片檔（`.png`、`.jpg`、`.gif`、`.svg`、`.ico`、`.icns`、`.webp`、`.bmp`）與字型檔（`.ttf`、`.otf`、`.woff`）；以及 `src/Nvt.Core.Fonts/`；
    - 公開 API 清單 `PublicAPI*.txt`（新功能會往裡面加）；
    - 核准機制與 guard 程式：`tools/gh-app/`、`tools/repo-checks/`、`actions/`（共用 CI action）、`.github`、`.agents`、`.claude`、`.codex`、`scripts/`（打包腳本）；
@@ -552,9 +560,11 @@ Invoke-GhAppRead -Arguments @('pr', 'view', '7', '--json', 'state,headRefOid')
    兩個債務帳本只能減少行數：帳本增加一行，或被新增、刪除、改名，以 `is a debt ledger and gains lines or is added, removed or renamed` 拒絕。
    模組也證明檔案清單是完整的。它讀 PR 的檔案數，數量超過 3,000 或與列出的檔案數不同就拒絕（`Files: ...`），因為 GitHub 最多只列出 3,000 個檔案。
    一般 `src` 程式、其他 tools、tests、文件與 `CHANGELOG.md` 不在底線內。判級工具靠標題（`release:` 或 `type(release):`）判 release。其他 repository 沒有這道底線。
+   nvt-testdata 放 Golden 與測試輸入（owner Q278，2026-12-15）。PR 的每個檔案都必須是新增或修改。刪除、改名或其他狀態的檔案一律以 `Files: <檔案> (<狀態>) is not an added or modified file; in <repo> only the owner approves removing or renaming data` 拒絕，因為刪資料要先問 owner。沒有略過這項檢查的參數。模組用與 Core 相同的方式證明檔案清單完整。
+   nvt-testdata 沒有 workflow。這時第 5 條只在該 head 也沒有 commit status 與 check run 時通過，這是 `Get-GhAppPullRequestReadiness` 對每個 repository 的同一條規則。只要有任何 run，每個 workflow 的最新一次 run 仍必須成功。
 2. PR 是開啟的、已 Ready（不是 draft），而且作者是 App。
 3. head 等於 `-ExpectedHeadSha`。
-4. 該 head 上最新的結論是一則第一個非空行為 `Review record: <head> accept`、狀態為 `COMMENTED` 或 `APPROVED` 的 review（預設格式，可用 `-ReviewRecordPattern` 取代）。較晚的拒絕或撤銷會取消它。
+4. 使用預設格式或 `-ReviewRecordPattern` 通過 [`ReviewRecord` 檢查](#get-ghapppullrequestreadiness)。傳入 `-Worktree` 即可跨乾淨的 base 合併沿用紀錄。
 5. 該 head 上每個 workflow 的最新一次 run 都成功完成。較舊的失敗 run 不算。
 6. 沒有未解決的 review 討論串。讀不到討論串數量時也拒絕。
 7. 合併狀態是 `CLEAN`。這比 `Get-GhAppPullRequestReadiness` 嚴，後者也接受 `BLOCKED`。
@@ -583,8 +593,14 @@ Merge-GhAppTierBPullRequest -Number 7 -ExpectedHeadSha $head -LogPath .\merge.lo
 - 只有一個 `gh` 子程序透過 `GH_TOKEN` 取得 token。父程序環境不變。
 - 設定檔、review ledger、helper、DPAPI 檔和 `gh` 都必須在所有 repository 之外。helper 失敗時，錯誤訊息只多加 helper 的結束碼。
 - 請求內容透過 stdin 傳遞，不建立暫存 payload 檔案。
-- 意外回顯的 token 會替換為 `[redacted]`。捕捉的錯誤內容不會傳給呼叫端或紀錄。
-- 程序或 API 錯誤只包含 `HTTP <status> <API path>`。無法取得 status 時使用 `unknown`。
+- 意外回顯的 token 會替換為 `[redacted]`。捕捉的錯誤內容只在下面三種 unknown 情況傳給呼叫端與 merge log。
+- 程序或 API 錯誤包含 `HTTP <status> <API path>`。無法取得 status 時使用 `unknown`。
+- 三種 unknown 情況會再加上 `: ` 與 gh 印出內容的前 300 個字元：
+  - gh 失敗且沒有印出 HTTP status：附錯誤內容。
+  - gh 回應的內容不是 JSON：附 `(output is not JSON)` 與那段內容。
+  - `gh pr checks` 失敗且沒有清單：附 `(gh exit <code>)` 與錯誤內容。
+- 其他 unknown 失敗不加內容，例如 token helper 失敗、找不到 gh。
+- 加上之前，App token 與其他符合 GitHub token 格式的字串都換成 `[redacted]`，換行換成空白。
 - 讀取在 status 為 unknown、429 或 5xx 時重試，最多 3 次，間隔 2 秒與 4 秒。第三次失敗後，訊息結尾加上 `(after 3 attempts)`。
 - 寫入一律不重試，因為 GitHub 可能已經套用。例如留言、更新 ref、更新分支與合併。
 - 寫入仍會重試 App token 的申請，最多 3 次。這一步在 gh 啟動前失敗，不會有任何請求送到 GitHub。

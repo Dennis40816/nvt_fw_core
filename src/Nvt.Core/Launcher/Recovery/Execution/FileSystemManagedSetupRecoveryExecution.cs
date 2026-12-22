@@ -60,10 +60,8 @@ public sealed partial class FileSystemManagedSetupRecoveryExecution :
         _applicationStateStore = applicationStateReader ?? throw new ArgumentNullException(nameof(applicationStateReader));
         string statePath = applicationStateReader.StatePathIdentity;
         ArgumentException.ThrowIfNullOrWhiteSpace(statePath);
-        if (!Path.IsPathFullyQualified(statePath))
-        {
-            throw new ArgumentException("Recovery state path must be absolute.", nameof(applicationStateReader));
-        }
+        ContractValidation.Reject(!Path.IsPathFullyQualified(statePath),
+            "Recovery state path must be absolute.", nameof(applicationStateReader));
         _statePath = Path.GetFullPath(statePath);
         _launcherStatePath = LauncherBootstrapStateFile.DerivePath(_statePath, launcherStatePathSuffix);
         _launcherStateStore = launcherStateStore ?? throw new ArgumentNullException(nameof(launcherStateStore));

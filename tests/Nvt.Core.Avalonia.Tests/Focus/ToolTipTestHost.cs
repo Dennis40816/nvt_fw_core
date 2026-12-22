@@ -17,9 +17,12 @@ internal static class ToolTipTestHost
     {
         var window = new Window
         {
-            Content = content, Width = width, Height = height,
+            Content = content,
+            Width = width,
+            Height = height,
             RequestedThemeVariant = dark ? ThemeVariant.Dark : ThemeVariant.Light,
-            FontFamily = new FontFamily("avares://Avalonia.Fonts.Inter/Assets#Inter"), FontSize = 13,
+            FontFamily = new FontFamily("avares://Avalonia.Fonts.Inter/Assets#Inter"),
+            FontSize = 13,
         };
         UiTestDispatcher.Capture(window);
         window.Styles.Add(new FluentTheme());

@@ -32,6 +32,12 @@ dotnet test tests/Nvt.Core.Avalonia.Tests/Nvt.Core.Avalonia.Tests.csproj --no-bu
 
 For NFC adoption, freeze the UI evidence at the parent commit above. Before and after replacing the duplicate behaviors with Core, build with `--no-restore` and run `dotnet test tests/NvtFwCombiner.UiSmoke.Tests/NvtFwCombiner.UiSmoke.Tests.csproj --no-build`. This includes `XamlControlStyleContractTests` (the contracts listed above and tooltip consumers), `OutputDeliverySourceTooltipTests`, `SupportMatrixInteractionTests` and `StartupFocusTests`. Update only namespace/source-location references required by adoption; retain behavioral assertions and expected evidence. Compare focused elements and traversal order, tooltip open/service state, Escape handling, and the existing screenshots pixel for pixel with identical OS, fonts, DPI and theme. Do not refresh baselines to accept differences. Tool adoption and these product-level comparisons are still pending.
 
+## Surfaces that keep focus
+
+A surface marked `FocusOnRevealBehavior.KeepsFocus` that is effectively visible and enabled when the queued focus runs stops reveals outside it from taking the keyboard. Reveals inside it still work. A surface disabled under a blocking modal keeps nothing.
+
+`KeepsFocus` was added later from NFC ref `origin/1.3.0`, full commit `0b42fab8a16eee2211a4d962cbf76c0c4e29a08b`, file `src/NvtFwCombiner.Presentation.Avalonia/Behaviors/FocusOnRevealBehavior.cs`. Its queued-reveal assertion comes from `tests/NvtFwCombiner.UiSmoke.Tests/FirmwareMismatchNoticeTests.cs` (`RevealQueuedBeforeTheSurfaceOpensDoesNotTakeTheKeyboard`), using synthetic controls.
+
 ## Tooltip text wrapping and style
 
 `ToolTipTextWrapping.Register()` converts subsequent nonblank string tips into wrapping `TextBlock` controls.

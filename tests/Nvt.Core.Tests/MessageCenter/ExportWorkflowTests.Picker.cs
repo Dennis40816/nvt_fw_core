@@ -15,11 +15,11 @@ public sealed partial class ExportWorkflowTests
         var picker = new PickerGate();
         host.Picker = picker.PickAsync;
         Task exporting = host.PickAsync();
-        await WaitAsync(picker.Entered.Task);
+        await picker.Entered.Task.WaitAsync(_gateTimeout, TestContext.Current.CancellationToken);
         host.Session.Close();
         host.Session.Open();
         picker.Result.SetResult("stale-diagnostics.json");
-        await WaitAsync(exporting);
+        await exporting.WaitAsync(_gateTimeout, TestContext.Current.CancellationToken);
 
         Assert.Empty(host.Calls);
         Assert.Equal(string.Empty, host.Status);
@@ -158,11 +158,11 @@ public sealed partial class ExportWorkflowTests
         var picker = new PickerGate();
         host.Picker = picker.PickAsync;
         Task exporting = host.PickAsync();
-        await WaitAsync(picker.Entered.Task);
+        await picker.Entered.Task.WaitAsync(_gateTimeout, TestContext.Current.CancellationToken);
         ChangeContext(host.Session, change);
         if (fails) { picker.Result.SetException(new InvalidOperationException("stale picker fault")); }
         else { picker.Result.SetResult("stale.json"); }
-        await WaitAsync(exporting);
+        await exporting.WaitAsync(_gateTimeout, TestContext.Current.CancellationToken);
 
         Assert.Empty(host.Calls);
         Assert.Equal("older failure", host.Status);
@@ -180,11 +180,11 @@ public sealed partial class ExportWorkflowTests
         var picker = new PickerGate();
         host.Picker = picker.PickAsync;
         Task exporting = host.PickAsync();
-        await WaitAsync(picker.Entered.Task);
+        await picker.Entered.Task.WaitAsync(_gateTimeout, TestContext.Current.CancellationToken);
         host.CurrentView = new object();
         if (fails) { picker.Result.SetException(new IOException("stale view picker fault")); }
         else { picker.Result.SetResult("stale-view.json"); }
-        await WaitAsync(exporting);
+        await exporting.WaitAsync(_gateTimeout, TestContext.Current.CancellationToken);
 
         Assert.Equal(generation, host.Session.ExportContextGeneration);
         Assert.True(host.Session.IsExportContextCurrent(generation));
@@ -221,11 +221,11 @@ public sealed partial class ExportWorkflowTests
         var picker = new PickerGate();
         host.Picker = picker.PickAsync;
         Task exporting = host.PickAsync();
-        await WaitAsync(picker.Entered.Task);
+        await picker.Entered.Task.WaitAsync(_gateTimeout, TestContext.Current.CancellationToken);
         host.Session.SelectActivity(true, static () => throw new InvalidOperationException("same pane callback"));
         host.Status = "host language and refresh status";
         picker.Result.SetResult("current.json");
-        await WaitAsync(exporting);
+        await exporting.WaitAsync(_gateTimeout, TestContext.Current.CancellationToken);
 
         Assert.Equal(generation, host.Session.ExportContextGeneration);
         Assert.Single(host.Calls);
@@ -263,11 +263,11 @@ public sealed partial class ExportWorkflowTests
         var write = new WriteGate { Failure = fails ? new IOException("late write fault") : null };
         host.Export = write.ExportAsync;
         Task exporting = host.PickAsync();
-        await WaitAsync(write.Entered.Task);
+        await write.Entered.Task.WaitAsync(_gateTimeout, TestContext.Current.CancellationToken);
         host.Session.Close();
         host.CurrentView = new object();
         write.Release.SetResult();
-        await WaitAsync(exporting);
+        await exporting.WaitAsync(_gateTimeout, TestContext.Current.CancellationToken);
 
         Assert.Equal(!fails, write.Completed);
         Assert.Single(host.Calls);
@@ -287,10 +287,10 @@ public sealed partial class ExportWorkflowTests
         var write = new WriteGate { Failure = fails ? new IOException("write fault") : null };
         host.Export = write.ExportAsync;
         Task exporting = host.PickAsync();
-        await WaitAsync(write.Entered.Task);
+        await write.Entered.Task.WaitAsync(_gateTimeout, TestContext.Current.CancellationToken);
         host.CurrentView = new object();
         write.Release.SetResult();
-        await WaitAsync(exporting);
+        await exporting.WaitAsync(_gateTimeout, TestContext.Current.CancellationToken);
 
         Assert.Single(host.Calls);
         host.AssertCall(0, "selected.json", CancellationToken.None);
@@ -312,12 +312,12 @@ public sealed partial class ExportWorkflowTests
         var failure = new IOException("identity fault");
         host.Identity = () => throw failure;
         Task exporting = host.PickAsync();
-        await WaitAsync(picker.Entered.Task);
+        await picker.Entered.Task.WaitAsync(_gateTimeout, TestContext.Current.CancellationToken);
         if (stale) { host.Session.Close(); }
         if (pickerFails) { picker.Result.SetException(new IOException("picker fault")); }
         else { picker.Result.SetResult("identity.json"); }
 
-        Exception? thrown = await Record.ExceptionAsync(() => WaitAsync(exporting));
+        Exception? thrown = await Record.ExceptionAsync(() => exporting.WaitAsync(_gateTimeout, TestContext.Current.CancellationToken));
 
         Assert.Same(failure, thrown);
         Assert.Empty(host.Calls);
@@ -464,7 +464,7 @@ public sealed partial class ExportWorkflowTests
         await workflow.ExportWithPickerAsync(() => throw failure, static () => true);
 
         Assert.Empty(exports);
-        Assert.Equal(kind == 4 ? [] : FailedStatus, status);
+        Assert.Equal(kind == 4 ? [] : _failedStatus, status);
     }
 
     private sealed class PickerGate

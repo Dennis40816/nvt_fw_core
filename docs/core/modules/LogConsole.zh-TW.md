@@ -8,6 +8,8 @@
 目標框架是 `net10.0`，沒有新增套件。
 控制器與控制項位於 `Nvt.Core.Avalonia.LogConsole`。控制器持有投影與持久狀態；列表見[列表檢視](#列表檢視)。
 
+`Nvt.Core.LogConsole` 的 internal 機制包含 `ConsoleRowSelection`（取代、加入、移除、切換、含端點範圍、群組成員與展開集合）、`ConsoleCopyText`（上限 65,536 個 UTF-16 字元、截斷時不切開 surrogate 的剪貼簿組字）及 `ConsoleLevelSummary`（等級集合分類與隱藏的錯誤數）。匯出與有上限的複製共用 `ConsoleExportFormatter.Prefix` 與 `Suffix`：以 invariant culture 表示的絕對本地時間、可省略的等級、固定的 source ID，以及 ` ×N`。複製保留字元上限，匯出保留完整內容。畫面的時間選項各自獨立。這些型別與輔助方法維持 internal；同版本的 Avalonia 套件透過 `InternalsVisibleTo` 使用，不增加公開 API。
+
 ## 設計與來源
 
 這是已核准 Console 設計的新實作，不是產品 console 的直接移植。
@@ -15,6 +17,14 @@
 NFH 量測包含產品投影與 UI 工作；不同 workload 不能作為直接的 UI 效能比較。
 此模組的效能測試只量測純投影，不能直接證明 UI 改善。
 非 UI 資料層沒有 UI 或產品邏輯。
+
+選取、複製文字與等級摘要的擷取：凍結基準記錄在擷取的 commit 訊息。擷取路徑：
+
+- `src/Nvt.Core.Avalonia/LogConsole/ConsoleRowInteraction.cs`
+- `src/Nvt.Core.Avalonia/LogConsole/ConsoleRowSelection.cs`
+- `src/Nvt.Core.Avalonia/LogConsole/ConsoleCopyText.cs`
+- `src/Nvt.Core.Avalonia/LogConsole/ConsoleLevelSummary.cs`
+- `src/Nvt.Core/LogConsole/ConsoleExportFormatter.cs`
 
 ## 狀態結構
 
@@ -84,6 +94,9 @@ Producer 不等待容量、writer 或 callback。
 Admission fence 在 `_gate` 內由 next sequence 加 generation 推導；拒絕與空 batch 不推進此 fence。
 取消 token 或 Dispose store 會取消尚未完成的 barrier，不阻塞執行緒。
 Writer 失敗會以原始例外結束等待中的 barrier，將未套用的 ownership 排回 queue，並透過 diagnostic trace 回報。
+一筆寫入只會與它的 ring 項目及群組成員資格一起離開 queue，所以重試不會套用兩次。
+Ring 已變動後才失敗時，下一輪 writer 會發布 reset，並帶上完整的保留快照。
+這些 ring 項目不再計入 pending 用量，所以之後的寫入仍會被接受，並啟動那一輪。
 Callback 若 Dispose store，writer 會在停止前完成剩餘清理。內容 Dispose 拋出例外時仍會繼續清理其他內容，每個內容只呼叫一次。
 Dispose 後再呼叫 CaptureLatestAsync 會拋出 ObjectDisposedException。
 在 writer 執行緒，包括 Changed 與 content Dispose callback，兩種 Capture 都立即回傳目前 publication。
@@ -784,6 +797,7 @@ Pattern 的選取變更與其他選取變更一樣會暫停跟隨。Enter 與 Sp
 逐列朗讀會干擾使用者主動導覽。讀取只在 UI thread 使用已發布的 `Projection` 與 `ViewState`。
 Host 綁定 presenter 時傳入投影索引，位置與集合大小直接以索引讀取。回收 presenter 時更新 peer 輸入，
 只對真正改變的名稱、選取及展開值送出通知。View detach 或 controller Dispose 後，peer 回傳中性值。
+`ConsoleAutomationPeer` 內部基底統一管理 list 與 row peer 的中性 metadata 及互動防護。
 位置與集合大小的 automation properties 在 peer 建立時初始化，之後只有 presenter 存在 peer 時，
 才隨 input 變更更新；釋放時清除 metadata。沒有 peer 的一般實現與回收不寫入 automation property。
 文字通知在繪製 measure 發布文字後、於 presenter 的 measure pass 內送出。

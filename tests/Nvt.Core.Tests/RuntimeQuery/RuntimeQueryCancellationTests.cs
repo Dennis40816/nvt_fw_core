@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
 using Nvt.Core.RuntimeQuery;
+using Nvt.Core.TestSupport;
 using Xunit;
 
 namespace Nvt.Core.Tests.RuntimeQuery;
@@ -38,7 +39,7 @@ public sealed class RuntimeQueryCancellationTests
         using var cancellation = new CancellationTokenSource();
         var args = new Dictionary<string, string> { ["value"] = " unchanged " };
         var expected = RuntimeQueryResponseEnvelope.Success(new object());
-        Task<RuntimeQueryResponseEnvelope> Handler(RuntimeQueryInvocation invocation,
+        Task<RuntimeQueryResponseEnvelope> HandlerAsync(RuntimeQueryInvocation invocation,
             IReadOnlyDictionary<string, string>? received, CancellationToken token)
         {
             Assert.Equal(RuntimeQueryInvocation.Runtime, invocation);
@@ -46,9 +47,9 @@ public sealed class RuntimeQueryCancellationTests
             Assert.Equal(cancellation.Token, token);
             return Task.FromResult(expected);
         }
-        var router = dictionary ? CreateRouter(true, Handler) : new RuntimeQueryCommandRouter(
+        var router = dictionary ? CreateRouter(true, HandlerAsync) : new RuntimeQueryCommandRouter(
             [RuntimeQueryCommand.FromArgs("probe", RuntimeQueryCommandRisk.ReadOnly,
-                (received, token) => Handler(RuntimeQueryInvocation.Runtime, received, token))], false);
+                (received, token) => HandlerAsync(RuntimeQueryInvocation.Runtime, received, token))], false);
         Assert.Same(expected, await router.ExecuteAsync(new("1", "probe", args), "1", cancellation.Token));
     }
 
@@ -68,7 +69,7 @@ public sealed class RuntimeQueryCancellationTests
         });
         var execution = router.RouteAsync("probe", null, cancellation.Token);
         Assert.Same(completion.Task, execution);
-        cancellation.Cancel();
+        await cancellation.CancelAsync();
         Assert.False(execution.IsCompleted);
         completion.SetResult(expected);
         Assert.Same(expected, await execution.WaitAsync(TimeSpan.FromSeconds(3), TestContext.Current.CancellationToken));
@@ -81,14 +82,15 @@ public sealed class RuntimeQueryCancellationTests
     public async Task StartedHandlerObservesCooperativeCancellation(bool dictionary)
     {
         using var cancellation = new CancellationTokenSource();
+        var release = new SignalWait("cooperative handler release");
         var router = CreateRouter(dictionary, async (_, _, token) =>
         {
-            await Task.Delay(Timeout.Infinite, token);
+            await release.WaitAsync(token);
             return RuntimeQueryResponseEnvelope.Success(null);
         });
         var execution = router.ExecuteAsync(new("1", "probe", null), "1", cancellation.Token);
-        cancellation.Cancel();
-        var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => execution);
+        await cancellation.CancelAsync();
+        var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => execution.WaitAsync(TimeSpan.FromSeconds(3), TestContext.Current.CancellationToken));
         Assert.Equal(cancellation.Token, error.CancellationToken);
     }
 
@@ -103,10 +105,10 @@ public sealed class RuntimeQueryCancellationTests
         Exception expected = otherCancellation
             ? new OperationCanceledException(other.Token)
             : new InvalidOperationException("Handler failure.");
-        var router = CreateRouter(false, (_, _, _) =>
+        var router = CreateRouter(false, async (_, _, _) =>
         {
-            cancellation.Cancel();
-            return Task.FromException<RuntimeQueryResponseEnvelope>(expected);
+            await cancellation.CancelAsync();
+            throw expected;
         });
         Assert.Same(expected, await Record.ExceptionAsync(() =>
             router.ExecuteAsync(new("1", "probe", null), "1", cancellation.Token)));
@@ -124,13 +126,13 @@ public sealed class RuntimeQueryCancellationTests
     {
         using var cancellation = new CancellationTokenSource();
         var executed = new List<string>();
-        var command = RuntimeQueryCommand.FromArgs("first", RuntimeQueryCommandRisk.ReadOnly, (args, token) =>
+        var command = RuntimeQueryCommand.FromArgs("first", RuntimeQueryCommandRisk.ReadOnly, async (args, token) =>
         {
             Assert.Null(args);
             Assert.Equal(cancellation.Token, token);
             executed.Add("first");
-            cancellation.Cancel();
-            return Task.FromResult(RuntimeQueryResponseEnvelope.Success(null));
+            await cancellation.CancelAsync();
+            return RuntimeQueryResponseEnvelope.Success(null);
         }, phase);
         var router = new RuntimeQueryCommandRouter(
         [
@@ -142,10 +144,7 @@ public sealed class RuntimeQueryCancellationTests
             }, phase)
         ], false);
         var parsed = router.ParseStartupArguments(["--first", "--second"]);
-        if (cancelBefore)
-        {
-            await cancellation.CancelAsync();
-        }
+        await (cancelBefore ? cancellation.CancelAsync() : Task.CompletedTask);
         var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
             router.ExecuteStartupPhaseAsync(parsed.Calls, phase, cancellation.Token));
         Assert.Equal(cancellation.Token, error.CancellationToken);
@@ -158,12 +157,12 @@ public sealed class RuntimeQueryCancellationTests
     {
         using var cancellation = new CancellationTokenSource();
         var expected = RuntimeQueryResponseEnvelope.Success(new object());
-        var command = new RuntimeQueryCommand("probe", RuntimeQueryCommandRisk.ReadOnly, (invocation, _, token) =>
+        var command = new RuntimeQueryCommand("probe", RuntimeQueryCommandRisk.ReadOnly, async (invocation, _, token) =>
         {
             Assert.Equal(RuntimeQueryInvocation.Startup, invocation);
             Assert.Equal(cancellation.Token, token);
-            cancellation.Cancel();
-            return Task.FromResult(expected);
+            await cancellation.CancelAsync();
+            return expected;
         }, RuntimeQueryStartupPhase.AfterStartup);
         var router = new RuntimeQueryCommandRouter([command], false);
         var results = await router.ExecuteStartupPhaseAsync(router.ParseStartupArguments(["--probe"]).Calls,

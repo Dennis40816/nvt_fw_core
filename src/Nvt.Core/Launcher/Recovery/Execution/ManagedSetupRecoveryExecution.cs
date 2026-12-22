@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
+using Nvt.Core.Launcher.Contracts;
 using Nvt.Core.Launcher.Activation;
 using Nvt.Core.Launcher.Coordination;
 using Nvt.Core.Launcher.Persistence;
@@ -117,13 +118,9 @@ public sealed class ManagedSetupRecoveryExecutionCoordinator
     {
         _stateStore = stateStore ?? throw new ArgumentNullException(nameof(stateStore));
         string statePathIdentity = stateStore.StatePathIdentity;
-        if (string.IsNullOrWhiteSpace(statePathIdentity) ||
-            !Path.IsPathFullyQualified(statePathIdentity))
-        {
-            throw new ArgumentException(
-                "Recovery state store identity must be an absolute path.",
-                nameof(stateStore));
-        }
+        ContractValidation.Reject(string.IsNullOrWhiteSpace(statePathIdentity) ||
+            !Path.IsPathFullyQualified(statePathIdentity),
+            "Recovery state store identity must be an absolute path.", nameof(stateStore));
         _statePathIdentity = Path.GetFullPath(statePathIdentity);
         _rootProbe = rootProbe ?? throw new ArgumentNullException(nameof(rootProbe));
         _markerProbe = markerProbe ?? throw new ArgumentNullException(nameof(markerProbe));

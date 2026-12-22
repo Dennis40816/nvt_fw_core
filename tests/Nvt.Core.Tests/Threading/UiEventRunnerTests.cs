@@ -115,7 +115,7 @@ public sealed class UiEventRunnerTests
     public async Task SuppliedTokenCancellationIsSilent(bool synchronous)
     {
         using var cancellation = new CancellationTokenSource();
-        cancellation.Cancel();
+        await cancellation.CancelAsync();
         var reports = new List<Exception>();
         var runner = new UiEventRunner((_, error) => reports.Add(error), (_, error) => reports.Add(error));
         CancellationToken received = default;
@@ -159,8 +159,8 @@ public sealed class UiEventRunnerTests
     {
         using var operationCancellation = new CancellationTokenSource();
         using var otherCancellation = new CancellationTokenSource();
-        otherCancellation.Cancel();
-        if (cancelOperation) operationCancellation.Cancel();
+        await otherCancellation.CancelAsync();
+        if (cancelOperation) await operationCancellation.CancelAsync();
         var expected = new OperationCanceledException(otherCancellation.Token);
         var reports = new List<(string, Exception)>();
         var runner = new UiEventRunner((name, error) => reports.Add((name, error)), (_, _) => { });
@@ -245,7 +245,7 @@ public sealed class UiEventRunnerTests
             Assert.Equal(callingThread, Environment.CurrentManagedThreadId);
             Assert.Same(context, SynchronizationContext.Current);
             started = true;
-            return pending.Task;
+            return pending.Task.WaitAsync(_waitLimit, TestContext.Current.CancellationToken);
         }, TestContext.Current.CancellationToken));
 
         Assert.True(started);
@@ -301,7 +301,7 @@ public sealed class UiEventRunnerTests
             Assert.Same(context, SynchronizationContext.Current);
             Assert.Equal(cancellation.Token, token);
             started = true;
-            return pending.Task;
+            return pending.Task.WaitAsync(_waitLimit, TestContext.Current.CancellationToken);
         }, cancellation.Token));
 
         Assert.True(started);

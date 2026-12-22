@@ -1062,10 +1062,23 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
             $message | Should Be "HTTP 403 /repos/$script:RepositoryName/issues/7/comments"
             Assert-NoToken $message
         }
+        It 'adds the redacted start of gh error text when the status is unknown' {
+            $otherToken = 'ghp_' + 'OTHER123'
+            $errorText = "connect failed __TOKEN__`r`nsaw $otherToken " + ('x' * 400)
+            Set-Responses @((New-ApiStep issues/7/comments POST -App -ExitCode 1 -ErrorText $errorText))
+            $message = Get-Message { Add-GhAppComment 7 $script:BodyFile }
+            $prefix = "HTTP unknown /repos/$script:RepositoryName/issues/7/comments: "
+            $message.StartsWith($prefix) | Should Be $true
+            $detail = $message.Substring($prefix.Length)
+            $detail.StartsWith('connect failed [redacted] saw [redacted] xxx') | Should Be $true
+            $detail.Length | Should Be 300
+            $message.Contains($otherToken) | Should Be $false
+            Assert-NoToken $message
+        }
         It 'reports an unknown status without returning malformed JSON' {
             Set-Responses @((New-ApiStep issues/7/comments POST -App -RawOutput '__TOKEN__'))
             $message = Get-Message { Add-GhAppComment 7 $script:BodyFile }
-            $message | Should Be "HTTP unknown /repos/$script:RepositoryName/issues/7/comments"
+            $message | Should Be "HTTP unknown /repos/$script:RepositoryName/issues/7/comments (output is not JSON): [redacted]"
             Assert-NoToken $message
         }
         It 'discards a failing helper error without starting gh' {
@@ -2536,9 +2549,10 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
     }
     function New-ReadinessSteps {
         param([int]$Number = 7, $Pr = (New-Pr -MergeState BLOCKED), [object[]]$Reviews = @((New-RecordReview)),
-            [object[]]$Runs = @((New-Run)), [string]$Head = $script:HeadSha, [object[]]$Proof)
+            [object[]]$Runs = @((New-Run)), [string]$Head = $Pr.headRefOid, [object[]]$Proof, [string]$Tip)
         New-PrStep $Number $Pr
         New-ReviewStep $Number $Reviews
+        if ($Tip) { New-ApiStep 'git/ref/heads/main' -Value @{ object = @{ sha = $Tip } } }
         New-RunsStep $Runs $Head
         # A head with no run makes the module look for CI. By default the repository has a workflow, so the row still fails.
         if ($PSBoundParameters.ContainsKey('Proof')) { $Proof } elseif (@($Runs).Count -eq 0) { New-NoCiProofSteps -Workflows 1 -Head $Head }
@@ -2547,6 +2561,82 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
     function Get-Row {
         param($Readiness, [string]$Name)
         @($Readiness.Checks | Where-Object { $_.Name -ceq $Name })[0]
+    }
+
+    Describe 'Review records across base merges' {
+        BeforeEach {
+            Reset-Fixture; Import-Fixture
+            Mock Sync-GhAppReviewCommits {}
+        }
+        $accepted = New-RecordReview -Head $script:ReviewedSha -Body "Review record: $script:ReviewedSha accept"
+        foreach ($case in @(
+            @{ Name = 'one clean base merge'; Head = $script:CleanMerge; Tip = $script:ReviewBase; Count = 1 },
+            @{ Name = 'two clean base merges'; Head = $script:BaseUpdateMerges[1]; Tip = $script:BaseUpdateCommits[1]; Count = 2 },
+            @{ Name = '20 clean base merges'; Head = $script:BaseUpdateMerges[19]; Tip = $script:BaseUpdateCommits[19]; Count = 20 }
+        )) {
+            It "carries an acceptance over $($case.Name)" {
+                # The PR's base snapshot predates the merges. Only the live tip contains their second parents.
+                $pr = New-Pr -Head $case.Head -BaseHead $script:ReviewRoot
+                Set-Responses @(New-ReadinessSteps -Pr $pr -Reviews @($accepted) -Tip $case.Tip)
+                $row = Get-Row (Get-GhAppPullRequestReadiness 7 -Worktree $script:ReviewGitRoot) 'ReviewRecord'
+                $row.Result | Should Be 'PASS'
+                $row.Detail | Should Match $script:ReviewedSha
+                $row.Detail | Should Match "$($case.Count) clean base merge"
+                Assert-MockCalled Sync-GhAppReviewCommits -Times 1 -Exactly -Scope It -ParameterFilter {
+                    $Commits[0] -ceq $case.Head -and $Commits[1] -ceq $case.Tip
+                }
+            }
+        }
+        foreach ($case in @(
+            @{ Name = 'a non-merge commit'; Head = $script:NonMerge; Tip = $script:ReviewBase; Reason = 'two-parent' },
+            @{ Name = 'a hand-edited merge'; Head = $script:ManualMerge; Tip = $script:ReviewBase; Reason = 'tree differs' },
+            @{ Name = 'a second parent outside the base'; Head = $script:CleanMerge; Tip = $script:ReviewRoot; Reason = 'second parent' },
+            @{ Name = 'a merge conflict'; Head = $script:ConflictMerge; Tip = $script:ConflictBase; Reason = 'conflict' },
+            @{ Name = 'a 21st merge'; Head = $script:BaseUpdateMerges[20]; Tip = $script:BaseUpdateCommits[20]; Reason = '20' }
+        )) {
+            It "stops at $($case.Name)" {
+                $pr = New-Pr -Head $case.Head -BaseHead $case.Tip
+                Set-Responses @(New-ReadinessSteps -Pr $pr -Reviews @($accepted) -Tip $case.Tip)
+                $row = Get-Row (Get-GhAppPullRequestReadiness 7 -Worktree $script:ReviewGitRoot) 'ReviewRecord'
+                $row.Result | Should Be 'FAIL'
+                $row.Detail | Should Match $case.Reason
+            }
+        }
+        It 'uses the latest verdict on the nearest reviewed head' {
+            $middle = $script:BaseUpdateMerges[0]
+            $reviews = @($accepted,
+                (New-RecordReview -Head $middle -Id 7 -Body "Review record: $middle reject"),
+                (New-RecordReview -Head $middle -Id 6 -Body "Review record: $middle accept"))
+            $pr = New-Pr -Head $script:BaseUpdateMerges[1] -BaseHead $script:BaseUpdateCommits[1]
+            Set-Responses @(New-ReadinessSteps -Pr $pr -Reviews $reviews -Tip $pr.baseRefOid)
+            $row = Get-Row (Get-GhAppPullRequestReadiness 7 -Worktree $script:ReviewGitRoot) 'ReviewRecord'
+            $row.Result | Should Be 'FAIL'
+            $row.Detail | Should Match $middle
+        }
+        It 'expands the custom pattern with the reviewed SHA' {
+            $record = New-RecordReview -Head $script:ReviewedSha -Body "Checked $script:ReviewedSha today"
+            Set-Responses @(New-ReadinessSteps -Pr (New-Pr -Head $script:CleanMerge) -Reviews @($record) -Tip $script:ReviewBase)
+            $result = Get-GhAppPullRequestReadiness 7 -Worktree $script:ReviewGitRoot -ReviewRecordPattern 'Checked {HEAD} today'
+            $row = Get-Row $result 'ReviewRecord'
+            $row.Result | Should Be 'PASS'
+            $row.Detail | Should Match $script:ReviewedSha
+        }
+        It 'honors a rejection on the current head without fetching' {
+            $reject = New-RecordReview -Head $script:CleanMerge -Id 6 -Body "Review record: $script:CleanMerge reject"
+            Set-Responses @(New-ReadinessSteps -Pr (New-Pr -Head $script:CleanMerge) -Reviews @($accepted, $reject))
+            (Get-Row (Get-GhAppPullRequestReadiness 7 -Worktree $script:ReviewGitRoot) 'ReviewRecord').Result | Should Be 'FAIL'
+            Assert-MockCalled Sync-GhAppReviewCommits -Times 0 -Exactly -Scope It
+        }
+        It 'requires a current-head record without Worktree' {
+            Set-Responses @(New-ReadinessSteps -Pr (New-Pr -Head $script:CleanMerge) -Reviews @($accepted))
+            (Get-Row (Get-GhAppPullRequestReadiness 7) 'ReviewRecord').Result | Should Be 'FAIL'
+        }
+        It 'records the current head when owner review uses a carried record' {
+            $pr = New-Pr -Head $script:CleanMerge -BaseHead $script:ReviewBase
+            Set-Responses @(New-ReadinessSteps -Pr $pr -Reviews @($accepted) -Tip $script:ReviewBase)
+            $entry = Request-GhAppOwnerReview 7 -CheckReadiness -Worktree $script:ReviewGitRoot
+            $entry.head | Should Be $script:CleanMerge
+        }
     }
 
     Describe 'Pull request readiness' {
@@ -3726,10 +3816,13 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
         }
         AfterEach { $null = Invoke-GhAppGit $script:ReviewGitRoot @('update-ref', 'HEAD', $script:ReviewedSha) }
         function Set-ReviewHead { param([string]$Sha) $null = Invoke-GhAppGit $script:ReviewGitRoot @('update-ref', 'HEAD', $Sha) }
+        # Base is the PR's base.sha, which GitHub moves only on a head push. Tip is the base branch now; the proof reads it.
         function New-GuardReadSteps {
-            $item = @{ number = 7; base = @{ ref = 'main'; sha = $script:ReviewBase } }
+            param([string]$Base = $script:ReviewBase, [string]$Tip = $script:ReviewBase)
+            $item = @{ number = 7; base = @{ ref = 'main'; sha = $Base } }
             New-ApiStep 'pulls?state=open&head=example-owner%3Atest%2Fmodule&per_page=100&page=1' -Value @($item)
             New-ReviewStep -Reviews @((New-Review))
+            New-ApiStep 'git/ref/heads/main' -Value @{ object = @{ sha = $Tip } }
         }
         function New-GuardWriteSteps {
             param([string]$LocalBase, [string]$Head, [string]$Remote)
@@ -3759,6 +3852,33 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
             $log = [IO.File]::ReadAllText($script:PushLogFile)
             $log | Should Match "push after owner review kind=base-merge pr=#7 branch=test/module parents=$script:ReviewedSha,$script:ReviewBase"
         }
+        It 'proves both kinds against the current base tip when the PR base.sha lags' {
+            # base.sha moved last when the reviewed head was pushed (ReviewRoot). The base branch moved on to ReviewBase.
+            foreach ($case in @(@{ Kind = 'base-merge'; Head = $script:CleanMerge; LocalBase = $script:ReviewedSha; Remote = $script:ReviewedSha },
+                @{ Kind = 'rebase'; Head = $script:Rebased; LocalBase = $script:ReviewBase; Remote = $script:NonMerge })) {
+                Reset-Fixture; Import-Fixture
+                Add-LedgerFixture -Head $script:ReviewedSha -PatchId $script:PatchId
+                Set-ReviewHead $case.Head
+                Set-Responses @((New-GuardReadSteps -Base $script:ReviewRoot) +
+                    (New-GuardWriteSteps -LocalBase $case.LocalBase -Head $case.Head -Remote $case.Remote))
+                $result = Invoke-GuardPush -LocalBase $case.LocalBase -Remote $case.Remote -Extra $script:ReviewBase
+                $result.OwnerReviewPush | Should Be $case.Kind
+                @(Get-Calls)[2].Arguments[1] | Should Be "/repos/$script:RepositoryName/git/ref/heads/main"
+            }
+        }
+        It 'refuses a base merge when the base branch no longer holds the PR base.sha' {
+            # A rewritten base: the tip lost base.sha, whether or not it still holds the second parent.
+            foreach ($case in @(@{ Base = $script:ReviewBase; Tip = $script:ReviewRoot }, @{ Base = $script:ConflictBase; Tip = $script:ReviewBase })) {
+                Reset-Fixture; Import-Fixture
+                Add-LedgerFixture -Head $script:ReviewedSha
+                Set-ReviewHead $script:CleanMerge
+                Set-Responses @(New-GuardReadSteps -Base $case.Base -Tip $case.Tip)
+                Get-Message { Invoke-GuardPush -LocalBase $script:ReviewedSha -Remote $script:ReviewedSha -Extra $script:ReviewBase } |
+                    Should Be '#7 has an owner review; push refused. Open a follow-up PR instead.'
+                @(Get-Calls).Count | Should Be 3
+                [IO.File]::Exists($script:PushLogFile) | Should Be $false
+            }
+        }
         function New-GuardGitSteps {
             param([string[]]$Parents = @($script:ReviewedSha, $script:ReviewBase), [switch]$Unreviewed)
             if ($Unreviewed) {
@@ -3775,10 +3895,11 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
             New-RemoteFixture
             $script:GuardGitPush = $true
             # Pester 3 keeps mocks for the whole block; API push tests must consume their fake ref responses.
+            # The base tip read stays with the fake gh, so New-GuardReadSteps controls it for both methods.
             Mock Invoke-GhAppApi {
                 $name = [Uri]::UnescapeDataString($Suffix.Substring('git/ref/'.Length))
                 [pscustomobject]@{ object = [pscustomobject]@{ sha = [string](& git --git-dir $script:RemoteRepo rev-parse "refs/$name") } }
-            } -ParameterFilter { $script:GuardGitPush -and $Suffix -clike 'git/ref/heads/*' }
+            } -ParameterFilter { $script:GuardGitPush -and $Suffix -clike 'git/ref/heads/*' -and $Suffix -cne 'git/ref/heads/main' }
             $null = Invoke-GhAppGit $script:ReviewGitRoot @('push', '--quiet', $script:RemoteRepo,
                 "$($script:ReviewedSha):refs/heads/test/module", "$($script:ReviewBase):refs/heads/review-base")
         }
@@ -3888,7 +4009,7 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
                         -ExtraParent $script:ReviewBase -Branch test/module -MessageFile $script:BodyFile -AllowOpenPr `
                         -LedgerPath $script:LedgerFile -PushLogPath $script:PushLogFile
                 } | Should Be '#7 has an owner review; push refused. Open a follow-up PR instead.'
-                @(Get-Calls).Count | Should Be 2
+                @(Get-Calls).Count | Should Be 3
                 @(Get-HelperRecords).Count | Should Be 0
                 [IO.File]::Exists($script:PushLogFile) | Should Be $false
             }
@@ -3942,7 +4063,7 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
             Set-Responses @(New-GuardReadSteps)
             Get-Message { Invoke-GuardPush -LocalBase $script:ReviewBase -Remote $script:ReviewedSha -Extra $script:ReviewBase } |
                 Should Be '#7 has an owner review; push refused. Open a follow-up PR instead.'
-            @(Get-Calls).Count | Should Be 2
+            @(Get-Calls).Count | Should Be 3
             [IO.File]::Exists($script:PushLogFile) | Should Be $false
         }
         It 'refuses a rebase whose patch-id matches but whose content differs only in white space' {
@@ -3951,7 +4072,7 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
             Set-Responses @(New-GuardReadSteps)
             Get-Message { Invoke-GuardPush -LocalBase $script:ReviewBase -Remote $script:NonMerge -Extra $script:ReviewBase } |
                 Should Be '#7 has an owner review; push refused. Open a follow-up PR instead.'
-            @(Get-Calls).Count | Should Be 2
+            @(Get-Calls).Count | Should Be 3
             [IO.File]::Exists($script:PushLogFile) | Should Be $false
         }
         It 'verifies and publishes the one commit that HEAD named when the push began' {
@@ -3968,7 +4089,7 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
             Set-Responses @(New-GuardReadSteps)
             Get-Message { Invoke-GuardPush -LocalBase $script:ReviewBase -Remote $script:NonMerge -Extra $script:ReviewBase } |
                 Should Be '#7 has an owner review; push refused. Open a follow-up PR instead.'
-            @(Get-Calls).Count | Should Be 2
+            @(Get-Calls).Count | Should Be 3
         }
         It 'refuses when the pull request has no review request in the ledger' {
             Set-ReviewHead $script:CleanMerge
@@ -4133,6 +4254,16 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
                 @(Get-Calls | Where-Object { $_.Arguments[1] -match '/merge$' }).Count | Should Be 0
             }
         }
+        It 'adds the exit code and the redacted error text when the checks call fails' {
+            Add-LedgerFixture -Head $script:ReviewedSha
+            $steps = @(New-ReviewMergeSteps)
+            $otherToken = 'ghp_' + 'OTHER123'
+            Set-Responses @($steps[0], $steps[1], (New-NoRequiredStep -ErrorText "error connecting to api.github.com $otherToken`nretry later"))
+            $message = Get-Message { Invoke-ReviewMergeFixture }
+            $message | Should Match '^HTTP unknown \S+ \(gh exit 1\): error connecting to api\.github\.com \[redacted\] retry later'
+            $message.Contains($otherToken) | Should Be $false
+            @(Get-Calls | Where-Object { $_.Arguments[1] -match '/merge$' }).Count | Should Be 0
+        }
         It 'keeps the old message when a required check failed' {
             Add-LedgerFixture -Head $script:ReviewedSha
             $steps = @(New-ReviewMergeSteps)
@@ -4155,8 +4286,15 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
             if ([IO.File]::Exists($script:AuditFile)) { [IO.File]::Delete($script:AuditFile) }
             $script:TierBScopes = @(@{ Repository = $script:RepositoryName; BasePattern = '^main$' })
             $script:CoreScope = $false
+            $script:TestdataScope = $false
         }
-        AfterEach { $script:TierBScopes = $script:DefaultTierBScopes; $script:CoreScope = $false }
+        AfterEach { $script:TierBScopes = $script:DefaultTierBScopes; $script:CoreScope = $false; $script:TestdataScope = $false }
+        # The nvt-testdata entry of the default list, moved to the test repository. It keeps the add-or-modify rule.
+        function Set-TestdataScope {
+            $testdata = @($script:DefaultTierBScopes | Where-Object { $_.Repository -ceq 'Dennis40816/nvt-testdata' })[0]
+            $script:TierBScopes = @(@{ Repository = $script:RepositoryName; BasePattern = $testdata.BasePattern; RefuseRemovedFiles = $testdata.RefuseRemovedFiles })
+            $script:TestdataScope = $true
+        }
         # The Core entry of the default list, moved to the test repository. It keeps the path floor and the debt ledgers.
         function Set-CoreScope {
             $core = @($script:DefaultTierBScopes | Where-Object { $_.Repository -ceq 'Dennis40816/nvt_fw_core' })[0]
@@ -4180,8 +4318,8 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
             if ($PSBoundParameters.ContainsKey('Proof')) { $Proof } elseif (@($Runs).Count -eq 0) { New-NoCiProofSteps -Workflows 1 }
             New-FilesStep 7 $Files
             if ($null -eq $Threads) { New-ThreadsStep } else { New-ThreadsStep -Threads @($Threads) }
-            # A scope with a path floor reads the file count of the pull request to prove that the file list is complete.
-            if ($script:CoreScope) { New-ApiStep 'pulls/7' -Value $(if ($PSBoundParameters.ContainsKey('ChangedFiles')) { $ChangedFiles } else { @{ changed_files = @($Files).Count } }) }
+            # A scope with a path floor or the add-or-modify rule reads the file count of the pull request to prove that the file list is complete.
+            if ($script:CoreScope -or $script:TestdataScope) { New-ApiStep 'pulls/7' -Value $(if ($PSBoundParameters.ContainsKey('ChangedFiles')) { $ChangedFiles } else { @{ changed_files = @($Files).Count } }) }
         }
         function New-TierBMergeSteps {
             param($Fresh = (New-Pr))
@@ -4196,6 +4334,16 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
             } else {
                 Merge-GhAppTierBPullRequest -Number 7 -ExpectedHeadSha $Head -LogPath $script:LogFile
             }
+        }
+        It 'keeps the current head as the tier B merge boundary with a carried record' {
+            Mock Sync-GhAppReviewCommits {}
+            $pr = New-Pr -Head $script:CleanMerge -BaseHead $script:ReviewBase
+            $record = New-RecordReview -Head $script:ReviewedSha -Body "Review record: $script:ReviewedSha accept"
+            Set-Responses (@(New-ReadinessSteps -Pr $pr -Reviews @($record) -Tip $script:ReviewBase) +
+                @(New-ThreadsStep) + @(New-TierBMergeSteps -Fresh $pr))
+            Merge-GhAppTierBPullRequest 7 -ExpectedHeadSha $script:CleanMerge -Worktree $script:ReviewGitRoot -LogPath $script:LogFile
+            $merge = @(Get-Calls | Where-Object AppToken)[0]
+            (ConvertFrom-Json $merge.Input).sha | Should Be $script:CleanMerge
         }
         It 'merges when every condition holds, with the head as the merge boundary, and writes one audit line' {
             Set-Responses (@(New-TierBReadSteps) + @(New-TierBMergeSteps))
@@ -4260,10 +4408,11 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
             @(Get-Calls).Count | Should Be 0
             [IO.File]::Exists($script:AuditFile) | Should Be $false
         }
-        It 'lists the four repositories in the default tier B scopes' {
+        It 'lists the five repositories in the default tier B scopes' {
             $names = @($script:DefaultTierBScopes | ForEach-Object { $_.Repository })
-            $names.Count | Should Be 4
-            foreach ($expected in @('Dennis40816/nvt-event-buffer-replay', 'Dennis40816/nvt-freeform-helper', 'Dennis40816/nvt_fw_combiner', 'Dennis40816/nvt_fw_core')) {
+            $names.Count | Should Be 5
+            foreach ($expected in @('Dennis40816/nvt-event-buffer-replay', 'Dennis40816/nvt-freeform-helper', 'Dennis40816/nvt_fw_combiner', 'Dennis40816/nvt_fw_core',
+                    'Dennis40816/nvt-testdata')) {
                 ($names -ccontains $expected) | Should Be $true
             }
         }
@@ -4352,6 +4501,86 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
         }
         It 'keeps the other repositories free of a path floor' {
             foreach ($scope in @($script:DefaultTierBScopes | Where-Object { $_.Repository -cne 'Dennis40816/nvt_fw_core' })) { $scope.ContainsKey('ProtectedPathPattern') | Should Be $false }
+        }
+        It 'gives the add-or-modify rule to nvt-testdata only, and limits it to main (owner Q278)' {
+            foreach ($scope in @($script:DefaultTierBScopes | Where-Object { $_.Repository -cne 'Dennis40816/nvt-testdata' })) { $scope.ContainsKey('RefuseRemovedFiles') | Should Be $false }
+            $testdata = @($script:DefaultTierBScopes | Where-Object { $_.Repository -ceq 'Dennis40816/nvt-testdata' })
+            $testdata.Count | Should Be 1
+            $testdata[0].RefuseRemovedFiles | Should Be $true
+            [regex]::IsMatch('main', $testdata[0].BasePattern) | Should Be $true
+            foreach ($base in @('master', 'main2', 'Main', 'feature/main', 'release/1.0', '1.3.0')) { [regex]::IsMatch($base, $testdata[0].BasePattern) | Should Be $false }
+        }
+        It 'merges an nvt-testdata PR that only adds and modifies files, in a repository without CI' {
+            Set-TestdataScope
+            $files = @(@{ filename = 'nfc/golden/canonical/NT51929/case/inputs/dp-input.bin'; additions = 0; deletions = 0; status = 'added' },
+                @{ filename = 'nfc/golden/canonical/manifest.json'; additions = 12; deletions = 3; status = 'modified' })
+            Set-Responses (@(New-TierBReadSteps -Runs @() -Proof @(New-NoCiProofSteps) -Files $files) + @(New-TierBMergeSteps))
+            $null = Invoke-TierB 3>$null
+            @(Get-Calls | Where-Object { $_.Arguments[1] -match '/merge$' }).Count | Should Be 1
+            $entry = ConvertFrom-Json @([IO.File]::ReadAllLines($script:AuditFile))[0]
+            $entry.basis | Should Match '; every file is added or modified$'
+            @($entry.workflows).Count | Should Be 0
+        }
+        foreach ($case in @(
+                @{ Name = 'removes a file'; File = @{ filename = 'nfc/golden/canonical/NT51929/old/expected.bin'; additions = 0; deletions = 0; status = 'removed' }
+                    Shown = 'nfc/golden/canonical/NT51929/old/expected.bin (removed)' },
+                @{ Name = 'renames a file'; File = @{ filename = 'nfc/golden/new.bin'; previous_filename = 'nfc/golden/old.bin'; additions = 0; deletions = 0; status = 'renamed' }
+                    Shown = 'nfc/golden/old.bin -> nfc/golden/new.bin (renamed)' },
+                @{ Name = 'renames and edits a file'; File = @{ filename = 'nfc/golden/b.json'; previous_filename = 'nfc/golden/a.json'; additions = 2; deletions = 1; status = 'modified' }
+                    Shown = 'nfc/golden/a.json -> nfc/golden/b.json (modified)' },
+                @{ Name = 'copies a file'; File = @{ filename = 'nfc/golden/copy.bin'; additions = 0; deletions = 0; status = 'copied' }; Shown = 'nfc/golden/copy.bin (copied)' },
+                @{ Name = 'lists a file without a status'; File = @{ filename = 'nfc/golden/x.bin'; additions = 1; deletions = 0 }; Shown = 'nfc/golden/x.bin (no status)' })) {
+            It "refuses an nvt-testdata PR that $($case.Name), and makes no merge call" {
+                Set-TestdataScope
+                $files = @(@{ filename = 'nfc/golden/canonical/manifest.json'; additions = 1; deletions = 1; status = 'modified' }, $case.File)
+                Set-Responses @((New-TierBReadSteps -Runs @() -Proof @(New-NoCiProofSteps) -Files $files))
+                $expected = 'Files: ' + [regex]::Escape($case.Shown) + ' is not an added or modified file; in ' + [regex]::Escape($script:RepositoryName) +
+                    ' only the owner approves removing or renaming data'
+                Get-Message { Invoke-TierB } | Should Match $expected
+                @(Get-Calls | Where-Object { $_.Arguments[1] -match '/merge$' }).Count | Should Be 0
+                [IO.File]::Exists($script:AuditFile) | Should Be $false
+            }
+        }
+        It 'refuses an nvt-testdata PR whose file list is shorter than the files it changes' {
+            Set-TestdataScope
+            Set-Responses @((New-TierBReadSteps -Runs @() -Proof @(New-NoCiProofSteps) -Files @(@{ filename = 'nfc/a.bin'; additions = 0; deletions = 0; status = 'added' }) -ChangedFiles @{ changed_files = 2 }))
+            Get-Message { Invoke-TierB } | Should Match 'Files: the pull request changes 2 file\(s\) and 1 were listed; that no file is removed or renamed cannot be proven'
+            @(Get-Calls | Where-Object { $_.Arguments[1] -match '/merge$' }).Count | Should Be 0
+        }
+        It 'refuses an nvt-testdata PR when the repository has a workflow and the head has no run' {
+            Set-TestdataScope
+            Set-Responses @((New-TierBReadSteps -Runs @() -Files @(@{ filename = 'nfc/a.bin'; additions = 0; deletions = 0; status = 'added' })))
+            Get-Message { Invoke-TierB } | Should Match 'Runs: no workflow run found for this head'
+        }
+        It 'refuses an nvt-testdata PR when the head has a commit status and no run' {
+            Set-TestdataScope
+            Set-Responses @((New-TierBReadSteps -Runs @() -Proof @(New-NoCiProofSteps -Statuses 1) -Files @(@{ filename = 'nfc/a.bin'; additions = 0; deletions = 0; status = 'added' })))
+            Get-Message { Invoke-TierB } | Should Match 'Runs: no workflow run found for this head'
+        }
+        It 'refuses an nvt-testdata PR when a run exists and did not succeed' {
+            Set-TestdataScope
+            Set-Responses @((New-TierBReadSteps -Runs @((New-Run -Conclusion failure)) -Files @(@{ filename = 'nfc/a.bin'; additions = 0; deletions = 0; status = 'added' })))
+            Get-Message { Invoke-TierB } | Should Match 'Run: Core: .*completed/failure'
+        }
+        It 'keeps refusing a Core PR that has a workflow and no run for the head' {
+            Set-CoreScope
+            Set-Responses @((New-TierBReadSteps -Runs @() -Files @(@{ filename = 'docs/core/a.md'; additions = 1; deletions = 0 })))
+            Get-Message { Invoke-TierB } | Should Match 'Runs: no workflow run found for this head'
+            @(Get-Calls | Where-Object { $_.Arguments[1] -match '/merge$' }).Count | Should Be 0
+        }
+        It 'still merges a Core PR that removes an ordinary document' {
+            Set-CoreScope
+            Set-Responses (@(New-TierBReadSteps -Files @(@{ filename = 'docs/core/old.md'; additions = 0; deletions = 4; status = 'removed' })) + @(New-TierBMergeSteps))
+            Invoke-TierB
+            @(Get-Calls | Where-Object { $_.Arguments[1] -match '/merge$' }).Count | Should Be 1
+            (ConvertFrom-Json @([IO.File]::ReadAllLines($script:AuditFile))[0]).basis | Should Be 'tier B: review record accepts this head; latest run of every workflow succeeded; no open review thread; merge state CLEAN'
+        }
+        It 'still merges a removed or renamed file in a repository without a file rule, without reading the file count' {
+            Set-Responses (@(New-TierBReadSteps -Files @(@{ filename = 'tools/old.ps1'; additions = 0; deletions = 9; status = 'removed' },
+                        @{ filename = 'tools/new.ps1'; previous_filename = 'tools/older.ps1'; additions = 0; deletions = 0; status = 'renamed' })) + @(New-TierBMergeSteps))
+            Invoke-TierB
+            @(Get-Calls | Where-Object { $_.Arguments[1] -match '/merge$' }).Count | Should Be 1
+            @(Get-Calls | Where-Object { $_.Arguments[1] -ceq '/repos/' + $script:RepositoryName + '/pulls/7' }).Count | Should Be 0
         }
         It 'limits Core to main in the default list' {
             $core = @($script:DefaultTierBScopes | Where-Object { $_.Repository -ceq 'Dennis40816/nvt_fw_core' })

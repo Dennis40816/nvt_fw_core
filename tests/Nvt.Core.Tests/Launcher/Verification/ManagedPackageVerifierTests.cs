@@ -6,6 +6,7 @@ using System.Text.Json.Nodes;
 using Nvt.Core.Launcher.Contracts;
 using Nvt.Core.Launcher.Verification;
 using Nvt.Core.Tests.Launcher.Contracts;
+using Nvt.Core.TestSupport;
 using Xunit;
 using TestFiles = Nvt.Core.TestSupport.TestFiles;
 
@@ -274,9 +275,9 @@ public sealed class ManagedPackageVerifierTests
 
 internal sealed class ExtractionWorkspace : IDisposable
 {
-    private readonly string root = Path.Combine(Path.GetTempPath(), "Nvt.Core.PackageVerification", Guid.NewGuid().ToString("N"));
-    internal string VersionRoot => Path.Combine(root, "versions", "0.10.6");
-    internal string StagingRoot => Path.Combine(root, ".staging");
+    private readonly TestWorkspace _workspace = TestWorkspace.Create();
+    internal string VersionRoot => Path.Combine(_workspace.RootPath, "versions", "0.10.6");
+    internal string StagingRoot => Path.Combine(_workspace.RootPath, ".staging");
     internal int Destinations { get; private set; }
 
     // Tests the internal plan consumer only. Repository promotion remains a separate consumer.
@@ -301,6 +302,6 @@ internal sealed class ExtractionWorkspace : IDisposable
 
     public void Dispose()
     {
-        if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
+        _workspace.Dispose();
     }
 }

@@ -3,8 +3,8 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
-using Nvt.Core.Launcher.Contracts;
 using Nvt.Core.Launcher.Coordination;
+using Nvt.Core.Launcher.Setup;
 using Nvt.Core.Launcher.Transport;
 using Nvt.Core.TestSupport;
 using Nvt.Core.Tests.Processes;
@@ -17,6 +17,20 @@ namespace Nvt.Core.Tests.Launcher.Transport;
 public sealed class AnonymousPipeManagedApplicationProcessTests
 {
     private const string JobNamePrefix = @"Local\CoreFixture.ManagedTree";
+
+    /// <summary>Busy lifetime custody takes precedence over expiry during acquisition.</summary>
+    [Fact]
+    public async Task BusyApplicationLeaseAtDeadlineIsTerminationUnconfirmed()
+    {
+        RequireWindows();
+        using var expiry = new CancellationTokenSource();
+        var hooks = new ManagedProcessStartHooks(DeadlineSignal: expiry.Token) { AfterLifetimeAcquisition = expiry.Cancel };
+        using var probe = ApplicationProbe.Create();
+        using var held = LinkedLauncherProbe.Acquire(probe.StatePath, ManagedProcessLifetimeKind.Application);
+        ManagedProcessStartResult result = await probe.RunAsync("ready", hooks, cancellationToken: TestContext.Current.CancellationToken);
+        Assert.Equal(ManagedProcessStartOutcome.TerminationUnconfirmed, result.Outcome);
+        Assert.True(expiry.IsCancellationRequested);
+    }
 
     /// <summary>The exact signal succeeds and the original lifetime observation completes within ten seconds.</summary>
     [Fact]
@@ -162,7 +176,7 @@ public sealed class AnonymousPipeManagedApplicationProcessTests
         RequireWindows();
         using var fixture = ApplicationProbe.Create();
         using var caller = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        caller.Cancel();
+        await caller.CancelAsync();
         bool created = false;
         var hooks = new ManagedProcessStartHooks(AfterProcessCreation: () => created = true);
         _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
@@ -170,12 +184,13 @@ public sealed class AnonymousPipeManagedApplicationProcessTests
         Assert.False(created);
     }
 
-    /// <summary>Expiry inside the final custody gate prevents native creation and preserves the timeout outcome.</summary>
+    /// <summary>Expiry inside the final custody gate prevents native creation, releases the lifetime, and leaves the state path reusable.</summary>
     [Fact]
     public async Task ExpiryDuringFinalValidationPreventsCreation()
     {
         RequireWindows();
         using var fixture = ApplicationProbe.Create();
+        fixture.RequireLifetimeCustodyCapability();
         using var expiry = new CancellationTokenSource();
         bool created = false;
         var hooks = new ManagedProcessStartHooks(
@@ -185,6 +200,9 @@ public sealed class AnonymousPipeManagedApplicationProcessTests
         ManagedProcessStartResult result = await fixture.RunAsync("ready", hooks, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(ManagedProcessStartOutcome.ReadyTimeout, result.Outcome);
         Assert.False(created);
+        await WaitForApplicationLifetimeExitAsync(fixture.StatePath);
+        ManagedProcessStartResult restart = await fixture.RunAsync("ready", cancellationToken: TestContext.Current.CancellationToken);
+        Assert.Equal(ManagedProcessStartOutcome.Ready, restart.Outcome);
     }
 
     /// <summary>An uncertain kill remains unconfirmed even after Job cleanup can observe an empty tree.</summary>
@@ -207,9 +225,10 @@ public sealed class AnonymousPipeManagedApplicationProcessTests
     [InlineData(0)]
     public void NonpositiveReadyCeilingIsRejected(int maximum)
     {
+        using var workspace = TestWorkspace.Create();
         ArgumentOutOfRangeException exception = Assert.Throws<ArgumentOutOfRangeException>(() =>
             new AnonymousPipeManagedApplicationProcess(TransportFixture.Descriptor, maximum,
-                Path.Combine(Path.GetTempPath(), "unused-state.json"), JobNamePrefix));
+                workspace.GetPath("unused-state.json"), JobNamePrefix));
         Assert.Equal("maximumReadyLineCharacters", exception.ParamName);
     }
 
@@ -221,8 +240,9 @@ public sealed class AnonymousPipeManagedApplicationProcessTests
     [InlineData(129)]
     public void ExplicitReadyCeilingIsAccepted(int maximum)
     {
+        using var workspace = TestWorkspace.Create();
         _ = new AnonymousPipeManagedApplicationProcess(TransportFixture.Descriptor, maximum,
-            Path.Combine(Path.GetTempPath(), "unused-state.json"), JobNamePrefix);
+            workspace.GetPath("unused-state.json"), JobNamePrefix);
     }
 
     /// <summary>The supervised start rejects zero and negative physical budgets before a lifetime can be acquired.</summary>
@@ -231,11 +251,12 @@ public sealed class AnonymousPipeManagedApplicationProcessTests
     [InlineData(0)]
     public async Task NonpositiveReadyDeadlineIsRejected(long ticks)
     {
-        using var lease = new ProbeLease("unused.exe", Path.GetTempPath(), true);
+        using var workspace = TestWorkspace.Create();
+        using var lease = new ProbeLease(workspace.GetPath("unused.exe"), workspace.RootPath);
         var process = new AnonymousPipeManagedApplicationProcess(TransportFixture.Descriptor, 128,
-            Path.Combine(Path.GetTempPath(), "unused-state.json"), JobNamePrefix);
+            workspace.GetPath("unused-state.json"), JobNamePrefix);
         ArgumentOutOfRangeException exception = await Assert.ThrowsAsync<ArgumentOutOfRangeException>(async () =>
-            await process.StartUntilReadyAsync(Path.GetTempPath(), TransportFixture.Version, lease,
+            await process.StartUntilReadyAsync(workspace.RootPath, TransportFixture.Version, lease,
                 TimeSpan.FromTicks(ticks), TestContext.Current.CancellationToken));
         Assert.Equal("readyDeadline", exception.ParamName);
     }
@@ -262,29 +283,19 @@ public sealed class AnonymousPipeManagedApplicationProcessTests
         }
     }
 
-    private sealed record ProbeLease(string ExecutablePath, string WorkingDirectory, bool IsValidForStart)
-        : IManagedExecutableLaunchLease
-    {
-        public bool TryValidateForStart() => IsValidForStart;
-        public void Dispose() { }
-    }
-
     private sealed class ApplicationProbe : IDisposable
     {
-        private readonly ProbeFiles _files;
-        private ApplicationProbe(TestWorkspace workspace, string executable)
+        private readonly TestWorkspace _workspace = TestWorkspace.Create();
+        private readonly string _executable;
+        private ApplicationProbe()
         {
-            _files = new(workspace, executable);
+            try { _executable = ProcessProbe.CopyAndRename(_workspace, "Fixture"); }
+            catch { _workspace.Dispose(); throw; }
         }
-        internal string Root => _files.Workspace.RootPath;
+        internal string Root => _workspace.RootPath;
         internal string StatePath => Path.Combine(Root, "state", "custom state.json");
-        internal string PathFor(string path) => _files.Workspace.GetPath(path);
-        internal static ApplicationProbe Create()
-        {
-            TestWorkspace workspace = TestWorkspace.Create();
-            try { return new(workspace, ProcessProbe.CopyAndRename(workspace, "Fixture")); }
-            catch { workspace.Dispose(); throw; }
-        }
+        internal string PathFor(string path) => _workspace.GetPath(path);
+        internal static ApplicationProbe Create() => new();
 
         internal void RequireLifetimeCustodyCapability() =>
             WindowsCustodyCapability.RequireFile(Path.GetDirectoryName(StatePath)!);
@@ -297,7 +308,7 @@ public sealed class AnonymousPipeManagedApplicationProcessTests
             CancellationToken cancellationToken = default)
         {
             using var environment = new ProtocolEnvironmentScope(("CORE_TEST_PROBE_MODE", mode));
-            using var lease = new ProbeLease(_files.Executable, Path.GetDirectoryName(_files.Executable)!, validForStart);
+            using var lease = new ProbeLease(_executable, Path.GetDirectoryName(_executable)!, () => validForStart);
             ManagedProcessStartHooks effective = (hooks ?? new()) with
             {
                 BeforeStartValidation = info =>
@@ -309,13 +320,11 @@ public sealed class AnonymousPipeManagedApplicationProcessTests
             var process = new AnonymousPipeManagedApplicationProcess(TransportFixture.Descriptor, 128,
                 StatePath, JobNamePrefix, termination ?? ManagedProcessTermination.Instance, effective);
             return await process.StartUntilReadyAsync(Root, TransportFixture.Version, lease,
-                TimeSpan.FromSeconds(5), cancellationToken == default
+                ManagedLauncherEntryCoordinator.StartupHangGuard, cancellationToken == default
                     ? TestContext.Current.CancellationToken : cancellationToken);
         }
 
-        public void Dispose() => _files.Workspace.Dispose();
-
-        private sealed record ProbeFiles(TestWorkspace Workspace, string Executable);
+        public void Dispose() => _workspace.Dispose();
     }
 
     private sealed class FailingTerminationOperations : IManagedProcessTerminationOperations

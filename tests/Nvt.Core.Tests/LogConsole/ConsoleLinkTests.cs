@@ -77,7 +77,7 @@ public sealed class ConsoleLinkTests
     public void SegmentedScannerFindsLinksAcrossChunkBoundaries(int offset, string target)
     {
         var text = new string('x', offset - 1) + " " + target;
-        var content = new ChunkedContent(text);
+        using var content = new ChunkedContent(text);
         using var store = LogStoreTests.CreateStore(characters: 128, pending: 128);
         store.Add(new LogWrite(LogLevel.Info, "app", content));
         using var snapshot = LogStoreTests.Capture(store);
@@ -104,9 +104,10 @@ public sealed class ConsoleLinkTests
     {
         using var store = LogStoreTests.CreateStore();
         var target = new LinkTarget(LinkKind.Folder, "app-folder");
-        store.Add(new LogWrite(LogLevel.Info, "app", new InMemoryLogTextContent("shown https://example.test"),
-            LinkSpans: [new ConsoleLinkSpan(0, 5, target)]));
-        store.Add(new LogWrite(LogLevel.Info, "app", new InMemoryLogTextContent("https://example.test"), LinkSpans: []));
+        using var shown = new InMemoryLogTextContent("shown https://example.test");
+        store.Add(new LogWrite(LogLevel.Info, "app", shown, LinkSpans: [new ConsoleLinkSpan(0, 5, target)]));
+        using var unlinked = new InMemoryLogTextContent("https://example.test");
+        store.Add(new LogWrite(LogLevel.Info, "app", unlinked, LinkSpans: []));
         using var snapshot = LogStoreTests.Capture(store);
         var cache = new ConsoleLinkCache();
         Assert.Equal(target, Assert.Single(cache.GetLinks(snapshot, snapshot.Entries[0]).Spans).Target);
@@ -118,30 +119,36 @@ public sealed class ConsoleLinkTests
     public void CacheReusesLiveEntriesAndRejectsStaleSnapshots()
     {
         using var store = LogStoreTests.CreateStore(2);
-        var content = new LogStoreTests.TrackingContent(@"C:\Demo\file:7:2", 16, 42);
-        var id = store.Add(new LogWrite(LogLevel.Info, "app", content));
-        using var first = LogStoreTests.Capture(store);
-        var cache = new ConsoleLinkCache(1);
-        var index = cache.GetLinks(first, first.Entries[0]);
-        var reads = content.Reads;
-        Assert.Same(index, cache.GetLinks(first, first.Entries[0]));
-        Assert.Equal(reads, content.Reads);
-        using var searched = ConsoleProjector.Project(first, new ConsoleFilter { SearchText = "Demo" }, new ConsoleViewState());
-        Assert.Same(index, cache.GetLinks(first, first.Entries[0]));
-        store.Add(LogLevel.Info, "app", "second");
-        using var second = LogStoreTests.Capture(store);
-        Assert.Same(index, cache.GetLinks(second, second.Entries[0]));
-        cache.Synchronize(second);
-        Assert.Same(index, cache.GetLinks(second, second.Entries[0]));
-        store.Add(LogLevel.Info, "app", "third");
-        using var third = LogStoreTests.Capture(store);
-        cache.Synchronize(third);
-        Assert.False(store.IsCurrent(first.Generation, id, 42));
-        Assert.NotSame(index, cache.GetLinks(first, first.Entries[0]));
-        store.Clear();
-        using var cleared = LogStoreTests.Capture(store);
-        cache.Synchronize(cleared);
-        Assert.False(store.IsCurrent(first.Generation));
+        LogStoreTests.TrackingContent? unowned = new LogStoreTests.TrackingContent(@"C:\Demo\file:7:2", 16, 42);
+        var content = unowned;
+        try
+        {
+            var id = store.Add(new LogWrite(LogLevel.Info, "app", content));
+            if (id != 0) unowned = null;
+            using var first = LogStoreTests.Capture(store);
+            var cache = new ConsoleLinkCache(1);
+            var index = cache.GetLinks(first, first.Entries[0]);
+            var reads = content.Reads;
+            Assert.Same(index, cache.GetLinks(first, first.Entries[0]));
+            Assert.Equal(reads, content.Reads);
+            using var searched = ConsoleProjector.Project(first, new ConsoleFilter { SearchText = "Demo" }, new ConsoleViewState());
+            Assert.Same(index, cache.GetLinks(first, first.Entries[0]));
+            store.Add(LogLevel.Info, "app", "second");
+            using var second = LogStoreTests.Capture(store);
+            Assert.Same(index, cache.GetLinks(second, second.Entries[0]));
+            cache.Synchronize(second);
+            Assert.Same(index, cache.GetLinks(second, second.Entries[0]));
+            store.Add(LogLevel.Info, "app", "third");
+            using var third = LogStoreTests.Capture(store);
+            cache.Synchronize(third);
+            Assert.False(store.IsCurrent(first.Generation, id, 42));
+            Assert.NotSame(index, cache.GetLinks(first, first.Entries[0]));
+            store.Clear();
+            using var cleared = LogStoreTests.Capture(store);
+            cache.Synchronize(cleared);
+            Assert.False(store.IsCurrent(first.Generation));
+        }
+        finally { unowned?.Dispose(); }
     }
 
     /// <summary>Entry and span budgets evict cached results without truncating returned links.</summary>

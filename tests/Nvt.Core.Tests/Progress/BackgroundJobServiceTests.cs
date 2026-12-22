@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 using Nvt.Core.Progress;
+using Nvt.Core.TestSupport;
 using Xunit;
 
 namespace Nvt.Core.Tests.Progress;
@@ -31,7 +32,7 @@ public sealed class BackgroundJobServiceTests
                 operationContext = SynchronizationContext.Current;
                 progress.Report(reported);
                 started.SetResult();
-                await release.Task;
+                await release.Task.WaitAsync(SignalWait.DefaultWatchdog, TestContext.Current.CancellationToken);
                 return Result("first");
             }, initial, new InlineProgress<BackgroundJobSnapshot<TestProgress, TestResult>>(updates.Add));
         }
@@ -78,7 +79,7 @@ public sealed class BackgroundJobServiceTests
         var handle = service.Start(async (cancellationToken, _) =>
         {
             started.SetResult();
-            await release.Task;
+            await release.Task.WaitAsync(SignalWait.DefaultWatchdog, TestContext.Current.CancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             return Result("unreachable");
         });
@@ -113,7 +114,7 @@ public sealed class BackgroundJobServiceTests
                 callbackSnapshot = ReadSnapshotOnAnotherThread(service);
             });
             started.SetResult();
-            await release.Task;
+            await release.Task.WaitAsync(SignalWait.DefaultWatchdog, TestContext.Current.CancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             return Result("unreachable");
         });
@@ -137,7 +138,7 @@ public sealed class BackgroundJobServiceTests
         var handle = service.Start(async (_, _) =>
         {
             started.SetResult();
-            await release.Task;
+            await release.Task.WaitAsync(SignalWait.DefaultWatchdog, TestContext.Current.CancellationToken);
             return Result("stale");
         });
         await started.Task.WaitAsync(TestContext.Current.CancellationToken);
@@ -290,7 +291,7 @@ public sealed class BackgroundJobServiceTests
         {
             reporter = progress;
             started.SetResult();
-            await release.Task;
+            await release.Task.WaitAsync(SignalWait.DefaultWatchdog, TestContext.Current.CancellationToken);
             return Result("suppressed");
         }, observer: new InlineProgress<BackgroundJobSnapshot<TestProgress, TestResult>>(updates.Add));
         await started.Task.WaitAsync(TestContext.Current.CancellationToken);
@@ -325,7 +326,7 @@ public sealed class BackgroundJobServiceTests
     {
         var service = new BackgroundJobService<TestProgress, TestResult>();
         using var unrelated = new CancellationTokenSource();
-        unrelated.Cancel();
+        await unrelated.CancelAsync();
         var error = new OperationCanceledException("synthetic cancellation", unrelated.Token);
         var started = Signal();
         var release = Signal();
@@ -334,7 +335,7 @@ public sealed class BackgroundJobServiceTests
         {
             jobToken = token;
             started.SetResult();
-            await release.Task;
+            await release.Task.WaitAsync(SignalWait.DefaultWatchdog, TestContext.Current.CancellationToken);
             throw error;
         });
         await started.Task.WaitAsync(TestContext.Current.CancellationToken);
@@ -373,7 +374,7 @@ public sealed class BackgroundJobServiceTests
                 throw error;
             });
             started.SetResult();
-            await releaseOperation.Task;
+            await releaseOperation.Task.WaitAsync(SignalWait.DefaultWatchdog, TestContext.Current.CancellationToken);
             return Result("suppressed");
         });
         await started.Task.WaitAsync(TestContext.Current.CancellationToken);
@@ -391,7 +392,7 @@ public sealed class BackgroundJobServiceTests
                 Assert.False(cancel.IsCompleted);
                 next = service.Start(async (_, _) =>
                 {
-                    await releaseNext.Task;
+                    await releaseNext.Task.WaitAsync(SignalWait.DefaultWatchdog, TestContext.Current.CancellationToken);
                     return Result("recovered");
                 });
                 Assert.Equal(next.JobId, service.Snapshot.JobId);
@@ -427,7 +428,7 @@ public sealed class BackgroundJobServiceTests
             await cancel.WaitAsync(TestContext.Current.CancellationToken);
             await handle.Completion.WaitAsync(TestContext.Current.CancellationToken);
             if (next is not null) await next.Completion.WaitAsync(TestContext.Current.CancellationToken);
-            registration.Dispose();
+            await registration.DisposeAsync();
         }
     }
 
@@ -454,7 +455,7 @@ public sealed class BackgroundJobServiceTests
             {
                 next = service.Start(async (_, _) =>
                 {
-                    await releaseNext.Task;
+                    await releaseNext.Task.WaitAsync(SignalWait.DefaultWatchdog, TestContext.Current.CancellationToken);
                     return Result("next");
                 });
             }
@@ -513,7 +514,7 @@ public sealed class BackgroundJobServiceTests
         var handle = service.Start(async (token, _) =>
         {
             started.SetResult();
-            await release.Task;
+            await release.Task.WaitAsync(SignalWait.DefaultWatchdog, TestContext.Current.CancellationToken);
             tokenCancelledAtReturn = token.IsCancellationRequested;
             return Result("suppressed");
         }, observer: observer);
@@ -539,7 +540,7 @@ public sealed class BackgroundJobServiceTests
         var handle = service.Start(async (_, _) =>
         {
             started.SetResult();
-            await release.Task;
+            await release.Task.WaitAsync(SignalWait.DefaultWatchdog, TestContext.Current.CancellationToken);
             throw new IOException("synthetic failure after cancellation");
         });
         await started.Task.WaitAsync(TestContext.Current.CancellationToken);
@@ -560,18 +561,13 @@ public sealed class BackgroundJobServiceTests
     // These callbacks are synchronous. Another thread must acquire the service lock before they return.
     private static BackgroundJobSnapshot<TestProgress, TestResult> ReadSnapshotOnAnotherThread(
         BackgroundJobService<TestProgress, TestResult> service) =>
-        Task.Run(() => service.Snapshot).WaitAsync(TestContext.Current.CancellationToken).GetAwaiter().GetResult();
+        TaskBlock.UntilComplete(Task.Run(() => service.Snapshot).WaitAsync(TestContext.Current.CancellationToken));
 
     // A synchronous cancellation callback cannot await its gate.
     private static void WaitForCallbackGate(Task gate) =>
-        gate.WaitAsync(TestContext.Current.CancellationToken).GetAwaiter().GetResult();
+        TaskBlock.UntilComplete(gate.WaitAsync(TestContext.Current.CancellationToken));
 
     private sealed record TestProgress(int Completed, int Total, string StepText);
 
     private sealed record TestResult(string Value);
-
-    private sealed class InlineProgress<T>(Action<T> report) : IProgress<T>
-    {
-        public void Report(T value) => report(value);
-    }
 }

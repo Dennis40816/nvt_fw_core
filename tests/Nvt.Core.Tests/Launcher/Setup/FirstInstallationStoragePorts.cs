@@ -30,6 +30,7 @@ internal sealed class SequencedStateStore(params VersionManagerStateLoadResult[]
     internal VersionManagerWriteLeaseIssue SecondLeaseIssue { get; set; }
     internal int LeaseCount { get; private set; }
     internal int LeaseAttemptCount { get; private set; }
+    internal WriteLeaseOperations LeaseOperations { get; set; } = WriteLeaseOperations.Default;
     internal Action? SecondLeaseAction { get; set; }
     internal List<TimeSpan> LeaseTimeouts { get; } = [];
     internal int LoadCount { get; private set; }
@@ -63,7 +64,7 @@ internal sealed class SequencedStateStore(params VersionManagerStateLoadResult[]
         string path = (LeaseAttemptCount == 2 ? SecondLeasePathOverride : FirstLeasePathOverride) ??
             StatePathIdentity;
         VersionManagerWriteLeaseResult acquired = await FileSystemVersionManagerWriteLease.TryAcquireAsync(
-            path, waitTimeout, cancellationToken);
+            path, waitTimeout, LeaseOperations, cancellationToken);
         if (!acquired.HoldsStatePath(path))
         {
             _ownedWriteLease = acquired;
@@ -454,6 +455,7 @@ internal sealed class RecordingPromotedInstallation(SequencedStateStore state)
         cancellationToken.ThrowIfCancellationRequested();
         ContractViolated |= !state.LeaseActive;
         CompleteAction?.Invoke();
+        cancellationToken.ThrowIfCancellationRequested();
         CompleteCount++;
         state.Events.Add("complete");
         state.Observe?.Invoke("complete");

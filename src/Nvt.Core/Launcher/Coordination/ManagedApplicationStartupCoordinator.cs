@@ -1,13 +1,14 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
 using Nvt.Core.Launcher.Contracts;
+using Nvt.Core.Launcher.Integration;
 
 namespace Nvt.Core.Launcher.Coordination;
 
-/// <summary>Managed-child startup handoff plus its durable version snapshot.</summary>
+/// <summary>Managed-child READY outcome and the full version, catalog and discovery snapshot.</summary>
 public sealed record ManagedApplicationStartupResult(
     ApplicationReadySignalOutcome ReadySignalOutcome,
-    ManagedMutationSnapshot Snapshot);
+    VersionManagementSnapshot Snapshot);
 
 /// <summary>Application-owned startup seam for READY-qualified state reload.</summary>
 public interface IManagedApplicationStartupCoordinator
@@ -24,13 +25,13 @@ public sealed class ManagedApplicationStartupCoordinator : IManagedApplicationSt
 {
     private readonly ManagedAppVersion _applicationVersion;
     private readonly IApplicationReadySignal _readySignal;
-    private readonly IManagedApplicationInitialization _versionManagement;
+    private readonly IVersionManagementExperience _versionManagement;
 
-    /// <summary>Creates one managed-child startup coordinator.</summary>
+    /// <summary>Creates a coordinator that reports READY before initializing version management.</summary>
     public ManagedApplicationStartupCoordinator(
         ManagedAppVersion applicationVersion,
         IApplicationReadySignal readySignal,
-        IManagedApplicationInitialization versionManagement)
+        IVersionManagementExperience versionManagement)
     {
         _applicationVersion = applicationVersion;
         _readySignal = readySignal ?? throw new ArgumentNullException(nameof(readySignal));
@@ -44,7 +45,7 @@ public sealed class ManagedApplicationStartupCoordinator : IManagedApplicationSt
         ApplicationReadySignalOutcome ready = await _readySignal.ReportReadyAsync(
             _applicationVersion,
             cancellationToken).ConfigureAwait(false);
-        ManagedMutationSnapshot snapshot = isReadOnly
+        VersionManagementSnapshot snapshot = isReadOnly
             ? await _versionManagement.InitializeAsync(cancellationToken, isReadOnly: true).ConfigureAwait(false)
             : ready == ApplicationReadySignalOutcome.Reported
             ? await _versionManagement.InitializeAfterManagedReadyAsync(

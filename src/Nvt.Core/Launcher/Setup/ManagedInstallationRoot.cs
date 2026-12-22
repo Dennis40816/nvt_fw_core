@@ -24,8 +24,8 @@ public sealed record ManagedInstallationRootObservation(ManagedInstallationRootS
 
 /// <summary>
 /// Read-only infrastructure port for one exact root observation without discovery.
-/// Implementations must return their ValueTask promptly and honor cancellation; the entry
-/// coordinator additionally isolates and abandons the wait at its hard local-health cutoff.
+/// The entry coordinator isolates this read so cancellation can stop the wait
+/// even when an operating system call has not returned.
 /// </summary>
 public interface IManagedInstallationRootProbe
 {

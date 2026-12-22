@@ -54,26 +54,41 @@ public sealed class RestFillTests(ITestOutputHelper output)
     }
 
     /// <summary>Proves the later plain mode key beats the earlier default and Soft leaves the default in place.</summary>
-    [AvaloniaFact]
-    public void LaterMergedDictionaryOverridesTheModeToken()
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void LaterMergedDictionaryOverridesTheModeToken(bool dark)
     {
         var resources = new ResourceDictionary();
         var uri = new Uri("avares://Nvt.Core.Avalonia/Theme/ThemeTokens.axaml");
         var tokens = new ResourceInclude(uri) { Source = uri };
+        var variant = dark ? ThemeVariant.Dark : ThemeVariant.Light;
+        var softUri = new Uri("avares://Nvt.Core.Avalonia/Theme/RestFillSoft.axaml");
+        var noneUri = new Uri("avares://Nvt.Core.Avalonia/Theme/RestFillNone.axaml");
+        var soft = new ResourceInclude(softUri) { Source = softUri };
+        var none = new ResourceInclude(noneUri) { Source = noneUri };
         resources.MergedDictionaries.Add(tokens);
-        foreach (ThemeRestFill fill in _fills)
-        {
-            ThemeRestFills.SetRestFill(resources, fill);
-            Assert.Equal(2, resources.MergedDictionaries.Count);
-            Assert.Same(tokens, resources.MergedDictionaries[0]);
-            foreach (ThemeVariant variant in new[] { ThemeVariant.Light, ThemeVariant.Dark })
-            {
-                Assert.True(resources.TryGetResource("Nvt.Controls.RestFillMode", variant, out object? value));
-                Assert.Equal(fill.ToString(), value);
-            }
-        }
-        Assert.Empty(ThemeContractTests.ReadExtracted("RestFillSoft").Root!.Elements());
-        Assert.Single(ThemeContractTests.ReadExtracted("RestFillNone").Root!.Elements());
+
+        ThemeRestFills.SetRestFill(resources, ThemeRestFill.Soft);
+        Assert.Equal(2, resources.MergedDictionaries.Count);
+        Assert.Same(tokens, resources.MergedDictionaries[0]);
+        Assert.True(resources.TryGetResource("Nvt.Controls.RestFillMode", variant, out object? initial));
+        Assert.Equal("Soft", initial);
+        ThemeRestFills.SetRestFill(resources, ThemeRestFill.None);
+        Assert.Equal(2, resources.MergedDictionaries.Count);
+        Assert.Same(tokens, resources.MergedDictionaries[0]);
+        Assert.True(resources.TryGetResource("Nvt.Controls.RestFillMode", variant, out object? changed));
+        Assert.Equal("None", changed);
+        ThemeRestFills.SetRestFill(resources, ThemeRestFill.Soft);
+        Assert.Equal(2, resources.MergedDictionaries.Count);
+        Assert.Same(tokens, resources.MergedDictionaries[0]);
+        Assert.True(resources.TryGetResource("Nvt.Controls.RestFillMode", variant, out object? restored));
+        Assert.Equal("Soft", restored);
+        Assert.Empty(soft.Loaded.Keys);
+        Assert.Equal("Nvt.Controls.RestFillMode", Assert.Single(none.Loaded.Keys));
+        Assert.False(soft.TryGetResource("Nvt.Controls.RestFillMode", variant, out _));
+        Assert.True(none.TryGetResource("Nvt.Controls.RestFillMode", variant, out object? standalone));
+        Assert.Equal("None", standalone);
     }
 
     /// <summary>Recognizes equivalent absolute include URIs and removes None without adding a second rest-fill include.</summary>

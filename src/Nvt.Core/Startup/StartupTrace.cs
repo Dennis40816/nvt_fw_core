@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
 using System.Text.Json;
+using Nvt.Core.Hosting;
 
 namespace Nvt.Core.Startup;
 
@@ -57,7 +58,7 @@ public sealed class StartupTrace
     public static StartupTrace StartFromEnvironment(string outputPathEnvironmentVariable)
     {
         return Create(
-            Environment.GetEnvironmentVariable(outputPathEnvironmentVariable),
+            HostEnvironment.ReadProcessVariable(outputPathEnvironmentVariable),
             measureWithoutOutput: true);
     }
 

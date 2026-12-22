@@ -1,6 +1,5 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
-using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -14,6 +13,7 @@ using Avalonia.VisualTree;
 using Nvt.Core.Avalonia.LogConsole;
 using Nvt.Core.Avalonia.Tests.Choice;
 using Nvt.Core.LogConsole;
+using Nvt.Core.Avalonia.Tests.Testing;
 using Xunit;
 
 namespace Nvt.Core.Avalonia.Tests.LogConsole;
@@ -44,10 +44,7 @@ public sealed class ConsoleInteractionStateTests
         var size = new PixelSize((int)window.Bounds.Width, (int)window.Bounds.Height);
         using var frame = new RenderTargetBitmap(size, new Vector(96, 96));
         frame.Render(window);
-        var bytes = new byte[size.Width * size.Height * 4];
-        var pinned = GCHandle.Alloc(bytes, GCHandleType.Pinned);
-        try { frame.CopyPixels(new PixelRect(size), pinned.AddrOfPinnedObject(), bytes.Length, size.Width * 4); }
-        finally { pinned.Free(); }
+        byte[] bytes = CapturedFramePixels.Read(frame, new PixelRect(size));
         Point at = control.TranslatePoint(new Point(3, control.Bounds.Height / 2), window)!.Value;
         int offset = ((int)at.Y * size.Width + (int)at.X) * 4;
         return Color.FromArgb(bytes[offset + 3], bytes[offset + 2], bytes[offset + 1], bytes[offset]);

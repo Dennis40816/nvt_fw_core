@@ -12,6 +12,18 @@ namespace Nvt.Core.RuntimeQuery;
 /// </remarks>
 public static class RuntimeQueryArgumentParser
 {
+    private static readonly Dictionary<string, bool> _booleanAliases = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["true"] = true,
+        ["1"] = true,
+        ["on"] = true,
+        ["yes"] = true,
+        ["false"] = false,
+        ["0"] = false,
+        ["off"] = false,
+        ["no"] = false
+    };
+
     /// <summary>Parses an invariant integer within the inclusive range.</summary>
     public static bool TryGetIntArg(
         IReadOnlyDictionary<string, string>? args,
@@ -32,7 +44,7 @@ public static class RuntimeQueryArgumentParser
         if (!int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed))
         {
             error = RuntimeQueryResponseEnvelope.Failure(
-                code: "INVALID_ARGUMENTS",
+                code: RuntimeQueryFailureCodes.InvalidArguments,
                 message: $"Argument '--{key}' must be an integer.");
             return false;
         }
@@ -40,7 +52,7 @@ public static class RuntimeQueryArgumentParser
         if (parsed < min || parsed > max)
         {
             error = RuntimeQueryResponseEnvelope.Failure(
-                code: "INVALID_ARGUMENTS",
+                code: RuntimeQueryFailureCodes.InvalidArguments,
                 message: $"Argument '--{key}' must be in [{min}, {max}].");
             return false;
         }
@@ -73,7 +85,7 @@ public static class RuntimeQueryArgumentParser
         if (tokens.Count == 0)
         {
             error = RuntimeQueryResponseEnvelope.Failure(
-                code: "INVALID_ARGUMENTS",
+                code: RuntimeQueryFailureCodes.InvalidArguments,
                 message: $"Argument '--{key}' cannot be empty.");
             return false;
         }
@@ -83,7 +95,7 @@ public static class RuntimeQueryArgumentParser
             if (!int.TryParse(token, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed))
             {
                 error = RuntimeQueryResponseEnvelope.Failure(
-                    code: "INVALID_ARGUMENTS",
+                    code: RuntimeQueryFailureCodes.InvalidArguments,
                     message: $"Argument '--{key}' must be a comma-separated integer list.");
                 values.Clear();
                 return false;
@@ -92,7 +104,7 @@ public static class RuntimeQueryArgumentParser
             if (parsed < min || parsed > max)
             {
                 error = RuntimeQueryResponseEnvelope.Failure(
-                    code: "INVALID_ARGUMENTS",
+                    code: RuntimeQueryFailureCodes.InvalidArguments,
                     message: $"Argument '--{key}' values must be in [{min}, {max}].");
                 values.Clear();
                 return false;
@@ -124,7 +136,7 @@ public static class RuntimeQueryArgumentParser
         if (!double.TryParse(text, NumberStyles.Float | NumberStyles.AllowThousands, CultureInfo.InvariantCulture, out var parsed))
         {
             error = RuntimeQueryResponseEnvelope.Failure(
-                code: "INVALID_ARGUMENTS",
+                code: RuntimeQueryFailureCodes.InvalidArguments,
                 message: $"Argument '--{key}' must be numeric.");
             return false;
         }
@@ -132,7 +144,7 @@ public static class RuntimeQueryArgumentParser
         if (double.IsNaN(parsed) || double.IsInfinity(parsed) || parsed < min || parsed > max)
         {
             error = RuntimeQueryResponseEnvelope.Failure(
-                code: "INVALID_ARGUMENTS",
+                code: RuntimeQueryFailureCodes.InvalidArguments,
                 message: $"Argument '--{key}' must be in [{min}, {max}].");
             return false;
         }
@@ -160,7 +172,7 @@ public static class RuntimeQueryArgumentParser
         if (value.Length == 0)
         {
             error = RuntimeQueryResponseEnvelope.Failure(
-                code: "INVALID_ARGUMENTS",
+                code: RuntimeQueryFailureCodes.InvalidArguments,
                 message: $"Argument '--{key}' cannot be empty.");
             return false;
         }
@@ -184,26 +196,13 @@ public static class RuntimeQueryArgumentParser
             return false;
         }
 
-        if (string.Equals(raw, "true", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(raw, "1", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(raw, "on", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(raw, "yes", StringComparison.OrdinalIgnoreCase))
+        if (_booleanAliases.TryGetValue(raw, out value))
         {
-            value = true;
-            return true;
-        }
-
-        if (string.Equals(raw, "false", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(raw, "0", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(raw, "off", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(raw, "no", StringComparison.OrdinalIgnoreCase))
-        {
-            value = false;
             return true;
         }
 
         error = RuntimeQueryResponseEnvelope.Failure(
-            code: "INVALID_ARGUMENTS",
+            code: RuntimeQueryFailureCodes.InvalidArguments,
             message: $"Argument '--{key}' must be true/false (or 1/0, on/off).");
         return false;
     }

@@ -1,6 +1,5 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
-using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
@@ -8,6 +7,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Nvt.Core.Avalonia.Tests.ListMenu;
+using Nvt.Core.Avalonia.Tests.Testing;
 using Xunit;
 
 namespace Nvt.Core.Avalonia.Tests.Theme;
@@ -100,10 +100,7 @@ public sealed class ShownColorTests
         var size = new PixelSize((int)window.Bounds.Width, (int)window.Bounds.Height);
         using var frame = new RenderTargetBitmap(size, new Vector(96, 96));
         frame.Render(window);
-        var bytes = new byte[size.Width * size.Height * 4];
-        var pinned = GCHandle.Alloc(bytes, GCHandleType.Pinned);
-        try { frame.CopyPixels(new PixelRect(size), pinned.AddrOfPinnedObject(), bytes.Length, size.Width * 4); }
-        finally { pinned.Free(); }
+        byte[] bytes = CapturedFramePixels.Read(frame, new PixelRect(size));
         int offset = (y * size.Width + x) * 4;
         return Color.FromArgb(bytes[offset + 3], bytes[offset + 2], bytes[offset + 1], bytes[offset]);
     }

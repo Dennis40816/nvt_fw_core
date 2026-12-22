@@ -4,6 +4,7 @@ using Nvt.Core.Launcher.Activation;
 using Nvt.Core.Launcher.Persistence;
 using Xunit;
 using TestFiles = Nvt.Core.TestSupport.TestFiles;
+using TestSymbolicLinks = Nvt.Core.Tests.Files.TestSymbolicLinks;
 
 namespace Nvt.Core.Tests.Launcher.Persistence;
 
@@ -60,7 +61,7 @@ public sealed class StateFileTests
         byte[] replacement = SyntheticStateCodec.Encode("replacement", true);
         using VersionManagerWriteLeaseResult lease = await app.TryAcquireWriteLeaseAsync(TimeSpan.Zero, Token);
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(Token);
-        cancellation.Cancel();
+        await cancellation.CancelAsync();
         if (launcher)
         {
             Assert.True((await journal.TryWriteAsync(prior, Token)).IsSuccess);
@@ -205,11 +206,11 @@ public sealed class StateFileTests
         using var workspace = new StateFileWorkspace();
         var file = new VersionManagerStateFile(workspace.PathFor(), 1);
         using var cancelled = CancellationTokenSource.CreateLinkedTokenSource(Token);
-        cancelled.Cancel();
+        await cancelled.CancelAsync();
         Assert.Null(await file.ReadAsync(cancelled.Token));
-        await File.WriteAllBytesAsync(file.StatePathIdentity, [], Token);
+        await TestFiles.WriteAllBytesAsync(file.StatePathIdentity, [], Token);
         Assert.Null(await file.ReadAsync(cancelled.Token));
-        await File.WriteAllBytesAsync(file.StatePathIdentity, new byte[1], Token);
+        await TestFiles.WriteAllBytesAsync(file.StatePathIdentity, new byte[1], Token);
         await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => await file.ReadAsync(cancelled.Token));
     }
 
@@ -221,11 +222,7 @@ public sealed class StateFileTests
         string target = workspace.PathFor("target.bin");
         string link = workspace.PathFor("link.bin");
         await TestFiles.WriteAllBytesAsync(target, new byte[1], Token);
-        try { File.CreateSymbolicLink(link, target); }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
-        {
-            Assert.Skip($"Symbolic link creation is unsupported: {error.GetType().Name}.");
-        }
+        TestSymbolicLinks.CreateFileOrSkip(link, target);
         Assert.Null(await new VersionManagerStateFile(link, 1).ReadAsync(Token));
     }
 

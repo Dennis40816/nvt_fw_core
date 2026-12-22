@@ -18,7 +18,17 @@ public sealed class ManagedAppVersionAssemblyTests
     {
         AssemblyBuilder assembly = CreateAssembly(displayVersion, "1.3.0");
 
+        Assert.Equal(displayVersion, assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion);
         Assert.Equal("1.3.0", ManagedAppVersion.FromAssembly(assembly).ToString());
+    }
+
+    /// <summary>A null assembly is rejected with the public parameter name.</summary>
+    [Fact]
+    public void FromAssemblyRejectsNull()
+    {
+        var exception = Assert.Throws<ArgumentNullException>(() => ManagedAppVersion.FromAssembly(null!));
+
+        Assert.Equal("assembly", exception.ParamName);
     }
 
     /// <summary>A missing or duplicated metadata value is rejected.</summary>

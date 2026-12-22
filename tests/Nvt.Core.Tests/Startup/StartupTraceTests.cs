@@ -1,10 +1,11 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
-using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 using Nvt.Core.Startup;
+using Nvt.Core.TestSupport;
+using Nvt.Core.Time;
 using Nvt.Core.Tests.Launcher.Transport;
 using Xunit;
 using TestFiles = Nvt.Core.TestSupport.TestFiles;
@@ -18,12 +19,12 @@ public sealed class StartupTraceTests
     [Fact]
     public async Task EnabledTraceWritesOrderedDeterministicStages()
     {
-        using var workspace = new TestWorkspace();
-        string outputPath = workspace.PathFor("startup.json");
+        using var workspace = TestWorkspace.Create();
+        string outputPath = workspace.GetPath("startup.json");
         long origin = 1234;
         DateTimeOffset started = new(2026, 7, 20, 1, 2, 3, TimeSpan.Zero);
-        var time = new FakeTimeProvider(
-            [origin, origin + Stopwatch.Frequency, origin + (2 * Stopwatch.Frequency)],
+        var time = CreateTimeProvider(
+            [origin, origin + TimeSpan.TicksPerSecond, origin + (2 * TimeSpan.TicksPerSecond)],
             [started, started.AddSeconds(3)]);
         var allocations = new Queue<long>([100, 260, 500]);
         StartupTrace trace = StartupTrace.Create("  " + outputPath + "  ", time, allocations.Dequeue);
@@ -34,7 +35,7 @@ public sealed class StartupTraceTests
         Assert.True(trace.IsEnabled);
         Assert.True(written);
         using JsonDocument document = JsonDocument.Parse(
-            await File.ReadAllBytesAsync(outputPath, TestContext.Current.CancellationToken));
+            await TestFiles.ReadAllBytesAsync(outputPath, TestContext.Current.CancellationToken));
         JsonElement root = document.RootElement;
         Assert.Equal("test-trace-v1", root.GetProperty("schemaVersion").GetString());
         Assert.Equal(Environment.ProcessId, root.GetProperty("processId").GetInt32());
@@ -68,16 +69,16 @@ public sealed class StartupTraceTests
     [Fact]
     public async Task TraceNeverOverwritesAnExistingFileOrBlocksStartup()
     {
-        using var workspace = new TestWorkspace();
-        string outputPath = workspace.PathFor("startup.json");
-        await File.WriteAllTextAsync(outputPath, "owner data", Encoding.UTF8, TestContext.Current.CancellationToken);
-        byte[] original = await File.ReadAllBytesAsync(outputPath, TestContext.Current.CancellationToken);
+        using var workspace = TestWorkspace.Create();
+        string outputPath = workspace.GetPath("startup.json");
+        await TestFiles.WriteAllBytesAsync(outputPath, [.. Encoding.UTF8.Preamble, .. Encoding.UTF8.GetBytes("owner data")],
+            TestContext.Current.CancellationToken);
+        byte[] original = await TestFiles.ReadAllBytesAsync(outputPath, TestContext.Current.CancellationToken);
         StartupTrace trace = StartupTrace.Create(outputPath);
 
         Assert.False(trace.Complete("window.opened", "test-trace-v1"));
 
-        Assert.Equal("owner data", await File.ReadAllTextAsync(outputPath, TestContext.Current.CancellationToken));
-        Assert.Equal(original, await File.ReadAllBytesAsync(outputPath, TestContext.Current.CancellationToken));
+        Assert.Equal(original, await TestFiles.ReadAllBytesAsync(outputPath, TestContext.Current.CancellationToken));
     }
 
     /// <summary>A blank path disables recording and timing without reading any supplied provider.</summary>
@@ -101,40 +102,42 @@ public sealed class StartupTraceTests
     [Fact]
     public void NormalLaunchKeepsOneMonotonicDurationWithoutTraceOutput()
     {
-        long origin = 4321;
-        var time = new FakeTimeProvider(
-            [origin, origin + (3 * Stopwatch.Frequency / 2)],
-            [DateTimeOffset.UnixEpoch]);
+        int timestampReads = 0;
+        var time = new ManualTimeProvider(DateTimeOffset.UnixEpoch) { TimestampRead = () => timestampReads++ };
+        time.Advance(TimeSpan.FromTicks(4321));
         var allocations = new Queue<long>([0]);
         StartupTrace trace = StartupTrace.Create(null, time, allocations.Dequeue, measureWithoutOutput: true);
 
         trace.Mark("ignored");
-        TimeSpan elapsed = Assert.IsType<TimeSpan>(trace.ElapsedSinceManagedEntry);
+        time.Advance(TimeSpan.FromMilliseconds(1500));
+        TimeSpan? duration = trace.ElapsedSinceManagedEntry;
+        bool completed = trace.Complete("ignored", "test-trace-v1");
 
         Assert.False(trace.IsEnabled);
-        Assert.Equal(1500, elapsed.TotalMilliseconds);
-        Assert.False(trace.Complete("ignored", "test-trace-v1"));
+        Assert.Equal(TimeSpan.FromMilliseconds(1500), duration);
+        Assert.False(completed);
+        Assert.Equal(2, timestampReads);
     }
 
     /// <summary>Later marks and completion calls leave a completed trace file unchanged and read no providers.</summary>
     [Fact]
     public async Task CompletionIgnoresLaterMarksAndLeavesFileUnchanged()
     {
-        using var workspace = new TestWorkspace();
-        string outputPath = workspace.PathFor("startup.json");
-        var time = new FakeTimeProvider(
-            [0, Stopwatch.Frequency],
+        using var workspace = TestWorkspace.Create();
+        string outputPath = workspace.GetPath("startup.json");
+        var time = CreateTimeProvider(
+            [0, TimeSpan.TicksPerSecond],
             [DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch.AddSeconds(1)]);
         var allocations = new Queue<long>([100, 200]);
         StartupTrace trace = StartupTrace.Create(outputPath, time, allocations.Dequeue);
         Assert.True(trace.Complete("ready", "test-trace-v1"));
-        byte[] original = await File.ReadAllBytesAsync(outputPath, TestContext.Current.CancellationToken);
+        byte[] original = await TestFiles.ReadAllBytesAsync(outputPath, TestContext.Current.CancellationToken);
 
         trace.Mark("ignored");
         Assert.False(trace.Complete("ignored", "other-test-schema",
             static _ => throw new InvalidOperationException("The host callback should remain idle.")));
 
-        byte[] current = await File.ReadAllBytesAsync(outputPath, TestContext.Current.CancellationToken);
+        byte[] current = await TestFiles.ReadAllBytesAsync(outputPath, TestContext.Current.CancellationToken);
         Assert.Equal(original, current);
         using JsonDocument document = JsonDocument.Parse(current);
         Assert.Equal(["managed-entry", "ready"], document.RootElement.GetProperty("stages")
@@ -145,8 +148,8 @@ public sealed class StartupTraceTests
     [Fact]
     public async Task StartFromEnvironmentReadsNamedVariable()
     {
-        using var workspace = new TestWorkspace();
-        string outputPath = workspace.PathFor("environment.json");
+        using var workspace = TestWorkspace.Create();
+        string outputPath = workspace.GetPath("environment.json");
         string variableName = "STARTUP_TRACE_TEST_" + Guid.NewGuid().ToString("N");
         using (var environment = new ProtocolEnvironmentScope((variableName, "  " + outputPath + "  ")))
         {
@@ -156,7 +159,7 @@ public sealed class StartupTraceTests
             Assert.IsType<TimeSpan>(trace.ElapsedSinceManagedEntry);
             Assert.True(trace.Complete("ready", "test-trace-v1"));
             using JsonDocument document = JsonDocument.Parse(
-                await File.ReadAllBytesAsync(outputPath, TestContext.Current.CancellationToken));
+                await TestFiles.ReadAllBytesAsync(outputPath, TestContext.Current.CancellationToken));
             Assert.Equal("test-trace-v1", document.RootElement.GetProperty("schemaVersion").GetString());
         }
     }
@@ -179,14 +182,34 @@ public sealed class StartupTraceTests
         }
     }
 
+    /// <summary>An empty variable name disables file output while retaining the active recorder.</summary>
+    [Fact]
+    public void StartFromEnvironmentAcceptsEmptyVariableName()
+    {
+        StartupTrace trace = StartupTrace.StartFromEnvironment(string.Empty);
+
+        Assert.False(trace.IsEnabled);
+        Assert.NotSame(StartupTrace.Disabled, trace);
+        Assert.False(trace.Complete("ready", "test-trace-v1"));
+    }
+
+    /// <summary>A null variable name preserves the environment API's exception type and parameter name.</summary>
+    [Fact]
+    public void StartFromEnvironmentRejectsNullVariableName()
+    {
+        var error = Assert.Throws<ArgumentNullException>(() => StartupTrace.StartFromEnvironment(null!));
+
+        Assert.Equal("variable", error.ParamName);
+    }
+
     /// <summary>A missing destination directory returns false without creating a directory or permitting a retry.</summary>
     [Fact]
     public void MissingParentDirectoryDoesNotBlockStartup()
     {
-        using var workspace = new TestWorkspace();
-        string parentPath = workspace.PathFor("missing");
+        using var workspace = TestWorkspace.Create();
+        string parentPath = workspace.GetPath("missing");
         string outputPath = Path.Combine(parentPath, "startup.json");
-        var time = new FakeTimeProvider([0, Stopwatch.Frequency],
+        var time = CreateTimeProvider([0, TimeSpan.TicksPerSecond],
             [DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch.AddSeconds(1)]);
         var allocations = new Queue<long>([0, 100]);
         StartupTrace trace = StartupTrace.Create(outputPath, time, allocations.Dequeue);
@@ -204,8 +227,8 @@ public sealed class StartupTraceTests
     [Fact]
     public async Task HostSectionsFollowStagesAndProduceValidJson()
     {
-        using var workspace = new TestWorkspace();
-        string outputPath = workspace.PathFor("startup.json");
+        using var workspace = TestWorkspace.Create();
+        string outputPath = workspace.GetPath("startup.json");
         StartupTrace trace = StartupTrace.Create(outputPath);
         int callbackCalls = 0;
 
@@ -237,12 +260,12 @@ public sealed class StartupTraceTests
     [Fact]
     public async Task ThreeStagesMatchHandComputedDurationsAndAllocations()
     {
-        using var workspace = new TestWorkspace();
-        string outputPath = workspace.PathFor("startup.json");
+        using var workspace = TestWorkspace.Create();
+        string outputPath = workspace.GetPath("startup.json");
         long origin = 5000;
-        var time = new FakeTimeProvider(
-            [origin, origin + (Stopwatch.Frequency / 4), origin + (3 * Stopwatch.Frequency / 4),
-                origin + (7 * Stopwatch.Frequency / 4)],
+        var time = CreateTimeProvider(
+            [origin, origin + (TimeSpan.TicksPerSecond / 4), origin + (3 * TimeSpan.TicksPerSecond / 4),
+                origin + (7 * TimeSpan.TicksPerSecond / 4)],
             [DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch.AddSeconds(2)]);
         var allocations = new Queue<long>([100, 260, 500, 600]);
         StartupTrace trace = StartupTrace.Create(outputPath, time, allocations.Dequeue);
@@ -252,7 +275,7 @@ public sealed class StartupTraceTests
         Assert.True(trace.Complete("third", "test-trace-v1"));
 
         using JsonDocument document = JsonDocument.Parse(
-            await File.ReadAllBytesAsync(outputPath, TestContext.Current.CancellationToken));
+            await TestFiles.ReadAllBytesAsync(outputPath, TestContext.Current.CancellationToken));
         JsonElement[] stages = [.. document.RootElement.GetProperty("stages").EnumerateArray()];
         Assert.Equal([0d, 250d, 750d, 1750d],
             stages.Select(stage => stage.GetProperty("elapsedMilliseconds").GetDouble()));
@@ -268,12 +291,12 @@ public sealed class StartupTraceTests
     [Fact]
     public void ProvidersAreReadInRequiredOrder()
     {
-        using var workspace = new TestWorkspace();
+        using var workspace = TestWorkspace.Create();
         var reads = new List<string>();
-        var time = new FakeTimeProvider([0, Stopwatch.Frequency, 2 * Stopwatch.Frequency],
+        var time = CreateTimeProvider([0, TimeSpan.TicksPerSecond, 2 * TimeSpan.TicksPerSecond],
             [DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch.AddSeconds(2)], reads.Add);
         var allocations = new Queue<long>([100, 200, 300]);
-        StartupTrace trace = StartupTrace.Create(workspace.PathFor("startup.json"), time, () =>
+        StartupTrace trace = StartupTrace.Create(workspace.GetPath("startup.json"), time, () =>
         {
             reads.Add("allocatedBytes");
             return allocations.Dequeue();
@@ -290,9 +313,9 @@ public sealed class StartupTraceTests
     [Fact]
     public async Task DecreasingAllocationsAreClampedToZero()
     {
-        using var workspace = new TestWorkspace();
-        string outputPath = workspace.PathFor("startup.json");
-        var time = new FakeTimeProvider([0, Stopwatch.Frequency, 2 * Stopwatch.Frequency, 3 * Stopwatch.Frequency],
+        using var workspace = TestWorkspace.Create();
+        string outputPath = workspace.GetPath("startup.json");
+        var time = CreateTimeProvider([0, TimeSpan.TicksPerSecond, 2 * TimeSpan.TicksPerSecond, 3 * TimeSpan.TicksPerSecond],
             [DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch.AddSeconds(3)]);
         var allocations = new Queue<long>([100, 90, 150, 120]);
         StartupTrace trace = StartupTrace.Create(outputPath, time, allocations.Dequeue);
@@ -302,7 +325,7 @@ public sealed class StartupTraceTests
         Assert.True(trace.Complete("lower", "test-trace-v1"));
 
         using JsonDocument document = JsonDocument.Parse(
-            await File.ReadAllBytesAsync(outputPath, TestContext.Current.CancellationToken));
+            await TestFiles.ReadAllBytesAsync(outputPath, TestContext.Current.CancellationToken));
         JsonElement[] stages = [.. document.RootElement.GetProperty("stages").EnumerateArray()];
         Assert.Equal([0L, 0L, 50L, 20L],
             stages.Select(stage => stage.GetProperty("allocatedBytesSinceManagedEntry").GetInt64()));
@@ -314,11 +337,11 @@ public sealed class StartupTraceTests
     [Fact]
     public void HostSectionExceptionsPropagateAndCompletionRemainsFinal()
     {
-        using var workspace = new TestWorkspace();
-        var time = new FakeTimeProvider([0, Stopwatch.Frequency],
+        using var workspace = TestWorkspace.Create();
+        var time = CreateTimeProvider([0, TimeSpan.TicksPerSecond],
             [DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch.AddSeconds(1)]);
         var allocations = new Queue<long>([0, 100]);
-        StartupTrace trace = StartupTrace.Create(workspace.PathFor("startup.json"), time, allocations.Dequeue);
+        StartupTrace trace = StartupTrace.Create(workspace.GetPath("startup.json"), time, allocations.Dequeue);
         var expected = new InvalidOperationException("Synthetic host section failure.");
 
         InvalidOperationException actual = Assert.Throws<InvalidOperationException>(() =>
@@ -336,8 +359,8 @@ public sealed class StartupTraceTests
     [InlineData("  ")]
     public void MarkRejectsBlankStagesEvenWhenRecordingIsInactive(string? stage)
     {
-        using var workspace = new TestWorkspace();
-        StartupTrace trace = StartupTrace.Create(workspace.PathFor("startup.json"));
+        using var workspace = TestWorkspace.Create();
+        StartupTrace trace = StartupTrace.Create(workspace.GetPath("startup.json"));
         Assert.ThrowsAny<ArgumentException>(() => trace.Mark(stage!));
         Assert.True(trace.Complete("ready", "test-trace-v1"));
 
@@ -363,38 +386,17 @@ public sealed class StartupTraceTests
         writer.WriteEndArray();
     }
 
-    private sealed class FakeTimeProvider : TimeProvider
+    private static DelegateTimeProvider CreateTimeProvider(
+        IEnumerable<long> timestamps,
+        IEnumerable<DateTimeOffset> utcValues,
+        Action<string>? onRead = null)
     {
-        private readonly Queue<long> _timestamps;
-        private readonly Queue<DateTimeOffset> _utcValues;
-        private readonly Action<string>? _onRead;
-
-        internal FakeTimeProvider(
-            IEnumerable<long> timestamps,
-            IEnumerable<DateTimeOffset> utcValues,
-            Action<string>? onRead = null)
-        {
-            _timestamps = new(timestamps);
-            _utcValues = new(utcValues);
-            _onRead = onRead;
-        }
-
-        /// <summary>Gets the frequency used by the synthetic timestamps.</summary>
-        public override long TimestampFrequency => Stopwatch.Frequency;
-
-        /// <summary>Returns the next queued timestamp.</summary>
-        public override long GetTimestamp()
-        {
-            _onRead?.Invoke("timestamp");
-            return _timestamps.Dequeue();
-        }
-
-        /// <summary>Returns the next queued UTC time.</summary>
-        public override DateTimeOffset GetUtcNow()
-        {
-            _onRead?.Invoke("utc");
-            return _utcValues.Dequeue();
-        }
+        var timestampQueue = new Queue<long>(timestamps);
+        var utcQueue = new Queue<DateTimeOffset>(utcValues);
+        return new DelegateTimeProvider(
+            () => { onRead?.Invoke("utc"); return utcQueue.Dequeue(); },
+            () => { onRead?.Invoke("timestamp"); return timestampQueue.Dequeue(); },
+            TimeSpan.TicksPerSecond);
     }
 
     private sealed class ThrowingTimeProvider : TimeProvider

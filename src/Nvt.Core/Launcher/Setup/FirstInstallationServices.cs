@@ -5,8 +5,6 @@ using Nvt.Core.Launcher.Transport;
 
 namespace Nvt.Core.Launcher.Setup;
 
-internal sealed record FirstInstallationBudgets(TimeSpan AdmissionOperationCutoff, TimeSpan CompletionOperationCutoff);
-
 internal sealed record FirstInstallationServices(
     string StatePathIdentity,
     IVersionManagerStateStore StateStore,
@@ -15,9 +13,4 @@ internal sealed record FirstInstallationServices(
     IFreshInstallationCandidateSource CandidateSource,
     IManagedFirstInstallationRootMaterializer RootMaterializer,
     IImmutableBootstrapLeaseHandoff Handoff,
-    FirstInstallationBudgets Budgets,
-    TimeProvider TimeProvider)
-{
-    internal TimeSpan AdmissionOperationCutoff => Budgets.AdmissionOperationCutoff;
-    internal TimeSpan CompletionOperationCutoff => Budgets.CompletionOperationCutoff;
-}
+    TimeProvider TimeProvider);

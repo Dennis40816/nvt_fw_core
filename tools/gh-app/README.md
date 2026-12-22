@@ -116,17 +116,20 @@ An open PR blocks a push unless `-AllowOpenPr` is present.
 Any owner review blocks a push even with that switch, with two exceptions.
 Both keep the content that the owner reviewed, and both still need `-AllowOpenPr`:
 
-- `base-merge`: the pushed commit is the old head plus one clean merge of the base branch. The old head is the review request head, or a clean chain from it. The second parent (`-ExtraParent`) is contained in the base branch. The pushed tree is the recomputed merge tree. This is the rule of the merge proof, and it needs no patch-id.
-- `rebase`: the pushed commit has the patch-id that the review request recorded and the tree of the request head once both are merged into the current base. A request recorded without a patch-id cannot prove this, so a legacy registration is refused.
+- `base-merge`: the pushed commit is the old head plus one clean merge of the base branch. The old head is the review request head, or a clean chain from it. The second parent (`-ExtraParent`) is contained in the current tip of the base branch. The pushed tree is the recomputed merge tree. This is the rule of the merge proof, and it needs no patch-id.
+- `rebase`: the pushed commit has the patch-id that the review request recorded and the tree of the request head once both are merged into the current tip of the base branch. A request recorded without a patch-id cannot prove this, so a legacy registration is refused.
+
+Both proofs read the tip with `GET git/ref/heads/<base>`. They do not use the PR's `base.sha`. GitHub moves `base.sha` only when the head is pushed, so it lags once the base branch moves.
+The PR's `base.sha` must be an ancestor of the tip. A base branch that was rewritten since the last push of the head proves nothing.
 
 After an owner review, `-KeepCommits` requires exactly one rebuilt commit whose parents, including their order, match the proven parents. A mismatch is refused before the push log or any remote write.
 
 The pushed commit does not exist yet, so the function builds a local probe commit with the same tree and parents. The probe changes no ref.
-`rebase` needs the patch-id and also the same integrated tree: the request head and the probe, each merged into the current base, must give one tree. The patch-id alone is not enough, because it ignores white space and line numbers.
+`rebase` needs the patch-id and also the same integrated tree: the request head and the probe, each merged into the current tip of the base branch, must give one tree. The patch-id alone is not enough, because it ignores white space and line numbers.
 The function reads `HEAD` once. The guard, the diff and the published commit all use that one commit, even if `HEAD` moves meanwhile.
 The function reads the review request from the ledger (`-LedgerPath`, default as for the other functions).
 When an exception applies, the function appends one line to the push log before it pushes: `<time> push after owner review kind=base-merge|rebase pr=#N branch=B parents=...`. The log is `-PushLogPath`, default `push-after-review.log` beside the ledger. The result has the kind in `OwnerReviewPush`.
-Every other push after an owner review is refused with `#N has an owner review; push refused. Open a follow-up PR instead.` That includes a push whose content changed, a `-KeepCommits` push of more than one commit, a PR with no ledger entry, and any failure to prove the content.
+Every other push after an owner review is refused with `#N has an owner review; push refused. Open a follow-up PR instead.` That includes a push whose content changed, a `-KeepCommits` push of more than one commit, a PR with no ledger entry, a base branch whose tip does not contain the PR's `base.sha`, and any failure to prove the content.
 `-ExtraParent` adds a second parent for a merge commit.
 
 ### Pushing a workflow file
@@ -327,6 +330,11 @@ A review in state `PENDING` or `DISMISSED` is never an acceptance. A later verdi
 The default is `^Review record: {HEAD} accept\b`.
 A repository whose record reads `Verdict: accept` passes `-ReviewRecordPattern '^Verdict: accept$'`.
 
+With `-Worktree`, `ReviewRecord` can carry an acceptance across up to 20 clean base merges.
+Each merge must have two parents, its second parent must be in the current base branch, and `git merge-tree --write-tree` must reproduce its tree without conflicts.
+Starting at the current head, the check follows first parents and stops at the first head with a verdict. Its latest verdict decides.
+Without `-Worktree`, only the current head counts.
+
 The latest run of each workflow decides, not the PR status rollup.
 When a review record is posted after CI, the rollup of the PR can keep an older failed run for good, and the App cannot re-run it (see [What the App cannot do](#what-the-app-cannot-do)).
 The function reads every page of the runs of the head, up to 1,000 runs. It groups them by workflow, takes the newest run of each group, and names the number of older runs it ignored.
@@ -512,7 +520,7 @@ After an update, the module proves the new head and waits for its required check
 The function waits for required checks and a clean merge state.
 A repository can have no required checks. Then `gh pr checks --required` prints nothing, says `no checks reported on the '<branch>' branch` (gh 2.92.0; older wording: `no required checks reported on the '<branch>' branch`) and exits 1. The function treats exactly that answer as a state, not a failure: it reads all checks of the head instead.
 The match is the whole message, case-sensitive, with exit code 1. Text before or after it, a second line, another exit code or another case is a failure.
-Any other failure with no list (a failed login, a lost network, an unknown message) stops the merge with `HTTP unknown`, in both calls. It never counts as “no checks”.
+Any other failure with no list (a failed login, a lost network, an unknown message) stops the merge with `HTTP unknown`, the gh exit code and the start of gh's error text, in both calls. It never counts as “no checks”.
 Failed or cancelled checks among them stop the merge (`checks failed`), and pending ones are waited for.
 When the head has no check at all (the same message in the second call), the function does not release it on `CLEAN` alone.
 A head with no check yet can belong to a repository whose workflow has not started.
@@ -557,7 +565,7 @@ It needs no review request and no owner approval. It reads the PR, its reviews, 
 
 The tool refuses unless all of these hold:
 
-1. The repository is in the tier B list inside the module, and the base branch matches the list entry. The list holds the freeform helper, the replay tool, the development branches `X.Y.x` of the combiner and its current development base `1.3.0`, and `main` of Core. Any repository outside the list is refused before a call is made. For Core the tier check (`pr-tier.ps1` in the commander tools) decides what counts as B. Since the owner's decision of 2026-11-06 08:24 ("anything that is not UI or a new feature does not need my approval"), B is bug fixes and refactors in `src`, tests, documents, other tools and debt files that only decrease. A is UI, new features, the approval mechanism itself, a looser guard, ratchet or baseline, and version or release files. For Core the module also keeps a path floor of its own, because the tier check is outside this repository. A PR that changes, or renames away from, a path of these groups is refused with `Paths: <file> is a protected path of <repo>; only the owner approves a change there`, whatever the tier check said (`$script:CoreProtectedPathGroups` names them):
+1. The repository is in the tier B list inside the module, and the base branch matches the list entry. The list holds the freeform helper, the replay tool, the development branches `X.Y.x` of the combiner and its current development base `1.3.0`, `main` of Core, and `main` of nvt-testdata. Any repository outside the list is refused before a call is made. For Core the tier check (`pr-tier.ps1` in the commander tools) decides what counts as B. Since the owner's decision of 2026-11-06 08:24 ("anything that is not UI or a new feature does not need my approval"), B is bug fixes and refactors in `src`, tests, documents, other tools and debt files that only decrease. A is UI, new features, the approval mechanism itself, a looser guard, ratchet or baseline, and version or release files. For Core the module also keeps a path floor of its own, because the tier check is outside this repository. A PR that changes, or renames away from, a path of these groups is refused with `Paths: <file> is a protected path of <repo>; only the owner approves a change there`, whatever the tier check said (`$script:CoreProtectedPathGroups` names them):
    - UI files: `.axaml`, `.xaml` and `.axaml.cs`; under `src` and `examples`, any `Views`, `Theme` or `Icons` folder, image files (`.png`, `.jpg`, `.gif`, `.svg`, `.ico`, `.icns`, `.webp`, `.bmp`) and font files (`.ttf`, `.otf`, `.woff`); and `src/Nvt.Core.Fonts/`;
    - the public API lists `PublicAPI*.txt` (a new feature adds to them);
    - the approval mechanism and the guard code: `tools/gh-app/`, `tools/repo-checks/`, `actions/` (the shared CI actions), `.github`, `.agents`, `.claude`, `.codex`, `scripts/` (the pack script);
@@ -571,9 +579,11 @@ The tool refuses unless all of these hold:
    The two debt ledgers may only lose lines: a ledger that gains a line, or is added, removed or renamed, is refused with `is a debt ledger and gains lines or is added, removed or renamed`.
    The module also proves that the file list is complete. It reads the file count of the PR and refuses (`Files: ...`) when the count is more than 3,000 or differs from the number of files listed, because GitHub lists at most 3,000 files.
    Ordinary `src` code, the other tools, tests, documents and `CHANGELOG.md` are not in the floor. The tier check judges a release by its title (`release:` or `type(release):`). The other repositories have no floor.
+   nvt-testdata holds the Golden and test inputs (owner Q278, 2026-12-15). There every file of the PR must be added or modified. A removed or renamed file, or a file with any other status, is refused with `Files: <file> (<status>) is not an added or modified file; in <repo> only the owner approves removing or renaming data`, because deleting data needs the owner first. No parameter skips this. The module proves that the file list is complete in the same way as for Core.
+   nvt-testdata has no workflow. Condition 5 then passes only when the head also has no commit status and no check run, the rule of `Get-GhAppPullRequestReadiness` for every repository. Once any run exists, the latest run of every workflow must succeed.
 2. The PR is open, ready (not a draft) and written by the App.
 3. The head is the head that `-ExpectedHeadSha` names.
-4. The latest verdict on that head is a review with the first non-empty line `Review record: <head> accept` in state `COMMENTED` or `APPROVED` (the default pattern; `-ReviewRecordPattern` replaces it). A later rejection or dismissal cancels it.
+4. The [`ReviewRecord` check](#get-ghapppullrequestreadiness) passes with the default pattern or `-ReviewRecordPattern`. Supply `-Worktree` to allow a record to carry over clean base merges.
 5. The latest run of every workflow for the head completed with success. An older failed run does not count.
 6. No review thread is unresolved. A thread count that cannot be read refuses the merge.
 7. The merge state is `CLEAN`. This is stricter than `Get-GhAppPullRequestReadiness`, which also accepts `BLOCKED`.
@@ -654,10 +664,16 @@ A failed run on a head cannot be repaired from here. The owner re-runs it, or th
 - The parent environment never receives the App token.
 - Request bodies travel through stdin, without temporary payload files.
 - Captured output replaces an accidentally echoed token with `[redacted]`.
-- Captured error text never reaches callers or logs.
-- Process and API failures report only `HTTP <status> <API path>`. A helper failure adds only the helper's exit code.
+- Captured error text reaches callers and the merge log only in the three unknown cases below.
+- Process and API failures report `HTTP <status> <API path>`. A helper failure adds only the helper's exit code.
 - The config file, review ledger, helper, DPAPI file and `gh` must all be outside every repository.
 - An unavailable HTTP status appears as `unknown`.
+- Three unknown cases add `: ` and the first 300 characters of what gh printed:
+  - gh fails and prints no HTTP status: its error text.
+  - gh answers with output that is not JSON: `(output is not JSON)` and that output.
+  - `gh pr checks` fails with no list: `(gh exit <code>)` and its error text.
+- Other unknown failures add nothing. Examples are a token helper failure and a missing gh.
+- Before that, the App token and any other GitHub token pattern become `[redacted]`, and line breaks become spaces.
 - A read retries up to three attempts, after 2 and 4 seconds, when its status is unknown, 429 or 5xx. After the third failure the message ends with `(after 3 attempts)`.
 - A write never retries, because GitHub may have applied it. Examples are comments, ref updates, branch updates and merges.
 - A write still retries its App token request up to three attempts. That step fails before gh starts, so nothing reaches GitHub.

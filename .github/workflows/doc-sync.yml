@@ -1,0 +1,32 @@
+# Copyright (c) 2026 Dennis Liu. All rights reserved.
+
+name: Doc sync
+
+# Edits to the PR body run the check again, so a "Docs: none" line takes effect without a new commit.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+jobs:
+  doc-sync:
+    name: Core / doc sync
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out Core with history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check documentation against the base branch
+        shell: bash
+        env:
+          # The body reaches the shell only through this variable, never through expression expansion in the script.
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          printf '%s' "$PR_BODY" > "$RUNNER_TEMP/pr-body.md"
+          python3 -B tools/repo-checks/doc_sync.py --repo . --config tools/repo-checks/doc-sync.core.json \
+            --base "origin/$GITHUB_BASE_REF" --pr-body-file "$RUNNER_TEMP/pr-body.md"

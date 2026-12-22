@@ -91,18 +91,23 @@ public sealed class FirstLineTests
     public void RowFirstLineUsesLeasedContentOnDemandAfterEviction()
     {
         using var store = LogStoreTests.CreateStore(1);
-        var content = new LogStoreTests.TrackingContent("first\r\nsecond", 13);
-        store.Add(new LogWrite(LogLevel.Info, "app", content));
-        using var snapshot = LogStoreTests.Capture(store);
-        using var projection = ConsoleProjector.Project(snapshot, new ConsoleFilter(), new ConsoleViewState());
-        var row = Assert.Single(projection.Rows);
-        snapshot.Dispose();
-        store.Add(LogLevel.Info, "app", "replacement");
-        using var latest = LogStoreTests.Capture(store);
-        var reads = content.Reads;
-        Assert.Equal(new ConsoleFirstLine("first", true), row.GetFirstLine());
-        Assert.True(content.Reads > reads);
-        Assert.Equal(0, content.Disposals);
+        LogStoreTests.TrackingContent? unowned = new LogStoreTests.TrackingContent("first\r\nsecond", 13);
+        var content = unowned;
+        try
+        {
+            if (store.Add(new LogWrite(LogLevel.Info, "app", content)) != 0) unowned = null;
+            using var snapshot = LogStoreTests.Capture(store);
+            using var projection = ConsoleProjector.Project(snapshot, new ConsoleFilter(), new ConsoleViewState());
+            var row = Assert.Single(projection.Rows);
+            snapshot.Dispose();
+            store.Add(LogLevel.Info, "app", "replacement");
+            using var latest = LogStoreTests.Capture(store);
+            var reads = content.Reads;
+            Assert.Equal(new ConsoleFirstLine("first", true), row.GetFirstLine());
+            Assert.True(content.Reads > reads);
+            Assert.Equal(0, content.Disposals);
+        }
+        finally { unowned?.Dispose(); }
     }
 
     /// <summary>The maximum permitted preview reads only 4,097 characters from a large message.</summary>

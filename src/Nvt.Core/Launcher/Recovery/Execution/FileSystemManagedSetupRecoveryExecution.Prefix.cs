@@ -19,8 +19,7 @@ public sealed partial class FileSystemManagedSetupRecoveryExecution
         {
             if (transaction.Phase == ManagedSetupRecoveryPhase.Staging)
             {
-                PrefixObservation early = await ObserveEarlyStagingAsync(transaction, cancellationToken).ConfigureAwait(false);
-                if (early.IsExact || early.Issue is not null) return early;
+                return await ObserveEarlyStagingAsync(transaction, cancellationToken).ConfigureAwait(false);
             }
             WindowsStableCustodyResult acquired = WindowsStablePathCustody.TryAcquireImmutableTreeOrExactMissing(
                 treeRoot, WindowsStableTreeLimits.ForRecoverySkeleton(3), cancellationToken);
@@ -167,7 +166,7 @@ public sealed partial class FileSystemManagedSetupRecoveryExecution
             cancellationToken).ConfigureAwait(false);
         StagingObservation prefixStaging = await ObserveStagingContainerAsync(
             transaction.ManagedRootIdentity,
-            transaction.Phase == ManagedSetupRecoveryPhase.Staging ? broadSnapshot : null,
+            expectedChild: null,
             transaction.TransactionId,
             RecoveryTreeLimits(transaction.Payload),
             cancellationToken).ConfigureAwait(false);
@@ -215,7 +214,7 @@ public sealed partial class FileSystemManagedSetupRecoveryExecution
             cancellationToken).ConfigureAwait(false);
         return residue.Issue is { } residueIssue
             ? new(false, null, null, null, null, null, residueIssue)
-            : residue.IsEmptyOrAbsent || transaction.Phase == ManagedSetupRecoveryPhase.Staging
+            : residue.IsEmptyOrAbsent
                 ? new(
                     true,
                     snapshot,

@@ -43,10 +43,10 @@ public sealed class SystemExternalProcessRunnerBoundaryTests
     public void DefaultScheduleUsesExactAbsoluteTicks()
     {
         CleanupSchedule schedule = ExternalProcessCleanupTiming.Default.Schedule(1000);
-        Assert.Equal(1000 + 2 * Stopwatch.Frequency, schedule.HeldOutputGraceAt);
-        Assert.Equal(1000 + 4 * Stopwatch.Frequency, schedule.ReaderStopAt);
-        Assert.Equal(1000 + 5 * Stopwatch.Frequency, schedule.DeadlineAt);
-        Assert.Equal(Stopwatch.Frequency, schedule.DeadlineAt - schedule.ReaderStopAt);
+        Assert.Equal(1000 + 2 * TimeProvider.System.TimestampFrequency, schedule.HeldOutputGraceAt);
+        Assert.Equal(1000 + 4 * TimeProvider.System.TimestampFrequency, schedule.ReaderStopAt);
+        Assert.Equal(1000 + 5 * TimeProvider.System.TimestampFrequency, schedule.DeadlineAt);
+        Assert.Equal(TimeProvider.System.TimestampFrequency, schedule.DeadlineAt - schedule.ReaderStopAt);
     }
 
     /// <summary>Fractional spans truncate each timestamp conversion before subtracting the stop reserve.</summary>
@@ -59,9 +59,9 @@ public sealed class SystemExternalProcessRunnerBoundaryTests
     {
         var timing = new ExternalProcessCleanupTiming(TimeSpan.FromTicks(deadline), TimeSpan.FromTicks(grace), TimeSpan.FromTicks(reserve));
         timing.Validate();
-        long expectedDeadline = (long)(timing.Deadline.TotalSeconds * Stopwatch.Frequency);
-        long expectedGrace = (long)(timing.HeldOutputGrace.TotalSeconds * Stopwatch.Frequency);
-        long expectedReserve = (long)(timing.ReaderStopReserve.TotalSeconds * Stopwatch.Frequency);
+        long expectedDeadline = (long)((decimal)deadline * TimeProvider.System.TimestampFrequency / TimeSpan.TicksPerSecond);
+        long expectedGrace = (long)((decimal)grace * TimeProvider.System.TimestampFrequency / TimeSpan.TicksPerSecond);
+        long expectedReserve = (long)((decimal)reserve * TimeProvider.System.TimestampFrequency / TimeSpan.TicksPerSecond);
         Assert.Equal(expectedDeadline, ExternalProcessCleanupTiming.Ticks(timing.Deadline));
         Assert.Equal(expectedGrace, ExternalProcessCleanupTiming.Ticks(timing.HeldOutputGrace));
         Assert.Equal(expectedReserve, ExternalProcessCleanupTiming.Ticks(timing.ReaderStopReserve));
@@ -287,7 +287,7 @@ public sealed class SystemExternalProcessRunnerBoundaryTests
         var capacity = new ExternalProcessCapacity(1);
         var runner = new SystemExternalProcessRunner(ExternalProcessRunnerSeams.Production with { Capacity = capacity });
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        cancellation.Cancel();
+        await cancellation.CancelAsync();
         ArgumentNullException failure = await Assert.ThrowsAsync<ArgumentNullException>(() => runner.RunAsync(null!, cancellation.Token).AsTask());
         Assert.Equal("startInfo", failure.ParamName);
         Assert.Equal(0, capacity.InUse);
@@ -308,7 +308,7 @@ public sealed class SystemExternalProcessRunnerBoundaryTests
         {
             var runner = new SystemExternalProcessRunner(ExternalProcessRunnerSeams.Production with { Capacity = capacity });
             using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-            cancellation.Cancel();
+            await cancellation.CancelAsync();
             OperationCanceledException failure = await Assert.ThrowsAsync<OperationCanceledException>(() =>
                 runner.RunAsync(MissingExecutable(), cancellation.Token).AsTask());
             Assert.Equal(cancellation.Token, failure.CancellationToken);

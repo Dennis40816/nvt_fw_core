@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
 using System.Diagnostics.CodeAnalysis;
+using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
 
 namespace Nvt.Core.Files.Windows;
@@ -41,6 +42,9 @@ internal sealed class WindowsStableRelativeWriteRoot : IDisposable
     internal string RootPath { get; }
     internal SafeFileHandle RootHandle => _rootHandle ??
         throw new ObjectDisposedException(nameof(WindowsStableRelativeWriteRoot));
+
+    /// <summary>Names the failed open of the last <see cref="TryCreateVersionTree"/> call, relative to the root.</summary>
+    internal WindowsStableOpenFailure? LastFailure { get; private set; }
 
     internal static WindowsStableCustodyIssue TryAcquire(
         string absoluteRoot,
@@ -103,18 +107,10 @@ internal sealed class WindowsStableRelativeWriteRoot : IDisposable
         out WindowsStableRelativeWriteTree? tree)
     {
         tree = null;
+        LastFailure = null;
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumRelativePathCharacters);
         ArgumentNullException.ThrowIfNull(isSafeRelativePayloadPath);
-        try
-        {
-            _ = RootedPathGuard.ResolveFileNameUnderRoot(stagingDirectoryName, RootPath);
-            _ = RootedPathGuard.ResolveFileNameUnderRoot(versionsDirectoryName, RootPath);
-        }
-        catch (ArgumentException)
-        {
-            return WindowsStableCustodyIssue.InvalidPath;
-        }
-        if (!reservation.IsWithinLimits || !WindowsStablePathCustody.IsSingleComponent(versionName))
+        if (!ValidateVersionTreeNames(versionName, stagingDirectoryName, versionsDirectoryName, reservation))
         {
             return WindowsStableCustodyIssue.InvalidPath;
         }
@@ -124,46 +120,27 @@ internal sealed class WindowsStableRelativeWriteRoot : IDisposable
         SafeFileHandle? stagingRoot = null;
         try
         {
-            int stagingStatus = OpenOrCreateDirectory(
-                RootHandle,
-                stagingDirectoryName,
-                allowWriteShare: false,
-                out stagingParent);
-            int versionsStatus = OpenOrCreateDirectory(
-                RootHandle,
-                versionsDirectoryName,
-                allowWriteShare: true,
-                out versionsParent);
-            if (stagingStatus != WindowsStablePathCustody.NativeMethods.StatusSuccess ||
-                versionsStatus != WindowsStablePathCustody.NativeMethods.StatusSuccess ||
-                !WindowsStablePathCustody.HasExpectedType(stagingParent, directory: true) ||
-                !WindowsStablePathCustody.HasExpectedType(versionsParent, directory: true))
+            WindowsStableCustodyIssue parentsIssue = OpenVersionParents(
+                stagingDirectoryName, versionsDirectoryName, out stagingParent, out versionsParent);
+            if (parentsIssue != WindowsStableCustodyIssue.None)
             {
-                return WindowsStableCustodyIssue.ReparsePoint;
+                return parentsIssue;
             }
 
             string stagingName = Guid.NewGuid().ToString("N");
+            string stagingRelative = stagingDirectoryName + "/" + stagingName;
             int rootStatus = CreateDirectory(stagingParent, stagingName, out stagingRoot);
             if (rootStatus != WindowsStablePathCustody.NativeMethods.StatusSuccess ||
-                !WindowsStablePathCustody.HasExpectedType(stagingRoot, directory: true))
+                !HasPlainDirectoryType(stagingRoot, stagingRelative))
             {
-                return WindowsStablePathCustody.MapStatus(rootStatus);
+                return MapFailedStatus("Create", stagingRelative, rootStatus);
             }
-            string stagingPath = Path.Combine(
-                RootPath,
-                stagingDirectoryName,
-                stagingName);
+            string stagingPath = Path.Combine(RootPath, stagingDirectoryName, stagingName);
             tree = new(
                 stagingPath,
                 Path.Combine(RootPath, versionsDirectoryName, versionName),
-                versionName,
-                reservation,
-                maximumRelativePathCharacters,
-                isSafeRelativePayloadPath,
-                stagingParent,
-                versionsParent,
-                stagingRoot,
-                afterDirectoryCreated);
+                versionName, reservation, maximumRelativePathCharacters, isSafeRelativePayloadPath,
+                stagingParent, versionsParent, stagingRoot, afterDirectoryCreated);
             stagingParent = null;
             versionsParent = null;
             stagingRoot = null;
@@ -182,6 +159,85 @@ internal sealed class WindowsStableRelativeWriteRoot : IDisposable
         _rootHandle?.Dispose();
         _rootHandle = null;
         _custody?.Dispose();
+    }
+
+    private bool ValidateVersionTreeNames(
+        string versionName,
+        string stagingDirectoryName,
+        string versionsDirectoryName,
+        WindowsStableTreeReservation reservation)
+    {
+        try
+        {
+            _ = RootedPathGuard.ResolveFileNameUnderRoot(stagingDirectoryName, RootPath);
+            _ = RootedPathGuard.ResolveFileNameUnderRoot(versionsDirectoryName, RootPath);
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
+        return reservation.IsWithinLimits && WindowsStablePathCustody.IsSingleComponent(versionName);
+    }
+
+    private WindowsStableCustodyIssue OpenVersionParents(
+        string stagingDirectoryName,
+        string versionsDirectoryName,
+        out SafeFileHandle stagingParent,
+        out SafeFileHandle versionsParent)
+    {
+        int stagingStatus = OpenOrCreateDirectory(
+            RootHandle,
+            stagingDirectoryName,
+            allowWriteShare: false,
+            out stagingParent);
+        int versionsStatus = OpenOrCreateDirectory(
+            RootHandle,
+            versionsDirectoryName,
+            allowWriteShare: true,
+            out versionsParent);
+        if (stagingStatus != WindowsStablePathCustody.NativeMethods.StatusSuccess ||
+            versionsStatus != WindowsStablePathCustody.NativeMethods.StatusSuccess ||
+            !HasPlainDirectoryType(stagingParent, stagingDirectoryName) ||
+            !HasPlainDirectoryType(versionsParent, versionsDirectoryName))
+        {
+            return MapOpenFailure(stagingDirectoryName, stagingStatus, versionsDirectoryName, versionsStatus);
+        }
+        return WindowsStableCustodyIssue.None;
+    }
+
+    /// <summary>A failed open keeps its own cause, such as a sharing violation; only a wrong type is a reparse point.</summary>
+    private WindowsStableCustodyIssue MapOpenFailure(
+        string stagingDirectoryName,
+        int stagingStatus,
+        string versionsDirectoryName,
+        int versionsStatus)
+    {
+        bool stagingFailed = stagingStatus != WindowsStablePathCustody.NativeMethods.StatusSuccess;
+        int status = stagingFailed ? stagingStatus : versionsStatus;
+        return status == WindowsStablePathCustody.NativeMethods.StatusSuccess
+            ? WindowsStableCustodyIssue.ReparsePoint
+            : MapFailedStatus("OpenOrCreate", stagingFailed ? stagingDirectoryName : versionsDirectoryName, status);
+    }
+
+    // Records the NTSTATUS of a failed open. After a successful open, HasPlainDirectoryType recorded the failed type check.
+    private WindowsStableCustodyIssue MapFailedStatus(string step, string relativePath, int status)
+    {
+        if (status != WindowsStablePathCustody.NativeMethods.StatusSuccess)
+        {
+            LastFailure = new(step, relativePath, status);
+        }
+        return WindowsStablePathCustody.MapStatus(status);
+    }
+
+    // Records the Win32 error of the attribute query, or 0 when the query succeeded but named a reparse point or a file.
+    private bool HasPlainDirectoryType(SafeFileHandle handle, string relativePath)
+    {
+        if (WindowsStablePathCustody.HasExpectedType(handle, directory: true))
+        {
+            return true;
+        }
+        LastFailure = new("CheckType", relativePath, Marshal.GetLastPInvokeError());
+        return false;
     }
 
     private static int OpenOrCreateDirectory(

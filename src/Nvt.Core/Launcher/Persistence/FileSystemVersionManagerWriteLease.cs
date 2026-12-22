@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
+using Nvt.Core.Launcher.Contracts;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -8,11 +9,11 @@ namespace Nvt.Core.Launcher.Persistence;
 /// <summary>OS-backed exclusive writer for one exact canonical application-state path.</summary>
 public static class FileSystemVersionManagerWriteLease
 {
-    private static readonly TimeSpan RetryInterval = TimeSpan.FromMilliseconds(50);
+    private static readonly TimeSpan _retryInterval = TimeSpan.FromMilliseconds(50);
 
-    /// <summary>Tries to acquire the single writer handle, with a bounded contention wait.</summary>
+    /// <summary>Tries to acquire the single writer handle.</summary>
     /// <param name="statePath">The nonblank application-state path.</param>
-    /// <param name="waitTimeout">Maximum contention wait; zero still attempts acquisition.</param>
+    /// <param name="waitTimeout">Maximum contention wait. Zero tries once. <see cref="Timeout.InfiniteTimeSpan"/> waits until acquisition or cancellation.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>A live exact-path lease, busy result, or unavailable result.</returns>
     public static ValueTask<VersionManagerWriteLeaseResult> TryAcquireAsync(
@@ -24,7 +25,11 @@ public static class FileSystemVersionManagerWriteLease
         CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(statePath);
-        ArgumentOutOfRangeException.ThrowIfLessThan(waitTimeout, TimeSpan.Zero);
+        bool waitUntilAcquired = waitTimeout == Timeout.InfiniteTimeSpan;
+        if (!waitUntilAcquired)
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThan(waitTimeout, TimeSpan.Zero);
+        }
         string lockPath;
         try
         {
@@ -54,13 +59,14 @@ public static class FileSystemVersionManagerWriteLease
             }
             catch (IOException exception) when (IsSharingViolation(exception))
             {
-                var elapsed = TimeSpan.FromMilliseconds(operations.TickCount64() - started);
-                if (elapsed >= waitTimeout)
+                TimeSpan remaining = waitUntilAcquired
+                    ? _retryInterval
+                    : waitTimeout - TimeSpan.FromMilliseconds(operations.TickCount64() - started);
+                if (remaining <= TimeSpan.Zero)
                 {
                     return new(VersionManagerWriteLeaseIssue.Busy);
                 }
-                TimeSpan remaining = waitTimeout - elapsed;
-                await operations.Delay(remaining < RetryInterval ? remaining : RetryInterval,
+                await operations.Delay(remaining < _retryInterval ? remaining : _retryInterval,
                     cancellationToken).ConfigureAwait(false);
             }
             catch (IOException)
@@ -74,8 +80,9 @@ public static class FileSystemVersionManagerWriteLease
     {
         string identity = NormalizeIdentityPath(statePath);
         string hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(identity))).ToLowerInvariant();
-        string directory = Path.GetDirectoryName(Path.GetFullPath(statePath)) ??
-            throw new ArgumentException("Version-manager state has no parent directory.", nameof(statePath));
+        string? directory = Path.GetDirectoryName(Path.GetFullPath(statePath));
+        ContractValidation.Reject(directory is null,
+            "Version-manager state has no parent directory.", nameof(statePath));
         return Path.Combine(directory, $".{Path.GetFileName(statePath)}.{hash[..24]}.writer.lock");
     }
 

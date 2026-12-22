@@ -4,12 +4,9 @@
 
 ## 0.9.0 前的不相容變更
 
-`MemoizedIndexedReadOnlyList<T>.MaterializedCount` 已改為 internal。
+0.9.0 曾把 `MemoizedIndexedReadOnlyList<T>.MaterializedCount` 改為 internal。現在恢復 public，見下方的公開 API。
 集合筆數、延遲建立、失敗快取與共用列參考維持不變。
-
-沒有 Core 內部可見性的測試須自行計算 factory 呼叫次數。
-在傳入的 factory 內增加測試計數器，並在存取列後驗證它。
-Avalonia 分頁測試已使用此方式保留配置量上限斷言。
+工具可用 `MaterializedCount` 斷言延遲建立，不需要第二個計數器。
 
 Frozen parent baseline: NFC (`nvt_fw_combiner`), ref `origin/1.2.x`, full commit `60e3f28e9c9f9926097e642e22e59d2a92ebc00e`. Extracted source paths:
 
@@ -37,7 +34,7 @@ internal 的非複製 `ObjectReadOnlyList<T>` 轉接器來自 `ReportIndexedRead
 `MemoizedIndexedReadOnlyList<T>(int count, Func<int, T> factory)` 實作 `IReadOnlyList<T>`。
 `T` 必須是參考型別。
 `Count` 傳回宣告的筆數。
-`MaterializedCount` 是計算成功建立列數的內部診斷成員。
+`MaterializedCount` 回傳成功建立的列數。0.9.0 曾改為 internal，現在恢復 public，讓工具不必自建第二個計數器就能斷言延遲建立。
 每個索引首次存取時才配置 lazy 容器。
 並行讀取者共用每個索引發布的同一列。
 工廠例外依索引快取。
@@ -59,7 +56,7 @@ internal 的非複製 `ObjectReadOnlyList<T>` 轉接器來自 `ReportIndexedRead
 建構函式先檢查工廠，再拒絕負數筆數。
 無效列索引會擲出參數名稱為 `index` 的 `ArgumentOutOfRangeException`。
 列舉到某列時才呼叫工廠。
-此集合沒有固定的每頁筆數上限。
+此集合沒有固定的每頁筆數上限。 `IndexedReadOnlyList<T>`、`MemoizedIndexedReadOnlyList<T>` 與 `FactoryReadOnlyList<T>` 共用 `FactoryReadOnlyList<T>` 的一個 internal 索引列舉方法，僅在列舉器推進時讀取各項目。
 
 `IndexedReadOnlyList<T>(IReadOnlyList<T> source, IReadOnlyList<int> indices)` 實作 `IReadOnlyList<T>` 與 `IList`。
 `T` 必須是參考型別。

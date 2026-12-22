@@ -235,6 +235,8 @@ function New-NvtDefinition([string]$TaskId, [int]$Minutes = 20, [string]$Directo
         $arguments += ' -CommanderDir "' + ($script:CommanderDir -replace '(\\+)$', '$1$1') + '"'
     }
     $escape = { param($value) [Security.SecurityElement]::Escape([string]$value) }
+    # 4 is normal priority; 7 (below normal) starves the tick while builds run.
+    $priority = if ($Legacy) { 7 } else { 4 }
     $registration = if ($Legacy) { '' } else {
         '<RegistrationInfo><Author>commander</Author><Description>' +
             (& $escape ($entry.Description -f $Minutes, $entry.Script)) + '</Description></RegistrationInfo>'
@@ -258,7 +260,7 @@ function New-NvtDefinition([string]$TaskId, [int]$Minutes = 20, [string]$Directo
     <RunOnlyIfNetworkAvailable>false</RunOnlyIfNetworkAvailable>
     <IdleSettings><StopOnIdleEnd>false</StopOnIdleEnd><RestartOnIdle>false</RestartOnIdle></IdleSettings>
     <AllowStartOnDemand>true</AllowStartOnDemand><Enabled>$($Enabled.ToString().ToLowerInvariant())</Enabled><Hidden>false</Hidden>
-    <RunOnlyIfIdle>false</RunOnlyIfIdle><WakeToRun>false</WakeToRun><ExecutionTimeLimit>PT5M</ExecutionTimeLimit><Priority>7</Priority>
+    <RunOnlyIfIdle>false</RunOnlyIfIdle><WakeToRun>false</WakeToRun><ExecutionTimeLimit>PT5M</ExecutionTimeLimit><Priority>$priority</Priority>
   </Settings>
   <Actions Context="CurrentUser"><Exec><Command>$(& $escape $consolePath)</Command><Arguments>$(& $escape $arguments)</Arguments><WorkingDirectory>$(& $escape $Directory)</WorkingDirectory></Exec></Actions>
 </Task>
@@ -277,6 +279,15 @@ function ConvertTo-NvtPreviousAction([xml]$Definition) {
     $definition.Task.Actions.Exec.Command = $hostPath
     $definition.Task.Actions.Exec.Arguments = '-NoLogo -NoProfile -NonInteractive -WindowStyle Hidden ' + $arguments.Substring($prefix.Length)
     return ,$definition
+}
+
+function Get-NvtPreviousShapes([xml]$Expected) {
+    # Earlier installs registered priority 7, with the headless or the older
+    # pwsh-hidden action. No other difference from the current definition counts.
+    $definition = [xml]$Expected.CloneNode($true)
+    $definition.Task.Settings.Priority = '7'
+    Get-NvtXmlShape $definition
+    Get-NvtXmlShape (ConvertTo-NvtPreviousAction $definition)
 }
 
 function ConvertTo-NvtXml([string]$Text) {
@@ -302,6 +313,7 @@ function ConvertTo-NvtNormalizedXml([xml]$Document) {
     $namespace.AddNamespace('t', 'http://schemas.microsoft.com/windows/2004/02/mit/task')
     # Only these observed omissions are filled. Missing containers, unknown
     # nodes, attributes and every non-default value still affect comparison.
+    # An omitted Priority means the Scheduler default 7, not the registered 4.
     $defaults = [ordered]@{
         '/t:Task/t:Principals/t:Principal' = @{ RunLevel = 'LeastPrivilege' }
         '/t:Task/t:Settings' = [ordered]@{
@@ -369,7 +381,7 @@ function Get-NvtXmlShape([xml]$Document) {
     return (($rows | Sort-Object -CaseSensitive) -join "`n")
 }
 
-function Assert-NvtDefinition([string]$TaskId, [string]$Xml, [string]$ExpectedXml, [switch]$Legacy, [switch]$PreviousAction) {
+function Assert-NvtDefinition([string]$TaskId, [string]$Xml, [string]$ExpectedXml, [switch]$Legacy, [switch]$Previous) {
     try {
         $document = ConvertTo-NvtNormalizedXml (ConvertTo-NvtXml $Xml)
         if (-not $ExpectedXml) {
@@ -380,24 +392,24 @@ function Assert-NvtDefinition([string]$TaskId, [string]$Xml, [string]$ExpectedXm
             $ExpectedXml = (New-NvtDefinition $TaskId ([int]$minutes) -Enabled ($enabled -ceq 'true') -Legacy:$Legacy).Xml
         }
         $expected = ConvertTo-NvtNormalizedXml (ConvertTo-NvtXml $ExpectedXml)
-        if ($PreviousAction) { $expected = ConvertTo-NvtPreviousAction $expected }
         if (-not $Legacy) {
             foreach ($field in 'Author', 'Description') {
                 if ([string]::IsNullOrWhiteSpace([string]$document.Task.RegistrationInfo.$field) -or
                     [string]$document.Task.RegistrationInfo.$field -cne [string]$expected.Task.RegistrationInfo.$field) { throw 'metadata' }
             }
         }
-        if ((Get-NvtXmlShape $document) -cne (Get-NvtXmlShape $expected)) { throw 'different' }
+        $shapes = if ($Previous) { Get-NvtPreviousShapes $expected } else { Get-NvtXmlShape $expected }
+        if ((Get-NvtXmlShape $document) -cnotin $shapes) { throw 'different' }
         return $document
     } catch {
-        if (-not $PreviousAction) {
+        if (-not $Previous) {
             $outdated = $false
             try {
-                $null = Assert-NvtDefinition $TaskId $Xml $ExpectedXml -Legacy:$Legacy -PreviousAction
+                $null = Assert-NvtDefinition $TaskId $Xml $ExpectedXml -Legacy:$Legacy -Previous
                 $outdated = $true
             } catch { }
             if ($outdated) {
-                Stop-Nvt 4 'Task definition is outdated; use install or add to register the headless action.' -Outdated
+                Stop-Nvt 4 'Task definition is outdated; use install or add to register the current definition.' -Outdated
             }
         }
         Stop-Nvt 4 'Task definition differs from the allowlisted definition; refusing to overwrite or execute it.'
@@ -421,7 +433,7 @@ function Get-NvtOwnedDefinition([string]$TaskId, [switch]$Legacy) {
     catch {
         # Explicit legacy migration/runner calls still recognize the original root action.
         if (-not $Legacy -or -not $_.Exception.Data['NvtDefinitionOutdated']) { throw }
-        Assert-NvtDefinition $TaskId $xml -Legacy -PreviousAction
+        Assert-NvtDefinition $TaskId $xml -Legacy -Previous
     }
 }
 
@@ -576,7 +588,7 @@ function Invoke-NvtCommand([string]$Operation, [string]$TaskId, [int]$Minutes = 
                         Stop-Nvt 5 'Previous worker or Scheduler state is active or unknown; refusing to update.'
                     }
                     # Recheck under the runner lock before replacing this exact previous definition.
-                    $null = Assert-NvtDefinition $TaskId (Export-ScheduledTask -TaskName $name -TaskPath '\NVT\' -ErrorAction Stop) $definition.Xml -PreviousAction
+                    $null = Assert-NvtDefinition $TaskId (Export-ScheduledTask -TaskName $name -TaskPath '\NVT\' -ErrorAction Stop) $definition.Xml -Previous
                     $null = Register-ScheduledTask -TaskName $name -TaskPath '\NVT\' -Xml $definition.Xml -Force -ErrorAction Stop
                 } finally { $handle.Dispose() }
             }

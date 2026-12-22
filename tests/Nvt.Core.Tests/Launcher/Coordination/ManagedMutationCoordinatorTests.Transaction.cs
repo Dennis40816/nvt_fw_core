@@ -222,10 +222,7 @@ public sealed partial class ManagedMutationCoordinatorTests
     [Fact]
     public async Task SourceChangedAfterConfirmationReturnsPackageUnavailableWithoutMutation()
     {
-        VersionManagerState initial = State(
-            [Admission("0.10.5")],
-            active: "0.10.5",
-            lastKnownGood: "0.10.5");
+        VersionManagerState initial = SingleActiveVersionState();
         using var stateStore = new MemoryStateStore(initial);
         var repository = new TransactionRepository(initial.Admissions);
         using ManagedMutationCoordinator experience = ManagedMutationTestFactory.Create(
@@ -255,10 +252,7 @@ public sealed partial class ManagedMutationCoordinatorTests
     [Fact]
     public async Task CurrentCatalogWithoutRequestedVersionReturnsPackageUnavailableWithoutMutation()
     {
-        VersionManagerState initial = State(
-            [Admission("0.10.5")],
-            active: "0.10.5",
-            lastKnownGood: "0.10.5");
+        VersionManagerState initial = SingleActiveVersionState();
         using var stateStore = new MemoryStateStore(initial);
         var repository = new TransactionRepository(initial.Admissions);
         var source = new MutablePackageSelection(Catalog("0.10.6"));
@@ -319,10 +313,7 @@ public sealed partial class ManagedMutationCoordinatorTests
     [Fact]
     public async Task ConflictingAlreadyAdmittedInstallReturnsIdentityConflictWithoutMutation()
     {
-        VersionManagerState initial = State(
-            [Admission("0.10.5")],
-            active: "0.10.5",
-            lastKnownGood: "0.10.5");
+        VersionManagerState initial = SingleActiveVersionState();
         using var stateStore = new MemoryStateStore(initial);
         var repository = new TransactionRepository(initial.Admissions);
         using ManagedMutationCoordinator experience = ManagedMutationTestFactory.Create(
@@ -337,6 +328,7 @@ public sealed partial class ManagedMutationCoordinatorTests
             TestContext.Current.CancellationToken);
 
         Assert.Equal(ManagedVersionInstallIssue.IdentityConflict, result.Install.Issue);
+        Assert.Equal("state-admission-comparison", result.Install.FailureDetail);
         Assert.Equal(0, repository.InstallCalls);
         Assert.Equal(0, stateStore.SaveCount);
         Assert.Null(result.Snapshot.State!.PendingMutation);
@@ -543,10 +535,7 @@ public sealed partial class ManagedMutationCoordinatorTests
     [Fact]
     public async Task AlreadyAbsentDeleteCommitSaveFailureConvergesOnRestart()
     {
-        VersionManagerState initial = State(
-            [Admission("0.10.5"), Admission("0.10.4")],
-            active: "0.10.5",
-            lastKnownGood: "0.10.5");
+        VersionManagerState initial = DeleteInitialState();
         using var stateStore = new FailingStateStore(initial, failOnSave: 2);
         var repository = new TransactionRepository(initial.Admissions)
         {

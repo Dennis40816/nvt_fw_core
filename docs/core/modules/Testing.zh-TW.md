@@ -4,7 +4,7 @@
 
 [`AvaloniaTestHost`](../../../src/Nvt.Core.Avalonia/Testing/AvaloniaTestHost.cs) 與 NVT FW Combiner（NFC）凍結版本使用相同的 Inter、Skia、headless builder chain。只有 application 型別不同。
 
-命名空間為 `Nvt.Core.Avalonia.Testing`。各測試專案直接編譯共用來源。執行階段程式庫排除此檔，讓 headless 與 xUnit 相依性留在測試端。本模組支援 dispatcher、版面、輸入、文字度量及畫面擷取測試。
+命名空間為 `Nvt.Core.Avalonia.Testing`。各測試專案直接編譯共用來源。執行階段程式庫排除此檔，讓 headless 與 xUnit 相依性留在測試端。本模組支援 dispatcher、版面、輸入、文字度量及畫面擷取測試。內部的 `DisposeSessionAsync` 輔助方法負責釋放 headless session，並忽略 Avalonia.Headless 已知的關閉時 `NullReferenceException`，讓各測試 fixture 共用同一份清理。
 
 ## 凍結的 parent baseline
 

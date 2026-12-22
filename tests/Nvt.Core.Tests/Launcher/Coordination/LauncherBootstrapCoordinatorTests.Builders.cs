@@ -2,7 +2,6 @@
 
 using Nvt.Core.Launcher.Activation;
 using Nvt.Core.Launcher.Contracts;
-using Nvt.Core.Launcher.Persistence;
 
 using Nvt.Core.Launcher.Coordination;
 
@@ -11,8 +10,8 @@ namespace Nvt.Core.Tests.Launcher.Coordination;
 /// <summary>Fixture builders for rollback-safe launcher activation tests.</summary>
 public sealed partial class LauncherBootstrapCoordinatorTests
 {
-    private static string Root => Path.GetFullPath(Path.Combine(Path.GetTempPath(), "synthetic-launcher-root"));
-    private static string StatePath => Path.GetFullPath(Path.Combine(Path.GetTempPath(), "synthetic-launcher-state.json"));
+    private static string Root => Path.GetFullPath("synthetic-launcher-root");
+    private static string StatePath => Path.GetFullPath("synthetic-launcher-state.json");
 
     private static LauncherBootstrapCoordinator Create(
         RecordingAppStateStore appStore,
@@ -62,18 +61,18 @@ public sealed partial class LauncherBootstrapCoordinatorTests
 
     private static VersionManagerState AppStateWithPendingActivation()
     {
-        ManagedVersionAdmission current = new(App100, $"admission-{App100}", new string('c', 64));
-        ManagedVersionAdmission candidate = new(App101, $"admission-{App101}", new string('c', 64));
+        ManagedVersionAdmission current = new(_app100, $"admission-{_app100}", new string('c', 64));
+        ManagedVersionAdmission candidate = new(_app101, $"admission-{_app101}", new string('c', 64));
         return VersionManagerState.Create(
             updateSource: null,
-            App100,
-            App100,
+            _app100,
+            _app100,
             [current, candidate],
             new PendingVersionActivation(
-                App101,
+                _app101,
                 candidate.AdmissionIdentity,
-                App100,
-                App100),
+                _app100,
+                _app100),
             failedActivationVersion: null,
             retentionReviewDue: false,
             managedRootIdentity: Root);
@@ -81,12 +80,12 @@ public sealed partial class LauncherBootstrapCoordinatorTests
 
     private static VersionManagerState AppStateWithPendingMutation()
     {
-        ManagedVersionAdmission current = new(App100, $"admission-{App100}", new string('c', 64));
-        ManagedVersionAdmission candidate = new(App101, $"admission-{App101}", new string('c', 64));
+        ManagedVersionAdmission current = new(_app100, $"admission-{_app100}", new string('c', 64));
+        ManagedVersionAdmission candidate = new(_app101, $"admission-{_app101}", new string('c', 64));
         return VersionManagerState.Create(
             updateSource: null,
-            App100,
-            App100,
+            _app100,
+            _app100,
             [current],
             pendingActivation: null,
             failedActivationVersion: null,

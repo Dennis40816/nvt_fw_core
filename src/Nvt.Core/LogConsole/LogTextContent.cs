@@ -98,8 +98,10 @@ internal sealed class ContentOwner(ILogTextContent content, int length, int resi
         lock (_contentGate)
         {
             ObjectDisposedException.ThrowIf(_content is null, this);
+            // Counted only after the allocation succeeds, so a failed allocation leaves no reference to release.
+            var lease = new ContentLease(this, length, residentCharacters, version);
             _references++;
-            return new ContentLease(this, length, residentCharacters, version);
+            return lease;
         }
     }
 

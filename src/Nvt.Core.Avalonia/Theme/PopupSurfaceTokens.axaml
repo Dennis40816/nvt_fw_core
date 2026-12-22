@@ -1,0 +1,22 @@
+<!-- Copyright (c) 2026 Dennis Liu -->
+<!-- SPDX-License-Identifier: MIT -->
+<ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <ResourceDictionary.ThemeDictionaries>
+    <ResourceDictionary x:Key="Light">
+      <StaticResource x:Key="ComboBoxDropDownBackground" ResourceKey="NfcSurfaceBrush" />
+      <StaticResource x:Key="ComboBoxDropDownBorderBrush" ResourceKey="NfcBorderBrush" />
+      <StaticResource x:Key="MenuFlyoutPresenterBackground" ResourceKey="NfcSurfaceBrush" />
+      <StaticResource x:Key="MenuFlyoutPresenterBorderBrush" ResourceKey="NfcBorderBrush" />
+      <StaticResource x:Key="FlyoutPresenterBackground" ResourceKey="NfcSurfaceBrush" />
+      <StaticResource x:Key="FlyoutBorderThemeBrush" ResourceKey="NfcBorderBrush" />
+    </ResourceDictionary>
+    <ResourceDictionary x:Key="Dark">
+      <StaticResource x:Key="ComboBoxDropDownBackground" ResourceKey="NfcSurfaceBrush" />
+      <StaticResource x:Key="ComboBoxDropDownBorderBrush" ResourceKey="NfcBorderBrush" />
+      <StaticResource x:Key="MenuFlyoutPresenterBackground" ResourceKey="NfcSurfaceBrush" />
+      <StaticResource x:Key="MenuFlyoutPresenterBorderBrush" ResourceKey="NfcBorderBrush" />
+      <StaticResource x:Key="FlyoutPresenterBackground" ResourceKey="NfcSurfaceBrush" />
+      <StaticResource x:Key="FlyoutBorderThemeBrush" ResourceKey="NfcBorderBrush" />
+    </ResourceDictionary>
+  </ResourceDictionary.ThemeDictionaries>
+</ResourceDictionary>

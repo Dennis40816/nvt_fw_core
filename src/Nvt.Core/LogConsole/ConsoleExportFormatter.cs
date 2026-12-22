@@ -27,7 +27,7 @@ public static class ConsoleExportFormatter
     {
         ArgumentNullException.ThrowIfNull(projection);
         ArgumentNullException.ThrowIfNull(selection);
-        return Format(projection.Rows.Where(row => row.MemberSequences.Any(selection.Contains)), options ?? new ConsoleExportOptions());
+        return Format(projection.Rows.Where(row => ConsoleRowSelection.Contains(row, selection)), options ?? new ConsoleExportOptions());
     }
 
     /// <summary>Writes the same visible text as UTF-8 without BOM. Leaves the app-owned destination open.</summary>
@@ -45,7 +45,8 @@ public static class ConsoleExportFormatter
             cancellationToken.ThrowIfCancellationRequested();
             if (!first) await writer.WriteAsync("\n".AsMemory(), cancellationToken).ConfigureAwait(false);
             first = false;
-            await writer.WriteAsync(Prefix(row, options).AsMemory(), cancellationToken).ConfigureAwait(false);
+            foreach (var part in Prefix(row, options))
+                await writer.WriteAsync(part.AsMemory(), cancellationToken).ConfigureAwait(false);
             for (var offset = 0; offset < row.TextContent.Length;)
             {
                 var length = Math.Min(chunk.Length, row.TextContent.Length - offset);
@@ -65,7 +66,7 @@ public static class ConsoleExportFormatter
         foreach (var row in rows)
         {
             if (text.Length != 0) text.Append('\n');
-            text.Append(Prefix(row, options));
+            foreach (var part in Prefix(row, options)) text.Append(part);
             for (var offset = 0; offset < row.TextContent.Length;)
             {
                 var length = Math.Min(chunk.Length, row.TextContent.Length - offset);
@@ -78,11 +79,18 @@ public static class ConsoleExportFormatter
         return text.ToString();
     }
 
-    private static string Prefix(ConsoleRow row, ConsoleExportOptions options)
-        => (options.IncludeTime ? ConsoleTimeFormatter.Format(row.Timestamp, row.Timestamp, ConsoleTimeMode.Absolute,
-                string.Empty, CultureInfo.InvariantCulture, TimeZoneInfo.Local) + " " : "")
-            + (options.IncludeLevel ? "[" + row.Level + "] " : "") + "[" + row.SourceId + "] ";
+    // Yield source separately so clipboard formatting can cap it without copying a large source ID.
+    internal static IEnumerable<string> Prefix(ConsoleRow row, ConsoleExportOptions options)
+    {
+        if (options.IncludeTime)
+            yield return ConsoleTimeFormatter.Format(row.Timestamp, row.Timestamp, ConsoleTimeMode.Absolute,
+                string.Empty, CultureInfo.InvariantCulture, TimeZoneInfo.Local) + " ";
+        if (options.IncludeLevel) yield return "[" + row.Level + "] ";
+        yield return "[";
+        yield return row.SourceId;
+        yield return "] ";
+    }
 
-    private static string Suffix(ConsoleRow row)
+    internal static string Suffix(ConsoleRow row)
         => row.Count > 1 ? " ×" + row.Count.ToString(CultureInfo.InvariantCulture) : "";
 }

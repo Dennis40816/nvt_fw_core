@@ -10,13 +10,15 @@ using System.Text;
 using Microsoft.Win32.SafeHandles;
 using Nvt.Core.Files.Windows;
 using Nvt.Core.Hosting;
+using Nvt.Core.Launcher.Contracts;
 using Nvt.Core.Launcher.Coordination;
 using Nvt.Core.Launcher.Persistence;
+using static Nvt.Core.WindowsNativeMethods;
 
 namespace Nvt.Core.Launcher.Transport;
 
 /// <summary>Parent-acquired start lease plus named Windows job for one managed process tree.</summary>
-internal sealed partial class ManagedProcessLifetimeLease : IDisposable
+public sealed partial class ManagedProcessLifetimeLease : IDisposable
 {
     internal const string ApplicationSuffix = ".application-lifetime.v1.lock";
     internal const string LauncherSuffix = ".launcher-lifetime.v1.lock";
@@ -38,10 +40,16 @@ internal sealed partial class ManagedProcessLifetimeLease : IDisposable
     }
 
     internal string InheritedHandle => InheritedHandleValue.ToInt64().ToString(CultureInfo.InvariantCulture);
-    internal IntPtr InheritedHandleValue => _authority.Stream.SafeFileHandle.DangerousGetHandle();
+    /// <summary>
+    /// Gets the raw handle value of the held lease file. The handle is not inheritable by itself: the caller declares it
+    /// to the child process explicitly. The value is valid only until <see cref="Dispose"/>.
+    /// </summary>
+    public IntPtr InheritedHandleValue => _authority.Stream.SafeFileHandle.DangerousGetHandle();
     internal string JobName => _authority.JobName;
 
-    internal void ApplyInheritedContext(ProcessStartInfo startInfo)
+    /// <summary>Writes the lifetime context of this lease into the environment of the child process.</summary>
+    /// <param name="startInfo">The child start information to change.</param>
+    public void ApplyInheritedContext(ProcessStartInfo startInfo)
     {
         ArgumentNullException.ThrowIfNull(startInfo);
         startInfo.Environment[_authority.Protocol.Names.LifetimeContext] = ContextVersion;
@@ -51,7 +59,12 @@ internal sealed partial class ManagedProcessLifetimeLease : IDisposable
         startInfo.Environment[_authority.Protocol.Names.LifetimeKind] = _authority.Kind.ToString();
     }
 
-    internal static ManagedProcessLifetimeLease? TryAcquire(
+    /// <summary>Tries to acquire the lifetime lease of one kind.</summary>
+    /// <param name="protocol">The product protocol names and job name prefix.</param>
+    /// <param name="statePath">The absolute managed state path that names the lease file.</param>
+    /// <param name="kind">The kind of the process tree.</param>
+    /// <returns>The lease, or <see langword="null"/> when it is busy or unavailable.</returns>
+    public static ManagedProcessLifetimeLease? TryAcquire(
         ManagedLifetimeProtocol protocol,
         string statePath,
         ManagedProcessLifetimeKind kind)
@@ -66,7 +79,13 @@ internal sealed partial class ManagedProcessLifetimeLease : IDisposable
         return lease;
     }
 
-    internal static ManagedProcessLifetimeLeaseAcquisitionOutcome Acquire(
+    /// <summary>Tries to acquire the lifetime lease of one kind and reports why it failed.</summary>
+    /// <param name="protocol">The product protocol names and job name prefix.</param>
+    /// <param name="statePath">The absolute managed state path that names the lease file.</param>
+    /// <param name="kind">The kind of the process tree.</param>
+    /// <param name="lease">The lease when the outcome is <see cref="ManagedProcessLifetimeLeaseAcquisitionOutcome.Acquired"/>.</param>
+    /// <returns>The acquisition outcome.</returns>
+    public static ManagedProcessLifetimeLeaseAcquisitionOutcome Acquire(
         ManagedLifetimeProtocol protocol,
         string statePath,
         ManagedProcessLifetimeKind kind,
@@ -160,7 +179,12 @@ internal sealed partial class ManagedProcessLifetimeLease : IDisposable
                 : ManagedProcessLifetimeStatus.Exited;
     }
 
-    internal static ManagedProcessLifetimeStatus GetStatus(
+    /// <summary>Reads whether a lifetime of one kind is active, without acquiring it.</summary>
+    /// <param name="protocol">The product protocol names and job name prefix.</param>
+    /// <param name="statePath">The absolute managed state path that names the lease file.</param>
+    /// <param name="kind">The kind of the process tree.</param>
+    /// <returns>The observed status.</returns>
+    public static ManagedProcessLifetimeStatus GetStatus(
         ManagedLifetimeProtocol protocol,
         string statePath,
         ManagedProcessLifetimeKind kind)
@@ -168,7 +192,13 @@ internal sealed partial class ManagedProcessLifetimeLease : IDisposable
         return GetStatus(protocol, statePath, GetSuffix(kind));
     }
 
-    internal bool TerminateTreeAndConfirmEmpty(TimeSpan timeout)
+    /// <summary>
+    /// Terminates the job of this lease and waits until it has no active process. Do not call it after
+    /// <see cref="Dispose"/>; the lease is not thread-safe against disposal.
+    /// </summary>
+    /// <param name="timeout">The longest time to wait for an empty job.</param>
+    /// <returns><see langword="true"/> when the job is confirmed empty.</returns>
+    public bool TerminateTreeAndConfirmEmpty(TimeSpan timeout)
     {
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(timeout, TimeSpan.Zero);
         if (!TerminateJobObject(_authority.Job.DangerousGetHandle(), exitCode: 1))
@@ -192,7 +222,8 @@ internal sealed partial class ManagedProcessLifetimeLease : IDisposable
     }
 
     /// <summary>Stops closing the accepted READY job from terminating its process tree.</summary>
-    internal bool TryReleaseAcceptedTree()
+    /// <returns><see langword="true"/> when the job no longer kills its processes on close. Do not call it after <see cref="Dispose"/>.</returns>
+    public bool TryReleaseAcceptedTree()
     {
         var limits = new JobExtendedLimitInformation();
         return SetInformationJobObject(
@@ -273,6 +304,7 @@ internal sealed partial class ManagedProcessLifetimeLease : IDisposable
         }
     }
 
+    /// <summary>Releases the lease file and the job handle.</summary>
     public void Dispose()
     {
         _authority.Stream.Dispose();
@@ -383,9 +415,7 @@ internal sealed partial class ManagedProcessLifetimeLease : IDisposable
         const string invocationMarker = ".Invocation.";
         return jobName is not null &&
             jobName.StartsWith(expected + invocationMarker, StringComparison.Ordinal) &&
-            jobName.Length == expected.Length + invocationMarker.Length + 32 &&
-            jobName[(expected.Length + invocationMarker.Length)..].All(
-                static character => character is (>= '0' and <= '9') or (>= 'a' and <= 'f'));
+            ContractValidation.IsLowerHex(jobName[(expected.Length + invocationMarker.Length)..], 32);
     }
 
     private static ManagedProcessLifetimeKind GetKind(string suffix)
@@ -501,10 +531,6 @@ internal sealed partial class ManagedProcessLifetimeLease : IDisposable
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool SetHandleInformation(IntPtr handle, uint mask, uint flags);
 
-    [LibraryImport("kernel32.dll", EntryPoint = "CreateJobObjectW", SetLastError = true,
-        StringMarshalling = StringMarshalling.Utf16)]
-    private static partial IntPtr CreateJobObject(IntPtr securityAttributes, string name);
-
     [LibraryImport("kernel32.dll", EntryPoint = "OpenJobObjectW", SetLastError = true,
         StringMarshalling = StringMarshalling.Utf16)]
     private static partial IntPtr OpenJobObject(
@@ -532,18 +558,17 @@ internal sealed partial class ManagedProcessLifetimeLease : IDisposable
         int informationClass,
         in JobExtendedLimitInformation information,
         int informationLength);
-
-    [LibraryImport("kernel32.dll", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static partial bool TerminateJobObject(IntPtr job, uint exitCode);
-
-    [LibraryImport("kernel32.dll")]
-    private static partial IntPtr GetCurrentProcess();
 }
 
-internal enum ManagedProcessLifetimeLeaseAcquisitionOutcome
+/// <summary>The result of an attempt to acquire a managed process lifetime lease.</summary>
+public enum ManagedProcessLifetimeLeaseAcquisitionOutcome
 {
+    /// <summary>The lease is held by the caller.</summary>
     Acquired,
+
+    /// <summary>Another process holds the lease.</summary>
     Busy,
+
+    /// <summary>The lease cannot be acquired on this system or path.</summary>
     Unavailable,
 }

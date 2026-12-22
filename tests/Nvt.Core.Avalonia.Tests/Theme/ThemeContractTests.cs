@@ -153,6 +153,11 @@ public sealed class ThemeContractTests
         XDocument document = XDocument.Load(stream);
         if (name == "ThemeTokens")
         {
+            XNamespace theme = "using:Nvt.Core.Avalonia.Theme";
+            foreach (XElement brush in document.Descendants().Where(element => element.Attribute(theme + "AccentBrush.DefaultColor") != null))
+                brush.SetAttributeValue("Color", brush.Attribute(theme + "AccentBrush.DefaultColor")!.Value);
+            document.Descendants().Attributes().Where(attribute => attribute.Name.Namespace == theme).Remove();
+            document.Root!.Attribute(XNamespace.Xmlns + "theme")?.Remove();
             // Expand the eight font aliases before comparing the approved palette.
             XElement fonts = ReadExtracted("NfcLegacyFontTokens").Root!;
             document.Root!.Element(Presentation + "ResourceDictionary.MergedDictionaries")!.Remove();

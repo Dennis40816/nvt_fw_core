@@ -583,18 +583,19 @@ public sealed partial class VersionManagementExperienceTests
                 return firstResult;
             }
 
+            var pending = new TaskCompletionSource<UpdateCatalogLoadResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+            using CancellationTokenRegistration registration = cancellationToken.Register(
+                () => pending.TrySetCanceled(cancellationToken));
             _ = SecondCheckStarted.TrySetResult(true);
             try
             {
-                await new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously).Task.WaitAsync(cancellationToken);
+                return await pending.Task;
             }
             catch (OperationCanceledException)
             {
                 _ = Interlocked.Exchange(ref _secondCheckWasCancelled, 1);
                 throw;
             }
-
-            throw new InvalidOperationException("The blocking catalog check must be cancelled by the mutation.");
         }
     }
 }

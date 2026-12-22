@@ -1,6 +1,5 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
-using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -11,6 +10,7 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
 using Nvt.Core.Avalonia.Theme;
+using Nvt.Core.Avalonia.Tests.Testing;
 using Xunit;
 using Path = Avalonia.Controls.Shapes.Path;
 using static Nvt.Core.Avalonia.Tests.Choice.ChoiceTestHost;
@@ -129,11 +129,7 @@ public sealed class InlineSpinnerGeometryTests(ITestOutputHelper output)
     {
         using var frame = new RenderTargetBitmap(new PixelSize((int)host.Width, (int)host.Height), new Vector(96, 96));
         frame.Render(host);
-        byte[] bytes = new byte[frame.PixelSize.Width * frame.PixelSize.Height * 4];
-        GCHandle pinned = GCHandle.Alloc(bytes, GCHandleType.Pinned);
-        try { frame.CopyPixels(new PixelRect(frame.PixelSize), pinned.AddrOfPinnedObject(), bytes.Length, frame.PixelSize.Width * 4); }
-        finally { pinned.Free(); }
-        return bytes;
+        return CapturedFramePixels.Read(frame);
     }
 
     private static void AssertStatesKeepGeometry(Window host, NumericUpDown numeric, double inset)

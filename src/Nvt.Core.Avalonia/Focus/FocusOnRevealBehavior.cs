@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 
 namespace Nvt.Core.Avalonia.Focus;
 
@@ -13,6 +14,10 @@ public sealed class FocusOnRevealBehavior : AvaloniaObject
     /// <summary>Enables focus transfer when the attached control becomes visible.</summary>
     public static readonly AttachedProperty<bool> IsEnabledProperty =
         AvaloniaProperty.RegisterAttached<FocusOnRevealBehavior, Control, bool>("IsEnabled");
+
+    /// <summary>Marks a surface that, while it is shown, keeps reveals outside it from taking the keyboard.</summary>
+    public static readonly AttachedProperty<bool> KeepsFocusProperty =
+        AvaloniaProperty.RegisterAttached<FocusOnRevealBehavior, Control, bool>("KeepsFocus");
 
     static FocusOnRevealBehavior()
     {
@@ -35,6 +40,20 @@ public sealed class FocusOnRevealBehavior : AvaloniaObject
     {
         ArgumentNullException.ThrowIfNull(element);
         _ = element.SetValue(IsEnabledProperty, value);
+    }
+
+    /// <summary>Gets whether the surface keeps reveals outside it from taking focus.</summary>
+    public static bool GetKeepsFocus(AvaloniaObject element)
+    {
+        ArgumentNullException.ThrowIfNull(element);
+        return element.GetValue(KeepsFocusProperty);
+    }
+
+    /// <summary>Sets whether the surface keeps reveals outside it from taking focus.</summary>
+    public static void SetKeepsFocus(AvaloniaObject element, bool value)
+    {
+        ArgumentNullException.ThrowIfNull(element);
+        _ = element.SetValue(KeepsFocusProperty, value);
     }
 
     private static void OnIsEnabledChanged(Control control, AvaloniaPropertyChangedEventArgs e)
@@ -82,9 +101,19 @@ public sealed class FocusOnRevealBehavior : AvaloniaObject
         if (GetIsEnabled(control) &&
             control.IsEffectivelyVisible &&
             control.IsEffectivelyEnabled &&
-            control.Focusable)
+            control.Focusable &&
+            !IsFocusKeptElsewhere(control))
         {
             _ = control.Focus(NavigationMethod.Unspecified);
         }
+    }
+
+    private static bool IsFocusKeptElsewhere(Control control)
+    {
+        // A shown surface counts even before it has focus: it may open after this reveal was queued.
+        // A surface under a blocking modal is disabled, so reveals inside that modal still work.
+        return TopLevel.GetTopLevel(control) is { } window &&
+            window.GetVisualDescendants().OfType<Control>().Any(surface => GetKeepsFocus(surface) &&
+                surface.IsEffectivelyVisible && surface.IsEffectivelyEnabled && !surface.IsVisualAncestorOf(control));
     }
 }

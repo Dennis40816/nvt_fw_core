@@ -165,6 +165,8 @@ public sealed class TestWorkspaceTests
         new DirectoryInfo(workspace.RootPath).Delete();
         ((IDisposable)workspace).Dispose();
         await ((IAsyncDisposable)workspace).DisposeAsync();
+
+        Assert.False(Directory.Exists(workspace.RootPath));
     }
 
     /// <summary>Transient sharing/access failures retry through controllable internal hooks.</summary>

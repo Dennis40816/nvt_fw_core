@@ -135,14 +135,19 @@ public sealed class PackageCeilingTests
         await ManagedPackageVerifierTests.AssertIssueAsync(fixture, ManagedVersionInstallIssue.InvalidPayload);
     }
 
-    /// <summary>The exact actual expanded total is checked independently of declared document sizes.</summary>
+    /// <summary>The declared and actual expanded totals share one boundary at the package limit.</summary>
+    /// <remarks>
+    /// The package declares its true sizes. From .NET 10.0.16 the runtime stops reading a stored entry at its declared
+    /// size, so the bytes an underreported entry hides never reach the actual-byte budget. BoundedArchiveReaderTests
+    /// cover that budget with streams, independent of the runtime version.
+    /// </remarks>
     [Theory]
     [InlineData(-1)]
     [InlineData(0)]
     [InlineData(1)]
     public async Task ActualExpansionHasOneSharedBoundary(int delta)
     {
-        PackageFixture fixture = PackageFixture.Create(mutatePackage: bytes => PackageFixture.UnderreportEntry(bytes, ManagedPackageVerifier.ManifestFileName, 1));
+        PackageFixture fixture = PackageFixture.Create();
         await using var package = new MemoryStream(fixture.PackageBytes);
         ManagedPackageVerificationResult result = await fixture.Verifier(PackageFixture.FrozenLimits with { MaximumExpandedBytes = fixture.ExpandedBytes + delta })
             .VerifyAsync(package, fixture.Candidate, TestContext.Current.CancellationToken);

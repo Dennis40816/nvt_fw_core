@@ -14,12 +14,12 @@ public sealed class BackgroundJobService<TProgress, TResult>
     where TResult : class
 {
     // The gate protects the active job, identity counter, snapshot, and completion flags.
-    private readonly object gate = new();
+    private readonly Lock _gate = new();
     private ActiveJob? _active;
-    private long nextJobId;
+    private long _nextJobId;
     private BackgroundJobSnapshot<TProgress, TResult> _snapshot = new(0, BackgroundJobStatus.Idle);
 
-    // Read under gate, before completion replaces the cancelling snapshot with a terminal snapshot.
+    // Read under _gate, before completion replaces the cancelling snapshot with a terminal snapshot.
     private bool CancelRequested => _snapshot.Status == BackgroundJobStatus.Cancelling;
 
     /// <summary>Gets the current snapshot under the service lock.</summary>
@@ -27,7 +27,7 @@ public sealed class BackgroundJobService<TProgress, TResult>
     {
         get
         {
-            lock (gate) return _snapshot;
+            lock (_gate) return _snapshot;
         }
     }
 
@@ -49,12 +49,12 @@ public sealed class BackgroundJobService<TProgress, TResult>
         ArgumentNullException.ThrowIfNull(operation);
         ActiveJob job;
         BackgroundJobSnapshot<TProgress, TResult> started;
-        lock (gate)
+        lock (_gate)
         {
             if (_active is not null)
                 throw new InvalidOperationException("A background job is already active.");
-            nextJobId = checked(nextJobId + 1);
-            job = new ActiveJob(nextJobId, new CancellationTokenSource(), observer);
+            _nextJobId = checked(_nextJobId + 1);
+            job = new ActiveJob(_nextJobId, observer);
             _active = job;
             started = new BackgroundJobSnapshot<TProgress, TResult>(
                 job.JobId,
@@ -75,7 +75,7 @@ public sealed class BackgroundJobService<TProgress, TResult>
         BackgroundJobSnapshot<TProgress, TResult> cancelling;
         IProgress<BackgroundJobSnapshot<TProgress, TResult>>? observer;
         ActiveJob job;
-        lock (gate)
+        lock (_gate)
         {
             if (_active is null || CancelRequested)
                 return false;
@@ -91,8 +91,8 @@ public sealed class BackgroundJobService<TProgress, TResult>
         }
         finally
         {
-            var dispose = false;
-            lock (gate)
+            bool dispose;
+            lock (_gate)
             {
                 job.CancelCallFinished = true;
                 dispose = job.CompletionFinished;
@@ -125,7 +125,7 @@ public sealed class BackgroundJobService<TProgress, TResult>
         var publish = false;
         var dispose = false;
         BackgroundJobSnapshot<TProgress, TResult> completed;
-        lock (gate)
+        lock (_gate)
         {
             // Keep the request through this transition so disposal still waits for Cancel to return.
             var cancelRequested = CancelRequested;
@@ -153,8 +153,8 @@ public sealed class BackgroundJobService<TProgress, TResult>
         TProgress progress,
         IProgress<BackgroundJobSnapshot<TProgress, TResult>>? observer)
     {
-        BackgroundJobSnapshot<TProgress, TResult>? update = null;
-        lock (gate)
+        BackgroundJobSnapshot<TProgress, TResult> update;
+        lock (_gate)
         {
             if (_active?.JobId != jobId || !_snapshot.IsActive) return;
             _snapshot = _snapshot with { Progress = progress };
@@ -180,11 +180,10 @@ public sealed class BackgroundJobService<TProgress, TResult>
 
     private sealed class ActiveJob(
         long jobId,
-        CancellationTokenSource cancellation,
         IProgress<BackgroundJobSnapshot<TProgress, TResult>>? observer)
     {
         public long JobId { get; } = jobId;
-        public CancellationTokenSource Cancellation { get; } = cancellation;
+        public CancellationTokenSource Cancellation { get; } = new();
         public IProgress<BackgroundJobSnapshot<TProgress, TResult>>? Observer { get; } = observer;
         public bool CancelCallFinished { get; set; }
         public bool CompletionFinished { get; set; }

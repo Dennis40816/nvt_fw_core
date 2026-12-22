@@ -3,8 +3,8 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.IO.Pipes;
-using System.Runtime.InteropServices;
 using System.Text;
+using Nvt.Core.Hosting;
 using Nvt.Core.Launcher.Contracts;
 using Nvt.Core.Launcher.Coordination;
 using Nvt.Core.Launcher.Transport;
@@ -66,10 +66,10 @@ internal static class LauncherModes
     private static async Task<int> RunAsync(ProbeContext context, string mode)
     {
         LauncherProtocolNames names = context.ProtocolNames;
-        string? version = Environment.GetEnvironmentVariable(names.ExpectedApplicationVersion);
-        string? expectedReady = Environment.GetEnvironmentVariable(names.ExpectedLauncherReady);
+        string? version = HostEnvironment.GetVariable(names.ExpectedApplicationVersion);
+        string? expectedReady = HostEnvironment.GetVariable(names.ExpectedLauncherReady);
         ManagedProcessLifetimeKind kind = version is not null ? ManagedProcessLifetimeKind.Application
-            : Environment.GetEnvironmentVariable(names.LifetimeKind) == nameof(ManagedProcessLifetimeKind.Bootstrap)
+            : HostEnvironment.GetVariable(names.LifetimeKind) == nameof(ManagedProcessLifetimeKind.Bootstrap)
                 ? ManagedProcessLifetimeKind.Bootstrap : ManagedProcessLifetimeKind.Launcher;
         string? state = context.Inputs.Optional("state-path");
         state = state is null ? null : Path.GetFullPath(state);
@@ -97,13 +97,13 @@ internal static class LauncherModes
             // Capture has deliberately not run yet. Only this exact lifetime handle crosses the next gate.
             using Process child = ProcessLaunchGate.StartContained(info,
                 [ProcessInheritedHandle.Parse(names.LifetimeHandle,
-                    Environment.GetEnvironmentVariable(names.LifetimeHandle) ?? "0")], static () => true)
+                    HostEnvironment.GetVariable(names.LifetimeHandle) ?? "0")], static () => true)
                 ?? throw new InvalidOperationException("Identity child did not start.");
             await child.WaitForExitAsync(context.CancellationToken).ConfigureAwait(false);
             if (child.ExitCode != 0) { return child.ExitCode; }
         }
 
-        string? inheritedHandle = Environment.GetEnvironmentVariable(names.LifetimeHandle);
+        string? inheritedHandle = HostEnvironment.GetVariable(names.LifetimeHandle);
         using IInheritedManagedProcessLifetimeCapture capture = new InheritedManagedProcessLifetime(names, JobNamePrefix)
             .Capture(state, kind, state is not null || version is not null || expectedReady is not null);
         if (mode == "identity-context-child")
@@ -119,13 +119,13 @@ internal static class LauncherModes
             {
                 var handle = new IntPtr(long.Parse(inheritedHandle!, CultureInfo.InvariantCulture));
                 if (!GetHandleInformation(handle, out uint flags)) { throw new InvalidOperationException("Captured handle is closed."); }
-                await File.WriteAllLinesAsync(marker + ".context",
+                await ProbeFiles.WriteLinesAsync(marker + ".context",
                     [(flags & 1u).ToString(CultureInfo.InvariantCulture),
-                        Environment.GetEnvironmentVariable(names.LifetimeContext) ?? "<null>",
-                        Environment.GetEnvironmentVariable(names.LifetimeHandle) ?? "<null>",
-                        Environment.GetEnvironmentVariable(names.LifetimeJob) ?? "<null>",
-                        Environment.GetEnvironmentVariable(names.LifetimeStatePath) ?? "<null>",
-                        Environment.GetEnvironmentVariable(names.LifetimeKind) ?? "<null>"], context.CancellationToken).ConfigureAwait(false);
+                        HostEnvironment.GetVariable(names.LifetimeContext) ?? "<null>",
+                        HostEnvironment.GetVariable(names.LifetimeHandle) ?? "<null>",
+                        HostEnvironment.GetVariable(names.LifetimeJob) ?? "<null>",
+                        HostEnvironment.GetVariable(names.LifetimeStatePath) ?? "<null>",
+                        HostEnvironment.GetVariable(names.LifetimeKind) ?? "<null>"], context.CancellationToken).ConfigureAwait(false);
                 if (!await WaitForFileAsync(marker + ".release", context.CancellationToken).ConfigureAwait(false)) { return ProbeExitCodes.HandshakeTimedOut; }
                 capture.Dispose();
                 await File.WriteAllTextAsync(marker + ".disposed", GetHandleInformation(handle, out _).ToString(), context.CancellationToken).ConfigureAwait(false);
@@ -178,11 +178,11 @@ internal static class LauncherModes
 
     private static async Task WriteIdentityAsync(ProbeContext context, IInheritedManagedProcessLifetimeCapture capture)
     {
-        string? before = Environment.GetEnvironmentVariable(context.ProtocolNames.BootstrapIdentity);
+        string? before = HostEnvironment.GetVariable(context.ProtocolNames.BootstrapIdentity);
         ManagedImmutableBootstrapIdentity? identity = capture.Outcome == InheritedManagedProcessLifetimeOutcome.Captured
             ? InheritedManagedProcessLifetime.CaptureAndClearBootstrapIdentity(Descriptor(context), 128) : null;
-        string? after = Environment.GetEnvironmentVariable(context.ProtocolNames.BootstrapIdentity);
-        await File.WriteAllLinesAsync(context.Inputs.Required("marker"),
+        string? after = HostEnvironment.GetVariable(context.ProtocolNames.BootstrapIdentity);
+        await ProbeFiles.WriteLinesAsync(context.Inputs.Required("marker"),
             [capture.Outcome.ToString(), before ?? "<null>", after ?? "<null>", identity?.FileName ?? "<null>",
                 identity?.Length.ToString(CultureInfo.InvariantCulture) ?? "<null>", identity?.Sha256 ?? "<null>"],
             context.CancellationToken).ConfigureAwait(false);
@@ -191,7 +191,7 @@ internal static class LauncherModes
     private static async Task WritePipeAsync(string key, byte[] bytes, CancellationToken cancellationToken)
     {
         await using var pipe = new AnonymousPipeClientStream(PipeDirection.Out,
-            Environment.GetEnvironmentVariable(key) ?? throw new InvalidOperationException("Missing inherited pipe."));
+            HostEnvironment.GetVariable(key) ?? throw new InvalidOperationException("Missing inherited pipe."));
         await pipe.WriteAsync(bytes, cancellationToken).ConfigureAwait(false);
         await pipe.FlushAsync(cancellationToken).ConfigureAwait(false);
     }
@@ -213,7 +213,6 @@ internal static class LauncherModes
         return await gate.WaitForStartAsync(_startBytes, context.CancellationToken).ConfigureAwait(false);
     }
 
-    [DllImport("kernel32.dll", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool GetHandleInformation(IntPtr handle, out uint flags);
+    internal static bool GetHandleInformation(IntPtr handle, out uint flags) =>
+        WindowsNativeMethods.GetHandleInformation(handle, out flags);
 }

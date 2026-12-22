@@ -25,7 +25,7 @@ public sealed class VersionManagerStateFile
     public string StatePathIdentity { get; }
 
     /// <summary>Tries to own this application's state writer across the complete transaction.</summary>
-    /// <param name="waitTimeout">Maximum bounded contention wait.</param>
+    /// <param name="waitTimeout">Maximum contention wait. Zero tries once. <see cref="Timeout.InfiniteTimeSpan"/> waits until acquisition or cancellation.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The exact-path writer result.</returns>
     public ValueTask<VersionManagerWriteLeaseResult> TryAcquireWriteLeaseAsync(

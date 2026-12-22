@@ -210,10 +210,69 @@ internal sealed partial class WindowsStablePathCustody
         uint options = (directory ? NativeMethods.DirectoryFile : NativeMethods.NonDirectoryFile) |
             NativeMethods.SynchronousIoNonAlert |
             NativeMethods.OpenReparsePoint;
-        return CreateRelative(parent, name, access, share, options, NativeMethods.FileOpen, out handle);
+        int status = CreateRelative(parent, name, access, share, options, NativeMethods.FileOpen, out handle);
+        OpenFailureObservation.RecordRootOpen(name, status);
+        return status;
     }
 
-    internal static int CreateRelative(
+    /// <summary>
+    /// Keeps the last failed open of one acquisition on this thread for diagnostics. TryAcquireWindows gives its helpers no
+    /// carrier for it, so they record here and TryAcquire adds the value to the failed result. Acquisition is synchronous.
+    /// </summary>
+    private sealed class OpenFailureObservation : IDisposable
+    {
+        [ThreadStatic]
+        private static OpenFailureObservation? _current;
+        private readonly OpenFailureObservation? _prior;
+        private readonly string _rootPath;
+        // Guard: written only on the thread that set _current, and read there after TryAcquireWindows returns.
+        private (string Step, string Path, int Status)? _failure;
+
+        internal OpenFailureObservation(string rootPath)
+        {
+            _rootPath = rootPath;
+            _prior = _current;
+            _current = this;
+        }
+
+        internal WindowsStableOpenFailure? Failure =>
+            _failure is { } failure ? new(failure.Step, RelativeName(failure.Path), failure.Status) : null;
+
+        internal static void Record(string step, string absolutePath, int status)
+        {
+            if (_current is { } current)
+            {
+                current._failure = (step, absolutePath, status);
+            }
+        }
+
+        // Call right after HasExpectedType returned false: the last P/Invoke error is that of its attribute query.
+        internal static void RecordTypeCheck(string absolutePath) =>
+            Record("CheckType", absolutePath, Marshal.GetLastPInvokeError());
+
+        // TryAcquireWindows opens the root itself. An ancestor or child with the same name records again after this.
+        internal static void RecordRootOpen(string name, int status)
+        {
+            if (status != NativeMethods.StatusSuccess && _current is { } current &&
+                string.Equals(name, Path.GetFileName(current._rootPath), StringComparison.Ordinal))
+            {
+                current._failure = ("Open", current._rootPath, status);
+            }
+        }
+
+        public void Dispose() => _current = _prior;
+
+        // Names the entry relative to the acquired root ("." the root, ".." its parent), so no machine path remains.
+        private string RelativeName(string absolutePath)
+        {
+            string relative = Path.GetRelativePath(_rootPath, absolutePath);
+            return Path.IsPathRooted(relative) ? Path.GetFileName(absolutePath) : relative.Replace('\\', '/');
+        }
+    }
+
+    /// <summary>Opens or creates one child of a Windows directory using native access, sharing, options and disposition flags.</summary>
+    /// <returns>The raw NTSTATUS. The caller retains the parent and must dispose the returned handle even on failure.</returns>
+    public static int CreateRelative(
         SafeFileHandle parent,
         string name,
         uint desiredAccess,
@@ -222,6 +281,7 @@ internal sealed partial class WindowsStablePathCustody
         uint createDisposition,
         out SafeFileHandle handle)
     {
+        ArgumentNullException.ThrowIfNull(parent);
         if (!IsSingleComponent(name))
         {
             handle = new SafeFileHandle(IntPtr.Zero, ownsHandle: true);
@@ -290,26 +350,29 @@ internal sealed partial class WindowsStablePathCustody
 
     internal static bool HasExpectedType(SafeFileHandle handle, bool directory)
     {
-        return TryGetAttributes(handle, out NativeMethods.FileAttributeTagInfo attributes) &&
-            (attributes.FileAttributes & NativeMethods.ReparsePointAttribute) == 0 &&
-            (attributes.FileAttributes & NativeMethods.DirectoryAttribute) != 0 == directory;
+        return TryGetAttributes(handle, out FileAttributes attributes, out _) &&
+            (attributes & FileAttributes.ReparsePoint) == 0 &&
+            (attributes & FileAttributes.Directory) != 0 == directory;
     }
 
     private static bool IsDirectory(SafeFileHandle handle)
     {
-        return TryGetAttributes(handle, out NativeMethods.FileAttributeTagInfo attributes) &&
-            (attributes.FileAttributes & NativeMethods.DirectoryAttribute) != 0;
+        return TryGetAttributes(handle, out FileAttributes attributes, out _) &&
+            (attributes & FileAttributes.Directory) != 0;
     }
 
-    private static bool TryGetAttributes(
-        SafeFileHandle handle,
-        out NativeMethods.FileAttributeTagInfo attributes)
+    /// <summary>Reads attributes from a borrowed Windows handle and returns the Win32 error on failure.</summary>
+    public static bool TryGetAttributes(SafeFileHandle handle, out FileAttributes attributes, out int nativeError)
     {
-        return NativeMethods.GetFileInformationByHandleEx(
+        ArgumentNullException.ThrowIfNull(handle);
+        bool success = NativeMethods.GetFileInformationByHandleEx(
             handle,
             NativeMethods.FileAttributeTagInfoClass,
-            out attributes,
+            out NativeMethods.FileAttributeTagInfo native,
             checked((uint)Marshal.SizeOf<NativeMethods.FileAttributeTagInfo>()));
+        nativeError = success ? 0 : Marshal.GetLastPInvokeError();
+        attributes = success ? (FileAttributes)native.FileAttributes : default;
+        return success;
     }
 
     private static bool IsSameIdentity(SafeFileHandle left, SafeFileHandle right)
@@ -319,15 +382,31 @@ internal sealed partial class WindowsStablePathCustody
             leftIdentity == rightIdentity;
     }
 
-    internal static bool TryGetIdentity(
-        SafeFileHandle handle,
-        out WindowsStablePathIdentity identity)
+    /// <summary>Opens a Windows file or directory with zero desired access and read, write and delete sharing.</summary>
+    /// <returns>A caller-owned handle. On failure it is invalid and <paramref name="nativeError"/> holds the Win32 error.</returns>
+    public static SafeFileHandle OpenIdentityHandle(string path, out int nativeError)
     {
+        ArgumentNullException.ThrowIfNull(path);
+        SafeFileHandle handle = NativeMethods.CreateFile(path, 0,
+            NativeMethods.ShareRead | NativeMethods.ShareWrite | NativeMethods.ShareDelete,
+            0, NativeMethods.OpenExisting, NativeMethods.BackupSemantics, 0);
+        nativeError = handle.IsInvalid ? Marshal.GetLastPInvokeError() : 0;
+        return handle;
+    }
+
+    internal static bool TryGetIdentity(SafeFileHandle handle, out WindowsStablePathIdentity identity) =>
+        TryGetIdentity(handle, out identity, out _);
+
+    /// <summary>Reads the volume serial number and file ID from a borrowed Windows handle, preserving the Win32 error on failure.</summary>
+    public static bool TryGetIdentity(SafeFileHandle handle, out WindowsStablePathIdentity identity, out int nativeError)
+    {
+        ArgumentNullException.ThrowIfNull(handle);
         bool success = NativeMethods.GetFileIdentityByHandle(
             handle,
             NativeMethods.FileIdInfoClass,
             out NativeMethods.FileIdInfo native,
             checked((uint)Marshal.SizeOf<NativeMethods.FileIdInfo>()));
+        nativeError = success ? 0 : Marshal.GetLastPInvokeError();
         identity = success
             ? new(native.VolumeSerialNumber, native.FileIdLow, native.FileIdHigh)
             : default;
@@ -336,7 +415,7 @@ internal sealed partial class WindowsStablePathCustody
 
     internal static SafeFileHandle Duplicate(SafeFileHandle source)
     {
-        nint process = NativeMethods.GetCurrentProcess();
+        nint process = WindowsNativeMethods.GetCurrentProcess();
         if (!NativeMethods.DuplicateHandle(
                 process,
                 source,
@@ -443,8 +522,6 @@ internal sealed partial class WindowsStablePathCustody
         internal const uint NonDirectoryFile = 0x00000040;
         internal const uint WriteThrough = 0x00000002;
         internal const uint DeleteOnClose = 0x00001000;
-        internal const uint DirectoryAttribute = 0x00000010;
-        internal const uint ReparsePointAttribute = 0x00000400;
         internal const uint FileOpen = 1;
         internal const uint FileCreate = 2;
         internal const uint FileOpenIf = 3;
@@ -592,8 +669,5 @@ internal sealed partial class WindowsStablePathCustody
             uint desiredAccess,
             [MarshalAs(UnmanagedType.Bool)] bool inheritHandle,
             uint options);
-
-        [LibraryImport("kernel32.dll")]
-        internal static partial nint GetCurrentProcess();
     }
 }

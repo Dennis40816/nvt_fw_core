@@ -4,12 +4,9 @@
 
 ## Breaking changes before 0.9.0
 
-`MemoizedIndexedReadOnlyList<T>.MaterializedCount` is internal.
+0.9.0 made `MemoizedIndexedReadOnlyList<T>.MaterializedCount` internal. It is public again; see [Public API](#public-api).
 Collection counts, deferred creation, cached failures, and shared row references remain unchanged.
-
-Tests outside Core's internal visibility must count their own factory calls.
-Increment a test counter inside the supplied factory and assert it after row access.
-The Avalonia paging tests use this pattern to retain their bounded allocation assertions.
+A tool can assert deferred creation through `MaterializedCount` and needs no second counter.
 
 Frozen parent baseline: NFC (`nvt_fw_combiner`), ref `origin/1.2.x`, full commit `60e3f28e9c9f9926097e642e22e59d2a92ebc00e`. Extracted source paths:
 
@@ -37,7 +34,7 @@ The two model algorithms are extracted in full; NFC retains their language mappi
 `MemoizedIndexedReadOnlyList<T>(int count, Func<int, T> factory)` implements `IReadOnlyList<T>`.
 `T` must be a reference type.
 `Count` exposes the declared count.
-`MaterializedCount` is an internal diagnostic for successful row creation.
+`MaterializedCount` returns the number of successfully created rows. It was internal in 0.9.0 and is public again so a tool can assert deferred creation without a second counter.
 Each index allocates its lazy holder on first access.
 Concurrent readers share one published row per index.
 Factory exceptions are cached per index.
@@ -58,7 +55,7 @@ Factory failures are retried on subsequent accesses.
 The constructor checks the factory before rejecting a negative count.
 An invalid row index throws `ArgumentOutOfRangeException` for `index`.
 Enumeration invokes the factory as each row is reached.
-There is no fixed page-size limit in this collection.
+There is no fixed page-size limit in this collection. `IndexedReadOnlyList<T>`, `MemoizedIndexedReadOnlyList<T>`, and `FactoryReadOnlyList<T>` share one internal index enumeration method on `FactoryReadOnlyList<T>`, which reads each item only when the enumerator advances.
 
 `IndexedReadOnlyList<T>(IReadOnlyList<T> source, IReadOnlyList<int> indices)` implements `IReadOnlyList<T>` and `IList`.
 `T` must be a reference type.

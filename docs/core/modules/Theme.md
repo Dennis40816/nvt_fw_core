@@ -16,9 +16,93 @@ Theme defines one neutral and semantic palette, radii, sizes, states and focus r
 <StyleInclude Source="avares://Nvt.Core.Avalonia/Theme/TextStyles.axaml" />
 ```
 
+## Popup surfaces
+
+`PopupSurfaceTokens.axaml` maps these six Fluent keys in both Light and Dark:
+
+| Fluent key | Host brush |
+|---|---|
+| `ComboBoxDropDownBackground` | `NfcSurfaceBrush` |
+| `ComboBoxDropDownBorderBrush` | `NfcBorderBrush` |
+| `MenuFlyoutPresenterBackground` | `NfcSurfaceBrush` |
+| `MenuFlyoutPresenterBorderBrush` | `NfcBorderBrush` |
+| `FlyoutPresenterBackground` | `NfcSurfaceBrush` |
+| `FlyoutBorderThemeBrush` | `NfcBorderBrush` |
+
+It uses keyed `StaticResource` aliases, following `Focus/ToolTipStyles.axaml`; a `DynamicResource` stored as a dictionary value is an expression rather than a brush. The aliases follow application theme changes while the popups stay open. The dictionary adds no colors or control styles and does not include or require `ThemeTokens.axaml`; applications may supply the two brushes themselves.
+
+No Core style file includes this dictionary; an application adds it explicitly. Both brushes must be resolvable from Application scope. The aliases do not see brushes that are defined only on a window or a control, nor local overrides there, and without an application-level brush the lookup throws when a popup first opens. `MenuStyles.axaml` keeps its own presenter styles and templates. `FormStyles.axaml` already paints its own ComboBox popup template with `NfcSurfaceBrush` and `NfcBorderBrush` and keeps that template.
+
+An application adds this one `ResourceInclude` in `Application.Resources` (the host supplies the two brushes):
+
+```xml
+<Application.Resources>
+  <ResourceDictionary>
+    <ResourceDictionary.MergedDictionaries>
+      <ResourceInclude Source="avares://Nvt.Core.Avalonia/Theme/PopupSurfaceTokens.axaml" />
+    </ResourceDictionary.MergedDictionaries>
+  </ResourceDictionary>
+</Application.Resources>
+```
+
+With only this dictionary added to Fluent, the popup behavior is:
+
+| Popup | Surface and remaining Fluent defaults |
+|---|---|
+| ComboBox | Mapped surface and border; rows, text, geometry and template stay Fluent. ListStyles separately supplies Core row styles. |
+| MenuFlyout | Mapped through the `MenuFlyoutPresenter*` keys; items, text, geometry and template stay Fluent. MenuStyles separately supplies Core styles. |
+| ContextMenu | Uses the same `MenuFlyoutPresenter*` keys; items, text, geometry and template stay Fluent. MenuStyles separately supplies Core styles. |
+| Flyout | Mapped through `FlyoutPresenterBackground` and `FlyoutBorderThemeBrush`; text, geometry and template stay Fluent. MenuStyles separately supplies Core presenter styles. |
+| ToolTip | Fluent default; `Focus/ToolTipStyles.axaml` separately supplies Core styling. |
+| AutoCompleteBox suggestions | Fluent default. |
+| DatePicker and TimePicker flyouts | Fluent default. |
+| CalendarDatePicker | Fluent default. |
+
+`PopupSurfaceRenderer` checks real open popups. Set `NVT_POPUP_IMAGES_DIR` to `artifacts/popup-surface/` inside the worktree to export `combobox-{before|after}-{light|dark}.png`, `menuflyout-{before|after}-{light|dark}.png`, and `flyout-{before|after}-{light|dark}.png`. Before uses Fluent + ThemeTokens; after adds only PopupSurfaceTokens, retaining Fluent rows. `combobox-listrows-after-{light|dark}.png` additionally loads ListStyles. Each popup appears over a window painted with `NfcSurfaceBrush`, using synthetic English content. No files are exported unless the variable is set.
+
 ## Shared palette
 
 Every existing key and type is retained. `Nfc*` names provide compatibility and do not imply an NFC-only look. Data colors stay in tools; Core adds none.
+
+### Theme seeds
+
+Merge `ThemeSeeds` after `ThemeTokens.axaml` in `Application.Resources.MergedDictionaries` (namespace `theme="using:Nvt.Core.Avalonia.Theme"`):
+
+```xml
+<theme:ThemeSeeds LightAccent="#2967A9" DarkAccent="#53A6FF"
+                  LightNeutral="#64748B" DarkNeutral="#94A3B8" />
+```
+
+`LightAccent`, `DarkAccent`, `LightNeutral`, `DarkNeutral`, `LightDanger`, `DarkDanger`, `LightSuccess`, `DarkSuccess`, `LightWarning`, and `DarkWarning` are optional `Color?` properties. No seeds means no overrides. An explicit application key, flat or in its Light/Dark dictionary, wins. Normal merged-dictionary ordering applies to other providers. Both application and independent window variant switches resolve the matching seeds.
+
+Accent replaces only `NfcAccentBrush`. It ignores the seed alpha, because the contrast floors cannot hold for a translucent accent, and adjusts lightness only when a floor requires it; existing `AccentBrush` derivation supplies the other roles. Other families use `ColorSeed.Derive`, preserving token lightness and alpha unless a contrast floor adjusts lightness, with default seeds read from `NfcBorderSoftBrush`, `NfcDangerTextBrush`, `NfcSuccessTextBrush`, and `NfcWarningTextBrush`. Defaults remain in compiled Core AXAML. Button tones follow the existing derivation.
+
+Membership uses `NfcAccent*`, `NfcDanger*`/`NfcCritical*`/`Nvt.Toggle.DangerFill*`, `NfcSuccess*`, and `NfcWarning*`/`NfcCaution*`. Neutral includes `NfcText*`, `NfcBorder*`, `Nvt.Interaction.*`, the inline-owned fills and transparent borders, the app/surface/selection/secondary-pressed/divider/scrim brushes, form pressed fill, segment rest, and choice/expander foregrounds. Static aliases inherit the family of the brush owner, regardless of key enumeration order. In particular, inline error borders follow Danger and inline focus stays fixed with control focus; aliases do not classify the shared object again. Tests walk every merged token dictionary and reject a classified alias that disagrees with its target. Dynamic derived brushes keep their existing sources. Info, both focus rings, control focus, primary labels, toggle knobs, and the named transparent toggle/divider brushes stay fixed. Compiled-resource tests reject any unclassified color.
+
+Set properties at XAML load time. The first seeded lookup captures both palettes; later property changes raise no resource notifications and are unsupported. Replace the provider to apply new seeds. Public provider members also include the default constructor, `HasResources`, and `TryGetResource`.
+
+The compiled Slate and Earth demos, NFC/NFH/NFU accent seeds alone and with Slate neutrals, cool/pure/warm gray neutrals, saturated yellow (`#FACC15`) and very dark navy (`#172554`) accents use the same palette, interaction and button blend checks in Light and Dark. Gray (`#808080`), very light (`#F8FAFC`) and very dark (`#080B10`) seeds of each of the five families also run these shared contrast tables in both variants. One internal floor table uses `ColorContrast.EnsureRatio` to change only lightness to reach 4.5:1; aliases share the corrected brush:
+
+- `NfcTextSecondaryBrush` on `Nvt.Interaction.PressedBrush` over `NfcSurfaceSubtleBrush` (Earth Light: about 4.486:1 before adjustment).
+- `NfcAccentBrush` on `NfcSelectionSurfaceBrush` (yellow Light: 1.203057:1; navy Dark: 1.201646:1). Existing accent derivatives follow the corrected seed.
+- `NfcTextMutedBrush` on `Nvt.Controls.SelectedBrush` (navy Light: 4.422477:1). An accent seed can require this correction even without a neutral seed; the selected blend amount is read from the compiled token.
+- The three `Nvt.Toggle.DangerFill*` brushes against the fixed white `Nvt.Toggle.KnobBrush`. The same fills carry white checked danger toggle text and switch knobs. Gray Danger in Dark was 4.353203:1 before adjustment. In Light, aliases share the corrected Danger text brush.
+
+The fixed-foreground audit covers these pairs in both variants (rest, hover and pressed where listed):
+
+| Foreground / use | Fill brushes | Protection |
+|---|---|---|
+| `Nvt.Button.PrimaryLabelBrush`, primary buttons | `NfcAccentBrush`, `NfcAccentStrongBrush` | Accent contrast floor against selection; strong tint moves toward black in Light and white in Dark. |
+| Same fixed label via `Nvt.Toggle.SelectedLabelBrush`, filled toggles and choice glyphs | `Nvt.Toggle.SelectedBrush`, `SelectedPointerOverBrush`, `SelectedPressedBrush` | Follow the guarded accent/strong pair; pressed blends toward strong neutral text. |
+| Same fixed label, checked ordinary switch knobs | `Nvt.Toggle.SwitchOnBrush`, `SwitchPointerOverBrush`, `SwitchPressedBrush` | Same guarded sources and pressed blend. |
+| White danger labels and knobs | `Nvt.Toggle.DangerFillBrush`, `DangerFillPointerOverBrush`, `DangerFillPressedBrush` | Explicit 4.5:1 seed floors. |
+| White off/disabled switch knobs and disabled choice glyphs | `NfcBorderBrush`, `NfcTextDisabledBrush` | Neutral derivation retains their lightness; checked at the 3:1 graphic floor. |
+
+The first four rows are checked at 4.5:1. Button tones and action chips use adaptive foregrounds: `NfcAccentStrongBrush`, `NfcDangerTextStrongBrush` or `NfcTextBrush` on the corresponding `Nvt.Button.<Tone>.HoverFillBrush` and `PressedFillBrush`; all six pairs are also checked at 4.5:1. Status chips/badges use `NfcTextSecondaryBrush` on `NfcSurfaceSubtleBrush`, or the Danger/Warning/Success text on its family surface. Soft/list/tab/form selection labels derive from the accent and strong neutral text on the three `Nvt.Controls.Selected*` fills; they have no fixed white foreground. These pairs retain the existing palette and interaction checks. There is no separate Core badge style.
+
+Set `NVT_THEME_SEEDS_IMAGES_DIR` to an output folder when running `ThemeSeedsRenderer` to export six English PNGs, 1200 pixels wide: Default (no provider), Slate and Earth, each in Light and Dark. Every run compares all raw pixels of the same page without a provider and with an empty `ThemeSeeds`, even when no images are requested.
+
+No seed still means no override, and default token colors remain unchanged.
 
 ### Neutral colors
 
@@ -137,6 +221,7 @@ including when Core styles load globally in `Application.Styles` and the applica
 
 The internal `AccentBrush` adapter blends brush-valued `From` and `To` sources, both bound with `DynamicResource`.
 Each ARGB channel is `From + Amount * (To - From)`, rounded to the nearest integer (ties to even).
+The adapter takes this math from `ColorMix.Blend` in [Theming](Theming.md).
 With only `From`, it forwards that brush's color and opacity; `Transparent` sets the resulting alpha to zero.
 List, Tab, Form and Soft tokens retain their `StaticResource` aliases to the adapted `Nvt.Controls.*` brush objects.
 In Dark, filled selections change from deep blue with white labels to the application accent with dark labels (`#0B1220`).
@@ -158,11 +243,21 @@ The derived brushes support tokens merged into application resources. Merging th
 | Button and chip corners / 按鈕與膠囊圓角 | `NfcPillCornerRadius` = 999. Toned icon buttons / 色調圖示按鈕: `NfcCompactCornerRadius` = 6 |
 | Text padding / 文字內距 | 14 horizontal / 水平, 0 vertical / 垂直 |
 | Icon button / 圖示按鈕 | 32 × 32, padding / 內距 0. `small`: `Nvt.Button.SmallIconSize` = 26 |
-| Button and chip border / 按鈕與膠囊邊界 | 1 |
+| Button border / 按鈕邊界 | `Nvt.Button.BorderThickness` = Thickness 1 |
+| Primary pressed frame (selected, or keeping its colours) / 主要按鈕按下邊界（已選取或保留原色） | `Nvt.Button.PrimaryPressedBorderThickness` = Thickness 2 |
+| Marked flat ghost border / 標記平面按鈕邊界 | `Nvt.Button.MarkedBorderThickness` = Thickness 2 |
+| Status chip border / 狀態膠囊邊界 | `Nvt.ChipStatus.BorderThickness` = Thickness 1 |
 | Single-line field guidance / 單行欄位原則 | 32, padding / 內距 `12,0`, Pill / Square radius / 圓角 `999` / `6` |
 | Spacing / 間距 | `NfcSpace2/4/8/12/16/24`; `NfcFieldSpacing` = 4 |
 
 All values are logical pixels; do not multiply by DPI again. Button content is centered, single-line, trimmed by character ellipsis and clipped. Icons inherit their composed color role. Containers reserve 4 px for focus; 8 px between adjacent controls is recommended. Joined edges have zero radius; multiline editors and data visuals are not constrained to 32 px. Fonts and fallbacks are unchanged. `FormStyles.axaml` provides shared input-control styles.
+
+Button and status chip outline thickness tokens live in `ThemeTokens.axaml`; soft toggle outline thickness tokens live in `ToggleTokens.axaml`.
+All six are `Thickness` resources read through `DynamicResource`. Override them in application or window resources before or after controls are shown.
+Defaults retain the existing outlines in both themes and shapes. A checked soft toggle uses its pointer-over thickness while hovered and returns to its checked thickness when the pointer leaves.
+The unmarked `flat` button keeps its zero border thickness.
+
+`ThemeTokens.axaml` also holds the frame widths of the panels and the number scrubber: `Nvt.Panel.BorderThickness`, `Nvt.Panel.DividerThickness`, `Nvt.NumberScrubber.BorderThickness` and `Nvt.NumberScrubber.SpinBorderThickness`. See [Panels](Panels.md) and [Inputs](Inputs.md) for their defaults.
 
 ## Button roles and states
 
@@ -874,7 +969,7 @@ Indicator checks cover enabled progress bars. Focus checks cover the adjacent su
 
 `Theme/ScrollStyles.axaml` makes NFC's scroll bar look the shared Core look. It adds NFH's two opt-in classes that keep content inside the viewport width.
 The styles change parts of the Fluent `ScrollBar` template, so a tool that includes them must use the Fluent theme.
-NFC loads it in `src/NvtFwCombiner.Presentation.Avalonia/App.axaml` at `085f71c`. NFH loads it in `src/FreeformHelper.UI/App.axaml` at `847cc45`.
+NFC loads the Fluent theme in `src/NvtFwCombiner.Presentation.Avalonia/App.axaml` at `085f71c`. NFH loads the Fluent theme in `src/FreeformHelper.UI/App.axaml` at `847cc45`.
 Include the file at the position where the tool's own scroll styles were, so that the style order stays the same:
 
 ```xml
@@ -1685,6 +1780,8 @@ The same applies to `Nvt.Toggle.CompactSwitchKnobTravel` on a compact switch.
 | `Nvt.Toggle.CompactSwitchFocusHeight` | `28` | `28` |
 | `Nvt.Toggle.PressedTransform` | `scale(0.98)` | `scale(0.98)` |
 | `Nvt.Toggle.SoftPadding` | `12,0` | `12,0` |
+| `Nvt.Toggle.SoftCheckedBorderThickness` | `1` | `1` |
+| `Nvt.Toggle.SoftCheckedPointerOverBorderThickness` | `2` | `2` |
 
 See [Post-adoption tuning](../post-adoption-tuning.md) for token ownership, shared changes, contrast checks and sheet rendering.
 

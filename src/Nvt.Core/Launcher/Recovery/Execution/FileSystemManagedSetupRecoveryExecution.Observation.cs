@@ -133,11 +133,6 @@ public sealed partial class FileSystemManagedSetupRecoveryExecution
         {
             limits = CreateSetupTreeLimits(treeRoot, transaction.Payload);
         }
-        catch (IOException exception) when (transaction.Phase == ManagedSetupRecoveryPhase.Staging &&
-            (exception is FileNotFoundException or DirectoryNotFoundException))
-        {
-            return Failure(ManagedSetupRecoveryEvidenceIssue.Invalid);
-        }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             return Failure(ManagedSetupRecoveryEvidenceIssue.StateUnavailable);
@@ -157,10 +152,6 @@ public sealed partial class FileSystemManagedSetupRecoveryExecution
         {
             return await ObserveHeldInventoryAsync(observation, custody, limits, cancellationToken).ConfigureAwait(false);
         }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
         catch (UnauthorizedAccessException)
         {
             return Failure(ManagedSetupRecoveryEvidenceIssue.PermissionDenied);
@@ -176,7 +167,7 @@ public sealed partial class FileSystemManagedSetupRecoveryExecution
         RecoveryObservation observation, WindowsStablePathCustody custody, WindowsStableTreeLimits limits,
         CancellationToken cancellationToken)
     {
-        var (transaction, admission, treeRoot, appState, launcherObservation, marker) = observation;
+        var (_, admission, treeRoot, appState, launcherObservation, _) = observation;
         var launcherState = launcherObservation.Value!;
         bool missingStatePair = appState.Value!.Issue == VersionManagerStateLoadIssue.Missing &&
             launcherState.Issue == LauncherBootstrapStateLoadIssue.Missing;
@@ -208,26 +199,36 @@ public sealed partial class FileSystemManagedSetupRecoveryExecution
             return Failure(ManagedSetupRecoveryEvidenceIssue.SourceChanged);
         }
 
+        return await CompleteEvidenceAsync(observation, custody, snapshot!, installed.Identity!, limits,
+            cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask<ManagedSetupRecoveryEvidenceObservation> CompleteEvidenceAsync(
+        RecoveryObservation observation, WindowsStablePathCustody custody, WindowsStableOwnedTreeSnapshot snapshot,
+        ManagedLauncherIdentity? installedLauncher, WindowsStableTreeLimits limits, CancellationToken cancellationToken)
+    {
+        var (transaction, admission, treeRoot, appState, launcherObservation, marker) = observation;
+        var launcherState = launcherObservation.Value!;
         StagingObservation staging = await ObserveStagingResidueAsync(
             transaction,
-            snapshot!,
+            snapshot,
             cancellationToken).ConfigureAwait(false);
         string treeInventory = await SecureSnapshotProofAsync(
             custody,
-            snapshot!,
+            snapshot,
             cancellationToken).ConfigureAwait(false);
         return staging.Issue is { } stagingIssue
             ? Failure(stagingIssue)
             : CreateEvidence(
                 transaction,
                 admission,
-                installed.Identity!,
+                installedLauncher,
                 launcherState,
                 appState,
                 launcherObservation,
                 marker,
                 treeRoot,
-                snapshot!,
+                snapshot,
                 treeInventory,
                 staging.Inventory!,
                 staging.Digest!,
@@ -273,8 +274,7 @@ public sealed partial class FileSystemManagedSetupRecoveryExecution
         RecoveryObservation observation, WindowsStablePathCustody custody, WindowsStableOwnedTreeSnapshot snapshot,
         WindowsStableTreeLimits limits, CancellationToken cancellationToken)
     {
-        var (transaction, admission, treeRoot, appState, launcherObservation, marker) = observation;
-        var launcherState = launcherObservation.Value!;
+        var (transaction, admission, _, _, _, _) = observation;
         var version = admission.Version;
         string authorityManifest = string.Join(
             '/',
@@ -301,30 +301,8 @@ public sealed partial class FileSystemManagedSetupRecoveryExecution
         {
             return Failure(ManagedSetupRecoveryEvidenceIssue.StateUnavailable);
         }
-        StagingObservation prefixStaging = await ObserveStagingResidueAsync(
-            transaction,
-            snapshot,
+        return await CompleteEvidenceAsync(observation, custody, snapshot, installedLauncher: null, limits,
             cancellationToken).ConfigureAwait(false);
-        string prefixInventory = await SecureSnapshotProofAsync(
-            custody,
-            snapshot,
-            cancellationToken).ConfigureAwait(false);
-        return prefixStaging.Issue is { } prefixIssue
-            ? Failure(prefixIssue)
-            : CreateEvidence(
-                transaction,
-                admission,
-                installedLauncher: null,
-                launcherState,
-                appState,
-                launcherObservation,
-                marker,
-                treeRoot,
-                snapshot,
-                prefixInventory,
-                prefixStaging.Inventory!,
-                prefixStaging.Digest!,
-                limits);
     }
 
     private ManagedSetupRecoveryEvidenceObservation CreateEvidence(

@@ -16,9 +16,93 @@ Theme 為 NFC、NFH、NFU 定義同一套中性色、語意色、圓角、尺寸
 <StyleInclude Source="avares://Nvt.Core.Avalonia/Theme/TextStyles.axaml" />
 ```
 
+## Popup 表面
+
+`PopupSurfaceTokens.axaml` 在 Light 與 Dark 中對應以下六個 Fluent key：
+
+| Fluent key | 宿主筆刷 |
+|---|---|
+| `ComboBoxDropDownBackground` | `NfcSurfaceBrush` |
+| `ComboBoxDropDownBorderBrush` | `NfcBorderBrush` |
+| `MenuFlyoutPresenterBackground` | `NfcSurfaceBrush` |
+| `MenuFlyoutPresenterBorderBrush` | `NfcBorderBrush` |
+| `FlyoutPresenterBackground` | `NfcSurfaceBrush` |
+| `FlyoutBorderThemeBrush` | `NfcBorderBrush` |
+
+它沿用 `Focus/ToolTipStyles.axaml` 的具名 `StaticResource` 別名；把 `DynamicResource` 存成字典值會得到資源運算式，而不是筆刷。別名會在 popup 保持開啟時跟隨應用程式切換主題。此字典不新增顏色或控制項樣式，也不載入或依賴 `ThemeTokens.axaml`；應用程式可以自行提供這兩個筆刷。
+
+沒有任何 Core 樣式檔會載入這個字典，應用程式要自己加入。兩個筆刷必須能在 Application 層級解析。只定義在視窗或控制項上的筆刷，別名讀不到，那一層的局部覆寫也不會生效；Application 層級沒有筆刷時，popup 第一次開啟會在查找時擲出例外。`MenuStyles.axaml` 保留自己的 presenter 樣式與範本。`FormStyles.axaml` 已以 `NfcSurfaceBrush` 與 `NfcBorderBrush` 繪製自己的 ComboBox popup 範本，並保留該範本。
+
+應用程式在 `Application.Resources` 加入這一行 `ResourceInclude`（宿主提供兩個筆刷）：
+
+```xml
+<Application.Resources>
+  <ResourceDictionary>
+    <ResourceDictionary.MergedDictionaries>
+      <ResourceInclude Source="avares://Nvt.Core.Avalonia/Theme/PopupSurfaceTokens.axaml" />
+    </ResourceDictionary.MergedDictionaries>
+  </ResourceDictionary>
+</Application.Resources>
+```
+
+僅在 Fluent 加入此字典時，各 popup 的行為如下：
+
+| Popup | 表面與仍保留的 Fluent 預設 |
+|---|---|
+| ComboBox | 對應表面與框線；列、文字、幾何與範本仍為 Fluent。ListStyles 另外提供 Core 列樣式。 |
+| MenuFlyout | 使用 `MenuFlyoutPresenter*` key 對應表面；項目、文字、幾何與範本仍為 Fluent。MenuStyles 另外提供 Core 樣式。 |
+| ContextMenu | 使用相同的 `MenuFlyoutPresenter*` key；項目、文字、幾何與範本仍為 Fluent。MenuStyles 另外提供 Core 樣式。 |
+| Flyout | 使用 `FlyoutPresenterBackground` 與 `FlyoutBorderThemeBrush` 對應表面；文字、幾何與範本仍為 Fluent。MenuStyles 另外提供 Core presenter 樣式。 |
+| ToolTip | Fluent 預設；`Focus/ToolTipStyles.axaml` 另外提供 Core 樣式。 |
+| AutoCompleteBox suggestions | Fluent 預設。 |
+| DatePicker 與 TimePicker flyouts | Fluent 預設。 |
+| CalendarDatePicker | Fluent 預設。 |
+
+`PopupSurfaceRenderer` 檢查實際開啟的 popup。將 `NVT_POPUP_IMAGES_DIR` 設為工作樹內的 `artifacts/popup-surface/`，可輸出 `combobox-{before|after}-{light|dark}.png`、`menuflyout-{before|after}-{light|dark}.png` 與 `flyout-{before|after}-{light|dark}.png`。before 使用 Fluent + ThemeTokens；after 僅新增 PopupSurfaceTokens，保留 Fluent 列。`combobox-listrows-after-{light|dark}.png` 另外載入 ListStyles。每張圖都在以 `NfcSurfaceBrush` 繪製的視窗上顯示 popup，內容為合成英文。未設定變數時不輸出檔案。
+
 ## 共用色票
 
 既有鍵名與型別全部保留。`Nfc*` 是相容命名，不代表 NFC 獨有外觀。資料色留在工具，不加入 Core。
+
+### 主題種子
+
+在 `Application.Resources.MergedDictionaries` 中，將 `ThemeSeeds` 放在 `ThemeTokens.axaml` 之後（命名空間為 `theme="using:Nvt.Core.Avalonia.Theme"`）：
+
+```xml
+<theme:ThemeSeeds LightAccent="#2967A9" DarkAccent="#53A6FF"
+                  LightNeutral="#64748B" DarkNeutral="#94A3B8" />
+```
+
+`LightAccent`、`DarkAccent`、`LightNeutral`、`DarkNeutral`、`LightDanger`、`DarkDanger`、`LightSuccess`、`DarkSuccess`、`LightWarning`、`DarkWarning` 都是選填的 `Color?` 屬性。不設種子就不覆寫任何資源。應用程式直接定義的 key（含 Light/Dark 字典）優先；其他提供者遵循合併字典的先後順序。應用程式及獨立視窗切換主題時，會取得對應種子。
+
+Accent 只取代 `NfcAccentBrush`。種子的 alpha 會忽略，因為半透明主色無法保證對比下限；只有下限要求時才調整明度；其餘角色沿用 `AccentBrush` 推導。其他色族透過 `ColorSeed.Derive` 保留 token 明度及 alpha；只有對比下限需要時才調整明度，預設種子依序讀自 `NfcBorderSoftBrush`、`NfcDangerTextBrush`、`NfcSuccessTextBrush`、`NfcWarningTextBrush`。預設值仍只存在於已編譯的 Core AXAML。按鈕色調沿用既有推導。
+
+歸屬規則為 `NfcAccent*`、`NfcDanger*`／`NfcCritical*`／`Nvt.Toggle.DangerFill*`、`NfcSuccess*`、`NfcWarning*`／`NfcCaution*`。Neutral 包含 `NfcText*`、`NfcBorder*`、`Nvt.Interaction.*`、inline 自有填色與透明框線，以及應用程式／表面／選取／次要操作按下／分隔線／遮罩 brush、表單按下填色、分段靜止色、choice／expander 前景色。靜態別名繼承 brush 擁有者的色族，不受 key 列舉順序影響。inline 錯誤框跟隨 Danger，inline 焦點則與 control focus 一起固定；別名不會重新分類共用物件。測試會走訪所有合併 token 字典，拒絕與目標分類不同的別名。動態推導的 brush 保留既有來源。Info、兩個焦點環、control focus、主要按鈕標籤、toggle 旋鈕，以及具名的 toggle／divider 透明 brush 固定不變。已編譯資源測試會拒絕未分類的顏色。
+
+屬性應在 XAML 載入時設定。首次種子查詢會快取兩組色盤；之後修改屬性不會發出資源通知，且不受支援。要套用新種子，請替換提供者。公開的提供者成員另含預設建構函式、`HasResources`、`TryGetResource`。
+
+已編譯的 Slate 與 Earth 示範、NFC／NFH／NFU 主色單獨及搭配 Slate 中性色、冷灰／純灰／暖灰中性色，以及飽和黃（`#FACC15`）與深海軍藍（`#172554`）主色，均在 Light／Dark 沿用相同的色盤、互動及按鈕混色檢查。五個色族各自的灰色（`#808080`）、極淺色（`#F8FAFC`）與極深色（`#080B10`）種子，也會在兩種主題執行共用對比表。單一內部下限表透過 `ColorContrast.EnsureRatio`，只調整明度至 4.5:1；別名共用修正後的 brush：
+
+- `NfcTextSecondaryBrush` 在 `Nvt.Interaction.PressedBrush` 疊於 `NfcSurfaceSubtleBrush` 上（Earth Light 修正前約為 4.486:1）。
+- `NfcAccentBrush` 在 `NfcSelectionSurfaceBrush` 上（黃色 Light 為 1.203057:1；海軍藍 Dark 為 1.201646:1）。既有主色衍生角色跟隨修正後的種子。
+- `NfcTextMutedBrush` 在 `Nvt.Controls.SelectedBrush` 上（海軍藍 Light 為 4.422477:1）。即使沒有中性色種子，主色種子仍可能需要這項修正；選取混色比例讀自已編譯的 token。
+- 三個 `Nvt.Toggle.DangerFill*` brush 對固定白色 `Nvt.Toggle.KnobBrush`。這些填色同時承載已勾選 danger toggle 的白字與 switch 旋鈕。Dark 灰色 Danger 修正前為 4.353203:1；Light 的別名與 Danger 文字共用修正後的 brush。
+
+固定前景盤點涵蓋以下配對，兩種主題均檢查靜止、滑入與按下狀態：
+
+| 前景／用途 | 填色 brush | 保護方式 |
+|---|---|---|
+| `Nvt.Button.PrimaryLabelBrush`，主要按鈕 | `NfcAccentBrush`、`NfcAccentStrongBrush` | 主色對選取底色有下限；strong 在 Light 朝黑、Dark 朝白推導。 |
+| 同一固定標籤經 `Nvt.Toggle.SelectedLabelBrush`，實心 toggle 與選項符號 | `Nvt.Toggle.SelectedBrush`、`SelectedPointerOverBrush`、`SelectedPressedBrush` | 跟隨受保護的主色／strong；按下時朝強中性文字混色。 |
+| 同一固定標籤，一般已勾選 switch 旋鈕 | `Nvt.Toggle.SwitchOnBrush`、`SwitchPointerOverBrush`、`SwitchPressedBrush` | 沿用相同來源與按下混色。 |
+| 白色 danger 標籤與旋鈕 | `Nvt.Toggle.DangerFillBrush`、`DangerFillPointerOverBrush`、`DangerFillPressedBrush` | 明確的 4.5:1 種子下限。 |
+| 白色未勾選／停用 switch 旋鈕與停用選項符號 | `NfcBorderBrush`、`NfcTextDisabledBrush` | 中性色推導保留明度；以圖形下限 3:1 檢查。 |
+
+前四列均以 4.5:1 檢查。按鈕色調與操作 chip 使用可調前景：`NfcAccentStrongBrush`、`NfcDangerTextStrongBrush` 或 `NfcTextBrush`，搭配對應的 `Nvt.Button.<Tone>.HoverFillBrush`、`PressedFillBrush`，六組也以 4.5:1 檢查。狀態 chip／badge 使用 `NfcTextSecondaryBrush` 搭配 `NfcSurfaceSubtleBrush`，或 Danger／Warning／Success 文字搭配同族表面。Soft／list／tab／form 選取標籤從主色與強中性文字推導，搭配三個 `Nvt.Controls.Selected*` 填色，不使用固定白字。這些配對沿用既有色盤與互動對比檢查。Core 沒有獨立 badge 樣式。
+
+執行 `ThemeSeedsRenderer` 時，將 `NVT_THEME_SEEDS_IMAGES_DIR` 設為輸出資料夾，即可匯出六張寬 1200 像素、全英文的 PNG：Default（沒有提供者）、Slate、Earth，各含 Light 與 Dark。每次測試都會逐一比對同一頁在沒有提供者及合併空白 `ThemeSeeds` 時的全部原始像素，即使未要求輸出影像也會執行。
+
+未設定任何種子時仍不覆寫資源，預設 token 顏色維持不變。
 
 ### 中性色
 
@@ -137,6 +221,7 @@ Core 樣式載入 `Application.Styles` 全域範圍及應用程式切換主題�
 
 內部 `AccentBrush` adapter 混合筆刷型別的 `From` 與 `To`，兩者均透過 `DynamicResource` 綁定。
 各 ARGB 色彩通道依 `From + Amount * (To - From)` 計算，四捨五入至最接近整數，恰為半數時取偶數。
+adapter 的這段計算來自 [Theming](Theming.zh-TW.md) 的 `ColorMix.Blend`。
 只設定 `From` 時轉送該筆刷的顏色與 opacity；`Transparent` 將結果的 alpha 設為零。
 List、Tab、Form 與 Soft token 保留指向已調整 `Nvt.Controls.*` 筆刷物件的 `StaticResource` 別名。
 Dark 實心選取由深藍底白色標籤改為應用程式主色底與深色標籤（`#0B1220`）。
@@ -158,11 +243,21 @@ Choice 標籤保留原有文字色。文字 class 保留中性角色，僅啟用
 | Button and chip corners / 按鈕與膠囊圓角 | `NfcPillCornerRadius` = 999。Toned icon buttons / 色調圖示按鈕：`NfcCompactCornerRadius` = 6 |
 | Text padding / 文字內距 | 14 horizontal / 水平, 0 vertical / 垂直 |
 | Icon button / 圖示按鈕 | 32 × 32, padding / 內距 0. `small`: `Nvt.Button.SmallIconSize` = 26 |
-| Button and chip border / 按鈕與膠囊邊界 | 1 |
+| Button border / 按鈕邊界 | `Nvt.Button.BorderThickness` = Thickness 1 |
+| Primary pressed frame (selected, or keeping its colours) / 主要按鈕按下邊界（已選取或保留原色） | `Nvt.Button.PrimaryPressedBorderThickness` = Thickness 2 |
+| Marked flat ghost border / 標記平面按鈕邊界 | `Nvt.Button.MarkedBorderThickness` = Thickness 2 |
+| Status chip border / 狀態膠囊邊界 | `Nvt.ChipStatus.BorderThickness` = Thickness 1 |
 | Single-line field guidance / 單行欄位原則 | 32, padding / 內距 `12,0`, Pill / Square radius / 圓角 `999` / `6` |
 | Spacing / 間距 | `NfcSpace2/4/8/12/16/24`; `NfcFieldSpacing` = 4 |
 
 以上皆為邏輯像素，不再額外乘 DPI。按鈕內容置中、單行、字元省略並裁切；圖示角色繼承所組合色彩角色。焦點需容器預留 4 px；相鄰控制項建議間隔 8 px。接合邊為零圓角；多行編輯器與資料視覺不套用 32 px。字型與字型 fallback 不變。`FormStyles.axaml` 提供共用輸入控制項樣式。
+
+按鈕與狀態膠囊的外框線寬 token 在 `ThemeTokens.axaml`，soft toggle 的外框線寬 token 在 `ToggleTokens.axaml`。
+六個都是經 `DynamicResource` 讀取的 `Thickness` 資源。應用程式或視窗資源可以覆寫，控制項顯示前後都可以。
+預設值讓兩種主題與兩種外形維持原有外框。已勾選的 soft toggle 在指標停留時使用 pointer-over 線寬，指標離開後回到已勾選線寬。
+沒有 `marked` 的 `flat` 按鈕維持 0 線寬。
+
+`ThemeTokens.axaml` 也放面板與 number scrubber 的框線寬度：`Nvt.Panel.BorderThickness`、`Nvt.Panel.DividerThickness`、`Nvt.NumberScrubber.BorderThickness` 與 `Nvt.NumberScrubber.SpinBorderThickness`。預設值見 [Panels](Panels.zh-TW.md) 與 [Inputs](Inputs.zh-TW.md)。
 
 ## 按鈕角色與狀態
 
@@ -874,7 +969,7 @@ Divider 測試固定幾何、所有標頭狀態、對比、執行期形狀、tok
 
 `Theme/ScrollStyles.axaml` 把 NFC 的捲軸外觀定為 Core 共用外觀，另加入 NFH 的兩個選用 class，讓內容寬度不超過可視寬度。
 這些樣式修改 Fluent `ScrollBar` 範本內的元件，所以載入它的工具必須使用 Fluent 主題。
-NFC 在 `085f71c` 的 `src/NvtFwCombiner.Presentation.Avalonia/App.axaml` 載入 Fluent。NFH 在 `847cc45` 的 `src/FreeformHelper.UI/App.axaml` 載入 Fluent。
+NFC 在 `085f71c` 的 `src/NvtFwCombiner.Presentation.Avalonia/App.axaml` 載入 Fluent 主題。NFH 在 `847cc45` 的 `src/FreeformHelper.UI/App.axaml` 載入 Fluent 主題。
 請在工具原本捲軸樣式所在的位置載入，維持樣式順序不變：
 
 ```xml
@@ -1684,6 +1779,8 @@ compact 開關的 `Nvt.Toggle.CompactSwitchKnobTravel` 也是如此。
 | `Nvt.Toggle.CompactSwitchFocusHeight` | `28` | `28` |
 | `Nvt.Toggle.PressedTransform` | `scale(0.98)` | `scale(0.98)` |
 | `Nvt.Toggle.SoftPadding` | `12,0` | `12,0` |
+| `Nvt.Toggle.SoftCheckedBorderThickness` | `1` | `1` |
+| `Nvt.Toggle.SoftCheckedPointerOverBorderThickness` | `2` | `2` |
 
 請參閱 [導入後微調指南](../post-adoption-tuning.zh-TW.md)，了解 token 歸屬、共用調整、對比檢查與控制項圖表輸出。
 

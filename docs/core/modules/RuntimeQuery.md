@@ -174,7 +174,7 @@ With `requireConfirmation: true`, `RouteAsync` first finds the handler.
 Unknown commands still return `UNKNOWN_COMMAND` before confirmation checks.
 `ExecuteAsync` still checks null requests, then versions, then routing.
 
-For `WritesData`, the router reads `confirm` with `RuntimeQueryArgumentParser.TryGetBoolArg`.
+For `WritesData`, the router reads `confirm` with `RuntimeQueryArgumentParser.TryGetBoolArg`. `TryGetBoolArg` looks the text up in one private alias table.
 The helper accepts true/false, 1/0, on/off, and yes/no.
 An invalid value returns the helper's exact `INVALID_ARGUMENTS` error.
 A missing, blank, or false value returns `CONFIRMATION_REQUIRED` with this exact message:
@@ -495,10 +495,19 @@ The request carries null arguments when no command arguments remain.
 ### Command-line verification
 
 `RuntimeQueryCommandLineCases` holds all 40 frozen input and expected-output rows in one reusable test table.
-Four added rows cover `--=x`, `--a=b=c`, an empty command, and a command with surrounding spaces.
+Fourteen added rows cover these inputs:
+
+- `--=x`, `--=x value` and `--a=b=c`.
+- An empty command and a command with surrounding spaces.
+- Empty and overflowing `--timeout-ms` values.
+- A bad timeout and a token without `--`, in both orders.
+- `--` with an empty value.
+- JSON switches given with `=`, and a valueless key before an output switch.
+- A padded upper-case `--TIMEOUT-MS=` value, and a repeated timeout where the last value wins.
+
 The frozen query-only row covers an empty argument list after `query`.
 Tests compare exact stdout strings and request frames with `Environment.NewLine`.
-The three timeout rows inspect the private parser, as the source tests do.
+The five timeout rows (three frozen, two added) inspect the private parser, as the source tests do.
 The Program row reproduces the caller's exit-code assignment without starting a UI.
 All pipe tests share one collection with parallel execution disabled.
 Tests use unique pipe names for connections and bounded waits.
@@ -775,7 +784,7 @@ dotnet test tests/Nvt.Core.Avalonia.Tests/Nvt.Core.Avalonia.Tests.csproj --no-bu
 ## Generic commands
 
 Tools can register six generic commands beside their product commands.
-This is new behavior, no source baseline.
+The original six commands were new behavior with no source tool baseline. The later decision extraction has the frozen Core baseline below.
 Core returns command records and starts no server.
 All six records have startup phase `None` and define no startup option.
 The tool keeps `--page`, `--help`, and all other startup arguments.
@@ -787,7 +796,7 @@ It still removes `confirm` from commands that do not opt in.
 When confirmation is disabled, the router passes all arguments unchanged for both settings of `ReceivesConfirmation`.
 The property does not change startup parsing or execution.
 
-The public types are in `Nvt.Core.Avalonia.RuntimeQuery`:
+The existing adapter types remain in `Nvt.Core.Avalonia.RuntimeQuery`:
 
 | Public type | Contract |
 | --- | --- |
@@ -933,3 +942,26 @@ Use the already-restored packages with `AVALONIA_TELEMETRY_OPTOUT=1`:
 dotnet build Nvt.Core.sln --no-restore
 dotnet test tests/Nvt.Core.Avalonia.Tests/Nvt.Core.Avalonia.Tests.csproj --no-build
 ```
+
+### Page and exit decisions in Core
+
+`Nvt.Core.RuntimeQuery.RuntimeQueryCommandDecisions` owns page argument decisions, exit delegate selection, and reply mapping. The Avalonia adapter forwards its existing navigation interface, enums, request record, and options without changing their public API.
+
+- `Page(getPages, getCurrentPage, switchPage, args)` returns the existing response envelope. Providers remain lazy: listing reads pages then current page; a known name reads pages, calls the switch once, and reads current page only after acceptance. An unknown name reads pages twice, including a fresh list for the error text. Blank names call no provider. Names are neither trimmed nor case-folded; dictionary key lookup retains the caller's comparer.
+- `Exit(decideExit, decideExitRequest, args)` returns `(Response, ShouldClose)`. Only a supplied request delegate parses `confirm`, through the existing `RuntimeQueryArgumentParser.TryGetBoolArg`. An invalid value calls neither delegate. A request delegate replaces the legacy delegate; otherwise legacy exit runs once and never checks `confirm`.
+- The shared `RuntimeQueryCommandDecision` defines `Accepted = 0`, `NeedsConfirmation = 1`, and `Rejected = 2`. The adapter casts the existing page and exit enums without filtering unknown numeric values. Unknown decisions retain the exact `InvalidOperationException` messages; provider and tool exceptions escape unchanged. Core defines no navigation interface, request record, or exit-response record.
+
+The adapter creates provider delegates instead of reading navigation properties eagerly. It maps the boolean confirmation to the existing `RuntimeQueryExitRequest`. Closing remains in the adapter, after the response has been produced, at Background priority.
+
+### Frozen page and exit decision baseline
+
+- Source repository: `Dennis40816/nvt_fw_core`.
+- Source ref: `origin/main` (the parent of `refactor/core/query-command-decisions`).
+- Full frozen commit: `0e9214f711367103400057be3bce1ecba5dbb2f7`.
+- Extracted path: `src/Nvt.Core.Avalonia/RuntimeQuery/RuntimeQueryGenericCommands.cs`, `Page` and the non-dispatch decisions in `Exit`.
+- Unchanged contract references at that commit: `src/Nvt.Core.Avalonia/RuntimeQuery/IRuntimeQueryNavigation.cs`, `RuntimeQueryExitRequest.cs`, `RuntimeQueryExitResult.cs`, and `RuntimeQueryGenericCommandOptions.cs` in the same directory.
+- Test references at that commit: `tests/Nvt.Core.Avalonia.Tests/RuntimeQuery/RuntimeQueryGenericCommandsTests.Navigation.cs`, `RuntimeQueryGenericCommandsTests.Exit.cs`, and `RuntimeQueryGenericCommandsTests.Shutdown.cs` in the same directory.
+
+Plain xUnit tests in `tests/Nvt.Core.Tests/RuntimeQuery/RuntimeQueryCommandDecisionsTests*.cs` cover the page and exit decisions, provider order and count, the page snapshot, the dictionary comparer, unknown enum values, and exception identity. The UI tests cover listing, switching, each result, both exit delegates, confirmation delivery with both router settings, parser failures, unknown enum forwarding, and the alignment of the three enums. Reply-before-close, dispatcher, cancellation, and real-pipe shutdown tests are in the UI project.
+
+The extraction preserves wire messages, envelope shapes, confirmation handling, and callback order/count.

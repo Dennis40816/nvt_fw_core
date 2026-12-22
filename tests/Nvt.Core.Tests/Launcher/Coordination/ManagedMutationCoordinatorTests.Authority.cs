@@ -4,6 +4,7 @@ using Nvt.Core.Launcher.Activation;
 using Nvt.Core.Launcher.Contracts;
 using Nvt.Core.Launcher.Coordination;
 using Nvt.Core.Launcher.Persistence;
+using Nvt.Core.TestSupport;
 using Xunit;
 using static Nvt.Core.Tests.Launcher.Coordination.ManagedMutationTestSupport;
 
@@ -44,17 +45,29 @@ public sealed partial class ManagedMutationCoordinatorTests
         ManagedMutationSnapshot immediate = await coordinator.InitializeAsync(TestContext.Current.CancellationToken);
         Assert.Equal(VersionManagerStateLoadIssue.Unavailable, immediate.StateIssue);
         Assert.Equal(TimeSpan.Zero, store.Waits[0]);
-        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        store.BeforeAcquire = () => entered.TrySetResult();
+        ManualTimeProvider time = new(DateTimeOffset.UnixEpoch);
+        TaskCompletionSource entered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource released = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        store.LeaseOperations = WriteLeaseOperations.Default with
+        {
+            TickCount64 = () => time.GetTimestamp() / TimeSpan.TicksPerMillisecond,
+            Delay = (_, token) =>
+            {
+                entered.SetResult();
+                return released.Task.WaitAsync(token);
+            },
+        };
         Task<ManagedMutationSnapshot> waiting = coordinator.InitializeAfterManagedReadyAsync(TestContext.Current.CancellationToken).AsTask();
         await entered.Task.WaitAsync(TestContext.Current.CancellationToken);
+        time.Advance(TimeSpan.FromSeconds(61));
         Assert.False(waiting.IsCompleted);
         Assert.DoesNotContain("load:app", store.Trace);
         store.ReplaceState(initial.WithUpdateSource("launcher-committed", sourceRegistryState: null));
         external.Dispose();
-        ManagedMutationSnapshot reloaded = await waiting;
+        released.SetResult();
+        ManagedMutationSnapshot reloaded = await waiting.WaitAsync(TestContext.Current.CancellationToken);
         Assert.Equal("launcher-committed", reloaded.State!.UpdateSource);
-        Assert.Equal(TimeSpan.FromSeconds(5), store.Waits[1]);
+        Assert.Equal(Timeout.InfiniteTimeSpan, store.Waits[1]);
         Assert.Equal(0, store.SaveCount);
     }
 

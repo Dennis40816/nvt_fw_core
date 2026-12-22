@@ -45,10 +45,8 @@ public sealed record UpdateCatalogContentIdentity
     public UpdateCatalogContentIdentity(int schemaVersion, string sha256)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(schemaVersion);
-        if (!ContractValidation.IsLowerSha256(sha256))
-        {
-            throw new ArgumentException("Catalog SHA-256 is invalid.", nameof(sha256));
-        }
+        ContractValidation.Reject(!ContractValidation.IsLowerSha256(sha256),
+            "Catalog SHA-256 is invalid.", nameof(sha256));
         SchemaVersion = schemaVersion;
         Sha256 = sha256;
     }

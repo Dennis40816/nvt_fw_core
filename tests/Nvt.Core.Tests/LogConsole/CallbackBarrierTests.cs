@@ -103,7 +103,8 @@ public sealed class CallbackBarrierTests
                 completion.SetResult(Latest(store, cancellationToken));
             }
             catch (Exception exception) { completion.SetException(exception); }
-        }) { IsBackground = true };
+        })
+        { IsBackground = true };
         producer.Start();
         JoinThread(producer, cancellationToken);
         return completion.Task.GetAwaiter().GetResult();

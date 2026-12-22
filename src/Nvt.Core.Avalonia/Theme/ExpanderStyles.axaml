@@ -87,12 +87,16 @@
               </Border>
             </Grid>
           </Border>
-          <Border x:Name="ExpanderFocusRing" Margin="{DynamicResource Nvt.Controls.FocusRingMargin}" IsVisible="False" IsHitTestVisible="False"
+          <Border x:Name="ExpanderFocusRing" IsVisible="False" IsHitTestVisible="False"
                   BorderBrush="{DynamicResource Nvt.Focus.RingBrush}" BorderThickness="{DynamicResource Nvt.Focus.RingThickness}"
                   CornerRadius="{DynamicResource Nvt.Shape.FocusCornerRadius}" />
         </Grid>
       </ControlTemplate>
     </Setter>
+  </Style>
+  <!-- The ring margin is a style value, so that a view with touching rows can move the ring inside the header. -->
+  <Style Selector="Expander /template/ ToggleButton#ExpanderHeader /template/ Border#ExpanderFocusRing">
+    <Setter Property="Margin" Value="{DynamicResource Nvt.Controls.FocusRingMargin}" />
   </Style>
   <Style Selector="Expander.section /template/ ToggleButton#ExpanderHeader">
     <Setter Property="Height" Value="{DynamicResource Nvt.Expander.SectionHeaderHeight}" />

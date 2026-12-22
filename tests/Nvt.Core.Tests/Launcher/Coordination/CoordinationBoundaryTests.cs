@@ -3,27 +3,25 @@
 using Nvt.Core.Launcher.Activation;
 using Nvt.Core.Launcher.Contracts;
 using Nvt.Core.Launcher.Coordination;
-using Nvt.Core.Launcher.Persistence;
+using Nvt.Core.Launcher.Setup;
+using Nvt.Core.TestSupport;
 using Xunit;
 
 namespace Nvt.Core.Tests.Launcher.Coordination;
 
-/// <summary>Characterizes frozen READY and writer budgets and every allowed positive timeout override.</summary>
+/// <summary>Checks writer contention and the supported READY and seed overrides.</summary>
 public sealed class CoordinationBoundaryTests
 {
-    private static readonly ManagedAppVersion Version = ManagedAppVersion.Parse("1.0.0");
-    private static readonly ManagedVersionAdmission Admission = new(Version, "synthetic", new string('a', 64));
-    private static readonly ManagedLauncherIdentity Launcher = ManagedLauncherIdentity.Create(CoordinationFixture.Product,
-        200_000_000, Version, Admission.AdmissionIdentity, Admission.ReleaseManifestSha256, Version, 1,
+    private static readonly ManagedAppVersion _version = ManagedAppVersion.Parse("1.0.0");
+    private static readonly ManagedVersionAdmission _admission = new(_version, "synthetic", new string('a', 64));
+    private static readonly ManagedLauncherIdentity _launcher = ManagedLauncherIdentity.Create(CoordinationFixture.Product,
+        200_000_000, _version, _admission.AdmissionIdentity, _admission.ReleaseManifestSha256, _version, 1,
         CoordinationFixture.Product.LauncherExecutableRelativePath, 1, new string('b', 64));
-    private static readonly ManagedLauncherIdentity[] Launchers = [Launcher];
+    private static readonly ManagedLauncherIdentity[] _launchers = [_launcher];
 
-    /// <summary>The one-tick positive minimum and neighbors of the 20-second default reach both process ports unchanged.</summary>
+    /// <summary>The application READY override does not change the activation writer guard.</summary>
     [Theory]
     [InlineData(1L)]
-    [InlineData(199_999_999L)]
-    [InlineData(200_000_000L)]
-    [InlineData(200_000_001L)]
     [InlineData(long.MaxValue)]
     public async Task PositiveReadyOverridesRemainUnchanged(long ticks)
     {
@@ -35,37 +33,31 @@ public sealed class CoordinationBoundaryTests
             .RunAsync(TestContext.Current.CancellationToken);
         Assert.Equal(ManagedLauncherOutcome.Ready, appResult.Outcome);
         Assert.Equal(TimeSpan.FromTicks(ticks), Assert.Single(process.Deadlines));
-        Assert.Equal(TimeSpan.FromSeconds(5), Assert.Single(app.Waits));
-        var launcherState = new CoordinationLauncherStateStore(app);
-        var launcherProcess = new TraceLauncherProcess(app);
-        LauncherBootstrapResult launcherResult = await new LauncherBootstrapCoordinator(root, app.StatePath, app, launcherState,
-            new TraceLauncherRepository(app, Launchers), launcherProcess, TimeSpan.FromTicks(ticks))
-            .RunAsync(TestContext.Current.CancellationToken);
-        Assert.Equal(LauncherBootstrapOutcome.Ready, launcherResult.Outcome);
-        Assert.Equal(TimeSpan.FromTicks(ticks), Assert.Single(launcherProcess.Deadlines));
-        Assert.All(app.Waits.Skip(1), wait => Assert.Equal(TimeSpan.FromMilliseconds(250), wait));
+        Assert.Equal(ManagedLauncherEntryCoordinator.StartupHangGuard, Assert.Single(app.Waits));
     }
 
-    /// <summary>Null overrides preserve the exact 20-second READY and five-second/250-ms writer defaults.</summary>
-    [Fact]
-    public async Task DefaultDeadlinesAndWriterBudgetsAreExact()
+    /// <summary>Only a writer still held at expiry returns Busy, with no launch or journal changes.</summary>
+    [Theory]
+    [InlineData(59, ManagedLauncherOutcome.Ready, 1)]
+    [InlineData(61, ManagedLauncherOutcome.Busy, 0)]
+    public async Task ActivationWaitsForWriterUntilGuard(int releaseSeconds, ManagedLauncherOutcome expected, int starts)
     {
-        Assert.Equal(TimeSpan.FromSeconds(20), ManagedActivationCoordinator.DefaultReadyDeadline);
-        Assert.Equal(TimeSpan.FromSeconds(20), LauncherBootstrapCoordinator.DefaultReadyDeadline);
-        Assert.Equal(TimeSpan.FromSeconds(5), ManagedActivationCoordinator.DefaultWriterLeaseTimeout);
-        Assert.Equal(TimeSpan.FromMilliseconds(250), LauncherBootstrapCoordinator.StartupWriterLeaseTimeout);
         string root = Path.GetFullPath("synthetic-boundary-root");
-        using var app = new CoordinationStateStore(State(root));
-        var process = new TraceApplicationProcess(app);
-        _ = await new ManagedActivationCoordinator(root, app, new TraceApplicationRepository(app, CoordinationFixture.Product), process)
-            .RunAsync(TestContext.Current.CancellationToken);
-        var launcherProcess = new TraceLauncherProcess(app);
-        _ = await new LauncherBootstrapCoordinator(root, app.StatePath, app, new CoordinationLauncherStateStore(app),
-            new TraceLauncherRepository(app, Launchers), launcherProcess).RunAsync(TestContext.Current.CancellationToken);
-        Assert.Equal(TimeSpan.FromSeconds(20), Assert.Single(process.Deadlines));
-        Assert.Equal(TimeSpan.FromSeconds(20), Assert.Single(launcherProcess.Deadlines));
-        Assert.Equal(TimeSpan.FromSeconds(5), app.Waits[0]);
-        Assert.All(app.Waits.Skip(1), wait => Assert.Equal(TimeSpan.FromMilliseconds(250), wait));
+        VersionManagerState initial = State(root);
+        ManualTimeProvider time = new(DateTimeOffset.UnixEpoch);
+        using CoordinationStateStore app = new(initial)
+        {
+            LeaseOperations = VersionManagerWriteLeaseTestSupport.ContendedFor(time, TimeSpan.FromSeconds(releaseSeconds)),
+        };
+        TraceApplicationProcess process = new(app);
+        ManagedActivationCoordinator coordinator = new(root, app,
+            new TraceApplicationRepository(app, CoordinationFixture.Product), process);
+
+        ManagedLauncherResult result = await coordinator.RunAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(expected, result.Outcome);
+        Assert.Equal(starts, process.Starts.Count);
+        Assert.Equal(CoordinationStateCodec.Encode(initial), CoordinationStateCodec.Encode(app.State));
     }
 
     /// <summary>Zero and negative READY overrides fail at the frozen constructor check without acquiring a writer.</summary>
@@ -82,23 +74,20 @@ public sealed class CoordinationBoundaryTests
         var process = new TraceApplicationProcess(app);
         Assert.Equal("_readyDeadline", Assert.Throws<ArgumentOutOfRangeException>(() =>
             new ManagedActivationCoordinator(root, app, repo, process, TimeSpan.FromTicks(ticks))).ParamName);
-        Assert.Equal("_readyDeadline", Assert.Throws<ArgumentOutOfRangeException>(() =>
-            new LauncherBootstrapCoordinator(root, app.StatePath, app, new CoordinationLauncherStateStore(app),
-                new TraceLauncherRepository(app, Launchers), new TraceLauncherProcess(app), TimeSpan.FromTicks(ticks))).ParamName);
         Assert.Empty(app.Waits);
         Assert.Equal("stateStore", Assert.Throws<ArgumentNullException>(() =>
             new ManagedActivationCoordinator(root, null!, repo, process, TimeSpan.FromTicks(ticks))).ParamName);
         Assert.Equal("appStateStore", Assert.Throws<ArgumentNullException>(() =>
             new LauncherBootstrapCoordinator(root, app.StatePath, null!, new CoordinationLauncherStateStore(app),
-                new TraceLauncherRepository(app, Launchers), new TraceLauncherProcess(app), TimeSpan.FromTicks(ticks))).ParamName);
+                new TraceLauncherRepository(app, _launchers), new TraceLauncherProcess(app))).ParamName);
     }
 
-    /// <summary>Seed writer waits reject zero and negative values before their read-only preflight.</summary>
+    /// <summary>Finite seed writer waits reject zero and negative values before their read-only preflight.</summary>
     [Theory]
     [InlineData(0L)]
     [InlineData(-1L)]
     [InlineData(long.MinValue)]
-    public async Task SeedWriterOverrideMustBePositive(long ticks)
+    public async Task FiniteSeedWriterOverrideMustBePositive(long ticks)
     {
         string root = Path.GetFullPath("synthetic-boundary-root");
         using var app = new CoordinationStateStore(State(root));
@@ -116,16 +105,13 @@ public sealed class CoordinationBoundaryTests
     [InlineData(2_499_999L)]
     [InlineData(2_500_000L)]
     [InlineData(2_500_001L)]
-    [InlineData(49_999_999L)]
-    [InlineData(50_000_000L)]
-    [InlineData(50_000_001L)]
     [InlineData(long.MaxValue)]
     public async Task PositiveSeedWriterOverridesRemainUnchanged(long ticks)
     {
         string root = Path.GetFullPath("synthetic-boundary-root");
         using var destination = new CoordinationStateStore(State(root));
         destination.LoadIssue = VersionManagerStateLoadIssue.Missing;
-        using var seed = new CoordinationStateStore(ManagedVersionSeedPolicy.CreateCanonicalFirstRunSeed(Admission));
+        using var seed = new CoordinationStateStore(ManagedVersionSeedPolicy.CreateCanonicalFirstRunSeed(_admission));
         var bootstrapper = new ManagedVersionSeedBootstrapper(root, destination, seed,
             new TraceApplicationRepository(destination, CoordinationFixture.Product));
         Assert.Equal(ManagedVersionSeedOutcome.Seeded, await bootstrapper.EnsureInitializedAsync(
@@ -142,8 +128,8 @@ public sealed class CoordinationBoundaryTests
     public void CanonicalSeedAdmissionCountHasExactBoundary(int count)
     {
         ManagedVersionAdmission second = new(ManagedAppVersion.Parse("1.0.1"), "second", new string('b', 64));
-        ManagedVersionAdmission[] admissions = count switch { 0 => [], 1 => [Admission], _ => [Admission, second] };
-        VersionManagerState state = VersionManagerState.Create(null, count == 0 ? null : Version, count == 0 ? null : Version,
+        ManagedVersionAdmission[] admissions = count switch { 0 => [], 1 => [_admission], _ => [_admission, second] };
+        VersionManagerState state = VersionManagerState.Create(null, count == 0 ? null : _version, count == 0 ? null : _version,
             admissions, null, null, false);
         Assert.Equal(count == 1, ManagedVersionSeedPolicy.IsCanonicalFirstRunSeed(state));
     }
@@ -157,11 +143,11 @@ public sealed class CoordinationBoundaryTests
     {
         string root = Path.GetFullPath("synthetic-boundary-root");
         using var destination = new CoordinationStateStore(State(root)) { LoadIssue = VersionManagerStateLoadIssue.Missing };
-        using var seed = new CoordinationStateStore(ManagedVersionSeedPolicy.CreateCanonicalFirstRunSeed(Admission));
+        using var seed = new CoordinationStateStore(ManagedVersionSeedPolicy.CreateCanonicalFirstRunSeed(_admission));
         ManagedVersionAdmission second = new(ManagedAppVersion.Parse("1.0.1"), "second", new string('b', 64));
-        ManagedVersionAdmission[] admissions = count switch { 0 => [], 1 => [Admission], _ => [Admission, second] };
+        ManagedVersionAdmission[] admissions = count switch { 0 => [], 1 => [_admission], _ => [_admission, second] };
         ManagedVersionInventory inventory = ManagedVersionInventory.Create(admissions.Select(a => new InstalledVersionSnapshot(
-            a.Version, a.AdmissionIdentity, ManagedVersionIntegrity.Healthy, null, a.Version == Version, a.Version == Version,
+            a.Version, a.AdmissionIdentity, ManagedVersionIntegrity.Healthy, null, a.Version == _version, a.Version == _version,
             ManagedVersionAdmissionState.Admitted, a)));
         var bootstrapper = new ManagedVersionSeedBootstrapper(root, destination, seed, new FixedInventoryRepository(inventory));
         Assert.Equal(count == 1 ? ManagedVersionSeedOutcome.Seeded : ManagedVersionSeedOutcome.DamagedSeedPayload,
@@ -182,6 +168,6 @@ public sealed class CoordinationBoundaryTests
             CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 
-    private static VersionManagerState State(string root) => VersionManagerState.Create(null, Version, Version,
-        [Admission], null, null, false, managedRootIdentity: root);
+    private static VersionManagerState State(string root) => VersionManagerState.Create(null, _version, _version,
+        [_admission], null, null, false, managedRootIdentity: root);
 }

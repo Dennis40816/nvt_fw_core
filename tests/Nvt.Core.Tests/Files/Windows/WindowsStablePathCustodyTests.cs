@@ -3,6 +3,7 @@
 using Nvt.Core.Files.Windows;
 using Xunit;
 
+using TestFiles = Nvt.Core.TestSupport.TestFiles;
 
 namespace Nvt.Core.Tests.Files.Windows;
 
@@ -27,7 +28,7 @@ public sealed class WindowsStablePathCustodyTests
             directoryCount++;
         }
         string payload = Path.Combine(directory, "payload.bin");
-        File.WriteAllBytes(payload, [1, 2, 3]);
+        TestFiles.WriteAllBytes(payload, [1, 2, 3]);
         Assert.True(payload.Length > 260, payload);
         Assert.Equal(
             WindowsStableCustodyIssue.None,
@@ -58,7 +59,7 @@ public sealed class WindowsStablePathCustodyTests
         string root = workspace.PathFor("promoted-root");
         _ = Directory.CreateDirectory(root);
         string payload = Path.Combine(root, "payload.bin");
-        File.WriteAllBytes(payload, [1, 2, 3]);
+        TestFiles.WriteAllBytes(payload, [1, 2, 3]);
         Assert.Equal(
             WindowsStableCustodyIssue.None,
             WindowsStableRelativeWriteRoot.TryAcquire(
@@ -78,7 +79,7 @@ public sealed class WindowsStablePathCustodyTests
             Assert.True(custody.HasSameRootIdentity(heldRoot.RootHandle));
             heldRoot.Dispose();
             _ = Assert.Throws<IOException>(() => Directory.Move(root, root + ".replaced"));
-            _ = Assert.Throws<IOException>(() => File.WriteAllBytes(payload, [9]));
+            _ = Assert.Throws<IOException>(() => TestFiles.WriteAllBytes(payload, [9], FileShare.Read));
             Assert.True(custody.RevalidateClosedTree());
         }
         Directory.Delete(root, recursive: true);
@@ -106,8 +107,8 @@ public sealed class WindowsStablePathCustodyTests
         string executable = Path.Combine(root, "NvtFwCombiner.exe");
         string library = Path.Combine(root, "runtime", "NvtFwCombiner.dll");
         _ = Directory.CreateDirectory(Path.GetDirectoryName(library)!);
-        File.WriteAllBytes(executable, [1, 2, 3]);
-        File.WriteAllBytes(library, [4, 5, 6]);
+        TestFiles.WriteAllBytes(executable, [1, 2, 3]);
+        TestFiles.WriteAllBytes(library, [4, 5, 6]);
 
         WindowsStableCustodyResult acquired =
             WindowsStablePathCustody.TryAcquireImmutableTree(
@@ -118,9 +119,9 @@ public sealed class WindowsStablePathCustodyTests
             acquired.Custody);
 
         Assert.Equal(WindowsStableCustodyIssue.None, acquired.Issue);
-        _ = Assert.Throws<IOException>(() => File.WriteAllBytes(executable, [9]));
-        _ = Assert.Throws<IOException>(() => File.Move(library, library + ".moved"));
-        File.WriteAllText(Path.Combine(root, "unexpected.dll"), "foreign");
+        _ = Assert.Throws<IOException>(() => TestFiles.WriteAllBytes(executable, [9], FileShare.Read));
+        _ = Assert.Throws<IOException>(() => TestFiles.Move(library, library + ".moved"));
+        TestFiles.WriteAllText(Path.Combine(root, "unexpected.dll"), "foreign");
         Assert.False(custody.RevalidateClosedTree());
 
         custody.Dispose();
@@ -137,7 +138,7 @@ public sealed class WindowsStablePathCustodyTests
         string parent = workspace.PathFor("parent");
         _ = Directory.CreateDirectory(parent);
         string file = Path.Combine(parent, "probe.exe");
-        File.WriteAllBytes(file, [1, 2, 3]);
+        TestFiles.WriteAllBytes(file, [1, 2, 3]);
         bool blocked = false;
 
         WindowsStableCustodyResult acquired = WindowsStablePathCustody.TryAcquireFile(
@@ -214,7 +215,7 @@ public sealed class WindowsStablePathCustodyTests
             {
                 if (stage == WindowsStableCustodyStage.AfterMissingRootObservation)
                 {
-                    File.WriteAllText(marker, "{}");
+                    TestFiles.WriteAllText(marker, "{}");
                     created = true;
                 }
             },
@@ -235,16 +236,9 @@ public sealed class WindowsStablePathCustodyTests
         string parent = workspace.PathFor("parent");
         _ = Directory.CreateDirectory(parent);
         string target = workspace.PathFor("target.json");
-        File.WriteAllText(target, "{}");
+        TestFiles.WriteAllText(target, "{}");
         string marker = Path.Combine(parent, "marker.json");
-        try
-        {
-            _ = File.CreateSymbolicLink(marker, target);
-        }
-        catch (UnauthorizedAccessException exception)
-        {
-            Assert.Skip($"Symbolic-link privilege is unavailable: {exception.Message}");
-        }
+        TestSymbolicLinks.CreateFileOrSkip(marker, target);
 
         WindowsStableCustodyResult acquired = WindowsStablePathCustody.TryAcquireFile(
             marker,
@@ -264,15 +258,8 @@ public sealed class WindowsStablePathCustodyTests
         string root = workspace.PathFor("version");
         string target = workspace.PathFor("target.txt");
         _ = Directory.CreateDirectory(root);
-        File.WriteAllText(target, "target");
-        try
-        {
-            _ = File.CreateSymbolicLink(Path.Combine(root, "linked.txt"), target);
-        }
-        catch (UnauthorizedAccessException exception)
-        {
-            Assert.Skip($"Symbolic-link privilege is unavailable: {exception.Message}");
-        }
+        TestFiles.WriteAllText(target, "target");
+        TestSymbolicLinks.CreateFileOrSkip(Path.Combine(root, "linked.txt"), target);
 
         WindowsStableCustodyResult acquired =
             WindowsStablePathCustody.TryAcquireImmutableTree(
@@ -317,7 +304,7 @@ public sealed class WindowsStablePathCustodyTests
              index <= 4097;
              index++)
         {
-            File.WriteAllBytes(Path.Combine(root, $"{index:D5}.bin"), []);
+            TestFiles.WriteAllBytes(Path.Combine(root, $"{index:D5}.bin"), []);
         }
 
         WindowsStableCustodyResult acquired =
@@ -364,7 +351,7 @@ public sealed class WindowsStablePathCustodyTests
         using var workspace = new TestWorkspace();
         string root = workspace.PathFor("version");
         _ = Directory.CreateDirectory(root);
-        File.WriteAllBytes(Path.Combine(root, "payload.bin"), [1, 2, 3]);
+        TestFiles.WriteAllBytes(Path.Combine(root, "payload.bin"), [1, 2, 3]);
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
 
         _ = Assert.ThrowsAny<OperationCanceledException>(() =>
@@ -383,8 +370,8 @@ public sealed class WindowsStablePathCustodyTests
         string released = root + ".released";
         Directory.Move(root, released);
         string releasedPayload = Path.Combine(released, "payload.bin");
-        File.WriteAllBytes(releasedPayload, [4, 5, 6]);
-        Assert.Equal([4, 5, 6], File.ReadAllBytes(releasedPayload));
+        TestFiles.WriteAllBytes(releasedPayload, [4, 5, 6]);
+        Assert.Equal([4, 5, 6], TestFiles.ReadAllBytes(releasedPayload));
     }
 
     /// <summary>The declared installed-file ceiling including admission remains admissible.</summary>
@@ -399,7 +386,7 @@ public sealed class WindowsStablePathCustodyTests
              index < 4097;
              index++)
         {
-            File.WriteAllBytes(Path.Combine(root, $"{index:D5}.bin"), []);
+            TestFiles.WriteAllBytes(Path.Combine(root, $"{index:D5}.bin"), []);
         }
 
         WindowsStableCustodyResult acquired =
@@ -450,7 +437,7 @@ public sealed class WindowsStablePathCustodyTests
         using var workspace = new TestWorkspace();
         string root = workspace.PathFor("version");
         _ = Directory.CreateDirectory(Path.Combine(root, "one", "two"));
-        File.WriteAllBytes(Path.Combine(root, "one", "payload.bin"), [1]);
+        TestFiles.WriteAllBytes(Path.Combine(root, "one", "payload.bin"), [1]);
         var limits = new WindowsStableTreeLimits(
             maximumFiles: 1,
             maximumDirectories: 1,
@@ -475,7 +462,7 @@ public sealed class WindowsStablePathCustodyTests
         using var workspace = new TestWorkspace();
         string root = workspace.PathFor("version");
         _ = Directory.CreateDirectory(Path.Combine(root, "one", "two"));
-        File.WriteAllBytes(Path.Combine(root, "one", "payload.bin"), [1]);
+        TestFiles.WriteAllBytes(Path.Combine(root, "one", "payload.bin"), [1]);
         var limits = new WindowsStableTreeLimits(1, 2, 1);
 
         WindowsStableCustodyResult acquired = WindowsStablePathCustody.TryAcquireImmutableTree(

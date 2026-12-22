@@ -29,7 +29,10 @@ public sealed partial class VersionManagementExperienceInstallResultBoundaryTest
             InstallResultOverride = new(
                 candidate,
                 ManagedVersionInstallIssue.PromotionFailed,
-                WasAlreadyInstalled: false),
+                WasAlreadyInstalled: false)
+            {
+                FailureDetail = "promotion-rename:Unavailable",
+            },
         };
         using VersionManagementExperience experience = CreateExperience(
             active,
@@ -43,6 +46,7 @@ public sealed partial class VersionManagementExperienceInstallResultBoundaryTest
             TestContext.Current.CancellationToken);
 
         Assert.Equal(ManagedVersionInstallIssue.PromotionFailed, result.Install.Issue);
+        Assert.Equal("promotion-rename:Unavailable", result.Install.FailureDetail);
         Assert.Null(result.Install.Admission);
         Assert.DoesNotContain(result.Snapshot.State!.Admissions, item => item.Version == candidate.Version);
         Assert.Null(result.Snapshot.State.PendingMutation);

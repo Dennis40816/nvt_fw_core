@@ -18,7 +18,7 @@ public sealed class RuntimeQueryCommandConfirmationTests
         var args = new Dictionary<string, string>(StringComparer.Ordinal) { ["CaseKey"] = " unchanged ", ["confirm"] = "invalid" };
         var expected = RuntimeQueryResponseEnvelope.Success(null);
         var calls = 0;
-        Task<RuntimeQueryResponseEnvelope> Handler(RuntimeQueryInvocation invocation, IReadOnlyDictionary<string, string>? received, CancellationToken cancellationToken)
+        Task<RuntimeQueryResponseEnvelope> HandlerAsync(RuntimeQueryInvocation invocation, IReadOnlyDictionary<string, string>? received, CancellationToken cancellationToken)
         {
             calls++;
             Assert.Same(args, received);
@@ -27,8 +27,8 @@ public sealed class RuntimeQueryCommandConfirmationTests
 
         var handlers = new Dictionary<string, Func<IReadOnlyDictionary<string, string>?, CancellationToken, Task<RuntimeQueryResponseEnvelope>>>(StringComparer.Ordinal)
         {
-            ["probe"] = (args, token) => Handler(RuntimeQueryInvocation.Runtime, args, token),
-            ["ping"] = (args, token) => Handler(RuntimeQueryInvocation.Runtime, args, token)
+            ["probe"] = (args, token) => HandlerAsync(RuntimeQueryInvocation.Runtime, args, token),
+            ["ping"] = (args, token) => HandlerAsync(RuntimeQueryInvocation.Runtime, args, token)
         };
         var dictionaryRouter = new RuntimeQueryCommandRouter(handlers);
         var router = new RuntimeQueryCommandRouter(handlers.Select(pair =>
@@ -120,19 +120,7 @@ public sealed class RuntimeQueryCommandConfirmationTests
 
         foreach (var row in RuntimeQueryCommandCases.MissingArguments)
         {
-            await AssertGuardOffMatchesAsync(new RuntimeQueryRequest("1", "probe", (IReadOnlyDictionary<string, string>?)row[0]), "1", args =>
-            {
-                var integer = RuntimeQueryArgumentParser.TryGetIntArg(args, "value", 1, 2, out var intValue, out var intError);
-                var list = RuntimeQueryArgumentParser.TryGetIntListArg(args, "value", 1, 2, out var listValue, out var listError);
-                var number = RuntimeQueryArgumentParser.TryGetDoubleArg(args, "value", 1, 2, out var doubleValue, out var doubleError);
-                var text = RuntimeQueryArgumentParser.TryGetStringArg(args, "value", out var textValue, out var textError);
-                var boolean = RuntimeQueryArgumentParser.TryGetBoolArg(args, "value", out var boolValue, out var boolError);
-                return RuntimeQueryResponseEnvelope.Success(new
-                {
-                    integer, intValue, intError, list, listValue, listError, number, doubleValue, doubleError,
-                    text, textValue, textError, boolean, boolValue, boolError
-                });
-            });
+            await AssertGuardOffMatchesAsync(new RuntimeQueryRequest("1", "probe", (IReadOnlyDictionary<string, string>?)row[0]), "1", ParseEveryArgumentKind);
         }
     }
 
@@ -144,14 +132,14 @@ public sealed class RuntimeQueryCommandConfirmationTests
         var args = confirm is null ? null : new Dictionary<string, string>(StringComparer.Ordinal) { ["confirm"] = confirm };
         var expected = RuntimeQueryResponseEnvelope.Success(null);
         var calls = 0;
-        Task<RuntimeQueryResponseEnvelope> Handler(RuntimeQueryInvocation invocation, IReadOnlyDictionary<string, string>? received, CancellationToken cancellationToken)
+        Task<RuntimeQueryResponseEnvelope> HandlerAsync(RuntimeQueryInvocation invocation, IReadOnlyDictionary<string, string>? received, CancellationToken cancellationToken)
         {
             calls++;
             Assert.Null(received);
             return Task.FromResult(expected);
         }
 
-        var router = new RuntimeQueryCommandRouter([new("probe", risk, Handler)], requireConfirmation: true);
+        var router = new RuntimeQueryCommandRouter([new("probe", risk, HandlerAsync)], requireConfirmation: true);
         var task = router.RouteAsync(" PROBE ", args, TestContext.Current.CancellationToken);
         var response = await task;
         Assert.Equal(runs ? expected : RuntimeQueryResponseEnvelope.Failure(code!, message!), response);
@@ -249,12 +237,39 @@ public sealed class RuntimeQueryCommandConfirmationTests
         return AssertGuardOffMatchesAsync(new RuntimeQueryRequest("1", "probe", args), "1", result);
     }
 
+    private static RuntimeQueryResponseEnvelope ParseEveryArgumentKind(IReadOnlyDictionary<string, string>? args)
+    {
+        var integer = RuntimeQueryArgumentParser.TryGetIntArg(args, "value", 1, 2, out var intValue, out var intError);
+        var list = RuntimeQueryArgumentParser.TryGetIntListArg(args, "value", 1, 2, out var listValue, out var listError);
+        var number = RuntimeQueryArgumentParser.TryGetDoubleArg(args, "value", 1, 2, out var doubleValue, out var doubleError);
+        var text = RuntimeQueryArgumentParser.TryGetStringArg(args, "value", out var textValue, out var textError);
+        var boolean = RuntimeQueryArgumentParser.TryGetBoolArg(args, "value", out var boolValue, out var boolError);
+        return RuntimeQueryResponseEnvelope.Success(new
+        {
+            integer,
+            intValue,
+            intError,
+            list,
+            listValue,
+            listError,
+            number,
+            doubleValue,
+            doubleError,
+            text,
+            textValue,
+            textError,
+            boolean,
+            boolValue,
+            boolError
+        });
+    }
+
     private static async Task<RuntimeQueryResponseEnvelope> AssertGuardOffMatchesAsync(
         RuntimeQueryRequest? request, string version,
         Func<IReadOnlyDictionary<string, string>?, RuntimeQueryResponseEnvelope>? result = null, string name = "probe")
     {
         var calls = 0;
-        Task<RuntimeQueryResponseEnvelope> Handler(RuntimeQueryInvocation invocation, IReadOnlyDictionary<string, string>? args, CancellationToken cancellationToken)
+        Task<RuntimeQueryResponseEnvelope> HandlerAsync(RuntimeQueryInvocation invocation, IReadOnlyDictionary<string, string>? args, CancellationToken cancellationToken)
         {
             calls++;
             Assert.Same(request!.Args, args);
@@ -263,9 +278,9 @@ public sealed class RuntimeQueryCommandConfirmationTests
 
         var dictionaryRouter = new RuntimeQueryCommandRouter(new Dictionary<string, Func<IReadOnlyDictionary<string, string>?, CancellationToken, Task<RuntimeQueryResponseEnvelope>>>(StringComparer.Ordinal)
         {
-            [name] = (args, token) => Handler(RuntimeQueryInvocation.Runtime, args, token)
+            [name] = (args, token) => HandlerAsync(RuntimeQueryInvocation.Runtime, args, token)
         });
-        var router = new RuntimeQueryCommandRouter([new(name, RuntimeQueryCommandRisk.WritesData, Handler)], requireConfirmation: false);
+        var router = new RuntimeQueryCommandRouter([new(name, RuntimeQueryCommandRisk.WritesData, HandlerAsync)], requireConfirmation: false);
         var baseline = await dictionaryRouter.ExecuteAsync(request, version, TestContext.Current.CancellationToken);
         var baselineCalls = calls;
         calls = 0;

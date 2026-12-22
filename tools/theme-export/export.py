@@ -24,15 +24,17 @@ SRC = 'src/Nvt.Core.Avalonia/'
 
 # (Core path relative to the repository root, exported path relative to the staging root, reason)
 THEME_AXAML = [
-    'ThemeTokens', 'ControlTokens', 'ChoiceTokens', 'DividerTokens', 'FormTokens', 'ListTokens', 'TabTokens',
+    'ThemeTokens', 'ControlTokens', 'ChoiceTokens', 'DividerTokens', 'FormTokens', 'InlineInputTokens', 'ListTokens', 'TabTokens',
     'ToggleTokens', 'ButtonToneTokens', 'NfcLegacyFontTokens', 'ShapePill', 'ShapeSquare', 'RestFillNone', 'RestFillSoft',
     'ButtonStyles', 'ChoiceStyles', 'DividerStyles', 'ExpanderStyles', 'FormStyles', 'ListStyles', 'MenuStyles',
     'ProgressStyles', 'ScrollStyles', 'TabStyles', 'TextStyles', 'ToggleStyles',
 ]
 THEME_CS = [
+    'AccentBrush', 'ButtonTone', 'ThemeSeeds',
     'FocusRingRadiusConverter', 'MenuCornerRadiusConverter', 'ProgressRadiusConverter',
     'ThemeRestFill', 'ThemeRestFills', 'ThemeShape', 'ThemeShapes',
 ]
+THEMING_CS = ['ColorContrast', 'ColorMix', 'ColorSeed', 'Oklch', 'Srgb']
 ALLOWLIST = []
 for name in THEME_AXAML:
     reason = 'theme token or style (first batch)'
@@ -42,6 +44,9 @@ for name in THEME_AXAML:
 for name in THEME_CS:
     ALLOWLIST.append((f'{SRC}Theme/{name}.cs', f'src/{PACKAGE}/Theme/{name}.cs',
                       'converter or shape helper that the styles reference (first batch)'))
+for name in THEMING_CS:
+    ALLOWLIST.append((f'src/Nvt.Core/Theming/{name}.cs', f'src/{PACKAGE}/Theming/{name}.cs',
+                      'color math used by the accent brushes and theme seeds'))
 ALLOWLIST += [
     (f'{SRC}Icons/IconResources.axaml', f'src/{PACKAGE}/Icons/IconResources.axaml', 'icon name table (first batch)'),
     (f'{SRC}Icons/IconStyles.axaml', f'src/{PACKAGE}/Icons/IconStyles.axaml', 'icon text style (first batch)'),
@@ -91,6 +96,7 @@ def transform(path, text):
     text = text.replace('avares://Nvt.Core.Avalonia/', f'avares://{PACKAGE}/')
     text = text.replace('Nvt.Core.Avalonia.Icons', f'{PACKAGE}.Icons')
     text = text.replace('Nvt.Core.Avalonia.Theme', f'{PACKAGE}.Theme')
+    text = text.replace('Nvt.Core.Theming', f'{PACKAGE}.Theming')
     if path.endswith('FontRoles.axaml'):
         # The font files are not part of this package. The host registers them. Keep only the family names.
         text = re.sub(r'avares://[^#<]*#', '', text)
