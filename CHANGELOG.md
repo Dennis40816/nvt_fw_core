@@ -8,6 +8,7 @@ Each `core-v*` release ships `Nvt.Core` and `Nvt.Core.Avalonia` with the same ve
 
 ### Added
 
+- `Nvt.Core.Files.Windows.WindowsFileLease` holds one file on a local fixed drive open for reading. Until disposal, the file cannot be written, deleted or renamed, and its ancestor folders cannot be deleted or renamed. `TryAcquire` returns null when the path is not accepted, a level is a link or another reparse point, or the file cannot be held. It is Windows only and returns null elsewhere.
 - `Nvt.Core.Avalonia` adds six live `Thickness` tokens for button, status chip and soft toggle outlines: `Nvt.Button.BorderThickness` (1), `Nvt.Button.PrimaryPressedBorderThickness` (2), `Nvt.Button.MarkedBorderThickness` (2), `Nvt.ChipStatus.BorderThickness` (1), `Nvt.Toggle.SoftCheckedBorderThickness` (1) and `Nvt.Toggle.SoftCheckedPointerOverBorderThickness` (2). Application and window resources can override them, including after controls are shown. Defaults preserve the existing outlines.
 - `Nvt.Core.Avalonia` adds four more live `Thickness` tokens for the frames of `CollapsiblePanel`, `WorkspaceShell` and `NumberScrubber`: `Nvt.Panel.BorderThickness` (1), `Nvt.Panel.DividerThickness` (0,1,0,0), `Nvt.NumberScrubber.BorderThickness` (1) and `Nvt.NumberScrubber.SpinBorderThickness` (1,0,0,0). They live in `ThemeTokens.axaml`. Defaults preserve the existing outlines.
 
