@@ -91,6 +91,12 @@ public static class WindowsFileHandles
         SafeFileHandle parent, string name, uint desiredAccess, uint shareAccess,
         uint createOptions, uint createDisposition, out SafeFileHandle handle);
 }
+public sealed class WindowsFileLease : IDisposable
+{
+    public static WindowsFileLease? TryAcquire(string absolutePath);
+    public FileStream Stream { get; }
+    public void Dispose();
+}
 ```
 
 `FileSizeLimitExceededException` has constructors `(long observedBytes, long maximumBytes)` and `(long observedBytes, long maximumBytes, bool isCaptureStorageLimit)`. Its read-only properties are `ObservedBytes`, `MaximumBytes`, and `IsCaptureStorageLimit`. The two-argument constructor sets the flag to `false`. Both constructors require a nonnegative observed length and a positive maximum, checking the observed length first.
@@ -250,7 +256,7 @@ dotnet test Nvt.Core.sln --no-build
 
 `WindowsSetupPathCustody` shares the read-only staging-child observation open, and `WindowsStablePathCustody` shares the two-probe exact-missing observation while retaining entry-specific native open flags and access rights.
 
-`Nvt.Core.Files.Windows` owns the sole internal Windows native path, promotion and relative write-tree implementation. These types are internal collaborators for Core consumers. The only public Windows surface is `WindowsFileHandles` and `WindowsStablePathIdentity`: `OpenIdentityHandle` opens a path with zero desired access and full sharing, `TryGetIdentity` and `TryGetAttributes` read a borrowed handle and return the Win32 error, and `CreateRelative` opens one child of a directory handle and returns the raw NTSTATUS. The four `CreateRelative` flag values go unchanged to `NtCreateFile`, and a name that is not one path component returns `STATUS_OBJECT_NAME_INVALID` with an invalid handle. These members are Windows only; on other platforms the native calls throw. `ReadUnixIdentity` is the non-Windows counterpart and throws on Windows. Each method forwards to the stable custody implementation. `WindowsStablePathCustodyNativeTests` covers these forwards. Native structures, constructors, snapshots and deterministic test hooks stay internal.
+`Nvt.Core.Files.Windows` owns the sole internal Windows native path, promotion and relative write-tree implementation. These types are internal collaborators for Core consumers. The public Windows surface is `WindowsFileLease` (below), `WindowsFileHandles` and `WindowsStablePathIdentity`: `OpenIdentityHandle` opens a path with zero desired access and full sharing, `TryGetIdentity` and `TryGetAttributes` read a borrowed handle and return the Win32 error, and `CreateRelative` opens one child of a directory handle and returns the raw NTSTATUS. The four `CreateRelative` flag values go unchanged to `NtCreateFile`, and a name that is not one path component returns `STATUS_OBJECT_NAME_INVALID` with an invalid handle. These members are Windows only; on other platforms the native calls throw. `ReadUnixIdentity` is the non-Windows counterpart and throws on Windows. Each method forwards to the stable custody implementation. `WindowsStablePathCustodyNativeTests` covers these forwards. Native structures, constructors, snapshots and deterministic test hooks stay internal.
 
 The required immutable-tree seam is:
 
@@ -279,6 +285,28 @@ Acquisition normalizes local fixed-volume absolute paths and rejects relative, U
 `TryAcquireFile`, `TryAcquireWritableParent`, `TryAcquirePromotableTree`, and the delete-capable acquisition methods retain their separate sharing contracts. Missing-child evidence requires two observations below the same held parent and does not collapse inaccessible ancestors or a creation race into absence. `TryClone` duplicates existing handles rather than reacquiring by path, preserves sharing, and independently owns every duplicate. Failed acquisition, cancellation, interrupted cloning and hook faults release partial ownership. Borrowed held roots remain caller-owned.
 
 `OpenReadOnlyFile` transfers a duplicate into a caller-owned stream. Its fixed stream buffer is 4,096 bytes. Complete reads use `BoundedFileReader.ReadAndHashAsync` with its existing 65,536-byte buffer, trailing-byte probe and final length/position checks; custody adds no private hash loop.
+
+### Read-only file lease
+
+`WindowsFileLease.TryAcquire(absolutePath)` wraps `TryAcquireFile` for a host that must keep one file unchanged while another process reads it.
+
+```csharp
+using WindowsFileLease? lease = WindowsFileLease.TryAcquire(scriptPath);
+if (lease is null)
+{
+    return false;
+}
+// Read lease.Stream, then keep the lease until the child process has exited.
+```
+
+- The path must be fully qualified and on a local fixed drive. UNC and device paths, drive roots, alternate data streams, folders and missing files are refused.
+- Every level is opened without following links. A link or another reparse point at any level is refused.
+- Until disposal, the file cannot be written, deleted or renamed, and no ancestor folder can be deleted or renamed. Other files in those folders stay writable.
+- Every held level is checked against its path again before the lease is returned.
+- `TryAcquire` returns null on any of these refusals, including a file that another handle can still write. It gives no reason. It throws `IOException` if the stream cannot be created from the held handle, and nothing stays locked. On other platforms than Windows it always returns null.
+- The lease owns `Stream`. Disposing only the stream releases nothing; dispose the lease. Repeated disposal is harmless.
+
+Frozen source for this lease: NFC `origin/1.3.0`, commit `1599130b6d8569dd431628788a24fcfbe33c221a`, `OpenWindowsFile` in `src/NvtFwCombiner.Infrastructure/ExternalTools/StagedArtifactFileLease.cs` and `src/NvtFwCombiner.Platform/Files/WindowsNoFollowPath*.cs`. Path restrictions, access and share flags and identity checks are the same. Known differences: the stream reads a duplicate of the held file handle, so disposing the stream alone leaves the file locked; an I/O or access exception while the path is opened returns null instead of propagating; the NFC test hook is internal. `RejectsFileSwappedForLinkDuringAcquisition` and `LocksFileAndAncestorsUntilDisposed` in `WindowsFileLeaseTests` port the two NFC cases of `StagedArtifactFileLeaseTests`.
 
 ### Promotion and relative write contract
 
