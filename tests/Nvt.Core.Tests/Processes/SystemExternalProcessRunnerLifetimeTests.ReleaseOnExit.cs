@@ -21,6 +21,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
         }
 
         using var workspace = TestWorkspace.Create();
+        using var children = EndChildrenBeforeCleanup();
         var capacity = new ExternalProcessCapacity(1);
         var termination = new TerminationSeam();
         var phases = new PhaseRecorder();
@@ -73,6 +74,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
         }
 
         using var workspace = TestWorkspace.Create();
+        using var children = EndChildrenBeforeCleanup();
         var capacity = new ExternalProcessCapacity(1);
         var phases = new PhaseRecorder();
         var exit = new ExitSeam();
@@ -102,6 +104,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
         }
 
         using var workspace = TestWorkspace.Create();
+        using var children = EndChildrenBeforeCleanup();
         var capacity = new ExternalProcessCapacity(1);
         var phases = new PhaseRecorder();
         using var resource = new ReleaseRecorder(static () => throw new IOException("Injected release failure."));
@@ -166,7 +169,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
         Assert.Equal(0, resource.Releases);
     }
 
-    private static SystemExternalProcessRunner CreateReleaseRunner(
+    private SystemExternalProcessRunner CreateReleaseRunner(
         Action<Process> terminateTree,
         PhaseRecorder phases,
         ExternalProcessCapacity capacity,
@@ -178,7 +181,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
             TerminateTree = terminateTree,
             Observe = phases.Record,
             Capacity = capacity,
-            ObserveExit = exit.ObserveAsync,
+            ObserveExit = Tracking(exit.ObserveAsync),
         });
     }
 
@@ -190,7 +193,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
 
         internal bool CanBeStopped { get; private set; }
 
-        internal bool ChildHasExited => _process!.HasExited;
+        internal bool ChildHasExited => _process!.WaitForExit(0);
 
         internal Task ObserveAsync(Process process, CancellationToken stopObservation)
         {
