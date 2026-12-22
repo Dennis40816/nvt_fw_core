@@ -21,6 +21,10 @@ The public C# API does not change. `Nvt.Core.Avalonia` and `Nvt.Core.TestSupport
 
 - `Nvt.Core` `SystemExternalProcessRunner` no longer treats a child that is still being torn down as exited. On Windows the exit code can be readable before the process object is signaled, while the child still holds its output pipes. A busy machine then could report `OutputStreamHeldOpen` or `TerminationUnconfirmed` for a child that had finished normally. The runner now waits for the process object, within the same timeout and cancellation. The public API does not change.
 
+### Known limitations
+
+- On a very busy machine `Nvt.Core` `SystemExternalProcessRunner` can report `TerminationUnconfirmed`. A run has one 5 s cleanup deadline. When a child exits while a descendant still holds its output, the runner first waits 2 s and then ends the process tree, so `Process.Kill(entireProcessTree: true)` has about 3 s. If it has not returned by the deadline, the result is `TerminationUnconfirmed` instead of `OutputStreamHeldOpen`. 0.9.17 does the same. This release does not change the product time limits; a later release will evaluate them.
+
 ## 0.9.17 - 2026-12-19
 
 Tag `core-v0.9.17` on commit `<pending>` (#<pending>).
