@@ -56,7 +56,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
                     }
 
                     // A child that outlives this bound makes the workspace cleanup fail and name the directory.
-                    _ = child.WaitForExit(_watchdog);
+                    _ = child.WaitForExit(Watchdog);
                 }
             }
         }

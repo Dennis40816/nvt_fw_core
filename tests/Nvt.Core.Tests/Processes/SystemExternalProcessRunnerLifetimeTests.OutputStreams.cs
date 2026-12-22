@@ -442,7 +442,7 @@ public sealed partial class SystemExternalProcessRunnerLifetimeTests
         {
             using var process = Process.GetProcessById(processId);
             process.Kill(entireProcessTree: true);
-            _ = process.WaitForExit(_watchdog);
+            _ = process.WaitForExit(Watchdog);
         }
         catch (ArgumentException)
         {
