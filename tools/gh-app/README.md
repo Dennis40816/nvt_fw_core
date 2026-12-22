@@ -299,7 +299,8 @@ This function creates one repository. It only creates: it never deletes, renames
 Only this function asks the token helper for the creation permission, with `-IncludeRepositoryCreation`.
 The helper then requests `metadata: read` and `repository_creation: write` and no `repositories` list, because the new repository does not exist yet.
 It adds no other permission to that token.
-A helper without the switch is not called.
+A helper that does not declare the switch in its `param` block is not called.
+GitHub says that the creating App gets access to the new repository. When a later push cannot get a token, check the repository list on the installation page.
 If GitHub did not grant the permission, the helper says `Installation token lacks the requested repository creation permission.`
 
 The App needs the repository permission "Repository creation: Read and write". The owner sets it on the App's permissions page and accepts it on the installation page.

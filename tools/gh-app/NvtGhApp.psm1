@@ -1579,8 +1579,10 @@ function New-GhAppRepository {
     }
     if (-not $LogPath) { $LogPath = Join-Path (Split-Path (Get-GhAppConfigPath $context.owner $context.repo)) 'repo-create.log' }
     $LogPath = Get-GhAppWriteLogPath $context $LogPath 'repository creation'
-    # A helper without this switch ignores it and returns the normal write token, so it is not called at all.
-    if (-not [IO.File]::ReadAllText($context.tokenHelperPath).Contains('IncludeRepositoryCreation')) {
+    # A helper without this switch can swallow it and return the normal write token, so its parameters are read first.
+    $block = [Management.Automation.Language.Parser]::ParseFile($context.tokenHelperPath, [ref]$null, [ref]$null).ParamBlock
+    $declared = @(if ($block) { $block.Parameters | ForEach-Object { $_.Name.VariablePath.UserPath } })
+    if ('IncludeRepositoryCreation' -notin $declared) {
         throw 'The token helper does not support -IncludeRepositoryCreation. The owner updates the helper first.'
     }
     $full = "$Owner/$Name"

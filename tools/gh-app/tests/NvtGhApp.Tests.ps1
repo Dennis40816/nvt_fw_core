@@ -652,7 +652,9 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
             @(Get-Calls).Count | Should Be 0
         }
         It 'does not call a token helper that lacks the creation switch' {
-            [IO.File]::WriteAllText($script:ConfigValues.tokenHelperPath, "[Console]::Out.Write('ghs_' + 'FAKE')")
+            # Naming the switch in a comment is not declaring it.
+            [IO.File]::WriteAllText($script:ConfigValues.tokenHelperPath,
+                "param([Parameter(ValueFromRemainingArguments)]`$Rest)`n# IncludeRepositoryCreation`n[Console]::Out.Write('ghs_' + 'FAKE')")
             Get-Message { New-GhAppRepository $script:Owner $script:NewName } |
                 Should Be 'The token helper does not support -IncludeRepositoryCreation. The owner updates the helper first.'
             @(Get-Calls).Count | Should Be 0
@@ -674,6 +676,19 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
             Get-Message { New-GhAppRepository $script:Owner $script:NewName } |
                 Should Be "HTTP unknown /user/repos (token helper exit 1): Installation token lacks the requested repository creation permission. (after 3 attempts). Repository $script:NewFull is absent."
             @(Get-Calls | Where-Object { $_.Arguments -ccontains 'POST' }).Count | Should Be 0
+        }
+        It 'stops when the existence check fails for another reason than not found' {
+            Set-Responses @(New-PathStep "/repos/$script:NewFull" -ExitCode 1 -ErrorText 'gh: Forbidden (HTTP 403)')
+            Get-Message { New-GhAppRepository $script:Owner $script:NewName } | Should Be "HTTP 403 /repos/$script:NewFull"
+            @(Get-HelperRecords).Count | Should Be 0
+            @(Get-Calls).Count | Should Be 1
+        }
+        It 'creates nothing when the log cannot be written' {
+            Set-Responses @(@(New-CreateSteps)[0..1])
+            Get-Message { New-GhAppRepository $script:Owner $script:NewName -LogPath $script:FixtureRoot } |
+                Should Be 'The repository creation log could not be written.'
+            @(Get-HelperRecords).Count | Should Be 0
+            @(Get-Calls).Count | Should Be 2
         }
         It 'reports a created repository whose default branch is not main' {
             Set-Responses @(New-CreateSteps -Branch master)

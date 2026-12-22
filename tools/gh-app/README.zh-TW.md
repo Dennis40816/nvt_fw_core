@@ -259,7 +259,8 @@ New-GhAppInternalTag -Tag v1.0.0-g.4 -CommitSha '<COMMIT_SHA>' `
 只有這個函式會用 `-IncludeRepositoryCreation` 向 token helper 要求建立權限。
 這時 helper 申請 `metadata: read` 與 `repository_creation: write`，不帶 `repositories` 清單，因為新儲存庫還不存在。
 這個 token 不加其他權限。
-不支援這個參數的 helper 不會被呼叫。
+`param` 區塊沒有宣告這個參數的 helper 不會被呼叫。
+GitHub 說明建立儲存庫的 App 會取得該儲存庫的存取權。之後的 push 拿不到 token 時，到安裝頁確認儲存庫清單。
 GitHub 沒有授予權限時，helper 回報 `Installation token lacks the requested repository creation permission.`
 
 App 需要儲存庫權限 "Repository creation: Read and write"。Owner 在 App 的權限頁設定，再到安裝頁接受。
