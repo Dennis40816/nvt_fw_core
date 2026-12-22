@@ -33,10 +33,7 @@ public sealed partial class ConfirmDialog : Window
     private Button? _dismissButton;
 
     /// <summary>Initializes a new instance of the <see cref="ConfirmDialog"/> class for XAML loading.</summary>
-    public ConfirmDialog()
-    {
-        InitializeComponent();
-    }
+    public ConfirmDialog() => InitializeComponent();
 
     /// <summary>Initializes a new instance of the <see cref="ConfirmDialog"/> class with supplied content.</summary>
     /// <param name="title">The selectable title text.</param>
@@ -80,32 +77,25 @@ public sealed partial class ConfirmDialog : Window
         }
     }
 
-    /// <summary>
-    /// Gets or sets text below the message that states the consequence of the action. Null or white space shows nothing.
-    /// Other text makes the window 440 wide, with a height that follows the content up to 480.
-    /// </summary>
+    /// <summary>Gets or sets text below the message that states the consequence; null or white space shows nothing.</summary>
+    /// <remarks>Shown text makes the window 440 wide, with a height that follows the content up to 480.</remarks>
     public string? ConsequenceText
     {
         get => _consequencesText!.Text;
         set => ShowDetail(_consequencesText!, _consequencesText!, value);
     }
 
-    /// <summary>
-    /// Gets or sets a boxed warning about what the action changes at the next start. Null or white space shows nothing.
-    /// Other text sizes the window as <see cref="ConsequenceText"/> does.
-    /// </summary>
+    /// <summary>Gets or sets a boxed warning about a change at the next start; null or white space shows nothing.</summary>
+    /// <remarks>Shown text sizes the window as <see cref="ConsequenceText"/> does.</remarks>
     public string? NextStartMessage
     {
         get => _nextStartText!.Text;
         set => ShowDetail(_nextStartText!, _nextStartSection!, value);
     }
 
-    /// <summary>
-    /// Gets or sets the text of a third button that leaves the choice open. Null or white space shows no such button.
-    /// The button and Escape close the dialog without a result, as closing the window does: null for
-    /// <c>ShowDialog&lt;bool?&gt;</c>. With the button, the window is sized as for <see cref="ConsequenceText"/>,
-    /// and Cancel moves to the left edge unless it is the default button.
-    /// </summary>
+    /// <summary>Gets or sets the text of a third button that leaves the choice open; null or white space shows none.</summary>
+    /// <remarks>The button and Escape close without a result, so <c>ShowDialog&lt;bool?&gt;</c> returns null. The window then
+    /// has the <see cref="ConsequenceText"/> size, and Cancel moves to the left edge unless it is the default button.</remarks>
     public string? DismissText
     {
         get => _dismissButton!.Content as string;
