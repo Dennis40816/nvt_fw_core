@@ -25,10 +25,43 @@ internal sealed record ExternalProcessRunnerSeams(
         ExternalProcessCleanupTiming.Default,
         static process => process.Kill(entireProcessTree: true),
         BoundedProcessOutputReader.DrainProcessStreamAsync,
-        static (process, cancellationToken) => process.WaitForExitAsync(cancellationToken),
+        ObserveProcessExitAsync,
         Observe: null,
         new ExternalProcessCapacity(ExternalProcessCapacity.DefaultLimit),
         static resource => resource.Dispose(),
         TimeProvider.System,
         static termination => Task.Run(termination));
+
+    private const int CancellationCheckMilliseconds = 50;
+
+    /// <summary>Completes when the child has exited and, on Windows, its process object is signaled.</summary>
+    /// <remarks>
+    /// <see cref="Process.WaitForExitAsync"/> can complete as soon as the exit code is readable. Windows signals the
+    /// process object later, when teardown has closed the child's handles, including its ends of the output pipes. An
+    /// exit reported in between starts the held-output grace for a child that still owns those pipes.
+    /// <see cref="Process.WaitForExit(int)"/> waits on the process object itself.
+    /// </remarks>
+    private static async Task ObserveProcessExitAsync(Process process, CancellationToken cancellationToken)
+    {
+        await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
+        if (!OperatingSystem.IsWindows() || process.WaitForExit(0))
+        {
+            return;
+        }
+
+        // A dedicated thread, like the output drains: a busy thread pool cannot delay the report. The wait returns as
+        // soon as the object is signaled; the interval only bounds how late a cancellation is seen.
+        await Task.Factory.StartNew(
+                () =>
+                {
+                    while (!process.WaitForExit(CancellationCheckMilliseconds))
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                    }
+                },
+                cancellationToken,
+                TaskCreationOptions.LongRunning,
+                TaskScheduler.Default)
+            .ConfigureAwait(false);
+    }
 }
