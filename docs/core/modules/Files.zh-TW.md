@@ -91,6 +91,12 @@ public static class WindowsFileHandles
         SafeFileHandle parent, string name, uint desiredAccess, uint shareAccess,
         uint createOptions, uint createDisposition, out SafeFileHandle handle);
 }
+public sealed class WindowsFileLease : IDisposable
+{
+    public static WindowsFileLease? TryAcquire(string absolutePath);
+    public FileStream Stream { get; }
+    public void Dispose();
+}
 ```
 
 `FileSizeLimitExceededException` 提供 `(long observedBytes, long maximumBytes)` 與 `(long observedBytes, long maximumBytes, bool isCaptureStorageLimit)` 建構式，並公開唯讀屬性 `ObservedBytes`、`MaximumBytes`、`IsCaptureStorageLimit`。兩個參數的建構式將旗標設為 `false`。所有建構式都先檢查觀測長度不可為負值，再檢查上限必須大於零。
@@ -250,7 +256,7 @@ dotnet test Nvt.Core.sln --no-build
 
 `WindowsSetupPathCustody` 共用唯讀 staging child 觀察的開啟流程，`WindowsStablePathCustody` 共用兩次 probe 的精確缺席觀察，並保留各項目類型的原生開啟旗標與存取權限。
 
-`Nvt.Core.Files.Windows` 擁有唯一的 internal Windows 原生路徑、promotion 與相對寫入樹實作。這些型別供 Core 內部協作使用。唯一公開的 Windows 介面是 `WindowsFileHandles` 與 `WindowsStablePathIdentity`：`OpenIdentityHandle` 以零存取權與完整共用開啟路徑，`TryGetIdentity` 與 `TryGetAttributes` 讀取借用的控制代碼並回傳 Win32 錯誤，`CreateRelative` 在目錄控制代碼下開啟一個子項目並回傳原始 NTSTATUS。`CreateRelative` 的四個旗標值原樣傳給 `NtCreateFile`，名稱不是單一路徑元件時回傳 `STATUS_OBJECT_NAME_INVALID` 與無效的控制代碼。這些成員只支援 Windows，其他平台的原生呼叫會擲出例外。`ReadUnixIdentity` 是對應的非 Windows 版本，在 Windows 上會擲出例外。每個方法都轉呼叫 stable custody 實作。`WindowsStablePathCustodyNativeTests` 涵蓋這些轉呼叫。原生結構、建構式、snapshot 及確定性測試 hook 均維持 internal。
+`Nvt.Core.Files.Windows` 擁有唯一的 internal Windows 原生路徑、promotion 與相對寫入樹實作。這些型別供 Core 內部協作使用。公開的 Windows 介面是 `WindowsFileLease`（見下節）、`WindowsFileHandles` 與 `WindowsStablePathIdentity`：`OpenIdentityHandle` 以零存取權與完整共用開啟路徑，`TryGetIdentity` 與 `TryGetAttributes` 讀取借用的控制代碼並回傳 Win32 錯誤，`CreateRelative` 在目錄控制代碼下開啟一個子項目並回傳原始 NTSTATUS。`CreateRelative` 的四個旗標值原樣傳給 `NtCreateFile`，名稱不是單一路徑元件時回傳 `STATUS_OBJECT_NAME_INVALID` 與無效的控制代碼。這些成員只支援 Windows，其他平台的原生呼叫會擲出例外。`ReadUnixIdentity` 是對應的非 Windows 版本，在 Windows 上會擲出例外。每個方法都轉呼叫 stable custody 實作。`WindowsStablePathCustodyNativeTests` 涵蓋這些轉呼叫。原生結構、建構式、snapshot 及確定性測試 hook 均維持 internal。
 
 不可變樹必須使用以下介面：
 
@@ -279,6 +285,28 @@ Core 不會自行擴大上限。admission allowance 保留整棵樹的總空間�
 `TryAcquireFile`、`TryAcquireWritableParent`、`TryAcquirePromotableTree` 與 delete-capable 方法保留不同 sharing 合約。缺少子項目的證據須在同一 held parent 下觀察兩次，不能把無法存取的祖先或建立競態視為缺少。`TryClone` 複製現有 handle，不重新依路徑取得；sharing 不變，每份複本有獨立所有權。取得失敗、取消、中斷 clone 與 hook 故障均釋放部分所有權。借用的 held root 仍屬呼叫端。
 
 `OpenReadOnlyFile` 將複製的 handle 交給呼叫端擁有的串流，固定串流緩衝區為 4,096 位元組。完整讀取使用 `BoundedFileReader.ReadAndHashAsync`，保留其 65,536 位元組緩衝區、尾端一位元組 probe 與最後長度／位置檢查；custody 不新增私有雜湊迴圈。
+
+### 唯讀檔案租約
+
+`WindowsFileLease.TryAcquire(absolutePath)` 包住 `TryAcquireFile`。主機在另一個程序讀檔期間要保持檔案不變時使用。
+
+```csharp
+using WindowsFileLease? lease = WindowsFileLease.TryAcquire(scriptPath);
+if (lease is null)
+{
+    return false;
+}
+// 讀取 lease.Stream，並保留租約直到子程序結束。
+```
+
+- 路徑必須是本機固定磁碟上的完整絕對路徑。UNC 與裝置路徑、磁碟根目錄、alternate data stream、資料夾與不存在的檔案都會拒絕。
+- 每一層開啟時都不跟隨連結。任何一層是連結或其他 reparse point 都會拒絕。
+- 釋放前，檔案不可寫入、刪除或改名，上層資料夾不可刪除或改名。這些資料夾裡的其他檔案仍可寫入。
+- 回傳租約前，會再以路徑核對每一層持有的識別。
+- 上述任一拒絕情況 `TryAcquire` 都回傳 null，包含其他控制代碼仍可寫入的檔案。它不說明原因。無法用持有的控制代碼建立 stream 時會丟出 `IOException`，此時不留下任何鎖定。Windows 以外的平台一律回傳 null。
+- `Stream` 由租約擁有。只釋放 stream 不會解除鎖定，要釋放租約。重複釋放沒有影響。
+
+此租約的凍結來源：NFC `origin/1.3.0`，commit `1599130b6d8569dd431628788a24fcfbe33c221a`，`src/NvtFwCombiner.Infrastructure/ExternalTools/StagedArtifactFileLease.cs` 的 `OpenWindowsFile`，以及 `src/NvtFwCombiner.Platform/Files/WindowsNoFollowPath*.cs`。路徑限制、存取與共用旗標、識別核對都相同。已知差異：stream 讀取的是持有控制代碼的複本，所以只釋放 stream 時檔案仍保持鎖定；開啟路徑期間的 I/O 或存取例外改為回傳 null，不再往外丟；NFC 的測試 hook 是 internal。`WindowsFileLeaseTests` 的 `RejectsFileSwappedForLinkDuringAcquisition` 與 `LocksFileAndAncestorsUntilDisposed` 移植自 `StagedArtifactFileLeaseTests` 的兩個 NFC 案例。
 
 ### Promotion 與相對寫入合約
 

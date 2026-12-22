@@ -8,6 +8,7 @@ Each `core-v*` release ships `Nvt.Core` and `Nvt.Core.Avalonia` with the same ve
 
 ### Added
 
+- `Nvt.Core.Files.Windows.WindowsFileLease` holds one file on a local fixed drive open for reading. Until disposal, the file cannot be written, deleted or renamed, and its ancestor folders cannot be deleted or renamed. `TryAcquire` returns null when the path is not accepted, a level is a link or another reparse point, or the file cannot be held. It is Windows only and returns null elsewhere.
 - `Nvt.Core.Avalonia` adds six live `Thickness` tokens for button, status chip and soft toggle outlines: `Nvt.Button.BorderThickness` (1), `Nvt.Button.PrimaryPressedBorderThickness` (2), `Nvt.Button.MarkedBorderThickness` (2), `Nvt.ChipStatus.BorderThickness` (1), `Nvt.Toggle.SoftCheckedBorderThickness` (1) and `Nvt.Toggle.SoftCheckedPointerOverBorderThickness` (2). Application and window resources can override them, including after controls are shown. Defaults preserve the existing outlines.
 - `Nvt.Core.Avalonia` adds four more live `Thickness` tokens for the frames of `CollapsiblePanel`, `WorkspaceShell` and `NumberScrubber`: `Nvt.Panel.BorderThickness` (1), `Nvt.Panel.DividerThickness` (0,1,0,0), `Nvt.NumberScrubber.BorderThickness` (1) and `Nvt.NumberScrubber.SpinBorderThickness` (1,0,0,0). They live in `ThemeTokens.axaml`. Defaults preserve the existing outlines.
 
@@ -15,9 +16,20 @@ Each `core-v*` release ships `Nvt.Core` and `Nvt.Core.Avalonia` with the same ve
 
 - `Nvt.Core.Fonts` 0.1.2 carries the new component `LICENSE` (Part 1 grant, MIT text and third-party notices) in its package. The font files, the font license texts and the C# API are the same as in 0.1.1. The release tag will be `core-fonts-v0.1.2`.
 
+## 0.9.18 - 2026-12-22
+
+Tag `core-v0.9.18` on commit `e4154df50c1dd6bd2aadb049626f220176035089` of branch `fix/processes/exit-signaled-0.9.17` (#533).
+
+This release is 0.9.17 plus one fix that NFC needs for 1.3.0. The packages are `Nvt.Core`, `Nvt.Core.Avalonia` and `Nvt.Core.TestSupport`.
+The public C# API does not change. `Nvt.Core.Avalonia` and `Nvt.Core.TestSupport` change only their version.
+
 ### Fixed
 
 - `Nvt.Core` `SystemExternalProcessRunner` no longer treats a child that is still being torn down as exited. On Windows the exit code can be readable before the process object is signaled, while the child still holds its output pipes. A busy machine then could report `OutputStreamHeldOpen` or `TerminationUnconfirmed` for a child that had finished normally. The runner now waits for the process object, within the same timeout and cancellation. The public API does not change.
+
+### Known limitations
+
+- On a very busy machine `Nvt.Core` `SystemExternalProcessRunner` can report `TerminationUnconfirmed`. A run has one 5 s cleanup deadline. When a child exits while a descendant still holds its output, the runner first waits 2 s and then ends the process tree, so `Process.Kill(entireProcessTree: true)` has about 3 s. If it has not returned by the deadline, the result is `TerminationUnconfirmed` instead of `OutputStreamHeldOpen`. 0.9.17 does the same. This release does not change the product time limits; a later release will evaluate them.
 
 ## 0.9.17 - 2026-12-19
 
