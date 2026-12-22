@@ -10,6 +10,13 @@ Each `core-v*` release ships `Nvt.Core` and `Nvt.Core.Avalonia` with the same ve
 
 - `Nvt.Core.Fonts` 0.1.2 carries the new component `LICENSE` (Part 1 grant, MIT text and third-party notices) in its package. The font files, the font license texts and the C# API are the same as in 0.1.1. The release tag will be `core-fonts-v0.1.2`.
 
+## 0.9.18 - 2026-12-22
+
+Tag `core-v0.9.18` on commit `<pending>` (#<pending>).
+
+This release is 0.9.17 plus one fix that NFC needs for 1.3.0. The packages are `Nvt.Core`, `Nvt.Core.Avalonia` and `Nvt.Core.TestSupport`.
+The public C# API does not change. `Nvt.Core.Avalonia` and `Nvt.Core.TestSupport` change only their version.
+
 ### Fixed
 
 - `Nvt.Core` `SystemExternalProcessRunner` no longer treats a child that is still being torn down as exited. On Windows the exit code can be readable before the process object is signaled, while the child still holds its output pipes. A busy machine then could report `OutputStreamHeldOpen` or `TerminationUnconfirmed` for a child that had finished normally. The runner now waits for the process object, within the same timeout and cancellation. The public API does not change.
