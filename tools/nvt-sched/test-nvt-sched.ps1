@@ -69,6 +69,8 @@ function Get-PreviousActionXml([string]$Xml) {
     $arguments = [string]$document.Task.Actions.Exec.Arguments
     $arguments = $arguments -replace '^--headless "[^"]+" ', ''
     $document.Task.Actions.Exec.Arguments = $arguments.Replace('-NonInteractive -File ', '-NonInteractive -WindowStyle Hidden -File ')
+    # The pwsh-hidden action was always registered with priority 7.
+    if ($document.Task.Settings.Priority) { $document.Task.Settings.Priority = '7' }
     return $document.OuterXml
 }
 function Get-FrozenLegacyXml([switch]$PreviousAction) {
@@ -265,7 +267,10 @@ function Get-ScheduledTask {
     if ($Scenario -eq 'Failure') { throw 'discard-this-service-error' }
     if ($Scenario -ne 'Missing') {
         $document = ConvertTo-NvtXml (New-NvtDefinition 'commander-tick').Xml
-        if ($Scenario -eq 'Outdated') { $document = ConvertTo-NvtPreviousAction $document }
+        if ($Scenario -eq 'Outdated') {
+            $document = ConvertTo-NvtPreviousAction $document
+            $document.Task.Settings.Priority = '7'
+        }
         if ($Scenario -eq 'Mismatch') { $document.Task.Actions.Exec.Command = 'cmd.exe' }
         $action = [pscustomobject]@{ Execute = [string]$document.Task.Actions.Exec.Command; Arguments = [string]$document.Task.Actions.Exec.Arguments }
         [pscustomobject]@{ TaskName = 'commander-tick'; TaskPath = '\NVT\'; State = 'Ready'; Actions = @($action) }
@@ -309,6 +314,7 @@ function Export-ScheduledTask {
         $registered.Task.Actions.Exec.Command = Get-NvtHostPath
         $arguments = [string]$registered.Task.Actions.Exec.Arguments -replace '^--headless "[^"]+" ', ''
         $registered.Task.Actions.Exec.Arguments = $arguments.Replace('-NonInteractive -File ', '-NonInteractive -WindowStyle Hidden -File ')
+        $registered.Task.Settings.Priority = '7'
     }
     if ($Scenario -eq 'Mismatch') { $registered.Task.Actions.Exec.Command = 'cmd.exe' }
     $registered.OuterXml
@@ -579,6 +585,39 @@ Invoke-NvtCli -Command list -Json:$AsJson
             Assert ((Invoke-NvtCommand list 'commander-tick').Status -ceq 'Installed')
         }
     }
+    Test 'priority 7 from an earlier install is outdated and install upgrades it to 4' {
+        foreach ($operation in 'add', 'install') {
+            foreach ($xml in $script:baseline, $script:registered,
+                (Get-PreviousActionXml $script:baseline), (Get-PreviousActionXml $script:registered)) {
+                # The Scheduler omits Priority when it exports its default, 7.
+                foreach ($element in '<Priority>7</Priority>', '') {
+                    $script:calls.Clear()
+                    $script:taskXml = $xml -replace '<Priority>[47]</Priority>', $element
+                    Assert ($script:taskXml -cnotmatch '<Priority>4<')
+                    Assert ((Invoke-NvtCommand list 'commander-tick').Status -ceq 'DefinitionOutdated')
+                    Reject { Invoke-NvtCommand run 'commander-tick' } 4
+                    Reject { Invoke-NvtCommand remove 'commander-tick' } 4
+                    Assert ('register' -notin $script:calls -and 'start' -notin $script:calls)
+                    $null = Invoke-NvtCommand $operation 'commander-tick'
+                    Assert (@($script:calls | Where-Object { $_ -eq 'register' }).Count -eq 1 -and 'force' -in $script:calls)
+                    Assert ($script:taskXml.Contains('<Priority>4</Priority>'))
+                    Assert ((Invoke-NvtCommand list 'commander-tick').Status -ceq 'Installed')
+                }
+            }
+        }
+    }
+    Test 'only priority 7 counts as outdated and other priorities are refused' {
+        foreach ($priority in 0, 1, 2, 3, 5, 6, 8, 9, 10) {
+            $script:taskXml = $script:baseline.Replace('<Priority>4</Priority>', "<Priority>$priority</Priority>")
+            $original = $script:taskXml
+            Assert ($original -cne $script:baseline)
+            Assert ((Invoke-NvtCommand list 'commander-tick').Status -ceq 'DefinitionMismatch')
+            Reject { Invoke-NvtCommand add 'commander-tick' } 4
+            Reject { Invoke-NvtCommand run 'commander-tick' } 4
+            Assert ($script:taskXml -ceq $original)
+        }
+        Assert ('register' -notin $script:calls -and 'start' -notin $script:calls)
+    }
     Test 'previous action with modified settings is a mismatch and cannot be replaced' {
         foreach ($pair in @(
             @('PT20M', 'PT30M'),
@@ -589,6 +628,7 @@ Invoke-NvtCli -Command list -Json:$AsJson
             @('<ExecutionTimeLimit>PT5M', '<ExecutionTimeLimit>PT6M'),
             @('commander</Author>', 'other</Author>'),
             @('-WindowStyle Hidden', '-WindowStyle Hidden -NoExit'),
+            @('<Priority>7</Priority>', '<Priority>4</Priority>'),
             @('</Actions>', '<Exec><Command>cmd.exe</Command></Exec></Actions>')
         )) {
             $script:taskXml = (Get-PreviousActionXml $script:baseline).Replace($pair[0], $pair[1])
