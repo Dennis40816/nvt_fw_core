@@ -39,7 +39,7 @@ Owner 可以在所有儲存庫之外建立一個 owner 預設檔：`~/.nvt/gh-ap
 Owner 預設檔的檢查與儲存庫設定檔完全相同。
 它的 `owner` 必須等於要求的 owner，且不得含 `repo` 欄位。
 檔案、helper 與 DPAPI 檔都必須在所有儲存庫之外。
-Token helper 仍把每個 token 限縮在呼叫中指定的單一儲存庫。
+Token helper 仍把每個 token 限縮在呼叫中指定的單一儲存庫。唯一例外是 `New-GhAppRepository` 的 token。
 Review ledger 與 issues 寫入記錄不能指向 owner 預設檔。
 
 每個函式都接受選用的 `-Repository OWNER/REPO`，別名是 `-Repo`。
@@ -243,6 +243,30 @@ ref 寫入失敗時，錯誤訊息列出已建立的 tag object，並說明 ref 
 ```powershell
 New-GhAppInternalTag -Tag v1.0.0-g.4 -CommitSha '<COMMIT_SHA>' `
     -Message '<milestone name>' -LogPath ..\tags.log
+```
+
+## New-GhAppRepository
+
+建立一個儲存庫。只做建立：不刪除、不改名、不轉移，也不改可見性。
+
+- `-Owner` 與 `-Name` 必填。`-Owner` 必須等於已匯入設定的 owner，因為 App 的安裝屬於該 owner。
+- 預設建立 private 儲存庫。`-Visibility public` 還要提供 `-OwnerQuote`（owner 原話）與 `-OwnerQuoteTime`。
+- 儲存庫已存在就停止，不做任何變更。
+- 建立時帶第一個 commit（`auto_init`），`Push-GhAppBranch` 才有父 commit 可以推。建立後檢查 owner、可見性與預設分支 `main`。
+- 建立前寫一行 UTC 紀錄；public 時包含原話與時間。紀錄檔是 `-LogPath`，預設為設定檔旁的 `repo-create.log`。
+- 建立請求只送一次。失敗時，錯誤訊息說明儲存庫是存在（present）、不存在（absent）或無法確定（unknown）。
+
+只有這個函式會用 `-IncludeRepositoryCreation` 向 token helper 要求建立權限。
+這時 helper 申請 `metadata: read` 與 `repository_creation: write`，不帶 `repositories` 清單，因為新儲存庫還不存在。
+這個 token 不加其他權限。
+不支援這個參數的 helper 不會被呼叫。
+GitHub 沒有授予權限時，helper 回報 `Installation token lacks the requested repository creation permission.`
+
+App 需要儲存庫權限 "Repository creation: Read and write"。Owner 在 App 的權限頁設定，再到安裝頁接受。
+
+```powershell
+Import-GhAppConfig -Owner OWNER -Repo ANY_EXISTING_REPO
+New-GhAppRepository -Owner OWNER -Name NEW_REPO -Description '<one line>'
 ```
 
 ## Sync-GhAppLabels
@@ -604,7 +628,7 @@ Merge-GhAppTierBPullRequest -Number 7 -ExpectedHeadSha $head -LogPath .\merge.lo
 - 讀取在 status 為 unknown、429 或 5xx 時重試，最多 3 次，間隔 2 秒與 4 秒。第三次失敗後，訊息結尾加上 `(after 3 attempts)`。
 - 寫入一律不重試，因為 GitHub 可能已經套用。例如留言、更新 ref、更新分支與合併。
 - 寫入仍會重試 App token 的申請，最多 3 次。這一步在 gh 啟動前失敗，不會有任何請求送到 GitHub。
-- 所有寫入都只針對 GitHub.com 上的設定儲存庫。
+- 所有寫入都只針對 GitHub.com 上的設定儲存庫。唯一例外是 `New-GhAppRepository`，它為設定中的 owner 建立新儲存庫。
 
 ## 來源與刻意的差異
 
