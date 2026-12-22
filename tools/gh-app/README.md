@@ -45,7 +45,7 @@ The owner default follows the same checks as a repository config.
 Its `owner` must equal the requested owner.
 It must not contain a `repo` field.
 The file, the helper and the DPAPI file must be outside every repository.
-The token helper still limits each token to the one repository named in the call.
+The token helper still limits each token to the one repository named in the call. The only exception is the token of `New-GhAppRepository`.
 The review ledger and the issues write log cannot name the owner default.
 
 Importing a config binds every function to that repository until another import succeeds.
@@ -283,6 +283,31 @@ absent, pointing to the new object, pointing to another object, or unknown. The 
 ```powershell
 New-GhAppInternalTag -Tag v1.0.0-g.4 -CommitSha '<COMMIT_SHA>' `
     -Message '<milestone name>' -LogPath ..\tags.log
+```
+
+## New-GhAppRepository
+
+This function creates one repository. It only creates: it never deletes, renames, transfers or changes the visibility of a repository.
+
+- `-Owner` and `-Name` are mandatory. `-Owner` must equal the owner of the imported config, because the App installation belongs to that owner.
+- The repository is private by default. `-Visibility public` also needs `-OwnerQuote` (the owner's words) and `-OwnerQuoteTime`.
+- It stops when the repository already exists, and changes nothing.
+- It creates the repository with a first commit (`auto_init`), so `Push-GhAppBranch` has a parent to push on. It then checks the owner, the visibility and the default branch `main`.
+- It writes one UTC line before it creates, with the quote and time of a public repository. The log is `-LogPath`, default `repo-create.log` beside the config files.
+- The create request is sent once. When it fails, the error says whether the repository is present, absent or unknown.
+
+Only this function asks the token helper for the creation permission, with `-IncludeRepositoryCreation`.
+The helper then requests `metadata: read` and `repository_creation: write` and no `repositories` list, because the new repository does not exist yet.
+It adds no other permission to that token.
+A helper that does not declare the switch in its `param` block is not called.
+GitHub says that the creating App gets access to the new repository. When a later push cannot get a token, check the repository list on the installation page.
+If GitHub did not grant the permission, the helper says `Installation token lacks the requested repository creation permission.`
+
+The App needs the repository permission "Repository creation: Read and write". The owner sets it on the App's permissions page and accepts it on the installation page.
+
+```powershell
+Import-GhAppConfig -Owner OWNER -Repo ANY_EXISTING_REPO
+New-GhAppRepository -Owner OWNER -Name NEW_REPO -Description '<one line>'
 ```
 
 ## Sync-GhAppLabels
@@ -677,7 +702,7 @@ A failed run on a head cannot be repaired from here. The owner re-runs it, or th
 - A read retries up to three attempts, after 2 and 4 seconds, when its status is unknown, 429 or 5xx. After the third failure the message ends with `(after 3 attempts)`.
 - A write never retries, because GitHub may have applied it. Examples are comments, ref updates, branch updates and merges.
 - A write still retries its App token request up to three attempts. That step fails before gh starts, so nothing reaches GitHub.
-- Every write targets the configured repository on GitHub.com.
+- Every write targets the configured repository on GitHub.com. The only exception is `New-GhAppRepository`, which creates a new repository of the configured owner.
 
 ## Sources and intentional differences
 

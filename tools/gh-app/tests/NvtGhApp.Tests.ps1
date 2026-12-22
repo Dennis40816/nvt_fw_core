@@ -49,13 +49,19 @@ InModuleScope NvtGhApp {
         param([scriptblock]$Action)
         try { $null = & $Action; return 'NO ERROR' } catch { return $_.Exception.Message }
     }
-    function New-ApiStep {
-        param([string]$Suffix, [string]$Method = 'GET', $Value = @{}, [switch]$App,
+    function New-PathStep {
+        param([string]$Path, [string]$Method = 'GET', $Value = @{}, [switch]$App,
             [int]$ExitCode = 0, [string]$ErrorText = '', [string]$RawOutput)
-        $arguments = @('api', "/repos/$script:RepositoryName/$Suffix", '--hostname', 'github.com', '--method', $Method)
+        $arguments = @('api', $Path, '--hostname', 'github.com', '--method', $Method)
         if ($Method -notin @('GET', 'DELETE')) { $arguments += @('--input', '-') }
         $output = $(if ($PSBoundParameters.ContainsKey('RawOutput')) { $RawOutput } else { ConvertTo-Json -InputObject $Value -Depth 30 -Compress })
         @{ Arguments = $arguments; App = [bool]$App; Output = $output; Error = $ErrorText; ExitCode = $ExitCode }
+    }
+    function New-ApiStep {
+        param([string]$Suffix, [string]$Method = 'GET', $Value = @{}, [switch]$App,
+            [int]$ExitCode = 0, [string]$ErrorText = '', [string]$RawOutput)
+        $PSBoundParameters.Remove('Suffix') | Out-Null
+        New-PathStep "/repos/$script:RepositoryName/$Suffix" @PSBoundParameters
     }
     function New-Pr {
         param([string]$Head = $script:HeadSha, [string]$MergeState = 'CLEAN', [string]$State = 'OPEN',
@@ -97,7 +103,8 @@ InModuleScope NvtGhApp {
         }
         $helper = Join-Path $script:FixtureRoot 'helper.ps1'
         $helperSource = @'
-param($Mode, $Owner, $Repo, $ClientId, $InstallationId, $DpapiPath, [switch]$IncludeWorkflowsWrite, [switch]$IncludeIssuesWrite)
+param($Mode, $Owner, $Repo, $ClientId, $InstallationId, $DpapiPath, [switch]$IncludeWorkflowsWrite, [switch]$IncludeIssuesWrite,
+    [switch]$IncludeRepositoryCreation)
 $record = @{ Arguments = $PSBoundParameters; TokenPresent = [bool]$env:GH_TOKEN; DebugPresent = [bool]$env:GH_DEBUG }
 [IO.File]::AppendAllText($env:NVT_GHAPP_HELPER_CALLS, (ConvertTo-Json $record -Compress) + "`n")
 # NVT_GHAPP_HELPER_MESSAGE makes every call fail with that text on stderr.
@@ -252,7 +259,7 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
             $null = Import-GhAppConfig -Owner $script:Owner -Repo $script:RepoName
             Get-Message { Get-GhAppLedgerPath (Get-GhAppContext '') $script:FixtureOwnerConfig } |
                 Should Be 'The review ledger must not name a config, helper, or DPAPI file.'
-            Get-Message { Get-GhAppIssuesLogPath (Get-GhAppContext '') $script:FixtureOwnerConfig } |
+            Get-Message { Get-GhAppWriteLogPath (Get-GhAppContext '') $script:FixtureOwnerConfig 'issues write' } |
                 Should Be 'The issues write log must not name a config, helper, or DPAPI file.'
         }
         foreach ($fieldName in @('owner', 'repo', 'clientId', 'installationId', 'tokenHelperPath', 'dpapiPath', 'botLogin')) {
@@ -565,6 +572,128 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
                 Should Be 'The tag log could not be written.'
             @(Get-Calls).Count | Should Be 2
             @(Get-HelperRecords).Count | Should Be 0
+        }
+    }
+
+    Describe 'Repository creation' {
+        BeforeEach {
+            Reset-Fixture
+            Mock Get-GhAppOwnerConfigPath { $script:FixtureOwnerConfig }
+            Import-Fixture
+            $script:NewName = 'new-repo'
+            $script:NewFull = "$script:Owner/$script:NewName"
+            $script:RepoLog = Join-Path $script:FixtureRoot 'repo-create.log'
+            if ([IO.File]::Exists($script:RepoLog)) { [IO.File]::Delete($script:RepoLog) }
+        }
+        function New-LookupStep {
+            param([switch]$Found, [string]$FullName = $script:NewFull)
+            if ($Found) { New-PathStep "/repos/$FullName" -Value @{ full_name = $FullName } }
+            else { New-PathStep "/repos/$FullName" -ExitCode 1 -ErrorText 'gh: Not Found (HTTP 404)' }
+        }
+        function New-CreateSteps {
+            param([string]$Type = 'User', [string]$Path = '/user/repos', [bool]$Private = $true, [string]$Branch = 'main')
+            New-LookupStep
+            New-PathStep "/users/$script:Owner" -Value @{ login = $script:Owner; type = $Type }
+            New-PathStep $Path POST -App -Value @{ full_name = $script:NewFull; private = $Private; default_branch = $Branch;
+                html_url = "https://github.com/$script:NewFull" }
+        }
+        It 'creates a private repository by default with a token that asks for the creation permission only' {
+            Set-Responses @(New-CreateSteps)
+            $result = New-GhAppRepository -Owner $script:Owner -Name $script:NewName -Description 'A synthetic repository.'
+            $result.Repository | Should Be $script:NewFull
+            $result.Private | Should Be $true
+            $result.DefaultBranch | Should Be 'main'
+            $body = (@(Get-Calls))[2].Input | ConvertFrom-Json
+            $body.name | Should Be $script:NewName
+            $body.private | Should Be $true
+            $body.auto_init | Should Be $true
+            $body.description | Should Be 'A synthetic repository.'
+            $records = @(Get-HelperRecords)
+            $records.Count | Should Be 1
+            $records[0].Arguments.IncludeRepositoryCreation | Should Be $true
+            @($records[0].Arguments.PSObject.Properties.Name | Where-Object { $_ -like 'Include*' }).Count | Should Be 1
+            (Get-GhAppContext '').ContainsKey('includeRepositoryCreation') | Should Be $false
+            $line = @(Get-Content -LiteralPath $script:RepoLog)
+            $line.Count | Should Be 1
+            $line[0] | Should Match "^\S+ repo-create repository=$script:NewFull visibility=private$"
+            Assert-NoToken
+        }
+        It 'uses the organization endpoint for an organization owner' {
+            Set-Responses @(New-CreateSteps -Type Organization -Path "/orgs/$script:Owner/repos")
+            (New-GhAppRepository $script:Owner $script:NewName).Url | Should Be "https://github.com/$script:NewFull"
+        }
+        It 'creates a public repository only with the owner quote and its time, and logs both' {
+            Get-Message { New-GhAppRepository $script:Owner $script:NewName -Visibility public } |
+                Should Be 'A public repository requires OwnerQuote and OwnerQuoteTime.'
+            Get-Message { New-GhAppRepository $script:Owner $script:NewName -Visibility public -OwnerQuote 'make it public' } |
+                Should Be 'A public repository requires OwnerQuote and OwnerQuoteTime.'
+            @(Get-Calls).Count | Should Be 0
+            [IO.File]::Exists($script:RepoLog) | Should Be $false
+            Set-Responses @(New-CreateSteps -Private $false)
+            $result = New-GhAppRepository $script:Owner $script:NewName -Visibility public -OwnerQuote '請公開這個 repo' `
+                -OwnerQuoteTime '2026-01-02T03:04:05+08:00'
+            $result.Private | Should Be $false
+            ((@(Get-Calls))[2].Input | ConvertFrom-Json).private | Should Be $false
+            (Get-Content -LiteralPath $script:RepoLog -Encoding utf8) |
+                Should Match 'visibility=public ownerQuoteTime=2026-01-02T03:04:05\.0000000\+08:00 ownerQuote="請公開這個 repo"$'
+        }
+        It 'stops when the repository exists and changes nothing' {
+            Set-Responses @(New-LookupStep -Found)
+            Get-Message { New-GhAppRepository $script:Owner $script:NewName } |
+                Should Be "Repository $script:NewFull already exists. Nothing was changed."
+            @(Get-HelperRecords).Count | Should Be 0
+            [IO.File]::Exists($script:RepoLog) | Should Be $false
+        }
+        It 'refuses another owner and an invalid name before gh' {
+            Get-Message { New-GhAppRepository 'Example-Owner' $script:NewName } | Should Be "Owner mismatch. Expected $script:Owner."
+            foreach ($name in @('..', 'a/b', 'a b', 'x.git', ('a' * 101))) {
+                Get-Message { New-GhAppRepository $script:Owner $name } | Should Be 'Name must be a valid GitHub repository name.'
+            }
+            @(Get-Calls).Count | Should Be 0
+        }
+        It 'does not call a token helper that lacks the creation switch' {
+            # Naming the switch in a comment is not declaring it.
+            [IO.File]::WriteAllText($script:ConfigValues.tokenHelperPath,
+                "param([Parameter(ValueFromRemainingArguments)]`$Rest)`n# IncludeRepositoryCreation`n[Console]::Out.Write('ghs_' + 'FAKE')")
+            Get-Message { New-GhAppRepository $script:Owner $script:NewName } |
+                Should Be 'The token helper does not support -IncludeRepositoryCreation. The owner updates the helper first.'
+            @(Get-Calls).Count | Should Be 0
+        }
+        foreach ($case in @(@{ Found = $false; State = 'absent' }, @{ Found = $true; State = 'present' })) {
+            It "sends a failed create once and says the repository is $($case.State)" {
+                $steps = @(New-CreateSteps)
+                $steps[2] = New-PathStep '/user/repos' POST -App -ExitCode 1 -ErrorText 'gh: Server Error (HTTP 502)'
+                Set-Responses (@($steps) + @(New-LookupStep -Found:$case.Found))
+                Get-Message { New-GhAppRepository $script:Owner $script:NewName } |
+                    Should Be "HTTP 502 /user/repos. Repository $script:NewFull is $($case.State)."
+                @(Get-Calls | Where-Object { $_.Arguments -ccontains 'POST' }).Count | Should Be 1
+                @(Get-Calls).Count | Should Be 4
+            }
+        }
+        It 'shows the fixed missing permission message and sends no create' {
+            $env:NVT_GHAPP_HELPER_MESSAGE = 'Installation token lacks the requested repository creation permission.'
+            Set-Responses (@(New-CreateSteps)[0..1] + @(New-LookupStep))
+            Get-Message { New-GhAppRepository $script:Owner $script:NewName } |
+                Should Be "HTTP unknown /user/repos (token helper exit 1): Installation token lacks the requested repository creation permission. (after 3 attempts). Repository $script:NewFull is absent."
+            @(Get-Calls | Where-Object { $_.Arguments -ccontains 'POST' }).Count | Should Be 0
+        }
+        It 'stops when the existence check fails for another reason than not found' {
+            Set-Responses @(New-PathStep "/repos/$script:NewFull" -ExitCode 1 -ErrorText 'gh: Forbidden (HTTP 403)')
+            Get-Message { New-GhAppRepository $script:Owner $script:NewName } | Should Be "HTTP 403 /repos/$script:NewFull"
+            @(Get-HelperRecords).Count | Should Be 0
+            @(Get-Calls).Count | Should Be 1
+        }
+        It 'creates nothing when the log cannot be written' {
+            Set-Responses @(@(New-CreateSteps)[0..1])
+            Get-Message { New-GhAppRepository $script:Owner $script:NewName -LogPath $script:FixtureRoot } |
+                Should Be 'The repository creation log could not be written.'
+            @(Get-HelperRecords).Count | Should Be 0
+            @(Get-Calls).Count | Should Be 2
+        }
+        It 'reports a created repository whose default branch is not main' {
+            Set-Responses @(New-CreateSteps -Branch master)
+            Get-Message { New-GhAppRepository $script:Owner $script:NewName } |
+                Should Be "Created $script:NewFull, but private is True and the default branch is master."
         }
     }
 
