@@ -20,6 +20,10 @@ Each `core-v*` release ships `Nvt.Core` and `Nvt.Core.Avalonia` with the same ve
 - `Nvt.Core.Avalonia` `ConfirmDialog` and `WarningDialog` now scroll a long message instead of clipping it. `ConfirmDialog` moves buttons that do not fit on one row to more rows; a label itself does not wrap. A message and labels that fit look as before.
 - `Nvt.Core.Fonts` 0.1.2 carries the new component `LICENSE` (Part 1 grant, MIT text and third-party notices) in its package. The font files, the font license texts and the C# API are the same as in 0.1.1. The release tag will be `core-fonts-v0.1.2`.
 
+### Fixed
+
+- `Nvt.Core.Avalonia` `NumberScrubber` now passes `AutomationProperties.Name` to its inner text box, so a screen reader reads the name of the focused field.
+
 ## 0.9.18 - 2026-12-22
 
 Tag `core-v0.9.18` on commit `e4154df50c1dd6bd2aadb049626f220176035089` of branch `fix/processes/exit-signaled-0.9.17` (#533).

@@ -28,6 +28,8 @@
 
 `ThemeTokens.axaml` 另外提供 `Nvt.NumberScrubber.BorderThickness`（`1`，外框）與 `Nvt.NumberScrubber.SpinBorderThickness`（`1,0,0,0`，拖曳區旁的線）。兩者都是即時的 `Thickness` 資源。`inlineInput` 樣式沿用自己的 `Nvt.Input.Inline.BorderThickness`，不畫拖曳區的線。
 
+焦點在內部的文字框。控制項會把自己的 `AutomationProperties.Name` 傳給這個文字框，螢幕閱讀器才讀得到名稱。
+
 解析使用 `decimal.TryParse`、`NumberStyles.Float` 及 `CultureInfo.InvariantCulture`。接受前後空白、正負號及指數；拒絕千分位分隔符號及文化特定的小數逗號。空白、無效及超出 decimal 範圍的文字不改變 `Value`。編輯期間，每次可解析的文字變更都立即正規化至步長並限制範圍，同時保留輸入文字。Enter 提交並更新文字；Escape 從目前數值更新文字，保留所有即時數值更新。兩者都不結束編輯。失去焦點時提交、結束編輯並更新文字。`IsMixed` 不會自動清除。
 
 滾輪使用實際垂直差值，可要求 Alt。垂直差值為零時忽略。
