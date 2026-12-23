@@ -46,11 +46,17 @@ function Test-GhAppRepositoryPath {
     return $false
 }
 
+# The name rule of one GitHub repository.
+function Test-GhAppRepositoryName {
+    param([string]$Name)
+    $Name -cmatch '^[A-Za-z0-9_.-]{1,100}\z' -and $Name -notin @('.', '..')
+}
+
 function Import-GhAppConfig {
     [CmdletBinding()]
     param([Parameter(Mandatory)][string]$Owner, [Parameter(Mandatory)][string]$Repo)
     $script:Configuration = $null
-    if ($Owner -cnotmatch '^[A-Za-z0-9-]+\z' -or $Repo -cnotmatch '^[A-Za-z0-9_.-]+\z' -or $Repo -in @('.', '..')) {
+    if ($Owner -cnotmatch '^[A-Za-z0-9-]+\z' -or -not (Test-GhAppRepositoryName $Repo)) {
         throw 'Owner and Repo must name one GitHub repository.'
     }
     $path = Get-GhAppConfigPath $Owner $Repo
@@ -145,6 +151,8 @@ function Get-GhAppToken {
         # Only a push that changes workflow files sets this flag, and only for that one call chain.
         if ($Context.ContainsKey('includeWorkflowsWrite') -and $Context.includeWorkflowsWrite) { $arguments += '-IncludeWorkflowsWrite' }
         if ($Context.ContainsKey('includeIssuesWrite') -and $Context.includeIssuesWrite) { $arguments += '-IncludeIssuesWrite' }
+        # Only New-GhAppRepository sets this flag. The helper then returns a token with the creation permission only.
+        if ($Context.ContainsKey('includeRepositoryCreation') -and $Context.includeRepositoryCreation) { $arguments += '-IncludeRepositoryCreation' }
         $process = [Diagnostics.Process]::Start((New-GhAppProcessInfo $executable $arguments))
         $process.StandardInput.Close()
         $outputTask = $process.StandardOutput.ReadToEndAsync()
@@ -159,7 +167,8 @@ function Get-GhAppToken {
         # Only fixed permission messages are safe to show.
         $code = $(if ($null -ne $process -and $process.HasExited) { $process.ExitCode } else { 'none' })
         $known = $(if ($helperError -clike '*Installation token lacks the requested workflows permission.*') { ': Installation token lacks the requested workflows permission.' }
-            elseif ($helperError -clike '*Installation token lacks the requested issues permission.*') { ': Installation token lacks the requested issues permission.' } else { '' })
+            elseif ($helperError -clike '*Installation token lacks the requested issues permission.*') { ': Installation token lacks the requested issues permission.' }
+            elseif ($helperError -clike '*Installation token lacks the requested repository creation permission.*') { ': Installation token lacks the requested repository creation permission.' } else { '' })
         throw "HTTP unknown $ApiPath (token helper exit $code)$known"
     }
     finally {
@@ -1553,6 +1562,61 @@ function New-GhAppInternalTag {
     [pscustomobject]@{ Tag = $Tag; Commit = $commit; TagObject = $objectSha }
 }
 
+# Creates a repository and nothing else: no delete, rename, transfer or visibility change. The token carries the
+# creation permission only. It cannot be limited to one repository, because that repository does not exist yet.
+function New-GhAppRepository {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$Owner, [Parameter(Mandatory)][string]$Name,
+        [ValidateSet('private', 'public')][string]$Visibility = 'private', [string]$Description = '',
+        [string]$OwnerQuote, [Nullable[DateTimeOffset]]$OwnerQuoteTime, [Alias('Log')][string]$LogPath)
+    $context = Get-GhAppContext ''
+    # The installation belongs to the configured owner, so the new repository can only be theirs.
+    if ($Owner -cne $context.owner) { throw "Owner mismatch. Expected $($context.owner)." }
+    if (-not (Test-GhAppRepositoryName $Name) -or $Name -like '*.git') { throw 'Name must be a valid GitHub repository name.' }
+    $private = $Visibility -ne 'public'
+    if (-not $private -and ([string]::IsNullOrWhiteSpace($OwnerQuote) -or $null -eq $OwnerQuoteTime)) {
+        throw 'A public repository requires OwnerQuote and OwnerQuoteTime.'
+    }
+    if (-not $LogPath) { $LogPath = Join-Path (Split-Path (Get-GhAppConfigPath $context.owner $context.repo)) 'repo-create.log' }
+    $LogPath = Get-GhAppWriteLogPath $context $LogPath 'repository creation'
+    # A helper without this switch can swallow it and return the normal write token, so its parameters are read first.
+    $block = [Management.Automation.Language.Parser]::ParseFile($context.tokenHelperPath, [ref]$null, [ref]$null).ParamBlock
+    $declared = @(if ($block) { $block.Parameters | ForEach-Object { $_.Name.VariablePath.UserPath } })
+    if ('IncludeRepositoryCreation' -notin $declared) {
+        throw 'The token helper does not support -IncludeRepositoryCreation. The owner updates the helper first.'
+    }
+    $full = "$Owner/$Name"
+    # Reads use the owner's gh login, which also sees private repositories.
+    $read = { param($Path) Invoke-GhAppGh -Context $context -Arguments @('api', $Path, '--hostname', 'github.com', '--method', 'GET') -ApiPath $Path -Read -AllowNotFound }
+    if ($null -ne (& $read "/repos/$full")) { throw "Repository $full already exists. Nothing was changed." }
+    $account = ConvertFrom-Json (& $read "/users/$Owner").Output
+    $path = $(if ($account.type -ceq 'Organization') { "/orgs/$Owner/repos" } else { '/user/repos' })
+    $line = "$([DateTimeOffset]::UtcNow.ToString('o')) repo-create repository=$full visibility=$($Visibility.ToLowerInvariant())"
+    if (-not $private) { $line += " ownerQuoteTime=$($OwnerQuoteTime.ToString('o')) ownerQuote=$(ConvertTo-Json $OwnerQuote)" }
+    try { [IO.File]::AppendAllText($LogPath, $line + [Environment]::NewLine, [Text.UTF8Encoding]::new($false)) }
+    catch { throw 'The repository creation log could not be written.' }
+    # A copy carries the flag, so the stored configuration and every other call stay unchanged.
+    $write = $context.Clone()
+    $write.includeRepositoryCreation = $true
+    # auto_init makes the first commit on the default branch. Push-GhAppBranch needs that commit as a parent.
+    $body = @{ name = $Name; private = $private; description = $Description; auto_init = $true }
+    try {
+        $result = Invoke-GhAppGh -Context $write -Arguments @('api', $path, '--hostname', 'github.com', '--method', 'POST', '--input', '-') `
+            -ApiPath $path -InputText (ConvertTo-Json $body -Compress) -AsApp
+        $created = ConvertFrom-Json $result.Output
+    } catch {
+        # The write is never repeated. A lost answer can hide a created repository, so say what is known.
+        $failure = $_.Exception.Message
+        $state = 'unknown'
+        try { $state = $(if ($null -eq (& $read "/repos/$full")) { 'absent' } else { 'present' }) } catch { $state = 'unknown' }
+        throw "$failure. Repository $full is $state."
+    }
+    if ($created.full_name -ine $full -or $created.private -ne $private -or $created.default_branch -cne 'main') {
+        throw "Created $($created.full_name), but private is $($created.private) and the default branch is $($created.default_branch)."
+    }
+    [pscustomobject]@{ Repository = $created.full_name; Private = $created.private; DefaultBranch = $created.default_branch; Url = $created.html_url }
+}
+
 function Read-GhAppLabelDefinition {
     param([string]$Path)
     if (-not [string]::IsNullOrWhiteSpace($Path)) { $Path = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Path) }
@@ -1581,16 +1645,16 @@ function Read-GhAppLabelDefinition {
     $labels
 }
 
-function Get-GhAppIssuesLogPath {
-    param([hashtable]$Context, [string]$IssuesLogPath)
-    $path = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($IssuesLogPath)
-    if (Test-GhAppRepositoryPath $path) { throw 'The issues write log must be outside every repository.' }
+function Get-GhAppWriteLogPath {
+    param([hashtable]$Context, [string]$Path, [string]$Kind)
+    $Path = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Path)
+    if (Test-GhAppRepositoryPath $Path) { throw "The $Kind log must be outside every repository." }
     foreach ($protected in @((Get-GhAppConfigPath $Context.owner $Context.repo), (Get-GhAppOwnerConfigPath $Context.owner), $Context.tokenHelperPath, $Context.dpapiPath)) {
-        if ([string]::Equals($path,[IO.Path]::GetFullPath($protected), [StringComparison]::OrdinalIgnoreCase)) {
-            throw 'The issues write log must not name a config, helper, or DPAPI file.'
+        if ([string]::Equals($Path,[IO.Path]::GetFullPath($protected), [StringComparison]::OrdinalIgnoreCase)) {
+            throw "The $Kind log must not name a config, helper, or DPAPI file."
         }
     }
-    $path
+    $Path
 }
 
 function Sync-GhAppLabels {
@@ -1600,7 +1664,7 @@ function Sync-GhAppLabels {
     $context = Get-GhAppContext $Repository
     $definition = @(Read-GhAppLabelDefinition $DefinitionPath)
     if ($Apply -and [string]::IsNullOrWhiteSpace($IssuesLogPath)) { throw 'Apply requires IssuesLogPath.' }
-    $logPath = $(if ($Apply) { Get-GhAppIssuesLogPath $context $IssuesLogPath } else { $null })
+    $logPath = $(if ($Apply) { Get-GhAppWriteLogPath $context $IssuesLogPath 'issues write' } else { $null })
     # GitHub compares label names without case. An ordinal comparison keeps a character that only folds to ASCII from matching.
     $existing = [Collections.Generic.Dictionary[string, object]]::new([StringComparer]::OrdinalIgnoreCase)
     foreach ($item in @(Get-GhAppItems $context 'labels')) { $existing[[string]$item.name] = $item }
@@ -2384,4 +2448,4 @@ Export-ModuleMember -Function Import-GhAppConfig, Push-GhAppBranch, New-GhAppPul
     Set-GhAppPullRequestBody, Update-GhAppPullRequestBranch, Add-GhAppComment, Sync-GhAppLabels, Add-GhAppReviewRecord,
     Get-GhAppPullRequestReadiness, Request-GhAppOwnerReview, Merge-GhAppApprovedPullRequest, Merge-GhAppTierBPullRequest, Remove-GhAppMergedBranch,
     Close-GhAppPullRequest, Invoke-GhAppRead, Set-GhAppPullRequestReady, Set-GhAppPullRequestBase, Enable-GhAppOwnerAutoMerge,
-    New-GhAppInternalTag
+    New-GhAppInternalTag, New-GhAppRepository
