@@ -526,7 +526,7 @@ Frozen parent baseline: NFC (`nvt_fw_combiner`), ref `origin/1.2.x`, full commit
 
 ### API and ownership receipt
 
-All execution source is under `Launcher/Recovery/Execution/`, in `Nvt.Core.Launcher.Recovery`. No L10 declaration is redefined or edited. The following table lists every new public API group, including its members; all 36 declaration lines are recorded in `PublicAPI.Unshipped.txt`.
+All execution source is under `Launcher/Recovery/Execution/`, in `Nvt.Core.Launcher.Recovery`. No L10 declaration is redefined or edited. The following table lists every new public API group, including its members; all 36 declaration lines are recorded in `PublicAPI.Shipped.txt`.
 
 | Public type and members | Consumer and reason |
 | --- | --- |
@@ -636,7 +636,7 @@ At the frozen baseline above, Application source slices are under `src/NvtFwComb
 
 ### Public API
 
-`PublicAPI.Unshipped.txt` contains **212 L12 declaration lines**, counted by the `Nvt.Core.Launcher.Integration` namespace. Public API includes the 11-operation `IVersionManagementExperience`, the concrete experience, snapshots/results/statuses, catalog/registry adapter contracts and checked factories, replica registry, read-only self-test projections and layout resolver. The exact constructor is:
+L12 added **212 declaration lines**, counted by the `Nvt.Core.Launcher.Integration` namespace. `PublicAPI.Shipped.txt` lists them. Public API includes the 11-operation `IVersionManagementExperience`, the concrete experience, snapshots/results/statuses, catalog/registry adapter contracts and checked factories, replica registry, read-only self-test projections and layout resolver. The exact constructor is:
 
 ```csharp
 public VersionManagementExperience(
