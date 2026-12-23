@@ -137,7 +137,7 @@ public sealed class WarningDialogTests
             Assert.Equal(WindowStartupLocation.CenterOwner, dialog.WindowStartupLocation);
             Assert.Equal(new Thickness(16), Assert.IsType<Border>(dialog.Content).Padding);
             Assert.Equal(15, dialog.FindControl<SelectableTextBlock>("TitleText")!.FontSize);
-            Assert.Equal(new Thickness(0, 8, 0, 0), dialog.FindControl<SelectableTextBlock>("MessageText")!.Margin);
+            Assert.Equal(new Thickness(0, 8, 0, 0), dialog.FindControl<ScrollViewer>("MessageScroll")!.Margin);
         }
         finally { dialog.Close(); }
     }

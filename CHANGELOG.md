@@ -12,9 +12,12 @@ Each `core-v*` release ships `Nvt.Core` and `Nvt.Core.Avalonia` with the same ve
 - `Nvt.Core.Processes.SystemExternalProcessRunner.RunAsync(ExternalProcessStartInfo, IDisposable, CancellationToken)` keeps a resource, for example file locks, until the direct child exits. The resource and the invocation slot stay held even when the run returns earlier after a timeout or cancellation. If no process starts, the runner disposes the resource at once.
 - `Nvt.Core.Avalonia` adds six live `Thickness` tokens for button, status chip and soft toggle outlines: `Nvt.Button.BorderThickness` (1), `Nvt.Button.PrimaryPressedBorderThickness` (2), `Nvt.Button.MarkedBorderThickness` (2), `Nvt.ChipStatus.BorderThickness` (1), `Nvt.Toggle.SoftCheckedBorderThickness` (1) and `Nvt.Toggle.SoftCheckedPointerOverBorderThickness` (2). Application and window resources can override them, including after controls are shown. Defaults preserve the existing outlines.
 - `Nvt.Core.Avalonia` adds four more live `Thickness` tokens for the frames of `CollapsiblePanel`, `WorkspaceShell` and `NumberScrubber`: `Nvt.Panel.BorderThickness` (1), `Nvt.Panel.DividerThickness` (0,1,0,0), `Nvt.NumberScrubber.BorderThickness` (1) and `Nvt.NumberScrubber.SpinBorderThickness` (1,0,0,0). They live in `ThemeTokens.axaml`. Defaults preserve the existing outlines.
+- `Nvt.Core.Avalonia` `ConfirmDialog` adds `ConsequenceText`, `NextStartMessage`, `DismissText` and `DismissTip`. A dismiss button closes the dialog without a result, and so does Escape while the button is shown. A dialog that shows one of them is 440 wide and follows its content up to 480 high.
+- `Nvt.Core.Avalonia` `WarningDialog` adds `CloseOnEscape`, which lets Escape run OK. It is off by default.
 
 ### Changed
 
+- `Nvt.Core.Avalonia` `ConfirmDialog` and `WarningDialog` now scroll a long message instead of clipping it. `ConfirmDialog` moves buttons that do not fit on one row to more rows; a label itself does not wrap. A message and labels that fit look as before.
 - `Nvt.Core.Fonts` 0.1.2 carries the new component `LICENSE` (Part 1 grant, MIT text and third-party notices) in its package. The font files, the font license texts and the C# API are the same as in 0.1.1. The release tag will be `core-fonts-v0.1.2`.
 
 ### Fixed
