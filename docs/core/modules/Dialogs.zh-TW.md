@@ -9,7 +9,7 @@
 - `ConfirmDialog()` 與 `ConfirmDialog(string title, string message, string confirmText, string cancelText, bool emphasizeCancel = false, string? confirmTip = null, string? cancelTip = null)`。確認按鈕以 `true` 完成 `ShowDialog<bool>(owner)`；取消按鈕以 `false` 完成。強調取消時加入 `actionDanger` 並顯示關閉圖示。任一提示為 null 時，對應按鈕沒有工具提示。
 - `WarningDialog()` 與 `WarningDialog(string title, string message)`。按鈕文字為 `OK`；點擊後呼叫 `Close()` 並完成 `ShowDialog(owner)`。
 
-兩個視窗均保留可選取的標題與訊息、訊息自動換行、固定 360 × 170 尺寸（選用內容的例外見下文）、`CanResize = false` 及 `WindowStartupLocation = CenterOwner`。無參數建構函式載入相同版面，內容為空。如同 NFH，傳入的標題是可選取的內容標題，不會設定 `Window.Title`。
+兩個視窗均保留可選取的標題與訊息、訊息自動換行、固定 360 × 170 尺寸（選用內容的例外見下文）、`CanResize = false` 及 `WindowStartupLocation = CenterOwner`。無參數建構函式載入相同版面，內容為空。如同凍結基準，傳入的標題是可選取的內容標題，不會設定 `Window.Title`。
 
 每個視窗在自身樣式中載入 `DialogsStyles.axaml`。應用程式合併 `Theme/ThemeTokens.axaml` 並載入唯一的 `Theme/ButtonStyles.axaml`；使用捲軸時再載入 `Theme/ScrollStyles.axaml`。Confirm 採 `actionPrimary`、Cancel 採 `actionNeutral`，強調取消時改為 `actionDanger`；Warning 的 OK 採 `actionPrimary`。所有按鈕採共用 32 px 高度、膠囊圓角與 14,0 內距。局部樣式只保留圖示與內容排列。未新增服務或設定。
 
@@ -75,7 +75,7 @@ NFH 採用時：
 3. 執行上述 Core Dialogs 測試群組，以及 NFH 完整既有測試專案：`dotnet test tests/FreeformHelper.Tests/FreeformHelper.Tests.csproj --no-build`。尤其保留 `FreeformHelper.Tests.FreeformHelperViewModelTests.ExportDxfLayerImageCommand_WhenDxfMissing_ShowsWarningDialog`，包含其命令／狀態斷言。診斷採用問題時，可加上 `--filter "FullyQualifiedName~ExportDxfLayerImageCommand_WhenDxfMissing_ShowsWarningDialog"` 單獨執行。
 4. 比較傳入的標題／訊息／按鈕文字、兩個 DXF 提示、`actionDanger` 與圖示可見性、視窗尺寸（360 × 170；用到新選用內容時寬 440）、縮放／啟動位置設定、確認 = true、取消 = false 及 OK 關閉。檢查 Embed DXF、重設 DXF 編輯、重設設定、未存檔專案與警告呼叫端。未存檔專案提示另須確認：不按按鈕直接關閉對話框仍回傳 null，應用程式保持開啟。這些對話框結果維持相同。
 5. 使用凍結基準，在相同作業系統、字型、DPI 及佈景下擷取前後圖片。NFH UI 快照可能改變，包含圖示與對應色彩。採用 PR 附上兩組圖片並說明這些已知視覺差異；保留行為預期，不以更新預期來接受結果變更。
-6. NFH 的 `main` 與凍結基準有三點不同。它用標題設定 `Window.Title`，視窗標題有需要時自行設定 `Title`。它的 Confirm 按鈕不是預設按鈕，不該用 Enter 確認的地方（例如重設設定），把 `DefaultButton` 設為 `Cancel`。它的警告視窗按 Escape 會關閉，所以把 `CloseOnEscape` 設為 `true`。
+6. 要保留 NFH `main` 的行為，處理下列與 Core 的差異。NFH 用標題設定 `Window.Title`，視窗標題有需要時自行設定 `Title`。它的 Confirm 按鈕不是預設按鈕，不該用 Enter 確認的地方（例如重設設定），把 `DefaultButton` 設為 `Cancel`。它的警告視窗按 Escape 會關閉，所以把 `CloseOnEscape` 設為 `true`。
 
 NFH 採用與產品圖片比對不在本次抽取範圍內。
 
