@@ -5,6 +5,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
+using Avalonia.Markup.Xaml;
 using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Media;
 using Avalonia.Styling;
@@ -90,6 +91,21 @@ public sealed class DarkPaletteTests
         Assert.Same(own, resources.MergedDictionaries[2]);
         Assert.True(resources.TryGetResource("NfcSurfaceBrush", ThemeVariant.Dark, out object? surface));
         Assert.Same(Brushes.Red, surface);
+    }
+
+    /// <summary>Compiled XAML leaves no ResourceInclude, and an override merged after ThemeTokens still wins.</summary>
+    [AvaloniaFact]
+    public void CompiledXamlOverrideStillWins()
+    {
+        var resources = (ResourceDictionary)AvaloniaXamlLoader.Load(new Uri("avares://Nvt.Core.Avalonia.Tests/Theme/DarkPaletteOverrideSample.axaml"));
+        Assert.DoesNotContain(resources.MergedDictionaries, dictionary => dictionary is ResourceInclude);
+        foreach (ThemeDarkPalette palette in new[] { ThemeDarkPalette.Neutral, ThemeDarkPalette.Navy })
+        {
+            ThemeDarkPalettes.SetDarkPalette(resources, palette);
+            Assert.Equal(palette == ThemeDarkPalette.Neutral ? 3 : 2, resources.MergedDictionaries.Count);
+            Assert.True(resources.TryGetResource("NfcSurfaceBrush", ThemeVariant.Dark, out object? surface));
+            Assert.Equal(Colors.Red, ((ISolidColorBrush)surface!).Color);
+        }
     }
 
     /// <summary>

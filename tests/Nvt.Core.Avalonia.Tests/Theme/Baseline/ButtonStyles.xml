@@ -573,10 +573,10 @@
       <Setter Property="Background" Value="{DynamicResource Nvt.Controls.SelectedPressedBrush}"/>
     </Style>
   </Style>
-  <!-- An unselected ghost toggle has no ring. In the default and accent tones it hovers on translucent grey layers. -->
+  <!-- An unselected ghost toggle has no ring. Except in the danger tone, it hovers on translucent grey layers. -->
   <Style Selector="ToggleButton.actionGhost[(theme|PaletteMode.Mode)=Neutral]:not(.flat):not(:checked):not(:disabled)">
     <Setter Property="BorderBrush" Value="Transparent"/>
-    <Style Selector="^[(theme|ButtonTone.Tone)=Default], ^[(theme|ButtonTone.Tone)=Accent]">
+    <Style Selector="^[(theme|ButtonTone.Tone)=Default]:not(.chipAction.active), ^[(theme|ButtonTone.Tone)=Accent]:not(.chipAction.active), ^[(theme|ButtonTone.Tone)=Neutral]:not(.chipAction.active)">
       <Style Selector="^:pointerover">
         <Setter Property="Background" Value="{DynamicResource Nvt.Interaction.HoverBrush}"/>
       </Style>
@@ -587,7 +587,7 @@
   </Style>
   <!-- An unselected chip, neutral, icon or primary toggle hovers on the grey layers, behind a selected one. -->
   <Style Selector="ToggleButton.chipAction[(theme|PaletteMode.Mode)=Neutral]:not(.actionGhost):not(.active):not(:checked):not(:disabled), ToggleButton.actionNeutral[(theme|PaletteMode.Mode)=Neutral]:not(.actionGhost):not(.chipAction):not(:checked):not(:disabled), ToggleButton.actionIconButton[(theme|PaletteMode.Mode)=Neutral]:not(.actionGhost):not(.actionDanger):not(.actionPrimary):not(:checked):not(:disabled), ToggleButton.actionPrimary[(theme|PaletteMode.Mode)=Neutral]:not(.floating):not(.actionIconButton):not(.chipAction):not(.actionGhost):not(:checked):not(:disabled)">
-    <Style Selector="^[(theme|ButtonTone.Tone)=Default], ^[(theme|ButtonTone.Tone)=Accent]">
+    <Style Selector="^[(theme|ButtonTone.Tone)=Default]:not(.chipAction.active), ^[(theme|ButtonTone.Tone)=Accent]:not(.chipAction.active), ^[(theme|ButtonTone.Tone)=Neutral]:not(.chipAction.active)">
       <Style Selector="^:pointerover">
         <Setter Property="Background" Value="{DynamicResource Nvt.Interaction.HoverFillBrush}"/>
       </Style>

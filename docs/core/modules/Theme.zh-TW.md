@@ -242,7 +242,7 @@ ThemeDarkPalettes.SetDarkPalette(Application.Current!.Resources, ThemeDarkPalett
 ```
 
 - 預設值是 `ThemeDarkPalette.Navy`。沒有呼叫時，所有 resource 與控制項外觀不變。
-- 在以 `ResourceInclude` 併入 `ThemeTokens.axaml` 的那一層 resources 上呼叫。中性字典緊接在該 include 之後，應用程式較晚併入的字典仍然優先。找不到該 include 時，字典放在最後。
+- 在直接併入 `ThemeTokens.axaml` 的那一層 resources 上呼叫，用 XAML 或程式併入都可以。中性字典緊接在併入的字典之後，應用程式較晚併入的字典仍然優先。Core 用 `Nvt.Controls.PaletteMode` 找出它。找不到時，中性字典放在最後。
 - 主色鍵仍由應用程式決定。選取列與 rail 的淡色底跟隨主色。選取分頁、分段與切換鈕的灰色底不跟隨。
 - `ThemeSeeds` 由深藍色票推導顏色，且它的鍵優先於本色票。兩者不要併用。
 
@@ -279,15 +279,15 @@ ThemeDarkPalettes.SetDarkPalette(Application.Current!.Resources, ThemeDarkPalett
 | 角色 | 中性 Dark |
 | --- | --- |
 | 選取的分頁、`toggleTab` 與分段格 | `Nvt.Tab.SelectedFillBrush` `#45464A`，靜止、滑入、按下都相同。再點一次不會改變，所以沒有回饋。 |
-| 再點一次會關閉的已選取切換鈕：`actionGhost`、chip、neutral、primary 與圖示切換鈕，`toggleIcon`、`toggleSoft`，`active` 的 chip 與 flat 按鈕 | `#45464A`。滑入是 `Nvt.Controls.ToggledPointerOverFillBrush` `#505156`。按下是 `Nvt.Controls.ToggledPressedFillBrush` `#5A5B60`。原有的主色框保留。 |
-| 上述底色上的標籤 | `NfcTextStrongBrush`。Danger 色調保留自己的顏色。 |
+| 再點一次會關閉的已選取切換鈕：`actionGhost`、chip、neutral、primary 與圖示切換鈕，`toggleIcon`、`toggleSoft`，`active` 的 chip 與 flat 按鈕。不含 `marked` 的 flat 與 rail 切換鈕 | `#45464A`。滑入是 `Nvt.Controls.ToggledPointerOverFillBrush` `#505156`。按下是 `Nvt.Controls.ToggledPressedFillBrush` `#5A5B60`。原有的主色框保留。 |
+| 上述底色上的標籤 | `NfcTextStrongBrush`，選取且帶 `ButtonTone.Danger` 的切換鈕也一樣。`actionDanger` 角色與 `danger` class 保留自己的顏色。 |
 | 選取且非 `flat` 的 `actionGhost` 切換鈕 | 邊框改為底色。 |
-| 未選取且非 `flat` 的 `actionGhost` 切換鈕 | 沒有外框。Default 與 Accent 色調的滑入、按下是半透明的 `Nvt.Interaction.HoverBrush` 與 `PressedBrush`。 |
-| 未選取的 chip、neutral、圖示或 primary 切換鈕 | Default 與 Accent 色調的滑入、按下是 `Nvt.Interaction.HoverFillBrush` 與 `PressedFillBrush`。色調邊框保留。 |
+| 未選取且非 `flat` 的 `actionGhost` 切換鈕 | 沒有外框。Default、Accent 與 Neutral 色調的滑入、按下是半透明的 `Nvt.Interaction.HoverBrush` 與 `PressedBrush`。 |
+| 未選取的 chip、neutral、圖示或 primary 切換鈕 | Default、Accent 與 Neutral 色調的滑入、按下是 `Nvt.Interaction.HoverFillBrush` 與 `PressedFillBrush`。色調邊框保留。 |
 | 分段控制項 | 軌道是 `Nvt.Controls.SegmentTrackBrush` `#242529`。未選取格滑入是 `Nvt.Controls.SegmentHoverFillBrush` `#35363A`，按下是 `#45464A`。 |
 | 選取的 `actionDanger` 切換鈕 | `Nvt.Button.Danger.PressedFillBrush`。按下時外框變亮。 |
 | `marked` 分頁 | `#45464A`，並保留標記 |
-| `marked` 列、rail 項目與 flat 切換鈕，以及選取的清單列、下拉列與勾選列 | 選取淡色底：`NfcSurfaceBrush` → `NfcAccentBrush`，靜止／滑入／按下 28%／26%／30%。底色有上限，弱化文字維持 4.6:1／4.7:1／4.5:1。 |
+| `marked` 列、rail 項目與 flat 切換鈕，以及選取的清單列、下拉列與勾選列 | 主色淡底，不是 `#45464A`：`NfcSurfaceBrush` → `NfcAccentBrush`，靜止／滑入／按下 28%／26%／30%。底色有上限，弱化文字維持 4.6:1／4.7:1／4.5:1。 |
 | 核取方塊與單選鈕 | 未勾選的指示器滑入時維持靜止邊框。 |
 
 灰色底不跟隨主色。應用程式覆寫 `Nvt.Toggle.Selected*` 或 `Nvt.Toggle.SoftChecked*`，在本色票不會改變這些底色。

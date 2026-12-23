@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
+using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using Nvt.Core.Avalonia.Tests.Choice;
@@ -128,7 +129,7 @@ public sealed class SelectionProminenceTests(ITestOutputHelper output)
         ("toggle icon", "toggleIcon", false), ("soft toggle", "toggleSoft", false),
     ];
 
-    private static readonly string[] _surfaces = ["#111318", "#16181E", "#0B0C10", "#0A0A0A"];
+    private static readonly string[] _surfaces = ["NfcSurfaceBrush", "NfcSurfaceSubtleBrush", "NfcAppBackgroundBrush"];
 
     /// <summary>
     /// On every surface, rest, hover and selected rise in luminance by at least 1.25:1 per step. Every state keeps a readable
@@ -166,9 +167,8 @@ public sealed class SelectionProminenceTests(ITestOutputHelper output)
         var failures = new List<string>();
         foreach (var kind in _kinds)
         {
-            foreach (string name in _surfaces)
+            foreach ((string name, Color parent) in Surfaces(host))
             {
-                Color parent = Color.Parse(name);
                 Color under = kind.Name == "segment" ? track : parent;
                 var fills = new Dictionary<string, Color>();
                 foreach (var state in _states)
@@ -213,6 +213,46 @@ public sealed class SelectionProminenceTests(ITestOutputHelper output)
 
         Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
     }
+
+    /// <summary>
+    /// Selected greys keep their text readable: a console count and its pressed Trace icon, an active chip that is not
+    /// checked, and a danger-tone ghost toggle, which takes the near-white label.
+    /// </summary>
+    [AvaloniaFact]
+    public void SelectedGreysKeepConsoleChipAndDangerContentReadable()
+    {
+        using var scope = new AccentSelectionScope("NFC", dark: true);
+        UseNeutral("#5FA5FA", "#8FBFFB", "#1A2533", "#161C26");
+        var uri = new Uri("avares://Nvt.Core.Avalonia/LogConsole/ConsoleControlStyles.axaml");
+        Application.Current!.Styles.Add(new StyleInclude(uri) { Source = uri });
+        var icon = new TextBlock { Classes = { "nvtIcon" }, Text = "x" };
+        var count = new TextBlock { Classes = { "consoleLevelCount" }, Text = "3" };
+        var level = new ToggleButton
+        {
+            Classes = { "toggleSoft", "consoleToggle", "consoleLevelItem", "consoleTrace" },
+            IsChecked = true,
+            Content = new StackPanel { Children = { icon, count } },
+        };
+        var chip = new ToggleButton { Classes = { "actionGhost", "chipAction", "active" }, Content = "Chip" };
+        var danger = new ToggleButton { Classes = { "actionGhost" }, Content = "Danger", IsChecked = true };
+        ButtonTone.SetTone(danger, ButtonToneKind.Danger);
+        Window host = scope.Show(new StackPanel { Children = { level, chip, danger } });
+        SetState(level, ":pointerover");
+        SetState(level, ":pressed");
+        SetState(chip, ":pointerover");
+        Flush(host);
+        Freeze(host);
+        Assert.Equal(ChoiceTestHost.ResourceColor(level, "NfcTextBrush"), ChoiceTestHost.ColorOf(count.Foreground));
+        Color fill = ChoiceTestHost.ColorOf(level.GetVisualDescendants().OfType<Border>().First(part => _bodies.Contains(part.Name)).Background);
+        Assert.Equal(ChoiceTestHost.ResourceColor(level, "Nvt.Controls.ToggledPressedFillBrush"), fill);
+        Assert.True(ShownColor.Contrast(ChoiceTestHost.ColorOf(icon.Foreground), fill) >= 3);
+        Assert.Equal(ChoiceTestHost.ResourceColor(chip, "Nvt.Controls.ToggledPointerOverFillBrush"), ChoiceTestHost.ColorOf(chip.Background));
+        Assert.Equal(ChoiceTestHost.ResourceColor(danger, "NfcTextStrongBrush"), ChoiceTestHost.ColorOf(danger.Foreground));
+    }
+
+    // #0A0A0A is an application canvas, darker than any Core surface.
+    private static IEnumerable<(string Name, Color Color)> Surfaces(Window host) =>
+        _surfaces.Select(key => (key, ChoiceTestHost.ResourceColor(host, key))).Append(("canvas", Color.Parse("#0A0A0A")));
 
     private static TemplatedControl Make(Panel panel, string name, string? classes, bool selected)
     {
@@ -268,6 +308,9 @@ public sealed class SelectionProminenceTests(ITestOutputHelper output)
         yield return Toggle(panel, "ghost tab", "actionGhost");
         yield return Toggle(panel, "ghost tab, Accent tone", "actionGhost", ButtonToneKind.Accent);
         yield return Toggle(panel, "ghost tab, Danger tone", "actionGhost", ButtonToneKind.Danger);
+        yield return Toggle(panel, "ghost tab, Neutral tone", "actionGhost", ButtonToneKind.Neutral);
+        yield return Toggle(panel, "chip toggle, Neutral tone", "chipAction", ButtonToneKind.Neutral);
+        yield return Toggle(panel, "neutral toggle, Neutral tone", "actionNeutral", ButtonToneKind.Neutral);
         yield return Toggle(panel, "ghost icon toggle", "actionGhost actionIconButton");
         yield return Toggle(panel, "flat ghost", "actionGhost flat");
         yield return Toggle(panel, "rail item", "actionGhost flat rail");

@@ -10,7 +10,7 @@ Each `core-v*` release ships `Nvt.Core` and `Nvt.Core.Avalonia` with the same ve
 
 - `Nvt.Core.Avalonia` adds an opt-in neutral black Dark palette. An application calls `ThemeDarkPalettes.SetDarkPalette(resources, ThemeDarkPalette.Neutral)`; `ThemeDarkPalette.Navy` is the default. In the neutral palette:
   - Surfaces, text, borders and state layers are neutral. Accent keys stay with the application.
-  - A selected item stands out more than a hovered one, also in greyscale. Selected tabs, segment cells and toggles take one grey, `#45464A`, with a near-white label. It does not follow the accent.
+  - A selected item stands out more than a hovered one, also in greyscale. Selected tabs, segment cells and toggles take one grey, `#45464A`, with a near-white label. It does not follow the accent. `marked` flat and rail toggles are the exception: they keep an accent tint.
   - A selected toggle that a second click turns off lightens on hover and press. A selected tab or segment cell does not change.
   - A segmented control has a grey track, and an unselected cell hovers lighter than the track. An unselected `actionGhost` toggle has no ring.
   - A resting borderless icon button is grey, not the accent color.

@@ -4,6 +4,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Markup.Xaml.Styling;
+using Avalonia.Styling;
 
 namespace Nvt.Core.Avalonia.Theme;
 
@@ -21,9 +22,9 @@ public enum ThemeDarkPalette
 public static class ThemeDarkPalettes
 {
     /// <summary>Adds or removes the neutral dictionary and updates attached controls through dynamic resources.</summary>
-    /// <remarks>The neutral dictionary goes directly after the <c>ThemeTokens.axaml</c> include, so application dictionaries merged later still win.
-    /// Without that include among the merged dictionaries, it goes last.</remarks>
-    /// <param name="resources">The resources that merge <c>ThemeTokens.axaml</c> with a <c>ResourceInclude</c>. Update them on the UI thread.</param>
+    /// <remarks>The neutral dictionary goes directly after the merged <c>ThemeTokens.axaml</c> dictionary, so application dictionaries merged later still win.
+    /// Core finds that dictionary by <c>Nvt.Controls.PaletteMode</c>. Without it among the merged dictionaries, the neutral one goes last.</remarks>
+    /// <param name="resources">The resources that merge <c>ThemeTokens.axaml</c> directly, in XAML or in code. Update them on the UI thread.</param>
     /// <param name="palette">The Dark palette to apply.</param>
     /// <exception cref="ArgumentNullException"><paramref name="resources"/> is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="palette"/> is undefined.</exception>
@@ -34,19 +35,22 @@ public static class ThemeDarkPalettes
         if (!Enum.IsDefined(palette)) throw new ArgumentOutOfRangeException(nameof(palette));
         (resources as AvaloniaObject ?? Application.Current)?.VerifyAccess();
 
-        var uri = new Uri("avares://Nvt.Core.Avalonia/Theme/DarkPaletteNeutral.axaml");
-        var tokens = new Uri("avares://Nvt.Core.Avalonia/Theme/ThemeTokens.axaml");
         var dictionaries = resources.MergedDictionaries;
-        var previous = dictionaries.OfType<ResourceInclude>().FirstOrDefault(include => include.Source == uri);
+        var previous = dictionaries.FirstOrDefault(dictionary => DarkMode(dictionary) == "Neutral");
         if (palette == ThemeDarkPalette.Navy)
         {
             if (previous is not null) dictionaries.Remove(previous);
         }
         else if (previous is null)
         {
-            var merged = dictionaries.OfType<ResourceInclude>().FirstOrDefault(include => include.Source == tokens);
-            dictionaries.Insert(merged is null ? dictionaries.Count : dictionaries.IndexOf(merged) + 1,
+            var tokens = dictionaries.LastOrDefault(dictionary => DarkMode(dictionary) == "Default");
+            var uri = new Uri("avares://Nvt.Core.Avalonia/Theme/DarkPaletteNeutral.axaml");
+            dictionaries.Insert(tokens is null ? dictionaries.Count : dictionaries.IndexOf(tokens) + 1,
                 new ResourceInclude(uri) { Source = uri });
         }
     }
+
+    // Only Core defines this key. Compiled XAML turns a ResourceInclude into a plain dictionary without its source uri.
+    private static string? DarkMode(IResourceProvider dictionary) =>
+        dictionary.TryGetResource("Nvt.Controls.PaletteMode", ThemeVariant.Dark, out object? mode) ? mode as string : null;
 }

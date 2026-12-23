@@ -242,7 +242,7 @@ ThemeDarkPalettes.SetDarkPalette(Application.Current!.Resources, ThemeDarkPalett
 ```
 
 - `ThemeDarkPalette.Navy` is the default. Without the call, every resource and control looks as before.
-- Call it on the resources that merge `ThemeTokens.axaml` with a `ResourceInclude`. The neutral dictionary goes directly after that include, so application dictionaries merged later still win. Without that include, it goes last.
+- Call it on the resources that merge `ThemeTokens.axaml` directly, in XAML or in code. The neutral dictionary goes directly after that merged dictionary, so application dictionaries merged later still win. Core finds it by `Nvt.Controls.PaletteMode`. Without it, the neutral dictionary goes last.
 - Accent keys stay with the application. Selected row and rail tints follow them. The selected tab, segment and toggle grey does not.
 - `ThemeSeeds` derives its colors from the navy palette, and a seeded key wins over this one. Do not combine the two.
 
@@ -279,15 +279,15 @@ Selection differs from the navy palette in these ways. A selected item always le
 | Role | Neutral Dark |
 | --- | --- |
 | Selected tab, `toggleTab` and segment cell | `Nvt.Tab.SelectedFillBrush` `#45464A` at rest, hover and pressed. A click changes nothing, so there is no feedback. |
-| Selected toggle that a second click turns off: `actionGhost`, chip, neutral, primary and icon toggles, `toggleIcon`, `toggleSoft`, `active` chips and flat buttons | `#45464A`. Hover is `Nvt.Controls.ToggledPointerOverFillBrush` `#505156`. Pressed is `Nvt.Controls.ToggledPressedFillBrush` `#5A5B60`. Accent frames stay. |
-| Label on those fills | `NfcTextStrongBrush`. A danger tone keeps its own colors. |
+| Selected toggle that a second click turns off: `actionGhost`, chip, neutral, primary and icon toggles, `toggleIcon`, `toggleSoft`, `active` chips and flat buttons. Not `marked` flat or rail toggles | `#45464A`. Hover is `Nvt.Controls.ToggledPointerOverFillBrush` `#505156`. Pressed is `Nvt.Controls.ToggledPressedFillBrush` `#5A5B60`. Accent frames stay. |
+| Label on those fills | `NfcTextStrongBrush`, also on a selected toggle with `ButtonTone.Danger`. The `actionDanger` role and the `danger` class keep their own colors. |
 | Selected `actionGhost` toggle that is not `flat` | The border takes the fill color. |
-| Unselected `actionGhost` toggle that is not `flat` | No ring. Hover and pressed are the translucent `Nvt.Interaction.HoverBrush` and `PressedBrush` layers in the Default and Accent tones. |
-| Unselected chip, neutral, icon or primary toggle | Hover and pressed are `Nvt.Interaction.HoverFillBrush` and `PressedFillBrush` in the Default and Accent tones. The tone border stays. |
+| Unselected `actionGhost` toggle that is not `flat` | No ring. Hover and pressed are the translucent `Nvt.Interaction.HoverBrush` and `PressedBrush` layers in the Default, Accent and Neutral tones. |
+| Unselected chip, neutral, icon or primary toggle | Hover and pressed are `Nvt.Interaction.HoverFillBrush` and `PressedFillBrush` in the Default, Accent and Neutral tones. The tone border stays. |
 | Segmented control | The track is `Nvt.Controls.SegmentTrackBrush` `#242529`. An unselected cell hovers on `Nvt.Controls.SegmentHoverFillBrush` `#35363A` and presses on `#45464A`. |
 | Selected `actionDanger` toggle | `Nvt.Button.Danger.PressedFillBrush`. The ring brightens while pressed. |
 | `marked` tabs | `#45464A`, plus the mark |
-| `marked` rows, rail items and flat toggles, and selected list, combo and choice rows | The selected tint: `NfcSurfaceBrush` → `NfcAccentBrush`, 28% / 26% / 30% at rest / hover / pressed. The tint is capped so muted text keeps 4.6:1 / 4.7:1 / 4.5:1. |
+| `marked` rows, rail items and flat toggles, and selected list, combo and choice rows | An accent tint, not `#45464A`: `NfcSurfaceBrush` → `NfcAccentBrush`, 28% / 26% / 30% at rest / hover / pressed. The tint is capped so muted text keeps 4.6:1 / 4.7:1 / 4.5:1. |
 | Check box and radio button | An unchecked hovered indicator keeps the rest border. |
 
 The grey fills do not follow the accent. An application override of `Nvt.Toggle.Selected*` or `Nvt.Toggle.SoftChecked*` does not change them in this palette.

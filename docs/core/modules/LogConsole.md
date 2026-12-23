@@ -502,7 +502,7 @@ labels. Other controls retain their existing font roles.
 Toolbar and header actions use the Core [button tones](Theme.md#tone-states). The Jump to latest
 button of the list is a floating primary button and keeps its fill. In the
 [neutral Dark palette](Theme.md#neutral-dark-palette-opt-in) the count on a selected level toggle uses
-`NfcTextBrush`, because muted text is too weak on the grey selected fill.
+`NfcTextBrush`, because muted text is too weak on the grey selected fill. A pressed, selected Trace toggle draws its icon with `NfcTextSecondaryBrush`.
 
 The header's `Title` defaults to Console. The app binds `CopySelectedCommand`,
 `CopyVisibleCommand`, and `SaveLogCommand`; the menu supplies the independent Include

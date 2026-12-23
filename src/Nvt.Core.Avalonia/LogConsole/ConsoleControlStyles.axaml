@@ -45,6 +45,8 @@
   <Style Selector="ToggleButton.consoleLevelItem TextBlock.consoleLevelCount"><Setter Property="Foreground" Value="{DynamicResource NfcTextMutedBrush}"/></Style>
   <!-- The neutral Dark selected fill is too light for muted text. -->
   <Style Selector="ToggleButton.consoleLevelItem[(theme|PaletteMode.Mode)=Neutral]:checked:not(:disabled) TextBlock.consoleLevelCount"><Setter Property="Foreground" Value="{DynamicResource NfcTextBrush}"/></Style>
+  <!-- On the pressed neutral grey, the muted Trace icon is under 3:1. -->
+  <Style Selector="ToggleButton.consoleTrace[(theme|PaletteMode.Mode)=Neutral]:checked:pressed:not(:disabled) TextBlock.nvtIcon"><Setter Property="Foreground" Value="{DynamicResource NfcTextSecondaryBrush}"/></Style>
   <!-- Buttons inside the search field are smaller than the field, so their hover fill stays inside its border. -->
   <Style Selector="Button.consoleFieldAction, ToggleButton.consoleFieldAction">
     <Setter Property="Width"><MultiBinding Converter="{StaticResource ConsoleLayout}" ConverterParameter="Inset"><DynamicResource ResourceKey="NfcControlHeight"/><DynamicResource ResourceKey="NfcSpace4"/></MultiBinding></Setter>
