@@ -19,26 +19,12 @@ internal sealed partial class WindowsSetupPathCustody
 {
     internal WindowsSetupStagingCleanupResult ObserveEmptyStagingChild(string path)
     {
-        ThrowIfDisposed();
-        if (_child is null || _child.IsInvalid ||
-            _childPath is null || !IsDirectChild(path, _childPath))
+        using (SafeFileHandle? handle = OpenStagingChildObservation(path, out int status))
         {
-            return new(WindowsSetupStagingCleanupState.ChangedOrUnsafe);
-        }
-
-        int status = Open(
-            _child,
-            Path.GetFileName(path),
-            Native.ReadData | Native.ReadAttributes |
-                Native.Synchronize,
-            Native.ShareRead | Native.ShareWrite | Native.ShareDelete,
-            Native.DirectoryFile |
-                Native.SynchronousIoNonAlert |
-                Native.OpenReparsePoint,
-            Native.FileOpen,
-            out SafeFileHandle handle);
-        using (handle)
-        {
+            if (handle is null)
+            {
+                return new(WindowsSetupStagingCleanupState.ChangedOrUnsafe);
+            }
             if (status is Native.StatusObjectNameNotFound or
                 Native.StatusObjectPathNotFound)
             {
@@ -142,25 +128,12 @@ internal sealed partial class WindowsSetupPathCustody
         WindowsStablePathIdentity expectedIdentity,
         Func<int, int>? ownedDeletionObservationStatusOverride = null)
     {
-        ThrowIfDisposed();
-        if (_child is null || _child.IsInvalid ||
-            _childPath is null || !IsDirectChild(path, _childPath))
+        using (SafeFileHandle? handle = OpenStagingChildObservation(path, out int status))
         {
-            return new(WindowsSetupStagingCleanupState.ChangedOrUnsafe);
-        }
-
-        int status = Open(
-            _child,
-            Path.GetFileName(path),
-            Native.ReadData | Native.ReadAttributes | Native.Synchronize,
-            Native.ShareRead | Native.ShareWrite | Native.ShareDelete,
-            Native.DirectoryFile |
-                Native.SynchronousIoNonAlert |
-                Native.OpenReparsePoint,
-            Native.FileOpen,
-            out SafeFileHandle handle);
-        using (handle)
-        {
+            if (handle is null)
+            {
+                return new(WindowsSetupStagingCleanupState.ChangedOrUnsafe);
+            }
             status = ownedDeletionObservationStatusOverride?.Invoke(status) ?? status;
             if (status is Native.StatusObjectNameNotFound or
                 Native.StatusObjectPathNotFound)
@@ -192,4 +165,26 @@ internal sealed partial class WindowsSetupPathCustody
         }
     }
 
+    private SafeFileHandle? OpenStagingChildObservation(string path, out int status)
+    {
+        ThrowIfDisposed();
+        status = default;
+        if (_child is null || _child.IsInvalid ||
+            _childPath is null || !IsDirectChild(path, _childPath))
+        {
+            return null;
+        }
+
+        status = Open(
+            _child,
+            Path.GetFileName(path),
+            Native.ReadData | Native.ReadAttributes | Native.Synchronize,
+            Native.ShareRead | Native.ShareWrite | Native.ShareDelete,
+            Native.DirectoryFile |
+                Native.SynchronousIoNonAlert |
+                Native.OpenReparsePoint,
+            Native.FileOpen,
+            out SafeFileHandle handle);
+        return handle;
+    }
 }

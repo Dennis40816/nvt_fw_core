@@ -7,8 +7,6 @@ namespace Nvt.Core.Files.Windows;
 
 internal sealed partial class WindowsStablePathCustody
 {
-    [SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification =
-        "Successful exact file custody transfers every held handle into the returned owner.")]
     internal static WindowsStableCustodyResult TryAcquireDeleteCapableFile(
         string absoluteFilePath,
         CancellationToken cancellationToken = default)
@@ -20,28 +18,17 @@ internal sealed partial class WindowsStablePathCustody
         {
             return WindowsStableCustodyResult.Failure(WindowsStableCustodyIssue.InvalidPath);
         }
-        var handles = new List<SafeFileHandle>();
-        bool ownershipTransferred = false;
-        var files = new Dictionary<string, HeldEntry>(PathComparer);
-        var topology = new Dictionary<string, string[]>(PathComparer);
+        var acquisition = new DeleteAcquisition();
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var identities = new List<(string Path, SafeFileHandle Handle)>();
-            WindowsStableCustodyIssue ancestorIssue = OpenAncestorChain(
-                volumeRoot,
-                parent,
-                handles,
-                identities,
-                out SafeFileHandle? parentHandle);
-            if (ancestorIssue != WindowsStableCustodyIssue.None || parentHandle is null)
+            if (acquisition.OpenAncestors(volumeRoot, parent) is { } failure)
             {
-                DisposeHandles(handles);
-                return WindowsStableCustodyResult.Failure(ancestorIssue);
+                return failure;
             }
             string name = Path.GetFileName(filePath);
             int status = OpenRelative(
-                parentHandle,
+                acquisition.ParentHandle,
                 name,
                 directory: false,
                 writableParent: false,
@@ -52,62 +39,37 @@ internal sealed partial class WindowsStablePathCustody
             if (IsExactChildMissingStatus(status))
             {
                 fileHandle.Dispose();
-                DisposeHandles(handles);
                 return WindowsStableCustodyResult.MissingExactChild();
             }
             if (status != NativeMethods.StatusSuccess || !HasExpectedType(fileHandle, directory: false))
             {
                 fileHandle.Dispose();
-                DisposeHandles(handles);
                 return WindowsStableCustodyResult.Failure(
                     status == NativeMethods.StatusSuccess
                         ? WindowsStableCustodyIssue.ReparsePoint
                         : MapStatus(status));
             }
-            handles.Add(fileHandle);
-            identities.Add((filePath, fileHandle));
-            files.Add(name, new(filePath, fileHandle));
-            topology.Add(parent, [name]);
-            WindowsStableCustodyResult result = RevalidateIdentities(identities)
-                ? new(
-                    new WindowsStablePathCustody(
-                        parent,
-                        parentHandle,
-                        handles,
-                        files,
-                        identities,
-                        topology),
-                    WindowsStableCustodyIssue.None)
-                : FailAndDispose(handles, WindowsStableCustodyIssue.Changed);
-            ownershipTransferred = result.IsAcquired;
-            return result;
+            acquisition.Handles.Add(fileHandle);
+            acquisition.Identities.Add((filePath, fileHandle));
+            acquisition.Files.Add(name, new(filePath, fileHandle));
+            acquisition.Topology.Add(parent, [name]);
+            return acquisition.Complete(parent, acquisition.ParentHandle, WindowsStableCustodyIssue.None);
         }
         catch (OperationCanceledException)
         {
-            DisposeHandles(handles);
+            acquisition.ReleaseUntransferred();
             throw;
         }
-        catch (UnauthorizedAccessException)
+        catch (Exception exception) when (exception is UnauthorizedAccessException or IOException or NotSupportedException)
         {
-            DisposeHandles(handles);
-            return WindowsStableCustodyResult.Failure(WindowsStableCustodyIssue.AccessDenied);
-        }
-        catch (Exception exception) when (exception is IOException or NotSupportedException)
-        {
-            DisposeHandles(handles);
-            return WindowsStableCustodyResult.Failure(WindowsStableCustodyIssue.Unavailable);
+            return acquisition.Fail(exception);
         }
         finally
         {
-            if (!ownershipTransferred)
-            {
-                DisposeHandles(handles);
-            }
+            acquisition.ReleaseUntransferred();
         }
     }
 
-    [SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification =
-        "Successful exact tree custody transfers every held handle into the returned owner.")]
     internal static WindowsStableCustodyResult TryAcquireDeleteCapableTree(
         string absoluteRoot,
         WindowsStableTreeLimits limits,
@@ -121,27 +83,16 @@ internal sealed partial class WindowsStablePathCustody
         {
             return WindowsStableCustodyResult.Failure(WindowsStableCustodyIssue.InvalidPath);
         }
-        var handles = new List<SafeFileHandle>();
-        bool ownershipTransferred = false;
-        var files = new Dictionary<string, HeldEntry>(PathComparer);
-        var topology = new Dictionary<string, string[]>(PathComparer);
+        var acquisition = new DeleteAcquisition();
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var identities = new List<(string Path, SafeFileHandle Handle)>();
-            WindowsStableCustodyIssue ancestorIssue = OpenAncestorChain(
-                volumeRoot,
-                parent,
-                handles,
-                identities,
-                out SafeFileHandle? parentHandle);
-            if (ancestorIssue != WindowsStableCustodyIssue.None || parentHandle is null)
+            if (acquisition.OpenAncestors(volumeRoot, parent) is { } failure)
             {
-                DisposeHandles(handles);
-                return WindowsStableCustodyResult.Failure(ancestorIssue);
+                return failure;
             }
             int status = OpenRelative(
-                parentHandle,
+                acquisition.ParentHandle,
                 Path.GetFileName(root),
                 directory: true,
                 writableParent: false,
@@ -152,64 +103,38 @@ internal sealed partial class WindowsStablePathCustody
             if (status != NativeMethods.StatusSuccess || !HasExpectedType(rootHandle, directory: true))
             {
                 rootHandle.Dispose();
-                DisposeHandles(handles);
                 return WindowsStableCustodyResult.Failure(
                     status == NativeMethods.StatusSuccess
                         ? WindowsStableCustodyIssue.ReparsePoint
                         : MapStatus(status));
             }
-            handles.Add(rootHandle);
-            identities.Add((root, rootHandle));
+            acquisition.Handles.Add(rootHandle);
+            acquisition.Identities.Add((root, rootHandle));
             WindowsStableCustodyIssue captured = CaptureTree(
                 root,
                 rootHandle,
-                handles,
-                files,
-                identities,
-                topology,
+                acquisition.Handles,
+                acquisition.Files,
+                acquisition.Identities,
+                acquisition.Topology,
                 limits,
                 allowDeleteShare: true,
                 requestDeleteAccess: false,
                 cancellationToken);
-            WindowsStableCustodyResult result = captured == WindowsStableCustodyIssue.None && RevalidateIdentities(identities)
-                ? new(
-                    new WindowsStablePathCustody(
-                        root,
-                        rootHandle,
-                        handles,
-                        files,
-                        identities,
-                        topology),
-                    WindowsStableCustodyIssue.None)
-                : FailAndDispose(
-                    handles,
-                    captured == WindowsStableCustodyIssue.None
-                        ? WindowsStableCustodyIssue.Changed
-                        : captured);
-            ownershipTransferred = result.IsAcquired;
-            return result;
+            return acquisition.Complete(root, rootHandle, captured);
         }
         catch (OperationCanceledException)
         {
-            DisposeHandles(handles);
+            acquisition.ReleaseUntransferred();
             throw;
         }
-        catch (UnauthorizedAccessException)
+        catch (Exception exception) when (exception is UnauthorizedAccessException or IOException or NotSupportedException)
         {
-            DisposeHandles(handles);
-            return WindowsStableCustodyResult.Failure(WindowsStableCustodyIssue.AccessDenied);
-        }
-        catch (Exception exception) when (exception is IOException or NotSupportedException)
-        {
-            DisposeHandles(handles);
-            return WindowsStableCustodyResult.Failure(WindowsStableCustodyIssue.Unavailable);
+            return acquisition.Fail(exception);
         }
         finally
         {
-            if (!ownershipTransferred)
-            {
-                DisposeHandles(handles);
-            }
+            acquisition.ReleaseUntransferred();
         }
     }
 
@@ -733,70 +658,25 @@ internal sealed partial class WindowsStablePathCustody
         string absoluteRoot,
         CancellationToken cancellationToken)
     {
-        if (!OperatingSystem.IsWindows() ||
-            !TryNormalizeAbsoluteLocalPath(absoluteRoot, out string root) ||
-            Path.GetDirectoryName(root) is not { } parent ||
-            Path.GetPathRoot(root) is not { } volumeRoot)
-        {
-            return false;
-        }
-
-        var handles = new List<SafeFileHandle>();
-        try
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var identities = new List<(string Path, SafeFileHandle Handle)>();
-            WindowsStableCustodyIssue issue = OpenAncestorChain(
-                volumeRoot,
-                parent,
-                handles,
-                identities,
-                out SafeFileHandle? parentHandle);
-            if (issue != WindowsStableCustodyIssue.None || parentHandle is null)
-            {
-                return false;
-            }
-            string name = Path.GetFileName(root);
-            int first = OpenRelative(
-                parentHandle,
-                name,
-                directory: true,
-                writableParent: false,
-                allowWriteShare: false,
-                allowDeleteShare: false,
-                requestDeleteAccess: false,
-                out SafeFileHandle firstHandle);
-            firstHandle.Dispose();
-            if (!IsExactChildMissingStatus(first))
-            {
-                return false;
-            }
-            int second = OpenRelative(
-                parentHandle,
-                name,
-                directory: true,
-                writableParent: false,
-                allowWriteShare: false,
-                allowDeleteShare: false,
-                requestDeleteAccess: false,
-                out SafeFileHandle secondHandle);
-            secondHandle.Dispose();
-            return IsExactChildMissingStatus(second) && RevalidateIdentities(identities);
-        }
-        finally
-        {
-            DisposeHandles(handles);
-        }
+        return TryObserveExactMissingEntry(absoluteRoot, directory: true, cancellationToken);
     }
 
     internal static bool TryObserveExactMissingFile(
         string absoluteFile,
         CancellationToken cancellationToken = default)
     {
+        return TryObserveExactMissingEntry(absoluteFile, directory: false, cancellationToken);
+    }
+
+    private static bool TryObserveExactMissingEntry(
+        string absolutePath,
+        bool directory,
+        CancellationToken cancellationToken)
+    {
         if (!OperatingSystem.IsWindows() ||
-            !TryNormalizeAbsoluteLocalPath(absoluteFile, out string file) ||
-            Path.GetDirectoryName(file) is not { } parent ||
-            Path.GetPathRoot(file) is not { } volumeRoot)
+            !TryNormalizeAbsoluteLocalPath(absolutePath, out string path) ||
+            Path.GetDirectoryName(path) is not { } parent ||
+            Path.GetPathRoot(path) is not { } volumeRoot)
         {
             return false;
         }
@@ -816,11 +696,11 @@ internal sealed partial class WindowsStablePathCustody
             {
                 return false;
             }
-            string name = Path.GetFileName(file);
+            string name = Path.GetFileName(path);
             int first = OpenRelative(
                 parentHandle,
                 name,
-                directory: false,
+                directory,
                 writableParent: false,
                 allowWriteShare: false,
                 allowDeleteShare: false,
@@ -834,7 +714,7 @@ internal sealed partial class WindowsStablePathCustody
             int second = OpenRelative(
                 parentHandle,
                 name,
-                directory: false,
+                directory,
                 writableParent: false,
                 allowWriteShare: false,
                 allowDeleteShare: false,

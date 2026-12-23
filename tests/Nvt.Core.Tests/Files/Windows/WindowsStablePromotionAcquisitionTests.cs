@@ -7,7 +7,7 @@ using Xunit;
 namespace Nvt.Core.Tests.Files.Windows;
 
 /// <summary>Exercises failed held capture and promotion acquisition without releasing borrowed ownership.</summary>
-public sealed class WindowsStablePromotionAcquisitionTests
+public sealed partial class WindowsStablePromotionAcquisitionTests
 {
     /// <summary>Each tree acquisition mode releases its partial capture on byte-budget rejection.</summary>
     [Theory]
