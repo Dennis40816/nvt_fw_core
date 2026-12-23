@@ -6,6 +6,18 @@ Each `core-v*` release ships `Nvt.Core` and `Nvt.Core.Avalonia` with the same ve
 
 ## Unreleased
 
+### Changed
+
+- `Nvt.Core.Fonts` 0.1.2 carries the new component `LICENSE` (Part 1 grant, MIT text and third-party notices) in its package. The font files, the font license texts and the C# API are the same as in 0.1.1. The release tag will be `core-fonts-v0.1.2`.
+
+## 0.9.19 - 2026-12-23
+
+Tag `core-v0.9.19` on commit `<pending>` (#<pending>).
+
+This release adds a file lease, a process-run resource hold, outline thickness tokens and new dialog options. The packages are `Nvt.Core`, `Nvt.Core.Avalonia` and `Nvt.Core.TestSupport`.
+`PublicAPI.Unshipped.txt` records the C# API changes. All of them are additions. `Nvt.Core.TestSupport` changes only its version.
+It also includes the 0.9.18 fix.
+
 ### Added
 
 - `Nvt.Core.Files.Windows.WindowsFileLease` holds one file on a local fixed drive open for reading. Until disposal, the file cannot be written, deleted or renamed, and its ancestor folders cannot be deleted or renamed. `TryAcquire` returns null when the path is not accepted, a level is a link or another reparse point, or the file cannot be held. It is Windows only and returns null elsewhere.
@@ -18,7 +30,6 @@ Each `core-v*` release ships `Nvt.Core` and `Nvt.Core.Avalonia` with the same ve
 ### Changed
 
 - `Nvt.Core.Avalonia` `ConfirmDialog` and `WarningDialog` now scroll a long message instead of clipping it. `ConfirmDialog` moves buttons that do not fit on one row to more rows; a label itself does not wrap. A message and labels that fit look as before.
-- `Nvt.Core.Fonts` 0.1.2 carries the new component `LICENSE` (Part 1 grant, MIT text and third-party notices) in its package. The font files, the font license texts and the C# API are the same as in 0.1.1. The release tag will be `core-fonts-v0.1.2`.
 
 ### Fixed
 
