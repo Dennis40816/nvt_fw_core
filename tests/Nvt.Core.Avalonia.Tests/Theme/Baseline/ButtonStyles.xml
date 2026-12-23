@@ -33,7 +33,7 @@
     <Setter Property="Template">
       <ControlTemplate>
         <Grid>
-          <Border x:Name="RoleBorder" Background="{TemplateBinding Background}"
+          <Border x:Name="RoleBorder" Background="{TemplateBinding Background}" Tag="{DynamicResource Nvt.Button.GhostSelectionMode}"
                   BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
                   CornerRadius="{TemplateBinding CornerRadius}" Padding="{TemplateBinding Padding}">
             <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
@@ -234,6 +234,23 @@
     <Setter Property="Background" Value="{DynamicResource Nvt.Interaction.PressedFillBrush}"/>
     <Setter Property="BorderBrush" Value="{DynamicResource NfcAccentBorderStrongBrush}"/>
     <Setter Property="Foreground" Value="{DynamicResource NfcAccentStrongBrush}"/>
+  </Style>
+
+  <!-- Filled selection, set only by the neutral Dark palette: a selected ghost toggle takes the selected tab fill, and its border has the same color.
+       The default mode is Framed, so these rules match nothing without the palette. -->
+  <Style Selector="ToggleButton.actionGhost:not(.flat):checked:not(:disabled) /template/ Border#RoleBorder[Tag=Filled]">
+    <Setter Property="Background" Value="{DynamicResource Nvt.Tab.SelectedFillBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource Nvt.Tab.SelectedFillBrush}"/>
+  </Style>
+
+  <Style Selector="ToggleButton.actionGhost:not(.flat):checked:pointerover:not(:disabled) /template/ Border#RoleBorder[Tag=Filled]">
+    <Setter Property="Background" Value="{DynamicResource Nvt.Tab.SelectedHoverFillBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource Nvt.Tab.SelectedHoverFillBrush}"/>
+  </Style>
+
+  <Style Selector="ToggleButton.actionGhost:not(.flat):checked:pressed:not(:disabled) /template/ Border#RoleBorder[Tag=Filled]">
+    <Setter Property="Background" Value="{DynamicResource Nvt.Tab.SelectedPressedFillBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource Nvt.Tab.SelectedPressedFillBrush}"/>
   </Style>
 
   <Style Selector="Button.actionPrimary:disabled, ToggleButton.actionPrimary:disabled, Button.actionNeutral:disabled, ToggleButton.actionNeutral:disabled, Button.actionDanger:disabled, ToggleButton.actionDanger:disabled, Button.actionGhost:disabled, ToggleButton.actionGhost:disabled, Button.actionIconButton:disabled, ToggleButton.actionIconButton:disabled, Button.chipAction:disabled, ToggleButton.chipAction:disabled">

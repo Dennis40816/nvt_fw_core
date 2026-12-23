@@ -233,6 +233,70 @@ Text without a text class keeps the color it inherits or that the host sets.
 To change the accent, replace the accent resource. Changing the `Color` of a brush that is already in resources does not update the derived selection brushes.
 The derived brushes support tokens merged into application resources. Merging the tokens into one window in XAML and then switching the theme variant of a subtree is not supported.
 
+### Neutral Dark palette (opt-in)
+
+An application can replace the navy Dark palette with a neutral black one. Light is the same with either value.
+
+```csharp
+ThemeDarkPalettes.SetDarkPalette(Application.Current!.Resources, ThemeDarkPalette.Neutral);
+```
+
+- `ThemeDarkPalette.Navy` is the default. Without the call, every resource and control looks as before.
+- Call it on the resources that merge `ThemeTokens.axaml` with a `ResourceInclude`. The neutral dictionary goes directly after that include, so application dictionaries merged later still win. Without that include, it goes last.
+- Accent keys stay with the application. Selected fills, the selected tab fill and filled segments follow them.
+- `ThemeSeeds` derives its colors from the navy palette, and a seeded key wins over this one. Do not combine the two.
+
+| Token | Neutral Dark |
+| --- | --- |
+| `NfcAppBackgroundBrush` | `#0B0C10` |
+| `NfcSurfaceBrush` | `#111318` |
+| `NfcSurfaceSubtleBrush` | `#16181E` |
+| `NfcSelectionSurfaceBrush` | `#282B34` |
+| `NfcSecondaryActionPressedBrush` | `#2C2F38` |
+| `NfcBorderBrush` | `#787A82` |
+| `NfcBorderSoftBrush` | `#2E3038` |
+| `NfcBorderMutedBrush`, `NfcDividerBrush` | `#17FFFFFF` |
+| `NfcTextStrongBrush` | `#F5F3EE` |
+| `NfcTextBrush` | `#ECEAE4` |
+| `NfcTextSecondaryBrush` | `#B2B4BD` |
+| `NfcTextMutedBrush` | `#A3A5AD` |
+| `NfcTextDisabledBrush` | `#787A82` |
+| `Nvt.Interaction.RestBrush` / `HoverBrush` / `PressedBrush` | `#00FFFFFF` / `#1AFFFFFF` / `#2EFFFFFF` |
+| `Nvt.Interaction.HoverFillBrush` | `#2A2D35` |
+| `Nvt.Interaction.PressedFillBrush`, `Nvt.Form.PressedFillBrush` | `#33363F` |
+| `Nvt.Input.Inline.FillBrush`, `DisabledFillBrush` | `#1E2028` |
+| `Nvt.Input.Inline.HoverFillBrush` | `#2A2D35` |
+| `Nvt.Toggle.SegmentRestBrush` | `#00282B34` |
+| `NfcModalScrimBrush` | `#B30B0C10` |
+| `Nvt.Button.PrimaryLabelBrush` | `#0B0C10` |
+
+Semantic colors are the same as in the navy palette.
+
+Selection differs from the navy palette in these ways:
+
+| Role | Palette source |
+| --- | --- |
+| Selected tint / hover / pressed | `NfcSurfaceBrush` → `NfcAccentBrush`, 18% / 12% / 15% (the Light strengths) |
+| Selected tab / hover / pressed: `Nvt.Tab.SelectedFillBrush`, `SelectedHoverFillBrush`, `SelectedPressedFillBrush` | `NfcSurfaceBrush` → `NfcAccentBrush`, 34% / 36% / 38% |
+| Selected `actionGhost` toggle | The selected tab fill, with a border of the same color. `flat` toggles are unchanged. |
+| Filled segment | `NfcAccentBrush` with the label `#0B0C10`, as in the navy palette |
+
+`ButtonStyles.axaml` reads the token `Nvt.Button.GhostSelectionMode`. It is `Framed` by default and `Filled` in the neutral palette. One template binding and three styles use it. The button XML baseline includes them, and the styles match nothing while the token is `Framed`.
+
+Lowest contrast ratios, per application accent (`NfcAccentBrush`):
+
+| Pair | `#5FA5FA` (NFC) | `#53A6FF` (NFH) | `#82B11A` (NFU) | `#F2EFE6` (near white) | Floor |
+| --- | --- | --- | --- | --- | --- |
+| Selected text on the selected tints | 9.34 | 9.36 | 9.35 | 10.56 | 4.5 |
+| Muted text on the selected tints | 5.66 | 5.67 | 5.70 | 4.56 | 4.5 |
+| `NfcAccentStrongBrush` on the selected tab fills | 4.74 | 4.70 | 4.76 | 5.58 | 4.5 |
+| Segment label on the filled segment | 7.68 | 7.69 | 7.68 | 17.00 | 4.5 |
+| Selected tab fill against `#313235` | 1.31 | 1.30 | 1.30 | 1.98 | 1.25 |
+
+On the neutral surfaces the lowest ratios are: secondary text 6.47, muted text 5.44, disabled text 3.12 and input border 3.12.
+
+A near-white accent also needs dark accent surfaces. `NfcAccentSurfaceBrush` `#2C2D31` and `NfcAccentSurfaceSubtleBrush` `#1F2024` meet the floors. `#3E3F43` puts muted text at 4.28:1 and input borders at 2.46:1.
+
 ## Sizes and radii
 
 | Item | Token / value |

@@ -6,6 +6,10 @@ Each `core-v*` release ships `Nvt.Core` and `Nvt.Core.Avalonia` with the same ve
 
 ## Unreleased
 
+### Added
+
+- `Nvt.Core.Avalonia` adds an opt-in neutral black Dark palette. An application calls `ThemeDarkPalettes.SetDarkPalette(resources, ThemeDarkPalette.Neutral)`; `ThemeDarkPalette.Navy` is the default. In the neutral palette the Dark surfaces, text, borders and state layers are neutral, a selected tab is a stronger accent fill, and a selected `actionGhost` toggle takes that fill without an accent frame. Accent keys stay with the application. Without the call, every resource and control looks as before, and Light does not change in either case. `ButtonStyles.axaml` gains one template binding and three styles that match only with the neutral palette, through the new token `Nvt.Button.GhostSelectionMode` (`Framed` by default).
+
 ### Changed
 
 - `Nvt.Core.Fonts` 0.1.2 carries the new component `LICENSE` (Part 1 grant, MIT text and third-party notices) in its package. The font files, the font license texts and the C# API are the same as in 0.1.1. The release tag will be `core-fonts-v0.1.2`.

@@ -1,0 +1,95 @@
+<!-- Copyright (c) 2026 Dennis Liu -->
+<!-- SPDX-License-Identifier: MIT -->
+<ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:theme="using:Nvt.Core.Avalonia.Theme">
+  <!-- The opt-in neutral black Dark palette. ThemeDarkPalettes adds it after ThemeTokens. Light has no entry here. -->
+  <ResourceDictionary.ThemeDictionaries>
+    <ResourceDictionary x:Key="Dark">
+      <SolidColorBrush x:Key="NfcAppBackgroundBrush" Color="#0B0C10" />
+      <SolidColorBrush x:Key="NfcSurfaceBrush" Color="#111318" />
+      <SolidColorBrush x:Key="NfcSurfaceSubtleBrush" Color="#16181E" />
+      <SolidColorBrush x:Key="NfcSelectionSurfaceBrush" Color="#282B34" />
+      <SolidColorBrush x:Key="NfcSecondaryActionPressedBrush" Color="#2C2F38" />
+      <SolidColorBrush x:Key="NfcBorderBrush" Color="#787A82" />
+      <SolidColorBrush x:Key="NfcBorderSoftBrush" Color="#2E3038" />
+      <SolidColorBrush x:Key="NfcBorderMutedBrush" Color="#17FFFFFF" />
+      <SolidColorBrush x:Key="NfcDividerBrush" Color="#17FFFFFF" />
+      <SolidColorBrush x:Key="NfcTextStrongBrush" Color="#F5F3EE" />
+      <SolidColorBrush x:Key="NfcTextBrush" Color="#ECEAE4" />
+      <SolidColorBrush x:Key="NfcTextSecondaryBrush" Color="#B2B4BD" />
+      <SolidColorBrush x:Key="NfcTextMutedBrush" Color="#A3A5AD" />
+      <SolidColorBrush x:Key="NfcTextDisabledBrush" Color="#787A82" />
+      <SolidColorBrush x:Key="Nvt.Interaction.RestBrush" Color="#00FFFFFF" />
+      <SolidColorBrush x:Key="Nvt.Interaction.HoverBrush" Color="#1AFFFFFF" />
+      <SolidColorBrush x:Key="Nvt.Interaction.PressedBrush" Color="#2EFFFFFF" />
+      <SolidColorBrush x:Key="Nvt.Interaction.HoverFillBrush" Color="#2A2D35" />
+      <SolidColorBrush x:Key="Nvt.Interaction.PressedFillBrush" Color="#33363F" />
+      <SolidColorBrush x:Key="NfcModalScrimBrush" Color="#B30B0C10" />
+      <SolidColorBrush x:Key="Nvt.Button.PrimaryLabelBrush" Color="#0B0C10" />
+      <SolidColorBrush x:Key="Nvt.Form.PressedFillBrush" Color="#33363F" />
+      <SolidColorBrush x:Key="Nvt.Input.Inline.FillBrush" Color="#1E2028" />
+      <SolidColorBrush x:Key="Nvt.Input.Inline.HoverFillBrush" Color="#2A2D35" />
+      <SolidColorBrush x:Key="Nvt.Input.Inline.DisabledFillBrush" Color="#1E2028" />
+      <SolidColorBrush x:Key="Nvt.Toggle.SegmentRestBrush" Color="#00282B34" />
+
+      <!-- Selected fills use the Light strengths, so secondary and muted text stay readable with a near-white accent. -->
+      <SolidColorBrush x:Key="Nvt.Controls.SelectedBrush" theme:AccentBrush.From="{DynamicResource NfcSurfaceBrush}" theme:AccentBrush.To="{DynamicResource NfcAccentBrush}" theme:AccentBrush.Amount="0.18" />
+      <SolidColorBrush x:Key="Nvt.Controls.SelectedPointerOverBrush" theme:AccentBrush.From="{DynamicResource NfcSurfaceBrush}" theme:AccentBrush.To="{DynamicResource NfcAccentBrush}" theme:AccentBrush.Amount="0.12" />
+      <SolidColorBrush x:Key="Nvt.Controls.SelectedRestBrush" theme:AccentBrush.Transparent="True" theme:AccentBrush.From="{DynamicResource NfcSurfaceBrush}" theme:AccentBrush.To="{DynamicResource NfcAccentBrush}" theme:AccentBrush.Amount="0.12" />
+      <SolidColorBrush x:Key="Nvt.Controls.SelectedPressedBrush" theme:AccentBrush.From="{DynamicResource NfcSurfaceBrush}" theme:AccentBrush.To="{DynamicResource NfcAccentBrush}" theme:AccentBrush.Amount="0.15" />
+
+      <!-- A selected tab is a stronger accent fill than other selections, and a selected ghost toggle uses it too, without an accent frame.
+           The fills follow the application's accent. Only selected labels and indicators sit on them. -->
+      <x:String x:Key="Nvt.Button.GhostSelectionMode">Filled</x:String>
+      <SolidColorBrush x:Key="Nvt.Tab.SelectedFillBrush" theme:AccentBrush.From="{DynamicResource NfcSurfaceBrush}" theme:AccentBrush.To="{DynamicResource NfcAccentBrush}" theme:AccentBrush.Amount="0.34" />
+      <SolidColorBrush x:Key="Nvt.Tab.SelectedHoverFillBrush" theme:AccentBrush.From="{DynamicResource NfcSurfaceBrush}" theme:AccentBrush.To="{DynamicResource NfcAccentBrush}" theme:AccentBrush.Amount="0.36" />
+      <SolidColorBrush x:Key="Nvt.Tab.SelectedPressedFillBrush" theme:AccentBrush.From="{DynamicResource NfcSurfaceBrush}" theme:AccentBrush.To="{DynamicResource NfcAccentBrush}" theme:AccentBrush.Amount="0.38" />
+
+      <!-- Core aliases point at the brush object, so each alias of a replaced brush is declared again. -->
+      <StaticResource x:Key="Nvt.Console.LinkUnderlineBrush" ResourceKey="NfcBorderBrush" />
+      <StaticResource x:Key="Nvt.Controls.ExpanderPressedBrush" ResourceKey="Nvt.Interaction.PressedFillBrush" />
+      <StaticResource x:Key="Nvt.Controls.ExpanderDisabledForegroundBrush" ResourceKey="NfcTextMutedBrush" />
+      <StaticResource x:Key="Nvt.Progress.TrackBrush" ResourceKey="NfcBorderMutedBrush" />
+      <StaticResource x:Key="Nvt.Progress.DisabledIndicatorBrush" ResourceKey="NfcTextDisabledBrush" />
+      <StaticResource x:Key="Nvt.Form.FillBrush" ResourceKey="NfcSurfaceSubtleBrush" />
+      <StaticResource x:Key="Nvt.Form.HoverFillBrush" ResourceKey="NfcSelectionSurfaceBrush" />
+      <StaticResource x:Key="Nvt.Form.ReadOnlyFillBrush" ResourceKey="NfcSurfaceSubtleBrush" />
+      <StaticResource x:Key="Nvt.Form.DisabledFillBrush" ResourceKey="NfcSurfaceSubtleBrush" />
+      <StaticResource x:Key="Nvt.Form.TextBrush" ResourceKey="NfcTextBrush" />
+      <StaticResource x:Key="Nvt.Form.PlaceholderBrush" ResourceKey="NfcTextMutedBrush" />
+      <StaticResource x:Key="Nvt.Form.DisabledTextBrush" ResourceKey="NfcTextDisabledBrush" />
+      <StaticResource x:Key="Nvt.Form.BorderBrush" ResourceKey="NfcBorderBrush" />
+      <StaticResource x:Key="Nvt.Form.HoverBorderBrush" ResourceKey="NfcTextSecondaryBrush" />
+      <StaticResource x:Key="Nvt.Form.PressedBorderBrush" ResourceKey="NfcTextStrongBrush" />
+      <StaticResource x:Key="Nvt.Form.SelectionBrush" ResourceKey="Nvt.Controls.SelectedBrush" />
+      <StaticResource x:Key="Nvt.Input.Inline.TextBrush" ResourceKey="NfcTextBrush" />
+      <StaticResource x:Key="Nvt.Input.Inline.SecondaryTextBrush" ResourceKey="NfcTextSecondaryBrush" />
+      <StaticResource x:Key="Nvt.Input.Inline.ReadOnlyTextBrush" ResourceKey="NfcTextMutedBrush" />
+      <StaticResource x:Key="Nvt.Input.Inline.DisabledTextBrush" ResourceKey="NfcTextDisabledBrush" />
+      <StaticResource x:Key="Nvt.Input.Inline.EditingBorderBrush" ResourceKey="NfcBorderBrush" />
+      <StaticResource x:Key="Nvt.List.SelectedBrush" ResourceKey="Nvt.Controls.SelectedBrush" />
+      <StaticResource x:Key="Nvt.List.SelectedPointerOverBrush" ResourceKey="Nvt.Controls.SelectedPointerOverBrush" />
+      <StaticResource x:Key="Nvt.List.SelectedPressedBrush" ResourceKey="Nvt.Controls.SelectedPressedBrush" />
+      <StaticResource x:Key="Nvt.Tab.StripBrush" ResourceKey="NfcSurfaceSubtleBrush" />
+      <StaticResource x:Key="Nvt.Tab.FillBrush" ResourceKey="Nvt.Interaction.RestBrush" />
+      <StaticResource x:Key="Nvt.Tab.HoverFillBrush" ResourceKey="Nvt.Interaction.HoverBrush" />
+      <StaticResource x:Key="Nvt.Tab.PressedFillBrush" ResourceKey="Nvt.Interaction.PressedBrush" />
+      <StaticResource x:Key="Nvt.Tab.TextBrush" ResourceKey="NfcTextSecondaryBrush" />
+      <StaticResource x:Key="Nvt.Tab.HoverTextBrush" ResourceKey="NfcTextBrush" />
+      <StaticResource x:Key="Nvt.Tab.PressedTextBrush" ResourceKey="NfcTextStrongBrush" />
+      <StaticResource x:Key="Nvt.Tab.DisabledTextBrush" ResourceKey="NfcTextDisabledBrush" />
+      <StaticResource x:Key="Nvt.Tab.DisabledFillBrush" ResourceKey="NfcSurfaceSubtleBrush" />
+      <StaticResource x:Key="Nvt.Tab.DisabledSelectedFillBrush" ResourceKey="NfcSelectionSurfaceBrush" />
+      <StaticResource x:Key="Nvt.Toggle.RestBrush" ResourceKey="Nvt.Interaction.RestBrush" />
+      <StaticResource x:Key="Nvt.Toggle.SoftPointerOverBrush" ResourceKey="Nvt.Interaction.HoverBrush" />
+      <StaticResource x:Key="Nvt.Toggle.SoftPressedBrush" ResourceKey="Nvt.Interaction.PressedBrush" />
+      <StaticResource x:Key="Nvt.Toggle.SoftCheckedBrush" ResourceKey="Nvt.Controls.SelectedBrush" />
+      <StaticResource x:Key="Nvt.Toggle.SoftCheckedPointerOverBrush" ResourceKey="Nvt.Controls.SelectedPointerOverBrush" />
+      <StaticResource x:Key="Nvt.Toggle.SoftCheckedPressedBrush" ResourceKey="Nvt.Controls.SelectedPressedBrush" />
+      <StaticResource x:Key="Nvt.Toggle.SoftForegroundBrush" ResourceKey="NfcTextSecondaryBrush" />
+      <StaticResource x:Key="Nvt.Toggle.SoftPointerOverForegroundBrush" ResourceKey="NfcTextBrush" />
+      <StaticResource x:Key="Nvt.Toggle.SoftPressedForegroundBrush" ResourceKey="NfcTextStrongBrush" />
+      <StaticResource x:Key="Nvt.Toggle.SoftDisabledForegroundBrush" ResourceKey="NfcTextDisabledBrush" />
+      <StaticResource x:Key="Nvt.Toggle.SoftDisabledCheckedBrush" ResourceKey="NfcSelectionSurfaceBrush" />
+    </ResourceDictionary>
+  </ResourceDictionary.ThemeDictionaries>
+</ResourceDictionary>
