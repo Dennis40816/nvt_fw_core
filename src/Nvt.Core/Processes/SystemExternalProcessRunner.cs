@@ -91,6 +91,69 @@ public sealed partial class SystemExternalProcessRunner : IExternalProcessRunner
         }
     }
 
+    /// <summary>Runs the process and keeps a resource, for example file locks, until the direct child exits.</summary>
+    /// <param name="startInfo">The prepared process.</param>
+    /// <param name="releaseOnExit">
+    /// The resource the child depends on. The runner owns it once both arguments are not null and disposes it once.
+    /// Do not dispose it after the call, for example with an outer <c>using</c>.
+    /// </param>
+    /// <param name="cancellationToken">Cancels the run. It does not release the resource early.</param>
+    /// <remarks>
+    /// <para>
+    /// The run can return after a timeout or cancellation while the child is still alive. The resource and the
+    /// invocation slot then stay held until the child exits. No timeout applies to that wait.
+    /// A descendant that outlives the direct child does not keep the resource.
+    /// </para>
+    /// <para>
+    /// A natural exit is reported only after the resource is disposed. If disposal throws, the exit is not confirmed:
+    /// the result has exit code -1 and <see cref="ExternalProcessCleanup.TerminationUnconfirmed"/>, and all other
+    /// cleanup still runs. If no process starts, the resource is disposed before the exception reaches the caller.
+    /// </para>
+    /// <para>
+    /// If the operating system fails the exit wait itself, the resource is disposed at once, possibly while the
+    /// child is still alive.
+    /// </para>
+    /// </remarks>
+    /// <exception cref="ArgumentNullException">An argument is null. The caller keeps the resource.</exception>
+    /// <exception cref="ExternalProcessCleanupCapacityException">
+    /// The capacity of invocations that are running or still cleaning up is full; no process is started.
+    /// </exception>
+    /// <exception cref="ExternalProcessStartFailedException">
+    /// The operating system refused to start the approved external process; no process is started.
+    /// </exception>
+    public async ValueTask<ExternalProcessResult> RunAsync(
+        ExternalProcessStartInfo startInfo,
+        IDisposable releaseOnExit,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(startInfo);
+        ArgumentNullException.ThrowIfNull(releaseOnExit);
+
+        bool heldByExitObservation = false;
+        var runner = new SystemExternalProcessRunner(_seams with { ObserveExit = ObserveExitThenReleaseAsync });
+        try
+        {
+            return await runner.RunAsync(startInfo, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            if (!heldByExitObservation)
+            {
+                releaseOnExit.Dispose();
+            }
+        }
+
+        // The invocation tracks this task, so its slot and process handle also stay held until the child exits.
+        async Task ObserveExitThenReleaseAsync(Process process, CancellationToken stopObservation)
+        {
+            heldByExitObservation = true;
+            using IDisposable held = releaseOnExit;
+
+            // Ignore the stop request: the child can still use the resource after the run returns.
+            await _seams.ObserveExit(process, CancellationToken.None).ConfigureAwait(false);
+        }
+    }
+
     internal static ProcessStartInfo CreateProcessStartInfo(ExternalProcessStartInfo startInfo)
     {
         var result = new ProcessStartInfo(startInfo.ExecutablePath)

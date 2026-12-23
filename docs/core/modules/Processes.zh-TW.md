@@ -82,6 +82,8 @@ public sealed partial class SystemExternalProcessRunner : IExternalProcessRunner
     public SystemExternalProcessRunner();
     public ValueTask<ExternalProcessResult> RunAsync(
         ExternalProcessStartInfo startInfo, CancellationToken cancellationToken);
+    public ValueTask<ExternalProcessResult> RunAsync(
+        ExternalProcessStartInfo startInfo, IDisposable releaseOnExit, CancellationToken cancellationToken);
 }
 
 public sealed class ExternalProcessStartInfo
@@ -290,6 +292,21 @@ Core 在兩處與凍結的 NFC 受控啟動不同。第一，它拒絕來源接�
 只要任何追蹤工作尚未完成，`Release` 就保留原有容量。完成後先觀察所有晚到的 fault，個別釋放 stdout、stderr、process、reader-stop source 及 exit-observation source，最後歸還容量。全部釋放成功送出 `ResourcesReleased`；任一釋放失敗送出 `ResourcesReleaseFailed`。Invocation gate 是 private `System.Threading.Lock`，兩個 lock statement 皆保留。Runner 不承接 Launcher Job 或 READY 狀態。未持有任何重新導向串流的後代仍不在其觀察契約內。
 
 內部契約為 `ExternalProcessCleanupTiming`、`CleanupSchedule`、`ExternalProcessCapacity`、`ExternalProcessRunnerPhase` 及 `ExternalProcessRunnerSeams`。時間驗證依序保留：正值 deadline、正值 grace、正值 reserve、grace 加 reserve 不超過 deadline，最後 deadline 不超過 `int.MaxValue` 毫秒。總和超限維持 `ParamName == "HeldOutputGrace"`。Schedule 保留 `(long)(span.TotalSeconds * Stopwatch.Frequency)`，並以終止訊號建立絕對時間戳。內部測試容量必須為正；正式容量仍為八個。
+
+### 將資源保留到子程序退出
+
+子程序會讀取呼叫端鎖定的檔案時，使用 `RunAsync(startInfo, releaseOnExit, cancellationToken)`。逾時或取消後，執行可能先返回，而子程序仍存活。這個 overload 會把資源保留到直接子程序退出。
+
+- 兩個引數都不是 null 時，資源即歸 runner 所有。Runner 只釋放一次。丟出 `ArgumentNullException` 時，資源仍歸呼叫端。呼叫之後不要自己釋放它，例如用外層 `using`：取消後子程序可能仍存活，資源會提早釋放。
+- 釋放通常在 thread pool 執行緒上執行，耗時計入執行逾時。不要傳入由單一執行緒擁有的資源，例如 `Mutex`。
+- 等待退出不可取消，也沒有時間上限。等待期間 invocation 保留容量槽位。
+- 資源釋放後才回報自然退出。
+- 釋放時丟出例外，有回傳結果的執行會得到 exit code -1 及 `TerminationUnconfirmed`。已取消的執行仍丟出 `OperationCanceledException`；執行返回後才發生的釋放錯誤不會回報。其他清理照常執行，槽位照常歸還。
+- 沒有啟動程序時，runner 先釋放資源，再讓例外傳到呼叫端。這包含容量已滿、token 已取消及啟動失敗。這次釋放若丟出例外，會取代原本的例外。
+- 作業系統讓退出等待本身失敗時，runner 當下釋放資源，並回報 `TerminationUnconfirmed`。
+- 比直接子程序活得更久的後代不會保留資源。
+
+`SystemExternalProcessRunnerLifetimeTests.ReleaseOnExit.cs` 的測試涵蓋擁有權、釋放順序、退出後釋放失敗，以及容量已滿、已取消與啟動失敗的路徑。
 
 ## Runner 測試及來源對應
 
