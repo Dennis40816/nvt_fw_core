@@ -17,7 +17,7 @@
 
 兩個視窗的長訊息可以捲動。標題與按鈕留在原位。放得下的訊息外觀不變。捲動區使用宿主佈景的範本，所以要先載入 Fluent。
 
-`ConfirmDialog.ConsequenceText` 在訊息下方加一段文字，說明這個動作的後果。`ConfirmDialog.NextStartMessage` 加一個框起來的警告，說明這個動作會改變下次啟動的什麼。它只是文字，沒有核取方塊，Core 也不儲存任何選擇。null 或空白不顯示。顯示任一段文字的對話框寬 440。高度跟隨內容，最高 480，超過後內文捲動。這兩個尺寸是 literal，因為 Core 沒有對話框尺寸鍵。之後清掉文字，視窗仍保持這個尺寸。警告框使用 `NfcBorderBrush`、`NfcCompactCornerRadius`、`NfcTextSecondaryBrush`、1 的邊框與 8 的內距。
+`ConfirmDialog.ConsequenceText` 在訊息下方加一段文字，說明這個動作的後果。`ConfirmDialog.NextStartMessage` 加一個框起來的警告，說明這個動作會改變下次啟動的什麼。它只是文字，沒有核取方塊，Core 也不儲存任何選擇。null 或空白不顯示。顯示任一段文字的對話框寬 440。高度跟隨內容，最高 480，超過後內文捲動。這兩個尺寸是 literal，因為 Core 沒有對話框尺寸鍵。之後清掉文字，視窗仍保持寬 440。警告框使用 `NfcBorderBrush`、`NfcCompactCornerRadius`、`NfcTextSecondaryBrush`、1 的邊框與 8 的內距。
 
 `ConfirmDialog.DismissText` 與 `DismissTip` 加第三個按鈕，讓使用者暫不選擇。這個按鈕與 Escape 都以沒有結果的方式關閉對話框。直接關閉視窗也一樣。此時 `ShowDialog<bool?>` 回傳 null，取消按鈕則回傳 false。`ShowDialog<bool>` 對這些情況都回傳 false。除非取消是預設按鈕，否則它移到最左邊，與另外兩個按鈕分開。視窗尺寸同上。沒有設定 `DismissText` 時，確認視窗的 Escape 沒有作用。
 
@@ -75,7 +75,7 @@ NFH 採用時：
 3. 執行上述 Core Dialogs 測試群組，以及 NFH 完整既有測試專案：`dotnet test tests/FreeformHelper.Tests/FreeformHelper.Tests.csproj --no-build`。尤其保留 `FreeformHelper.Tests.FreeformHelperViewModelTests.ExportDxfLayerImageCommand_WhenDxfMissing_ShowsWarningDialog`，包含其命令／狀態斷言。診斷採用問題時，可加上 `--filter "FullyQualifiedName~ExportDxfLayerImageCommand_WhenDxfMissing_ShowsWarningDialog"` 單獨執行。
 4. 比較傳入的標題／訊息／按鈕文字、兩個 DXF 提示、`actionDanger` 與圖示可見性、視窗尺寸（360 × 170；用到新選用內容時寬 440）、縮放／啟動位置設定、確認 = true、取消 = false 及 OK 關閉。檢查 Embed DXF、重設 DXF 編輯、重設設定、未存檔專案與警告呼叫端。未存檔專案提示另須確認：不按按鈕直接關閉對話框仍回傳 null，應用程式保持開啟。這些對話框結果維持相同。
 5. 使用凍結基準，在相同作業系統、字型、DPI 及佈景下擷取前後圖片。NFH UI 快照可能改變，包含圖示與對應色彩。採用 PR 附上兩組圖片並說明這些已知視覺差異；保留行為預期，不以更新預期來接受結果變更。
-6. NFH 用標題設定 `Window.Title`，它的 Confirm 按鈕也不是預設按鈕。Core 這兩點不同：視窗標題有需要時自行設定 `Title`；不該用 Enter 確認的地方（例如重設設定），把 `DefaultButton` 設為 `Cancel`。
+6. NFH 的 `main` 與凍結基準有三點不同。它用標題設定 `Window.Title`，視窗標題有需要時自行設定 `Title`。它的 Confirm 按鈕不是預設按鈕，不該用 Enter 確認的地方（例如重設設定），把 `DefaultButton` 設為 `Cancel`。它的警告視窗按 Escape 會關閉，所以把 `CloseOnEscape` 設為 `true`。
 
 NFH 採用與產品圖片比對不在本次抽取範圍內。
 
