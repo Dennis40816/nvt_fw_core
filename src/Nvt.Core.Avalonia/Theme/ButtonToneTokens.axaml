@@ -4,10 +4,10 @@
   <!-- Each tone blends the surface toward its own color. Rest is the hover fill at alpha zero, so a hover fade keeps its hue. -->
   <!-- Accent hover fills are stronger than the other tones to keep 1.25:1 on the subtle surface with every tool accent. -->
   <x:Double x:Key="Nvt.Button.SmallIconSize">26</x:Double>
-  <!-- Framed keeps the accent frame on a selected ghost toggle. The neutral Dark palette sets Filled. -->
-  <x:String x:Key="Nvt.Button.GhostSelectionMode">Framed</x:String>
   <ResourceDictionary.ThemeDictionaries>
     <ResourceDictionary x:Key="Light">
+      <SolidColorBrush x:Key="Nvt.Button.GhostIconBrush" theme:AccentBrush.From="{DynamicResource NfcAccentBrush}" />
+      <SolidColorBrush x:Key="Nvt.Button.PrimaryPressedFillBrush" theme:AccentBrush.From="{DynamicResource NfcAccentStrongBrush}" />
       <SolidColorBrush x:Key="Nvt.Button.Accent.RestBrush" theme:AccentBrush.Transparent="True" theme:AccentBrush.From="{DynamicResource NfcSurfaceBrush}" theme:AccentBrush.To="{DynamicResource NfcAccentBrush}" theme:AccentBrush.Amount="0.20" />
       <SolidColorBrush x:Key="Nvt.Button.Accent.HoverFillBrush" theme:AccentBrush.From="{DynamicResource NfcSurfaceBrush}" theme:AccentBrush.To="{DynamicResource NfcAccentBrush}" theme:AccentBrush.Amount="0.20" />
       <SolidColorBrush x:Key="Nvt.Button.Accent.HoverBorderBrush" theme:AccentBrush.From="{DynamicResource NfcSurfaceBrush}" theme:AccentBrush.To="{DynamicResource NfcAccentBrush}" theme:AccentBrush.Amount="0.45" />
@@ -25,6 +25,8 @@
       <SolidColorBrush x:Key="Nvt.Button.Neutral.PressedBorderBrush" theme:AccentBrush.From="{DynamicResource NfcSurfaceBrush}" theme:AccentBrush.To="{DynamicResource NfcTextBrush}" theme:AccentBrush.Amount="0.60" />
     </ResourceDictionary>
     <ResourceDictionary x:Key="Dark">
+      <SolidColorBrush x:Key="Nvt.Button.GhostIconBrush" theme:AccentBrush.From="{DynamicResource NfcAccentBrush}" />
+      <SolidColorBrush x:Key="Nvt.Button.PrimaryPressedFillBrush" theme:AccentBrush.From="{DynamicResource NfcAccentStrongBrush}" />
       <SolidColorBrush x:Key="Nvt.Button.Accent.RestBrush" theme:AccentBrush.Transparent="True" theme:AccentBrush.From="{DynamicResource NfcSurfaceBrush}" theme:AccentBrush.To="{DynamicResource NfcAccentBrush}" theme:AccentBrush.Amount="0.21" />
       <SolidColorBrush x:Key="Nvt.Button.Accent.HoverFillBrush" theme:AccentBrush.From="{DynamicResource NfcSurfaceBrush}" theme:AccentBrush.To="{DynamicResource NfcAccentBrush}" theme:AccentBrush.Amount="0.21" />
       <SolidColorBrush x:Key="Nvt.Button.Accent.HoverBorderBrush" theme:AccentBrush.From="{DynamicResource NfcSurfaceBrush}" theme:AccentBrush.To="{DynamicResource NfcAccentBrush}" theme:AccentBrush.Amount="0.55" />

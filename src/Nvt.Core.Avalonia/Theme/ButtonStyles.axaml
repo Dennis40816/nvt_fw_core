@@ -34,7 +34,7 @@
     <Setter Property="Template">
       <ControlTemplate>
         <Grid>
-          <Border x:Name="RoleBorder" Background="{TemplateBinding Background}" Tag="{DynamicResource Nvt.Button.GhostSelectionMode}"
+          <Border x:Name="RoleBorder" Background="{TemplateBinding Background}" Tag="{DynamicResource Nvt.Controls.PaletteMode}"
                   BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
                   CornerRadius="{TemplateBinding CornerRadius}" Padding="{TemplateBinding Padding}">
             <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
@@ -42,7 +42,7 @@
                               HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                               VerticalAlignment="{TemplateBinding VerticalContentAlignment}" RecognizesAccessKey="True"/>
           </Border>
-          <Border x:Name="PrimaryPressedBorder" IsVisible="False" IsHitTestVisible="False"
+          <Border x:Name="PrimaryPressedBorder" IsVisible="False" IsHitTestVisible="False" Tag="{DynamicResource Nvt.Controls.PaletteMode}"
                   BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{DynamicResource Nvt.Button.PrimaryPressedBorderThickness}"
                   CornerRadius="{TemplateBinding CornerRadius}"/>
         </Grid>
@@ -237,21 +237,59 @@
     <Setter Property="Foreground" Value="{DynamicResource NfcAccentStrongBrush}"/>
   </Style>
 
-  <!-- Filled selection, set only by the neutral Dark palette: a selected ghost toggle takes the selected tab fill, and its border has the same color.
-       The default mode is Framed, so these rules match nothing without the palette. -->
-  <Style Selector="ToggleButton.actionGhost:not(.flat):checked:not(:disabled) /template/ Border#RoleBorder[Tag=Filled]">
+  <!-- The rules from here to the disabled style match only in the neutral Dark palette, which sets Nvt.Controls.PaletteMode to Neutral.
+       A selected button takes the selected tab fill, so it stands out more than a hovered one. -->
+  <Style Selector="ToggleButton.actionGhost:checked:not(:disabled) /template/ Border#RoleBorder[Tag=Neutral], ToggleButton.actionNeutral:checked:not(:disabled) /template/ Border#RoleBorder[Tag=Neutral], ToggleButton.chipAction:checked:not(:disabled) /template/ Border#RoleBorder[Tag=Neutral], ToggleButton.actionPrimary:checked:not(:disabled) /template/ Border#RoleBorder[Tag=Neutral], ToggleButton.actionIconButton:not(.actionDanger):checked:not(:disabled) /template/ Border#RoleBorder[Tag=Neutral], Button.chipAction.active:not(:disabled) /template/ Border#RoleBorder[Tag=Neutral], ToggleButton.chipAction.active:not(:disabled) /template/ Border#RoleBorder[Tag=Neutral], Button.actionGhost.flat.active:not(:disabled) /template/ Border#RoleBorder[Tag=Neutral], ToggleButton.actionGhost.flat.active:not(:disabled) /template/ Border#RoleBorder[Tag=Neutral]">
     <Setter Property="Background" Value="{DynamicResource Nvt.Tab.SelectedFillBrush}"/>
+  </Style>
+
+  <Style Selector="ToggleButton.actionGhost:checked:pointerover:not(:disabled) /template/ Border#RoleBorder[Tag=Neutral], ToggleButton.actionNeutral:checked:pointerover:not(:disabled) /template/ Border#RoleBorder[Tag=Neutral], ToggleButton.chipAction:checked:pointerover:not(:disabled) /template/ Border#RoleBorder[Tag=Neutral], ToggleButton.actionPrimary:checked:pointerover:not(:disabled) /template/ Border#RoleBorder[Tag=Neutral], ToggleButton.actionIconButton:not(.actionDanger):checked:pointerover:not(:disabled) /template/ Border#RoleBorder[Tag=Neutral], Button.chipAction.active:pointerover:not(:disabled) /template/ Border#RoleBorder[Tag=Neutral], ToggleButton.chipAction.active:pointerover:not(:disabled) /template/ Border#RoleBorder[Tag=Neutral], Button.actionGhost.flat.active:pointerover:not(:disabled) /template/ Border#RoleBorder[Tag=Neutral], ToggleButton.actionGhost.flat.active:pointerover:not(:disabled) /template/ Border#RoleBorder[Tag=Neutral]">
+    <Setter Property="Background" Value="{DynamicResource Nvt.Tab.SelectedHoverFillBrush}"/>
+  </Style>
+
+  <Style Selector="ToggleButton.actionGhost:checked:pressed:not(:disabled) /template/ Border#RoleBorder[Tag=Neutral], ToggleButton.actionNeutral:checked:pressed:not(:disabled) /template/ Border#RoleBorder[Tag=Neutral], ToggleButton.chipAction:checked:pressed:not(:disabled) /template/ Border#RoleBorder[Tag=Neutral], ToggleButton.actionPrimary:checked:pressed:not(:disabled) /template/ Border#RoleBorder[Tag=Neutral], ToggleButton.actionIconButton:not(.actionDanger):checked:pressed:not(:disabled) /template/ Border#RoleBorder[Tag=Neutral], Button.chipAction.active:pressed:not(:disabled) /template/ Border#RoleBorder[Tag=Neutral], ToggleButton.chipAction.active:pressed:not(:disabled) /template/ Border#RoleBorder[Tag=Neutral], Button.actionGhost.flat.active:pressed:not(:disabled) /template/ Border#RoleBorder[Tag=Neutral], ToggleButton.actionGhost.flat.active:pressed:not(:disabled) /template/ Border#RoleBorder[Tag=Neutral]">
+    <Setter Property="Background" Value="{DynamicResource Nvt.Tab.SelectedPressedFillBrush}"/>
+  </Style>
+
+  <!-- A ghost toggle also takes the fill as its border color, and an unselected one has no ring. -->
+  <Style Selector="ToggleButton.actionGhost:not(.flat):checked:not(:disabled) /template/ Border#RoleBorder[Tag=Neutral]">
     <Setter Property="BorderBrush" Value="{DynamicResource Nvt.Tab.SelectedFillBrush}"/>
   </Style>
 
-  <Style Selector="ToggleButton.actionGhost:not(.flat):checked:pointerover:not(:disabled) /template/ Border#RoleBorder[Tag=Filled]">
-    <Setter Property="Background" Value="{DynamicResource Nvt.Tab.SelectedHoverFillBrush}"/>
+  <Style Selector="ToggleButton.actionGhost:not(.flat):checked:pointerover:not(:disabled) /template/ Border#RoleBorder[Tag=Neutral]">
     <Setter Property="BorderBrush" Value="{DynamicResource Nvt.Tab.SelectedHoverFillBrush}"/>
   </Style>
 
-  <Style Selector="ToggleButton.actionGhost:not(.flat):checked:pressed:not(:disabled) /template/ Border#RoleBorder[Tag=Filled]">
-    <Setter Property="Background" Value="{DynamicResource Nvt.Tab.SelectedPressedFillBrush}"/>
+  <Style Selector="ToggleButton.actionGhost:not(.flat):checked:pressed:not(:disabled) /template/ Border#RoleBorder[Tag=Neutral]">
     <Setter Property="BorderBrush" Value="{DynamicResource Nvt.Tab.SelectedPressedFillBrush}"/>
+  </Style>
+
+  <Style Selector="ToggleButton.actionGhost:not(.flat):not(:checked):not(:disabled) /template/ Border#RoleBorder[Tag=Neutral]">
+    <Setter Property="BorderBrush" Value="Transparent"/>
+  </Style>
+
+  <!-- A selected danger toggle keeps its hue. Its ring brightens while pressed. -->
+  <Style Selector="ToggleButton.actionDanger:not(.actionGhost):checked:not(:disabled) /template/ Border#RoleBorder[Tag=Neutral]">
+    <Setter Property="Background" Value="{DynamicResource Nvt.Button.Danger.PressedFillBrush}"/>
+  </Style>
+
+  <Style Selector="ToggleButton.actionDanger:not(.actionGhost):checked:pointerover:not(:disabled) /template/ Border#RoleBorder[Tag=Neutral]">
+    <Setter Property="Background" Value="{DynamicResource Nvt.Button.Danger.PressedFillBrush}"/>
+  </Style>
+
+  <Style Selector="ToggleButton.actionDanger:not(.actionGhost):checked:pressed:not(:disabled) /template/ Border#RoleBorder[Tag=Neutral]">
+    <Setter Property="Background" Value="{DynamicResource Nvt.Button.Danger.PressedFillBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource NfcDangerTextStrongBrush}"/>
+  </Style>
+
+  <!-- A filled primary button darkens while pressed. -->
+  <Style Selector="Button.actionPrimary.floating:pressed:not(:disabled) /template/ Border#RoleBorder[Tag=Neutral], ToggleButton.actionPrimary.floating:not(:checked):pressed:not(:disabled) /template/ Border#RoleBorder[Tag=Neutral], Button.actionPrimary.actionGhost.flat:not(.active):pressed:not(:disabled) /template/ Border#RoleBorder[Tag=Neutral], ToggleButton.actionPrimary.actionGhost.flat:not(.active):not(:checked):pressed:not(:disabled) /template/ Border#RoleBorder[Tag=Neutral]">
+    <Setter Property="Background" Value="{DynamicResource Nvt.Button.PrimaryPressedFillBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource Nvt.Button.PrimaryPressedFillBrush}"/>
+  </Style>
+
+  <Style Selector="Button.actionPrimary.floating:pressed:not(:disabled) /template/ Border#PrimaryPressedBorder[Tag=Neutral], ToggleButton.actionPrimary.floating:not(:checked):pressed:not(:disabled) /template/ Border#PrimaryPressedBorder[Tag=Neutral], Button.actionPrimary.actionGhost.flat:not(.active):pressed:not(:disabled) /template/ Border#PrimaryPressedBorder[Tag=Neutral], ToggleButton.actionPrimary.actionGhost.flat:not(.active):not(:checked):pressed:not(:disabled) /template/ Border#PrimaryPressedBorder[Tag=Neutral]">
+    <Setter Property="BorderBrush" Value="{DynamicResource Nvt.Button.PrimaryPressedFillBrush}"/>
   </Style>
 
   <Style Selector="Button.actionPrimary:disabled, ToggleButton.actionPrimary:disabled, Button.actionNeutral:disabled, ToggleButton.actionNeutral:disabled, Button.actionDanger:disabled, ToggleButton.actionDanger:disabled, Button.actionGhost:disabled, ToggleButton.actionGhost:disabled, Button.actionIconButton:disabled, ToggleButton.actionIconButton:disabled, Button.chipAction:disabled, ToggleButton.chipAction:disabled">
@@ -374,6 +412,19 @@
     <Setter Property="Background" Value="{DynamicResource Nvt.Interaction.PressedFillBrush}"/>
   </Style>
 
+  <!-- A marked selection keeps its frame and takes the softer selected fill in the neutral Dark palette. -->
+  <Style Selector="Button.actionGhost.flat.marked.active:not(:disabled) /template/ Border#RoleBorder[Tag=Neutral], ToggleButton.actionGhost.flat.marked.active:not(:disabled) /template/ Border#RoleBorder[Tag=Neutral], ToggleButton.actionGhost.flat.marked:checked:not(:disabled) /template/ Border#RoleBorder[Tag=Neutral]">
+    <Setter Property="Background" Value="{DynamicResource Nvt.Controls.SelectedBrush}"/>
+  </Style>
+
+  <Style Selector="Button.actionGhost.flat.marked.active:pointerover:not(:disabled) /template/ Border#RoleBorder[Tag=Neutral], ToggleButton.actionGhost.flat.marked.active:pointerover:not(:disabled) /template/ Border#RoleBorder[Tag=Neutral], ToggleButton.actionGhost.flat.marked:checked:pointerover:not(:disabled) /template/ Border#RoleBorder[Tag=Neutral]">
+    <Setter Property="Background" Value="{DynamicResource Nvt.Controls.SelectedPointerOverBrush}"/>
+  </Style>
+
+  <Style Selector="Button.actionGhost.flat.marked.active:pressed:not(:disabled) /template/ Border#RoleBorder[Tag=Neutral], ToggleButton.actionGhost.flat.marked.active:pressed:not(:disabled) /template/ Border#RoleBorder[Tag=Neutral], ToggleButton.actionGhost.flat.marked:checked:pressed:not(:disabled) /template/ Border#RoleBorder[Tag=Neutral]">
+    <Setter Property="Background" Value="{DynamicResource Nvt.Controls.SelectedPressedBrush}"/>
+  </Style>
+
   <Style Selector="Button.actionPrimary:pressed:not(:disabled) /template/ Border#PrimaryPressedBorder, ToggleButton.actionPrimary:pressed:not(:disabled) /template/ Border#PrimaryPressedBorder">
     <Setter Property="IsVisible" Value="True"/>
   </Style>
@@ -418,6 +469,10 @@
           <Setter Property="Foreground" Value="{DynamicResource NfcAccentBrush}"/>
           <Style Selector="^.actionIconButton.backed">
             <Setter Property="Background" Value="{DynamicResource NfcSurfaceBrush}"/>
+          </Style>
+          <!-- A borderless icon button rests in its own color: the accent, or grey in the neutral Dark palette. -->
+          <Style Selector="^[(theme|ButtonTone.Tone)=Default].actionIconButton.actionGhost:not(.actionPrimary)">
+            <Setter Property="Foreground" Value="{DynamicResource Nvt.Button.GhostIconBrush}"/>
           </Style>
           <Style Selector="^:pointerover, ^:flyout-open">
             <Setter Property="Background" Value="{DynamicResource Nvt.Button.Accent.HoverFillBrush}"/>

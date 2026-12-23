@@ -272,23 +272,34 @@ ThemeDarkPalettes.SetDarkPalette(Application.Current!.Resources, ThemeDarkPalett
 
 Semantic colors are the same as in the navy palette.
 
-Selection differs from the navy palette in these ways:
+Selection differs from the navy palette in these ways. A selected item always leads a hovered unselected one in luminance, on its area and on its brightest paint.
 
-| Role | Palette source |
+| Role | Neutral Dark |
 | --- | --- |
-| Selected tint / hover / pressed | `NfcSurfaceBrush` → `NfcAccentBrush`, 18% / 12% / 15% (the Light strengths) |
+| Selected tint / hover / pressed | `NfcSurfaceBrush` → `NfcAccentBrush`, 28% / 26% / 30%. The tint is capped so muted text keeps 4.6:1 / 4.7:1 / 4.5:1. |
 | Selected tab / hover / pressed: `Nvt.Tab.SelectedFillBrush`, `SelectedHoverFillBrush`, `SelectedPressedFillBrush` | `NfcSurfaceBrush` → `NfcAccentBrush`, 34% / 36% / 38% |
-| Selected `actionGhost` toggle | The selected tab fill, with a border of the same color. `flat` toggles are unchanged. |
+| Selected button: `actionGhost`, chip, neutral, primary and icon toggles, `active` chips and flat buttons | The selected tab fill. Accent frames stay. |
+| Selected `actionGhost` toggle that is not `flat` | The border takes the fill color. Unselected, it has no ring. |
+| Selected `actionDanger` toggle | `Nvt.Button.Danger.PressedFillBrush`. The ring brightens while pressed. |
+| `marked` tabs, rows and rail items | The selected tint, plus the mark |
+| Check box and radio button | An unchecked hovered indicator keeps the rest border. |
 | Filled segment | `NfcAccentBrush` with the label `#0B0C10`, as in the navy palette |
 
-`ButtonStyles.axaml` reads the token `Nvt.Button.GhostSelectionMode`. It is `Framed` by default and `Filled` in the neutral palette. One template binding and three styles use it. The button XML baseline includes them, and the styles match nothing while the token is `Framed`.
+Buttons differ in two more ways:
+
+- A resting borderless icon button (`actionIconButton actionGhost` with the default tone) draws `Nvt.Button.GhostIconBrush`. It is `NfcTextSecondaryBrush` here and `NfcAccentBrush` otherwise.
+- A pressed filled primary button (`floating`, or `actionGhost flat`) draws `Nvt.Button.PrimaryPressedFillBrush`: `NfcAccentBrush` 15% toward `NfcAppBackgroundBrush`. The label keeps 4.5:1.
+
+Toggle switches, check marks in menus and the console search flag show their state by position or shape, not by luminance.
+
+The styles read `Nvt.Controls.PaletteMode`. It is `Default`, and `Neutral` in this palette. Template tags carry it, and the rules on those tags match nothing while it is `Default`. The two button tokens resolve at application level, so set accent keys there.
 
 Lowest contrast ratios, per application accent (`NfcAccentBrush`):
 
 | Pair | `#5FA5FA` (NFC) | `#53A6FF` (NFH) | `#82B11A` (NFU) | `#F2EFE6` (near white) | Floor |
 | --- | --- | --- | --- | --- | --- |
-| Selected text on the selected tints | 9.34 | 9.36 | 9.35 | 10.56 | 4.5 |
-| Muted text on the selected tints | 5.66 | 5.67 | 5.70 | 4.56 | 4.5 |
+| Selected text on the selected tints | 7.43 | 7.45 | 7.45 | 10.42 | 4.5 |
+| Muted text on the selected tints | 4.50 | 4.51 | 4.54 | 4.50 | 4.5 |
 | `NfcAccentStrongBrush` on the selected tab fills | 4.74 | 4.70 | 4.76 | 5.58 | 4.5 |
 | Segment label on the filled segment | 7.68 | 7.69 | 7.68 | 17.00 | 4.5 |
 | Selected tab fill against `#313235` | 1.31 | 1.30 | 1.30 | 1.98 | 1.25 |

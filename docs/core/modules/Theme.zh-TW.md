@@ -272,23 +272,34 @@ ThemeDarkPalettes.SetDarkPalette(Application.Current!.Resources, ThemeDarkPalett
 
 語意色與深藍色票相同。
 
-選取樣式與深藍色票的差異如下：
+選取樣式與深藍色票的差異如下。選取項目的亮度一定高於滑鼠停留的未選取項目，面積與最亮的線條都是如此。
 
-| 角色 | 色票來源 |
+| 角色 | 中性 Dark |
 | --- | --- |
-| 選取淡色底／滑入／按下 | `NfcSurfaceBrush` → `NfcAccentBrush`，18%／12%／15%（Light 的強度） |
+| 選取淡色底／滑入／按下 | `NfcSurfaceBrush` → `NfcAccentBrush`，28%／26%／30%。底色有上限，弱化文字維持 4.6:1／4.7:1／4.5:1。 |
 | 選取分頁／滑入／按下：`Nvt.Tab.SelectedFillBrush`、`SelectedHoverFillBrush`、`SelectedPressedFillBrush` | `NfcSurfaceBrush` → `NfcAccentBrush`，34%／36%／38% |
-| 選取的 `actionGhost` 切換鈕 | 使用選取分頁底，邊框同色。`flat` 切換鈕不變。 |
+| 選取的按鈕：`actionGhost`、chip、neutral、primary 與圖示切換鈕，`active` 的 chip 與 flat 按鈕 | 使用選取分頁底。原有的主色框保留。 |
+| 選取且非 `flat` 的 `actionGhost` 切換鈕 | 邊框改為底色。未選取時沒有外框。 |
+| 選取的 `actionDanger` 切換鈕 | `Nvt.Button.Danger.PressedFillBrush`。按下時外框變亮。 |
+| `marked` 分頁、列與 rail 項目 | 使用選取淡色底，並保留標記 |
+| 核取方塊與單選鈕 | 未勾選的指示器滑入時維持靜止邊框。 |
 | 實心分段 | `NfcAccentBrush` 配 `#0B0C10` 標籤，做法與深藍色票相同 |
 
-`ButtonStyles.axaml` 讀取 token `Nvt.Button.GhostSelectionMode`。預設值是 `Framed`，中性色票設為 `Filled`。一個範本繫結與三個樣式使用它。按鈕 XML baseline 包含這些內容，token 為 `Framed` 時三個樣式不比對任何控制項。
+按鈕另有兩項差異：
+
+- 靜止的無框圖示按鈕（預設色調的 `actionIconButton actionGhost`）使用 `Nvt.Button.GhostIconBrush`。這裡是 `NfcTextSecondaryBrush`，其他情況是 `NfcAccentBrush`。
+- 按下的實心主要按鈕（`floating` 或 `actionGhost flat`）使用 `Nvt.Button.PrimaryPressedFillBrush`：`NfcAccentBrush` 往 `NfcAppBackgroundBrush` 混 15%。標籤維持 4.5:1。
+
+切換開關、選單勾選記號與主控台搜尋旗標用位置或形狀表示狀態，不靠亮度。
+
+樣式讀取 `Nvt.Controls.PaletteMode`。預設是 `Default`，本色票是 `Neutral`。範本 Tag 帶著這個值，值為 `Default` 時相關規則不比對任何控制項。兩個按鈕 token 在應用程式層解析，主色鍵請設在那一層。
 
 各應用程式主色（`NfcAccentBrush`）的最低對比：
 
 | 組合 | `#5FA5FA`（NFC） | `#53A6FF`（NFH） | `#82B11A`（NFU） | `#F2EFE6`（接近白色） | 下限 |
 | --- | --- | --- | --- | --- | --- |
-| 選取淡色底上的選取文字 | 9.34 | 9.36 | 9.35 | 10.56 | 4.5 |
-| 選取淡色底上的弱化文字 | 5.66 | 5.67 | 5.70 | 4.56 | 4.5 |
+| 選取淡色底上的選取文字 | 7.43 | 7.45 | 7.45 | 10.42 | 4.5 |
+| 選取淡色底上的弱化文字 | 4.50 | 4.51 | 4.54 | 4.50 | 4.5 |
 | 選取分頁底上的 `NfcAccentStrongBrush` | 4.74 | 4.70 | 4.76 | 5.58 | 4.5 |
 | 實心分段上的標籤 | 7.68 | 7.69 | 7.68 | 17.00 | 4.5 |
 | 選取分頁底對 `#313235` | 1.31 | 1.30 | 1.30 | 1.98 | 1.25 |

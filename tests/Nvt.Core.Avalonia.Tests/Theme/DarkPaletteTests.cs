@@ -95,7 +95,7 @@ public sealed class DarkPaletteTests
 
     /// <summary>
     /// Without the palette, and in Light with it, the button template shows the brushes of the control, so no pixel changes.
-    /// With it, a selected Dark ghost toggle takes the selected tab fill and its border has the same color. A flat toggle is unchanged.
+    /// With it, a selected Dark ghost toggle takes the selected tab fill and its border has the same color. A flat one takes the fill only.
     /// The application sets its seven accent keys at application level, and the fill follows the accent brush.
     /// </summary>
     [AvaloniaTheory]
@@ -123,17 +123,11 @@ public sealed class DarkPaletteTests
                 Flush(host);
                 Freeze(host);
                 Border body = RoleBorder(button);
-                if (filled && button == ghost)
-                {
-                    Color expected = ChoiceTestHost.ResourceColor(button, fill);
-                    Assert.Equal(expected, ChoiceTestHost.ColorOf(body.Background));
-                    Assert.Equal(expected, ChoiceTestHost.ColorOf(body.BorderBrush));
-                }
-                else
-                {
-                    Assert.Equal(ChoiceTestHost.ColorOf(button.Background), ChoiceTestHost.ColorOf(body.Background));
-                    Assert.Equal(ChoiceTestHost.ColorOf(button.BorderBrush), ChoiceTestHost.ColorOf(body.BorderBrush));
-                }
+                Color own = ChoiceTestHost.ColorOf(button.Background);
+                Color expected = filled ? ChoiceTestHost.ResourceColor(button, fill) : own;
+                Assert.Equal(expected, ChoiceTestHost.ColorOf(body.Background));
+                Assert.Equal(filled && button == ghost ? expected : ChoiceTestHost.ColorOf(button.BorderBrush),
+                    ChoiceTestHost.ColorOf(body.BorderBrush));
             }
         }
 
@@ -151,7 +145,41 @@ public sealed class DarkPaletteTests
         ghost.IsChecked = false;
         Flush(host);
         Assert.Equal(ChoiceTestHost.ColorOf(ghost.Background), ChoiceTestHost.ColorOf(RoleBorder(ghost).Background));
-        Assert.Equal(ChoiceTestHost.ColorOf(ghost.BorderBrush), ChoiceTestHost.ColorOf(RoleBorder(ghost).BorderBrush));
+        Assert.Equal(filled ? Colors.Transparent : ChoiceTestHost.ColorOf(ghost.BorderBrush), ChoiceTestHost.ColorOf(RoleBorder(ghost).BorderBrush));
+    }
+
+    /// <summary>
+    /// A resting borderless icon button draws the accent, and a pressed filled primary button draws the control brush.
+    /// Only the neutral Dark palette turns the icon grey and darkens the pressed fill.
+    /// </summary>
+    [AvaloniaTheory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void OnlyNeutralDarkGreysAGhostIconAndDarkensAPressedPrimary(bool dark, bool optIn)
+    {
+        var icon = new Button { Classes = { "actionIconButton", "actionGhost" }, Content = "<" };
+        var primary = new Button { Classes = { "actionPrimary", "floating" }, Content = "Run" };
+        using var scope = new AccentSelectionScope("NFH", dark);
+        if (optIn) ThemeDarkPalettes.SetDarkPalette(Application.Current!.Resources, ThemeDarkPalette.Neutral);
+        Window host = scope.Show(new StackPanel { Children = { icon, primary } });
+        ((IPseudoClasses)primary.Classes).Set(":pressed", true);
+        Flush(host);
+        Freeze(host);
+        bool neutral = dark && optIn;
+        Assert.Equal(ChoiceTestHost.ResourceColor(icon, neutral ? "NfcTextSecondaryBrush" : "NfcAccentBrush"),
+            ChoiceTestHost.ColorOf(icon.Foreground));
+        Border body = Assert.Single(primary.GetVisualDescendants().OfType<Border>(), part => part.Name == "RoleBorder");
+        Assert.Equal(neutral ? ChoiceTestHost.ResourceColor(primary, "Nvt.Button.PrimaryPressedFillBrush") : ChoiceTestHost.ColorOf(primary.Background),
+            ChoiceTestHost.ColorOf(body.Background));
+        Assert.Equal(ChoiceTestHost.ResourceColor(primary, "NfcAccentStrongBrush"), ChoiceTestHost.ColorOf(primary.Background));
+
+        // Hover keeps its own color.
+        ((IPseudoClasses)icon.Classes).Set(":pointerover", true);
+        Flush(host);
+        Freeze(host);
+        Assert.Equal(ChoiceTestHost.ResourceColor(icon, "NfcAccentStrongBrush"), ChoiceTestHost.ColorOf(icon.Foreground));
     }
 
     private static Border RoleBorder(ToggleButton button) =>

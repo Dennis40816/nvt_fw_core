@@ -32,6 +32,8 @@
   </ResourceDictionary.ThemeDictionaries>
   <!-- Soft keeps today's rest fills. RestFillNone.axaml sets this to None, which makes choice rows and Expander headers transparent at rest. -->
   <x:String x:Key="Nvt.Controls.RestFillMode">Soft</x:String>
+  <!-- The neutral Dark palette sets Neutral. Styles tagged with it change nothing by default. -->
+  <x:String x:Key="Nvt.Controls.PaletteMode">Default</x:String>
   <Thickness x:Key="Nvt.Controls.FocusRingMargin">-4</Thickness>
   <Thickness x:Key="Nvt.Controls.InsetFocusRingMargin">2</Thickness>
 </ResourceDictionary>

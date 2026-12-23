@@ -8,7 +8,13 @@ Each `core-v*` release ships `Nvt.Core` and `Nvt.Core.Avalonia` with the same ve
 
 ### Added
 
-- `Nvt.Core.Avalonia` adds an opt-in neutral black Dark palette. An application calls `ThemeDarkPalettes.SetDarkPalette(resources, ThemeDarkPalette.Neutral)`; `ThemeDarkPalette.Navy` is the default. In the neutral palette the Dark surfaces, text, borders and state layers are neutral, a selected tab is a stronger accent fill, and a selected `actionGhost` toggle takes that fill without an accent frame. Accent keys stay with the application. Without the call, every resource and control looks as before, and Light does not change in either case. `ButtonStyles.axaml` gains one template binding and three styles that match only with the neutral palette, through the new token `Nvt.Button.GhostSelectionMode` (`Framed` by default).
+- `Nvt.Core.Avalonia` adds an opt-in neutral black Dark palette. An application calls `ThemeDarkPalettes.SetDarkPalette(resources, ThemeDarkPalette.Neutral)`; `ThemeDarkPalette.Navy` is the default. In the neutral palette:
+  - Surfaces, text, borders and state layers are neutral. Accent keys stay with the application.
+  - A selected item stands out more than a hovered one, also in greyscale. A selected tab or button takes a stronger accent fill, a selected `actionGhost` toggle has no accent frame, and an unselected one has no ring.
+  - A resting borderless icon button is grey, not the accent color.
+  - A pressed filled primary button is darker than at rest and on hover.
+
+  Without the call, every resource and control looks as before, and Light does not change in either case. The styles gain template tags and rules that match only when the new token `Nvt.Controls.PaletteMode` is `Neutral`. New tokens `Nvt.Button.GhostIconBrush` and `Nvt.Button.PrimaryPressedFillBrush` follow the application accent by default.
 
 ### Changed
 
