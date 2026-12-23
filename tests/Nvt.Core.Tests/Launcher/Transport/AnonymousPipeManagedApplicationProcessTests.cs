@@ -226,9 +226,10 @@ public sealed class AnonymousPipeManagedApplicationProcessTests
     [InlineData(0)]
     public void NonpositiveReadyCeilingIsRejected(int maximum)
     {
+        using var workspace = TestWorkspace.Create();
         ArgumentOutOfRangeException exception = Assert.Throws<ArgumentOutOfRangeException>(() =>
             new AnonymousPipeManagedApplicationProcess(TransportFixture.Descriptor, maximum,
-                Path.Combine(Path.GetTempPath(), "unused-state.json"), JobNamePrefix));
+                workspace.GetPath("unused-state.json"), JobNamePrefix));
         Assert.Equal("maximumReadyLineCharacters", exception.ParamName);
     }
 
@@ -240,8 +241,9 @@ public sealed class AnonymousPipeManagedApplicationProcessTests
     [InlineData(129)]
     public void ExplicitReadyCeilingIsAccepted(int maximum)
     {
+        using var workspace = TestWorkspace.Create();
         _ = new AnonymousPipeManagedApplicationProcess(TransportFixture.Descriptor, maximum,
-            Path.Combine(Path.GetTempPath(), "unused-state.json"), JobNamePrefix);
+            workspace.GetPath("unused-state.json"), JobNamePrefix);
     }
 
     /// <summary>The supervised start rejects zero and negative physical budgets before a lifetime can be acquired.</summary>
@@ -250,11 +252,12 @@ public sealed class AnonymousPipeManagedApplicationProcessTests
     [InlineData(0)]
     public async Task NonpositiveReadyDeadlineIsRejected(long ticks)
     {
-        using var lease = new ProbeLease("unused.exe", Path.GetTempPath(), true);
+        using var workspace = TestWorkspace.Create();
+        using var lease = new ProbeLease(workspace.GetPath("unused.exe"), workspace.RootPath, true);
         var process = new AnonymousPipeManagedApplicationProcess(TransportFixture.Descriptor, 128,
-            Path.Combine(Path.GetTempPath(), "unused-state.json"), JobNamePrefix);
+            workspace.GetPath("unused-state.json"), JobNamePrefix);
         ArgumentOutOfRangeException exception = await Assert.ThrowsAsync<ArgumentOutOfRangeException>(async () =>
-            await process.StartUntilReadyAsync(Path.GetTempPath(), TransportFixture.Version, lease,
+            await process.StartUntilReadyAsync(workspace.RootPath, TransportFixture.Version, lease,
                 TimeSpan.FromTicks(ticks), TestContext.Current.CancellationToken));
         Assert.Equal("readyDeadline", exception.ParamName);
     }

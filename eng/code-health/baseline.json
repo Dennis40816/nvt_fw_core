@@ -786,16 +786,6 @@
       "path": "tests/Nvt.Core.Avalonia.Tests/RuntimeQuery/RuntimeQueryGenericCommandsTests.Cancellation.cs"
     },
     {
-      "rule": "workspaceDuplicates",
-      "syntaxHash": "65c90407b905ecd81c911c263ad135812c8afc346ee0bb938fc21f24f94d1de8",
-      "member": "Nvt.Core.Avalonia.Tests.RuntimeQuery.RuntimeQueryGenericCommandsTests.ScreenshotWorkspace",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "Nvt.Core.Avalonia.Tests.RuntimeQuery.RuntimeQueryGenericCommandsTests.ScreenshotWorkspace",
-      "path": "tests/Nvt.Core.Avalonia.Tests/RuntimeQuery/RuntimeQueryGenericCommandsTests.Screenshot.cs"
-    },
-    {
       "rule": "asyncVoid",
       "syntaxHash": "2a93749a617cca88482bf6f0053f66e6b71f6c36a214621ce9f65e1da5ef4dac",
       "member": "Nvt.Core.Avalonia.Tests.RuntimeQuery.RuntimeQueryGenericCommandsTests.ScreenshotDelegateOwnsLayoutAndReturnsExactData()",
@@ -4007,16 +3997,6 @@
     },
     {
       "rule": "RS0030",
-      "syntaxHash": "3449c6ecbfe770d9c791acc7c1cde0c0aa2bfd0c4095e7e6fd0a4d462a15716d",
-      "member": "Nvt.Core.Avalonia.Tests.RuntimeQuery.RuntimeQueryGenericCommandsTests.ScreenshotWorkspace.DirectoryPath",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.IO.Path.GetTempPath",
-      "path": "tests/Nvt.Core.Avalonia.Tests/RuntimeQuery/RuntimeQueryGenericCommandsTests.Screenshot.cs"
-    },
-    {
-      "rule": "RS0030",
       "syntaxHash": "58f5a7179e5242609ef89aa8bde4e7d777434da8da1d2b50be3d3a6e980febf8",
       "member": "Nvt.Core.Avalonia.Tests.RuntimeQuery.RuntimeQueryGenericCommandsTests.ScreenshotWritesLaidOutPngWithoutTemporaryFiles(double,int,int)",
       "count": 1,
@@ -4627,26 +4607,6 @@
     },
     {
       "rule": "RS0030",
-      "syntaxHash": "5542969879a77897524eed40e6eedb7c866db88cfc6be4691fc797c0a674787c",
-      "member": "Nvt.Core.Tests.Launcher.Coordination.LauncherBootstrapCoordinatorTests.Root",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.IO.Path.GetTempPath",
-      "path": "tests/Nvt.Core.Tests/Launcher/Coordination/LauncherBootstrapCoordinatorTests.Builders.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "48081db3b5bc7aa478a2a9ca991bf6e0f530a9886100b4614f279d861eb91d83",
-      "member": "Nvt.Core.Tests.Launcher.Coordination.LauncherBootstrapCoordinatorTests.StatePath",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.IO.Path.GetTempPath",
-      "path": "tests/Nvt.Core.Tests/Launcher/Coordination/LauncherBootstrapCoordinatorTests.Builders.cs"
-    },
-    {
-      "rule": "RS0030",
       "syntaxHash": "59ac14c47fda9fcca42eeedbab198c8bcb47d6bc317651768d5b8743e7b78088",
       "member": "Nvt.Core.Tests.Launcher.Persistence.FileSystemVersionManagerWriteLeaseTests.WindowsAbandonedProcessReleasesWriterForRestartConvergence()",
       "count": 1,
@@ -4807,56 +4767,6 @@
     },
     {
       "rule": "RS0030",
-      "syntaxHash": "b7a81cb8c768a354f85e611a26082900107d218ecb3a2816cc71314bf866746c",
-      "member": "Nvt.Core.Tests.Launcher.Transport.AnonymousPipeManagedApplicationProcessTests.ExplicitReadyCeilingIsAccepted(int)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.IO.Path.GetTempPath",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/AnonymousPipeManagedApplicationProcessTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "abfc244a194895cf7ff10e84697f65bf74b4b241dc2753758d7422145b434e5f",
-      "member": "Nvt.Core.Tests.Launcher.Transport.AnonymousPipeManagedApplicationProcessTests.NonpositiveReadyCeilingIsRejected(int)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.IO.Path.GetTempPath",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/AnonymousPipeManagedApplicationProcessTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "9dba991f5f8fbca61368df48db8418e3a761a8f34f0de9e627fb55a43e6096c2",
-      "member": "Nvt.Core.Tests.Launcher.Transport.AnonymousPipeManagedApplicationProcessTests.NonpositiveReadyDeadlineIsRejected(long)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.IO.Path.GetTempPath",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/AnonymousPipeManagedApplicationProcessTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "b1ab3101c743d19596895062bdedf9cd57d920917c8aa555c9f8a59ee060bd4b",
-      "member": "Nvt.Core.Tests.Launcher.Transport.AnonymousPipeManagedApplicationProcessTests.NonpositiveReadyDeadlineIsRejected(long)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.IO.Path.GetTempPath",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/AnonymousPipeManagedApplicationProcessTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "d2c0a5f92928d4403ab071087357ae20255c815afef5b26f01c9dacfe4ee07db",
-      "member": "Nvt.Core.Tests.Launcher.Transport.AnonymousPipeManagedApplicationProcessTests.NonpositiveReadyDeadlineIsRejected(long)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.IO.Path.GetTempPath",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/AnonymousPipeManagedApplicationProcessTests.cs"
-    },
-    {
-      "rule": "RS0030",
       "syntaxHash": "19ea8859ee08cc8e63122013d7093579e6a91104ebf919bc336a3f44adbcca85",
       "member": "Nvt.Core.Tests.Launcher.Transport.AnonymousPipeManagedApplicationProcessTests.WaitForApplicationLifetimeExitAsync(string)",
       "count": 1,
@@ -4964,56 +4874,6 @@
       "owner": "NVT CORE",
       "symbol": "M:System.Environment.SetEnvironmentVariable(System.String,System.String)",
       "path": "tests/Nvt.Core.Tests/Launcher/Transport/ProtocolEnvironmentScope.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "67f539c9e70f7da8d39909e7ae6b1e3a79bf9811bc2dcbbb257d099fbefd76a3",
-      "member": "Nvt.Core.Tests.Launcher.Transport.StableLauncherHandoffTests.CleanupObservationBoundaryIsExact(long,bool)",
-      "count": 2,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.IO.Path.GetTempPath",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/StableLauncherHandoffTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "345b703072b1da47c6df0302c11ff1c6f58164c3793cbced124a45b9f0c748bf",
-      "member": "Nvt.Core.Tests.Launcher.Transport.StableLauncherHandoffTests.ExecutableCeilingBoundaryIsAccepted(long)",
-      "count": 2,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.IO.Path.GetTempPath",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/StableLauncherHandoffTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "5f4a441c0c0670310016cf0eaf4d549fbae4d54248b8d736f7bcb0c7fcf3449f",
-      "member": "Nvt.Core.Tests.Launcher.Transport.StableLauncherHandoffTests.InvalidExecutableCeilingIsRejected(long)",
-      "count": 2,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.IO.Path.GetTempPath",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/StableLauncherHandoffTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "b47b7e59e8dc897011876b0419e683269ea6eff5371829a3d9c5edf5868d15c7",
-      "member": "Nvt.Core.Tests.Launcher.Transport.StableLauncherHandoffTests.NonpositiveIdentityCeilingIsRejected(int)",
-      "count": 2,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.IO.Path.GetTempPath",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/StableLauncherHandoffTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "9d0152f9dba587a227e0da99e7615ae6e99467e091fbfd15bb46019cb2b6e9b2",
-      "member": "Nvt.Core.Tests.Launcher.Transport.StableLauncherHandoffTests.StableLauncherHandoffRejectsRelativeAuthorityPaths(bool)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.IO.Path.GetTempPath",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/StableLauncherHandoffTests.cs"
     },
     {
       "rule": "RS0030",
