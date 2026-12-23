@@ -1,6 +1,6 @@
 <!-- // Copyright (c) 2026 Dennis Liu. All rights reserved. -->
 <Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:lc="using:Nvt.Core.Avalonia.LogConsole">
+        xmlns:lc="using:Nvt.Core.Avalonia.LogConsole" xmlns:theme="using:Nvt.Core.Avalonia.Theme">
   <Styles.Resources><lc:ConsoleValueConverter x:Key="ConsoleSearchEmpty"/><lc:ConsoleLayoutConverter x:Key="ConsoleLayout"/></Styles.Resources>
   <StyleInclude Source="avares://Nvt.Core.Avalonia/Theme/ButtonStyles.axaml"/>
   <StyleInclude Source="avares://Nvt.Core.Avalonia/Theme/ToggleStyles.axaml"/>
@@ -43,6 +43,8 @@
   <Style Selector="ToggleButton.consoleError:checked TextBlock.nvtIcon"><Setter Property="Foreground" Value="{DynamicResource NfcDangerTextBrush}"/></Style>
   <Style Selector="ToggleButton.consoleFatal:checked TextBlock.nvtIcon"><Setter Property="Foreground" Value="{DynamicResource NfcDangerTextStrongBrush}"/></Style>
   <Style Selector="ToggleButton.consoleLevelItem TextBlock.consoleLevelCount"><Setter Property="Foreground" Value="{DynamicResource NfcTextMutedBrush}"/></Style>
+  <!-- The neutral Dark selected fill is too light for muted text. -->
+  <Style Selector="ToggleButton.consoleLevelItem[(theme|PaletteMode.Mode)=Neutral]:checked:not(:disabled) TextBlock.consoleLevelCount"><Setter Property="Foreground" Value="{DynamicResource NfcTextBrush}"/></Style>
   <!-- Buttons inside the search field are smaller than the field, so their hover fill stays inside its border. -->
   <Style Selector="Button.consoleFieldAction, ToggleButton.consoleFieldAction">
     <Setter Property="Width"><MultiBinding Converter="{StaticResource ConsoleLayout}" ConverterParameter="Inset"><DynamicResource ResourceKey="NfcControlHeight"/><DynamicResource ResourceKey="NfcSpace4"/></MultiBinding></Setter>

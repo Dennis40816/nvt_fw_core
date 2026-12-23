@@ -6,7 +6,6 @@
   <x:Double x:Key="Nvt.Button.SmallIconSize">26</x:Double>
   <ResourceDictionary.ThemeDictionaries>
     <ResourceDictionary x:Key="Light">
-      <SolidColorBrush x:Key="Nvt.Button.GhostIconBrush" theme:AccentBrush.From="{DynamicResource NfcAccentBrush}" />
       <SolidColorBrush x:Key="Nvt.Button.PrimaryPressedFillBrush" theme:AccentBrush.From="{DynamicResource NfcAccentStrongBrush}" />
       <SolidColorBrush x:Key="Nvt.Button.Accent.RestBrush" theme:AccentBrush.Transparent="True" theme:AccentBrush.From="{DynamicResource NfcSurfaceBrush}" theme:AccentBrush.To="{DynamicResource NfcAccentBrush}" theme:AccentBrush.Amount="0.20" />
       <SolidColorBrush x:Key="Nvt.Button.Accent.HoverFillBrush" theme:AccentBrush.From="{DynamicResource NfcSurfaceBrush}" theme:AccentBrush.To="{DynamicResource NfcAccentBrush}" theme:AccentBrush.Amount="0.20" />
@@ -25,7 +24,6 @@
       <SolidColorBrush x:Key="Nvt.Button.Neutral.PressedBorderBrush" theme:AccentBrush.From="{DynamicResource NfcSurfaceBrush}" theme:AccentBrush.To="{DynamicResource NfcTextBrush}" theme:AccentBrush.Amount="0.60" />
     </ResourceDictionary>
     <ResourceDictionary x:Key="Dark">
-      <SolidColorBrush x:Key="Nvt.Button.GhostIconBrush" theme:AccentBrush.From="{DynamicResource NfcAccentBrush}" />
       <SolidColorBrush x:Key="Nvt.Button.PrimaryPressedFillBrush" theme:AccentBrush.From="{DynamicResource NfcAccentStrongBrush}" />
       <SolidColorBrush x:Key="Nvt.Button.Accent.RestBrush" theme:AccentBrush.Transparent="True" theme:AccentBrush.From="{DynamicResource NfcSurfaceBrush}" theme:AccentBrush.To="{DynamicResource NfcAccentBrush}" theme:AccentBrush.Amount="0.21" />
       <SolidColorBrush x:Key="Nvt.Button.Accent.HoverFillBrush" theme:AccentBrush.From="{DynamicResource NfcSurfaceBrush}" theme:AccentBrush.To="{DynamicResource NfcAccentBrush}" theme:AccentBrush.Amount="0.21" />

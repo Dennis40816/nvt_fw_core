@@ -103,6 +103,136 @@ public sealed class SelectionProminenceTests(ITestOutputHelper output)
         Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
     }
 
+    // The state table of the neutral palette. Selected states name their exact fill: tabs and segments keep one grey,
+    // toggles that a second click turns off lighten on hover and press. Unselected states are checked by the ladder.
+    private static readonly (string State, bool Selected, string Pseudo, string? Tab, string? Toggle)[] _states =
+    [
+        ("rest", false, "", null, null),
+        ("hover", false, ":pointerover", null, null),
+        ("pressed", false, ":pointerover :pressed", null, null),
+        ("focus", false, ":focus-visible", null, null),
+        ("disabled", false, ":disabled", null, null),
+        ("selected", true, "", "#45464A", "#45464A"),
+        ("selected hover", true, ":pointerover", "#45464A", "#505156"),
+        ("selected pressed", true, ":pointerover :pressed", "#45464A", "#5A5B60"),
+        ("selected focus", true, ":focus-visible", "#45464A", "#45464A"),
+        ("selected disabled", true, ":disabled", null, null),
+    ];
+
+    // Name, classes (null for a TabItem), and whether a selected one behaves like a tab.
+    private static readonly (string Name, string? Classes, bool Tab)[] _kinds =
+    [
+        ("tab", null, true), ("marked tab", null, true), ("toggle tab", "toggleTab", true), ("segment", "toggleSegment", true),
+        ("ghost toggle", "actionGhost", false), ("ghost icon toggle", "actionGhost actionIconButton", false),
+        ("chip toggle", "chipAction", false), ("neutral toggle", "actionNeutral", false),
+        ("toggle icon", "toggleIcon", false), ("soft toggle", "toggleSoft", false),
+    ];
+
+    private static readonly string[] _surfaces = ["#111318", "#16181E", "#0B0C10", "#0A0A0A"];
+
+    /// <summary>
+    /// On every surface, rest, hover and selected rise in luminance by at least 1.25:1 per step. Every state keeps a readable
+    /// label. The focus ring keeps 3:1 against the surface and the selected fill, and the tab indicator against its fill.
+    /// </summary>
+    [AvaloniaTheory]
+    [MemberData(nameof(Accents))]
+    public void NeutralStateLadderHoldsForTabsTogglesAndSegments(string accent, string strong, string surface, string subtle)
+    {
+        using var scope = new AccentSelectionScope("NFC", dark: true);
+        UseNeutral(accent, strong, surface, subtle);
+        var panel = new WrapPanel();
+        var controls = new Dictionary<(string Kind, string State), TemplatedControl>();
+        foreach (var kind in _kinds)
+            foreach (var state in _states)
+                controls[(kind.Name, state.State)] = Make(panel, kind.Name, kind.Classes, state.Selected);
+        Window host = scope.Show(panel);
+        host.Width = 900;
+        host.Height = 2400;
+        Flush(host);
+        Freeze(host);
+        foreach (var kind in _kinds)
+        {
+            foreach (var state in _states)
+            {
+                TemplatedControl control = controls[(kind.Name, state.State)];
+                if (state.Pseudo == ":disabled") control.IsEnabled = false;
+                else foreach (string pseudo in state.Pseudo.Split(' ', StringSplitOptions.RemoveEmptyEntries)) SetState(control, pseudo);
+            }
+        }
+
+        Flush(host);
+        Freeze(host);
+        Color track = ChoiceTestHost.ResourceColor(host, "Nvt.Controls.SegmentTrackBrush");
+        var failures = new List<string>();
+        foreach (var kind in _kinds)
+        {
+            foreach (string name in _surfaces)
+            {
+                Color parent = Color.Parse(name);
+                Color under = kind.Name == "segment" ? track : parent;
+                var fills = new Dictionary<string, Color>();
+                foreach (var state in _states)
+                {
+                    TemplatedControl control = controls[(kind.Name, state.State)];
+                    Border[] parts = [.. control.GetVisualDescendants().OfType<Border>()];
+                    Border body = parts.First(part => _bodies.Contains(part.Name));
+                    Color fill = fills[state.State] = body.Background is { } paint ? ShownColor.Over(paint, under) : under;
+                    string where = $"{accent} | {kind.Name} | {state.State} | {name} | {fill}";
+                    var label = (ISolidColorBrush)control.Foreground!;
+                    double text = ShownColor.Contrast(ShownColor.Over(label, fill), fill);
+                    double floor = state.Pseudo == ":disabled" ? 3 : 4.5;
+                    output.WriteLine($"{where} | label {text:F2} | surface {ShownColor.Contrast(fill, parent):F2}");
+                    if (text < floor) failures.Add($"{where} | label {text:F2} < {floor}");
+                    string? exact = kind.Tab ? state.Tab : state.Toggle;
+                    if (exact is not null && fill != Color.Parse(exact)) failures.Add($"{where} | expected {exact}");
+                    foreach (Border ring in parts.Where(part => part.Name is "TabFocusRing" or "ToggleFocusRing" && part.IsVisible))
+                    {
+                        Color edge = ShownColor.Over(ring.BorderBrush!, under);
+                        double around = ShownColor.Contrast(edge, under);
+                        output.WriteLine($"{where} | ring {around:F2} | on fill {ShownColor.Contrast(edge, fill):F2}");
+                        if (around < 3 || (state.Selected && ShownColor.Contrast(edge, fill) < 3)) failures.Add($"{where} | ring {around:F2}");
+                    }
+
+                    foreach (Border mark in parts.Where(part => part.Name == "TabIndicator" && part.IsVisible))
+                    {
+                        double seen = ShownColor.Contrast(ShownColor.Over(mark.Background!, fill), fill);
+                        output.WriteLine($"{where} | indicator {seen:F2}");
+                        if (seen < 3) failures.Add($"{where} | indicator {seen:F2}");
+                    }
+                }
+
+                foreach ((string lower, string upper) in new[] { ("rest", "hover"), ("hover", "selected") })
+                {
+                    double step = ShownColor.Contrast(fills[upper], fills[lower]);
+                    string line = $"{accent} | {kind.Name} | {name} | {lower} {fills[lower]} < {upper} {fills[upper]} | {step:F3}";
+                    output.WriteLine(line);
+                    if (step < 1.25 || Luminance(fills[upper]) <= Luminance(fills[lower])) failures.Add(line);
+                }
+            }
+        }
+
+        Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
+    }
+
+    private static TemplatedControl Make(Panel panel, string name, string? classes, bool selected)
+    {
+        if (classes is null)
+        {
+            var target = new TabItem { Header = "Tab" };
+            var other = new TabItem { Header = "Tab" };
+            var tabs = new TabControl { ItemsSource = new[] { other, target } };
+            if (name == "marked tab") tabs.Classes.Add("marked");
+            panel.Children.Add(tabs);
+            tabs.SelectedIndex = selected ? 1 : 0;
+            return target;
+        }
+
+        var button = new ToggleButton { Content = "On", IsChecked = selected };
+        foreach (string part in classes.Split(' ')) button.Classes.Add(part);
+        panel.Children.Add(button);
+        return button;
+    }
+
     private static IEnumerable<Item> Items(Panel panel) => Buttons(panel).Concat(Containers(panel));
 
     private static Item Toggle(Panel panel, string name, string classes, ButtonToneKind tone = ButtonToneKind.Default)

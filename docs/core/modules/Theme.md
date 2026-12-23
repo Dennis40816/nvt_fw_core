@@ -243,7 +243,7 @@ ThemeDarkPalettes.SetDarkPalette(Application.Current!.Resources, ThemeDarkPalett
 
 - `ThemeDarkPalette.Navy` is the default. Without the call, every resource and control looks as before.
 - Call it on the resources that merge `ThemeTokens.axaml` with a `ResourceInclude`. The neutral dictionary goes directly after that include, so application dictionaries merged later still win. Without that include, it goes last.
-- Accent keys stay with the application. Selected fills, the selected tab fill and filled segments follow them.
+- Accent keys stay with the application. Selected row and rail tints follow them. The selected tab, segment and toggle grey does not.
 - `ThemeSeeds` derives its colors from the navy palette, and a seeded key wins over this one. Do not combine the two.
 
 | Token | Neutral Dark |
@@ -260,13 +260,15 @@ ThemeDarkPalettes.SetDarkPalette(Application.Current!.Resources, ThemeDarkPalett
 | `NfcTextBrush` | `#ECEAE4` |
 | `NfcTextSecondaryBrush` | `#B2B4BD` |
 | `NfcTextMutedBrush` | `#A3A5AD` |
-| `NfcTextDisabledBrush` | `#787A82` |
+| `NfcTextDisabledBrush` | `#7B7D85` |
 | `Nvt.Interaction.RestBrush` / `HoverBrush` / `PressedBrush` | `#00FFFFFF` / `#1AFFFFFF` / `#2EFFFFFF` |
 | `Nvt.Interaction.HoverFillBrush` | `#2A2D35` |
 | `Nvt.Interaction.PressedFillBrush`, `Nvt.Form.PressedFillBrush` | `#33363F` |
 | `Nvt.Input.Inline.FillBrush`, `DisabledFillBrush` | `#1E2028` |
 | `Nvt.Input.Inline.HoverFillBrush` | `#2A2D35` |
-| `Nvt.Toggle.SegmentRestBrush` | `#00282B34` |
+| `Nvt.Toggle.SegmentRestBrush` | `#00242529` |
+| `Nvt.Tab.SelectedFillBrush`, `SelectedHoverFillBrush`, `SelectedPressedFillBrush` | `#45464A` |
+| `Nvt.Tab.SelectedTextBrush` | `NfcTextStrongBrush` |
 | `NfcModalScrimBrush` | `#B30B0C10` |
 | `Nvt.Button.PrimaryLabelBrush` | `#0B0C10` |
 
@@ -276,23 +278,41 @@ Selection differs from the navy palette in these ways. A selected item always le
 
 | Role | Neutral Dark |
 | --- | --- |
-| Selected tint / hover / pressed | `NfcSurfaceBrush` → `NfcAccentBrush`, 28% / 26% / 30%. The tint is capped so muted text keeps 4.6:1 / 4.7:1 / 4.5:1. |
-| Selected tab / hover / pressed: `Nvt.Tab.SelectedFillBrush`, `SelectedHoverFillBrush`, `SelectedPressedFillBrush` | `NfcSurfaceBrush` → `NfcAccentBrush`, 34% / 36% / 38% |
-| Selected button: `actionGhost`, chip, neutral, primary and icon toggles, `active` chips and flat buttons | The selected tab fill. Accent frames stay. |
-| Selected `actionGhost` toggle that is not `flat` | The border takes the fill color. Unselected, it has no ring. |
+| Selected tab, `toggleTab` and segment cell | `Nvt.Tab.SelectedFillBrush` `#45464A` at rest, hover and pressed. A click changes nothing, so there is no feedback. |
+| Selected toggle that a second click turns off: `actionGhost`, chip, neutral, primary and icon toggles, `toggleIcon`, `toggleSoft`, `active` chips and flat buttons | `#45464A`. Hover is `Nvt.Controls.ToggledPointerOverFillBrush` `#505156`. Pressed is `Nvt.Controls.ToggledPressedFillBrush` `#5A5B60`. Accent frames stay. |
+| Label on those fills | `NfcTextStrongBrush`. A danger tone keeps its own colors. |
+| Selected `actionGhost` toggle that is not `flat` | The border takes the fill color. |
+| Unselected `actionGhost` toggle that is not `flat` | No ring. Hover and pressed are the translucent `Nvt.Interaction.HoverBrush` and `PressedBrush` layers in the Default and Accent tones. |
+| Unselected chip, neutral, icon or primary toggle | Hover and pressed are `Nvt.Interaction.HoverFillBrush` and `PressedFillBrush` in the Default and Accent tones. The tone border stays. |
+| Segmented control | The track is `Nvt.Controls.SegmentTrackBrush` `#242529`. An unselected cell hovers on `Nvt.Controls.SegmentHoverFillBrush` `#35363A` and presses on `#45464A`. |
 | Selected `actionDanger` toggle | `Nvt.Button.Danger.PressedFillBrush`. The ring brightens while pressed. |
-| `marked` tabs, rows and rail items | The selected tint, plus the mark |
+| `marked` tabs | `#45464A`, plus the mark |
+| `marked` rows, rail items and flat toggles, and selected list, combo and choice rows | The selected tint: `NfcSurfaceBrush` → `NfcAccentBrush`, 28% / 26% / 30% at rest / hover / pressed. The tint is capped so muted text keeps 4.6:1 / 4.7:1 / 4.5:1. |
 | Check box and radio button | An unchecked hovered indicator keeps the rest border. |
-| Filled segment | `NfcAccentBrush` with the label `#0B0C10`, as in the navy palette |
+
+The grey fills do not follow the accent. An application override of `Nvt.Toggle.Selected*` or `Nvt.Toggle.SoftChecked*` does not change them in this palette.
+
+Without color, a selected item keeps these cues: the indicator bar on tabs, the SemiBold label on `toggleTab`, segments and `toggleIcon`, and the outline on `toggleSoft`. Ghost and flat toggles differ by fill luminance only.
+
+Rest, hover and selected rise in luminance on `#111318`, `#16181E`, `#0B0C10` and `#0A0A0A`. Each step is at least 1.25:1:
+
+| Control | Rest | Unselected hover | Selected | Rest to hover | Hover to selected |
+| --- | --- | --- | --- | --- | --- |
+| Tab, `toggleTab`, ghost and soft toggle | surface | `#232323` to `#2E3035` (10% white) | `#45464A` | 1.26 to 1.34 | 1.40 to 1.67 |
+| Chip and neutral toggle | surface | `#2A2D35` | `#45464A` | 1.29 to 1.44 | 1.46 |
+| `toggleIcon` | `#16181E` | `#2A2D35` | `#45464A` | 1.29 | 1.46 |
+| Segment cell | `#242529` | `#35363A` | `#45464A` | 1.27 | 1.28 |
+
+`NfcTextStrongBrush` reads 8.50:1 on `#45464A`, 7.14:1 on `#505156` and 6.11:1 on `#5A5B60`. The focus ring keeps 3.59:1 on `#45464A`.
 
 Buttons differ in two more ways:
 
-- A resting borderless icon button (`actionIconButton actionGhost` with the default tone) draws `Nvt.Button.GhostIconBrush`. It is `NfcTextSecondaryBrush` here and `NfcAccentBrush` otherwise.
-- A pressed filled primary button (`floating`, or `actionGhost flat`) draws `Nvt.Button.PrimaryPressedFillBrush`: `NfcAccentBrush` 15% toward `NfcAppBackgroundBrush`. The label keeps 4.5:1.
+- A resting borderless icon button (`actionIconButton actionGhost` with the default tone) has a `NfcTextSecondaryBrush` glyph here and an `NfcAccentBrush` glyph otherwise.
+- A pressed filled primary button (`floating`, or `actionGhost flat`) draws `Nvt.Button.PrimaryPressedFillBrush`: `NfcAccentBrush` 15% toward `NfcAppBackgroundBrush`. The label keeps 4.5:1. Set accent keys at application level for it.
 
 Toggle switches, check marks in menus and the console search flag show their state by position or shape, not by luminance.
 
-The styles read `Nvt.Controls.PaletteMode`. It is `Default`, and `Neutral` in this palette. Template tags carry it, and the rules on those tags match nothing while it is `Default`. The two button tokens resolve at application level, so set accent keys there.
+The styles read `Nvt.Controls.PaletteMode`. It is `Default`, and `Neutral` in this palette. Each styled control carries the value, and the rules that match `Neutral` change nothing while it is `Default`.
 
 Lowest contrast ratios, per application accent (`NfcAccentBrush`):
 
@@ -300,11 +320,9 @@ Lowest contrast ratios, per application accent (`NfcAccentBrush`):
 | --- | --- | --- | --- | --- | --- |
 | Selected text on the selected tints | 7.43 | 7.45 | 7.45 | 10.42 | 4.5 |
 | Muted text on the selected tints | 4.50 | 4.51 | 4.54 | 4.50 | 4.5 |
-| `NfcAccentStrongBrush` on the selected tab fills | 4.74 | 4.70 | 4.76 | 5.58 | 4.5 |
-| Segment label on the filled segment | 7.68 | 7.69 | 7.68 | 17.00 | 4.5 |
-| Selected tab fill against `#313235` | 1.31 | 1.30 | 1.30 | 1.98 | 1.25 |
+| Tab indicator on `#45464A` | 3.70 | 3.71 | 3.70 | 8.20 | 3 |
 
-On the neutral surfaces the lowest ratios are: secondary text 6.47, muted text 5.44, disabled text 3.12 and input border 3.12.
+On the neutral surfaces the lowest ratios are: secondary text 6.47, muted text 5.44, disabled text 3.26 and input border 3.12. Disabled text reaches 4.53 on `NfcSurfaceBrush`.
 
 A near-white accent also needs dark accent surfaces. `NfcAccentSurfaceBrush` `#2C2D31` and `NfcAccentSurfaceSubtleBrush` `#1F2024` meet the floors. `#3E3F43` puts muted text at 4.28:1 and input borders at 2.46:1.
 

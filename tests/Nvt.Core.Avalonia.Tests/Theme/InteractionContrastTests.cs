@@ -199,34 +199,30 @@ public sealed class InteractionContrastTests(ITestOutputHelper output)
             }
             CheckText(host, popupSurfaces: true);
 
-            // A selected tab: clearly lighter than #313235, with a readable label, indicator and focus ring.
+            // Selected tabs, segments and toggles: fixed greys that ignore the accent, clearly lighter than #313235.
             Color reference = Color.Parse("#313235");
-            foreach (string fill in new[] { "Nvt.Tab.SelectedFillBrush", "Nvt.Tab.SelectedHoverFillBrush", "Nvt.Tab.SelectedPressedFillBrush" })
+            foreach ((string fill, string hex) in new[]
+            {
+                ("Nvt.Tab.SelectedFillBrush", "#45464A"), ("Nvt.Tab.SelectedHoverFillBrush", "#45464A"),
+                ("Nvt.Tab.SelectedPressedFillBrush", "#45464A"), ("Nvt.Controls.ToggledPointerOverFillBrush", "#505156"),
+                ("Nvt.Controls.ToggledPressedFillBrush", "#5A5B60"),
+            })
             {
                 Color shownFill = Resolved(host, fill, "NfcSurfaceBrush");
+                Assert.Equal(Color.Parse(hex), shownFill);
                 double lift = ShownColor.Contrast(shownFill, reference);
                 output.WriteLine($"{accent} {fill} {shownFill} / #313235: {lift:F3}:1");
                 Assert.True(shownFill.G > reference.G && lift >= TabLiftFloor, $"{accent}: {fill} {shownFill} / #313235: {lift:F3}:1");
                 foreach ((string paint, double floor) in new[]
                 {
-                    ("NfcAccentStrongBrush", TextFloor), ("Nvt.Tab.SelectedTextBrush", TextFloor), ("Nvt.Tab.FocusBrush", GraphicFloor),
+                    ("Nvt.Tab.SelectedTextBrush", TextFloor), ("NfcTextBrush", TextFloor),
+                    ("Nvt.Tab.FocusBrush", GraphicFloor), ("Nvt.Tab.IndicatorBrush", GraphicFloor),
                 })
                 {
                     double ratio = ShownColor.Contrast(Over(host, paint, shownFill), shownFill);
                     output.WriteLine($"{accent} {paint} on {fill}: {ratio:F3}:1");
                     Assert.True(ratio >= floor, $"{accent}: {paint} on {fill}: {ratio:F3}:1 < {floor}:1");
                 }
-            }
-
-            // A selected segment is filled with the application's accent and has a dark label.
-            Assert.Equal(Color.Parse(accent), ChoiceTestHost.ResourceColor(host, "Nvt.Toggle.SelectedBrush"));
-            Color label = ChoiceTestHost.ResourceColor(host, "Nvt.Toggle.SelectedLabelBrush");
-            Assert.Equal(ChoiceTestHost.ResourceColor(host, "NfcAppBackgroundBrush"), label);
-            foreach (string fill in new[] { "Nvt.Toggle.SelectedBrush", "Nvt.Toggle.SelectedPointerOverBrush", "Nvt.Toggle.SelectedPressedBrush" })
-            {
-                double ratio = ShownColor.Contrast(label, ChoiceTestHost.ResourceColor(host, fill));
-                output.WriteLine($"{accent} segment label on {fill}: {ratio:F3}:1");
-                Assert.True(ratio >= TextFloor, $"{accent}: segment label on {fill}: {ratio:F3}:1 < {TextFloor}:1");
             }
         }
         finally { host.Close(); }
@@ -307,7 +303,7 @@ public sealed class InteractionContrastTests(ITestOutputHelper output)
             }
             // A segment fades to the opaque subtle surface inside a group that paints the selection surface, so it rests on that surface at zero alpha.
             Color segmentRest = ChoiceTestHost.ColorOf(segment.Background);
-            Color group = ChoiceTestHost.ResourceColor(host, "NfcSelectionSurfaceBrush");
+            Color group = ChoiceTestHost.ResourceColor(host, neutral ? "Nvt.Controls.SegmentTrackBrush" : "NfcSelectionSurfaceBrush");
             Assert.Equal(0, segmentRest.A);
             Assert.Equal((group.R, group.G, group.B), (segmentRest.R, segmentRest.G, segmentRest.B));
         }

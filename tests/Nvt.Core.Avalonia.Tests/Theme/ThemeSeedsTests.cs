@@ -256,5 +256,8 @@ public sealed class ThemeSeedsTests
 
     private static bool Fixed(string key) => key.StartsWith("NfcInfo", StringComparison.Ordinal) ||
         key is "Nvt.Focus.RingBrush" or "Nvt.Focus.DangerRingBrush" or "Nvt.Controls.FocusBrush" or "Nvt.Button.PrimaryLabelBrush" or
-            "Nvt.Toggle.KnobBrush" or "Nvt.Toggle.TransparentBrush" or "Nvt.Divider.TransparentBrush";
+            "Nvt.Toggle.KnobBrush" or "Nvt.Toggle.TransparentBrush" or "Nvt.Divider.TransparentBrush" or
+            // Read only by the neutral Dark palette, whose selected greys are fixed.
+            "Nvt.Controls.ToggledPointerOverFillBrush" or "Nvt.Controls.ToggledPressedFillBrush" or
+            "Nvt.Controls.SegmentTrackBrush" or "Nvt.Controls.SegmentHoverFillBrush";
 }

@@ -17,7 +17,7 @@
       <SolidColorBrush x:Key="NfcTextBrush" Color="#ECEAE4" />
       <SolidColorBrush x:Key="NfcTextSecondaryBrush" Color="#B2B4BD" />
       <SolidColorBrush x:Key="NfcTextMutedBrush" Color="#A3A5AD" />
-      <SolidColorBrush x:Key="NfcTextDisabledBrush" Color="#787A82" />
+      <SolidColorBrush x:Key="NfcTextDisabledBrush" Color="#7B7D85" />
       <SolidColorBrush x:Key="Nvt.Interaction.RestBrush" Color="#00FFFFFF" />
       <SolidColorBrush x:Key="Nvt.Interaction.HoverBrush" Color="#1AFFFFFF" />
       <SolidColorBrush x:Key="Nvt.Interaction.PressedBrush" Color="#2EFFFFFF" />
@@ -29,7 +29,7 @@
       <SolidColorBrush x:Key="Nvt.Input.Inline.FillBrush" Color="#1E2028" />
       <SolidColorBrush x:Key="Nvt.Input.Inline.HoverFillBrush" Color="#2A2D35" />
       <SolidColorBrush x:Key="Nvt.Input.Inline.DisabledFillBrush" Color="#1E2028" />
-      <SolidColorBrush x:Key="Nvt.Toggle.SegmentRestBrush" Color="#00282B34" />
+      <SolidColorBrush x:Key="Nvt.Toggle.SegmentRestBrush" Color="#00242529" />
 
       <!-- Selected fills lead the hover layer in luminance. Against caps them, so muted text stays readable with any accent. -->
       <SolidColorBrush x:Key="Nvt.Controls.SelectedBrush" theme:AccentBrush.From="{DynamicResource NfcSurfaceBrush}" theme:AccentBrush.To="{DynamicResource NfcAccentBrush}" theme:AccentBrush.Amount="0.28" theme:AccentBrush.Against="{DynamicResource NfcTextMutedBrush}" theme:AccentBrush.MinimumRatio="4.6" />
@@ -37,15 +37,14 @@
       <SolidColorBrush x:Key="Nvt.Controls.SelectedRestBrush" theme:AccentBrush.Transparent="True" theme:AccentBrush.From="{DynamicResource NfcSurfaceBrush}" theme:AccentBrush.To="{DynamicResource NfcAccentBrush}" theme:AccentBrush.Amount="0.26" />
       <SolidColorBrush x:Key="Nvt.Controls.SelectedPressedBrush" theme:AccentBrush.From="{DynamicResource NfcSurfaceBrush}" theme:AccentBrush.To="{DynamicResource NfcAccentBrush}" theme:AccentBrush.Amount="0.30" theme:AccentBrush.Against="{DynamicResource NfcTextMutedBrush}" theme:AccentBrush.MinimumRatio="4.5" />
 
-      <!-- A selected tab or button is a stronger accent fill than other selections. A selected ghost toggle has no accent frame.
-           The fills follow the application's accent. Only selected labels and indicators sit on them. -->
+      <!-- A selected tab, segment or toggle is one fixed grey with a near-white label. It does not follow the accent. -->
       <x:String x:Key="Nvt.Controls.PaletteMode">Neutral</x:String>
-      <SolidColorBrush x:Key="Nvt.Tab.SelectedFillBrush" theme:AccentBrush.From="{DynamicResource NfcSurfaceBrush}" theme:AccentBrush.To="{DynamicResource NfcAccentBrush}" theme:AccentBrush.Amount="0.34" />
-      <SolidColorBrush x:Key="Nvt.Tab.SelectedHoverFillBrush" theme:AccentBrush.From="{DynamicResource NfcSurfaceBrush}" theme:AccentBrush.To="{DynamicResource NfcAccentBrush}" theme:AccentBrush.Amount="0.36" />
-      <SolidColorBrush x:Key="Nvt.Tab.SelectedPressedFillBrush" theme:AccentBrush.From="{DynamicResource NfcSurfaceBrush}" theme:AccentBrush.To="{DynamicResource NfcAccentBrush}" theme:AccentBrush.Amount="0.38" />
+      <SolidColorBrush x:Key="Nvt.Tab.SelectedFillBrush" Color="#45464A" />
+      <StaticResource x:Key="Nvt.Tab.SelectedHoverFillBrush" ResourceKey="Nvt.Tab.SelectedFillBrush" />
+      <StaticResource x:Key="Nvt.Tab.SelectedPressedFillBrush" ResourceKey="Nvt.Tab.SelectedFillBrush" />
+      <StaticResource x:Key="Nvt.Tab.SelectedTextBrush" ResourceKey="NfcTextStrongBrush" />
 
-      <!-- Borderless icon buttons rest in grey. A pressed filled primary button is darker than rest and hover. -->
-      <StaticResource x:Key="Nvt.Button.GhostIconBrush" ResourceKey="NfcTextSecondaryBrush" />
+      <!-- A pressed filled primary button is darker than rest and hover. -->
       <SolidColorBrush x:Key="Nvt.Button.PrimaryPressedFillBrush" theme:AccentBrush.From="{DynamicResource NfcAccentBrush}" theme:AccentBrush.To="{DynamicResource NfcAppBackgroundBrush}" theme:AccentBrush.Amount="0.15" theme:AccentBrush.Against="{DynamicResource Nvt.Button.PrimaryLabelBrush}" theme:AccentBrush.MinimumRatio="4.5" />
 
       <!-- Core aliases point at the brush object, so each alias of a replaced brush is declared again. -->

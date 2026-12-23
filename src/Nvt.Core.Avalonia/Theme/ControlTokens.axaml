@@ -32,8 +32,13 @@
   </ResourceDictionary.ThemeDictionaries>
   <!-- Soft keeps today's rest fills. RestFillNone.axaml sets this to None, which makes choice rows and Expander headers transparent at rest. -->
   <x:String x:Key="Nvt.Controls.RestFillMode">Soft</x:String>
-  <!-- The neutral Dark palette sets Neutral. Styles tagged with it change nothing by default. -->
+  <!-- The neutral Dark palette sets Neutral. Rules that match it change nothing by default. -->
   <x:String x:Key="Nvt.Controls.PaletteMode">Default</x:String>
+  <!-- Read only by the neutral Dark rules: the hover and press of a selected toggle, and the segmented control. -->
+  <SolidColorBrush x:Key="Nvt.Controls.ToggledPointerOverFillBrush" Color="#505156" />
+  <SolidColorBrush x:Key="Nvt.Controls.ToggledPressedFillBrush" Color="#5A5B60" />
+  <SolidColorBrush x:Key="Nvt.Controls.SegmentTrackBrush" Color="#242529" />
+  <SolidColorBrush x:Key="Nvt.Controls.SegmentHoverFillBrush" Color="#35363A" />
   <Thickness x:Key="Nvt.Controls.FocusRingMargin">-4</Thickness>
   <Thickness x:Key="Nvt.Controls.InsetFocusRingMargin">2</Thickness>
 </ResourceDictionary>

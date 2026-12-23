@@ -64,6 +64,8 @@ public sealed class PaletteContrastTests
             ApplyAccentOverrides(palette, tool, accent, strong, surface, subtle);
 
             CheckPalette(palette, dark, tool);
+            // NFH needs the text floor, not only the 3:1 disabled floor, for disabled text on the neutral page surface.
+            if (neutral) Assert.InRange(ShownColor.Contrast(palette["NfcTextDisabledBrush"], palette["NfcSurfaceBrush"]), 4.5, 21);
         }
         finally { host.Close(); }
     }
