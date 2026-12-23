@@ -183,17 +183,19 @@ public sealed class DialogDismissTests
         finally { owner.Close(); }
     }
 
-    /// <summary>Long action labels wrap into fully visible rows inside the fixed-width window.</summary>
+    /// <summary>Buttons with long labels take fully visible rows and leave room for the message.</summary>
     [AvaloniaTheory]
-    [InlineData(ConfirmDialogButton.Cancel)]
-    [InlineData(ConfirmDialogButton.Confirm)]
-    public void LongButtonsStayInsideTheWindow(ConfirmDialogButton defaultButton)
+    [InlineData(ConfirmDialogButton.Cancel, true)]
+    [InlineData(ConfirmDialogButton.Confirm, true)]
+    [InlineData(ConfirmDialogButton.Cancel, false)]
+    [InlineData(ConfirmDialogButton.Confirm, false)]
+    public void LongButtonsStayInsideTheWindow(ConfirmDialogButton defaultButton, bool dismiss)
     {
         using var host = new DialogTestHost<ConfirmDialog>(() => new ConfirmDialog("Unsaved project",
             "Save the project before loading another one?", "Save and load the selected project",
             "Load the selected project without saving")
         {
-            DismissText = "Continue editing this project",
+            DismissText = dismiss ? "Continue editing this project" : null,
             DefaultButton = defaultButton,
         });
         ConfirmDialog dialog = host.Dialog;
@@ -201,7 +203,7 @@ public sealed class DialogDismissTests
         host.RunJobs();
 
         Rect window = new(default(Point), dialog.ClientSize);
-        string[] names = ["ConfirmButton", "CancelButton", "DismissButton"];
+        string[] names = dismiss ? ["ConfirmButton", "CancelButton", "DismissButton"] : ["ConfirmButton", "CancelButton"];
         foreach (string name in names)
         {
             Button button = dialog.FindControl<Button>(name)!;
@@ -212,6 +214,10 @@ public sealed class DialogDismissTests
             Assert.True(bounds.Width >= button.DesiredSize.Width, $"{name}: clipped label");
         }
         Assert.True(names.Select(name => host.BoundsOf(name).Top).Distinct().Count() > 1);
+        Rect message = host.BoundsOf("MessageScroll");
+        Assert.True(message.Height > 0);
+        Assert.True(message.Bottom <= names.Min(name => host.BoundsOf(name).Top));
+        if (!dismiss) Assert.Equal(new Size(360, 170), dialog.ClientSize);
     }
 
     private static ConfirmDialog CreateWithDismiss() =>

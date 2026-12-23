@@ -78,7 +78,7 @@ public sealed partial class ConfirmDialog : Window
     }
 
     /// <summary>Gets or sets text below the message that states the consequence; null or white space shows nothing.</summary>
-    /// <remarks>Shown text makes the window 440 wide, with a height that follows the content up to 480.</remarks>
+    /// <remarks>Shown text makes the window 440 wide, up to 480 high. Clearing the text later keeps that size.</remarks>
     public string? ConsequenceText
     {
         get => _consequencesText!.Text;
