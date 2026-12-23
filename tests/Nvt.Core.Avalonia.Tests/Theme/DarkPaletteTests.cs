@@ -79,6 +79,19 @@ public sealed class DarkPaletteTests
         finally { host.Close(); }
     }
 
+    /// <summary>Navy removes only what Core added here, not a dictionary of the application that holds the neutral palette.</summary>
+    [AvaloniaFact]
+    public void NavyKeepsAWrapperThatAlreadyHoldsTheNeutralPalette()
+    {
+        var wrapper = new ResourceDictionary();
+        wrapper.MergedDictionaries.Add(Include("ThemeTokens"));
+        ThemeDarkPalettes.SetDarkPalette(wrapper, ThemeDarkPalette.Neutral);
+        var resources = new ResourceDictionary();
+        resources.MergedDictionaries.Add(wrapper);
+        ThemeDarkPalettes.SetDarkPalette(resources, ThemeDarkPalette.Navy);
+        Assert.Same(wrapper, Assert.Single(resources.MergedDictionaries));
+    }
+
     /// <summary>A dictionary that the application merges after ThemeTokens still wins over the neutral palette.</summary>
     [AvaloniaFact]
     public void ApplicationOverridesStillWin()

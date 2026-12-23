@@ -21,6 +21,8 @@ public enum ThemeDarkPalette
 /// <summary>Changes the Dark palette at the resource root that merges <c>ThemeTokens.axaml</c>.</summary>
 public static class ThemeDarkPalettes
 {
+    private static readonly Uri NeutralUri = new("avares://Nvt.Core.Avalonia/Theme/DarkPaletteNeutral.axaml");
+
     /// <summary>Adds or removes the neutral dictionary and updates attached controls through dynamic resources.</summary>
     /// <remarks>The neutral dictionary goes directly after the merged <c>ThemeTokens.axaml</c> dictionary, so application dictionaries merged later still win.
     /// Core finds that dictionary by <c>Nvt.Controls.PaletteMode</c>. Without it among the merged dictionaries, the neutral one goes last.</remarks>
@@ -36,7 +38,8 @@ public static class ThemeDarkPalettes
         (resources as AvaloniaObject ?? Application.Current)?.VerifyAccess();
 
         var dictionaries = resources.MergedDictionaries;
-        var previous = dictionaries.FirstOrDefault(dictionary => DarkMode(dictionary) == "Neutral");
+        // Only the include that Core adds. A wrapper of the application that also holds the neutral palette stays.
+        var previous = dictionaries.OfType<ResourceInclude>().FirstOrDefault(include => include.Source == NeutralUri);
         if (palette == ThemeDarkPalette.Navy)
         {
             if (previous is not null) dictionaries.Remove(previous);
@@ -44,9 +47,8 @@ public static class ThemeDarkPalettes
         else if (previous is null)
         {
             var tokens = dictionaries.LastOrDefault(dictionary => DarkMode(dictionary) == "Default");
-            var uri = new Uri("avares://Nvt.Core.Avalonia/Theme/DarkPaletteNeutral.axaml");
             dictionaries.Insert(tokens is null ? dictionaries.Count : dictionaries.IndexOf(tokens) + 1,
-                new ResourceInclude(uri) { Source = uri });
+                new ResourceInclude(NeutralUri) { Source = NeutralUri });
         }
     }
 
