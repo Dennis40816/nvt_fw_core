@@ -67,7 +67,10 @@ public sealed class ThemeContractTests
         {
             XElement tones = ReadExtracted("ButtonToneTokens").Root!;
             string[] toneKeys = [.. tones.Descendants().Attributes(Xaml + "Key").Select(attribute => attribute.Value)];
-            Assert.Empty(references.Except(Keys(common).Concat(Keys(resources)).Concat(toneKeys), StringComparer.Ordinal));
+            // Selected fills and the palette mode come from dictionaries that ThemeTokens merges.
+            string[] merged = [.. ReadExtracted("TabTokens").Root!.Descendants().Concat(ReadExtracted("ControlTokens").Root!.Descendants())
+                .Attributes(Xaml + "Key").Select(attribute => attribute.Value)];
+            Assert.Empty(references.Except(Keys(common).Concat(Keys(resources)).Concat(toneKeys).Concat(merged), StringComparer.Ordinal));
         }
     }
 

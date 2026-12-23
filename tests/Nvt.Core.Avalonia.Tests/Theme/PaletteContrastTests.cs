@@ -38,8 +38,12 @@ public sealed class PaletteContrastTests
     [InlineData("NFH", true, "#53A6FF", "#86C0FF", "#192941", "#152134")]
     [InlineData("NFU", false, "#4A6F00", "#3D5B00", "#F2F5ED", "#F9FAF6")]
     [InlineData("NFU", true, "#82B11A", "#97CD1E", "#1F2A25", "#182126")]
+    [InlineData("NFC", true, "#5FA5FA", "#8FBFFB", "#1A2533", "#161C26", true)]
+    [InlineData("NFH", true, "#53A6FF", "#86C0FF", "#192941", "#152134", true)]
+    [InlineData("NFU", true, "#82B11A", "#97CD1E", "#1F2A25", "#182126", true)]
+    [InlineData("NFH near-white", true, "#F2EFE6", "#FFFDF6", "#2C2D31", "#1F2024", true)]
     public void AllToolAccentsMeetSharedContrastFloors(string tool, bool dark, string accent,
-        string strong, string surface, string subtle)
+        string strong, string surface, string subtle, bool neutral = false)
     {
         var host = new Window { RequestedThemeVariant = dark ? ThemeVariant.Dark : ThemeVariant.Light };
         try
@@ -47,6 +51,12 @@ public sealed class PaletteContrastTests
             var uri = new Uri("avares://Nvt.Core.Avalonia/Theme/ThemeTokens.axaml");
             var tokens = new ResourceInclude(uri) { Source = uri };
             var dictionary = Assert.IsType<ResourceDictionary>(tokens.Loaded);
+            if (neutral)
+            {
+                // The window holds the tokens and the neutral palette, so derived brushes follow the neutral surfaces.
+                host.Resources.MergedDictionaries.Add(tokens);
+                ThemeDarkPalettes.SetDarkPalette(host.Resources, ThemeDarkPalette.Neutral);
+            }
             Assert.True(dictionary.ThemeDictionaries.TryGetValue(host.ActualThemeVariant, out var themed));
             var theme = Assert.IsType<ResourceDictionary>(themed);
             var palette = ThemeSeeds.Colors(theme, host.ActualThemeVariant)
@@ -54,6 +64,8 @@ public sealed class PaletteContrastTests
             ApplyAccentOverrides(palette, tool, accent, strong, surface, subtle);
 
             CheckPalette(palette, dark, tool);
+            // NFH needs the text floor, not only the 3:1 disabled floor, for disabled text on the neutral page surface.
+            if (neutral) Assert.InRange(ShownColor.Contrast(palette["NfcTextDisabledBrush"], palette["NfcSurfaceBrush"]), 4.5, 21);
         }
         finally { host.Close(); }
     }

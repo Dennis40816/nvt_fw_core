@@ -233,6 +233,99 @@ Text without a text class keeps the color it inherits or that the host sets.
 To change the accent, replace the accent resource. Changing the `Color` of a brush that is already in resources does not update the derived selection brushes.
 The derived brushes support tokens merged into application resources. Merging the tokens into one window in XAML and then switching the theme variant of a subtree is not supported.
 
+### Neutral Dark palette (opt-in)
+
+An application can replace the navy Dark palette with a neutral black one. Light is the same with either value.
+
+```csharp
+ThemeDarkPalettes.SetDarkPalette(Application.Current!.Resources, ThemeDarkPalette.Neutral);
+```
+
+- `ThemeDarkPalette.Navy` is the default. Without the call, every resource and control looks as before.
+- Call it on the resources that merge `ThemeTokens.axaml` directly, in XAML or in code. The neutral dictionary goes directly after that merged dictionary, so application dictionaries merged later still win. Core finds it by `Nvt.Controls.PaletteMode`. Without it, the neutral dictionary goes last.
+- Accent keys stay with the application. Selected row and rail tints follow them. The selected tab, segment and toggle grey does not.
+- `ThemeSeeds` derives its colors from the navy palette, and a seeded key wins over this one. Do not combine the two.
+
+| Token | Neutral Dark |
+| --- | --- |
+| `NfcAppBackgroundBrush` | `#0B0C10` |
+| `NfcSurfaceBrush` | `#111318` |
+| `NfcSurfaceSubtleBrush` | `#16181E` |
+| `NfcSelectionSurfaceBrush` | `#282B34` |
+| `NfcSecondaryActionPressedBrush` | `#2C2F38` |
+| `NfcBorderBrush` | `#787A82` |
+| `NfcBorderSoftBrush` | `#2E3038` |
+| `NfcBorderMutedBrush`, `NfcDividerBrush` | `#17FFFFFF` |
+| `NfcTextStrongBrush` | `#F5F3EE` |
+| `NfcTextBrush` | `#ECEAE4` |
+| `NfcTextSecondaryBrush` | `#B2B4BD` |
+| `NfcTextMutedBrush` | `#A3A5AD` |
+| `NfcTextDisabledBrush` | `#7B7D85` |
+| `Nvt.Interaction.RestBrush` / `HoverBrush` / `PressedBrush` | `#00FFFFFF` / `#1AFFFFFF` / `#2EFFFFFF` |
+| `Nvt.Interaction.HoverFillBrush` | `#2A2D35` |
+| `Nvt.Interaction.PressedFillBrush`, `Nvt.Form.PressedFillBrush` | `#33363F` |
+| `Nvt.Input.Inline.FillBrush`, `DisabledFillBrush` | `#1E2028` |
+| `Nvt.Input.Inline.HoverFillBrush` | `#2A2D35` |
+| `Nvt.Toggle.SegmentRestBrush` | `#00242529` |
+| `Nvt.Tab.SelectedFillBrush`, `SelectedHoverFillBrush`, `SelectedPressedFillBrush` | `#45464A` |
+| `Nvt.Tab.SelectedTextBrush` | `NfcTextStrongBrush` |
+| `NfcModalScrimBrush` | `#B30B0C10` |
+| `Nvt.Button.PrimaryLabelBrush` | `#0B0C10` |
+
+Semantic colors are the same as in the navy palette.
+
+Selection differs from the navy palette in these ways. A selected item always leads a hovered unselected one in luminance, on its area and on its brightest paint.
+
+| Role | Neutral Dark |
+| --- | --- |
+| Selected tab, `toggleTab` and segment cell | `Nvt.Tab.SelectedFillBrush` `#45464A` at rest, hover and pressed. A click changes nothing, so there is no feedback. |
+| Selected toggle that a second click turns off: `actionGhost`, chip, neutral, primary and icon toggles, `toggleIcon`, `toggleSoft`, `active` chips and flat buttons. Not `marked` flat or rail toggles | `#45464A`. Hover is `Nvt.Controls.ToggledPointerOverFillBrush` `#505156`. Pressed is `Nvt.Controls.ToggledPressedFillBrush` `#5A5B60`. Accent frames stay. |
+| Label on those fills | `NfcTextStrongBrush`, also on a selected toggle with `ButtonTone.Danger`. The `actionDanger` role and the `danger` class keep their own colors. |
+| Selected `actionGhost` toggle that is not `flat` | The border takes the fill color. |
+| Unselected `actionGhost` toggle that is not `flat` | No ring. Hover and pressed are the translucent `Nvt.Interaction.HoverBrush` and `PressedBrush` layers in the Default, Accent and Neutral tones. |
+| Unselected chip, neutral, icon or primary toggle | Hover and pressed are `Nvt.Interaction.HoverFillBrush` and `PressedFillBrush` in the Default, Accent and Neutral tones. The tone border stays. |
+| Segmented control | The track is `Nvt.Controls.SegmentTrackBrush` `#242529`. An unselected cell hovers on `Nvt.Controls.SegmentHoverFillBrush` `#35363A` and presses on `#45464A`. |
+| Selected `actionDanger` toggle | `Nvt.Button.Danger.PressedFillBrush`. The ring brightens while pressed. |
+| `marked` tabs | `#45464A`, plus the mark |
+| `marked` rows, rail items and flat toggles, and selected list, combo and choice rows | An accent tint, not `#45464A`: `NfcSurfaceBrush` → `NfcAccentBrush`, 28% / 26% / 30% at rest / hover / pressed. The tint is capped so muted text keeps 4.6:1 / 4.7:1 / 4.5:1. |
+| Check box and radio button | An unchecked hovered indicator keeps the rest border. |
+
+The grey fills do not follow the accent. An application override of `Nvt.Toggle.Selected*` or `Nvt.Toggle.SoftChecked*` does not change them in this palette.
+
+Without color, a selected item keeps these cues: the indicator bar on tabs, the SemiBold label on `toggleTab`, segments and `toggleIcon`, and the outline on `toggleSoft`. Ghost and flat toggles differ by fill luminance only.
+
+Rest, hover and selected rise in luminance on `#111318`, `#16181E`, `#0B0C10` and `#0A0A0A`. Each step is at least 1.25:1:
+
+| Control | Rest | Unselected hover | Selected | Rest to hover | Hover to selected |
+| --- | --- | --- | --- | --- | --- |
+| Tab, `toggleTab`, ghost and soft toggle | surface | `#232323` to `#2E3035` (10% white) | `#45464A` | 1.26 to 1.34 | 1.40 to 1.67 |
+| Chip and neutral toggle | surface | `#2A2D35` | `#45464A` | 1.29 to 1.44 | 1.46 |
+| `toggleIcon` | `#16181E` | `#2A2D35` | `#45464A` | 1.29 | 1.46 |
+| Segment cell | `#242529` | `#35363A` | `#45464A` | 1.27 | 1.28 |
+
+`NfcTextStrongBrush` reads 8.50:1 on `#45464A`, 7.14:1 on `#505156` and 6.11:1 on `#5A5B60`. The focus ring keeps 3.59:1 on `#45464A`.
+
+Buttons differ in two more ways:
+
+- A resting borderless icon button (`actionIconButton actionGhost` with the default tone) has a `NfcTextSecondaryBrush` glyph here and an `NfcAccentBrush` glyph otherwise.
+- A pressed filled primary button (`floating`, or `actionGhost flat`) draws `Nvt.Button.PrimaryPressedFillBrush`: `NfcAccentBrush` 15% toward `NfcAppBackgroundBrush`. The label keeps 4.5:1. Set accent keys at application level for it.
+
+Toggle switches, check marks in menus and the console search flag show their state by position or shape, not by luminance.
+
+The styles read `Nvt.Controls.PaletteMode`. It is `Default`, and `Neutral` in this palette. Each styled control carries the value, and the rules that match `Neutral` change nothing while it is `Default`.
+
+Lowest contrast ratios, per application accent (`NfcAccentBrush`):
+
+| Pair | `#5FA5FA` (NFC) | `#53A6FF` (NFH) | `#82B11A` (NFU) | `#F2EFE6` (near white) | Floor |
+| --- | --- | --- | --- | --- | --- |
+| Selected text on the selected tints | 7.43 | 7.45 | 7.45 | 10.42 | 4.5 |
+| Muted text on the selected tints | 4.50 | 4.51 | 4.54 | 4.50 | 4.5 |
+| Tab indicator on `#45464A` | 3.70 | 3.71 | 3.70 | 8.20 | 3 |
+
+On the neutral surfaces the lowest ratios are: secondary text 6.47, muted text 5.44, disabled text 3.26 and input border 3.12. Disabled text reaches 4.53 on `NfcSurfaceBrush`.
+
+A near-white accent also needs dark accent surfaces. `NfcAccentSurfaceBrush` `#2C2D31` and `NfcAccentSurfaceSubtleBrush` `#1F2024` meet the floors. `#3E3F43` puts muted text at 4.28:1 and input borders at 2.46:1.
+
 ## Sizes and radii
 
 | Item | Token / value |

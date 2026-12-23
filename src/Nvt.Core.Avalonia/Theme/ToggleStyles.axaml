@@ -1,7 +1,8 @@
 <!-- Copyright (c) 2026 Dennis Liu -->
 <!-- SPDX-License-Identifier: MIT -->
-<Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+<Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:theme="using:Nvt.Core.Avalonia.Theme">
   <Style Selector="Border.toggleSegmentGroup">
+    <Setter Property="theme:PaletteMode.Mode" Value="{DynamicResource Nvt.Controls.PaletteMode}"/>
     <Setter Property="Background" Value="{DynamicResource NfcSelectionSurfaceBrush}"/>
     <Setter Property="CornerRadius" Value="{DynamicResource Nvt.Shape.GroupCornerRadius}"/>
     <Setter Property="VerticalAlignment" Value="Center"/>
@@ -18,6 +19,7 @@
   </Style>
   <Style Selector="ToggleButton.toggleSegment, ToggleButton.toggleTab, ToggleButton.toggleIcon, ToggleButton.toggleSwitch, ToggleSwitch">
     <Setter Property="Theme" Value="{x:Null}"/>
+    <Setter Property="theme:PaletteMode.Mode" Value="{DynamicResource Nvt.Controls.PaletteMode}"/>
     <Setter Property="Height" Value="{DynamicResource Nvt.Toggle.Height}"/>
     <Setter Property="MinHeight" Value="{DynamicResource Nvt.Toggle.Height}"/>
     <Setter Property="Padding" Value="{DynamicResource Nvt.Toggle.Padding}"/>
@@ -229,6 +231,7 @@
   <!-- Soft tonal filters work as plain siblings without a group track. -->
   <Style Selector="ToggleButton.toggleSoft">
     <Setter Property="Theme" Value="{x:Null}"/>
+    <Setter Property="theme:PaletteMode.Mode" Value="{DynamicResource Nvt.Controls.PaletteMode}"/>
     <Setter Property="Height" Value="{DynamicResource NfcControlHeight}"/>
     <Setter Property="MinHeight" Value="{DynamicResource NfcControlHeight}"/>
     <Setter Property="Padding" Value="{DynamicResource Nvt.Toggle.SoftPadding}"/>
@@ -310,5 +313,34 @@
   </Style>
   <Style Selector="ToggleButton.toggleSoft:focus-visible:not(:disabled) /template/ Border#ToggleFocusRing">
     <Setter Property="IsVisible" Value="True"/>
+  </Style>
+  <!-- Every rule from here on matches only in the neutral Dark palette. They come last, so they win. -->
+  <Style Selector="Border.toggleSegmentGroup[(theme|PaletteMode.Mode)=Neutral]">
+    <Setter Property="Background" Value="{DynamicResource Nvt.Controls.SegmentTrackBrush}"/>
+  </Style>
+  <Style Selector="ToggleButton.toggleSegment[(theme|PaletteMode.Mode)=Neutral]:not(:checked):pointerover:not(:disabled)">
+    <Setter Property="Background" Value="{DynamicResource Nvt.Controls.SegmentHoverFillBrush}"/>
+  </Style>
+  <Style Selector="ToggleButton.toggleSegment[(theme|PaletteMode.Mode)=Neutral]:not(:checked):pressed:not(:disabled)">
+    <Setter Property="Background" Value="{DynamicResource Nvt.Tab.SelectedFillBrush}"/>
+  </Style>
+  <!-- A selected segment or toggle tab behaves like a tab: one fill in every state. -->
+  <Style Selector="ToggleButton.toggleSegment[(theme|PaletteMode.Mode)=Neutral]:not(.danger):checked:not(:disabled), ToggleButton.toggleTab[(theme|PaletteMode.Mode)=Neutral]:not(.danger):checked:not(:disabled)">
+    <Setter Property="Background" Value="{DynamicResource Nvt.Tab.SelectedFillBrush}"/>
+    <Setter Property="Foreground" Value="{DynamicResource Nvt.Tab.SelectedTextBrush}"/>
+  </Style>
+  <!-- A selected icon or soft toggle answers hover and press. -->
+  <Style Selector="ToggleButton.toggleIcon[(theme|PaletteMode.Mode)=Neutral]:not(.danger):checked:not(:disabled), ToggleButton.toggleSoft[(theme|PaletteMode.Mode)=Neutral]:checked:not(:disabled)">
+    <Setter Property="Background" Value="{DynamicResource Nvt.Tab.SelectedFillBrush}"/>
+    <Setter Property="Foreground" Value="{DynamicResource NfcTextStrongBrush}"/>
+    <Style Selector="^:pointerover">
+      <Setter Property="Background" Value="{DynamicResource Nvt.Controls.ToggledPointerOverFillBrush}"/>
+    </Style>
+    <Style Selector="^:pressed">
+      <Setter Property="Background" Value="{DynamicResource Nvt.Controls.ToggledPressedFillBrush}"/>
+    </Style>
+  </Style>
+  <Style Selector="ToggleButton.toggleSoft[(theme|PaletteMode.Mode)=Neutral]:checked:not(:disabled) /template/ Border#ToggleCheckedOutline">
+    <Setter Property="BorderBrush" Value="{DynamicResource NfcAccentStrongBrush}"/>
   </Style>
 </Styles>

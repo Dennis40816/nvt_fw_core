@@ -1,0 +1,10 @@
+<!-- Copyright (c) 2026 Dennis Liu. All rights reserved. -->
+<ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- An application that overrides a Core color after ThemeTokens, in compiled XAML. -->
+  <ResourceDictionary.MergedDictionaries>
+    <ResourceInclude Source="avares://Nvt.Core.Avalonia/Theme/ThemeTokens.axaml" />
+    <ResourceDictionary>
+      <SolidColorBrush x:Key="NfcSurfaceBrush" Color="Red" />
+    </ResourceDictionary>
+  </ResourceDictionary.MergedDictionaries>
+</ResourceDictionary>

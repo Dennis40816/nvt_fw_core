@@ -85,11 +85,14 @@ public sealed class FormsContrastTests(ITestOutputHelper output)
     [InlineData(true, false)]
     [InlineData(false, true)]
     [InlineData(true, true)]
-    public void AllDocumentedPairsMeetContrastFloors(bool dark, bool square)
+    [InlineData(true, false, true)]
+    public void AllDocumentedPairsMeetContrastFloors(bool dark, bool square, bool neutral = false)
     {
         Window host = PopupSurfaceTestHost.CreateContrastWindow(dark);
         try
         {
+            if (neutral) global::Nvt.Core.Avalonia.Theme.ThemeDarkPalettes.SetDarkPalette(host.Resources,
+                global::Nvt.Core.Avalonia.Theme.ThemeDarkPalette.Neutral);
             global::Nvt.Core.Avalonia.Theme.ThemeShapes.SetShape(host.Resources, square
                 ? global::Nvt.Core.Avalonia.Theme.ThemeShape.Square : global::Nvt.Core.Avalonia.Theme.ThemeShape.Pill);
             foreach (var pair in _pairs)

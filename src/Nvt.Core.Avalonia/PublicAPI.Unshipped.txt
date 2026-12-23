@@ -86,3 +86,8 @@ override Nvt.Core.Avalonia.Theme.ThemeSeeds.TryGetResource(object! key, Avalonia
 static Nvt.Core.Avalonia.Theme.ButtonTone.GetTone(Avalonia.Controls.Button! button) -> Nvt.Core.Avalonia.Theme.ButtonToneKind
 static Nvt.Core.Avalonia.Theme.ButtonTone.SetTone(Avalonia.Controls.Button! button, Nvt.Core.Avalonia.Theme.ButtonToneKind value) -> void
 static readonly Nvt.Core.Avalonia.Theme.ButtonTone.ToneProperty -> Avalonia.AttachedProperty<Nvt.Core.Avalonia.Theme.ButtonToneKind>!
+Nvt.Core.Avalonia.Theme.ThemeDarkPalette
+Nvt.Core.Avalonia.Theme.ThemeDarkPalette.Navy = 0 -> Nvt.Core.Avalonia.Theme.ThemeDarkPalette
+Nvt.Core.Avalonia.Theme.ThemeDarkPalette.Neutral = 1 -> Nvt.Core.Avalonia.Theme.ThemeDarkPalette
+Nvt.Core.Avalonia.Theme.ThemeDarkPalettes
+static Nvt.Core.Avalonia.Theme.ThemeDarkPalettes.SetDarkPalette(Avalonia.Controls.IResourceDictionary! resources, Nvt.Core.Avalonia.Theme.ThemeDarkPalette palette) -> void

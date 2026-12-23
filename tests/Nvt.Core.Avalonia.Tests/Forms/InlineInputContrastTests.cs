@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
 using Nvt.Core.Avalonia.Tests.Theme;
+using Nvt.Core.Avalonia.Theme;
 using Xunit;
 using static Nvt.Core.Avalonia.Tests.Choice.ChoiceTestHost;
 
@@ -16,11 +17,13 @@ public sealed class InlineInputContrastTests(ITestOutputHelper output)
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
-    public void InlineContrastRowsMeetTheirFloors(bool dark)
+    [InlineData(true, true)]
+    public void InlineContrastRowsMeetTheirFloors(bool dark, bool neutral = false)
     {
         Window host = InlineInputTestHost.Create(new TextBlock(), dark);
         try
         {
+            if (neutral) ThemeDarkPalettes.SetDarkPalette(host.Resources, ThemeDarkPalette.Neutral);
             foreach (string parent in new[] { "NfcSurfaceBrush", "NfcSurfaceSubtleBrush" })
             {
                 Color surface = ShownColor.Over(Brush(host, parent), ResourceColor(host, "NfcAppBackgroundBrush"));

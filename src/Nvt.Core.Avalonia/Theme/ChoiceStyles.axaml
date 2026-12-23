@@ -34,7 +34,7 @@
                   Background="{DynamicResource NfcSurfaceSubtleBrush}" Tag="{DynamicResource Nvt.Controls.RestFillMode}" CornerRadius="{DynamicResource Nvt.Shape.ControlCornerRadius}">
             <Border.Transitions><Transitions><BrushTransition Property="Background" Duration="0:0:0.15"/></Transitions></Border.Transitions>
             <Grid ColumnDefinitions="Auto,*">
-              <Border x:Name="ChoiceIndicator" Width="{DynamicResource Nvt.Choice.IndicatorSize}"
+              <Border x:Name="ChoiceIndicator" Tag="{DynamicResource Nvt.Controls.PaletteMode}" Width="{DynamicResource Nvt.Choice.IndicatorSize}"
                       Height="{DynamicResource Nvt.Choice.IndicatorSize}" VerticalAlignment="Top"
                       Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
                       BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}"
@@ -158,6 +158,10 @@
   </Style>
   <Style Selector="CheckBox.reducedMotion /template/ Border#ChoiceRow, RadioButton.reducedMotion /template/ Border#ChoiceRow, .reducedMotion CheckBox /template/ Border#ChoiceRow, .reducedMotion RadioButton /template/ Border#ChoiceRow">
     <Setter Property="Transitions" Value="{x:Null}"/>
+  </Style>
+  <!-- Only the neutral Dark palette: an unchecked hovered indicator keeps its rest border, so a checked one stays the brighter mark. -->
+  <Style Selector="CheckBox:pointerover:not(:checked):not(:indeterminate):not(:pressed):not(:disabled) /template/ Border#ChoiceIndicator[Tag=Neutral], RadioButton:pointerover:not(:checked):not(:pressed):not(:disabled) /template/ Border#ChoiceIndicator[Tag=Neutral]">
+    <Setter Property="BorderBrush" Value="{DynamicResource NfcBorderBrush}"/>
   </Style>
   <!-- A host theme such as FluentTheme also colors the label presenter by state. The state classes give these rules the same priority, so the label keeps the control foreground. -->
   <Style Selector="CheckBox:not(:disabled) /template/ ContentPresenter#PART_ContentPresenter, RadioButton:not(:disabled) /template/ ContentPresenter#PART_ContentPresenter, CheckBox:disabled /template/ ContentPresenter#PART_ContentPresenter, RadioButton:disabled /template/ ContentPresenter#PART_ContentPresenter">
