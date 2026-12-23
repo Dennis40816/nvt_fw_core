@@ -82,6 +82,8 @@ public sealed partial class SystemExternalProcessRunner : IExternalProcessRunner
     public SystemExternalProcessRunner();
     public ValueTask<ExternalProcessResult> RunAsync(
         ExternalProcessStartInfo startInfo, CancellationToken cancellationToken);
+    public ValueTask<ExternalProcessResult> RunAsync(
+        ExternalProcessStartInfo startInfo, IDisposable releaseOnExit, CancellationToken cancellationToken);
 }
 
 public sealed class ExternalProcessStartInfo
@@ -290,6 +292,21 @@ Cleanup priority remains `TerminationUnconfirmed`, `OutputStreamHeldOpen`, `Outp
 `Release` retains the original capacity reservation while any tracked work remains. After settlement, every late fault is observed, stdout, stderr, process, reader-stop source, and exit-observation source are each disposed independently, then capacity returns. Successful disposal publishes `ResourcesReleased`; any disposal failure publishes `ResourcesReleaseFailed`. The invocation gate is a private `System.Threading.Lock`; both lock statements are retained. No launcher Job or READY state enters this runner. A descendant holding neither redirected stream remains outside its observation contract.
 
 The internal contract consists of `ExternalProcessCleanupTiming`, `CleanupSchedule`, `ExternalProcessCapacity`, `ExternalProcessRunnerPhase`, and `ExternalProcessRunnerSeams`. Timing validation retains this order: positive deadline, positive grace, positive reserve, grace plus reserve no greater than deadline, then deadline no greater than `int.MaxValue` milliseconds. A sum violation has `ParamName == "HeldOutputGrace"`. Scheduling retains `(long)(span.TotalSeconds * Stopwatch.Frequency)` and absolute timestamps from the terminal signal. Internal test capacity must be positive; production remains eight.
+
+### Keep a resource until the child exits
+
+Use `RunAsync(startInfo, releaseOnExit, cancellationToken)` when the child reads files that the caller locks. A run can return after a timeout or cancellation while the child is still alive. This overload keeps the resource until the direct child exits.
+
+- The runner owns the resource once both arguments are not null. It disposes the resource once. After an `ArgumentNullException` the caller still owns it. Do not dispose it after the call, for example with an outer `using`: that would release it while a canceled child is still alive.
+- Disposal normally runs on a thread pool thread, and its duration counts toward the run timeout. Do not pass a resource that one thread owns, for example a `Mutex`.
+- The wait for the exit cannot be canceled and has no time limit. The invocation keeps its capacity slot during the wait.
+- A natural exit is reported only after the resource is disposed.
+- If disposal throws, a run that returns a result has exit code -1 and `TerminationUnconfirmed`. A canceled run still throws `OperationCanceledException`, and a disposal fault after the run has returned is not reported. All other cleanup still runs and the slot returns.
+- If no process starts, the runner disposes the resource before the exception reaches the caller. This covers a full capacity, an already canceled token and a start failure. An exception from that disposal replaces the original one.
+- If the operating system fails the exit wait itself, the runner disposes the resource at that point and reports `TerminationUnconfirmed`.
+- A descendant that outlives the direct child does not keep the resource.
+
+The `SystemExternalProcessRunnerLifetimeTests.ReleaseOnExit.cs` tests cover ownership, release order, a failing disposal after the exit, and the full-capacity, canceled and start-failure paths.
 
 ## Runner tests and source mapping
 
