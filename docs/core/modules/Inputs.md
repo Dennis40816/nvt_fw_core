@@ -28,6 +28,8 @@ The host includes its normal Avalonia text-box theme, the existing `Theme/ThemeT
 
 `ThemeTokens.axaml` also supplies `Nvt.NumberScrubber.BorderThickness` (`1`, the frame) and `Nvt.NumberScrubber.SpinBorderThickness` (`1,0,0,0`, the line beside the drag area). Both are live `Thickness` resources. The `inlineInput` variant keeps its own `Nvt.Input.Inline.BorderThickness` and draws no drag-area line.
 
+The inner text box takes the focus. The control passes its `AutomationProperties.Name` to that text box, so a screen reader reads the name.
+
 Parsing uses `decimal.TryParse` with `NumberStyles.Float` and `CultureInfo.InvariantCulture`. Leading/trailing whitespace, signs and exponents are accepted; thousands separators and culture-specific decimal commas are rejected. Empty, invalid and decimal-out-of-range text leave `Value` unchanged. During editing, each parsable text change normalizes to the step and clamps immediately while keeping the typed text. Enter commits and refreshes text. Escape refreshes text from the current value and keeps all live value updates. Neither key ends editing. Lost focus commits, ends editing and refreshes text. `IsMixed` is never cleared automatically.
 
 Wheel input uses the actual vertical delta, with optional Alt gating. It ignores zero vertical delta.
