@@ -233,6 +233,99 @@ Choice 標籤保留原有文字色。文字 class 保留中性角色，僅啟用
 要換主色時，請替換主色 resource。直接修改已在 resources 內筆刷的 `Color`，衍生的選取筆刷不會更新。
 衍生筆刷支援併入應用程式 resources 的 token。用 XAML 把 token 併入單一視窗，再切換子樹的主題變體，不在支援範圍。
 
+### 中性深色色票（應用程式自行開啟）
+
+應用程式可以把深藍色的 Dark 色票換成中性黑色票。兩種值的 Light 都相同。
+
+```csharp
+ThemeDarkPalettes.SetDarkPalette(Application.Current!.Resources, ThemeDarkPalette.Neutral);
+```
+
+- 預設值是 `ThemeDarkPalette.Navy`。沒有呼叫時，所有 resource 與控制項外觀不變。
+- 在直接併入 `ThemeTokens.axaml` 的那一層 resources 上呼叫，用 XAML 或程式併入都可以。中性字典緊接在併入的字典之後，應用程式較晚併入的字典仍然優先。Core 用 `Nvt.Controls.PaletteMode` 找出它。找不到時，中性字典放在最後。
+- 主色鍵仍由應用程式決定。選取列與 rail 的淡色底跟隨主色。選取分頁、分段與切換鈕的灰色底不跟隨。
+- `ThemeSeeds` 由深藍色票推導顏色，且它的鍵優先於本色票。兩者不要併用。
+
+| Token | 中性 Dark |
+| --- | --- |
+| `NfcAppBackgroundBrush` | `#0B0C10` |
+| `NfcSurfaceBrush` | `#111318` |
+| `NfcSurfaceSubtleBrush` | `#16181E` |
+| `NfcSelectionSurfaceBrush` | `#282B34` |
+| `NfcSecondaryActionPressedBrush` | `#2C2F38` |
+| `NfcBorderBrush` | `#787A82` |
+| `NfcBorderSoftBrush` | `#2E3038` |
+| `NfcBorderMutedBrush`、`NfcDividerBrush` | `#17FFFFFF` |
+| `NfcTextStrongBrush` | `#F5F3EE` |
+| `NfcTextBrush` | `#ECEAE4` |
+| `NfcTextSecondaryBrush` | `#B2B4BD` |
+| `NfcTextMutedBrush` | `#A3A5AD` |
+| `NfcTextDisabledBrush` | `#7B7D85` |
+| `Nvt.Interaction.RestBrush`／`HoverBrush`／`PressedBrush` | `#00FFFFFF`／`#1AFFFFFF`／`#2EFFFFFF` |
+| `Nvt.Interaction.HoverFillBrush` | `#2A2D35` |
+| `Nvt.Interaction.PressedFillBrush`、`Nvt.Form.PressedFillBrush` | `#33363F` |
+| `Nvt.Input.Inline.FillBrush`、`DisabledFillBrush` | `#1E2028` |
+| `Nvt.Input.Inline.HoverFillBrush` | `#2A2D35` |
+| `Nvt.Toggle.SegmentRestBrush` | `#00242529` |
+| `Nvt.Tab.SelectedFillBrush`、`SelectedHoverFillBrush`、`SelectedPressedFillBrush` | `#45464A` |
+| `Nvt.Tab.SelectedTextBrush` | `NfcTextStrongBrush` |
+| `NfcModalScrimBrush` | `#B30B0C10` |
+| `Nvt.Button.PrimaryLabelBrush` | `#0B0C10` |
+
+語意色與深藍色票相同。
+
+選取樣式與深藍色票的差異如下。選取項目的亮度一定高於滑鼠停留的未選取項目，面積與最亮的線條都是如此。
+
+| 角色 | 中性 Dark |
+| --- | --- |
+| 選取的分頁、`toggleTab` 與分段格 | `Nvt.Tab.SelectedFillBrush` `#45464A`，靜止、滑入、按下都相同。再點一次不會改變，所以沒有回饋。 |
+| 再點一次會關閉的已選取切換鈕：`actionGhost`、chip、neutral、primary 與圖示切換鈕，`toggleIcon`、`toggleSoft`，`active` 的 chip 與 flat 按鈕。不含 `marked` 的 flat 與 rail 切換鈕 | `#45464A`。滑入是 `Nvt.Controls.ToggledPointerOverFillBrush` `#505156`。按下是 `Nvt.Controls.ToggledPressedFillBrush` `#5A5B60`。原有的主色框保留。 |
+| 上述底色上的標籤 | `NfcTextStrongBrush`，選取且帶 `ButtonTone.Danger` 的切換鈕也一樣。`actionDanger` 角色與 `danger` class 保留自己的顏色。 |
+| 選取且非 `flat` 的 `actionGhost` 切換鈕 | 邊框改為底色。 |
+| 未選取且非 `flat` 的 `actionGhost` 切換鈕 | 沒有外框。Default、Accent 與 Neutral 色調的滑入、按下是半透明的 `Nvt.Interaction.HoverBrush` 與 `PressedBrush`。 |
+| 未選取的 chip、neutral、圖示或 primary 切換鈕 | Default、Accent 與 Neutral 色調的滑入、按下是 `Nvt.Interaction.HoverFillBrush` 與 `PressedFillBrush`。色調邊框保留。 |
+| 分段控制項 | 軌道是 `Nvt.Controls.SegmentTrackBrush` `#242529`。未選取格滑入是 `Nvt.Controls.SegmentHoverFillBrush` `#35363A`，按下是 `#45464A`。 |
+| 選取的 `actionDanger` 切換鈕 | `Nvt.Button.Danger.PressedFillBrush`。按下時外框變亮。 |
+| `marked` 分頁 | `#45464A`，並保留標記 |
+| `marked` 列、rail 項目與 flat 切換鈕，以及選取的清單列、下拉列與勾選列 | 主色淡底，不是 `#45464A`：`NfcSurfaceBrush` → `NfcAccentBrush`，靜止／滑入／按下 28%／26%／30%。底色有上限，弱化文字維持 4.6:1／4.7:1／4.5:1。 |
+| 核取方塊與單選鈕 | 未勾選的指示器滑入時維持靜止邊框。 |
+
+灰色底不跟隨主色。應用程式覆寫 `Nvt.Toggle.Selected*` 或 `Nvt.Toggle.SoftChecked*`，在本色票不會改變這些底色。
+
+不看顏色時，選取項目仍有這些線索：分頁的指示條，`toggleTab`、分段與 `toggleIcon` 的 SemiBold 標籤，`toggleSoft` 的外框。ghost 與 flat 切換鈕只靠底色亮度區分。
+
+在 `#111318`、`#16181E`、`#0B0C10`、`#0A0A0A` 上，靜止、滑入、選取的亮度依序上升。每一階至少 1.25:1：
+
+| 控制項 | 靜止 | 未選取滑入 | 選取 | 靜止到滑入 | 滑入到選取 |
+| --- | --- | --- | --- | --- | --- |
+| 分頁、`toggleTab`、ghost 與 soft 切換鈕 | 表面色 | `#232323` 到 `#2E3035`（10% 白） | `#45464A` | 1.26 到 1.34 | 1.40 到 1.67 |
+| chip 與 neutral 切換鈕 | 表面色 | `#2A2D35` | `#45464A` | 1.29 到 1.44 | 1.46 |
+| `toggleIcon` | `#16181E` | `#2A2D35` | `#45464A` | 1.29 | 1.46 |
+| 分段格 | `#242529` | `#35363A` | `#45464A` | 1.27 | 1.28 |
+
+`NfcTextStrongBrush` 在 `#45464A` 上是 8.50:1，在 `#505156` 上是 7.14:1，在 `#5A5B60` 上是 6.11:1。焦點框在 `#45464A` 上維持 3.59:1。
+
+按鈕另有兩項差異：
+
+- 靜止的無框圖示按鈕（預設色調的 `actionIconButton actionGhost`），這裡的圖示是 `NfcTextSecondaryBrush`，其他情況是 `NfcAccentBrush`。
+- 按下的實心主要按鈕（`floating` 或 `actionGhost flat`）使用 `Nvt.Button.PrimaryPressedFillBrush`：`NfcAccentBrush` 往 `NfcAppBackgroundBrush` 混 15%。標籤維持 4.5:1。它的主色鍵請設在應用程式層。
+
+切換開關、選單勾選記號與主控台搜尋旗標用位置或形狀表示狀態，不靠亮度。
+
+樣式讀取 `Nvt.Controls.PaletteMode`。預設是 `Default`，本色票是 `Neutral`。套用樣式的控制項帶著這個值，值為 `Default` 時，比對 `Neutral` 的規則不改變任何外觀。
+
+各應用程式主色（`NfcAccentBrush`）的最低對比：
+
+| 組合 | `#5FA5FA`（NFC） | `#53A6FF`（NFH） | `#82B11A`（NFU） | `#F2EFE6`（接近白色） | 下限 |
+| --- | --- | --- | --- | --- | --- |
+| 選取淡色底上的選取文字 | 7.43 | 7.45 | 7.45 | 10.42 | 4.5 |
+| 選取淡色底上的弱化文字 | 4.50 | 4.51 | 4.54 | 4.50 | 4.5 |
+| `#45464A` 上的分頁指示條 | 3.70 | 3.71 | 3.70 | 8.20 | 3 |
+
+中性表面上的最低對比：次要文字 6.47、弱化文字 5.44、停用文字 3.26、輸入框邊界 3.12。停用文字在 `NfcSurfaceBrush` 上是 4.53。
+
+接近白色的主色也需要深色的主色表面。`NfcAccentSurfaceBrush` `#2C2D31` 與 `NfcAccentSurfaceSubtleBrush` `#1F2024` 符合下限。`#3E3F43` 使弱化文字只有 4.28:1，輸入框邊界只有 2.46:1。
+
 ## 尺寸與圓角
 
 | 項目 | Token／值 |

@@ -3,6 +3,7 @@
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
+using Avalonia.VisualTree;
 using Xunit;
 using static Nvt.Core.Avalonia.Tests.Toggle.ToggleTestHost;
 using Kind = Nvt.Core.Avalonia.Theme.ButtonToneKind;
@@ -105,6 +106,67 @@ public sealed class ButtonToneTests(ITestOutputHelper output)
             Assert.Empty(failures);
         }
         finally { host.Close(); }
+    }
+
+    /// <summary>
+    /// In the neutral Dark palette a floating primary or danger button keeps a readable label and a visible boundary with every accent,
+    /// and a pressed primary one is darker than a hovered and a resting one. A disabled button keeps a 3:1 label.
+    /// </summary>
+    [AvaloniaTheory]
+    [MemberData(nameof(SelectionProminenceTests.Accents), MemberType = typeof(SelectionProminenceTests))]
+    public void NeutralFloatingButtonsStayReadableAndDarkenWhenPressed(string accent, string strong, string surface, string subtle)
+    {
+        using var scope = new AccentSelectionScope("NFC", dark: true);
+        SelectionProminenceTests.UseNeutral(accent, strong, surface, subtle);
+        var consumer = new StackPanel();
+        Window host = scope.Show(consumer);
+        var failures = new List<string>();
+        void Check(string name, Color first, Color second, double floor)
+        {
+            double ratio = ShownColor.Contrast(first, second);
+            string line = $"{accent} {name}: {first} on {second} {ratio:F3}:1 (floor {floor}:1)";
+            output.WriteLine(line);
+            if (ratio < floor) failures.Add(line);
+        }
+
+        foreach (string role in new[] { "actionPrimary floating", "actionDanger floating" })
+            foreach (bool toggle in _themes)
+            {
+                Button button = ButtonThemeTests.CreateButton("", role, toggle, new TextBlock { Text = "Run" });
+                consumer.Children.Add(button);
+                host.UpdateLayout();
+                Border body = button.GetVisualDescendants().OfType<Border>().Single(part => part.Name == "RoleBorder");
+                var fills = new Dictionary<string, Color>();
+                foreach (string state in new[] { "rest", "hover", "pressed", "disabled" })
+                {
+                    ButtonThemeTests.SetState(button, state);
+                    Flush(host);
+                    string name = $"{role} {(toggle ? "ToggleButton" : "Button")} {state}";
+                    foreach (string parent in _parents)
+                    {
+                        Color back = ResourceColor(button, parent);
+                        Color fill = fills[state] = ShownColor.Over(body.Background!, back);
+                        Color edge = ShownColor.Over(body.BorderBrush!, fill);
+                        Check($"{name} label on {parent}", ShownColor.Over(button.Foreground!, fill), fill,
+                            state == "disabled" ? 3 : TextFloor);
+                        // A disabled control has no boundary floor.
+                        if (state != "disabled")
+                            Check($"{name} boundary on {parent}",
+                                ShownColor.Contrast(edge, back) > ShownColor.Contrast(fill, back) ? edge : fill, back, 3);
+                    }
+                }
+
+                if (!role.StartsWith("actionPrimary", StringComparison.Ordinal)) continue;
+                double Light(string state) => ShownColor.Contrast(fills[state], Colors.Black);
+                Assert.True(Light("pressed") < Light("rest") && Light("rest") < Light("hover"), $"{accent} {role} order");
+                Check($"{role} pressed against hover", fills["pressed"], fills["hover"], 1.2);
+                ButtonThemeTests.SetState(button, "pressed");
+                Flush(host);
+                Border ring = button.GetVisualDescendants().OfType<Border>().Single(part => part.Name == "PrimaryPressedBorder");
+                Assert.Equal(fills["pressed"], ShownColor.Over(ring.BorderBrush!, fills["pressed"]));
+            }
+
+        Assert.Empty(failures);
     }
 
     /// <summary>Every tone brush is its surface blend, and rest is the hover fill at alpha zero.</summary>

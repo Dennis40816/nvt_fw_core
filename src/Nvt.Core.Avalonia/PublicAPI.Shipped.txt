@@ -373,6 +373,10 @@ Nvt.Core.Avalonia.Theme.ButtonToneKind.Accent = 1 -> Nvt.Core.Avalonia.Theme.But
 Nvt.Core.Avalonia.Theme.ButtonToneKind.Danger = 2 -> Nvt.Core.Avalonia.Theme.ButtonToneKind
 Nvt.Core.Avalonia.Theme.ButtonToneKind.Default = 0 -> Nvt.Core.Avalonia.Theme.ButtonToneKind
 Nvt.Core.Avalonia.Theme.ButtonToneKind.Neutral = 3 -> Nvt.Core.Avalonia.Theme.ButtonToneKind
+Nvt.Core.Avalonia.Theme.ThemeDarkPalette
+Nvt.Core.Avalonia.Theme.ThemeDarkPalette.Navy = 0 -> Nvt.Core.Avalonia.Theme.ThemeDarkPalette
+Nvt.Core.Avalonia.Theme.ThemeDarkPalette.Neutral = 1 -> Nvt.Core.Avalonia.Theme.ThemeDarkPalette
+Nvt.Core.Avalonia.Theme.ThemeDarkPalettes
 Nvt.Core.Avalonia.Theme.ThemeRestFill
 Nvt.Core.Avalonia.Theme.ThemeRestFill.None = 1 -> Nvt.Core.Avalonia.Theme.ThemeRestFill
 Nvt.Core.Avalonia.Theme.ThemeRestFill.Soft = 0 -> Nvt.Core.Avalonia.Theme.ThemeRestFill
@@ -523,6 +527,7 @@ static Nvt.Core.Avalonia.Shell.PageHost.EnsureContent(Avalonia.Controls.ContentC
 static Nvt.Core.Avalonia.Shell.PageHost.MaterializeContent(Avalonia.Controls.ContentControl! host, object! dataContext) -> void
 static Nvt.Core.Avalonia.Theme.ButtonTone.GetTone(Avalonia.Controls.Button! button) -> Nvt.Core.Avalonia.Theme.ButtonToneKind
 static Nvt.Core.Avalonia.Theme.ButtonTone.SetTone(Avalonia.Controls.Button! button, Nvt.Core.Avalonia.Theme.ButtonToneKind value) -> void
+static Nvt.Core.Avalonia.Theme.ThemeDarkPalettes.SetDarkPalette(Avalonia.Controls.IResourceDictionary! resources, Nvt.Core.Avalonia.Theme.ThemeDarkPalette palette) -> void
 static Nvt.Core.Avalonia.Theme.ThemeRestFills.SetRestFill(Avalonia.Controls.IResourceDictionary! resources, Nvt.Core.Avalonia.Theme.ThemeRestFill fill) -> void
 static Nvt.Core.Avalonia.Theme.ThemeShapes.SetShape(Avalonia.Controls.IResourceDictionary! resources, Nvt.Core.Avalonia.Theme.ThemeShape shape) -> void
 static Nvt.Core.Avalonia.Theme.UiResourceResolver.GetBrush(Avalonia.Controls.Control! owner, string! key, Avalonia.Media.IBrush! fallback, System.Func<Avalonia.Media.Color, Avalonia.Media.ISolidColorBrush!>! brushFactory) -> Avalonia.Media.IBrush!

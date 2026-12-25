@@ -1,6 +1,6 @@
 <!-- Copyright (c) 2026 Dennis Liu -->
 <!-- SPDX-License-Identifier: MIT -->
-<Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+<Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:theme="using:Nvt.Core.Avalonia.Theme">
   <Style Selector="TabControl">
     <Setter Property="Foreground" Value="{DynamicResource NfcTextBrush}" />
     <Setter Property="Background" Value="{DynamicResource Nvt.Tab.TransparentBrush}" />
@@ -31,6 +31,7 @@
   </Style>
   <Style Selector="TabItem">
     <Setter Property="Theme" Value="{x:Null}" />
+    <Setter Property="theme:PaletteMode.Mode" Value="{DynamicResource Nvt.Controls.PaletteMode}" />
     <Setter Property="MinHeight" Value="{DynamicResource Nvt.Tab.Height}" />
     <Setter Property="Height" Value="{DynamicResource Nvt.Tab.Height}" />
     <Setter Property="Padding" Value="{DynamicResource Nvt.Tab.Padding}" />
@@ -126,6 +127,11 @@
   </Style>
   <Style Selector="TabControl.marked > TabItem:selected:disabled /template/ Border#TabIndicator, TabItem.marked:selected:disabled /template/ Border#TabIndicator">
     <Setter Property="Background" Value="{DynamicResource NfcTextDisabledBrush}" />
+  </Style>
+  <!-- Only the neutral Dark palette: a marked selected tab takes the same fill and label as any selected tab. -->
+  <Style Selector="TabControl.marked > TabItem[(theme|PaletteMode.Mode)=Neutral]:selected:not(:disabled), TabItem.marked[(theme|PaletteMode.Mode)=Neutral]:selected:not(:disabled)">
+    <Setter Property="Background" Value="{DynamicResource Nvt.Tab.SelectedFillBrush}"/>
+    <Setter Property="Foreground" Value="{DynamicResource Nvt.Tab.SelectedTextBrush}"/>
   </Style>
   <Style Selector="TabItem:focus-visible:not(:disabled) /template/ Border#TabFocusRing">
     <Setter Property="IsVisible" Value="True" />

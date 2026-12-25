@@ -14,7 +14,7 @@ Each `core-v*` release ships `Nvt.Core` and `Nvt.Core.Avalonia` with the same ve
 
 Tag `core-v0.9.19` on commit `<pending>` (#<pending>).
 
-This release adds a file lease, a process-run resource hold, outline thickness tokens and new dialog options. The packages are `Nvt.Core`, `Nvt.Core.Avalonia` and `Nvt.Core.TestSupport`.
+This release adds a file lease, a process-run resource hold, outline thickness tokens, new dialog options and an opt-in neutral black Dark palette. The packages are `Nvt.Core`, `Nvt.Core.Avalonia` and `Nvt.Core.TestSupport`.
 `PublicAPI.Unshipped.txt` records the C# API changes. All of them are additions. `Nvt.Core.TestSupport` changes only its version.
 It also includes the 0.9.18 fix.
 
@@ -26,6 +26,15 @@ It also includes the 0.9.18 fix.
 - `Nvt.Core.Avalonia` adds four more live `Thickness` tokens for the frames of `CollapsiblePanel`, `WorkspaceShell` and `NumberScrubber`: `Nvt.Panel.BorderThickness` (1), `Nvt.Panel.DividerThickness` (0,1,0,0), `Nvt.NumberScrubber.BorderThickness` (1) and `Nvt.NumberScrubber.SpinBorderThickness` (1,0,0,0). They live in `ThemeTokens.axaml`. Defaults preserve the existing outlines.
 - `Nvt.Core.Avalonia` `ConfirmDialog` adds `ConsequenceText`, `NextStartMessage`, `DismissText` and `DismissTip`. A dismiss button closes the dialog without a result, and so does Escape while the button is shown. A dialog that shows one of them is 440 wide and follows its content up to 480 high.
 - `Nvt.Core.Avalonia` `WarningDialog` adds `CloseOnEscape`, which lets Escape run OK. It is off by default.
+- `Nvt.Core.Avalonia` adds an opt-in neutral black Dark palette. An application calls `ThemeDarkPalettes.SetDarkPalette(resources, ThemeDarkPalette.Neutral)`; `ThemeDarkPalette.Navy` is the default. In the neutral palette:
+  - Surfaces, text, borders and state layers are neutral. Accent keys stay with the application.
+  - A selected item stands out more than a hovered one, also in greyscale. Selected tabs, segment cells and toggles take one grey, `#45464A`, with a near-white label. It does not follow the accent. `marked` flat and rail toggles are the exception: they keep an accent tint.
+  - A selected toggle that a second click turns off lightens on hover and press. A selected tab or segment cell does not change.
+  - A segmented control has a grey track, and an unselected cell hovers lighter than the track. An unselected `actionGhost` toggle has no ring.
+  - A resting borderless icon button is grey, not the accent color.
+  - A pressed filled primary button is darker than at rest and on hover.
+
+  Without the call, every resource and control looks as before, and Light does not change in either case. The styles gain rules that match only when the new token `Nvt.Controls.PaletteMode` is `Neutral`. New tokens: `Nvt.Button.PrimaryPressedFillBrush`, which follows the application accent by default, and the greys `Nvt.Controls.ToggledPointerOverFillBrush`, `ToggledPressedFillBrush`, `SegmentTrackBrush` and `SegmentHoverFillBrush`.
 
 ### Changed
 

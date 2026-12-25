@@ -8,6 +8,7 @@ using Avalonia.Media;
 using Avalonia.VisualTree;
 using Nvt.Core.Avalonia.Tests.Choice;
 using Nvt.Core.Avalonia.Tests.Forms;
+using Nvt.Core.Avalonia.Theme;
 using Xunit;
 using static Nvt.Core.Avalonia.Tests.ListMenu.ListMenuTestHost;
 
@@ -22,6 +23,7 @@ public sealed class InteractionContrastTests(ITestOutputHelper output)
     // surface is limited to 1.2: a darker hover fill drops the accent link text on it below 4.5:1.
     private const double DarkFillFloor = 1.25;
     private const double LightFillFloor = 1.2;
+    private const double TabLiftFloor = 1.25;
 
     private static readonly string[] _parents = ["NfcSurfaceBrush", "NfcSurfaceSubtleBrush"];
     // The popup presenters resolve to theme surfaces only when the host loads the opt-in PopupSurfaceTokens dictionary.
@@ -48,6 +50,12 @@ public sealed class InteractionContrastTests(ITestOutputHelper output)
         ("ComboBoxItemBackgroundSelected", "ComboBoxItemForegroundSelected"),
     ];
 
+    private static Window Palette(Window host, bool neutral)
+    {
+        if (neutral) ThemeDarkPalettes.SetDarkPalette(host.Resources, ThemeDarkPalette.Neutral);
+        return host;
+    }
+
     private static IBrush ResourceBrush(Control owner, string key)
     {
         Assert.True(owner.TryFindResource(key, owner.ActualThemeVariant, out object? value), key);
@@ -71,9 +79,10 @@ public sealed class InteractionContrastTests(ITestOutputHelper output)
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
-    public void StateFillsAreSeparatedFromTheirSurface(bool dark)
+    [InlineData(true, true)]
+    public void StateFillsAreSeparatedFromTheirSurface(bool dark, bool neutral = false)
     {
-        Window host = PopupSurfaceTestHost.CreateContrastWindow(dark);
+        Window host = Palette(PopupSurfaceTestHost.CreateContrastWindow(dark), neutral);
         try
         {
             double floor = dark ? DarkFillFloor : LightFillFloor;
@@ -95,9 +104,10 @@ public sealed class InteractionContrastTests(ITestOutputHelper output)
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
-    public void TextIsReadableOnEveryStateFill(bool dark)
+    [InlineData(true, true)]
+    public void TextIsReadableOnEveryStateFill(bool dark, bool neutral = false)
     {
-        Window host = PopupSurfaceTestHost.CreateContrastWindow(dark);
+        Window host = Palette(PopupSurfaceTestHost.CreateContrastWindow(dark), neutral);
         try
         {
             CheckText(host, popupSurfaces: true);
@@ -163,13 +173,69 @@ public sealed class InteractionContrastTests(ITestOutputHelper output)
         }
     }
 
+    /// <summary>With every tool accent, a near-white one included, text stays readable on all three selected fills of the neutral palette.</summary>
+    [AvaloniaTheory]
+    [InlineData("#5FA5FA", "#8FBFFB")]
+    [InlineData("#53A6FF", "#86C0FF")]
+    [InlineData("#82B11A", "#97CD1E")]
+    [InlineData("#F2EFE6", "#FFFDF6")]
+    public void NeutralDarkSelectedTextMeetsTheTextFloor(string accent, string strong)
+    {
+        Window host = PopupSurfaceTestHost.CreateContrastWindow(dark: true);
+        try
+        {
+            host.Resources["NfcAccentBrush"] = new SolidColorBrush(Color.Parse(accent));
+            host.Resources["NfcAccentStrongBrush"] = new SolidColorBrush(Color.Parse(strong));
+            Palette(host, neutral: true);
+            foreach (string fill in new[] { "Nvt.Controls.SelectedBrush", "Nvt.Controls.SelectedPointerOverBrush", "Nvt.Controls.SelectedPressedBrush" })
+            {
+                Color shownFill = Resolved(host, fill, "NfcSurfaceBrush");
+                foreach (string text in _textOnFills.Append("Nvt.Controls.SelectedForegroundBrush"))
+                {
+                    double ratio = ShownColor.Contrast(Over(host, text, shownFill), shownFill);
+                    output.WriteLine($"{accent} {text} on {fill}: {ratio:F3}:1");
+                    Assert.True(ratio >= TextFloor, $"{accent}: {text} on {fill}: {ratio:F3}:1 < {TextFloor}:1");
+                }
+            }
+            CheckText(host, popupSurfaces: true);
+
+            // Selected tabs, segments and toggles: fixed greys that ignore the accent, clearly lighter than #313235.
+            Color reference = Color.Parse("#313235");
+            foreach ((string fill, string hex) in new[]
+            {
+                ("Nvt.Tab.SelectedFillBrush", "#45464A"), ("Nvt.Tab.SelectedHoverFillBrush", "#45464A"),
+                ("Nvt.Tab.SelectedPressedFillBrush", "#45464A"), ("Nvt.Controls.ToggledPointerOverFillBrush", "#505156"),
+                ("Nvt.Controls.ToggledPressedFillBrush", "#5A5B60"),
+            })
+            {
+                Color shownFill = Resolved(host, fill, "NfcSurfaceBrush");
+                Assert.Equal(Color.Parse(hex), shownFill);
+                double lift = ShownColor.Contrast(shownFill, reference);
+                output.WriteLine($"{accent} {fill} {shownFill} / #313235: {lift:F3}:1");
+                Assert.True(shownFill.G > reference.G && lift >= TabLiftFloor, $"{accent}: {fill} {shownFill} / #313235: {lift:F3}:1");
+                foreach ((string paint, double floor) in new[]
+                {
+                    ("Nvt.Tab.SelectedTextBrush", TextFloor), ("NfcTextBrush", TextFloor),
+                    ("Nvt.Tab.FocusBrush", GraphicFloor), ("Nvt.Tab.IndicatorBrush", GraphicFloor),
+                })
+                {
+                    double ratio = ShownColor.Contrast(Over(host, paint, shownFill), shownFill);
+                    output.WriteLine($"{accent} {paint} on {fill}: {ratio:F3}:1");
+                    Assert.True(ratio >= floor, $"{accent}: {paint} on {fill}: {ratio:F3}:1 < {floor}:1");
+                }
+            }
+        }
+        finally { host.Close(); }
+    }
+
     /// <summary>The idle link underline is a graphic, so it keeps 3:1 on every fill a console row can have.</summary>
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
-    public void LinkUnderlineMeetsGraphicFloor(bool dark)
+    [InlineData(true, true)]
+    public void LinkUnderlineMeetsGraphicFloor(bool dark, bool neutral = false)
     {
-        Window host = FormsTestHost.Create(new TextBlock { Text = "Contrast" }, dark);
+        Window host = Palette(FormsTestHost.Create(new TextBlock { Text = "Contrast" }, dark), neutral);
         try
         {
             foreach (string background in new[] { "NfcSurfaceBrush", "NfcSurfaceSubtleBrush", "NfcAppBackgroundBrush", "NfcSelectionSurfaceBrush" })
@@ -187,9 +253,10 @@ public sealed class InteractionContrastTests(ITestOutputHelper output)
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
-    public void RestFillIsTheHoverColourAtZeroAlpha(bool dark)
+    [InlineData(true, true)]
+    public void RestFillIsTheHoverColourAtZeroAlpha(bool dark, bool neutral = false)
     {
-        Window host = FormsTestHost.Create(new TextBlock { Text = "Contrast" }, dark);
+        Window host = Palette(FormsTestHost.Create(new TextBlock { Text = "Contrast" }, dark), neutral);
         try
         {
             Color rest = ChoiceTestHost.ResourceColor(host, "Nvt.Interaction.RestBrush");
@@ -204,7 +271,8 @@ public sealed class InteractionContrastTests(ITestOutputHelper output)
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
-    public void HoverControlsRestOnTheZeroAlphaHoverColour(bool dark)
+    [InlineData(true, true)]
+    public void HoverControlsRestOnTheZeroAlphaHoverColour(bool dark, bool neutral = false)
     {
         var ghost = new Button { Classes = { "actionGhost" }, Content = "Ghost" };
         var soft = new ToggleButton { Classes = { "toggleSoft" }, Content = "Soft" };
@@ -214,7 +282,7 @@ public sealed class InteractionContrastTests(ITestOutputHelper output)
         var listItem = new ListBoxItem { Content = "Row" };
         var tabItem = new TabItem { Header = "Tab item" };
         var panel = new StackPanel { Children = { ghost, soft, segment, tab, menuItem, listItem, tabItem } };
-        Window host = Create(panel, dark);
+        Window host = Palette(Create(panel, dark), neutral);
         try
         {
             Include(host, "ButtonStyles");
@@ -235,7 +303,7 @@ public sealed class InteractionContrastTests(ITestOutputHelper output)
             }
             // A segment fades to the opaque subtle surface inside a group that paints the selection surface, so it rests on that surface at zero alpha.
             Color segmentRest = ChoiceTestHost.ColorOf(segment.Background);
-            Color group = ChoiceTestHost.ResourceColor(host, "NfcSelectionSurfaceBrush");
+            Color group = ChoiceTestHost.ResourceColor(host, neutral ? "Nvt.Controls.SegmentTrackBrush" : "NfcSelectionSurfaceBrush");
             Assert.Equal(0, segmentRest.A);
             Assert.Equal((group.R, group.G, group.B), (segmentRest.R, segmentRest.G, segmentRest.B));
         }
@@ -279,9 +347,10 @@ public sealed class InteractionContrastTests(ITestOutputHelper output)
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
-    public void PressedIsStrongerThanHoverOnEveryRole(bool dark)
+    [InlineData(true, true)]
+    public void PressedIsStrongerThanHoverOnEveryRole(bool dark, bool neutral = false)
     {
-        Window host = FormsTestHost.Create(new TextBlock { Text = "Contrast" }, dark);
+        Window host = Palette(FormsTestHost.Create(new TextBlock { Text = "Contrast" }, dark), neutral);
         try
         {
             foreach ((string role, string hover, string pressed, string surface) in new[]

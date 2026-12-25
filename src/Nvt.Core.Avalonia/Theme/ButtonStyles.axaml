@@ -16,6 +16,7 @@
 
   <Style Selector="Button.actionPrimary, ToggleButton.actionPrimary, Button.actionNeutral, ToggleButton.actionNeutral, Button.actionDanger, ToggleButton.actionDanger, Button.actionGhost, ToggleButton.actionGhost, Button.actionIconButton, ToggleButton.actionIconButton, Button.chipAction, ToggleButton.chipAction">
     <Setter Property="Theme" Value="{x:Null}"/>
+    <Setter Property="theme:PaletteMode.Mode" Value="{DynamicResource Nvt.Controls.PaletteMode}"/>
     <Setter Property="Height" Value="{DynamicResource NfcControlHeight}"/>
     <Setter Property="MinHeight" Value="{DynamicResource NfcControlHeight}"/>
     <Setter Property="Padding" Value="14,0"/>
@@ -541,4 +542,77 @@
     <Setter Property="FontWeight" Value="SemiBold"/>
   </Style>
 
+  <!-- Every rule from here on matches only in the neutral Dark palette. They come last, so they win. -->
+  <!-- A selected toggle is one grey in every accent. A second click turns it off, so it answers hover and press. -->
+  <Style Selector="ToggleButton.actionGhost[(theme|PaletteMode.Mode)=Neutral]:not(.marked):not(.consoleSearchFlag):checked:not(:disabled), ToggleButton.actionNeutral[(theme|PaletteMode.Mode)=Neutral]:checked:not(:disabled), ToggleButton.chipAction[(theme|PaletteMode.Mode)=Neutral]:checked:not(:disabled), ToggleButton.actionPrimary[(theme|PaletteMode.Mode)=Neutral]:checked:not(:disabled), ToggleButton.actionIconButton[(theme|PaletteMode.Mode)=Neutral]:not(.actionDanger):not(.consoleSearchFlag):checked:not(:disabled), Button.chipAction.active[(theme|PaletteMode.Mode)=Neutral]:not(:disabled), ToggleButton.chipAction.active[(theme|PaletteMode.Mode)=Neutral]:not(:disabled), Button.actionGhost.flat.active[(theme|PaletteMode.Mode)=Neutral]:not(.marked):not(:disabled), ToggleButton.actionGhost.flat.active[(theme|PaletteMode.Mode)=Neutral]:not(.marked):not(:disabled)">
+    <Setter Property="Background" Value="{DynamicResource Nvt.Tab.SelectedFillBrush}"/>
+    <Setter Property="Foreground" Value="{DynamicResource NfcTextStrongBrush}"/>
+    <Style Selector="^:pointerover">
+      <Setter Property="Background" Value="{DynamicResource Nvt.Controls.ToggledPointerOverFillBrush}"/>
+    </Style>
+    <Style Selector="^:pressed">
+      <Setter Property="Background" Value="{DynamicResource Nvt.Controls.ToggledPressedFillBrush}"/>
+    </Style>
+  </Style>
+  <!-- A selected ghost toggle takes the fill as its border color. -->
+  <Style Selector="ToggleButton.actionGhost[(theme|PaletteMode.Mode)=Neutral]:not(.flat):not(.marked):not(.consoleSearchFlag):checked:not(:disabled)">
+    <Setter Property="BorderBrush" Value="{DynamicResource Nvt.Tab.SelectedFillBrush}"/>
+    <Style Selector="^:pointerover">
+      <Setter Property="BorderBrush" Value="{DynamicResource Nvt.Controls.ToggledPointerOverFillBrush}"/>
+    </Style>
+    <Style Selector="^:pressed">
+      <Setter Property="BorderBrush" Value="{DynamicResource Nvt.Controls.ToggledPressedFillBrush}"/>
+    </Style>
+  </Style>
+  <!-- A marked selection keeps its accent label and frame on the softer accent fill. -->
+  <Style Selector="Button.actionGhost.flat.marked.active[(theme|PaletteMode.Mode)=Neutral]:not(:disabled), ToggleButton.actionGhost.flat.marked.active[(theme|PaletteMode.Mode)=Neutral]:not(:disabled), ToggleButton.actionGhost.flat.marked[(theme|PaletteMode.Mode)=Neutral]:checked:not(:disabled)">
+    <Setter Property="Background" Value="{DynamicResource Nvt.Controls.SelectedBrush}"/>
+    <Style Selector="^:pointerover">
+      <Setter Property="Background" Value="{DynamicResource Nvt.Controls.SelectedPointerOverBrush}"/>
+    </Style>
+    <Style Selector="^:pressed">
+      <Setter Property="Background" Value="{DynamicResource Nvt.Controls.SelectedPressedBrush}"/>
+    </Style>
+  </Style>
+  <!-- An unselected ghost toggle has no ring. Except in the danger tone, it hovers on translucent grey layers. -->
+  <Style Selector="ToggleButton.actionGhost[(theme|PaletteMode.Mode)=Neutral]:not(.flat):not(:checked):not(:disabled)">
+    <Setter Property="BorderBrush" Value="Transparent"/>
+    <Style Selector="^[(theme|ButtonTone.Tone)=Default]:not(.chipAction.active), ^[(theme|ButtonTone.Tone)=Accent]:not(.chipAction.active), ^[(theme|ButtonTone.Tone)=Neutral]:not(.chipAction.active)">
+      <Style Selector="^:pointerover">
+        <Setter Property="Background" Value="{DynamicResource Nvt.Interaction.HoverBrush}"/>
+      </Style>
+      <Style Selector="^:pressed">
+        <Setter Property="Background" Value="{DynamicResource Nvt.Interaction.PressedBrush}"/>
+      </Style>
+    </Style>
+  </Style>
+  <!-- An unselected chip, neutral, icon or primary toggle hovers on the grey layers, behind a selected one. -->
+  <Style Selector="ToggleButton.chipAction[(theme|PaletteMode.Mode)=Neutral]:not(.actionGhost):not(.active):not(:checked):not(:disabled), ToggleButton.actionNeutral[(theme|PaletteMode.Mode)=Neutral]:not(.actionGhost):not(.chipAction):not(:checked):not(:disabled), ToggleButton.actionIconButton[(theme|PaletteMode.Mode)=Neutral]:not(.actionGhost):not(.actionDanger):not(.actionPrimary):not(:checked):not(:disabled), ToggleButton.actionPrimary[(theme|PaletteMode.Mode)=Neutral]:not(.floating):not(.actionIconButton):not(.chipAction):not(.actionGhost):not(:checked):not(:disabled)">
+    <Style Selector="^[(theme|ButtonTone.Tone)=Default]:not(.chipAction.active), ^[(theme|ButtonTone.Tone)=Accent]:not(.chipAction.active), ^[(theme|ButtonTone.Tone)=Neutral]:not(.chipAction.active)">
+      <Style Selector="^:pointerover">
+        <Setter Property="Background" Value="{DynamicResource Nvt.Interaction.HoverFillBrush}"/>
+      </Style>
+      <Style Selector="^:pressed">
+        <Setter Property="Background" Value="{DynamicResource Nvt.Interaction.PressedFillBrush}"/>
+      </Style>
+    </Style>
+  </Style>
+  <!-- A selected danger toggle keeps its hue. Its ring brightens while pressed. -->
+  <Style Selector="ToggleButton.actionDanger[(theme|PaletteMode.Mode)=Neutral]:not(.actionGhost):checked:not(:disabled)">
+    <Setter Property="Background" Value="{DynamicResource Nvt.Button.Danger.PressedFillBrush}"/>
+    <Style Selector="^:pressed">
+      <Setter Property="BorderBrush" Value="{DynamicResource NfcDangerTextStrongBrush}"/>
+    </Style>
+  </Style>
+  <!-- A filled primary button darkens while pressed. -->
+  <Style Selector="Button.actionPrimary.floating[(theme|PaletteMode.Mode)=Neutral]:pressed:not(:disabled), ToggleButton.actionPrimary.floating[(theme|PaletteMode.Mode)=Neutral]:not(:checked):pressed:not(:disabled), Button.actionPrimary.actionGhost.flat[(theme|PaletteMode.Mode)=Neutral]:not(.active):pressed:not(:disabled), ToggleButton.actionPrimary.actionGhost.flat[(theme|PaletteMode.Mode)=Neutral]:not(.active):not(:checked):pressed:not(:disabled)">
+    <Setter Property="Background" Value="{DynamicResource Nvt.Button.PrimaryPressedFillBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource Nvt.Button.PrimaryPressedFillBrush}"/>
+  </Style>
+  <!-- A borderless icon button rests in grey. -->
+  <Style Selector="Button.actionIconButton[(theme|PaletteMode.Mode)=Neutral].actionGhost:not(.actionPrimary):not(.actionDanger):not(.chipAction):not(.floating):not(.flat):not(.consoleSearchFlag):not(:pointerover):not(:pressed):not(:flyout-open):not(:disabled), ToggleButton.actionIconButton[(theme|PaletteMode.Mode)=Neutral].actionGhost:not(.actionPrimary):not(.actionDanger):not(.chipAction):not(.floating):not(.flat):not(.consoleSearchFlag):not(:pointerover):not(:pressed):not(:flyout-open):not(:disabled):not(:checked)">
+    <Style Selector="^[(theme|ButtonTone.Tone)=Default]">
+      <Setter Property="Foreground" Value="{DynamicResource NfcTextSecondaryBrush}"/>
+    </Style>
+  </Style>
 </Styles>

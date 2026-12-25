@@ -35,7 +35,7 @@
     <Setter Property="Template">
       <ControlTemplate>
         <Grid>
-          <ContentPresenter Name="PART_ContentPresenter" Background="{TemplateBinding Background}"
+          <ContentPresenter Name="PART_ContentPresenter" Tag="{DynamicResource Nvt.Controls.PaletteMode}" Background="{TemplateBinding Background}"
                             Foreground="{TemplateBinding Foreground}" CornerRadius="{TemplateBinding CornerRadius}"
                             Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
                             Padding="{TemplateBinding Padding}" HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
@@ -94,6 +94,16 @@
   </Style>
   <Style Selector="ListBox.marked > ListBoxItem:selected:disabled, ListBoxItem.marked:selected:disabled, ComboBoxItem.marked:selected:disabled">
     <Setter Property="Background" Value="{DynamicResource Nvt.List.TransparentBrush}" />
+  </Style>
+  <!-- Only the neutral Dark palette: a marked selected row also takes the selected fill, so it stands out more than a hovered row. -->
+  <Style Selector="ListBox.marked > ListBoxItem:selected:not(:disabled) /template/ ContentPresenter#PART_ContentPresenter[Tag=Neutral], ListBoxItem.marked:selected:not(:disabled) /template/ ContentPresenter#PART_ContentPresenter[Tag=Neutral], ComboBoxItem.marked:selected:not(:disabled) /template/ ContentPresenter#PART_ContentPresenter[Tag=Neutral]">
+    <Setter Property="Background" Value="{DynamicResource Nvt.List.SelectedBrush}"/>
+  </Style>
+  <Style Selector="ListBox.marked > ListBoxItem:selected:pointerover:not(:disabled) /template/ ContentPresenter#PART_ContentPresenter[Tag=Neutral], ListBoxItem.marked:selected:pointerover:not(:disabled) /template/ ContentPresenter#PART_ContentPresenter[Tag=Neutral], ComboBoxItem.marked:selected:pointerover:not(:disabled) /template/ ContentPresenter#PART_ContentPresenter[Tag=Neutral]">
+    <Setter Property="Background" Value="{DynamicResource Nvt.List.SelectedPointerOverBrush}"/>
+  </Style>
+  <Style Selector="ListBox.marked > ListBoxItem:selected:pressed:not(:disabled) /template/ ContentPresenter#PART_ContentPresenter[Tag=Neutral], ListBoxItem.marked:selected:pressed:not(:disabled) /template/ ContentPresenter#PART_ContentPresenter[Tag=Neutral], ComboBoxItem.marked:selected:pressed:not(:disabled) /template/ ContentPresenter#PART_ContentPresenter[Tag=Neutral]">
+    <Setter Property="Background" Value="{DynamicResource Nvt.List.SelectedPressedBrush}"/>
   </Style>
   <Style Selector="ListBoxItem:focus-visible:not(:disabled) /template/ Border#ListFocusRing, ComboBoxItem:focus-visible:not(:disabled) /template/ Border#ListFocusRing">
     <Setter Property="IsVisible" Value="True" />
