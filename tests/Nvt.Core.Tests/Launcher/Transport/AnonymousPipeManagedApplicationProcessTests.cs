@@ -44,6 +44,20 @@ public sealed class AnonymousPipeManagedApplicationProcessTests
         Assert.Equal(ManagedProcessStartOutcome.Ready, result.Outcome);
     }
 
+    /// <summary>An application can exit after writing READY while the parent is still reading the pipe.</summary>
+    [Fact]
+    public async Task ApplicationExitBeforeReadCompletionPreservesReady()
+    {
+        RequireWindows();
+        using var fixture = ApplicationProbe.Create();
+        using var pending = new PendingReadyPipe(TransportFixture.Names.ApplicationReadyHandle, fixture.PathFor("app.pid"));
+
+        ManagedProcessStartResult result = await fixture.RunAsync("ready-partial", pending.Hooks,
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.Equal(ManagedProcessStartOutcome.Ready, result.Outcome);
+    }
+
     /// <summary>Malformed UTF-8 is mapped to the frozen invalid-signal outcome.</summary>
     [Fact]
     public async Task InvalidUtf8ReadySignalIsRejected()
