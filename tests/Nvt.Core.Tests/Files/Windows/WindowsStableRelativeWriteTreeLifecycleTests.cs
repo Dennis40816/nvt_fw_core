@@ -109,6 +109,43 @@ public sealed class WindowsStableRelativeWriteTreeLifecycleTests
         TestFiles.WriteAllBytes(Path.Combine(fixture.FinalPath, "nested", "first.bin"), _payload);
     }
 
+    /// <summary>A reader can block the rename or delay deletion, but the final version must never be partial.</summary>
+    [Fact]
+    public void PromotedRollbackWithOpenFileLeavesFinalVersionCompleteOrAbsent()
+    {
+        using var fixture = new LifecycleFixture();
+        fixture.EnterPhase("Promoted");
+        string path = Path.Combine(fixture.FinalPath, "nested", "first.bin");
+
+        // Share delete so exact capture can succeed, but keep the file open through parent deletion.
+        WindowsStableCustodyIssue issue;
+        using (var reader = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete))
+        {
+            issue = fixture.Tree.RollbackPromotionAndCleanup();
+        }
+
+        Assert.NotEqual(WindowsStableCustodyIssue.None, issue);
+        Assert.NotEqual(Directory.Exists(fixture.FinalPath), Directory.Exists(fixture.StagingPath));
+        Assert.All(Directory.EnumerateDirectories(Path.Combine(fixture.ManagedRoot, "versions")), AssertPayload);
+    }
+
+    /// <summary>A failed no-replace rollback leaves both trees intact and caches the failure.</summary>
+    [Fact]
+    public void PromotedRollbackPreservesBothTreesWhenStagingNameIsTaken()
+    {
+        using var fixture = new LifecycleFixture();
+        fixture.EnterPhase("Promoted");
+        fixture.CreateForeignStagingReplacement();
+        string[] before = fixture.SnapshotPaths();
+
+        WindowsStableCustodyIssue issue = fixture.Tree.RollbackPromotionAndCleanup();
+
+        Assert.Equal(WindowsStableCustodyIssue.Changed, issue);
+        Assert.Equal(issue, fixture.Tree.Cleanup());
+        Assert.Equal(before, fixture.SnapshotPaths());
+        AssertPayload(fixture.FinalPath);
+    }
+
     /// <summary>Cleanup caches its result in every owning phase and disposal releases the parents.</summary>
     [Theory]
     [InlineData("Writing")]
@@ -240,14 +277,14 @@ public sealed class WindowsStableRelativeWriteTreeLifecycleTests
         using var fixture = new LifecycleFixture();
         fixture.EnterPhase(phase);
         string ownedPath = phase == "Promoted" ? fixture.FinalPath : fixture.StagingPath;
-        string foreign = Path.Combine(ownedPath, "foreign.txt");
-        TestFiles.WriteAllText(foreign, "foreign");
+        TestFiles.WriteAllText(Path.Combine(ownedPath, "foreign.txt"), "foreign");
         Assert.Equal(WindowsStableCustodyIssue.Changed, fixture.Tree.Cleanup());
         Assert.Equal(WindowsStableCustodyIssue.Changed, fixture.Tree.Cleanup());
         Assert.Equal(WindowsStableCustodyIssue.Changed, fixture.Tree.RollbackPromotionAndCleanup());
 
         fixture.Tree.Dispose();
 
+        string foreign = Path.Combine(fixture.StagingPath, "foreign.txt");
         Assert.Equal("foreign", TestFiles.ReadAllText(foreign));
     }
 
