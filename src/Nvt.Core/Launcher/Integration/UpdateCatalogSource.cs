@@ -94,7 +94,10 @@ public static class UpdateSources
         AllowAutoRedirect = false,
         UseCookies = false,
         AutomaticDecompression = DecompressionMethods.All,
-    }) { Timeout = Timeout.InfiniteTimeSpan };
+    })
+    {
+        Timeout = Timeout.InfiniteTimeSpan,
+    };
 
     /// <summary>Reads a named catalog under a root or one exact absolute path. Reparse points yield UnsafeSource.</summary>
     public static IUpdateCatalogSource Catalog(string fileName, int maximumBytes,
