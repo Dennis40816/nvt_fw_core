@@ -333,10 +333,11 @@ public sealed partial class FileSystemManagedFirstInstallationRootMaterializer
         }
         boundaryReached?.Invoke(replacement.Phase == ManagedSetupMarkerIO.RootPromotedPhase
             ? ManagedSetupBoundary.BeforeRootPromotedMarkerWrite : ManagedSetupBoundary.BeforeBootstrapLaunchMarkerWrite);
+        cancellationToken.ThrowIfCancellationRequested();
         stream.Position = 0;
-        stream.SetLength(0);
-        await stream.WriteAsync(bytes, cancellationToken).ConfigureAwait(false);
-        await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
+        await stream.WriteAsync(bytes, CancellationToken.None).ConfigureAwait(false);
+        stream.SetLength(bytes.Length);
+        await stream.FlushAsync(CancellationToken.None).ConfigureAwait(false);
         FlushToDisk(stream);
         boundaryReached?.Invoke(replacement.Phase == ManagedSetupMarkerIO.RootPromotedPhase
             ? ManagedSetupBoundary.AfterRootPromotedMarkerWrite : ManagedSetupBoundary.AfterBootstrapLaunchMarkerWrite);
