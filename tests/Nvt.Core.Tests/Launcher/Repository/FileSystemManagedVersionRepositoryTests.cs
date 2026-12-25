@@ -219,6 +219,49 @@ public sealed class FileSystemManagedVersionRepositoryTests
             installed.Admission, null, TestContext.Current.CancellationToken));
     }
 
+    /// <summary>A held payload preserves admission so a partial deletion can be retried after release.</summary>
+    [Theory]
+    [InlineData("README.txt")]
+    [InlineData("reference/nested/data.bin")]
+    public async Task DeleteStoppedByHeldPayloadPreservesAdmissionAndCanBeRetried(string relativePath)
+    {
+        RepositoryFixture.RequireWindows();
+        using var fixture = new RepositoryFixture();
+        var admission = await fixture.SeedInstalledAsync();
+        string admissionPath = fixture.InstalledPath(FileSystemManagedVersionRepository.AdmissionFileName);
+
+        using (var held = new FileStream(fixture.InstalledPath(relativePath), FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            var first = await fixture.Repository.DeleteAsync(fixture.ManagedRoot, admission, null,
+                TestContext.Current.CancellationToken);
+
+            Assert.Equal(ManagedVersionDeleteIssue.DeleteFailed, first);
+            Assert.True(File.Exists(admissionPath));
+        }
+
+        var retry = await fixture.Repository.DeleteAsync(fixture.ManagedRoot, admission, null,
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(ManagedVersionDeleteIssue.None, retry);
+        Assert.False(Directory.Exists(fixture.VersionRoot));
+    }
+
+    /// <summary>An empty version directory left by a prior deletion can be removed without admission.</summary>
+    [Fact]
+    public async Task DeleteRemovesEmptyVersionDirectory()
+    {
+        using var fixture = new RepositoryFixture();
+        Directory.CreateDirectory(fixture.VersionRoot);
+        var admission = new ManagedVersionAdmission(PackageFixture.Version, fixture.Package.Candidate.Identity,
+            fixture.Package.Candidate.ReleaseManifestSha256);
+
+        var result = await fixture.Repository.DeleteAsync(fixture.ManagedRoot, admission, null,
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(ManagedVersionDeleteIssue.None, result);
+        Assert.False(Directory.Exists(fixture.VersionRoot));
+    }
+
     /// <summary>A failed installation names its failing step, which the returned issue does not carry.</summary>
     [Fact]
     public async Task InstallNamesTheFailingStep()
