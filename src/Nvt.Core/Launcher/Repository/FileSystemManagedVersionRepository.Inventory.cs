@@ -174,12 +174,12 @@ public sealed partial class FileSystemManagedVersionRepository
             }
 
             ManagedVersionAdmission? installed = await ReadAdmissionAsync(target, cancellationToken).ConfigureAwait(false);
-            if (installed != admission)
+            if (installed != admission && Directory.EnumerateFileSystemEntries(target).Any())
             {
                 return ManagedVersionDeleteIssue.UnsafeTarget;
             }
 
-            Directory.Delete(target, recursive: true);
+            DeleteAdmissionLast(target);
             return ManagedVersionDeleteIssue.None;
         }
         catch (UnauthorizedAccessException)
@@ -192,4 +192,22 @@ public sealed partial class FileSystemManagedVersionRepository
         }
     }
 
+    // The admission file goes last, so a delete that stops half way is still recognized and can be retried.
+    private static void DeleteAdmissionLast(string target)
+    {
+        string admissionPath = Path.Combine(target, AdmissionFileName);
+        foreach (string directory in Directory.GetDirectories(target))
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+        foreach (string file in Directory.GetFiles(target))
+        {
+            if (!file.Equals(admissionPath, StringComparison.OrdinalIgnoreCase))
+            {
+                File.Delete(file);
+            }
+        }
+        File.Delete(admissionPath);
+        Directory.Delete(target);
+    }
 }
