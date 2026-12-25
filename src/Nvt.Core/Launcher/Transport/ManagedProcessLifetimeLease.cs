@@ -144,7 +144,7 @@ public sealed partial class ManagedProcessLifetimeLease : IDisposable
             job = null;
             return ManagedProcessLifetimeLeaseAcquisitionOutcome.Acquired;
         }
-        catch (IOException exception) when ((exception.HResult & 0xffff) is 32 or 33)
+        catch (IOException exception) when (FileSystemVersionManagerWriteLease.IsSharingViolation(exception))
         {
             return ManagedProcessLifetimeLeaseAcquisitionOutcome.Busy;
         }

@@ -5,6 +5,7 @@ using System.Text.Json;
 using Nvt.Core.Files.Windows;
 using Nvt.Core.Launcher.Activation;
 using Nvt.Core.Launcher.Contracts;
+using Nvt.Core.Launcher.Persistence;
 using Nvt.Core.Launcher.Verification;
 
 namespace Nvt.Core.Launcher.Repository;
@@ -61,7 +62,7 @@ internal sealed class InstalledPayloadProof(FileSystemManagedVersionRepository r
 
     internal async ValueTask<ManagedVersionDamageReason?> VerifyAsync(string versionRoot,
         ManagedVersionAdmission admission, CancellationToken cancellationToken,
-        Action<long, long>? progress = null)
+        Action<long, long>? progress = null, Action? onFileLocked = null)
     {
         try
         {
@@ -131,6 +132,10 @@ internal sealed class InstalledPayloadProof(FileSystemManagedVersionRepository r
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
         {
+            if (exception is IOException io && FileSystemVersionManagerWriteLease.IsSharingViolation(io))
+            {
+                onFileLocked?.Invoke();
+            }
             return ManagedVersionDamageReason.Unreadable;
         }
     }

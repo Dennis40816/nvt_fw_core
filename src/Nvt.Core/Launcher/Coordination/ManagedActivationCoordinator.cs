@@ -446,9 +446,11 @@ public sealed class ManagedActivationCoordinator
             state.LastKnownGoodVersion,
             state.FailedActivationVersion,
             cancellationToken).ConfigureAwait(false);
-        return !inventoryResult.IsSuccess
+        InstalledVersionSnapshot? row = inventoryResult.Inventory?.Find(version);
+        return !inventoryResult.IsSuccess ||
+            (row is { HasLockedFile: true } && state.PendingActivation?.Phase == VersionActivationPhase.Requested)
             ? ManagedVersionHealth.Unavailable
-            : inventoryResult.Inventory!.Find(version) is
+            : row is
             {
                 AdmissionState: ManagedVersionAdmissionState.Admitted,
                 Integrity: ManagedVersionIntegrity.Healthy,
