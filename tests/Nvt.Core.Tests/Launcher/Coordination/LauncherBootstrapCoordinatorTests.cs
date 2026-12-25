@@ -643,6 +643,48 @@ public sealed partial class LauncherBootstrapCoordinatorTests
         Assert.Null(launcherStore.Current.Failed);
     }
 
+    /// <summary>A first Launcher with no fallback must exit before recovery records failure and permits a fresh start.</summary>
+    [Theory]
+    [InlineData(LauncherActivationPhase.CandidateLaunchRecorded)]
+    [InlineData(LauncherActivationPhase.RollbackLaunchRecorded)]
+    public async Task RestartWithoutFallbackFailsFirstLauncherOnlyAfterExit(LauncherActivationPhase phase)
+    {
+        var pending = PendingLauncherActivation.Create(_launcher100, null, null, phase);
+        var recorded = LauncherBootstrapState.Create(Root, null, null, pending, failed: null);
+        var launcherStore = new RecordingLauncherStateStore(recorded);
+        var appStore = new RecordingAppStateStore(AppState(_app100));
+        var repository = new RecordingLauncherRepository(_launcher100);
+        var process = new RecordingLauncherProcess(LauncherProcessStartOutcome.Ready);
+        process.LauncherLifetimeStatuses.Enqueue(ManagedProcessLifetimeStatus.Active);
+        process.LauncherLifetimeStatuses.Enqueue(ManagedProcessLifetimeStatus.Unavailable);
+        process.LauncherLifetimeStatuses.Enqueue(ManagedProcessLifetimeStatus.Exited);
+        var coordinator = Create(appStore, launcherStore, repository, process);
+
+        var active = await coordinator.RunAsync(TestContext.Current.CancellationToken);
+        var unavailable = await coordinator.RunAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(LauncherBootstrapOutcome.TerminationUnconfirmed, active.Outcome);
+        Assert.Equal(LauncherBootstrapOutcome.TerminationUnconfirmed, unavailable.Outcome);
+        Assert.Same(recorded, launcherStore.Current);
+        Assert.Equal(0, launcherStore.SaveCount);
+
+        var recovered = await coordinator.RunAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(LauncherBootstrapOutcome.StartFailed, recovered.Outcome);
+        Assert.Equal(_launcher100, recovered.FailedLauncher);
+        Assert.Equal(_launcher100, launcherStore.Current!.Failed);
+        Assert.Null(launcherStore.Current.Pending);
+        Assert.Equal(1, launcherStore.SaveCount);
+        Assert.Empty(process.Started);
+
+        var retry = await Create(appStore, launcherStore, repository, process).RunAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(LauncherBootstrapOutcome.Ready, retry.Outcome);
+        Assert.Equal(_launcher100, Assert.Single(process.Started));
+        Assert.Equal(_launcher100, launcherStore.Current.Active);
+        Assert.Null(launcherStore.Current.Failed);
+    }
+
     /// <summary>Rollback record and rollback commit save failures remain at their last durable phase.</summary>
     [Theory]
     [InlineData(3, 1)]

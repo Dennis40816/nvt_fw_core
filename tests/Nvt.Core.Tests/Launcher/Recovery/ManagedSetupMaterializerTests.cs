@@ -67,6 +67,54 @@ public sealed class ManagedSetupMaterializerTests
         Directory.Move(fixture.Parent + ".moved", fixture.Parent);
     }
 
+    /// <summary>Cancellation at the first phase change leaves the complete staging marker.</summary>
+    [Fact]
+    public async Task CancelledPromotionMarkerWritePreservesStagingMarker()
+    {
+        SetupFixture.RequireNative();
+        using var fixture = new SetupFixture();
+        using var cancellation = new CancellationTokenSource();
+        var hooks = CancelBeforeMarkerWrite(ManagedSetupBoundary.BeforeRootPromotedMarkerWrite, cancellation);
+
+        var result = await fixture.MaterializeAsync(hooks, token: cancellation.Token);
+
+        Assert.Equal(ManagedFirstInstallationMaterializationIssue.RecoveryRequired, result.Issue);
+        var fact = await fixture.Probe().ObserveAsync(fixture.Root, fixture.StatePath, TestContext.Current.CancellationToken);
+        Assert.Equal(ManagedSetupRecoveryFactKind.Exact, fact.Kind);
+        Assert.Equal(ManagedSetupRecoveryPhase.Staging, fact.Transaction?.Phase);
+    }
+
+    /// <summary>Cancellation before Bootstrap launch leaves the promoted root's marker readable.</summary>
+    [Fact]
+    public async Task CancelledBootstrapMarkerWritePreservesPromotedMarker()
+    {
+        SetupFixture.RequireNative();
+        using var fixture = new SetupFixture();
+        using var cancellation = new CancellationTokenSource();
+        var hooks = CancelBeforeMarkerWrite(ManagedSetupBoundary.BeforeBootstrapLaunchMarkerWrite, cancellation);
+        var result = await fixture.MaterializeAsync(hooks);
+        Assert.True(result.IsSuccess, result.Issue.ToString());
+
+        using (var installation = result.Installation!)
+        {
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
+                await installation.RecordBootstrapLaunchAsync(cancellation.Token));
+        }
+
+        var fact = await fixture.Probe().ObserveAsync(fixture.Root, fixture.StatePath, TestContext.Current.CancellationToken);
+        Assert.Equal(ManagedSetupRecoveryFactKind.Exact, fact.Kind);
+        Assert.Equal(ManagedSetupRecoveryPhase.RootPromoted, fact.Transaction?.Phase);
+    }
+
+    private static ManagedSetupTestHooks CancelBeforeMarkerWrite(
+        ManagedSetupBoundary boundary, CancellationTokenSource cancellation) => new()
+    {
+        BoundaryReached = observed =>
+        {
+            if (observed == boundary) cancellation.Cancel();
+        },
+    };
+
     /// <summary>A failure before promotion retains the exact marker and owned staging.</summary>
     [Fact]
     public async Task PrePromotionFailureRetainsMarkerAndOwnedStaging()

@@ -206,6 +206,34 @@ public sealed class RecoveryCoordinatorTests
         Assert.Equal(ManagedSetupRecoveryExecutionOutcome.Completed, result.Outcome);
     }
 
+    /// <summary>An interrupted first app launch allows removal after exit, including after Launcher state deletion.</summary>
+    [Theory]
+    [InlineData(RecoveryLauncherCase.CandidateLaunchRecorded)]
+    [InlineData(RecoveryLauncherCase.Missing)]
+    public async Task InterruptedFirstApplicationLaunchAllowsRemovalAfterExit(RecoveryLauncherCase launcherCase)
+    {
+        var recorded = VersionActivationPolicy.RecordActiveLaunch(RecoveryTestData.CanonicalAppState.State!);
+        var harness = ExecutionHarness.Create(
+            new(recorded, VersionManagerStateLoadIssue.None),
+            new(ManagedSetupRecoveryFactKind.Exact,
+                RecoveryTestData.Transaction(ManagedSetupRecoveryPhase.BootstrapLaunchRecorded)),
+            RecoveryTestData.Evidence(launcherCase));
+        harness.Lifetime.Statuses[ManagedProcessLifetimeKind.Application] = ManagedProcessLifetimeStatus.Active;
+
+        var busy = await harness.Experience.DiagnoseAsync(RecoveryTestData.ManagedRoot, TestContext.Current.CancellationToken);
+        harness.Lifetime.Statuses[ManagedProcessLifetimeKind.Application] = ManagedProcessLifetimeStatus.Exited;
+        ManagedSetupRecoveryPlan plan = await PlanAsync(harness);
+        var result = await harness.Coordinator.ExecuteAsync(
+            plan, ManagedSetupRecoveryAction.RemoveIncompleteInstallation, TimeSpan.FromSeconds(1),
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(ManagedSetupRecoveryOutcome.Busy, busy.Outcome);
+        Assert.Null(busy.Plan);
+        Assert.Equal(ManagedSetupRecoveryAction.RemoveIncompleteInstallation, plan.Action);
+        Assert.Equal(ManagedSetupRecoveryExecutionOutcome.Completed, result.Outcome);
+        Assert.Equal(1, harness.Execution.CallCount);
+    }
+
     /// <summary>All three lifetimes are re-read under the lease and active roles block mutation.</summary>
     [Theory]
     [InlineData(ManagedProcessLifetimeKind.Bootstrap)]
