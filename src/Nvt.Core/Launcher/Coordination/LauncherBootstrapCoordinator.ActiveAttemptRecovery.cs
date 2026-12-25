@@ -20,6 +20,14 @@ public sealed partial class LauncherBootstrapCoordinator
                 launcherState,
                 Failed: null);
         }
+        if (launcherState.Pending is { Phase: LauncherActivationPhase.ActiveLaunchRecorded } launcherGuard &&
+            await _process.GetLifetimeStatusAsync(_statePath, ManagedProcessLifetimeKind.Launcher, cancellationToken)
+                .ConfigureAwait(false) != ManagedProcessLifetimeStatus.Exited)
+        {
+            return appState.PendingActivation?.Phase == VersionActivationPhase.ActiveLaunchRecorded
+                ? new(LauncherBootstrapOutcome.AppMutationPending, appState, launcherState, Failed: null)
+                : new(LauncherBootstrapOutcome.TerminationUnconfirmed, appState, launcherState, launcherGuard.Candidate);
+        }
         (VersionManagerState recoveredAppState, ActiveAttemptRecovery? failure) =
             await RecoverAppActiveAttemptAsync(
                 appState,
@@ -27,7 +35,9 @@ public sealed partial class LauncherBootstrapCoordinator
                 cancellationToken).ConfigureAwait(false);
         if (failure is not null)
         {
-            return failure;
+            return launcherState.Pending is not null && failure.Outcome == LauncherBootstrapOutcome.TerminationUnconfirmed
+                ? new(LauncherBootstrapOutcome.AppMutationPending, appState, launcherState, Failed: null)
+                : failure;
         }
         return await RecoverLauncherActiveAttemptAsync(
             recoveredAppState,
@@ -49,11 +59,12 @@ public sealed partial class LauncherBootstrapCoordinator
         };
         bool launcherActiveMayOverlapAppRecovery = appState.PendingActivation is null or
         {
-            Phase: VersionActivationPhase.CandidateLaunchRecorded or
+            Phase: VersionActivationPhase.ActiveLaunchRecorded or
+                VersionActivationPhase.CandidateLaunchRecorded or
                 VersionActivationPhase.RollbackLaunchRecorded,
         };
         return (appState.PendingMutation is not null && (appActiveAttempt || launcherActiveAttempt)) ||
-            (appActiveAttempt && launcherState.Pending is not null) ||
+            (appActiveAttempt && launcherState.Pending is not null && !launcherActiveAttempt) ||
             (launcherActiveAttempt && !launcherActiveMayOverlapAppRecovery);
     }
 
@@ -103,18 +114,6 @@ public sealed partial class LauncherBootstrapCoordinator
         if (launcherState.Pending is
             { Phase: LauncherActivationPhase.ActiveLaunchRecorded } launcherGuard)
         {
-            ManagedProcessLifetimeStatus lifetime = await _process.GetLifetimeStatusAsync(
-                _statePath,
-                ManagedProcessLifetimeKind.Launcher,
-                cancellationToken).ConfigureAwait(false);
-            if (lifetime != ManagedProcessLifetimeStatus.Exited)
-            {
-                return new(
-                    LauncherBootstrapOutcome.TerminationUnconfirmed,
-                    appState,
-                    launcherState,
-                    launcherGuard.Candidate);
-            }
             launcherState = launcherState.ClearActiveLaunch(launcherGuard.Candidate);
             if (!await TrySaveLauncherStateAsync(appState, launcherState, cancellationToken)
                 .ConfigureAwait(false))
