@@ -325,9 +325,15 @@ internal WindowsStableCustodyIssue TryCreateVersionTree(
 
 `CreateFile` 相對於保留的 no-follow parent 建立每個目錄及 leaf，使用 create-new 語意並持有原始 handle。巢狀 junction 競態會失敗，不能將寫入導向樹外。`PrepareForPromotion` 檢查精確檔案與目錄數、先減後加的實際位元組、兩次精確 topology，再記錄 owned identity snapshot 並釋放 descendant handle。`Promote` 在 held destination parent 下執行原生 same-volume 相對 rename，禁止 replacement，不以一般依路徑 move 取代。
 
-`CapturePromotedImmutableTree` 捕捉相同 held root 並逐一比對 snapshot identity。`TryTransitionPromotedTreeToImmutableCustody` 以 read bridge 保留同一身分，將 delete-capable promotion custody 轉換為 immutable custody。rename 結構保留 32-bit 與 64-bit layout，filename offset 分別為 12 與 20。`Cleanup` 與 `RollbackPromotionAndCleanup` 只移除 owned identity；foreign child 或被替換的 descendant 會保留並回傳 `Changed`。重用的 staging 名稱不會被當成 promoted tree。cleanup 具冪等性，取消不能免除精確 rollback 責任。 `TryDeleteHeldEntry` 另接受一個可省略的 internal 測試 callback，在最後的身分核對之後、設定 delete disposition 之前執行；Launcher recovery 測試使用它，未設定時行為不變。
+`CapturePromotedImmutableTree` 捕捉相同 held root 並逐一比對 snapshot identity。`TryTransitionPromotedTreeToImmutableCustody` 以 read bridge 保留同一身分，將 delete-capable promotion custody 轉換為 immutable custody。rename 結構保留 32-bit 與 64-bit layout，filename offset 分別為 12 與 20。
 
-write tree 只儲存一個封閉的生命週期 phase：`Writing`、`Prepared`、`Promoted`、`CleanedUp` 或 `Disposed`。owned snapshot 屬於 `Prepared` 與 `Promoted`；快取的 cleanup 結果屬於 `CleanedUp`。準備成功時由 `Writing` 轉為 `Prepared`，promotion 成功時由 `Prepared` 轉為 `Promoted`；準備或 promotion 失敗時維持原 phase。cleanup（含 rollback）將仍持有樹的 phase 轉為 `CleanedUp`，重複 cleanup 回傳快取結果。Dispose 先清理 `Writing` 或 `Prepared` 的樹，再進入 `Disposed`；對 `Promoted` 只釋放 handle，不刪除樹；對 `CleanedUp` 釋放 parent handle。重複 Dispose 不產生副作用。有效呼叫順序的原生呼叫次序、reservation 檢查、結果值與既有 IO 錯誤訊息均不變。
+`Cleanup` 與 `RollbackPromotionAndCleanup` 只刪除寫入樹擁有的項目，收到取消要求後仍會執行清理。在 `Promoted` 階段，兩者會先透過持有的根目錄與暫存父目錄控制代碼，將整棵樹移回原來的暫存名稱，不覆寫既有項目。兩個父目錄的控制代碼都允許共用寫入，讓 Windows 在重新命名時能開啟任一目的目錄。若重新命名失敗，清理會回報對應的錯誤，不刪除任何項目。整棵樹會留在正式版本路徑。
+
+重新命名成功後，清理步驟與 `Prepared` 階段相同。刪除任何檔案前，先比對暫存樹與原先記錄的身分快照，再次確認目錄結構。若比對不符，清理會回傳 `Changed`，並在暫存目錄保留新增或遭替換的項目。若程序在刪除期間中斷，只有暫存目錄可能留下不完整的樹。
+
+`TryDeleteHeldEntry` 另接受一個可省略的 internal 測試 callback。Launcher 復原測試會在最後一次身分核對之後、設定 delete disposition 之前使用它。未設定時行為不變。
+
+寫入樹一次只記錄一個生命週期階段。準備成功時由 `Writing` 轉為 `Prepared`，升版成功時由 `Prepared` 轉為 `Promoted`。`Prepared` 與 `Promoted` 都持有原始身分快照。準備或升版失敗時維持原階段。清理（含回滾）會將仍持有樹的階段轉為 `CleanedUp`，並快取結果，包括失敗結果。再次清理時會回傳該結果。`Dispose` 會先清理 `Writing` 或 `Prepared` 的樹，再進入 `Disposed`。對 `Promoted` 只釋放控制代碼，保留整棵樹。對 `CleanedUp` 則釋放父目錄控制代碼。重複呼叫 `Dispose` 不會產生副作用。
 
 | 成員 | 允許的 phase |
 | --- | --- |
