@@ -184,29 +184,107 @@ public sealed partial class ManagedMutationCoordinatorTests
         Assert.Equal(0, store.SaveCount);
     }
 
-    /// <summary>Cancellation after install preparation releases writer custody and leaves durable recovery intent intact.</summary>
+    /// <summary>Cancellation before promotion clears the prepared journal under the original writer.</summary>
     [Fact]
-    public async Task PreparedInstallCancellationLeavesJournalForRestart()
+    public async Task PreparedInstallCancellationClearsJournalImmediately()
     {
-        VersionManagerState initial = State([Admission("0.10.5")], "0.10.5", "0.10.5");
+        VersionManagerState initial = SingleActiveVersionState();
+        using var store = new MemoryStateStore(initial);
+
+        await CancelBeforePromotionAsync(store);
+
+        Assert.Equal(2, store.SaveCount);
+        Assert.True(store.Trace.LastIndexOf("fence:load") > store.Trace.IndexOf("save:app:Install"));
+        Assert.Equal(CoordinationStateCodec.Encode(initial), CoordinationStateCodec.Encode(store.State));
+    }
+
+    /// <summary>A failed recovery save leaves the prepared install for a later writable reload.</summary>
+    [Fact]
+    public async Task PreparedInstallCancellationKeepsJournalWhenRecoverySaveFails()
+    {
+        using var store = new FailingStateStore(SingleActiveVersionState(), failOnSave: 2);
+
+        await CancelBeforePromotionAsync(store);
+
+        Assert.Equal(2, store.SaveCount);
+        Assert.Equal(ManagedVersionMutationKind.Install, store.State.PendingMutation?.Kind);
+    }
+
+    /// <summary>An I/O error during recovery must not replace the install cancellation.</summary>
+    [Fact]
+    public async Task PreparedInstallCancellationKeepsJournalOnRecoveryReadError()
+    {
+        using var store = new MemoryStateStore(SingleActiveVersionState());
+        store.BeforeSave = _ => store.BeforeLoad = () =>
+        {
+            Assert.True(store.HoldsWriter);
+            store.Trace.Add("recovery:read");
+            throw new IOException("Injected recovery read failure.");
+        };
+
+        await CancelBeforePromotionAsync(store);
+
+        Assert.Contains("recovery:read", store.Trace);
+        Assert.Equal(ManagedVersionMutationKind.Install, store.State.PendingMutation?.Kind);
+    }
+
+    /// <summary>Cancellation at commit admits the healthy promoted version and still reaches the caller.</summary>
+    [Fact]
+    public async Task InstallCancellationAfterPromotionAdmitsHealthyVersion()
+    {
+        VersionManagerState initial = SingleActiveVersionState();
         using var store = new MemoryStateStore(initial);
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var failure = new TaskCanceledException("Cancelled at commit.", null, cancellation.Token);
         var repository = new TransactionRepository(initial.Admissions)
         {
-            BeforeInstall = () => { Assert.True(store.HoldsWriter); cancellation.Cancel(); throw new OperationCanceledException(cancellation.Token); },
+            BeforeInstall = () => store.BeforeSave = CancelCommit,
         };
-        using (ManagedMutationCoordinator coordinator = Create(store, repository))
-        {
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => coordinator.InstallAsync(
-                ManagedAppVersion.Parse("0.10.6"), cancellation.Token).AsTask());
-        }
-        Assert.Equal(ManagedVersionMutationKind.Install, store.State.PendingMutation!.Kind);
+        using ManagedMutationCoordinator coordinator = Create(store, repository);
+        ManagedAppVersion version = ManagedAppVersion.Parse("0.10.6");
+        ManagedMutationSnapshot? published = null;
+        coordinator.ObserveExperienceSnapshot = (snapshot, _, _) => published = snapshot;
+
+        Assert.Same(failure, await Assert.ThrowsAsync<TaskCanceledException>(
+            () => coordinator.InstallAsync(version, cancellation.Token).AsTask()));
+
+        VersionManagerState committed = store.State;
+        Assert.Null(committed.PendingMutation);
+        Assert.Contains(committed.Admissions, admission => admission.Version == version);
+        Assert.Equal(ManagedVersionAdmissionState.Admitted, published!.Inventory.Find(version)?.AdmissionState);
+        Assert.Equal(1, repository.InstallCalls);
+        Assert.Equal(1, store.WriteLeaseCount);
         Assert.False(store.HoldsWriter);
-        Assert.Equal(1, store.SaveCount);
-        using ManagedMutationCoordinator restarted = Create(store, new TransactionRepository(initial.Admissions));
-        ManagedMutationSnapshot recovered = await restarted.InitializeAsync(TestContext.Current.CancellationToken);
-        Assert.Null(recovered.State!.PendingMutation);
-        Assert.Equal(CoordinationStateCodec.Encode(initial), CoordinationStateCodec.Encode(store.State));
+
+        void CancelCommit(VersionManagerState state)
+        {
+            store.BeforeSave = null;
+            Assert.Null(state.PendingMutation);
+            cancellation.Cancel();
+            throw failure;
+        }
+    }
+
+    private static async Task CancelBeforePromotionAsync(CoordinationStateStore store)
+    {
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var failure = new OperationCanceledException(cancellation.Token);
+        var repository = new TransactionRepository(store.State.Admissions)
+        {
+            BeforeInstall = () =>
+            {
+                Assert.True(store.HoldsWriter);
+                cancellation.Cancel();
+                throw failure;
+            },
+        };
+        var fence = new TraceFence(store, new(LauncherMutationFenceIssue.None, false, null, null, []));
+        using ManagedMutationCoordinator coordinator = Create(store, repository, fence);
+
+        Assert.Same(failure, await Assert.ThrowsAsync<OperationCanceledException>(
+            () => coordinator.InstallAsync(ManagedAppVersion.Parse("0.10.6"), cancellation.Token).AsTask()));
+        Assert.Equal(1, store.WriteLeaseCount);
+        Assert.False(store.HoldsWriter);
     }
 
     private static ManagedMutationCoordinator Create(CoordinationStateStore store, IManagedVersionRepository repository, ILauncherMutationFence? fence = null)

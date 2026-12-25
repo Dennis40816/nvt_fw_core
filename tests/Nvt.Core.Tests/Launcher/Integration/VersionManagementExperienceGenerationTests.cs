@@ -165,7 +165,7 @@ public sealed class VersionManagementExperienceGenerationTests
     private static MemoryStateStore Store(string source) => new(State(
         [Admission("0.10.5")], "0.10.5", "0.10.5", source));
 
-    /// <summary>Disposal keeps the frozen release exception; cancellation keeps its prepared journal for restart.</summary>
+    /// <summary>Disposal preserves the release exception and cancellation clears the unpromoted install before restart.</summary>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -183,21 +183,19 @@ public sealed class VersionManagementExperienceGenerationTests
             ManagedAppVersion.Parse("0.10.6"), caller.Token).AsTask();
         await repository.Started.Task.WaitAsync(TestContext.Current.CancellationToken);
 
-        if (dispose) { experience.Dispose(); }
-        else { await caller.CancelAsync(); }
-        _ = repository.Release.TrySetResult();
         if (dispose)
         {
+            experience.Dispose();
+            _ = repository.Release.TrySetResult();
             _ = await Assert.ThrowsAsync<ObjectDisposedException>(() => installing.WaitAsync(TestContext.Current.CancellationToken));
-            Assert.Null(store.State.PendingMutation);
-            Assert.Equal(2, store.SaveCount);
         }
         else
         {
+            await caller.CancelAsync();
             _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => installing.WaitAsync(TestContext.Current.CancellationToken));
-            Assert.Equal(ManagedVersionMutationKind.Install, store.State.PendingMutation?.Kind);
-            Assert.Equal(1, store.SaveCount);
         }
+        Assert.Null(store.State.PendingMutation);
+        Assert.Equal(2, store.SaveCount);
         Assert.False(store.HoldsWriter);
 
         using VersionManagementExperience restarted = VersionManagementExperienceTestFactory.Create(
