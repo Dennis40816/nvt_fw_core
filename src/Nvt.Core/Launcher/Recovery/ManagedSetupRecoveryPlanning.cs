@@ -153,20 +153,20 @@ internal static class ManagedSetupRecoveryPolicy
         {
             return ManagedSetupRecoveryAction.RemoveIncompleteInstallation;
         }
-        if (evidence.InstalledLauncher is not { } launcher ||
-            !launcher.MatchesOwner(admission))
+        if (evidence.InstalledLauncher is not { } launcher || !launcher.MatchesOwner(admission) ||
+            !applicationState.IsSuccess || transaction.Phase != ManagedSetupRecoveryPhase.BootstrapLaunchRecorded)
         {
             return null;
         }
-        if (!applicationState.IsSuccess ||
-            transaction.Phase != ManagedSetupRecoveryPhase.BootstrapLaunchRecorded ||
-            !ManagedVersionSeedPolicy.IsCanonicalBoundFirstRunState(
-                applicationState.State!,
-                managedRoot,
-                admission) ||
+
+        VersionManagerState firstRun = applicationState.State!;
+        if (firstRun.PendingActivation is { Phase: VersionActivationPhase.ActiveLaunchRecorded } attempt)
+        {
+            firstRun = VersionActivationPolicy.ClearActiveLaunch(firstRun, attempt.CandidateVersion);
+        }
+        if (!ManagedVersionSeedPolicy.IsCanonicalBoundFirstRunState(firstRun, managedRoot, admission) ||
             (!launcherMissing &&
-                (!launcherLoad.IsSuccess ||
-                    !launcherLoad.State!.IsBoundToManagedRoot(managedRoot))))
+                (!launcherLoad.IsSuccess || !launcherLoad.State!.IsBoundToManagedRoot(managedRoot))))
         {
             return null;
         }
