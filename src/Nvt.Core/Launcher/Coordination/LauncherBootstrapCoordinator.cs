@@ -69,11 +69,7 @@ public sealed partial class LauncherBootstrapCoordinator
             }
             appState = recovery.AppState;
             launcherState = recovery.LauncherState;
-            if (HasCrossJournalConflict(appState, launcherState))
-            {
-                return Result(LauncherBootstrapOutcome.AppMutationPending);
-            }
-            if (appState!.PendingMutation is not null)
+            if (HasCrossJournalConflict(appState, launcherState) || appState.PendingMutation is not null)
             {
                 return Result(LauncherBootstrapOutcome.AppMutationPending);
             }
@@ -110,23 +106,27 @@ public sealed partial class LauncherBootstrapCoordinator
                     .ConfigureAwait(false);
             }
 
-            if (launcherState!.Pending is { Phase: LauncherActivationPhase.RollbackLaunchRecorded })
+            if (launcherState.Pending is
+                { Phase: LauncherActivationPhase.CandidateLaunchRecorded or LauncherActivationPhase.RollbackLaunchRecorded } pending)
             {
-                lease.Dispose();
-                return await LaunchRecordedRollbackAsync(appState, launcherState, cancellationToken)
-                    .ConfigureAwait(false);
-            }
-            if (launcherState.Pending is { Phase: LauncherActivationPhase.CandidateLaunchRecorded })
-            {
-                LauncherBootstrapState rollbackRecorded = launcherState.RecordRollbackLaunch();
-                if (!await TrySaveLauncherStateAsync(appState, rollbackRecorded, cancellationToken)
-                    .ConfigureAwait(false))
+                if (pending.PreviousLastKnownGood is null)
                 {
-                    return Result(LauncherBootstrapOutcome.StateUnavailable);
+                    ManagedProcessLifetimeStatus lifetime = await _process.GetLifetimeStatusAsync(
+                        _statePath, ManagedProcessLifetimeKind.Launcher, cancellationToken).ConfigureAwait(false);
+                    return lifetime == ManagedProcessLifetimeStatus.Exited
+                        ? await FailFirstCandidateAsync(appState, launcherState, cancellationToken).ConfigureAwait(false)
+                        : Result(LauncherBootstrapOutcome.TerminationUnconfirmed, failed: pending.Candidate);
+                }
+                if (pending.Phase == LauncherActivationPhase.CandidateLaunchRecorded)
+                {
+                    launcherState = launcherState.RecordRollbackLaunch();
+                    if (!await TrySaveLauncherStateAsync(appState, launcherState, cancellationToken).ConfigureAwait(false))
+                    {
+                        return Result(LauncherBootstrapOutcome.StateUnavailable);
+                    }
                 }
                 lease.Dispose();
-                return await LaunchRecordedRollbackAsync(appState, rollbackRecorded, cancellationToken)
-                    .ConfigureAwait(false);
+                return await LaunchRecordedRollbackAsync(appState, launcherState, cancellationToken).ConfigureAwait(false);
             }
 
             ManagedVersionAdmission? desiredAdmission = FindActiveAdmission(appState);
@@ -292,10 +292,7 @@ public sealed partial class LauncherBootstrapCoordinator
         }
         if (launcherState.Pending.PreviousLastKnownGood is null)
         {
-            LauncherBootstrapState failed = launcherState.FailCandidate();
-            return await TrySaveLauncherStateAsync(appState!, failed, cancellationToken).ConfigureAwait(false)
-                ? Result(LauncherBootstrapOutcome.StartFailed, failed: candidate)
-                : Result(LauncherBootstrapOutcome.StateUnavailable, failed: candidate);
+            return await FailFirstCandidateAsync(appState!, launcherState, cancellationToken).ConfigureAwait(false);
         }
         LauncherBootstrapState rollback = launcherState.RecordRollbackLaunch();
         if (!await TrySaveLauncherStateAsync(appState!, rollback, cancellationToken).ConfigureAwait(false))
@@ -304,6 +301,15 @@ public sealed partial class LauncherBootstrapCoordinator
         }
         lease.Dispose();
         return await LaunchRecordedRollbackAsync(appState!, rollback, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask<LauncherBootstrapResult> FailFirstCandidateAsync(
+        VersionManagerState appState, LauncherBootstrapState launcherState, CancellationToken cancellationToken)
+    {
+        LauncherBootstrapState failure = launcherState.FailCandidate();
+        return await TrySaveLauncherStateAsync(appState, failure, cancellationToken).ConfigureAwait(false)
+            ? Result(LauncherBootstrapOutcome.StartFailed, failed: failure.Failed)
+            : Result(LauncherBootstrapOutcome.StateUnavailable, failed: failure.Failed);
     }
 
     private async ValueTask<LauncherBootstrapResult> LaunchRecordedRollbackAsync(
@@ -315,8 +321,8 @@ public sealed partial class LauncherBootstrapCoordinator
         { Phase: LauncherActivationPhase.RollbackLaunchRecorded } value
                 ? value
                 : throw new InvalidOperationException("Launcher rollback is not recorded.");
-        ManagedLauncherIdentity? rollback = pending.PreviousLastKnownGood;
-        if (rollback is null || !TryFindAdmission(appState, rollback, out ManagedVersionAdmission? admission))
+        ManagedLauncherIdentity rollback = pending.PreviousLastKnownGood!;
+        if (!TryFindAdmission(appState, rollback, out ManagedVersionAdmission? admission))
         {
             return Result(LauncherBootstrapOutcome.RollbackUnavailable, failed: pending.Candidate);
         }
