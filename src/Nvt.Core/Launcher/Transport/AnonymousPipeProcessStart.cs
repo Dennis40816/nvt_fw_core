@@ -7,7 +7,7 @@ using Nvt.Core.Processes;
 
 namespace Nvt.Core.Launcher.Transport;
 
-/// <summary>Composes managed child arguments and owns the contained pipe creation boundary.</summary>
+/// <summary>Composes managed child arguments, starts contained processes and reads their startup signals.</summary>
 internal static class AnonymousPipeProcessStart
 {
     // Paths are normalized by each caller at its existing authority boundary.
@@ -69,5 +69,20 @@ internal static class AnonymousPipeProcessStart
             hooks.AfterProcessCreation?.Invoke();
         }
         deadline.Token.ThrowIfCancellationRequested();
+    }
+
+    internal static async Task<string?> ReadSignalAsync(
+        Process process, AnonymousPipeServerStream pipe, int maximumCharacters, int bufferSize,
+        CancellationToken cancellationToken)
+    {
+        // Exit can precede delivery of the last write. Bound the wait even if a pipe read is still blocked.
+        string? signal = await BoundedUtf8LineReader.ReadAsync(pipe, maximumCharacters, bufferSize, cancellationToken)
+            .WaitAsync(cancellationToken).ConfigureAwait(false);
+        if (signal is { Length: 0 })
+        {
+            // An empty pipe can close before the exit code is available.
+            await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
+        }
+        return signal;
     }
 }
