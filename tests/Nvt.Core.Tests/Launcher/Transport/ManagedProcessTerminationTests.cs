@@ -89,33 +89,25 @@ public sealed class ManagedProcessTerminationTests
         Assert.Equal(failAt + 1, operations.Calls);
     }
 
-    /// <summary>A readable exit code cannot confirm that Windows has released the inherited handles.</summary>
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void AlreadyExitedProcessRequiresSignaledWait(bool waitFails)
-    {
-        using var process = new Process();
-        TimeSpan timeout = TimeSpan.FromMilliseconds(25);
-        var operations = new ExitedOperations(observed =>
-        {
-            Assert.Equal(timeout, observed);
-            return waitFails ? throw new Win32Exception(6) : false;
-        });
-
-        ManagedProcessTerminationResult result = new ManagedProcessTermination(operations, timeout).ConfirmExited(process);
-
-        Assert.Equal(ManagedProcessTerminationResult.Unconfirmed, result);
-    }
-
-    /// <summary>An already exited root returns its exit code without attempting a kill.</summary>
+    /// <summary>
+    /// An already exited root is never killed. Its exit code counts only after the signaled wait succeeds, because a
+    /// readable exit code does not show that Windows has released the inherited handles.
+    /// </summary>
     [Fact]
     public void AlreadyExitedProcessIsConfirmed()
     {
         using var process = new Process();
-        var operations = new ExitedOperations(static _ => true);
-        Assert.Equal(new ManagedProcessTerminationResult(true, 7),
-            new ManagedProcessTermination(operations).ConfirmExited(process));
+        TimeSpan timeout = TimeSpan.FromMilliseconds(25);
+        ManagedProcessTerminationResult Confirm(Func<bool> wait) =>
+            new ManagedProcessTermination(new ExitedOperations(observed =>
+            {
+                Assert.Equal(timeout, observed);
+                return wait();
+            }), timeout).ConfirmExited(process);
+
+        Assert.Equal(new ManagedProcessTerminationResult(true, 7), Confirm(static () => true));
+        Assert.Equal(ManagedProcessTerminationResult.Unconfirmed, Confirm(static () => false));
+        Assert.Equal(ManagedProcessTerminationResult.Unconfirmed, Confirm(static () => throw new Win32Exception(6)));
     }
 
     private sealed class AggregateKillFailureOperations(bool rootExitsDuringKill)
