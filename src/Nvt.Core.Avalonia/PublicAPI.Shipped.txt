@@ -2,14 +2,46 @@
 Nvt.Core.Avalonia.Dialogs.ConfirmDialog
 Nvt.Core.Avalonia.Dialogs.ConfirmDialog.ConfirmDialog() -> void
 Nvt.Core.Avalonia.Dialogs.ConfirmDialog.ConfirmDialog(string! title, string! message, string! confirmText, string! cancelText, bool emphasizeCancel = false, string? confirmTip = null, string? cancelTip = null) -> void
+Nvt.Core.Avalonia.Dialogs.ConfirmDialog.ConsequenceText.get -> string?
+Nvt.Core.Avalonia.Dialogs.ConfirmDialog.ConsequenceText.set -> void
+Nvt.Core.Avalonia.Dialogs.ConfirmDialog.DefaultButton.get -> Nvt.Core.Avalonia.Dialogs.ConfirmDialogButton
+Nvt.Core.Avalonia.Dialogs.ConfirmDialog.DefaultButton.set -> void
+Nvt.Core.Avalonia.Dialogs.ConfirmDialog.DismissText.get -> string?
+Nvt.Core.Avalonia.Dialogs.ConfirmDialog.DismissText.set -> void
+Nvt.Core.Avalonia.Dialogs.ConfirmDialog.DismissTip.get -> string?
+Nvt.Core.Avalonia.Dialogs.ConfirmDialog.DismissTip.set -> void
 Nvt.Core.Avalonia.Dialogs.ConfirmDialog.InitializeComponent(bool loadXaml = true) -> void
+Nvt.Core.Avalonia.Dialogs.ConfirmDialog.NextStartMessage.get -> string?
+Nvt.Core.Avalonia.Dialogs.ConfirmDialog.NextStartMessage.set -> void
+Nvt.Core.Avalonia.Dialogs.ConfirmDialogButton
+Nvt.Core.Avalonia.Dialogs.ConfirmDialogButton.Cancel = 1 -> Nvt.Core.Avalonia.Dialogs.ConfirmDialogButton
+Nvt.Core.Avalonia.Dialogs.ConfirmDialogButton.Confirm = 0 -> Nvt.Core.Avalonia.Dialogs.ConfirmDialogButton
+Nvt.Core.Avalonia.Dialogs.FilePickerOptionFactory
+Nvt.Core.Avalonia.Dialogs.StoragePickerPaths
+Nvt.Core.Avalonia.Dialogs.TextExportHost
+Nvt.Core.Avalonia.Dialogs.TextExportOutcome
+Nvt.Core.Avalonia.Dialogs.TextExportOutcome.Cancelled = 1 -> Nvt.Core.Avalonia.Dialogs.TextExportOutcome
+Nvt.Core.Avalonia.Dialogs.TextExportOutcome.Saved = 2 -> Nvt.Core.Avalonia.Dialogs.TextExportOutcome
+Nvt.Core.Avalonia.Dialogs.TextExportOutcome.Unavailable = 0 -> Nvt.Core.Avalonia.Dialogs.TextExportOutcome
 Nvt.Core.Avalonia.Dialogs.WarningDialog
+Nvt.Core.Avalonia.Dialogs.WarningDialog.CloseOnEscape.get -> bool
+Nvt.Core.Avalonia.Dialogs.WarningDialog.CloseOnEscape.set -> void
 Nvt.Core.Avalonia.Dialogs.WarningDialog.InitializeComponent(bool loadXaml = true) -> void
 Nvt.Core.Avalonia.Dialogs.WarningDialog.WarningDialog() -> void
 Nvt.Core.Avalonia.Dialogs.WarningDialog.WarningDialog(string! title, string! message) -> void
 Nvt.Core.Avalonia.Focus.FocusOnRevealBehavior
 Nvt.Core.Avalonia.Focus.FocusToolTipBehavior
 Nvt.Core.Avalonia.Focus.ToolTipTextWrapping
+Nvt.Core.Avalonia.History.HistoryTreeView
+Nvt.Core.Avalonia.History.HistoryTreeView.CurrentId.get -> string?
+Nvt.Core.Avalonia.History.HistoryTreeView.CurrentId.set -> void
+Nvt.Core.Avalonia.History.HistoryTreeView.CurrentLabel.get -> string!
+Nvt.Core.Avalonia.History.HistoryTreeView.CurrentLabel.set -> void
+Nvt.Core.Avalonia.History.HistoryTreeView.DetailsTemplate.get -> Avalonia.Controls.Templates.IDataTemplate?
+Nvt.Core.Avalonia.History.HistoryTreeView.DetailsTemplate.set -> void
+Nvt.Core.Avalonia.History.HistoryTreeView.Entries.get -> System.Collections.Generic.IReadOnlyList<Nvt.Core.History.HistoryEntry!>!
+Nvt.Core.Avalonia.History.HistoryTreeView.Entries.set -> void
+Nvt.Core.Avalonia.History.HistoryTreeView.HistoryTreeView() -> void
 Nvt.Core.Avalonia.Icons.NvtIcons
 Nvt.Core.Avalonia.Inputs.NumberScrubber
 Nvt.Core.Avalonia.Inputs.NumberScrubber.FormatString.get -> string!
@@ -189,6 +221,8 @@ Nvt.Core.Avalonia.Panels.CollapsiblePanel.IsExpanded.get -> bool
 Nvt.Core.Avalonia.Panels.CollapsiblePanel.IsExpanded.set -> void
 Nvt.Core.Avalonia.Panels.CollapsiblePanel.Title.get -> string!
 Nvt.Core.Avalonia.Panels.CollapsiblePanel.Title.set -> void
+Nvt.Core.Avalonia.Panels.CollapsiblePanel.UseGhostHeader.get -> bool
+Nvt.Core.Avalonia.Panels.CollapsiblePanel.UseGhostHeader.set -> void
 Nvt.Core.Avalonia.Panels.WorkspaceShell
 Nvt.Core.Avalonia.Panels.WorkspaceShell.FooterContent.get -> object?
 Nvt.Core.Avalonia.Panels.WorkspaceShell.FooterContent.set -> void
@@ -333,10 +367,42 @@ Nvt.Core.Avalonia.RuntimeQuery.RuntimeQueryScreenshotResult.PixelHeight.get -> i
 Nvt.Core.Avalonia.RuntimeQuery.RuntimeQueryScreenshotResult.PixelWidth.get -> int
 Nvt.Core.Avalonia.RuntimeQuery.RuntimeQueryUiThread
 Nvt.Core.Avalonia.Shell.PageHost
+Nvt.Core.Avalonia.Theme.ButtonTone
+Nvt.Core.Avalonia.Theme.ButtonToneKind
+Nvt.Core.Avalonia.Theme.ButtonToneKind.Accent = 1 -> Nvt.Core.Avalonia.Theme.ButtonToneKind
+Nvt.Core.Avalonia.Theme.ButtonToneKind.Danger = 2 -> Nvt.Core.Avalonia.Theme.ButtonToneKind
+Nvt.Core.Avalonia.Theme.ButtonToneKind.Default = 0 -> Nvt.Core.Avalonia.Theme.ButtonToneKind
+Nvt.Core.Avalonia.Theme.ButtonToneKind.Neutral = 3 -> Nvt.Core.Avalonia.Theme.ButtonToneKind
+Nvt.Core.Avalonia.Theme.ThemeDarkPalette
+Nvt.Core.Avalonia.Theme.ThemeDarkPalette.Navy = 0 -> Nvt.Core.Avalonia.Theme.ThemeDarkPalette
+Nvt.Core.Avalonia.Theme.ThemeDarkPalette.Neutral = 1 -> Nvt.Core.Avalonia.Theme.ThemeDarkPalette
+Nvt.Core.Avalonia.Theme.ThemeDarkPalettes
 Nvt.Core.Avalonia.Theme.ThemeRestFill
 Nvt.Core.Avalonia.Theme.ThemeRestFill.None = 1 -> Nvt.Core.Avalonia.Theme.ThemeRestFill
 Nvt.Core.Avalonia.Theme.ThemeRestFill.Soft = 0 -> Nvt.Core.Avalonia.Theme.ThemeRestFill
 Nvt.Core.Avalonia.Theme.ThemeRestFills
+Nvt.Core.Avalonia.Theme.ThemeSeeds
+Nvt.Core.Avalonia.Theme.ThemeSeeds.DarkAccent.get -> Avalonia.Media.Color?
+Nvt.Core.Avalonia.Theme.ThemeSeeds.DarkAccent.set -> void
+Nvt.Core.Avalonia.Theme.ThemeSeeds.DarkDanger.get -> Avalonia.Media.Color?
+Nvt.Core.Avalonia.Theme.ThemeSeeds.DarkDanger.set -> void
+Nvt.Core.Avalonia.Theme.ThemeSeeds.DarkNeutral.get -> Avalonia.Media.Color?
+Nvt.Core.Avalonia.Theme.ThemeSeeds.DarkNeutral.set -> void
+Nvt.Core.Avalonia.Theme.ThemeSeeds.DarkSuccess.get -> Avalonia.Media.Color?
+Nvt.Core.Avalonia.Theme.ThemeSeeds.DarkSuccess.set -> void
+Nvt.Core.Avalonia.Theme.ThemeSeeds.DarkWarning.get -> Avalonia.Media.Color?
+Nvt.Core.Avalonia.Theme.ThemeSeeds.DarkWarning.set -> void
+Nvt.Core.Avalonia.Theme.ThemeSeeds.LightAccent.get -> Avalonia.Media.Color?
+Nvt.Core.Avalonia.Theme.ThemeSeeds.LightAccent.set -> void
+Nvt.Core.Avalonia.Theme.ThemeSeeds.LightDanger.get -> Avalonia.Media.Color?
+Nvt.Core.Avalonia.Theme.ThemeSeeds.LightDanger.set -> void
+Nvt.Core.Avalonia.Theme.ThemeSeeds.LightNeutral.get -> Avalonia.Media.Color?
+Nvt.Core.Avalonia.Theme.ThemeSeeds.LightNeutral.set -> void
+Nvt.Core.Avalonia.Theme.ThemeSeeds.LightSuccess.get -> Avalonia.Media.Color?
+Nvt.Core.Avalonia.Theme.ThemeSeeds.LightSuccess.set -> void
+Nvt.Core.Avalonia.Theme.ThemeSeeds.LightWarning.get -> Avalonia.Media.Color?
+Nvt.Core.Avalonia.Theme.ThemeSeeds.LightWarning.set -> void
+Nvt.Core.Avalonia.Theme.ThemeSeeds.ThemeSeeds() -> void
 Nvt.Core.Avalonia.Theme.ThemeShape
 Nvt.Core.Avalonia.Theme.ThemeShape.Pill = 0 -> Nvt.Core.Avalonia.Theme.ThemeShape
 Nvt.Core.Avalonia.Theme.ThemeShape.Square = 1 -> Nvt.Core.Avalonia.Theme.ThemeShape
@@ -361,6 +427,7 @@ const Nvt.Core.Avalonia.Icons.NvtIcons.ContentPaste = "" -> string!
 const Nvt.Core.Avalonia.Icons.NvtIcons.ContentPasteOff = "" -> string!
 const Nvt.Core.Avalonia.Icons.NvtIcons.CopyAll = "" -> string!
 const Nvt.Core.Avalonia.Icons.NvtIcons.CropSquare = "" -> string!
+const Nvt.Core.Avalonia.Icons.NvtIcons.DarkMode = "" -> string!
 const Nvt.Core.Avalonia.Icons.NvtIcons.DataObject = "" -> string!
 const Nvt.Core.Avalonia.Icons.NvtIcons.Delete = "" -> string!
 const Nvt.Core.Avalonia.Icons.NvtIcons.Download = "" -> string!
@@ -381,6 +448,9 @@ const Nvt.Core.Avalonia.Icons.NvtIcons.FullscreenExit = "" -> string!
 const Nvt.Core.Avalonia.Icons.NvtIcons.History = "" -> string!
 const Nvt.Core.Avalonia.Icons.NvtIcons.Info = "" -> string!
 const Nvt.Core.Avalonia.Icons.NvtIcons.Layers = "" -> string!
+const Nvt.Core.Avalonia.Icons.NvtIcons.LightMode = "" -> string!
+const Nvt.Core.Avalonia.Icons.NvtIcons.Link = "" -> string!
+const Nvt.Core.Avalonia.Icons.NvtIcons.LinkOff = "" -> string!
 const Nvt.Core.Avalonia.Icons.NvtIcons.Maximize = "" -> string!
 const Nvt.Core.Avalonia.Icons.NvtIcons.Menu = "" -> string!
 const Nvt.Core.Avalonia.Icons.NvtIcons.Merge = "" -> string!
@@ -430,8 +500,19 @@ override Nvt.Core.Avalonia.Panels.CollapsiblePanel.OnInitialized() -> void
 override Nvt.Core.Avalonia.Panels.CollapsiblePanel.OnPropertyChanged(Avalonia.AvaloniaPropertyChangedEventArgs! change) -> void
 override Nvt.Core.Avalonia.Progress.ProgressIndicator.OnPropertyChanged(Avalonia.AvaloniaPropertyChangedEventArgs! change) -> void
 override Nvt.Core.Avalonia.Progress.ProgressIndicator.StyleKeyOverride.get -> System.Type!
+override Nvt.Core.Avalonia.Theme.ThemeSeeds.HasResources.get -> bool
+override Nvt.Core.Avalonia.Theme.ThemeSeeds.TryGetResource(object! key, Avalonia.Styling.ThemeVariant? theme, out object? value) -> bool
+static Nvt.Core.Avalonia.Dialogs.FilePickerOptionFactory.NormalizeExtension(string? extension, string! fallback) -> string!
+static Nvt.Core.Avalonia.Dialogs.FilePickerOptionFactory.Open(string! title, string! fileTypeName, System.Collections.Generic.IReadOnlyList<string!>! patterns, string? allFilesName = null) -> Avalonia.Platform.Storage.FilePickerOpenOptions!
+static Nvt.Core.Avalonia.Dialogs.FilePickerOptionFactory.Save(string! title, string? defaultExtension, string! suggestedFileName, string! fileTypeName, System.Collections.Generic.IReadOnlyList<string!>! patterns, string? allFilesName = null) -> Avalonia.Platform.Storage.FilePickerSaveOptions!
+static Nvt.Core.Avalonia.Dialogs.StoragePickerPaths.FirstLocalPath(System.Collections.Generic.IReadOnlyList<Avalonia.Platform.Storage.IStorageFile!>? files) -> string?
+static Nvt.Core.Avalonia.Dialogs.StoragePickerPaths.LocalPath(Avalonia.Platform.Storage.IStorageFile? file) -> string?
+static Nvt.Core.Avalonia.Dialogs.TextExportHost.SaveTextFileAsync(Avalonia.Platform.Storage.IStorageProvider? storageProvider, Avalonia.Platform.Storage.FilePickerSaveOptions! options, string! text, bool includeBom = true, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Nvt.Core.Avalonia.Dialogs.TextExportOutcome>!
+static Nvt.Core.Avalonia.Dialogs.TextExportHost.TrySetClipboardTextAsync(Avalonia.Input.Platform.IClipboard? clipboard, string! text) -> System.Threading.Tasks.Task<bool>!
 static Nvt.Core.Avalonia.Focus.FocusOnRevealBehavior.GetIsEnabled(Avalonia.AvaloniaObject! element) -> bool
+static Nvt.Core.Avalonia.Focus.FocusOnRevealBehavior.GetKeepsFocus(Avalonia.AvaloniaObject! element) -> bool
 static Nvt.Core.Avalonia.Focus.FocusOnRevealBehavior.SetIsEnabled(Avalonia.AvaloniaObject! element, bool value) -> void
+static Nvt.Core.Avalonia.Focus.FocusOnRevealBehavior.SetKeepsFocus(Avalonia.AvaloniaObject! element, bool value) -> void
 static Nvt.Core.Avalonia.Focus.FocusToolTipBehavior.GetIsEnabled(Avalonia.AvaloniaObject! element) -> bool
 static Nvt.Core.Avalonia.Focus.FocusToolTipBehavior.SetIsEnabled(Avalonia.AvaloniaObject! element, bool value) -> void
 static Nvt.Core.Avalonia.Focus.ToolTipTextWrapping.Register() -> void
@@ -444,6 +525,9 @@ static Nvt.Core.Avalonia.RuntimeQuery.RuntimeQueryScreenshotResult.Success(int p
 static Nvt.Core.Avalonia.RuntimeQuery.RuntimeQueryUiThread.Wrap(System.Func<Nvt.Core.RuntimeQuery.RuntimeQueryRequest?, string!, System.Threading.CancellationToken, System.Threading.Tasks.Task<Nvt.Core.RuntimeQuery.RuntimeQueryResponseEnvelope!>!>! handler, System.Func<Nvt.Core.RuntimeQuery.RuntimeQueryFailure, string?, Nvt.Core.RuntimeQuery.RuntimeQueryError!>! error) -> System.Func<Nvt.Core.RuntimeQuery.RuntimeQueryRequest?, string!, System.Threading.CancellationToken, System.Threading.Tasks.Task<Nvt.Core.RuntimeQuery.RuntimeQueryResponseEnvelope!>!>!
 static Nvt.Core.Avalonia.Shell.PageHost.EnsureContent(Avalonia.Controls.ContentControl! host, bool shouldLoad, object! content) -> void
 static Nvt.Core.Avalonia.Shell.PageHost.MaterializeContent(Avalonia.Controls.ContentControl! host, object! dataContext) -> void
+static Nvt.Core.Avalonia.Theme.ButtonTone.GetTone(Avalonia.Controls.Button! button) -> Nvt.Core.Avalonia.Theme.ButtonToneKind
+static Nvt.Core.Avalonia.Theme.ButtonTone.SetTone(Avalonia.Controls.Button! button, Nvt.Core.Avalonia.Theme.ButtonToneKind value) -> void
+static Nvt.Core.Avalonia.Theme.ThemeDarkPalettes.SetDarkPalette(Avalonia.Controls.IResourceDictionary! resources, Nvt.Core.Avalonia.Theme.ThemeDarkPalette palette) -> void
 static Nvt.Core.Avalonia.Theme.ThemeRestFills.SetRestFill(Avalonia.Controls.IResourceDictionary! resources, Nvt.Core.Avalonia.Theme.ThemeRestFill fill) -> void
 static Nvt.Core.Avalonia.Theme.ThemeShapes.SetShape(Avalonia.Controls.IResourceDictionary! resources, Nvt.Core.Avalonia.Theme.ThemeShape shape) -> void
 static Nvt.Core.Avalonia.Theme.UiResourceResolver.GetBrush(Avalonia.Controls.Control! owner, string! key, Avalonia.Media.IBrush! fallback, System.Func<Avalonia.Media.Color, Avalonia.Media.ISolidColorBrush!>! brushFactory) -> Avalonia.Media.IBrush!
@@ -453,10 +537,16 @@ static Nvt.Core.Avalonia.Theme.UiResourceResolver.GetDouble(Avalonia.Controls.Co
 static Nvt.Core.Avalonia.Theme.UiResourceResolver.GetThickness(Avalonia.Controls.Control! owner, string! key, Avalonia.Thickness fallback) -> Avalonia.Thickness
 static Nvt.Core.Avalonia.Theme.UiResourceResolver.TryGetColor(Avalonia.Controls.Control! owner, string! key, out Avalonia.Media.Color color) -> bool
 static Nvt.Core.Avalonia.Threading.UiThread.IsCurrent(out Avalonia.Threading.Dispatcher? dispatcher, out Avalonia.Application? application) -> bool
+static Nvt.Core.Avalonia.Threading.UiThread.RegisterCurrentDispatcher() -> Avalonia.Threading.Dispatcher!
 static Nvt.Core.Avalonia.Threading.UiThread.RegisterRunningDispatcher(Avalonia.Threading.Dispatcher! dispatcher) -> void
 static Nvt.Core.Avalonia.Threading.UiThread.TryGetRunningDispatcher(out Avalonia.Threading.Dispatcher? dispatcher) -> bool
 static readonly Nvt.Core.Avalonia.Focus.FocusOnRevealBehavior.IsEnabledProperty -> Avalonia.AttachedProperty<bool>!
+static readonly Nvt.Core.Avalonia.Focus.FocusOnRevealBehavior.KeepsFocusProperty -> Avalonia.AttachedProperty<bool>!
 static readonly Nvt.Core.Avalonia.Focus.FocusToolTipBehavior.IsEnabledProperty -> Avalonia.AttachedProperty<bool>!
+static readonly Nvt.Core.Avalonia.History.HistoryTreeView.CurrentIdProperty -> Avalonia.StyledProperty<string?>!
+static readonly Nvt.Core.Avalonia.History.HistoryTreeView.CurrentLabelProperty -> Avalonia.StyledProperty<string!>!
+static readonly Nvt.Core.Avalonia.History.HistoryTreeView.DetailsTemplateProperty -> Avalonia.StyledProperty<Avalonia.Controls.Templates.IDataTemplate?>!
+static readonly Nvt.Core.Avalonia.History.HistoryTreeView.EntriesProperty -> Avalonia.DirectProperty<Nvt.Core.Avalonia.History.HistoryTreeView!, System.Collections.Generic.IReadOnlyList<Nvt.Core.History.HistoryEntry!>!>!
 static readonly Nvt.Core.Avalonia.Inputs.NumberScrubber.FormatStringProperty -> Avalonia.StyledProperty<string!>!
 static readonly Nvt.Core.Avalonia.Inputs.NumberScrubber.IsMixedProperty -> Avalonia.StyledProperty<bool>!
 static readonly Nvt.Core.Avalonia.Inputs.NumberScrubber.IsReadOnlyProperty -> Avalonia.StyledProperty<bool>!
@@ -488,6 +578,7 @@ static readonly Nvt.Core.Avalonia.Panels.CollapsiblePanel.HeaderRightProperty ->
 static readonly Nvt.Core.Avalonia.Panels.CollapsiblePanel.IsCollapsibleProperty -> Avalonia.StyledProperty<bool>!
 static readonly Nvt.Core.Avalonia.Panels.CollapsiblePanel.IsExpandedProperty -> Avalonia.StyledProperty<bool>!
 static readonly Nvt.Core.Avalonia.Panels.CollapsiblePanel.TitleProperty -> Avalonia.StyledProperty<string!>!
+static readonly Nvt.Core.Avalonia.Panels.CollapsiblePanel.UseGhostHeaderProperty -> Avalonia.StyledProperty<bool>!
 static readonly Nvt.Core.Avalonia.Panels.WorkspaceShell.FooterContentProperty -> Avalonia.StyledProperty<object?>!
 static readonly Nvt.Core.Avalonia.Panels.WorkspaceShell.HeaderRightProperty -> Avalonia.StyledProperty<object?>!
 static readonly Nvt.Core.Avalonia.Panels.WorkspaceShell.LeftColumnWidthProperty -> Avalonia.StyledProperty<Avalonia.Controls.GridLength>!
@@ -506,3 +597,4 @@ static readonly Nvt.Core.Avalonia.Primitives.InfoLabel.TipProperty -> Avalonia.S
 static readonly Nvt.Core.Avalonia.Primitives.InfoLabel.TipTargetClassProperty -> Avalonia.StyledProperty<string?>!
 static readonly Nvt.Core.Avalonia.Primitives.SectionFrame.TitleProperty -> Avalonia.StyledProperty<string!>!
 static readonly Nvt.Core.Avalonia.Progress.ProgressIndicator.ProgressProperty -> Avalonia.StyledProperty<Nvt.Core.Progress.ProgressUpdate?>!
+static readonly Nvt.Core.Avalonia.Theme.ButtonTone.ToneProperty -> Avalonia.AttachedProperty<Nvt.Core.Avalonia.Theme.ButtonToneKind>!

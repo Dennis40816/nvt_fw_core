@@ -30,7 +30,47 @@ Nvt.Core.Files.FileSizeLimitExceededException.MaximumBytes.get -> long
 Nvt.Core.Files.FileSizeLimitExceededException.ObservedBytes.get -> long
 Nvt.Core.Files.RegularFileGuard
 Nvt.Core.Files.RootedPathGuard
+Nvt.Core.Files.Windows.WindowsFileHandles
+Nvt.Core.Files.Windows.WindowsFileLease
+Nvt.Core.Files.Windows.WindowsFileLease.Dispose() -> void
+Nvt.Core.Files.Windows.WindowsFileLease.Stream.get -> System.IO.FileStream!
+Nvt.Core.Files.Windows.WindowsStablePathIdentity
+Nvt.Core.Files.Windows.WindowsStablePathIdentity.FileIdHigh.get -> ulong
+Nvt.Core.Files.Windows.WindowsStablePathIdentity.FileIdHigh.init -> void
+Nvt.Core.Files.Windows.WindowsStablePathIdentity.FileIdLow.get -> ulong
+Nvt.Core.Files.Windows.WindowsStablePathIdentity.FileIdLow.init -> void
+Nvt.Core.Files.Windows.WindowsStablePathIdentity.VolumeSerialNumber.get -> ulong
+Nvt.Core.Files.Windows.WindowsStablePathIdentity.VolumeSerialNumber.init -> void
+Nvt.Core.Files.Windows.WindowsStablePathIdentity.WindowsStablePathIdentity() -> void
+Nvt.Core.Files.Windows.WindowsStablePathIdentity.WindowsStablePathIdentity(ulong VolumeSerialNumber, ulong FileIdLow, ulong FileIdHigh) -> void
+Nvt.Core.History.HistoryEntry
+Nvt.Core.History.HistoryEntry.Details.get -> object?
+Nvt.Core.History.HistoryEntry.HistoryEntry(string! id, string? parentId, string! title, string! meta, object? details) -> void
+Nvt.Core.History.HistoryEntry.Id.get -> string!
+Nvt.Core.History.HistoryEntry.Meta.get -> string!
+Nvt.Core.History.HistoryEntry.ParentId.get -> string?
+Nvt.Core.History.HistoryEntry.Title.get -> string!
+Nvt.Core.History.HistoryLayout
+Nvt.Core.History.HistoryNode
+Nvt.Core.History.HistoryNode.HistoryNode(string! id, string? parentId = null) -> void
+Nvt.Core.History.HistoryNode.Id.get -> string!
+Nvt.Core.History.HistoryNode.ParentId.get -> string?
+Nvt.Core.History.HistoryRowLayout
+Nvt.Core.History.HistoryRowLayout.Down.get -> bool
+Nvt.Core.History.HistoryRowLayout.JoiningLanes.get -> System.Collections.Generic.IReadOnlyList<int>!
+Nvt.Core.History.HistoryRowLayout.Lane.get -> int
+Nvt.Core.History.HistoryRowLayout.PassingLanes.get -> System.Collections.Generic.IReadOnlyList<int>!
+Nvt.Core.History.HistoryRowLayout.Up.get -> bool
+Nvt.Core.Hosting.AppBuildChannel
+Nvt.Core.Hosting.HostEnvironment
+Nvt.Core.Hosting.KnownFolders
+Nvt.Core.IO.AtomicFileWriteScope
+Nvt.Core.IO.AtomicFileWriteScope.Dispose() -> void
+Nvt.Core.IO.AtomicFileWriteScope.WriteAsync(System.ReadOnlyMemory<byte> bytes, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+Nvt.Core.IO.AtomicFileWriteScope.WriteAsync(System.ReadOnlyMemory<byte> bytes, bool overwrite, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
 Nvt.Core.IO.AtomicOutput
+Nvt.Core.IO.TextExportWriter
+Nvt.Core.Inputs.DecimalInputRules
 Nvt.Core.Launcher.Activation.ActivationRecoveryDecision
 Nvt.Core.Launcher.Activation.ActivationRecoveryDecision.ActivationRecoveryDecision(Nvt.Core.Launcher.Activation.VersionManagerState! State, Nvt.Core.Launcher.Contracts.ManagedAppVersion? RollbackVersion) -> void
 Nvt.Core.Launcher.Activation.ActivationRecoveryDecision.RollbackVersion.get -> Nvt.Core.Launcher.Contracts.ManagedAppVersion?
@@ -206,6 +246,9 @@ Nvt.Core.Launcher.Activation.VersionManagementPolicy
 Nvt.Core.Launcher.Activation.VersionManagerState
 Nvt.Core.Launcher.Activation.VersionManagerState.ActiveVersion.get -> Nvt.Core.Launcher.Contracts.ManagedAppVersion?
 Nvt.Core.Launcher.Activation.VersionManagerState.Admissions.get -> System.Collections.Generic.IReadOnlyList<Nvt.Core.Launcher.Contracts.ManagedVersionAdmission!>!
+Nvt.Core.Launcher.Activation.VersionManagerState.CreateDurableSnapshotToken() -> Nvt.Core.Launcher.Activation.VersionManagerState.DurableSnapshotToken!
+Nvt.Core.Launcher.Activation.VersionManagerState.DurableSnapshotToken
+Nvt.Core.Launcher.Activation.VersionManagerState.DurableSnapshotToken.Matches(Nvt.Core.Launcher.Activation.VersionManagerState.DurableSnapshotToken! other) -> bool
 Nvt.Core.Launcher.Activation.VersionManagerState.FailedActivationVersion.get -> Nvt.Core.Launcher.Contracts.ManagedAppVersion?
 Nvt.Core.Launcher.Activation.VersionManagerState.LastKnownGoodVersion.get -> Nvt.Core.Launcher.Contracts.ManagedAppVersion?
 Nvt.Core.Launcher.Activation.VersionManagerState.ManagedRootIdentity.get -> string?
@@ -241,6 +284,7 @@ Nvt.Core.Launcher.Activation.VersionSourceRegistryState.AcceptedDigest.get -> st
 Nvt.Core.Launcher.Activation.VersionSourceRegistryState.AcceptedRevision.get -> long
 Nvt.Core.Launcher.Activation.VersionSourceRegistryState.IsManualPin.get -> bool
 Nvt.Core.Launcher.Activation.VersionSourceRegistryState.VersionSourceRegistryState(long acceptedRevision, string? acceptedDigest, bool isManualPin) -> void
+Nvt.Core.Launcher.Contracts.ContractValidation
 Nvt.Core.Launcher.Contracts.IManagedExecutableLaunchLease
 Nvt.Core.Launcher.Contracts.IManagedExecutableLaunchLease.ExecutablePath.get -> string!
 Nvt.Core.Launcher.Contracts.IManagedExecutableLaunchLease.TryValidateForStart() -> bool
@@ -361,6 +405,8 @@ Nvt.Core.Launcher.Contracts.ManagedVersionInstallIssue.UnsafeArchive = 3 -> Nvt.
 Nvt.Core.Launcher.Contracts.ManagedVersionInstallResult
 Nvt.Core.Launcher.Contracts.ManagedVersionInstallResult.Admission.get -> Nvt.Core.Launcher.Contracts.ManagedVersionAdmission?
 Nvt.Core.Launcher.Contracts.ManagedVersionInstallResult.Admission.init -> void
+Nvt.Core.Launcher.Contracts.ManagedVersionInstallResult.FailureDetail.get -> string?
+Nvt.Core.Launcher.Contracts.ManagedVersionInstallResult.FailureDetail.init -> void
 Nvt.Core.Launcher.Contracts.ManagedVersionInstallResult.IsSuccess.get -> bool
 Nvt.Core.Launcher.Contracts.ManagedVersionInstallResult.Issue.get -> Nvt.Core.Launcher.Contracts.ManagedVersionInstallIssue
 Nvt.Core.Launcher.Contracts.ManagedVersionInstallResult.Issue.init -> void
@@ -475,7 +521,7 @@ Nvt.Core.Launcher.Coordination.IManagedRetentionPolicy
 Nvt.Core.Launcher.Coordination.IManagedRetentionPolicy.ShouldClearRetentionReview(Nvt.Core.Launcher.Activation.ManagedVersionInventory! inventory) -> bool
 Nvt.Core.Launcher.Coordination.IManagedRetentionPolicy.ShouldOfferRetentionReview(Nvt.Core.Launcher.Activation.ManagedVersionInventory! inventory, bool updateSucceeded) -> bool
 Nvt.Core.Launcher.Coordination.LauncherBootstrapCoordinator
-Nvt.Core.Launcher.Coordination.LauncherBootstrapCoordinator.LauncherBootstrapCoordinator(string! managedRoot, string! statePath, Nvt.Core.Launcher.Persistence.IVersionManagerStateStore! appStateStore, Nvt.Core.Launcher.Activation.ILauncherBootstrapStateStore! launcherStateStore, Nvt.Core.Launcher.Activation.IInstalledLauncherRepository! repository, Nvt.Core.Launcher.Coordination.IManagedLauncherProcess! process, System.TimeSpan? readyDeadline = null) -> void
+Nvt.Core.Launcher.Coordination.LauncherBootstrapCoordinator.LauncherBootstrapCoordinator(string! managedRoot, string! statePath, Nvt.Core.Launcher.Persistence.IVersionManagerStateStore! appStateStore, Nvt.Core.Launcher.Activation.ILauncherBootstrapStateStore! launcherStateStore, Nvt.Core.Launcher.Activation.IInstalledLauncherRepository! repository, Nvt.Core.Launcher.Coordination.IManagedLauncherProcess! process) -> void
 Nvt.Core.Launcher.Coordination.LauncherBootstrapCoordinator.RunAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Coordination.LauncherBootstrapResult!>
 Nvt.Core.Launcher.Coordination.LauncherBootstrapOutcome
 Nvt.Core.Launcher.Coordination.LauncherBootstrapOutcome.AppMutationPending = 4 -> Nvt.Core.Launcher.Coordination.LauncherBootstrapOutcome
@@ -519,12 +565,12 @@ Nvt.Core.Launcher.Coordination.ManagedActivationCoordinator.ManagedActivationCoo
 Nvt.Core.Launcher.Coordination.ManagedActivationCoordinator.RunAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Coordination.ManagedLauncherResult!>
 Nvt.Core.Launcher.Coordination.ManagedApplicationStartupCoordinator
 Nvt.Core.Launcher.Coordination.ManagedApplicationStartupCoordinator.CompleteStartupAsync(System.Threading.CancellationToken cancellationToken, bool isReadOnly = false) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Coordination.ManagedApplicationStartupResult!>
-Nvt.Core.Launcher.Coordination.ManagedApplicationStartupCoordinator.ManagedApplicationStartupCoordinator(Nvt.Core.Launcher.Contracts.ManagedAppVersion applicationVersion, Nvt.Core.Launcher.Coordination.IApplicationReadySignal! readySignal, Nvt.Core.Launcher.Coordination.IManagedApplicationInitialization! versionManagement) -> void
+Nvt.Core.Launcher.Coordination.ManagedApplicationStartupCoordinator.ManagedApplicationStartupCoordinator(Nvt.Core.Launcher.Contracts.ManagedAppVersion applicationVersion, Nvt.Core.Launcher.Coordination.IApplicationReadySignal! readySignal, Nvt.Core.Launcher.Integration.IVersionManagementExperience! versionManagement) -> void
 Nvt.Core.Launcher.Coordination.ManagedApplicationStartupResult
-Nvt.Core.Launcher.Coordination.ManagedApplicationStartupResult.ManagedApplicationStartupResult(Nvt.Core.Launcher.Coordination.ApplicationReadySignalOutcome ReadySignalOutcome, Nvt.Core.Launcher.Coordination.ManagedMutationSnapshot! Snapshot) -> void
+Nvt.Core.Launcher.Coordination.ManagedApplicationStartupResult.ManagedApplicationStartupResult(Nvt.Core.Launcher.Coordination.ApplicationReadySignalOutcome ReadySignalOutcome, Nvt.Core.Launcher.Integration.VersionManagementSnapshot! Snapshot) -> void
 Nvt.Core.Launcher.Coordination.ManagedApplicationStartupResult.ReadySignalOutcome.get -> Nvt.Core.Launcher.Coordination.ApplicationReadySignalOutcome
 Nvt.Core.Launcher.Coordination.ManagedApplicationStartupResult.ReadySignalOutcome.init -> void
-Nvt.Core.Launcher.Coordination.ManagedApplicationStartupResult.Snapshot.get -> Nvt.Core.Launcher.Coordination.ManagedMutationSnapshot!
+Nvt.Core.Launcher.Coordination.ManagedApplicationStartupResult.Snapshot.get -> Nvt.Core.Launcher.Integration.VersionManagementSnapshot!
 Nvt.Core.Launcher.Coordination.ManagedApplicationStartupResult.Snapshot.init -> void
 Nvt.Core.Launcher.Coordination.ManagedLauncherOutcome
 Nvt.Core.Launcher.Coordination.ManagedLauncherOutcome.Busy = 7 -> Nvt.Core.Launcher.Coordination.ManagedLauncherOutcome
@@ -621,6 +667,215 @@ Nvt.Core.Launcher.Coordination.VersionInstallOperationResult.Install.init -> voi
 Nvt.Core.Launcher.Coordination.VersionInstallOperationResult.Snapshot.get -> Nvt.Core.Launcher.Coordination.ManagedMutationSnapshot!
 Nvt.Core.Launcher.Coordination.VersionInstallOperationResult.Snapshot.init -> void
 Nvt.Core.Launcher.Coordination.VersionInstallOperationResult.VersionInstallOperationResult(Nvt.Core.Launcher.Contracts.ManagedVersionInstallResult! Install, Nvt.Core.Launcher.Coordination.ManagedMutationSnapshot! Snapshot) -> void
+Nvt.Core.Launcher.Integration.IUpdateCatalogSource
+Nvt.Core.Launcher.Integration.IUpdateCatalogSource.LoadAsync(string! sourceRoot, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Integration.UpdateCatalogLoadResult!>
+Nvt.Core.Launcher.Integration.IUpdateCatalogSource.LoadCatalogAsync(string! catalogPath, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Integration.UpdateCatalogLoadResult!>
+Nvt.Core.Launcher.Integration.IUpdateSourceRegistry
+Nvt.Core.Launcher.Integration.IUpdateSourceRegistry.LoadAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Integration.UpdateSourceRegistryLoadResult!>
+Nvt.Core.Launcher.Integration.IVersionManagementExperience
+Nvt.Core.Launcher.Integration.IVersionManagementExperience.AcknowledgeRetentionReviewAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Integration.VersionManagementSnapshot!>
+Nvt.Core.Launcher.Integration.IVersionManagementExperience.CancelPendingActivationAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Integration.VersionManagementSnapshot!>
+Nvt.Core.Launcher.Integration.IVersionManagementExperience.CheckAsync(bool isAutomatic, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Integration.VersionManagementSnapshot!>
+Nvt.Core.Launcher.Integration.IVersionManagementExperience.CommitUpdateSourceAsync(string! sourceRoot, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Integration.VersionManagementSnapshot!>
+Nvt.Core.Launcher.Integration.IVersionManagementExperience.DeleteAsync(Nvt.Core.Launcher.Contracts.ManagedAppVersion version, bool rollbackLossConfirmed, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Integration.VersionDeleteOperationResult!>
+Nvt.Core.Launcher.Integration.IVersionManagementExperience.InitializeAfterManagedReadyAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Integration.VersionManagementSnapshot!>
+Nvt.Core.Launcher.Integration.IVersionManagementExperience.InitializeAsync(System.Threading.CancellationToken cancellationToken, bool isReadOnly = false) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Integration.VersionManagementSnapshot!>
+Nvt.Core.Launcher.Integration.IVersionManagementExperience.InstallAsync(Nvt.Core.Launcher.Contracts.ManagedAppVersion version, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Integration.VersionInstallOperationResult!>
+Nvt.Core.Launcher.Integration.IVersionManagementExperience.PrepareActivationAsync(Nvt.Core.Launcher.Contracts.ManagedAppVersion version, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Activation.VersionManagerState!>
+Nvt.Core.Launcher.Integration.IVersionManagementExperience.ResumeRegistryAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Integration.VersionManagementSnapshot!>
+Nvt.Core.Launcher.Integration.IVersionManagementExperience.RunEnvironmentSelfTestAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Integration.VersionEnvironmentSelfTestResult!>
+Nvt.Core.Launcher.Integration.ManagedInstallationLayout
+Nvt.Core.Launcher.Integration.ReplicatedUpdateSourceRegistry
+Nvt.Core.Launcher.Integration.ReplicatedUpdateSourceRegistry.LoadAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Integration.UpdateSourceRegistryLoadResult!>
+Nvt.Core.Launcher.Integration.ReplicatedUpdateSourceRegistry.ReplicatedUpdateSourceRegistry(System.Collections.Generic.IReadOnlyList<Nvt.Core.Launcher.Integration.IUpdateSourceRegistry!>! replicas) -> void
+Nvt.Core.Launcher.Integration.UpdateCatalogContentIdentity
+Nvt.Core.Launcher.Integration.UpdateCatalogContentIdentity.SchemaVersion.get -> int
+Nvt.Core.Launcher.Integration.UpdateCatalogContentIdentity.Sha256.get -> string!
+Nvt.Core.Launcher.Integration.UpdateCatalogContentIdentity.UpdateCatalogContentIdentity(int schemaVersion, string! sha256) -> void
+Nvt.Core.Launcher.Integration.UpdateCatalogLoadIssue
+Nvt.Core.Launcher.Integration.UpdateCatalogLoadIssue.CatalogTooLarge = 5 -> Nvt.Core.Launcher.Integration.UpdateCatalogLoadIssue
+Nvt.Core.Launcher.Integration.UpdateCatalogLoadIssue.InvalidManifest = 6 -> Nvt.Core.Launcher.Integration.UpdateCatalogLoadIssue
+Nvt.Core.Launcher.Integration.UpdateCatalogLoadIssue.None = 0 -> Nvt.Core.Launcher.Integration.UpdateCatalogLoadIssue
+Nvt.Core.Launcher.Integration.UpdateCatalogLoadIssue.PermissionDenied = 3 -> Nvt.Core.Launcher.Integration.UpdateCatalogLoadIssue
+Nvt.Core.Launcher.Integration.UpdateCatalogLoadIssue.SourceMissing = 1 -> Nvt.Core.Launcher.Integration.UpdateCatalogLoadIssue
+Nvt.Core.Launcher.Integration.UpdateCatalogLoadIssue.SourceUnavailable = 2 -> Nvt.Core.Launcher.Integration.UpdateCatalogLoadIssue
+Nvt.Core.Launcher.Integration.UpdateCatalogLoadIssue.UnsafeSource = 4 -> Nvt.Core.Launcher.Integration.UpdateCatalogLoadIssue
+Nvt.Core.Launcher.Integration.UpdateCatalogLoadIssue.UnstableRead = 7 -> Nvt.Core.Launcher.Integration.UpdateCatalogLoadIssue
+Nvt.Core.Launcher.Integration.UpdateCatalogLoadResult
+Nvt.Core.Launcher.Integration.UpdateCatalogLoadResult.ContentIdentity.get -> Nvt.Core.Launcher.Integration.UpdateCatalogContentIdentity?
+Nvt.Core.Launcher.Integration.UpdateCatalogLoadResult.ContentIdentity.init -> void
+Nvt.Core.Launcher.Integration.UpdateCatalogLoadResult.IsSuccess.get -> bool
+Nvt.Core.Launcher.Integration.UpdateCatalogLoadResult.Issue.get -> Nvt.Core.Launcher.Integration.UpdateCatalogLoadIssue
+Nvt.Core.Launcher.Integration.UpdateCatalogLoadResult.Issue.init -> void
+Nvt.Core.Launcher.Integration.UpdateCatalogLoadResult.Snapshot.get -> Nvt.Core.Launcher.Integration.UpdateCatalogSnapshot?
+Nvt.Core.Launcher.Integration.UpdateCatalogLoadResult.Snapshot.init -> void
+Nvt.Core.Launcher.Integration.UpdateCatalogLoadResult.UpdateCatalogLoadResult(Nvt.Core.Launcher.Integration.UpdateCatalogSnapshot? Snapshot, Nvt.Core.Launcher.Integration.UpdateCatalogLoadIssue Issue, Nvt.Core.Launcher.Integration.UpdateCatalogContentIdentity? ContentIdentity = null) -> void
+Nvt.Core.Launcher.Integration.UpdateCatalogPublicationAssertion
+Nvt.Core.Launcher.Integration.UpdateCatalogPublicationAssertion.CatalogSchemaVersion.get -> int
+Nvt.Core.Launcher.Integration.UpdateCatalogPublicationAssertion.CatalogSha256.get -> string!
+Nvt.Core.Launcher.Integration.UpdateCatalogPublicationAssertion.LatestVersion.get -> Nvt.Core.Launcher.Contracts.ManagedAppVersion
+Nvt.Core.Launcher.Integration.UpdateCatalogSnapshot
+Nvt.Core.Launcher.Integration.UpdateCatalogSnapshot.FindNewestNewerThan(Nvt.Core.Launcher.Contracts.ManagedAppVersion current) -> Nvt.Core.Launcher.Contracts.UpdateCatalogVersionSnapshot?
+Nvt.Core.Launcher.Integration.UpdateCatalogSnapshot.FindNewestNotifyNewerThan(Nvt.Core.Launcher.Contracts.ManagedAppVersion current) -> Nvt.Core.Launcher.Contracts.UpdateCatalogVersionSnapshot?
+Nvt.Core.Launcher.Integration.UpdateCatalogSnapshot.Versions.get -> System.Collections.Generic.IReadOnlyList<Nvt.Core.Launcher.Contracts.UpdateCatalogVersionSnapshot!>!
+Nvt.Core.Launcher.Integration.UpdateSourceRegistryEntry
+Nvt.Core.Launcher.Integration.UpdateSourceRegistryEntry.CatalogPath.get -> string!
+Nvt.Core.Launcher.Integration.UpdateSourceRegistryEntry.SourceRoot.get -> string!
+Nvt.Core.Launcher.Integration.UpdateSourceRegistryEntry.Status.get -> Nvt.Core.Launcher.Integration.UpdateSourceRegistryEntryStatus
+Nvt.Core.Launcher.Integration.UpdateSourceRegistryEntryStatus
+Nvt.Core.Launcher.Integration.UpdateSourceRegistryEntryStatus.Available = 1 -> Nvt.Core.Launcher.Integration.UpdateSourceRegistryEntryStatus
+Nvt.Core.Launcher.Integration.UpdateSourceRegistryEntryStatus.Deprecated = 2 -> Nvt.Core.Launcher.Integration.UpdateSourceRegistryEntryStatus
+Nvt.Core.Launcher.Integration.UpdateSourceRegistryEntryStatus.Latest = 0 -> Nvt.Core.Launcher.Integration.UpdateSourceRegistryEntryStatus
+Nvt.Core.Launcher.Integration.UpdateSourceRegistryIssue
+Nvt.Core.Launcher.Integration.UpdateSourceRegistryIssue.AuthenticationRequired = 4 -> Nvt.Core.Launcher.Integration.UpdateSourceRegistryIssue
+Nvt.Core.Launcher.Integration.UpdateSourceRegistryIssue.CandidatesExhausted = 9 -> Nvt.Core.Launcher.Integration.UpdateSourceRegistryIssue
+Nvt.Core.Launcher.Integration.UpdateSourceRegistryIssue.CurrentSourceDeprecated = 13 -> Nvt.Core.Launcher.Integration.UpdateSourceRegistryIssue
+Nvt.Core.Launcher.Integration.UpdateSourceRegistryIssue.Invalid = 6 -> Nvt.Core.Launcher.Integration.UpdateSourceRegistryIssue
+Nvt.Core.Launcher.Integration.UpdateSourceRegistryIssue.None = 0 -> Nvt.Core.Launcher.Integration.UpdateSourceRegistryIssue
+Nvt.Core.Launcher.Integration.UpdateSourceRegistryIssue.NotConfigured = 1 -> Nvt.Core.Launcher.Integration.UpdateSourceRegistryIssue
+Nvt.Core.Launcher.Integration.UpdateSourceRegistryIssue.PermissionDenied = 3 -> Nvt.Core.Launcher.Integration.UpdateSourceRegistryIssue
+Nvt.Core.Launcher.Integration.UpdateSourceRegistryIssue.RegistryChanged = 10 -> Nvt.Core.Launcher.Integration.UpdateSourceRegistryIssue
+Nvt.Core.Launcher.Integration.UpdateSourceRegistryIssue.RevisionConflict = 8 -> Nvt.Core.Launcher.Integration.UpdateSourceRegistryIssue
+Nvt.Core.Launcher.Integration.UpdateSourceRegistryIssue.RevisionRollback = 7 -> Nvt.Core.Launcher.Integration.UpdateSourceRegistryIssue
+Nvt.Core.Launcher.Integration.UpdateSourceRegistryIssue.StateUnavailable = 11 -> Nvt.Core.Launcher.Integration.UpdateSourceRegistryIssue
+Nvt.Core.Launcher.Integration.UpdateSourceRegistryIssue.Superseded = 12 -> Nvt.Core.Launcher.Integration.UpdateSourceRegistryIssue
+Nvt.Core.Launcher.Integration.UpdateSourceRegistryIssue.TimedOut = 5 -> Nvt.Core.Launcher.Integration.UpdateSourceRegistryIssue
+Nvt.Core.Launcher.Integration.UpdateSourceRegistryIssue.Unavailable = 2 -> Nvt.Core.Launcher.Integration.UpdateSourceRegistryIssue
+Nvt.Core.Launcher.Integration.UpdateSourceRegistryLoadIssue
+Nvt.Core.Launcher.Integration.UpdateSourceRegistryLoadIssue.AuthenticationRequired = 5 -> Nvt.Core.Launcher.Integration.UpdateSourceRegistryLoadIssue
+Nvt.Core.Launcher.Integration.UpdateSourceRegistryLoadIssue.InvalidManifest = 9 -> Nvt.Core.Launcher.Integration.UpdateSourceRegistryLoadIssue
+Nvt.Core.Launcher.Integration.UpdateSourceRegistryLoadIssue.None = 0 -> Nvt.Core.Launcher.Integration.UpdateSourceRegistryLoadIssue
+Nvt.Core.Launcher.Integration.UpdateSourceRegistryLoadIssue.NotConfigured = 1 -> Nvt.Core.Launcher.Integration.UpdateSourceRegistryLoadIssue
+Nvt.Core.Launcher.Integration.UpdateSourceRegistryLoadIssue.PermissionDenied = 4 -> Nvt.Core.Launcher.Integration.UpdateSourceRegistryLoadIssue
+Nvt.Core.Launcher.Integration.UpdateSourceRegistryLoadIssue.RegistryMissing = 2 -> Nvt.Core.Launcher.Integration.UpdateSourceRegistryLoadIssue
+Nvt.Core.Launcher.Integration.UpdateSourceRegistryLoadIssue.RegistryTimedOut = 6 -> Nvt.Core.Launcher.Integration.UpdateSourceRegistryLoadIssue
+Nvt.Core.Launcher.Integration.UpdateSourceRegistryLoadIssue.RegistryTooLarge = 8 -> Nvt.Core.Launcher.Integration.UpdateSourceRegistryLoadIssue
+Nvt.Core.Launcher.Integration.UpdateSourceRegistryLoadIssue.RegistryUnavailable = 3 -> Nvt.Core.Launcher.Integration.UpdateSourceRegistryLoadIssue
+Nvt.Core.Launcher.Integration.UpdateSourceRegistryLoadIssue.ReplicaConflict = 11 -> Nvt.Core.Launcher.Integration.UpdateSourceRegistryLoadIssue
+Nvt.Core.Launcher.Integration.UpdateSourceRegistryLoadIssue.UnsafeLocator = 7 -> Nvt.Core.Launcher.Integration.UpdateSourceRegistryLoadIssue
+Nvt.Core.Launcher.Integration.UpdateSourceRegistryLoadIssue.UnstableRead = 10 -> Nvt.Core.Launcher.Integration.UpdateSourceRegistryLoadIssue
+Nvt.Core.Launcher.Integration.UpdateSourceRegistryLoadResult
+Nvt.Core.Launcher.Integration.UpdateSourceRegistryLoadResult.IsSuccess.get -> bool
+Nvt.Core.Launcher.Integration.UpdateSourceRegistryLoadResult.Issue.get -> Nvt.Core.Launcher.Integration.UpdateSourceRegistryLoadIssue
+Nvt.Core.Launcher.Integration.UpdateSourceRegistryLoadResult.Issue.init -> void
+Nvt.Core.Launcher.Integration.UpdateSourceRegistryLoadResult.Replicas.get -> System.Collections.Generic.IReadOnlyList<Nvt.Core.Launcher.Integration.UpdateSourceRegistryReplicaObservation!>?
+Nvt.Core.Launcher.Integration.UpdateSourceRegistryLoadResult.Replicas.init -> void
+Nvt.Core.Launcher.Integration.UpdateSourceRegistryLoadResult.Snapshot.get -> Nvt.Core.Launcher.Integration.UpdateSourceRegistrySnapshot?
+Nvt.Core.Launcher.Integration.UpdateSourceRegistryLoadResult.Snapshot.init -> void
+Nvt.Core.Launcher.Integration.UpdateSourceRegistryLoadResult.UpdateSourceRegistryLoadResult(Nvt.Core.Launcher.Integration.UpdateSourceRegistrySnapshot? Snapshot, Nvt.Core.Launcher.Integration.UpdateSourceRegistryLoadIssue Issue, System.Collections.Generic.IReadOnlyList<Nvt.Core.Launcher.Integration.UpdateSourceRegistryReplicaObservation!>? Replicas = null) -> void
+Nvt.Core.Launcher.Integration.UpdateSourceRegistryReplicaObservation
+Nvt.Core.Launcher.Integration.UpdateSourceRegistryReplicaObservation.IsSelected.get -> bool
+Nvt.Core.Launcher.Integration.UpdateSourceRegistryReplicaObservation.IsSelected.init -> void
+Nvt.Core.Launcher.Integration.UpdateSourceRegistryReplicaObservation.Issue.get -> Nvt.Core.Launcher.Integration.UpdateSourceRegistryLoadIssue
+Nvt.Core.Launcher.Integration.UpdateSourceRegistryReplicaObservation.Issue.init -> void
+Nvt.Core.Launcher.Integration.UpdateSourceRegistryReplicaObservation.Position.get -> int
+Nvt.Core.Launcher.Integration.UpdateSourceRegistryReplicaObservation.Position.init -> void
+Nvt.Core.Launcher.Integration.UpdateSourceRegistryReplicaObservation.RegistryRevision.get -> long?
+Nvt.Core.Launcher.Integration.UpdateSourceRegistryReplicaObservation.RegistryRevision.init -> void
+Nvt.Core.Launcher.Integration.UpdateSourceRegistryReplicaObservation.UpdateSourceRegistryReplicaObservation(int Position, Nvt.Core.Launcher.Integration.UpdateSourceRegistryLoadIssue Issue, long? RegistryRevision, bool IsSelected) -> void
+Nvt.Core.Launcher.Integration.UpdateSourceRegistrySnapshot
+Nvt.Core.Launcher.Integration.UpdateSourceRegistrySnapshot.CatalogPublication.get -> Nvt.Core.Launcher.Integration.UpdateCatalogPublicationAssertion!
+Nvt.Core.Launcher.Integration.UpdateSourceRegistrySnapshot.ContentDigest.get -> string!
+Nvt.Core.Launcher.Integration.UpdateSourceRegistrySnapshot.Entries.get -> System.Collections.Generic.IReadOnlyList<Nvt.Core.Launcher.Integration.UpdateSourceRegistryEntry!>!
+Nvt.Core.Launcher.Integration.UpdateSourceRegistrySnapshot.PublishedAtUtc.get -> System.DateTimeOffset
+Nvt.Core.Launcher.Integration.UpdateSourceRegistrySnapshot.RegistryId.get -> string!
+Nvt.Core.Launcher.Integration.UpdateSourceRegistrySnapshot.RegistryRevision.get -> long
+Nvt.Core.Launcher.Integration.VersionDeleteOperationResult
+Nvt.Core.Launcher.Integration.VersionDeleteOperationResult.Decision.get -> Nvt.Core.Launcher.Activation.ManagedVersionDeleteDecision!
+Nvt.Core.Launcher.Integration.VersionDeleteOperationResult.Decision.init -> void
+Nvt.Core.Launcher.Integration.VersionDeleteOperationResult.OperationIssue.get -> Nvt.Core.Launcher.Coordination.VersionDeleteOperationIssue
+Nvt.Core.Launcher.Integration.VersionDeleteOperationResult.OperationIssue.init -> void
+Nvt.Core.Launcher.Integration.VersionDeleteOperationResult.RepositoryIssue.get -> Nvt.Core.Launcher.Activation.ManagedVersionDeleteIssue?
+Nvt.Core.Launcher.Integration.VersionDeleteOperationResult.RepositoryIssue.init -> void
+Nvt.Core.Launcher.Integration.VersionDeleteOperationResult.Snapshot.get -> Nvt.Core.Launcher.Integration.VersionManagementSnapshot!
+Nvt.Core.Launcher.Integration.VersionDeleteOperationResult.Snapshot.init -> void
+Nvt.Core.Launcher.Integration.VersionDeleteOperationResult.VersionDeleteOperationResult(Nvt.Core.Launcher.Activation.ManagedVersionDeleteDecision! Decision, Nvt.Core.Launcher.Coordination.VersionDeleteOperationIssue OperationIssue, Nvt.Core.Launcher.Activation.ManagedVersionDeleteIssue? RepositoryIssue, Nvt.Core.Launcher.Integration.VersionManagementSnapshot! Snapshot) -> void
+Nvt.Core.Launcher.Integration.VersionEnvironmentSelfTestAttempt
+Nvt.Core.Launcher.Integration.VersionEnvironmentSelfTestAttempt.CatalogIssue.get -> Nvt.Core.Launcher.Integration.UpdateCatalogLoadIssue
+Nvt.Core.Launcher.Integration.VersionEnvironmentSelfTestAttempt.IsVerified.get -> bool
+Nvt.Core.Launcher.Integration.VersionEnvironmentSelfTestAttempt.NewestVersion.get -> Nvt.Core.Launcher.Contracts.ManagedAppVersion?
+Nvt.Core.Launcher.Integration.VersionEnvironmentSelfTestAttempt.PackageIssue.get -> Nvt.Core.Launcher.Contracts.ManagedVersionInstallIssue?
+Nvt.Core.Launcher.Integration.VersionEnvironmentSelfTestAttempt.SourceRoot.get -> string!
+Nvt.Core.Launcher.Integration.VersionEnvironmentSelfTestAttempt.Status.get -> Nvt.Core.Launcher.Integration.UpdateSourceRegistryEntryStatus
+Nvt.Core.Launcher.Integration.VersionEnvironmentSelfTestResult
+Nvt.Core.Launcher.Integration.VersionEnvironmentSelfTestResult.AcceptedRegistryRevision.get -> long?
+Nvt.Core.Launcher.Integration.VersionEnvironmentSelfTestResult.Attempts.get -> System.Collections.Generic.IReadOnlyList<Nvt.Core.Launcher.Integration.VersionEnvironmentSelfTestAttempt!>!
+Nvt.Core.Launcher.Integration.VersionEnvironmentSelfTestResult.AuthorityIssue.get -> Nvt.Core.Launcher.Integration.UpdateSourceRegistryIssue
+Nvt.Core.Launcher.Integration.VersionEnvironmentSelfTestResult.IsSuccess.get -> bool
+Nvt.Core.Launcher.Integration.VersionEnvironmentSelfTestResult.RegistryIssue.get -> Nvt.Core.Launcher.Integration.UpdateSourceRegistryLoadIssue
+Nvt.Core.Launcher.Integration.VersionEnvironmentSelfTestResult.Replicas.get -> System.Collections.Generic.IReadOnlyList<Nvt.Core.Launcher.Integration.UpdateSourceRegistryReplicaObservation!>!
+Nvt.Core.Launcher.Integration.VersionInstallOperationResult
+Nvt.Core.Launcher.Integration.VersionInstallOperationResult.Install.get -> Nvt.Core.Launcher.Contracts.ManagedVersionInstallResult!
+Nvt.Core.Launcher.Integration.VersionInstallOperationResult.Install.init -> void
+Nvt.Core.Launcher.Integration.VersionInstallOperationResult.Snapshot.get -> Nvt.Core.Launcher.Integration.VersionManagementSnapshot!
+Nvt.Core.Launcher.Integration.VersionInstallOperationResult.Snapshot.init -> void
+Nvt.Core.Launcher.Integration.VersionInstallOperationResult.VersionInstallOperationResult(Nvt.Core.Launcher.Contracts.ManagedVersionInstallResult! Install, Nvt.Core.Launcher.Integration.VersionManagementSnapshot! Snapshot) -> void
+Nvt.Core.Launcher.Integration.VersionManagementExperience
+Nvt.Core.Launcher.Integration.VersionManagementExperience.AcknowledgeRetentionReviewAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Integration.VersionManagementSnapshot!>
+Nvt.Core.Launcher.Integration.VersionManagementExperience.CancelPendingActivationAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Integration.VersionManagementSnapshot!>
+Nvt.Core.Launcher.Integration.VersionManagementExperience.CheckAsync(bool isAutomatic, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Integration.VersionManagementSnapshot!>
+Nvt.Core.Launcher.Integration.VersionManagementExperience.CommitUpdateSourceAsync(string! sourceRoot, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Integration.VersionManagementSnapshot!>
+Nvt.Core.Launcher.Integration.VersionManagementExperience.DeleteAsync(Nvt.Core.Launcher.Contracts.ManagedAppVersion version, bool rollbackLossConfirmed, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Integration.VersionDeleteOperationResult!>
+Nvt.Core.Launcher.Integration.VersionManagementExperience.Dispose() -> void
+Nvt.Core.Launcher.Integration.VersionManagementExperience.InitializeAfterManagedReadyAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Integration.VersionManagementSnapshot!>
+Nvt.Core.Launcher.Integration.VersionManagementExperience.InitializeAsync(System.Threading.CancellationToken cancellationToken, bool isReadOnly = false) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Integration.VersionManagementSnapshot!>
+Nvt.Core.Launcher.Integration.VersionManagementExperience.InspectFreshInstallationAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Setup.FreshInstallationCandidateResult!>
+Nvt.Core.Launcher.Integration.VersionManagementExperience.InstallAsync(Nvt.Core.Launcher.Contracts.ManagedAppVersion version, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Integration.VersionInstallOperationResult!>
+Nvt.Core.Launcher.Integration.VersionManagementExperience.PrepareActivationAsync(Nvt.Core.Launcher.Contracts.ManagedAppVersion version, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Activation.VersionManagerState!>
+Nvt.Core.Launcher.Integration.VersionManagementExperience.ResumeRegistryAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Integration.VersionManagementSnapshot!>
+Nvt.Core.Launcher.Integration.VersionManagementExperience.ReverifyFreshInstallationAsync(Nvt.Core.Launcher.Setup.FreshInstallationCandidate! expected, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Setup.FreshInstallationCandidateResult!>
+Nvt.Core.Launcher.Integration.VersionManagementExperience.RunEnvironmentSelfTestAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Integration.VersionEnvironmentSelfTestResult!>
+Nvt.Core.Launcher.Integration.VersionManagementExperience.VersionManagementExperience(Nvt.Core.Launcher.Contracts.ManagedAppVersion currentAppVersion, string! managedRoot, string! statePath, Nvt.Core.Launcher.Persistence.IVersionManagerStateStore! stateStore, Nvt.Core.Launcher.Integration.IUpdateCatalogSource! catalogSource, Nvt.Core.Launcher.Activation.IManagedVersionRepository! repository, Nvt.Core.Launcher.Activation.ILauncherMutationFence! launcherFence, Nvt.Core.Launcher.Contracts.ProductDescriptor! descriptor, Nvt.Core.Launcher.Integration.VersionManagementLimits! limits, Nvt.Core.Launcher.Coordination.IManagedRetentionPolicy! retention, Nvt.Core.Launcher.Integration.IUpdateSourceRegistry? sourceRegistry = null) -> void
+Nvt.Core.Launcher.Integration.VersionManagementLimits
+Nvt.Core.Launcher.Integration.VersionManagementLimits.MaximumCatalogEntries.get -> int
+Nvt.Core.Launcher.Integration.VersionManagementLimits.MaximumPackageBytes.get -> long
+Nvt.Core.Launcher.Integration.VersionManagementLimits.MaximumRegistryEntries.get -> int
+Nvt.Core.Launcher.Integration.VersionManagementLimits.MaximumRegistryIdCharacters.get -> int
+Nvt.Core.Launcher.Integration.VersionManagementLimits.MaximumRelativePathCharacters.get -> int
+Nvt.Core.Launcher.Integration.VersionManagementLimits.MaximumReleaseNoteBytes.get -> int
+Nvt.Core.Launcher.Integration.VersionManagementLimits.VersionManagementLimits(int maximumCatalogEntries, long maximumPackageBytes, int maximumReleaseNoteBytes, int maximumRelativePathCharacters, int maximumRegistryEntries, int maximumRegistryIdCharacters) -> void
+Nvt.Core.Launcher.Integration.VersionManagementSnapshot
+Nvt.Core.Launcher.Integration.VersionManagementSnapshot.Catalog.get -> Nvt.Core.Launcher.Integration.UpdateCatalogSnapshot?
+Nvt.Core.Launcher.Integration.VersionManagementSnapshot.Catalog.init -> void
+Nvt.Core.Launcher.Integration.VersionManagementSnapshot.CatalogIssue.get -> Nvt.Core.Launcher.Integration.UpdateCatalogLoadIssue?
+Nvt.Core.Launcher.Integration.VersionManagementSnapshot.CatalogIssue.init -> void
+Nvt.Core.Launcher.Integration.VersionManagementSnapshot.Generation.get -> long
+Nvt.Core.Launcher.Integration.VersionManagementSnapshot.Generation.init -> void
+Nvt.Core.Launcher.Integration.VersionManagementSnapshot.Inventory.get -> Nvt.Core.Launcher.Activation.ManagedVersionInventory!
+Nvt.Core.Launcher.Integration.VersionManagementSnapshot.Inventory.init -> void
+Nvt.Core.Launcher.Integration.VersionManagementSnapshot.InventoryIssue.get -> Nvt.Core.Launcher.Activation.ManagedVersionInventoryReadIssue
+Nvt.Core.Launcher.Integration.VersionManagementSnapshot.InventoryIssue.init -> void
+Nvt.Core.Launcher.Integration.VersionManagementSnapshot.RegistryIssue.get -> Nvt.Core.Launcher.Integration.UpdateSourceRegistryIssue
+Nvt.Core.Launcher.Integration.VersionManagementSnapshot.RegistryIssue.init -> void
+Nvt.Core.Launcher.Integration.VersionManagementSnapshot.RegistryStatus.get -> Nvt.Core.Launcher.Integration.VersionRegistryStatus
+Nvt.Core.Launcher.Integration.VersionManagementSnapshot.RegistryStatus.init -> void
+Nvt.Core.Launcher.Integration.VersionManagementSnapshot.ShouldPromptForUpdate.get -> bool
+Nvt.Core.Launcher.Integration.VersionManagementSnapshot.ShouldPromptForUpdate.init -> void
+Nvt.Core.Launcher.Integration.VersionManagementSnapshot.SourceStatus.get -> Nvt.Core.Launcher.Integration.VersionSourceStatus
+Nvt.Core.Launcher.Integration.VersionManagementSnapshot.SourceStatus.init -> void
+Nvt.Core.Launcher.Integration.VersionManagementSnapshot.State.get -> Nvt.Core.Launcher.Activation.VersionManagerState?
+Nvt.Core.Launcher.Integration.VersionManagementSnapshot.State.init -> void
+Nvt.Core.Launcher.Integration.VersionManagementSnapshot.StateIssue.get -> Nvt.Core.Launcher.Activation.VersionManagerStateLoadIssue
+Nvt.Core.Launcher.Integration.VersionManagementSnapshot.StateIssue.init -> void
+Nvt.Core.Launcher.Integration.VersionManagementSnapshot.VerifiedCandidate.get -> Nvt.Core.Launcher.Contracts.VerifiedUpdateCandidate?
+Nvt.Core.Launcher.Integration.VersionManagementSnapshot.VerifiedCandidate.init -> void
+Nvt.Core.Launcher.Integration.VersionManagementSnapshot.VersionManagementSnapshot(Nvt.Core.Launcher.Activation.VersionManagerState? State, Nvt.Core.Launcher.Activation.ManagedVersionInventory! Inventory, Nvt.Core.Launcher.Integration.UpdateCatalogSnapshot? Catalog, Nvt.Core.Launcher.Contracts.VerifiedUpdateCandidate? VerifiedCandidate, Nvt.Core.Launcher.Integration.VersionSourceStatus SourceStatus, Nvt.Core.Launcher.Integration.UpdateCatalogLoadIssue? CatalogIssue, long Generation, bool ShouldPromptForUpdate, Nvt.Core.Launcher.Activation.VersionManagerStateLoadIssue StateIssue, Nvt.Core.Launcher.Activation.ManagedVersionInventoryReadIssue InventoryIssue = Nvt.Core.Launcher.Activation.ManagedVersionInventoryReadIssue.None, Nvt.Core.Launcher.Integration.VersionRegistryStatus RegistryStatus = Nvt.Core.Launcher.Integration.VersionRegistryStatus.NotConfigured, Nvt.Core.Launcher.Integration.UpdateSourceRegistryIssue RegistryIssue = Nvt.Core.Launcher.Integration.UpdateSourceRegistryIssue.None) -> void
+Nvt.Core.Launcher.Integration.VersionRegistryStatus
+Nvt.Core.Launcher.Integration.VersionRegistryStatus.DeprecatedRetained = 7 -> Nvt.Core.Launcher.Integration.VersionRegistryStatus
+Nvt.Core.Launcher.Integration.VersionRegistryStatus.Exhausted = 5 -> Nvt.Core.Launcher.Integration.VersionRegistryStatus
+Nvt.Core.Launcher.Integration.VersionRegistryStatus.FallbackSelected = 3 -> Nvt.Core.Launcher.Integration.VersionRegistryStatus
+Nvt.Core.Launcher.Integration.VersionRegistryStatus.LatestSelected = 2 -> Nvt.Core.Launcher.Integration.VersionRegistryStatus
+Nvt.Core.Launcher.Integration.VersionRegistryStatus.ManualPin = 1 -> Nvt.Core.Launcher.Integration.VersionRegistryStatus
+Nvt.Core.Launcher.Integration.VersionRegistryStatus.NotConfigured = 0 -> Nvt.Core.Launcher.Integration.VersionRegistryStatus
+Nvt.Core.Launcher.Integration.VersionRegistryStatus.Rejected = 6 -> Nvt.Core.Launcher.Integration.VersionRegistryStatus
+Nvt.Core.Launcher.Integration.VersionRegistryStatus.Unavailable = 4 -> Nvt.Core.Launcher.Integration.VersionRegistryStatus
+Nvt.Core.Launcher.Integration.VersionSourceStatus
+Nvt.Core.Launcher.Integration.VersionSourceStatus.Checking = 1 -> Nvt.Core.Launcher.Integration.VersionSourceStatus
+Nvt.Core.Launcher.Integration.VersionSourceStatus.Connected = 2 -> Nvt.Core.Launcher.Integration.VersionSourceStatus
+Nvt.Core.Launcher.Integration.VersionSourceStatus.Invalid = 5 -> Nvt.Core.Launcher.Integration.VersionSourceStatus
+Nvt.Core.Launcher.Integration.VersionSourceStatus.NotConfigured = 0 -> Nvt.Core.Launcher.Integration.VersionSourceStatus
+Nvt.Core.Launcher.Integration.VersionSourceStatus.Offline = 3 -> Nvt.Core.Launcher.Integration.VersionSourceStatus
+Nvt.Core.Launcher.Integration.VersionSourceStatus.PermissionDenied = 4 -> Nvt.Core.Launcher.Integration.VersionSourceStatus
 Nvt.Core.Launcher.Persistence.FileSystemVersionManagerWriteLease
 Nvt.Core.Launcher.Persistence.IVersionManagerStateStore
 Nvt.Core.Launcher.Persistence.IVersionManagerStateStore.SaveAsync(Nvt.Core.Launcher.Activation.VersionManagerState! state, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
@@ -647,6 +902,213 @@ Nvt.Core.Launcher.Persistence.VersionManagerWriteLeaseResult.HoldsStatePath(stri
 Nvt.Core.Launcher.Persistence.VersionManagerWriteLeaseResult.IsAcquired.get -> bool
 Nvt.Core.Launcher.Persistence.VersionManagerWriteLeaseResult.Issue.get -> Nvt.Core.Launcher.Persistence.VersionManagerWriteLeaseIssue
 Nvt.Core.Launcher.Persistence.VersionManagerWriteLeaseResult.VersionManagerWriteLeaseResult(Nvt.Core.Launcher.Persistence.VersionManagerWriteLeaseIssue issue, System.IDisposable? lease = null) -> void
+Nvt.Core.Launcher.Recovery.EmbeddedManagedDistributionPayloadSource
+Nvt.Core.Launcher.Recovery.EmbeddedManagedDistributionPayloadSource.AdmitEntryAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Setup.ManagedDistributionPayloadEntryAdmissionResult!>
+Nvt.Core.Launcher.Recovery.EmbeddedManagedDistributionPayloadSource.CaptureExactAsync(Nvt.Core.Launcher.Setup.ManagedDistributionPayloadIdentity! expected, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Setup.ManagedDistributionPayloadCaptureResult!>
+Nvt.Core.Launcher.Recovery.EmbeddedManagedDistributionPayloadSource.EmbeddedManagedDistributionPayloadSource(string! launcherPath, System.Func<System.IO.Stream?>! openDescriptor, System.Func<System.IO.Stream?>! openBootstrap, Nvt.Core.Launcher.Contracts.ProductDescriptor! descriptor, Nvt.Core.Launcher.Recovery.IManagedSetupPayloadDescriptorReader! descriptorReader, int maximumDescriptorBytes, long maximumExecutableBytes) -> void
+Nvt.Core.Launcher.Recovery.EmbeddedManagedDistributionPayloadSource.InspectAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Setup.ManagedDistributionPayloadInspectionResult!>
+Nvt.Core.Launcher.Recovery.FileSystemManagedFirstInstallationRootMaterializer
+Nvt.Core.Launcher.Recovery.FileSystemManagedFirstInstallationRootMaterializer.AdmitDestinationAsync(string! managedRoot, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Setup.ManagedFirstInstallationMaterializationIssue>
+Nvt.Core.Launcher.Recovery.FileSystemManagedFirstInstallationRootMaterializer.FileSystemManagedFirstInstallationRootMaterializer(Nvt.Core.Launcher.Repository.FileSystemManagedVersionRepository! repository, Nvt.Core.Launcher.Recovery.ManagedSetupLayout! layout, System.Func<string!, Nvt.Core.Launcher.Persistence.IVersionManagerStateStore!>! seedStoreFactory, Nvt.Core.Launcher.Recovery.IManagedSetupMarkerCodec! markerCodec, int maximumMarkerBytes, int maximumDescriptorBytes, long maximumExecutableBytes, System.Action<System.Exception!>? observerDiagnostics = null) -> void
+Nvt.Core.Launcher.Recovery.FileSystemManagedFirstInstallationRootMaterializer.MaterializeAsync(string! managedRoot, string! statePathIdentity, Nvt.Core.Launcher.Setup.IManagedDistributionPayloadCapture! payload, Nvt.Core.Launcher.Setup.FreshInstallationCandidate! candidate, Nvt.Core.Launcher.Activation.VersionManagerState! seed, System.IProgress<Nvt.Core.Launcher.Setup.ManagedFirstInstallationProgress>? progress, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Setup.ManagedFirstInstallationMaterializationResult!>
+Nvt.Core.Launcher.Recovery.FileSystemManagedFirstInstallationRootMaterializer.MaterializeAsync(string! managedRoot, string! statePathIdentity, Nvt.Core.Launcher.Setup.IManagedDistributionPayloadCapture! payload, Nvt.Core.Launcher.Setup.FreshInstallationCandidate! candidate, Nvt.Core.Launcher.Activation.VersionManagerState! seed, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Setup.ManagedFirstInstallationMaterializationResult!>
+Nvt.Core.Launcher.Recovery.FileSystemManagedInstallationRootProbe
+Nvt.Core.Launcher.Recovery.FileSystemManagedInstallationRootProbe.FileSystemManagedInstallationRootProbe() -> void
+Nvt.Core.Launcher.Recovery.FileSystemManagedInstallationRootProbe.ObserveAsync(string! managedRoot, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Setup.ManagedInstallationRootObservation!>
+Nvt.Core.Launcher.Recovery.FileSystemManagedProcessLifetimeProbe
+Nvt.Core.Launcher.Recovery.FileSystemManagedProcessLifetimeProbe.FileSystemManagedProcessLifetimeProbe(Nvt.Core.Launcher.Contracts.LauncherProtocolNames! protocolNames, string! jobNamePrefix) -> void
+Nvt.Core.Launcher.Recovery.FileSystemManagedProcessLifetimeProbe.ObserveAsync(string! statePath, Nvt.Core.Launcher.Coordination.ManagedProcessLifetimeKind kind, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Coordination.ManagedProcessLifetimeStatus>
+Nvt.Core.Launcher.Recovery.FileSystemManagedSetupRecoveryExecution
+Nvt.Core.Launcher.Recovery.FileSystemManagedSetupRecoveryExecution.ExecuteAsync(Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryExecutionRequest! request, Nvt.Core.Launcher.Persistence.VersionManagerWriteLeaseResult! writerLease, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryExecutionPortOutcome>
+Nvt.Core.Launcher.Recovery.FileSystemManagedSetupRecoveryExecution.FileSystemManagedSetupRecoveryExecution(Nvt.Core.Launcher.Recovery.IManagedSetupRecoveryStateReader! applicationStateReader, string! launcherStatePathSuffix, Nvt.Core.Launcher.Activation.ILauncherBootstrapStateStore! launcherStateStore, Nvt.Core.Launcher.Recovery.ManagedSetupLayout! layout, System.Func<string!, Nvt.Core.Launcher.Persistence.IVersionManagerStateStore!>! seedStoreFactory, Nvt.Core.Launcher.Contracts.IProductPackagePolicy! productPolicy, Nvt.Core.Launcher.Contracts.PackageVerificationLimits! limits, Nvt.Core.Launcher.Repository.IManagedVersionAdmissionCodec! admissionCodec) -> void
+Nvt.Core.Launcher.Recovery.FileSystemManagedSetupRecoveryExecution.ObserveAsync(Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryTransaction! transaction, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryEvidenceObservation!>
+Nvt.Core.Launcher.Recovery.FileSystemManagedSetupRecoveryProbe
+Nvt.Core.Launcher.Recovery.FileSystemManagedSetupRecoveryProbe.FileSystemManagedSetupRecoveryProbe(Nvt.Core.Launcher.Recovery.IManagedSetupMarkerCodec! markerCodec, int maximumMarkerBytes, int maximumDescriptorBytes) -> void
+Nvt.Core.Launcher.Recovery.FileSystemManagedSetupRecoveryProbe.ObserveAsync(string! managedRoot, string! statePathIdentity, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryFact!>
+Nvt.Core.Launcher.Recovery.IManagedProcessLifetimeProbe
+Nvt.Core.Launcher.Recovery.IManagedProcessLifetimeProbe.ObserveAsync(string! statePath, Nvt.Core.Launcher.Coordination.ManagedProcessLifetimeKind kind, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Coordination.ManagedProcessLifetimeStatus>
+Nvt.Core.Launcher.Recovery.IManagedSetupMarkerCodec
+Nvt.Core.Launcher.Recovery.IManagedSetupMarkerCodec.Decode(System.ReadOnlyMemory<byte> exactBytes) -> Nvt.Core.Launcher.Recovery.ManagedSetupMarker?
+Nvt.Core.Launcher.Recovery.IManagedSetupMarkerCodec.Encode(Nvt.Core.Launcher.Recovery.ManagedSetupMarker! marker) -> System.ReadOnlyMemory<byte>
+Nvt.Core.Launcher.Recovery.IManagedSetupPayloadDescriptorReader
+Nvt.Core.Launcher.Recovery.IManagedSetupPayloadDescriptorReader.ReadValidated(System.ReadOnlyMemory<byte> exactBytes) -> Nvt.Core.Launcher.Recovery.ManagedSetupPayloadDescriptor?
+Nvt.Core.Launcher.Recovery.IManagedSetupRecoveryEvidenceProbe
+Nvt.Core.Launcher.Recovery.IManagedSetupRecoveryEvidenceProbe.ObserveAsync(Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryTransaction! transaction, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryEvidenceObservation!>
+Nvt.Core.Launcher.Recovery.IManagedSetupRecoveryExecutionPort
+Nvt.Core.Launcher.Recovery.IManagedSetupRecoveryExecutionPort.ExecuteAsync(Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryExecutionRequest! request, Nvt.Core.Launcher.Persistence.VersionManagerWriteLeaseResult! writerLease, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryExecutionPortOutcome>
+Nvt.Core.Launcher.Recovery.IManagedSetupRecoveryProbe
+Nvt.Core.Launcher.Recovery.IManagedSetupRecoveryProbe.ObserveAsync(string! managedRoot, string! statePathIdentity, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryFact!>
+Nvt.Core.Launcher.Recovery.IManagedSetupRecoveryStateReader
+Nvt.Core.Launcher.Recovery.IManagedSetupRecoveryStateReader.StatePathIdentity.get -> string!
+Nvt.Core.Launcher.Recovery.IManagedSetupRecoveryStateStore
+Nvt.Core.Launcher.Recovery.ManagedInstallationRecoveryExperience
+Nvt.Core.Launcher.Recovery.ManagedInstallationRecoveryExperience.DiagnoseAsync(string! managedRoot, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryDiagnosis!>
+Nvt.Core.Launcher.Recovery.ManagedInstallationRecoveryExperience.ManagedInstallationRecoveryExperience(Nvt.Core.Launcher.Recovery.IManagedSetupRecoveryStateReader! stateReader, Nvt.Core.Launcher.Setup.IManagedInstallationRootProbe! rootProbe, Nvt.Core.Launcher.Recovery.IManagedSetupRecoveryProbe! markerProbe, Nvt.Core.Launcher.Recovery.IManagedProcessLifetimeProbe! lifetimeProbe, Nvt.Core.Launcher.Recovery.IManagedSetupRecoveryEvidenceProbe! evidenceProbe) -> void
+Nvt.Core.Launcher.Recovery.ManagedSetupEmbeddedBootstrap
+Nvt.Core.Launcher.Recovery.ManagedSetupEmbeddedBootstrap.InstalledFileName.get -> string!
+Nvt.Core.Launcher.Recovery.ManagedSetupEmbeddedBootstrap.InstalledFileName.init -> void
+Nvt.Core.Launcher.Recovery.ManagedSetupEmbeddedBootstrap.ManagedSetupEmbeddedBootstrap(string! InstalledFileName, long Size, string! Sha256, string! SourceCommit) -> void
+Nvt.Core.Launcher.Recovery.ManagedSetupEmbeddedBootstrap.Sha256.get -> string!
+Nvt.Core.Launcher.Recovery.ManagedSetupEmbeddedBootstrap.Sha256.init -> void
+Nvt.Core.Launcher.Recovery.ManagedSetupEmbeddedBootstrap.Size.get -> long
+Nvt.Core.Launcher.Recovery.ManagedSetupEmbeddedBootstrap.Size.init -> void
+Nvt.Core.Launcher.Recovery.ManagedSetupEmbeddedBootstrap.SourceCommit.get -> string!
+Nvt.Core.Launcher.Recovery.ManagedSetupEmbeddedBootstrap.SourceCommit.init -> void
+Nvt.Core.Launcher.Recovery.ManagedSetupLayout
+Nvt.Core.Launcher.Recovery.ManagedSetupLayout.BootstrapFileName.get -> string!
+Nvt.Core.Launcher.Recovery.ManagedSetupLayout.Descriptor.get -> Nvt.Core.Launcher.Contracts.ProductDescriptor!
+Nvt.Core.Launcher.Recovery.ManagedSetupLayout.DistributionLauncherFileName.get -> string!
+Nvt.Core.Launcher.Recovery.ManagedSetupLayout.ManagedSetupLayout(Nvt.Core.Launcher.Contracts.ProductDescriptor! descriptor, string! distributionLauncherFileName, string! seedFileName, string! writeProbePrefix) -> void
+Nvt.Core.Launcher.Recovery.ManagedSetupLayout.SeedFileName.get -> string!
+Nvt.Core.Launcher.Recovery.ManagedSetupMarker
+Nvt.Core.Launcher.Recovery.ManagedSetupMarker.Candidate.get -> Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryCandidateIdentity!
+Nvt.Core.Launcher.Recovery.ManagedSetupMarker.Candidate.init -> void
+Nvt.Core.Launcher.Recovery.ManagedSetupMarker.ManagedRootIdentity.get -> string!
+Nvt.Core.Launcher.Recovery.ManagedSetupMarker.ManagedRootIdentity.init -> void
+Nvt.Core.Launcher.Recovery.ManagedSetupMarker.ManagedSetupMarker(string! TransactionId, string! ManagedRootIdentity, string! StatePathIdentity, Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryPayloadIdentity! Payload, Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryCandidateIdentity! Candidate, System.Collections.Generic.IReadOnlyList<string!>! OwnedPaths, string! Phase) -> void
+Nvt.Core.Launcher.Recovery.ManagedSetupMarker.OwnedPaths.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Nvt.Core.Launcher.Recovery.ManagedSetupMarker.OwnedPaths.init -> void
+Nvt.Core.Launcher.Recovery.ManagedSetupMarker.Payload.get -> Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryPayloadIdentity!
+Nvt.Core.Launcher.Recovery.ManagedSetupMarker.Payload.init -> void
+Nvt.Core.Launcher.Recovery.ManagedSetupMarker.Phase.get -> string!
+Nvt.Core.Launcher.Recovery.ManagedSetupMarker.Phase.init -> void
+Nvt.Core.Launcher.Recovery.ManagedSetupMarker.StatePathIdentity.get -> string!
+Nvt.Core.Launcher.Recovery.ManagedSetupMarker.StatePathIdentity.init -> void
+Nvt.Core.Launcher.Recovery.ManagedSetupMarker.TransactionId.get -> string!
+Nvt.Core.Launcher.Recovery.ManagedSetupMarker.TransactionId.init -> void
+Nvt.Core.Launcher.Recovery.ManagedSetupPayloadDescriptor
+Nvt.Core.Launcher.Recovery.ManagedSetupPayloadDescriptor.Bootstrap.get -> Nvt.Core.Launcher.Recovery.ManagedSetupEmbeddedBootstrap!
+Nvt.Core.Launcher.Recovery.ManagedSetupPayloadDescriptor.Bootstrap.init -> void
+Nvt.Core.Launcher.Recovery.ManagedSetupPayloadDescriptor.LauncherVersion.get -> string!
+Nvt.Core.Launcher.Recovery.ManagedSetupPayloadDescriptor.LauncherVersion.init -> void
+Nvt.Core.Launcher.Recovery.ManagedSetupPayloadDescriptor.ManagedSetupPayloadDescriptor(string! LauncherVersion, string! SourceCommit, Nvt.Core.Launcher.Recovery.ManagedSetupEmbeddedBootstrap! Bootstrap) -> void
+Nvt.Core.Launcher.Recovery.ManagedSetupPayloadDescriptor.SourceCommit.get -> string!
+Nvt.Core.Launcher.Recovery.ManagedSetupPayloadDescriptor.SourceCommit.init -> void
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryAction
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryAction.ConvergeReady = 0 -> Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryAction
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryAction.RemoveIncompleteInstallation = 1 -> Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryAction
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryCandidateIdentity
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryCandidateIdentity.CatalogDigest.get -> string!
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryCandidateIdentity.CatalogDigest.init -> void
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryCandidateIdentity.CatalogLatestVersion.get -> string!
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryCandidateIdentity.CatalogLatestVersion.init -> void
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryCandidateIdentity.CatalogPath.get -> string!
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryCandidateIdentity.CatalogPath.init -> void
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryCandidateIdentity.CatalogSchemaVersion.get -> int
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryCandidateIdentity.CatalogSchemaVersion.init -> void
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryCandidateIdentity.EntryIdentity.get -> string!
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryCandidateIdentity.EntryIdentity.init -> void
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryCandidateIdentity.ManagedSetupRecoveryCandidateIdentity(long RegistryRevision, string! RegistryDigest, int CatalogSchemaVersion, string! CatalogLatestVersion, string! CatalogDigest, string! CatalogPath, string! RegistryId, string! SourceRoot, string! SourceStatus, string! Version, string! PackagePath, long PackageSize, string! PackageSha256, string! ReleaseManifestSha256, string! EntryIdentity) -> void
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryCandidateIdentity.PackagePath.get -> string!
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryCandidateIdentity.PackagePath.init -> void
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryCandidateIdentity.PackageSha256.get -> string!
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryCandidateIdentity.PackageSha256.init -> void
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryCandidateIdentity.PackageSize.get -> long
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryCandidateIdentity.PackageSize.init -> void
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryCandidateIdentity.RegistryDigest.get -> string!
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryCandidateIdentity.RegistryDigest.init -> void
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryCandidateIdentity.RegistryId.get -> string!
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryCandidateIdentity.RegistryId.init -> void
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryCandidateIdentity.RegistryRevision.get -> long
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryCandidateIdentity.RegistryRevision.init -> void
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryCandidateIdentity.ReleaseManifestSha256.get -> string!
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryCandidateIdentity.ReleaseManifestSha256.init -> void
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryCandidateIdentity.SourceRoot.get -> string!
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryCandidateIdentity.SourceRoot.init -> void
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryCandidateIdentity.SourceStatus.get -> string!
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryCandidateIdentity.SourceStatus.init -> void
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryCandidateIdentity.Version.get -> string!
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryCandidateIdentity.Version.init -> void
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryDiagnosis
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryDiagnosis.Outcome.get -> Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryOutcome
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryDiagnosis.Plan.get -> Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryPlan?
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryDiagnosis.Transaction.get -> Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryTransaction?
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryEvidenceIssue
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryEvidenceIssue.Invalid = 4 -> Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryEvidenceIssue
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryEvidenceIssue.None = 0 -> Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryEvidenceIssue
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryEvidenceIssue.PermissionDenied = 2 -> Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryEvidenceIssue
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryEvidenceIssue.SourceChanged = 3 -> Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryEvidenceIssue
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryEvidenceIssue.StateUnavailable = 1 -> Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryEvidenceIssue
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryEvidenceObservation
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryEvidenceObservation.Issue.get -> Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryEvidenceIssue
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryEvidenceObservation.ManagedSetupRecoveryEvidenceObservation(Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryEvidenceIssue issue) -> void
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryExecutionCoordinator
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryExecutionCoordinator.ExecuteAsync(Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryPlan! plan, Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryAction? confirmedAction, System.TimeSpan writerLeaseTimeout, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryExecutionResult!>
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryExecutionCoordinator.ManagedSetupRecoveryExecutionCoordinator(Nvt.Core.Launcher.Recovery.IManagedSetupRecoveryStateStore! stateStore, Nvt.Core.Launcher.Setup.IManagedInstallationRootProbe! rootProbe, Nvt.Core.Launcher.Recovery.IManagedSetupRecoveryProbe! markerProbe, Nvt.Core.Launcher.Recovery.IManagedProcessLifetimeProbe! lifetimeProbe, Nvt.Core.Launcher.Recovery.IManagedSetupRecoveryEvidenceProbe! evidenceProbe, Nvt.Core.Launcher.Recovery.IManagedSetupRecoveryExecutionPort! executionPort) -> void
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryExecutionOutcome
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryExecutionOutcome.Busy = 2 -> Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryExecutionOutcome
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryExecutionOutcome.Cancelled = 10 -> Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryExecutionOutcome
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryExecutionOutcome.Completed = 0 -> Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryExecutionOutcome
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryExecutionOutcome.ConfirmationRequired = 1 -> Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryExecutionOutcome
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryExecutionOutcome.HealthUnavailable = 4 -> Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryExecutionOutcome
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryExecutionOutcome.LifetimeActive = 3 -> Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryExecutionOutcome
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryExecutionOutcome.ManualInterventionRequired = 9 -> Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryExecutionOutcome
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryExecutionOutcome.PermissionDenied = 6 -> Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryExecutionOutcome
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryExecutionOutcome.RecoveryRequired = 8 -> Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryExecutionOutcome
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryExecutionOutcome.SourceChanged = 7 -> Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryExecutionOutcome
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryExecutionOutcome.StateUnavailable = 5 -> Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryExecutionOutcome
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryExecutionPortOutcome
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryExecutionPortOutcome.Cancelled = 7 -> Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryExecutionPortOutcome
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryExecutionPortOutcome.Completed = 0 -> Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryExecutionPortOutcome
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryExecutionPortOutcome.HealthUnavailable = 1 -> Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryExecutionPortOutcome
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryExecutionPortOutcome.ManualInterventionRequired = 6 -> Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryExecutionPortOutcome
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryExecutionPortOutcome.PermissionDenied = 3 -> Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryExecutionPortOutcome
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryExecutionPortOutcome.RecoveryRequired = 5 -> Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryExecutionPortOutcome
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryExecutionPortOutcome.SourceChanged = 4 -> Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryExecutionPortOutcome
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryExecutionPortOutcome.StateUnavailable = 2 -> Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryExecutionPortOutcome
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryExecutionRequest
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryExecutionRequest.Action.get -> Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryAction
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryExecutionResult
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryExecutionResult.ManagedSetupRecoveryExecutionResult(Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryExecutionOutcome Outcome) -> void
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryExecutionResult.Outcome.get -> Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryExecutionOutcome
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryExecutionResult.Outcome.init -> void
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryFact
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryFact.Kind.get -> Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryFactKind
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryFact.Transaction.get -> Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryTransaction?
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryFactKind
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryFactKind.Absent = 0 -> Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryFactKind
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryFactKind.AccessDenied = 4 -> Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryFactKind
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryFactKind.Changed = 5 -> Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryFactKind
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryFactKind.Exact = 1 -> Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryFactKind
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryFactKind.IdentityMismatch = 3 -> Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryFactKind
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryFactKind.Malformed = 2 -> Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryFactKind
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryFactKind.Unavailable = 6 -> Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryFactKind
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryOutcome
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryOutcome.ActionAvailable = 1 -> Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryOutcome
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryOutcome.Busy = 2 -> Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryOutcome
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryOutcome.HealthUnavailable = 3 -> Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryOutcome
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryOutcome.ManualInterventionRequired = 4 -> Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryOutcome
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryOutcome.NoRecoveryNeeded = 0 -> Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryOutcome
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryPayloadIdentity
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryPayloadIdentity.BootstrapFileName.get -> string!
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryPayloadIdentity.BootstrapFileName.init -> void
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryPayloadIdentity.BootstrapSha256.get -> string!
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryPayloadIdentity.BootstrapSha256.init -> void
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryPayloadIdentity.BootstrapSize.get -> long
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryPayloadIdentity.BootstrapSize.init -> void
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryPayloadIdentity.DescriptorSha256.get -> string!
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryPayloadIdentity.DescriptorSha256.init -> void
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryPayloadIdentity.DescriptorSize.get -> long
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryPayloadIdentity.DescriptorSize.init -> void
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryPayloadIdentity.LauncherSha256.get -> string!
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryPayloadIdentity.LauncherSha256.init -> void
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryPayloadIdentity.LauncherSize.get -> long
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryPayloadIdentity.LauncherSize.init -> void
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryPayloadIdentity.ManagedSetupRecoveryPayloadIdentity(long LauncherSize, string! LauncherSha256, long DescriptorSize, string! DescriptorSha256, string! BootstrapFileName, long BootstrapSize, string! BootstrapSha256) -> void
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryPhase
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryPhase.BootstrapLaunchRecorded = 2 -> Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryPhase
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryPhase.RootPromoted = 1 -> Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryPhase
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryPhase.Staging = 0 -> Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryPhase
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryPlan
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryPlan.Action.get -> Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryAction
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryTransaction
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryTransaction.Candidate.get -> Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryCandidateIdentity!
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryTransaction.ManagedRootIdentity.get -> string!
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryTransaction.OwnedPaths.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryTransaction.Payload.get -> Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryPayloadIdentity!
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryTransaction.Phase.get -> Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryPhase
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryTransaction.StatePathIdentity.get -> string!
+Nvt.Core.Launcher.Recovery.ManagedSetupRecoveryTransaction.TransactionId.get -> string!
 Nvt.Core.Launcher.Repository.ActiveLauncherAdmission
 Nvt.Core.Launcher.Repository.ActiveLauncherAdmission.ExecutableRelativePath.get -> string!
 Nvt.Core.Launcher.Repository.ActiveLauncherAdmission.LauncherVersion.get -> Nvt.Core.Launcher.Contracts.ManagedAppVersion
@@ -719,6 +1181,252 @@ Nvt.Core.Launcher.Repository.LauncherInstallationSelfTestResult.ActiveLauncher.g
 Nvt.Core.Launcher.Repository.LauncherInstallationSelfTestResult.Bootstrap.get -> Nvt.Core.Launcher.Repository.ImmutableBootstrapObservation?
 Nvt.Core.Launcher.Repository.LauncherInstallationSelfTestResult.IsHealthy.get -> bool
 Nvt.Core.Launcher.Repository.LauncherInstallationSelfTestResult.Issue.get -> Nvt.Core.Launcher.Repository.LauncherInstallationSelfTestIssue
+Nvt.Core.Launcher.Repository.RepositoryPathSafety
+Nvt.Core.Launcher.Setup.FreshInstallationCandidate
+Nvt.Core.Launcher.Setup.FreshInstallationCandidate.FreshInstallationCandidate(Nvt.Core.Launcher.Setup.FreshInstallationCandidateIdentity! identity, Nvt.Core.Launcher.Contracts.UpdateCatalogVersionSnapshot! package, Nvt.Core.Launcher.Contracts.VerifiedUpdateCandidate! verifiedCandidate) -> void
+Nvt.Core.Launcher.Setup.FreshInstallationCandidate.Identity.get -> Nvt.Core.Launcher.Setup.FreshInstallationCandidateIdentity!
+Nvt.Core.Launcher.Setup.FreshInstallationCandidate.Package.get -> Nvt.Core.Launcher.Contracts.UpdateCatalogVersionSnapshot!
+Nvt.Core.Launcher.Setup.FreshInstallationCandidateIdentity
+Nvt.Core.Launcher.Setup.FreshInstallationCandidateIdentity.CatalogDigest.get -> string!
+Nvt.Core.Launcher.Setup.FreshInstallationCandidateIdentity.CatalogLatestVersion.get -> Nvt.Core.Launcher.Contracts.ManagedAppVersion
+Nvt.Core.Launcher.Setup.FreshInstallationCandidateIdentity.CatalogPath.get -> string!
+Nvt.Core.Launcher.Setup.FreshInstallationCandidateIdentity.CatalogSchemaVersion.get -> int
+Nvt.Core.Launcher.Setup.FreshInstallationCandidateIdentity.FreshInstallationCandidateIdentity(int maximumRegistryIdCharacters, string! registryId, long registryRevision, string! registryDigest, int catalogSchemaVersion, Nvt.Core.Launcher.Contracts.ManagedAppVersion catalogLatestVersion, string! catalogDigest, string! catalogPath, string! sourceRoot, Nvt.Core.Launcher.Setup.FreshInstallationSourceStatus sourceStatus, string! packagePath, long packageSize, string! packageSha256, string! releaseManifestSha256) -> void
+Nvt.Core.Launcher.Setup.FreshInstallationCandidateIdentity.PackagePath.get -> string!
+Nvt.Core.Launcher.Setup.FreshInstallationCandidateIdentity.PackageSha256.get -> string!
+Nvt.Core.Launcher.Setup.FreshInstallationCandidateIdentity.PackageSize.get -> long
+Nvt.Core.Launcher.Setup.FreshInstallationCandidateIdentity.RegistryDigest.get -> string!
+Nvt.Core.Launcher.Setup.FreshInstallationCandidateIdentity.RegistryId.get -> string!
+Nvt.Core.Launcher.Setup.FreshInstallationCandidateIdentity.RegistryRevision.get -> long
+Nvt.Core.Launcher.Setup.FreshInstallationCandidateIdentity.ReleaseManifestSha256.get -> string!
+Nvt.Core.Launcher.Setup.FreshInstallationCandidateIdentity.SourceRoot.get -> string!
+Nvt.Core.Launcher.Setup.FreshInstallationCandidateIdentity.SourceStatus.get -> Nvt.Core.Launcher.Setup.FreshInstallationSourceStatus
+Nvt.Core.Launcher.Setup.FreshInstallationCandidateIssue
+Nvt.Core.Launcher.Setup.FreshInstallationCandidateIssue.CandidateUnavailable = 4 -> Nvt.Core.Launcher.Setup.FreshInstallationCandidateIssue
+Nvt.Core.Launcher.Setup.FreshInstallationCandidateIssue.None = 0 -> Nvt.Core.Launcher.Setup.FreshInstallationCandidateIssue
+Nvt.Core.Launcher.Setup.FreshInstallationCandidateIssue.RegistryNotConfigured = 1 -> Nvt.Core.Launcher.Setup.FreshInstallationCandidateIssue
+Nvt.Core.Launcher.Setup.FreshInstallationCandidateIssue.SourceChanged = 5 -> Nvt.Core.Launcher.Setup.FreshInstallationCandidateIssue
+Nvt.Core.Launcher.Setup.FreshInstallationCandidateIssue.SourceRejected = 3 -> Nvt.Core.Launcher.Setup.FreshInstallationCandidateIssue
+Nvt.Core.Launcher.Setup.FreshInstallationCandidateIssue.SourceUnavailable = 2 -> Nvt.Core.Launcher.Setup.FreshInstallationCandidateIssue
+Nvt.Core.Launcher.Setup.FreshInstallationCandidateResult
+Nvt.Core.Launcher.Setup.FreshInstallationCandidateResult.Candidate.get -> Nvt.Core.Launcher.Setup.FreshInstallationCandidate?
+Nvt.Core.Launcher.Setup.FreshInstallationCandidateResult.Candidate.init -> void
+Nvt.Core.Launcher.Setup.FreshInstallationCandidateResult.FreshInstallationCandidateResult(Nvt.Core.Launcher.Setup.FreshInstallationCandidate? Candidate, Nvt.Core.Launcher.Setup.FreshInstallationCandidateIssue Issue) -> void
+Nvt.Core.Launcher.Setup.FreshInstallationCandidateResult.IsSuccess.get -> bool
+Nvt.Core.Launcher.Setup.FreshInstallationCandidateResult.Issue.get -> Nvt.Core.Launcher.Setup.FreshInstallationCandidateIssue
+Nvt.Core.Launcher.Setup.FreshInstallationCandidateResult.Issue.init -> void
+Nvt.Core.Launcher.Setup.FreshInstallationSourceStatus
+Nvt.Core.Launcher.Setup.FreshInstallationSourceStatus.Available = 1 -> Nvt.Core.Launcher.Setup.FreshInstallationSourceStatus
+Nvt.Core.Launcher.Setup.FreshInstallationSourceStatus.Deprecated = 2 -> Nvt.Core.Launcher.Setup.FreshInstallationSourceStatus
+Nvt.Core.Launcher.Setup.FreshInstallationSourceStatus.Latest = 0 -> Nvt.Core.Launcher.Setup.FreshInstallationSourceStatus
+Nvt.Core.Launcher.Setup.IFreshInstallationCandidateSource
+Nvt.Core.Launcher.Setup.IFreshInstallationCandidateSource.InspectFreshInstallationAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Setup.FreshInstallationCandidateResult!>
+Nvt.Core.Launcher.Setup.IFreshInstallationCandidateSource.ReverifyFreshInstallationAsync(Nvt.Core.Launcher.Setup.FreshInstallationCandidate! expected, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Setup.FreshInstallationCandidateResult!>
+Nvt.Core.Launcher.Setup.IManagedDistributionPayloadCapture
+Nvt.Core.Launcher.Setup.IManagedDistributionPayloadCapture.Identity.get -> Nvt.Core.Launcher.Setup.ManagedDistributionPayloadIdentity!
+Nvt.Core.Launcher.Setup.IManagedDistributionPayloadSource
+Nvt.Core.Launcher.Setup.IManagedDistributionPayloadSource.AdmitEntryAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Setup.ManagedDistributionPayloadEntryAdmissionResult!>
+Nvt.Core.Launcher.Setup.IManagedDistributionPayloadSource.CaptureExactAsync(Nvt.Core.Launcher.Setup.ManagedDistributionPayloadIdentity! expected, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Setup.ManagedDistributionPayloadCaptureResult!>
+Nvt.Core.Launcher.Setup.IManagedDistributionPayloadSource.InspectAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Setup.ManagedDistributionPayloadInspectionResult!>
+Nvt.Core.Launcher.Setup.IManagedFirstInstallationRootMaterializer
+Nvt.Core.Launcher.Setup.IManagedFirstInstallationRootMaterializer.AdmitDestinationAsync(string! managedRoot, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Setup.ManagedFirstInstallationMaterializationIssue>
+Nvt.Core.Launcher.Setup.IManagedFirstInstallationRootMaterializer.MaterializeAsync(string! managedRoot, string! statePathIdentity, Nvt.Core.Launcher.Setup.IManagedDistributionPayloadCapture! payload, Nvt.Core.Launcher.Setup.FreshInstallationCandidate! candidate, Nvt.Core.Launcher.Activation.VersionManagerState! seed, System.IProgress<Nvt.Core.Launcher.Setup.ManagedFirstInstallationProgress>? progress, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Setup.ManagedFirstInstallationMaterializationResult!>
+Nvt.Core.Launcher.Setup.IManagedFirstInstallationRootMaterializer.MaterializeAsync(string! managedRoot, string! statePathIdentity, Nvt.Core.Launcher.Setup.IManagedDistributionPayloadCapture! payload, Nvt.Core.Launcher.Setup.FreshInstallationCandidate! candidate, Nvt.Core.Launcher.Activation.VersionManagerState! seed, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Setup.ManagedFirstInstallationMaterializationResult!>
+Nvt.Core.Launcher.Setup.IManagedInstallationRootProbe
+Nvt.Core.Launcher.Setup.IManagedInstallationRootProbe.ObserveAsync(string! managedRoot, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Setup.ManagedInstallationRootObservation!>
+Nvt.Core.Launcher.Setup.IManagedPromotedFirstInstallation
+Nvt.Core.Launcher.Setup.IManagedPromotedFirstInstallation.AcquireBootstrapLaunchLeaseAsync(Nvt.Core.Launcher.Contracts.ManagedImmutableBootstrapIdentity! expectedIdentity, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Contracts.ManagedExecutableLaunchLeaseResult!>
+Nvt.Core.Launcher.Setup.IManagedPromotedFirstInstallation.Admission.get -> Nvt.Core.Launcher.Contracts.ManagedVersionAdmission!
+Nvt.Core.Launcher.Setup.IManagedPromotedFirstInstallation.CompleteAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Setup.ManagedFirstInstallationTransactionIssue>
+Nvt.Core.Launcher.Setup.IManagedPromotedFirstInstallation.ManagedRoot.get -> string!
+Nvt.Core.Launcher.Setup.IManagedPromotedFirstInstallation.RecordBootstrapLaunchAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Setup.ManagedFirstInstallationTransactionIssue>
+Nvt.Core.Launcher.Setup.ManagedDistributionPayloadCaptureResult
+Nvt.Core.Launcher.Setup.ManagedDistributionPayloadCaptureResult.Capture.get -> Nvt.Core.Launcher.Setup.IManagedDistributionPayloadCapture?
+Nvt.Core.Launcher.Setup.ManagedDistributionPayloadCaptureResult.Capture.init -> void
+Nvt.Core.Launcher.Setup.ManagedDistributionPayloadCaptureResult.IsSuccess.get -> bool
+Nvt.Core.Launcher.Setup.ManagedDistributionPayloadCaptureResult.Issue.get -> Nvt.Core.Launcher.Setup.ManagedDistributionPayloadIssue
+Nvt.Core.Launcher.Setup.ManagedDistributionPayloadCaptureResult.Issue.init -> void
+Nvt.Core.Launcher.Setup.ManagedDistributionPayloadCaptureResult.ManagedDistributionPayloadCaptureResult(Nvt.Core.Launcher.Setup.IManagedDistributionPayloadCapture? Capture, Nvt.Core.Launcher.Setup.ManagedDistributionPayloadIssue Issue) -> void
+Nvt.Core.Launcher.Setup.ManagedDistributionPayloadEntryAdmissionResult
+Nvt.Core.Launcher.Setup.ManagedDistributionPayloadEntryAdmissionResult.Bootstrap.get -> Nvt.Core.Launcher.Contracts.ManagedImmutableBootstrapIdentity?
+Nvt.Core.Launcher.Setup.ManagedDistributionPayloadEntryAdmissionResult.Bootstrap.init -> void
+Nvt.Core.Launcher.Setup.ManagedDistributionPayloadEntryAdmissionResult.IsSuccess.get -> bool
+Nvt.Core.Launcher.Setup.ManagedDistributionPayloadEntryAdmissionResult.Issue.get -> Nvt.Core.Launcher.Setup.ManagedDistributionPayloadIssue
+Nvt.Core.Launcher.Setup.ManagedDistributionPayloadEntryAdmissionResult.Issue.init -> void
+Nvt.Core.Launcher.Setup.ManagedDistributionPayloadEntryAdmissionResult.LauncherVersion.get -> Nvt.Core.Launcher.Contracts.ManagedAppVersion
+Nvt.Core.Launcher.Setup.ManagedDistributionPayloadEntryAdmissionResult.LauncherVersion.init -> void
+Nvt.Core.Launcher.Setup.ManagedDistributionPayloadEntryAdmissionResult.ManagedDistributionPayloadEntryAdmissionResult(Nvt.Core.Launcher.Contracts.ManagedAppVersion LauncherVersion, Nvt.Core.Launcher.Contracts.ManagedImmutableBootstrapIdentity? Bootstrap, Nvt.Core.Launcher.Setup.ManagedDistributionPayloadIssue Issue) -> void
+Nvt.Core.Launcher.Setup.ManagedDistributionPayloadIdentity
+Nvt.Core.Launcher.Setup.ManagedDistributionPayloadIdentity.Bootstrap.get -> Nvt.Core.Launcher.Contracts.ManagedImmutableBootstrapIdentity!
+Nvt.Core.Launcher.Setup.ManagedDistributionPayloadIdentity.DescriptorSha256.get -> string!
+Nvt.Core.Launcher.Setup.ManagedDistributionPayloadIdentity.DescriptorSize.get -> long
+Nvt.Core.Launcher.Setup.ManagedDistributionPayloadIdentity.LauncherSha256.get -> string!
+Nvt.Core.Launcher.Setup.ManagedDistributionPayloadIdentity.LauncherSize.get -> long
+Nvt.Core.Launcher.Setup.ManagedDistributionPayloadIdentity.LauncherVersion.get -> Nvt.Core.Launcher.Contracts.ManagedAppVersion
+Nvt.Core.Launcher.Setup.ManagedDistributionPayloadIdentity.ManagedDistributionPayloadIdentity(long maximumDescriptorBytes, Nvt.Core.Launcher.Contracts.ManagedAppVersion launcherVersion, string! sourceCommit, long launcherSize, string! launcherSha256, long descriptorSize, string! descriptorSha256, Nvt.Core.Launcher.Contracts.ManagedImmutableBootstrapIdentity! bootstrap) -> void
+Nvt.Core.Launcher.Setup.ManagedDistributionPayloadIdentity.SourceCommit.get -> string!
+Nvt.Core.Launcher.Setup.ManagedDistributionPayloadInspectionResult
+Nvt.Core.Launcher.Setup.ManagedDistributionPayloadInspectionResult.Identity.get -> Nvt.Core.Launcher.Setup.ManagedDistributionPayloadIdentity?
+Nvt.Core.Launcher.Setup.ManagedDistributionPayloadInspectionResult.Identity.init -> void
+Nvt.Core.Launcher.Setup.ManagedDistributionPayloadInspectionResult.IsSuccess.get -> bool
+Nvt.Core.Launcher.Setup.ManagedDistributionPayloadInspectionResult.Issue.get -> Nvt.Core.Launcher.Setup.ManagedDistributionPayloadIssue
+Nvt.Core.Launcher.Setup.ManagedDistributionPayloadInspectionResult.Issue.init -> void
+Nvt.Core.Launcher.Setup.ManagedDistributionPayloadInspectionResult.ManagedDistributionPayloadInspectionResult(Nvt.Core.Launcher.Setup.ManagedDistributionPayloadIdentity? Identity, Nvt.Core.Launcher.Setup.ManagedDistributionPayloadIssue Issue) -> void
+Nvt.Core.Launcher.Setup.ManagedDistributionPayloadIssue
+Nvt.Core.Launcher.Setup.ManagedDistributionPayloadIssue.Changed = 3 -> Nvt.Core.Launcher.Setup.ManagedDistributionPayloadIssue
+Nvt.Core.Launcher.Setup.ManagedDistributionPayloadIssue.Invalid = 2 -> Nvt.Core.Launcher.Setup.ManagedDistributionPayloadIssue
+Nvt.Core.Launcher.Setup.ManagedDistributionPayloadIssue.None = 0 -> Nvt.Core.Launcher.Setup.ManagedDistributionPayloadIssue
+Nvt.Core.Launcher.Setup.ManagedDistributionPayloadIssue.Unavailable = 1 -> Nvt.Core.Launcher.Setup.ManagedDistributionPayloadIssue
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationExperience
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationExperience.InstallAndLaunchAsync(Nvt.Core.Launcher.Setup.ManagedFirstInstallationPlan! plan, System.IProgress<Nvt.Core.Launcher.Setup.ManagedFirstInstallationProgress>? progress, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Setup.ManagedFirstInstallationResult!>
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationExperience.InstallAndLaunchAsync(Nvt.Core.Launcher.Setup.ManagedFirstInstallationPlan! plan, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Setup.ManagedFirstInstallationResult!>
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationExperience.ManagedFirstInstallationExperience(string! statePathIdentity, Nvt.Core.Launcher.Persistence.IVersionManagerStateStore! stateStore, Nvt.Core.Launcher.Setup.IManagedInstallationRootProbe! rootProbe, Nvt.Core.Launcher.Setup.IManagedDistributionPayloadSource! payloadSource, Nvt.Core.Launcher.Setup.IFreshInstallationCandidateSource! candidateSource, Nvt.Core.Launcher.Setup.IManagedFirstInstallationRootMaterializer! rootMaterializer, Nvt.Core.Launcher.Transport.IImmutableBootstrapLeaseHandoff! handoff, System.TimeProvider? timeProvider = null, System.Action<System.Exception!>? observerDiagnostics = null) -> void
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationExperience.PrepareAsync(string! managedRoot, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Setup.ManagedFirstInstallationPlanResult!>
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationLaunchFailure
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationLaunchFailure.ExitCode.get -> int?
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationLaunchFailure.HasValidShape.get -> bool
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationLaunchFailure.Issue.get -> Nvt.Core.Launcher.Setup.ManagedFirstInstallationLaunchIssue
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationLaunchFailure.ManagedFirstInstallationLaunchFailure(Nvt.Core.Launcher.Setup.ManagedFirstInstallationLaunchStage Stage, Nvt.Core.Launcher.Setup.ManagedFirstInstallationLaunchIssue Issue, int? ExitCode = null) -> void
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationLaunchFailure.Stage.get -> Nvt.Core.Launcher.Setup.ManagedFirstInstallationLaunchStage
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationLaunchIssue
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationLaunchIssue.Busy = 3 -> Nvt.Core.Launcher.Setup.ManagedFirstInstallationLaunchIssue
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationLaunchIssue.Cancelled = 26 -> Nvt.Core.Launcher.Setup.ManagedFirstInstallationLaunchIssue
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationLaunchIssue.Damaged = 4 -> Nvt.Core.Launcher.Setup.ManagedFirstInstallationLaunchIssue
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationLaunchIssue.DamagedLauncher = 13 -> Nvt.Core.Launcher.Setup.ManagedFirstInstallationLaunchIssue
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationLaunchIssue.HealthUnavailable = 9 -> Nvt.Core.Launcher.Setup.ManagedFirstInstallationLaunchIssue
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationLaunchIssue.InvalidArguments = 18 -> Nvt.Core.Launcher.Setup.ManagedFirstInstallationLaunchIssue
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationLaunchIssue.InvalidInheritedContext = 20 -> Nvt.Core.Launcher.Setup.ManagedFirstInstallationLaunchIssue
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationLaunchIssue.InvalidReceipt = 2 -> Nvt.Core.Launcher.Setup.ManagedFirstInstallationLaunchIssue
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationLaunchIssue.InvalidState = 10 -> Nvt.Core.Launcher.Setup.ManagedFirstInstallationLaunchIssue
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationLaunchIssue.InvariantViolation = 19 -> Nvt.Core.Launcher.Setup.ManagedFirstInstallationLaunchIssue
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationLaunchIssue.ManagedRootMismatch = 11 -> Nvt.Core.Launcher.Setup.ManagedFirstInstallationLaunchIssue
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationLaunchIssue.MutationPending = 12 -> Nvt.Core.Launcher.Setup.ManagedFirstInstallationLaunchIssue
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationLaunchIssue.None = 0 -> Nvt.Core.Launcher.Setup.ManagedFirstInstallationLaunchIssue
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationLaunchIssue.ProtocolMismatch = 14 -> Nvt.Core.Launcher.Setup.ManagedFirstInstallationLaunchIssue
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationLaunchIssue.RecoveryRequired = 7 -> Nvt.Core.Launcher.Setup.ManagedFirstInstallationLaunchIssue
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationLaunchIssue.RollbackUnavailable = 15 -> Nvt.Core.Launcher.Setup.ManagedFirstInstallationLaunchIssue
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationLaunchIssue.RolledBack = 25 -> Nvt.Core.Launcher.Setup.ManagedFirstInstallationLaunchIssue
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationLaunchIssue.StartFailed = 5 -> Nvt.Core.Launcher.Setup.ManagedFirstInstallationLaunchIssue
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationLaunchIssue.StartNotAuthorized = 21 -> Nvt.Core.Launcher.Setup.ManagedFirstInstallationLaunchIssue
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationLaunchIssue.StateChanged = 16 -> Nvt.Core.Launcher.Setup.ManagedFirstInstallationLaunchIssue
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationLaunchIssue.StateUnavailable = 17 -> Nvt.Core.Launcher.Setup.ManagedFirstInstallationLaunchIssue
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationLaunchIssue.TerminationUnconfirmed = 24 -> Nvt.Core.Launcher.Setup.ManagedFirstInstallationLaunchIssue
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationLaunchIssue.TimedOut = 1 -> Nvt.Core.Launcher.Setup.ManagedFirstInstallationLaunchIssue
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationLaunchIssue.Unavailable = 6 -> Nvt.Core.Launcher.Setup.ManagedFirstInstallationLaunchIssue
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationLaunchIssue.UndefinedFailure = 22 -> Nvt.Core.Launcher.Setup.ManagedFirstInstallationLaunchIssue
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationLaunchIssue.UnknownExit = 23 -> Nvt.Core.Launcher.Setup.ManagedFirstInstallationLaunchIssue
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationLaunchStage
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationLaunchStage.ApplicationReady = 3 -> Nvt.Core.Launcher.Setup.ManagedFirstInstallationLaunchStage
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationLaunchStage.BootstrapStart = 1 -> Nvt.Core.Launcher.Setup.ManagedFirstInstallationLaunchStage
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationLaunchStage.LauncherAdmission = 2 -> Nvt.Core.Launcher.Setup.ManagedFirstInstallationLaunchStage
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationLaunchStage.None = 0 -> Nvt.Core.Launcher.Setup.ManagedFirstInstallationLaunchStage
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationLaunchStage.PostPromotion = 4 -> Nvt.Core.Launcher.Setup.ManagedFirstInstallationLaunchStage
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationMaterializationIssue
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationMaterializationIssue.InvalidDestination = 1 -> Nvt.Core.Launcher.Setup.ManagedFirstInstallationMaterializationIssue
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationMaterializationIssue.None = 0 -> Nvt.Core.Launcher.Setup.ManagedFirstInstallationMaterializationIssue
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationMaterializationIssue.PermissionDenied = 2 -> Nvt.Core.Launcher.Setup.ManagedFirstInstallationMaterializationIssue
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationMaterializationIssue.PromotionFailed = 5 -> Nvt.Core.Launcher.Setup.ManagedFirstInstallationMaterializationIssue
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationMaterializationIssue.RecoveryRequired = 6 -> Nvt.Core.Launcher.Setup.ManagedFirstInstallationMaterializationIssue
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationMaterializationIssue.SourceChanged = 4 -> Nvt.Core.Launcher.Setup.ManagedFirstInstallationMaterializationIssue
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationMaterializationIssue.SourceUnavailable = 3 -> Nvt.Core.Launcher.Setup.ManagedFirstInstallationMaterializationIssue
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationMaterializationIssue.StateUnavailable = 7 -> Nvt.Core.Launcher.Setup.ManagedFirstInstallationMaterializationIssue
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationMaterializationResult
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationMaterializationResult.Installation.get -> Nvt.Core.Launcher.Setup.IManagedPromotedFirstInstallation?
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationMaterializationResult.Installation.init -> void
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationMaterializationResult.IsSuccess.get -> bool
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationMaterializationResult.Issue.get -> Nvt.Core.Launcher.Setup.ManagedFirstInstallationMaterializationIssue
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationMaterializationResult.Issue.init -> void
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationMaterializationResult.ManagedFirstInstallationMaterializationResult(Nvt.Core.Launcher.Setup.IManagedPromotedFirstInstallation? Installation, Nvt.Core.Launcher.Setup.ManagedFirstInstallationMaterializationIssue Issue) -> void
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationOutcome
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationOutcome.Busy = 11 -> Nvt.Core.Launcher.Setup.ManagedFirstInstallationOutcome
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationOutcome.Cancelled = 15 -> Nvt.Core.Launcher.Setup.ManagedFirstInstallationOutcome
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationOutcome.CandidateUnavailable = 7 -> Nvt.Core.Launcher.Setup.ManagedFirstInstallationOutcome
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationOutcome.Completed = 2 -> Nvt.Core.Launcher.Setup.ManagedFirstInstallationOutcome
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationOutcome.InstalledButLaunchFailed = 13 -> Nvt.Core.Launcher.Setup.ManagedFirstInstallationOutcome
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationOutcome.InvalidDestination = 9 -> Nvt.Core.Launcher.Setup.ManagedFirstInstallationOutcome
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationOutcome.PayloadInvalid = 4 -> Nvt.Core.Launcher.Setup.ManagedFirstInstallationOutcome
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationOutcome.PayloadUnavailable = 3 -> Nvt.Core.Launcher.Setup.ManagedFirstInstallationOutcome
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationOutcome.PermissionDenied = 10 -> Nvt.Core.Launcher.Setup.ManagedFirstInstallationOutcome
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationOutcome.ReadyToInstall = 0 -> Nvt.Core.Launcher.Setup.ManagedFirstInstallationOutcome
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationOutcome.RecoveryRequired = 12 -> Nvt.Core.Launcher.Setup.ManagedFirstInstallationOutcome
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationOutcome.SourceChanged = 8 -> Nvt.Core.Launcher.Setup.ManagedFirstInstallationOutcome
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationOutcome.SourceRejected = 6 -> Nvt.Core.Launcher.Setup.ManagedFirstInstallationOutcome
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationOutcome.SourceUnavailable = 5 -> Nvt.Core.Launcher.Setup.ManagedFirstInstallationOutcome
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationOutcome.StateUnavailable = 14 -> Nvt.Core.Launcher.Setup.ManagedFirstInstallationOutcome
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationPlan
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationPlan.Candidate.get -> Nvt.Core.Launcher.Setup.FreshInstallationCandidate!
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationPlan.ManagedRoot.get -> string!
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationPlan.Payload.get -> Nvt.Core.Launcher.Setup.ManagedDistributionPayloadIdentity!
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationPlan.StatePathIdentity.get -> string!
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationPlanResult
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationPlanResult.IsReady.get -> bool
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationPlanResult.ManagedFirstInstallationPlanResult(Nvt.Core.Launcher.Setup.ManagedFirstInstallationPlan? Plan, Nvt.Core.Launcher.Setup.ManagedFirstInstallationOutcome Outcome) -> void
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationPlanResult.Outcome.get -> Nvt.Core.Launcher.Setup.ManagedFirstInstallationOutcome
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationPlanResult.Outcome.init -> void
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationPlanResult.Plan.get -> Nvt.Core.Launcher.Setup.ManagedFirstInstallationPlan?
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationPlanResult.Plan.init -> void
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationProgress
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationProgress.CompletedWork.get -> long
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationProgress.ManagedFirstInstallationProgress() -> void
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationProgress.ManagedFirstInstallationProgress(Nvt.Core.Launcher.Setup.ManagedFirstInstallationProgressStage stage, long completedWork, long? totalWork) -> void
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationProgress.Percent.get -> int?
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationProgress.Stage.get -> Nvt.Core.Launcher.Setup.ManagedFirstInstallationProgressStage
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationProgress.TotalWork.get -> long?
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationProgressStage
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationProgressStage.FinalizingInstallation = 5 -> Nvt.Core.Launcher.Setup.ManagedFirstInstallationProgressStage
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationProgressStage.InstallingPackage = 3 -> Nvt.Core.Launcher.Setup.ManagedFirstInstallationProgressStage
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationProgressStage.ReadingPackage = 1 -> Nvt.Core.Launcher.Setup.ManagedFirstInstallationProgressStage
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationProgressStage.RevalidatingSource = 0 -> Nvt.Core.Launcher.Setup.ManagedFirstInstallationProgressStage
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationProgressStage.StartingApplication = 6 -> Nvt.Core.Launcher.Setup.ManagedFirstInstallationProgressStage
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationProgressStage.VerifyingInstallation = 4 -> Nvt.Core.Launcher.Setup.ManagedFirstInstallationProgressStage
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationProgressStage.VerifyingPackage = 2 -> Nvt.Core.Launcher.Setup.ManagedFirstInstallationProgressStage
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationResult
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationResult.HasValidShape.get -> bool
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationResult.IsRecoveryOwned.get -> bool
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationResult.LaunchFailure.get -> Nvt.Core.Launcher.Setup.ManagedFirstInstallationLaunchFailure?
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationResult.ManagedFirstInstallationResult(Nvt.Core.Launcher.Setup.ManagedFirstInstallationOutcome Outcome, string! ManagedRoot, Nvt.Core.Launcher.Contracts.ManagedAppVersion Version, Nvt.Core.Launcher.Setup.ManagedFirstInstallationLaunchFailure? LaunchFailure = null) -> void
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationResult.ManagedRoot.get -> string!
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationResult.Outcome.get -> Nvt.Core.Launcher.Setup.ManagedFirstInstallationOutcome
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationResult.Version.get -> Nvt.Core.Launcher.Contracts.ManagedAppVersion
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationTransactionIssue
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationTransactionIssue.None = 0 -> Nvt.Core.Launcher.Setup.ManagedFirstInstallationTransactionIssue
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationTransactionIssue.RecoveryRequired = 1 -> Nvt.Core.Launcher.Setup.ManagedFirstInstallationTransactionIssue
+Nvt.Core.Launcher.Setup.ManagedFirstInstallationTransactionIssue.StateUnavailable = 2 -> Nvt.Core.Launcher.Setup.ManagedFirstInstallationTransactionIssue
+Nvt.Core.Launcher.Setup.ManagedInstallationRootObservation
+Nvt.Core.Launcher.Setup.ManagedInstallationRootObservation.ManagedInstallationRootObservation(Nvt.Core.Launcher.Setup.ManagedInstallationRootStatus Status) -> void
+Nvt.Core.Launcher.Setup.ManagedInstallationRootObservation.Status.get -> Nvt.Core.Launcher.Setup.ManagedInstallationRootStatus
+Nvt.Core.Launcher.Setup.ManagedInstallationRootObservation.Status.init -> void
+Nvt.Core.Launcher.Setup.ManagedInstallationRootStatus
+Nvt.Core.Launcher.Setup.ManagedInstallationRootStatus.Absent = 0 -> Nvt.Core.Launcher.Setup.ManagedInstallationRootStatus
+Nvt.Core.Launcher.Setup.ManagedInstallationRootStatus.InvalidDestination = 3 -> Nvt.Core.Launcher.Setup.ManagedInstallationRootStatus
+Nvt.Core.Launcher.Setup.ManagedInstallationRootStatus.PermissionDenied = 4 -> Nvt.Core.Launcher.Setup.ManagedInstallationRootStatus
+Nvt.Core.Launcher.Setup.ManagedInstallationRootStatus.Present = 1 -> Nvt.Core.Launcher.Setup.ManagedInstallationRootStatus
+Nvt.Core.Launcher.Setup.ManagedInstallationRootStatus.Residue = 2 -> Nvt.Core.Launcher.Setup.ManagedInstallationRootStatus
+Nvt.Core.Launcher.Setup.ManagedInstallationRootStatus.Unavailable = 5 -> Nvt.Core.Launcher.Setup.ManagedInstallationRootStatus
+Nvt.Core.Launcher.Setup.ManagedLauncherEntryCoordinator
+Nvt.Core.Launcher.Setup.ManagedLauncherEntryCoordinator.ManagedLauncherEntryCoordinator(string! defaultManagedRoot, Nvt.Core.Launcher.Persistence.IVersionManagerStateStore! stateStore, Nvt.Core.Launcher.Setup.IManagedInstallationRootProbe! rootProbe, Nvt.Core.Launcher.Setup.IManagedDistributionPayloadSource! payloadSource, Nvt.Core.Launcher.Contracts.ManagedAppVersion runningLauncherVersion, Nvt.Core.Launcher.Transport.IImmutableBootstrapHandoff! handoff, System.TimeProvider? timeProvider = null, System.Action<System.Exception!>? observerDiagnostics = null) -> void
+Nvt.Core.Launcher.Setup.ManagedLauncherEntryCoordinator.RunAsync(System.Action? showCheckingInstallation, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Setup.ManagedLauncherEntryResult!>
+Nvt.Core.Launcher.Setup.ManagedLauncherEntryCoordinator.RunAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Setup.ManagedLauncherEntryResult!>
+Nvt.Core.Launcher.Setup.ManagedLauncherEntryOutcome
+Nvt.Core.Launcher.Setup.ManagedLauncherEntryOutcome.Busy = 5 -> Nvt.Core.Launcher.Setup.ManagedLauncherEntryOutcome
+Nvt.Core.Launcher.Setup.ManagedLauncherEntryOutcome.HealthUnavailable = 6 -> Nvt.Core.Launcher.Setup.ManagedLauncherEntryOutcome
+Nvt.Core.Launcher.Setup.ManagedLauncherEntryOutcome.LaunchFailed = 7 -> Nvt.Core.Launcher.Setup.ManagedLauncherEntryOutcome
+Nvt.Core.Launcher.Setup.ManagedLauncherEntryOutcome.LaunchInstalled = 2 -> Nvt.Core.Launcher.Setup.ManagedLauncherEntryOutcome
+Nvt.Core.Launcher.Setup.ManagedLauncherEntryOutcome.PayloadInvalid = 1 -> Nvt.Core.Launcher.Setup.ManagedLauncherEntryOutcome
+Nvt.Core.Launcher.Setup.ManagedLauncherEntryOutcome.PayloadUnavailable = 0 -> Nvt.Core.Launcher.Setup.ManagedLauncherEntryOutcome
+Nvt.Core.Launcher.Setup.ManagedLauncherEntryOutcome.RecoveryRequired = 4 -> Nvt.Core.Launcher.Setup.ManagedLauncherEntryOutcome
+Nvt.Core.Launcher.Setup.ManagedLauncherEntryOutcome.SetupRequired = 3 -> Nvt.Core.Launcher.Setup.ManagedLauncherEntryOutcome
+Nvt.Core.Launcher.Setup.ManagedLauncherEntryOutcome.TerminationUnconfirmed = 8 -> Nvt.Core.Launcher.Setup.ManagedLauncherEntryOutcome
+Nvt.Core.Launcher.Setup.ManagedLauncherEntryResult
+Nvt.Core.Launcher.Setup.ManagedLauncherEntryResult.AdmissionElapsed.get -> System.TimeSpan
+Nvt.Core.Launcher.Setup.ManagedLauncherEntryResult.AdmissionElapsed.init -> void
+Nvt.Core.Launcher.Setup.ManagedLauncherEntryResult.ManagedLauncherEntryResult(Nvt.Core.Launcher.Setup.ManagedLauncherEntryOutcome Outcome, string? ManagedRoot, System.TimeSpan AdmissionElapsed, System.TimeSpan TotalElapsed) -> void
+Nvt.Core.Launcher.Setup.ManagedLauncherEntryResult.ManagedRoot.get -> string?
+Nvt.Core.Launcher.Setup.ManagedLauncherEntryResult.ManagedRoot.init -> void
+Nvt.Core.Launcher.Setup.ManagedLauncherEntryResult.Outcome.get -> Nvt.Core.Launcher.Setup.ManagedLauncherEntryOutcome
+Nvt.Core.Launcher.Setup.ManagedLauncherEntryResult.Outcome.init -> void
+Nvt.Core.Launcher.Setup.ManagedLauncherEntryResult.TotalElapsed.get -> System.TimeSpan
+Nvt.Core.Launcher.Setup.ManagedLauncherEntryResult.TotalElapsed.init -> void
 Nvt.Core.Launcher.Transport.AnonymousPipeManagedApplicationProcess
 Nvt.Core.Launcher.Transport.AnonymousPipeManagedApplicationProcess.AnonymousPipeManagedApplicationProcess(Nvt.Core.Launcher.Contracts.ProductDescriptor! descriptor, int maximumReadyLineCharacters, string! statePath, string! lifetimeJobNamePrefix) -> void
 Nvt.Core.Launcher.Transport.AnonymousPipeManagedApplicationProcess.GetLifetimeStatusAsync(string! managedRoot, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Coordination.ManagedProcessLifetimeStatus>
@@ -809,6 +1517,11 @@ Nvt.Core.Launcher.Transport.ImmutableBootstrapWaitBudget.ImmutableBootstrapWaitB
 Nvt.Core.Launcher.Transport.ImmutableBootstrapWaitBudget.ImmutableBootstrapWaitBudget(System.TimeSpan remainingOperation, System.TimeSpan remainingTotal) -> void
 Nvt.Core.Launcher.Transport.ImmutableBootstrapWaitBudget.RemainingOperation.get -> System.TimeSpan
 Nvt.Core.Launcher.Transport.ImmutableBootstrapWaitBudget.RemainingTotal.get -> System.TimeSpan
+Nvt.Core.Launcher.Transport.InheritedManagedBootstrapIdentityContext
+Nvt.Core.Launcher.Transport.InheritedManagedBootstrapIdentityContext.Apply(System.Diagnostics.ProcessStartInfo! startInfo, Nvt.Core.Launcher.Contracts.ManagedImmutableBootstrapIdentity! identity) -> void
+Nvt.Core.Launcher.Transport.InheritedManagedBootstrapIdentityContext.CaptureAndClear(System.Func<string!, string?>! read, System.Action<string!, string?>! clear) -> Nvt.Core.Launcher.Contracts.ManagedImmutableBootstrapIdentity?
+Nvt.Core.Launcher.Transport.InheritedManagedBootstrapIdentityContext.InheritedManagedBootstrapIdentityContext(Nvt.Core.Launcher.Contracts.ProductDescriptor! descriptor, int maximumSerializedCharacters) -> void
+Nvt.Core.Launcher.Transport.InheritedManagedBootstrapIdentityContext.MaximumSerializedCharacters.get -> int
 Nvt.Core.Launcher.Transport.InheritedManagedProcessLifetime
 Nvt.Core.Launcher.Transport.InheritedManagedProcessLifetime.Capture(string? statePath, Nvt.Core.Launcher.Coordination.ManagedProcessLifetimeKind kind, bool managedContextAdvertised) -> Nvt.Core.Launcher.Transport.IInheritedManagedProcessLifetimeCapture!
 Nvt.Core.Launcher.Transport.InheritedManagedProcessLifetime.InheritedManagedProcessLifetime(Nvt.Core.Launcher.Contracts.LauncherProtocolNames! protocolNames, string! lifetimeJobNamePrefix) -> void
@@ -841,9 +1554,22 @@ Nvt.Core.Launcher.Transport.LauncherReadyInheritanceOutcome
 Nvt.Core.Launcher.Transport.LauncherReadyInheritanceOutcome.Inherited = 1 -> Nvt.Core.Launcher.Transport.LauncherReadyInheritanceOutcome
 Nvt.Core.Launcher.Transport.LauncherReadyInheritanceOutcome.InvalidInheritedContext = 2 -> Nvt.Core.Launcher.Transport.LauncherReadyInheritanceOutcome
 Nvt.Core.Launcher.Transport.LauncherReadyInheritanceOutcome.NotInherited = 0 -> Nvt.Core.Launcher.Transport.LauncherReadyInheritanceOutcome
+Nvt.Core.Launcher.Transport.ManagedLifetimeProtocol
+Nvt.Core.Launcher.Transport.ManagedLifetimeProtocol.ManagedLifetimeProtocol(Nvt.Core.Launcher.Contracts.LauncherProtocolNames! names, string! jobNamePrefix) -> void
+Nvt.Core.Launcher.Transport.ManagedProcessLifetimeLease
+Nvt.Core.Launcher.Transport.ManagedProcessLifetimeLease.ApplyInheritedContext(System.Diagnostics.ProcessStartInfo! startInfo) -> void
+Nvt.Core.Launcher.Transport.ManagedProcessLifetimeLease.Dispose() -> void
+Nvt.Core.Launcher.Transport.ManagedProcessLifetimeLease.InheritedHandleValue.get -> nint
+Nvt.Core.Launcher.Transport.ManagedProcessLifetimeLease.TerminateTreeAndConfirmEmpty(System.TimeSpan timeout) -> bool
+Nvt.Core.Launcher.Transport.ManagedProcessLifetimeLease.TryReleaseAcceptedTree() -> bool
+Nvt.Core.Launcher.Transport.ManagedProcessLifetimeLeaseAcquisitionOutcome
+Nvt.Core.Launcher.Transport.ManagedProcessLifetimeLeaseAcquisitionOutcome.Acquired = 0 -> Nvt.Core.Launcher.Transport.ManagedProcessLifetimeLeaseAcquisitionOutcome
+Nvt.Core.Launcher.Transport.ManagedProcessLifetimeLeaseAcquisitionOutcome.Busy = 1 -> Nvt.Core.Launcher.Transport.ManagedProcessLifetimeLeaseAcquisitionOutcome
+Nvt.Core.Launcher.Transport.ManagedProcessLifetimeLeaseAcquisitionOutcome.Unavailable = 2 -> Nvt.Core.Launcher.Transport.ManagedProcessLifetimeLeaseAcquisitionOutcome
 Nvt.Core.Launcher.Transport.StableLauncherHandoff
 Nvt.Core.Launcher.Transport.StableLauncherHandoff.StableLauncherHandoff(Nvt.Core.Launcher.Contracts.ProductDescriptor! descriptor, long maximumExecutableBytes, int maximumBootstrapIdentityCharacters, string! lifetimeJobNamePrefix, string! managedRoot, string! statePath, System.TimeSpan maximumCleanupObservation, Nvt.Core.Launcher.Contracts.ManagedImmutableBootstrapIdentity? expectedIdentity = null) -> void
 Nvt.Core.Launcher.Transport.StableLauncherHandoff.StartAsync(string! managedRoot, Nvt.Core.Launcher.Contracts.ManagedImmutableBootstrapIdentity! expectedIdentity, Nvt.Core.Launcher.Contracts.IManagedExecutableLaunchLease! ownedLease, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Transport.ImmutableBootstrapStartResult!>
+Nvt.Core.Launcher.Transport.StableLauncherHandoff.StartAsync(string! managedRoot, Nvt.Core.Launcher.Contracts.ManagedImmutableBootstrapIdentity! expectedIdentity, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Transport.ImmutableBootstrapStartResult!>
 Nvt.Core.Launcher.Transport.StableLauncherHandoff.TryStartLauncherAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Transport.StableLauncherStartResult!>
 Nvt.Core.Launcher.Transport.StableLauncherStartOutcome
 Nvt.Core.Launcher.Transport.StableLauncherStartOutcome.ExitedImmediately = 2 -> Nvt.Core.Launcher.Transport.StableLauncherStartOutcome
@@ -857,6 +1583,16 @@ Nvt.Core.Launcher.Transport.StableLauncherStartResult.IsStarted.get -> bool
 Nvt.Core.Launcher.Transport.StableLauncherStartResult.Outcome.get -> Nvt.Core.Launcher.Transport.StableLauncherStartOutcome
 Nvt.Core.Launcher.Transport.StableLauncherStartResult.Outcome.init -> void
 Nvt.Core.Launcher.Transport.StableLauncherStartResult.StableLauncherStartResult(Nvt.Core.Launcher.Transport.StableLauncherStartOutcome Outcome, int? ExitCode = null) -> void
+Nvt.Core.Launcher.Windows.StableManagedExecutableLaunchLease
+Nvt.Core.Launcher.Windows.StableManagedExecutableLaunchLease.Dispose() -> void
+Nvt.Core.Launcher.Windows.StableManagedExecutableLaunchLease.ExecutablePath.get -> string!
+Nvt.Core.Launcher.Windows.StableManagedExecutableLaunchLease.TryValidateForStart() -> bool
+Nvt.Core.Launcher.Windows.StableManagedExecutableLaunchLease.WorkingDirectory.get -> string!
+Nvt.Core.Layout.BalancedWrapLayout
+Nvt.Core.Layout.WrapLayoutPlan
+Nvt.Core.Layout.WrapLayoutPlan.Height.get -> double
+Nvt.Core.Layout.WrapLayoutPlan.Positions.get -> System.Collections.Generic.IReadOnlyList<(double X, double Y)>!
+Nvt.Core.Layout.WrapLayoutPlan.Width.get -> double
 Nvt.Core.Lifecycle.CoalescedRefresh
 Nvt.Core.Lifecycle.CoalescedRefresh.CoalescedRefresh(System.Action<System.Action!>! schedule, System.Action! refresh) -> void
 Nvt.Core.Lifecycle.CoalescedRefresh.Request() -> void
@@ -1289,8 +2025,10 @@ Nvt.Core.Processes.ExternalProcessStartFailedException
 Nvt.Core.Processes.ExternalProcessStartFailedException.ExternalProcessStartFailedException(System.Exception! startException) -> void
 Nvt.Core.Processes.ExternalProcessStartInfo
 Nvt.Core.Processes.ExternalProcessStartInfo.Arguments.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Nvt.Core.Processes.ExternalProcessStartInfo.EnvironmentOverride.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>?
 Nvt.Core.Processes.ExternalProcessStartInfo.ExecutablePath.get -> string!
 Nvt.Core.Processes.ExternalProcessStartInfo.ExternalProcessStartInfo(string! executablePath, string! workingDirectory, System.Collections.Generic.IEnumerable<string!>! arguments, System.TimeSpan timeout) -> void
+Nvt.Core.Processes.ExternalProcessStartInfo.ExternalProcessStartInfo(string! executablePath, string! workingDirectory, System.Collections.Generic.IEnumerable<string!>! arguments, System.TimeSpan timeout, System.Collections.Generic.IReadOnlyDictionary<string!, string!>? environment) -> void
 Nvt.Core.Processes.ExternalProcessStartInfo.Timeout.get -> System.TimeSpan
 Nvt.Core.Processes.ExternalProcessStartInfo.WorkingDirectory.get -> string!
 Nvt.Core.Processes.IExternalProcessRunner
@@ -1302,6 +2040,7 @@ Nvt.Core.Processes.ProcessInheritedHandle.ProcessInheritedHandle() -> void
 Nvt.Core.Processes.ProcessInheritedHandle.ProcessInheritedHandle(string! environmentVariable, nint handle) -> void
 Nvt.Core.Processes.ProcessLaunchGate
 Nvt.Core.Processes.SystemExternalProcessRunner
+Nvt.Core.Processes.SystemExternalProcessRunner.RunAsync(Nvt.Core.Processes.ExternalProcessStartInfo! startInfo, System.IDisposable! releaseOnExit, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Processes.ExternalProcessResult!>
 Nvt.Core.Processes.SystemExternalProcessRunner.RunAsync(Nvt.Core.Processes.ExternalProcessStartInfo! startInfo, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Processes.ExternalProcessResult!>
 Nvt.Core.Processes.SystemExternalProcessRunner.SystemExternalProcessRunner() -> void
 Nvt.Core.Progress.BackgroundJobHandle<TProgress, TResult>
@@ -1365,6 +2104,7 @@ Nvt.Core.ReportList.IndexedReadOnlyList<T>.this[int index].get -> T!
 Nvt.Core.ReportList.MemoizedIndexedReadOnlyList<T>
 Nvt.Core.ReportList.MemoizedIndexedReadOnlyList<T>.Count.get -> int
 Nvt.Core.ReportList.MemoizedIndexedReadOnlyList<T>.GetEnumerator() -> System.Collections.Generic.IEnumerator<T!>!
+Nvt.Core.ReportList.MemoizedIndexedReadOnlyList<T>.MaterializedCount.get -> int
 Nvt.Core.ReportList.MemoizedIndexedReadOnlyList<T>.MemoizedIndexedReadOnlyList(int count, System.Func<int, T!>! factory) -> void
 Nvt.Core.ReportList.MemoizedIndexedReadOnlyList<T>.this[int index].get -> T!
 Nvt.Core.ReportList.ResettableObservableCollection<T>
@@ -1387,6 +2127,11 @@ Nvt.Core.RuntimeQuery.RuntimeQueryCommand.StartupValidator.get -> System.Func<Sy
 Nvt.Core.RuntimeQuery.RuntimeQueryCommand.StartupValidator.init -> void
 Nvt.Core.RuntimeQuery.RuntimeQueryCommand.StartupValueKey.get -> string?
 Nvt.Core.RuntimeQuery.RuntimeQueryCommand.StartupValueKey.init -> void
+Nvt.Core.RuntimeQuery.RuntimeQueryCommandDecision
+Nvt.Core.RuntimeQuery.RuntimeQueryCommandDecision.Accepted = 0 -> Nvt.Core.RuntimeQuery.RuntimeQueryCommandDecision
+Nvt.Core.RuntimeQuery.RuntimeQueryCommandDecision.NeedsConfirmation = 1 -> Nvt.Core.RuntimeQuery.RuntimeQueryCommandDecision
+Nvt.Core.RuntimeQuery.RuntimeQueryCommandDecision.Rejected = 2 -> Nvt.Core.RuntimeQuery.RuntimeQueryCommandDecision
+Nvt.Core.RuntimeQuery.RuntimeQueryCommandDecisions
 Nvt.Core.RuntimeQuery.RuntimeQueryCommandLine
 Nvt.Core.RuntimeQuery.RuntimeQueryCommandRisk
 Nvt.Core.RuntimeQuery.RuntimeQueryCommandRisk.ChangesState = 1 -> Nvt.Core.RuntimeQuery.RuntimeQueryCommandRisk
@@ -1507,6 +2252,9 @@ Nvt.Core.Startup.StartupTrace.Complete(string! finalStage, string! schemaVersion
 Nvt.Core.Startup.StartupTrace.ElapsedSinceManagedEntry.get -> System.TimeSpan?
 Nvt.Core.Startup.StartupTrace.IsEnabled.get -> bool
 Nvt.Core.Startup.StartupTrace.Mark(string! stage) -> void
+Nvt.Core.Theming.ColorContrast
+Nvt.Core.Theming.ColorMix
+Nvt.Core.Theming.ColorSeed
 Nvt.Core.Threading.UiEventRunner
 Nvt.Core.Threading.UiEventRunner.Run(string! operation, System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task!>! action, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> void
 Nvt.Core.Threading.UiEventRunner.RunAsync(string! operation, System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task!>! action, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
@@ -1524,8 +2272,10 @@ override Nvt.Core.Time.DelegateTimeProvider.GetTimestamp() -> long
 override Nvt.Core.Time.DelegateTimeProvider.GetUtcNow() -> System.DateTimeOffset
 override Nvt.Core.Time.DelegateTimeProvider.TimestampFrequency.get -> long
 static Nvt.Core.Csv.CsvQuoting.Quote(string! value) -> string!
+static Nvt.Core.Csv.CsvQuoting.QuoteAlways(string! value) -> string!
 static Nvt.Core.Files.BoundedFileReader.ReadAndHashAsync(System.IO.Stream! stream, long observedLength, Nvt.Core.Files.FileCaptureMode mode, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Files.BoundedReadResult>
 static Nvt.Core.Files.BoundedFileReader.ReadFileAsync(string! path, System.Collections.Generic.IReadOnlyList<string!>? allowedRoots, long maximumBytes, Nvt.Core.Files.FileCaptureMode mode, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Files.BoundedReadResult>
+static Nvt.Core.Files.RegularFileGuard.ReadUnixIdentity(string! path) -> (long Device, long Inode)?
 static Nvt.Core.Files.RegularFileGuard.RequireOpenHandle(Microsoft.Win32.SafeHandles.SafeFileHandle! handle, string! displayPath) -> void
 static Nvt.Core.Files.RegularFileGuard.RequirePath(string! path) -> void
 static Nvt.Core.Files.RootedPathGuard.IsUnderRoot(string! fullPath, string! root) -> bool
@@ -1535,8 +2285,26 @@ static Nvt.Core.Files.RootedPathGuard.ResolveExistingRoot(string! rootDirectory)
 static Nvt.Core.Files.RootedPathGuard.ResolveFileNameUnderRoot(string! fileName, string! rootDirectory) -> string!
 static Nvt.Core.Files.RootedPathGuard.ResolveFileUnderRoots(string! path, System.Collections.Generic.IReadOnlyList<string!>! allowedRoots, bool mustExist) -> string!
 static Nvt.Core.Files.RootedPathGuard.ResolveRoot(string! rootDirectory) -> string!
+static Nvt.Core.Files.Windows.WindowsFileHandles.CreateRelative(Microsoft.Win32.SafeHandles.SafeFileHandle! parent, string! name, uint desiredAccess, uint shareAccess, uint createOptions, uint createDisposition, out Microsoft.Win32.SafeHandles.SafeFileHandle! handle) -> int
+static Nvt.Core.Files.Windows.WindowsFileHandles.OpenIdentityHandle(string! path, out int nativeError) -> Microsoft.Win32.SafeHandles.SafeFileHandle!
+static Nvt.Core.Files.Windows.WindowsFileHandles.TryGetAttributes(Microsoft.Win32.SafeHandles.SafeFileHandle! handle, out System.IO.FileAttributes attributes, out int nativeError) -> bool
+static Nvt.Core.Files.Windows.WindowsFileHandles.TryGetIdentity(Microsoft.Win32.SafeHandles.SafeFileHandle! handle, out Nvt.Core.Files.Windows.WindowsStablePathIdentity identity, out int nativeError) -> bool
+static Nvt.Core.Files.Windows.WindowsFileLease.TryAcquire(string! absolutePath) -> Nvt.Core.Files.Windows.WindowsFileLease?
+static Nvt.Core.History.HistoryLayout.Create(System.Collections.Generic.IReadOnlyList<Nvt.Core.History.HistoryNode!>! nodes) -> System.Collections.Generic.IReadOnlyList<Nvt.Core.History.HistoryRowLayout!>!
+static Nvt.Core.Hosting.AppBuildChannel.IsDevelopmentVersion(string? informationalVersion) -> bool
+static Nvt.Core.Hosting.HostEnvironment.GetVariable(string! name) -> string?
+static Nvt.Core.Hosting.KnownFolders.GetLocalApplicationData() -> string!
+static Nvt.Core.IO.AtomicFileWriteScope.HasExactDirectoryPath(string! directoryPath) -> bool
+static Nvt.Core.IO.AtomicFileWriteScope.Open(string! destinationPath) -> Nvt.Core.IO.AtomicFileWriteScope!
+static Nvt.Core.IO.AtomicOutput.MoveAsync(string! source, string! target, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 static Nvt.Core.IO.AtomicOutput.WriteAsync(string! path, System.Func<System.IO.Stream!, System.Threading.CancellationToken, System.Threading.Tasks.Task!>! write, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 static Nvt.Core.IO.AtomicOutput.WriteBytesAsync(string! path, System.ReadOnlyMemory<byte> bytes, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+static Nvt.Core.IO.TextExportWriter.WriteAsync(string! path, string! text, bool includeBom, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+static Nvt.Core.Inputs.DecimalInputRules.ApplyDrag(decimal startValue, double deltaPixels, double pixelsPerStep, decimal step, bool snapToStep, decimal minimum, decimal maximum) -> decimal?
+static Nvt.Core.Inputs.DecimalInputRules.ApplySteps(decimal startValue, decimal steps, decimal step, bool snapToStep, decimal minimum, decimal maximum) -> decimal?
+static Nvt.Core.Inputs.DecimalInputRules.Clamp(decimal value, decimal minimum, decimal maximum) -> decimal
+static Nvt.Core.Inputs.DecimalInputRules.Format(decimal value, string? format) -> string!
+static Nvt.Core.Inputs.DecimalInputRules.TryParseText(string? text, decimal step, bool snapToStep, decimal minimum, decimal maximum, out decimal value) -> bool
 static Nvt.Core.Launcher.Activation.LauncherBootstrapState.Create(string! managedRootIdentity, Nvt.Core.Launcher.Contracts.ManagedLauncherIdentity? active, Nvt.Core.Launcher.Contracts.ManagedLauncherIdentity? lastKnownGood, Nvt.Core.Launcher.Activation.PendingLauncherActivation? pending, Nvt.Core.Launcher.Contracts.ManagedLauncherIdentity? failed) -> Nvt.Core.Launcher.Activation.LauncherBootstrapState!
 static Nvt.Core.Launcher.Activation.ManagedVersionInventory.Create(System.Collections.Generic.IEnumerable<Nvt.Core.Launcher.Activation.InstalledVersionSnapshot!>! versions) -> Nvt.Core.Launcher.Activation.ManagedVersionInventory!
 static Nvt.Core.Launcher.Activation.ManagedVersionInventoryReadResult.Success(Nvt.Core.Launcher.Activation.ManagedVersionInventory! inventory) -> Nvt.Core.Launcher.Activation.ManagedVersionInventoryReadResult!
@@ -1554,6 +2322,9 @@ static Nvt.Core.Launcher.Activation.VersionActivationPolicy.RecordRollbackLaunch
 static Nvt.Core.Launcher.Activation.VersionManagementPolicy.DecideDelete(Nvt.Core.Launcher.Activation.ManagedVersionInventory! inventory, Nvt.Core.Launcher.Contracts.ManagedAppVersion version) -> Nvt.Core.Launcher.Activation.ManagedVersionDeleteDecision!
 static Nvt.Core.Launcher.Activation.VersionManagementPolicy.DecideDelete(Nvt.Core.Launcher.Activation.ManagedVersionInventory! inventory, Nvt.Core.Launcher.Contracts.ManagedAppVersion version, Nvt.Core.Launcher.Activation.LauncherMutationProtection! launcherProtection, Nvt.Core.Launcher.Contracts.ManagedVersionAdmission? installedAdmission) -> Nvt.Core.Launcher.Activation.ManagedVersionDeleteDecision!
 static Nvt.Core.Launcher.Activation.VersionManagerState.Create(string? updateSource, Nvt.Core.Launcher.Contracts.ManagedAppVersion? activeVersion, Nvt.Core.Launcher.Contracts.ManagedAppVersion? lastKnownGoodVersion, System.Collections.Generic.IEnumerable<Nvt.Core.Launcher.Contracts.ManagedVersionAdmission!>! admissions, Nvt.Core.Launcher.Activation.PendingVersionActivation? pendingActivation, Nvt.Core.Launcher.Contracts.ManagedAppVersion? failedActivationVersion, bool retentionReviewDue, Nvt.Core.Launcher.Activation.PendingManagedVersionMutation? pendingMutation = null, string? managedRootIdentity = null, Nvt.Core.Launcher.Activation.VersionSourceRegistryState? sourceRegistryState = null) -> Nvt.Core.Launcher.Activation.VersionManagerState!
+static Nvt.Core.Launcher.Contracts.ContractValidation.IsLowerHex(string? value, int length) -> bool
+static Nvt.Core.Launcher.Contracts.ContractValidation.IsSafeRelativePath(string? value) -> bool
+static Nvt.Core.Launcher.Contracts.ManagedAppVersion.FromAssembly(System.Reflection.Assembly! assembly) -> Nvt.Core.Launcher.Contracts.ManagedAppVersion
 static Nvt.Core.Launcher.Contracts.ManagedAppVersion.Parse(string! value) -> Nvt.Core.Launcher.Contracts.ManagedAppVersion
 static Nvt.Core.Launcher.Contracts.ManagedAppVersion.TryParse(string? value, out Nvt.Core.Launcher.Contracts.ManagedAppVersion version) -> bool
 static Nvt.Core.Launcher.Contracts.ManagedAppVersion.operator <(Nvt.Core.Launcher.Contracts.ManagedAppVersion left, Nvt.Core.Launcher.Contracts.ManagedAppVersion right) -> bool
@@ -1566,12 +2337,26 @@ static Nvt.Core.Launcher.Contracts.UpdateCatalogVersionSnapshot.Create(long maxi
 static Nvt.Core.Launcher.Coordination.ManagedVersionSeedPolicy.CreateCanonicalFirstRunSeed(Nvt.Core.Launcher.Contracts.ManagedVersionAdmission! admission) -> Nvt.Core.Launcher.Activation.VersionManagerState!
 static Nvt.Core.Launcher.Coordination.ManagedVersionSeedPolicy.IsCanonicalBoundFirstRunState(Nvt.Core.Launcher.Activation.VersionManagerState! state, string! managedRoot, Nvt.Core.Launcher.Contracts.ManagedVersionAdmission! admission) -> bool
 static Nvt.Core.Launcher.Coordination.ManagedVersionSeedPolicy.IsCanonicalFirstRunSeed(Nvt.Core.Launcher.Activation.VersionManagerState! state) -> bool
+static Nvt.Core.Launcher.Integration.ManagedInstallationLayout.ResolveManagedRoot(string! applicationBaseDirectory) -> string!
+static Nvt.Core.Launcher.Integration.UpdateCatalogPublicationAssertion.Create(string! latestVersion, int catalogSchemaVersion, string! catalogSha256) -> Nvt.Core.Launcher.Integration.UpdateCatalogPublicationAssertion!
+static Nvt.Core.Launcher.Integration.UpdateCatalogSnapshot.Create(Nvt.Core.Launcher.Integration.VersionManagementLimits! limits, System.Collections.Generic.IReadOnlyList<Nvt.Core.Launcher.Contracts.UpdateCatalogVersionSnapshot!>! versions) -> Nvt.Core.Launcher.Integration.UpdateCatalogSnapshot!
+static Nvt.Core.Launcher.Integration.UpdateSourceRegistryEntry.Create(string! catalogPath, Nvt.Core.Launcher.Integration.UpdateSourceRegistryEntryStatus status) -> Nvt.Core.Launcher.Integration.UpdateSourceRegistryEntry!
+static Nvt.Core.Launcher.Integration.UpdateSourceRegistrySnapshot.Create(Nvt.Core.Launcher.Integration.VersionManagementLimits! limits, Nvt.Core.Launcher.Contracts.ProductDescriptor! descriptor, string! registryId, long registryRevision, System.DateTimeOffset publishedAtUtc, Nvt.Core.Launcher.Integration.UpdateCatalogPublicationAssertion! catalogPublication, string! contentDigest, System.Collections.Generic.IReadOnlyList<Nvt.Core.Launcher.Integration.UpdateSourceRegistryEntry!>! entries) -> Nvt.Core.Launcher.Integration.UpdateSourceRegistrySnapshot!
 static Nvt.Core.Launcher.Persistence.FileSystemVersionManagerWriteLease.TryAcquireAsync(string! statePath, System.TimeSpan waitTimeout, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Persistence.VersionManagerWriteLeaseResult!>
 static Nvt.Core.Launcher.Persistence.LauncherBootstrapStateFile.DerivePath(string! versionManagerStatePath, string! pathSuffix) -> string!
+static Nvt.Core.Launcher.Repository.RepositoryPathSafety.HasReparseComponent(string! path) -> bool
+static Nvt.Core.Launcher.Repository.RepositoryPathSafety.TryNormalizeExactAbsolutePath(string? value, out string! normalized) -> bool
+static Nvt.Core.Launcher.Setup.ManagedFirstInstallationProgress.Indeterminate(Nvt.Core.Launcher.Setup.ManagedFirstInstallationProgressStage stage) -> Nvt.Core.Launcher.Setup.ManagedFirstInstallationProgress
 static Nvt.Core.Launcher.Transport.ImmutableBootstrapExitCodeCodec.ClassifyAdmission(Nvt.Core.Launcher.Transport.ImmutableBootstrapExitIssue issue) -> Nvt.Core.Launcher.Transport.ImmutableBootstrapAdmissionOutcome
 static Nvt.Core.Launcher.Transport.ImmutableBootstrapExitCodeCodec.ClassifyCompletion(int exitCode) -> Nvt.Core.Launcher.Transport.ImmutableBootstrapCompletionOutcome
 static Nvt.Core.Launcher.Transport.ImmutableBootstrapExitCodeCodec.DecodeFailure(int exitCode) -> Nvt.Core.Launcher.Transport.ImmutableBootstrapExitIssue
 static Nvt.Core.Launcher.Transport.ImmutableBootstrapExitCodeCodec.EncodeFailure(Nvt.Core.Launcher.Transport.ImmutableBootstrapExitIssue issue) -> int
+static Nvt.Core.Launcher.Transport.InheritedManagedProcessLifetime.CaptureAndClearBootstrapIdentity(Nvt.Core.Launcher.Contracts.ProductDescriptor! descriptor, int maximumBootstrapIdentityCharacters) -> Nvt.Core.Launcher.Contracts.ManagedImmutableBootstrapIdentity?
+static Nvt.Core.Launcher.Transport.ManagedProcessLifetimeLease.Acquire(Nvt.Core.Launcher.Transport.ManagedLifetimeProtocol! protocol, string! statePath, Nvt.Core.Launcher.Coordination.ManagedProcessLifetimeKind kind, out Nvt.Core.Launcher.Transport.ManagedProcessLifetimeLease? lease) -> Nvt.Core.Launcher.Transport.ManagedProcessLifetimeLeaseAcquisitionOutcome
+static Nvt.Core.Launcher.Transport.ManagedProcessLifetimeLease.GetStatus(Nvt.Core.Launcher.Transport.ManagedLifetimeProtocol! protocol, string! statePath, Nvt.Core.Launcher.Coordination.ManagedProcessLifetimeKind kind) -> Nvt.Core.Launcher.Coordination.ManagedProcessLifetimeStatus
+static Nvt.Core.Launcher.Transport.ManagedProcessLifetimeLease.TryAcquire(Nvt.Core.Launcher.Transport.ManagedLifetimeProtocol! protocol, string! statePath, Nvt.Core.Launcher.Coordination.ManagedProcessLifetimeKind kind) -> Nvt.Core.Launcher.Transport.ManagedProcessLifetimeLease?
+static Nvt.Core.Launcher.Windows.StableManagedExecutableLaunchLease.TryAcquireAsync(string! executablePath, long expectedSize, string! expectedSha256, long maximumExecutableBytes, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Contracts.ManagedExecutableLaunchLeaseResult!>
+static Nvt.Core.Layout.BalancedWrapLayout.Calculate(System.Collections.Generic.IReadOnlyList<(double Width, double Height)>! itemSizes, double availableWidth, double itemSpacing, double lineSpacing, bool balanceLastRow) -> Nvt.Core.Layout.WrapLayoutPlan!
 static Nvt.Core.Locale.CommonTextResources.For(Nvt.Core.Locale.CommonLanguage language) -> Nvt.Core.Locale.CommonTextResources!
 static Nvt.Core.LogConsole.ConsoleExportFormatter.FormatSelection(Nvt.Core.LogConsole.ConsoleProjection! projection, System.Collections.Immutable.ImmutableHashSet<long>! selection, Nvt.Core.LogConsole.ConsoleExportOptions? options = null) -> string!
 static Nvt.Core.LogConsole.ConsoleExportFormatter.FormatVisible(Nvt.Core.LogConsole.ConsoleProjection! projection, Nvt.Core.LogConsole.ConsoleExportOptions? options = null) -> string!
@@ -1596,6 +2381,8 @@ static Nvt.Core.RuntimeQuery.RuntimeQueryArgumentParser.TryGetIntArg(System.Coll
 static Nvt.Core.RuntimeQuery.RuntimeQueryArgumentParser.TryGetIntListArg(System.Collections.Generic.IReadOnlyDictionary<string!, string!>? args, string! key, int min, int max, out System.Collections.Generic.List<int>! values, out Nvt.Core.RuntimeQuery.RuntimeQueryResponseEnvelope? error) -> bool
 static Nvt.Core.RuntimeQuery.RuntimeQueryArgumentParser.TryGetStringArg(System.Collections.Generic.IReadOnlyDictionary<string!, string!>? args, string! key, out string! value, out Nvt.Core.RuntimeQuery.RuntimeQueryResponseEnvelope? error) -> bool
 static Nvt.Core.RuntimeQuery.RuntimeQueryCommand.FromArgs(string! name, Nvt.Core.RuntimeQuery.RuntimeQueryCommandRisk risk, System.Func<System.Collections.Generic.IReadOnlyDictionary<string!, string!>?, System.Threading.CancellationToken, System.Threading.Tasks.Task<Nvt.Core.RuntimeQuery.RuntimeQueryResponseEnvelope!>!>! handler, Nvt.Core.RuntimeQuery.RuntimeQueryStartupPhase startupPhase = Nvt.Core.RuntimeQuery.RuntimeQueryStartupPhase.None, string? startupValueKey = null, System.Func<System.Collections.Generic.IReadOnlyDictionary<string!, string!>?, Nvt.Core.RuntimeQuery.RuntimeQueryResponseEnvelope?>? startupValidator = null) -> Nvt.Core.RuntimeQuery.RuntimeQueryCommand!
+static Nvt.Core.RuntimeQuery.RuntimeQueryCommandDecisions.Exit(System.Func<Nvt.Core.RuntimeQuery.RuntimeQueryCommandDecision>! decideExit, System.Func<bool, Nvt.Core.RuntimeQuery.RuntimeQueryCommandDecision>? decideExitRequest, System.Collections.Generic.IReadOnlyDictionary<string!, string!>? args) -> (Nvt.Core.RuntimeQuery.RuntimeQueryResponseEnvelope! Response, bool ShouldClose)
+static Nvt.Core.RuntimeQuery.RuntimeQueryCommandDecisions.Page(System.Func<System.Collections.Generic.IReadOnlyList<string!>!>! getPages, System.Func<string!>! getCurrentPage, System.Func<string!, Nvt.Core.RuntimeQuery.RuntimeQueryCommandDecision>! switchPage, System.Collections.Generic.IReadOnlyDictionary<string!, string!>? args) -> Nvt.Core.RuntimeQuery.RuntimeQueryResponseEnvelope!
 static Nvt.Core.RuntimeQuery.RuntimeQueryCommandLine.TryHandlePerWindowQueryCommand(string![]! args, string! baseName, string! protocolVersion, System.Collections.Generic.IReadOnlyList<string!>! supportedCommands, System.Func<Nvt.Core.RuntimeQuery.RuntimeQueryFailure, string?, Nvt.Core.RuntimeQuery.RuntimeQueryError!>! error, System.IO.TextWriter! output, out int exitCode) -> bool
 static Nvt.Core.RuntimeQuery.RuntimeQueryCommandLine.TryHandleQueryCommand(string![]! args, string! pipeName, string! protocolVersion, System.Collections.Generic.IReadOnlyList<string!>! supportedCommands, System.Func<Nvt.Core.RuntimeQuery.RuntimeQueryFailure, string?, Nvt.Core.RuntimeQuery.RuntimeQueryError!>! error, System.IO.TextWriter! output, out int exitCode) -> bool
 static Nvt.Core.RuntimeQuery.RuntimeQueryIpcClient.SendRequest(string! pipeName, Nvt.Core.RuntimeQuery.RuntimeQueryRequest! request, int timeoutMs, System.Func<Nvt.Core.RuntimeQuery.RuntimeQueryFailure, string?, Nvt.Core.RuntimeQuery.RuntimeQueryError!>! error) -> Nvt.Core.RuntimeQuery.RuntimeQueryResponseEnvelope!
@@ -1611,7 +2398,11 @@ static Nvt.Core.SourceFileNavigation.SourceFileNavigator.TryStart(string! execut
 static Nvt.Core.Startup.StartupTrace.Create(string? outputPath, System.TimeProvider? timeProvider = null, System.Func<long>? allocatedBytesProvider = null, bool measureWithoutOutput = false) -> Nvt.Core.Startup.StartupTrace!
 static Nvt.Core.Startup.StartupTrace.Disabled.get -> Nvt.Core.Startup.StartupTrace!
 static Nvt.Core.Startup.StartupTrace.StartFromEnvironment(string! outputPathEnvironmentVariable) -> Nvt.Core.Startup.StartupTrace!
-static readonly Nvt.Core.Launcher.Coordination.LauncherBootstrapCoordinator.DefaultReadyDeadline -> System.TimeSpan
+static Nvt.Core.Theming.ColorContrast.EnsureRatio(uint foreground, uint background, double minimumRatio) -> uint
+static Nvt.Core.Theming.ColorContrast.Ratio(uint first, uint second) -> double
+static Nvt.Core.Theming.ColorMix.Blend(uint from, uint to, double amount) -> uint
+static Nvt.Core.Theming.ColorSeed.Derive(uint token, uint defaultSeed, uint seed) -> uint
 static readonly Nvt.Core.Launcher.Coordination.LauncherBootstrapCoordinator.StartupWriterLeaseTimeout -> System.TimeSpan
-static readonly Nvt.Core.Launcher.Coordination.ManagedActivationCoordinator.DefaultReadyDeadline -> System.TimeSpan
-static readonly Nvt.Core.Launcher.Coordination.ManagedActivationCoordinator.DefaultWriterLeaseTimeout -> System.TimeSpan
+static readonly Nvt.Core.Launcher.Setup.ManagedLauncherEntryCoordinator.DefaultCleanupObservationBudget -> System.TimeSpan
+static readonly Nvt.Core.Launcher.Setup.ManagedLauncherEntryCoordinator.ProgressDelay -> System.TimeSpan
+static readonly Nvt.Core.Launcher.Setup.ManagedLauncherEntryCoordinator.StartupHangGuard -> System.TimeSpan
