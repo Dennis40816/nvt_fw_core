@@ -9,18 +9,14 @@ public sealed record ManagedLauncherIdentity
     public const int SupportedProtocolVersion = 1;
 
     private ManagedLauncherIdentity(
-        ManagedAppVersion ownerAppVersion,
-        string ownerAdmissionIdentity,
-        string ownerReleaseManifestSha256,
+        ManagedVersionAdmission owner,
         ManagedAppVersion launcherVersion,
         int protocolVersion,
         string executableRelativePath,
         long size,
         string sha256)
     {
-        OwnerAppVersion = ownerAppVersion;
-        OwnerAdmissionIdentity = ownerAdmissionIdentity;
-        OwnerReleaseManifestSha256 = ownerReleaseManifestSha256;
+        Owner = owner;
         LauncherVersion = launcherVersion;
         ProtocolVersion = protocolVersion;
         ExecutableRelativePath = executableRelativePath;
@@ -28,14 +24,16 @@ public sealed record ManagedLauncherIdentity
         Sha256 = sha256;
     }
 
+    internal ManagedVersionAdmission Owner { get; }
+
     /// <summary>Gets the exact owning application version.</summary>
-    public ManagedAppVersion OwnerAppVersion { get; }
+    public ManagedAppVersion OwnerAppVersion => Owner.Version;
 
     /// <summary>Gets the exact owning admission identity.</summary>
-    public string OwnerAdmissionIdentity { get; }
+    public string OwnerAdmissionIdentity => Owner.AdmissionIdentity;
 
     /// <summary>Gets the owner's exact release-manifest digest.</summary>
-    public string OwnerReleaseManifestSha256 { get; }
+    public string OwnerReleaseManifestSha256 => Owner.ReleaseManifestSha256;
 
     /// <summary>Gets the independent canonical launcher version.</summary>
     public ManagedAppVersion LauncherVersion { get; }
@@ -98,7 +96,7 @@ public sealed record ManagedLauncherIdentity
         ContractValidation.Reject(!ContractValidation.IsLowerSha256(sha256),
             "Launcher executable identity is invalid.", nameof(sha256));
 
-        return new(ownerAppVersion, ownerAdmissionIdentity, ownerReleaseManifestSha256,
+        return new(new(ownerAppVersion, ownerAdmissionIdentity, ownerReleaseManifestSha256),
             launcherVersion, protocolVersion, executableRelativePath, size, sha256);
     }
 
@@ -108,9 +106,7 @@ public sealed record ManagedLauncherIdentity
     public bool MatchesOwner(ManagedVersionAdmission admission)
     {
         ArgumentNullException.ThrowIfNull(admission);
-        return admission.Version == OwnerAppVersion &&
-            string.Equals(admission.AdmissionIdentity, OwnerAdmissionIdentity, StringComparison.Ordinal) &&
-            string.Equals(admission.ReleaseManifestSha256, OwnerReleaseManifestSha256, StringComparison.Ordinal);
+        return Owner == admission;
     }
 }
 

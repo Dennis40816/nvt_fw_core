@@ -40,7 +40,7 @@ Frozen parent baseline: NFC (`nvt_fw_combiner`), ref `origin/1.2.x`, full commit
 
 字串操作前，請先防護原始路徑。 儲存庫使用前，請透過 `Create` 准入目錄資料。 儲存庫呼叫端會在解析前檢查路徑。 雜湊呼叫端也會在驗證或執行檔測量前檢查 nullable `BoundedReadResult.Sha256`。 測試保留 identity 相同性，並驗證准入時拒絕預設路徑。 `Nvt.Core.Launcher.Contracts` 與 `Nvt.Core.Launcher.Activation` 提供受管理應用程式及 Launcher 啟用所需的值與介面，目標為 `net10.0`，只依賴 BCL。`Nvt.Core.Launcher.Persistence` 提供有界 raw state access 與精確 app-state writer。verification 與 internal Windows lease adapter 如下所述。純路徑正規化遵循目前平台的規則。`Nvt.Core.Launcher.Coordination` 透過注入的 process 介面執行 READY supervision；process creation 與原生 custody 由對應機制負責。
 
-抽取範圍包含版本與內容身分、descriptor、套件政策介面、正規化套件結果、不可變應用程式與 Launcher 狀態、轉移函式、durable snapshot 比較、通用 inventory、刪除 owner 保護、repository/state 介面、raw state access 與 writer custody。`UpdateSourceRegistry.cs` 抽取 `VersionSourceRegistryState` 與 captured source-role projection；嚴格的 authority resolution（locator、簽章、發行信任）留在 NFC，replica 間選出 authoritative publication 已於 L12 移到 Core。`VersionManagementPolicy.cs` 僅抽取 inventory 與通用刪除判斷；保留門檻與自動刪除政策留在 NFC，探索通知規則已於 L12 移到 Core（`VersionDiscoverySession`）。`LauncherMutationFence.cs` 抽取保護值、介面及 writer-scoped experience guard；嚴格 JSON projection adapter 留在 NFC。原生 custody 結構屬於 Files。嚴格 wire DTO/codec 由產品 owner 保留；execution token、ZIP plan 與測試 hook 為 internal。
+抽取範圍包含版本與內容身分、descriptor、套件政策介面、正規化套件結果、不可變應用程式與 Launcher 狀態、轉移函式、durable snapshot 比較、通用 inventory、刪除 owner 保護、repository/state 介面、raw state access 與 writer custody。`UpdateSourceRegistry.cs` 抽取 `VersionSourceRegistryState` 與 captured source-role projection；嚴格的 authority resolution（locator、簽章、發行信任）留在 NFC，replica 間選出 authoritative publication 已於 L12 移到 Core。`VersionManagementPolicy.cs` 僅抽取 inventory 與通用刪除判斷；保留門檻與自動刪除政策留在 NFC，探索通知規則已於 L12 移到 Core（`VersionDiscoverySession`）。`LauncherMutationFence.cs` 提供保護值、介面與 `JsonLauncherMutationFence`，NFC 負責啟動器狀態的格式與解碼。原生 custody 結構屬於 Files。嚴格 wire DTO/codec 由產品 owner 保留；execution token、ZIP plan 與測試 hook 為 internal。
 
 ## Contracts
 
@@ -654,6 +654,27 @@ Core 的 `FileSystemManagedVersionRepository` 自行接收產品的 package poli
 `VersionManagementLimits` 沒有預設值：六個參數均為必要相依，拒絕零與負數。NFC 提供 `maximumCatalogEntries = 128`、`maximumPackageBytes = 134,217,728`、`maximumReleaseNoteBytes = 65,536`（UTF-8）、`maximumRelativePathCharacters = 512`、`maximumRegistryEntries = 16`、`maximumRegistryIdCharacters = 128`；設定的相對路徑上限不得超過共用機制的 512 字元。Package identity 保留 `version|path|invariant-size|package-hash|manifest-hash`。
 
 Experience 上的 `IFreshInstallationCandidateSource` 操作及 `Dispose` 為 public。`VersionDiscoverySession`、兩個 self-test 建構式、replica slot、package selection、coordinator bridge／hook 與執行狀態均為 internal；private helper 維持 private。不新增 NFC 產品 friend assembly、預設接受的 adapter 或 fallback。省略 `sourceRegistry` 時保留凍結的 NotConfigured／manual-source 行為。
+
+### 讀取更新來源與保護啟動器擁有者
+
+```csharp
+IUpdateCatalogSource catalogs = UpdateSources.Catalog(catalogFileName, catalogByteLimit, DecodeCatalog);
+IUpdateSourceRegistry share = UpdateSources.FileRegistry(registryPath, registryByteLimit, DecodeRegistry);
+IUpdateSourceRegistry https = UpdateSources.HttpsRegistry(registryLocator, registryByteLimit, DecodeRegistry);
+var fence = new JsonLauncherMutationFence(launcherStateStore);
+```
+
+[UpdateSources](../../../src/Nvt.Core/Launcher/Integration/UpdateCatalogSource.cs) 建立的來源可直接傳給 `VersionManagementExperience`。`catalogs.LoadAsync(root, token)` 在指定資料夾內讀取設定的檔名，`catalogs.LoadCatalogAsync(path, token)` 則讀取登錄指定的完整絕對路徑。傳入空白引數會擲回例外。根路徑格式錯誤、檔案本身或任一上層目錄是重新剖析點時，會回傳 `UnsafeSource`。只有 `SourceMissing` 表示找不到檔案。產品端決定檔名、格式版本與回退順序。
+
+兩種登錄都支援 `LoadAsync(token)`，也都能傳給 `ReplicatedUpdateSourceRegistry`。未設定或空白的位址會回傳 `NotConfigured`。檔案登錄要求正規化的本機或 UNC 絕對路徑，遇到相對路徑或重新剖析點時回傳 `UnsafeLocator`。兩種檔案讀取器都透過 `BoundedStateFile` 和 `BoundedFileReader` 讀取並計算同一份內容的雜湊。讀取權限不足時回傳 `PermissionDenied`。
+
+HTTPS 登錄接受位址字串與位元組上限，大小等於上限時仍可讀取。Core 請求 JSON，停用 Cookie，最多跟隨五次重新導向。所有請求與本文讀取共用 45 秒期限。每個位址都必須使用 HTTPS，且不得含使用者資訊或片段。目標缺漏或不安全時回傳 `UnsafeLocator`，第六次重新導向回傳 `RegistryUnavailable`。HTTP 404 回傳 `RegistryMissing`。HTTP 401、403 及成功回傳的 HTML 頁面都回傳 `AuthenticationRequired`。Core 會辨識 `text/html`，也會略過開頭的 UTF-8 BOM 和空白，檢查是否以 `<html` 或 `<!doctype html` 開頭。宣告長度超限時不讀本文，否則最多讀到上限後一個位元組。逾時回傳 `RegistryTimedOut`，呼叫端取消時則傳遞取消例外。
+
+空文件會在解碼前回傳 `InvalidManifest`。兩個解碼函式都會收到 `ReadOnlyMemory<byte>` 與原始內容的小寫 SHA-256。產品端負責驗證資料格式與發布權限。`DecodeCatalog` 回傳 `UpdateCatalogLoadResult`，在 `ContentIdentity` 填入格式版本和雜湊值。`DecodeRegistry` 回傳 `UpdateSourceRegistrySnapshot`，在 `ContentDigest` 填入雜湊值。可用 [`LocalJsonDocument.DeserializeStrict`](Persistence.zh-TW.md) 讀取有大小及深度限制的 JSON 文件，或依型別檢查欄位。JSON 與格式錯誤會回傳 `InvalidManifest`。
+
+[JsonLauncherMutationFence](../../../src/Nvt.Core/Launcher/Activation/LauncherMutationFence.cs) 在呼叫端持有應用程式寫入租約期間，透過產品的 `ILauncherBootstrapStateStore` 存取狀態。`LoadAsync()` 將不存在的紀錄視為無阻擋，另行區分狀態無效與無法讀取。待處理的擁有者依候選、先前使用中、先前最後已知良好的順序排列，完整身分相同時只保留第一次出現的項目。`RetireLastKnownGoodOwnerAsync(expectedOwner)` 會重讀狀態，要求沒有待處理的啟動交易，且指定身分僅持有回復權限。身分不符或不存在時回傳 `Invalid`，無法讀取或儲存時回傳 `Unavailable`。只有成功儲存才回傳 `None`，協調器才能繼續刪除該擁有者。使用中的啟動器會成為回復目標，原有的失敗紀錄會保留。
+
+`UpdateSourcesTests` 使用本機檔案與記憶體中的 HTTP 處理常式。`JsonLauncherMutationFenceTests` 驗證擁有者清單，也透過公開的刪除流程驗證撤銷失敗時的行為。
 
 ### Mutation 發布
 

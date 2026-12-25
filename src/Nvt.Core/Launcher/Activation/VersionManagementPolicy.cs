@@ -147,16 +147,7 @@ public static class VersionManagementPolicy
         ManagedVersionInventory inventory,
         ManagedAppVersion version)
     {
-        return DecideDelete(
-            inventory,
-            version,
-            new LauncherMutationProtection(
-                LauncherMutationFenceIssue.None,
-                HasPendingActivation: false,
-                ActiveOwner: null,
-                LastKnownGoodOwner: null,
-                PendingOwners: []),
-            installedAdmission: null);
+        return DecideDelete(inventory, version, LauncherMutationProtection.Project(null), installedAdmission: null);
     }
 
     /// <summary>Decides deletion with exact launcher-owner protection.</summary>
@@ -169,7 +160,7 @@ public static class VersionManagementPolicy
         ArgumentNullException.ThrowIfNull(inventory);
         ArgumentNullException.ThrowIfNull(launcherProtection);
         InstalledVersionSnapshot? installed = inventory.Find(version);
-        return launcherProtection.Issue != LauncherMutationFenceIssue.None || launcherProtection.HasPendingActivation
+        return !launcherProtection.IsClear
             ? new(ManagedVersionDeleteBlock.LauncherActivationPending, RequiresRollbackLossWarning: false)
             : installedAdmission is not null && launcherProtection.IsHardProtected(installedAdmission)
             ? new(ManagedVersionDeleteBlock.LauncherOwner, RequiresRollbackLossWarning: false)
@@ -186,5 +177,4 @@ public static class VersionManagementPolicy
                     (installedAdmission is not null && launcherProtection.IsLastKnownGoodOnly(installedAdmission))),
             };
     }
-
 }
