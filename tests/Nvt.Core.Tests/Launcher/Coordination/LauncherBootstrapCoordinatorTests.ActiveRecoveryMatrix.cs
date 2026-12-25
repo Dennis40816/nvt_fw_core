@@ -117,9 +117,15 @@ public sealed partial class LauncherBootstrapCoordinatorTests
         Assert.Equal(launcherPhase, launcherStore.Current!.Pending?.Phase);
     }
 
-    /// <summary>Two ordinary active guards are ambiguous and neither may be cleared.</summary>
-    [Fact]
-    public async Task DualActiveGuardsRemainFailClosedWithoutLifetimeInspection()
+    /// <summary>Either unconfirmed exit preserves both ordinary attempts and blocks a second launch.</summary>
+    [Theory]
+    [InlineData(ManagedProcessLifetimeStatus.Active, ManagedProcessLifetimeStatus.Exited)]
+    [InlineData(ManagedProcessLifetimeStatus.Unavailable, ManagedProcessLifetimeStatus.Exited)]
+    [InlineData(ManagedProcessLifetimeStatus.Exited, ManagedProcessLifetimeStatus.Active)]
+    [InlineData(ManagedProcessLifetimeStatus.Exited, ManagedProcessLifetimeStatus.Unavailable)]
+    public async Task DualActiveGuardsRemainWhenEitherExitIsUnconfirmed(
+        ManagedProcessLifetimeStatus appLifetime,
+        ManagedProcessLifetimeStatus launcherLifetime)
     {
         var appStore = new RecordingAppStateStore(
             VersionActivationPolicy.RecordActiveLaunch(AppState(_app100)));
@@ -127,6 +133,8 @@ public sealed partial class LauncherBootstrapCoordinatorTests
             LauncherBootstrapState.Create(Root, _launcher100, _launcher100, pending: null, failed: null)
                 .RecordActiveLaunch());
         var process = new RecordingLauncherProcess(LauncherProcessStartOutcome.Ready);
+        process.ApplicationLifetimeStatuses.Enqueue(appLifetime);
+        process.LauncherLifetimeStatuses.Enqueue(launcherLifetime);
 
         LauncherBootstrapResult result = await Create(
             appStore,
@@ -135,6 +143,10 @@ public sealed partial class LauncherBootstrapCoordinatorTests
             process).RunAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(LauncherBootstrapOutcome.AppMutationPending, result.Outcome);
+        Assert.Null(result.FailedLauncher);
+        Assert.Empty(appLifetime == ManagedProcessLifetimeStatus.Exited
+            ? process.LauncherLifetimeStatuses
+            : process.ApplicationLifetimeStatuses);
         Assert.Empty(process.Started);
         Assert.Equal(0, appStore.SaveCount);
         Assert.Equal(0, launcherStore.SaveCount);

@@ -26,7 +26,7 @@ public sealed class CoordinationCrashMatrixTests
         ["existing", "conflict", "conflict", "conflict", "conflict"],
         ["existing", "conflict", "conflict", "conflict", "launcherGuardExisting"],
         ["existing", "conflict", "conflict", "conflict", "launcherGuardExisting"],
-        ["appGuardExisting", "conflict", "conflict", "conflict", "conflict"],
+        ["appGuardExisting", "conflict", "conflict", "conflict", "dualGuardsExisting"],
         ["conflict", "conflict", "conflict", "conflict", "conflict"],
         ["conflict", "conflict", "conflict", "conflict", "conflict"],
     ];
@@ -69,12 +69,16 @@ public sealed class CoordinationCrashMatrixTests
 
         string acquireWriter = $"acquire:{ManagedLauncherEntryCoordinator.StartupHangGuard.Ticks}";
         var expectedTrace = new List<string> { acquireWriter, "writer:None", "load:app", "load:launcher" };
-        bool guarded = plan.StartsWith("launcherGuard", StringComparison.Ordinal) || plan == "appGuardExisting";
-        if (plan == "conflict" || guarded && lifetime != ManagedProcessLifetimeStatus.Exited)
+        bool guarded = plan is "launcherGuardNew" or "launcherGuardExisting" or "appGuardExisting" or "dualGuardsExisting";
+        if (guarded)
         {
-            if (guarded) { expectedTrace.Add(plan == "appGuardExisting" ? "lifetime:Application" : "lifetime:Launcher"); }
-            Assert.Equal(plan == "conflict" ? LauncherBootstrapOutcome.AppMutationPending : LauncherBootstrapOutcome.TerminationUnconfirmed,
-                result.Outcome);
+            expectedTrace.Add(plan == "appGuardExisting" ? "lifetime:Application" : "lifetime:Launcher");
+        }
+        if (plan == "conflict" || (guarded && lifetime != ManagedProcessLifetimeStatus.Exited))
+        {
+            Assert.Equal(plan is "conflict" or "dualGuardsExisting"
+                ? LauncherBootstrapOutcome.AppMutationPending
+                : LauncherBootstrapOutcome.TerminationUnconfirmed, result.Outcome);
             Assert.Equal(CoordinationStateCodec.Encode(initialApp), CoordinationStateCodec.Encode(app.State));
             Assert.Equal(CoordinationStateCodec.Encode(initialLauncher), CoordinationStateCodec.Encode(launcher.State!));
             Assert.Empty(process.Starts);
@@ -82,11 +86,13 @@ public sealed class CoordinationCrashMatrixTests
             return;
         }
 
-        if (guarded)
+        expectedTrace.AddRange(plan switch
         {
-            expectedTrace.Add(plan == "appGuardExisting" ? "lifetime:Application" : "lifetime:Launcher");
-            expectedTrace.Add(plan == "appGuardExisting" ? "save:app:committed" : "save:launcher:committed");
-        }
+            "appGuardExisting" => ["save:app:committed"],
+            "launcherGuardNew" or "launcherGuardExisting" => ["save:launcher:committed"],
+            "dualGuardsExisting" => ["lifetime:Application", "save:app:committed", "save:launcher:committed"],
+            _ => [],
+        });
         bool rollback = plan is "recordRollback" or "rollback";
         bool newCandidate = plan is "new" or "requested" or "launcherGuardNew";
         ManagedLauncherIdentity running = newCandidate ? _candidateLauncher : _currentLauncher;
@@ -102,7 +108,7 @@ public sealed class CoordinationCrashMatrixTests
         expectedTrace.Add("load:app");
         expectedTrace.Add("load:launcher");
         expectedTrace.Add("save:launcher:committed");
-        VersionManagerState expectedApp = plan == "appGuardExisting"
+        VersionManagerState expectedApp = plan is "appGuardExisting" or "dualGuardsExisting"
             ? VersionActivationPolicy.ClearActiveLaunch(initialApp, _current) : initialApp;
         LauncherBootstrapState expectedLauncher = LauncherBootstrapState.Create(root, running, running, null,
             rollback ? _candidateLauncher : null);
@@ -259,11 +265,34 @@ public sealed class CoordinationCrashMatrixTests
         Assert.Null(launcher.State!.Pending);
     }
 
+    /// <summary>After a power cut, two confirmed exits allow recovery and a subsequent ordinary launch.</summary>
+    [Fact]
+    public async Task DualActiveGuardsClearAfterBothExitsAndAllowAnotherStart()
+    {
+        string root = Path.GetFullPath("synthetic-guard-root");
+        using var app = new CoordinationStateStore(AppState(root, 4));
+        var launcher = new CoordinationLauncherStateStore(app, LauncherState(root, 4));
+        var process = new TraceLauncherProcess(app) { Lifetime = ManagedProcessLifetimeStatus.Exited };
+        var coordinator = new LauncherBootstrapCoordinator(root, app.StatePath, app, launcher,
+            new TraceLauncherRepository(app, _launchers), process);
+
+        LauncherBootstrapResult recovered = await coordinator.RunAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(LauncherBootstrapOutcome.Ready, recovered.Outcome);
+        Assert.Null(app.State.PendingActivation);
+        Assert.Null(launcher.State!.Pending);
+
+        LauncherBootstrapResult next = await coordinator.RunAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(LauncherBootstrapOutcome.Ready, next.Outcome);
+        Assert.Equal([_currentLauncher, _currentLauncher], process.Starts);
+    }
+
     /// <summary>A failed guard-clear save preserves the exact app and launcher journals without starting a process.</summary>
     [Theory]
     [InlineData(2, 4, false)]
     [InlineData(3, 4, false)]
     [InlineData(4, 0, true)]
+    [InlineData(4, 4, true)]
     public async Task CrossJournalGuardClearFailurePreservesBothSerializedJournals(int appJournal, int launcherJournal, bool failApp)
     {
         string root = Path.GetFullPath("synthetic-guard-root");
