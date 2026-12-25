@@ -112,9 +112,23 @@ public sealed partial class ManagedMutationCoordinator
                     new(null, ManagedVersionInstallIssue.StateUnavailable, WasAlreadyInstalled: false),
                     current);
             }
-            state = prepared;
-            _current = current with { State = state };
+            return await InstallPreparedAsync(
+                current, prepared, sourceRoot, package, expectedAdmission, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            PublishAndReleaseMutation();
+        }
+    }
 
+    private async ValueTask<VersionInstallOperationResult> InstallPreparedAsync(
+        ManagedMutationSnapshot current, VersionManagerState prepared, string sourceRoot,
+        UpdateCatalogVersionSnapshot package, ManagedVersionAdmission expectedAdmission,
+        CancellationToken cancellationToken)
+    {
+        _current = current with { State = prepared };
+        try
+        {
             ManagedVersionInstallResult result = await _repository.InstallAsync(
                 _managedRoot,
                 sourceRoot,
@@ -123,7 +137,7 @@ public sealed partial class ManagedMutationCoordinator
             if (!result.IsSuccess || result.Admission != expectedAdmission)
             {
                 current = await RecoverPendingMutationAndRefreshInventoryAsync(
-                    current, state, cancellationToken).ConfigureAwait(false);
+                    current, prepared, cancellationToken).ConfigureAwait(false);
                 ManagedVersionInstallIssue issue = current.InventoryIssue != ManagedVersionInventoryReadIssue.None ||
                     current.State!.PendingMutation is not null
                     ? ManagedVersionInstallIssue.StateUnavailable
@@ -135,7 +149,7 @@ public sealed partial class ManagedMutationCoordinator
                     _current);
             }
 
-            state = CommitInstall(state, expectedAdmission);
+            VersionManagerState state = CommitInstall(prepared, expectedAdmission);
             ManagedVersionInventoryReadResult inventoryResult = await InventoryAsync(
                 state,
                 cancellationToken).ConfigureAwait(false);
@@ -170,9 +184,17 @@ public sealed partial class ManagedMutationCoordinator
             };
             return new(result, _current);
         }
-        finally
+        catch (OperationCanceledException)
         {
-            PublishAndReleaseMutation();
+            try
+            {
+                _ = await ReloadDurableCurrentWithoutLockAsync(CancellationToken.None).ConfigureAwait(false);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                // Preserve the original cancellation. A later writable reload can retry recovery.
+            }
+            throw;
         }
     }
 }
