@@ -524,7 +524,7 @@ Frozen parent baseline: NFC (`nvt_fw_combiner`), ref `origin/1.2.x`, full commit
 
 ### API 與責任邊界
 
-所有執行原始碼位於 `Launcher/Recovery/Execution/`，namespace 為 `Nvt.Core.Launcher.Recovery`。 沒有重新宣告或修改 L10 成員。 下表列出所有新增 public API 群組及成員；36 行宣告均已加入 `PublicAPI.Unshipped.txt`。
+所有執行原始碼位於 `Launcher/Recovery/Execution/`，namespace 為 `Nvt.Core.Launcher.Recovery`。 沒有重新宣告或修改 L10 成員。 下表列出所有新增 public API 群組及成員；36 行宣告均已加入 `PublicAPI.Shipped.txt`。
 
 | Public 型別與成員 | 使用端與理由 |
 | --- | --- |
@@ -632,7 +632,7 @@ Internal nullable `BeforeDelete(n)` 與 `AfterDelete(n)` 使用相同的 1-based
 
 ### 公開 API
 
-`PublicAPI.Unshipped.txt` 依 `Nvt.Core.Launcher.Integration` namespace 實際計得 **212 行 L12 宣告**。公開 API 包含具有 11 個操作的 `IVersionManagementExperience`、具體 experience、snapshot／result／status、catalog／registry adapter 合約與檢查式 factory、replica registry、唯讀 self-test projection 及 layout resolver。精確建構式如下：
+L12 依 `Nvt.Core.Launcher.Integration` namespace 計算，新增 **212 行宣告**，列在 `PublicAPI.Shipped.txt`。公開 API 包含具有 11 個操作的 `IVersionManagementExperience`、具體 experience、snapshot／result／status、catalog／registry adapter 合約與檢查式 factory、replica registry、唯讀 self-test projection 及 layout resolver。精確建構式如下：
 
 ```csharp
 public VersionManagementExperience(
