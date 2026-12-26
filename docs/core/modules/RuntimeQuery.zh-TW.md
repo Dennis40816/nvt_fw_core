@@ -68,7 +68,7 @@ options.PropertyNameCaseInsensitive = true;
 更新每一個 RuntimeQuery 使用端的 `DesktopRuntimeQuery` 工廠及路由包裝器。
 將你的進入點收到的 token 傳給 `Router.ExecuteAsync(request, version, token)`，或直接使用路由器的方法群組。token 來自 IPC 伺服器的處理委派；沒有伺服器時，來自你自己的進入點。
 傳入啟動 token 給 `ExecuteStartupPhaseAsync` 是選用的。啟動期間取消會擲回 `OperationCanceledException`，已執行命令的結果會遺失。工具若要保留視窗在啟動時關閉的舊結果，就不要傳啟動 token。
-關閉期間，IPC 伺服器把處理委派擲出的任何 `OperationCanceledException`（含無關 token 的）都當成關閉取消，不回報 `HandlerFailed`，也不寫出回應。
+處理委派擲出 `OperationCanceledException` 時，IPC 伺服器會檢查自己的 token。若 token 已取消，伺服器不回報 `HandlerFailed`，也不送出回應。若 token 尚未取消，即使已開始關閉，伺服器仍會回報 `HandlerFailed`，並送出主機為 `HandlerError` 指定的錯誤回應。
 更新 `AppearanceLaunchCommands`、啟動派送與處理委派測試的簽章。
 命令結果、確認資訊傳遞與傳輸位元組保持不變。
 另外兩個已檢視的工具不需原始碼遷移。
@@ -413,11 +413,11 @@ query window-size --size 1280,720
 
 可省略的診斷回呼為 `Action<RuntimeQueryDiagnostic, Exception?>`。事件涵蓋啟動、停止、管道建立失敗、連線失敗、請求失敗、處理委派失敗、關閉失敗與關閉逾時。呼叫端提供日誌文字與日誌相依套件。錯誤與診斷回呼必須迅速返回，且不得擲回例外。
 
-Core 不提供產品預設的讀取限制、關閉上限、用戶端預算或協定識別。NFH 提供現有的 5,000 毫秒讀取逾時、1,500 毫秒預設 CLI 預算、協定版本、管道名稱、錯誤對應與日誌。凍結來源的關閉測試採用 1,500 毫秒完成上限；擷取的伺服器明確接收此上限。
+主機提供伺服器的讀取逾時、關閉時間上限、管道名稱與協定版本。Core CLI 的用戶端逾時預設為 1,500 毫秒，可用 `--timeout-ms` 覆寫。NFH 提供 5,000 毫秒的讀取逾時、錯誤對應與日誌。關閉測試傳給伺服器的時間上限為 1,500 毫秒。
 
 管道寫入端使用精簡 JSON、不含 BOM 的 UTF-8，以及採用平台換行字元的 `StreamWriter.WriteLineAsync`（Windows 為 CRLF）。讀取端保留來源的 `Encoding.UTF8` 並停用編碼偵測。`StreamReader` 仍會消耗 UTF-8 編碼本身的前導碼；不偵測其他編碼。連線保持開啟但回應未以換行結尾時會逾時。未完成框架即關閉管道可能產生 IO 錯誤，包含讀取器／寫入器釋放期間，與來源一致。格式化輸出使用序列化器預設的平台換行字元（Windows 基準為 CRLF）；最後的輸出換行由呼叫端負責。
 
-伺服器會持續等待已開始的處理委派，讓它自行完成清理。關閉時會發出 token 取消通知，超過時間上限後關閉管道並回報 `ShutdownTimedOut`。忽略 token 的處理委派會執行到自行返回，因為 Core 無法終止它的工作。該處理委派返回前不會回報 `Stopped`，診斷事件也可能在 `DisposeAsync` 返回之後才出現。呼叫端仍須負責處理委派的合作式清理。這些有時間上限的生命週期調整不改變請求或回應位元組。
+關閉時，伺服器讓已讀取的請求在關閉時間上限內完成處理並送出緩衝區中的回應。若等待逾時，伺服器才會取消處理委派的 token、關閉管道並回報 `ShutdownTimedOut`。忽略 token 的處理委派會執行到自行返回，因為 Core 無法終止它的工作。該處理委派返回前不會回報 `Stopped`，診斷事件也可能在 `DisposeAsync` 返回之後才出現。呼叫端仍須負責處理委派的合作式清理。這些有時間上限的生命週期調整不改變請求或回應位元組。
 
 ## Pipe security
 
@@ -656,7 +656,7 @@ dotnet test tests/Nvt.Core.Tests/Nvt.Core.Tests.csproj --no-build --filter "Full
 
 ## 留在 NFH 的內容
 
-NFH 保留 `freeformhelper.runtime.v1`、協定版本值、靜態 host 擁有權、`ShellViewModel`、`RuntimeQueryUseCase` 與 `Dispatcher.InvokeAsync` 整合。NFH 也保留處理委派表、產品解析器、選項解析、CLI 使用說明與輸出、結束代碼及逾時預設值。NFH 保留關閉政策、NLog、產品錯誤文字與診斷文字。產品資料與應用程式流程不屬於本模組。
+NFH 保留 `freeformhelper.runtime.v1`、協定版本值、靜態 host 擁有權、`ShellViewModel`、`RuntimeQueryUseCase` 與 `Dispatcher.InvokeAsync` 整合。NFH 也保留處理委派表、產品解析器、選項解析、CLI 使用說明與輸出、結束代碼及伺服器逾時設定。NFH 保留關閉政策、NLog、產品錯誤文字與診斷文字。產品資料與應用程式流程不屬於本模組。
 
 ## UI thread and host
 

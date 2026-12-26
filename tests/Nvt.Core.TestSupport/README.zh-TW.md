@@ -71,13 +71,14 @@ SignalWait 是供測試設定與等待的一次性訊號，取代以 Task.Delay 
 
 ChildProcessFixture.Start 不經 shell 啟動可執行檔。標準輸出與標準錯誤依到達
 順序合併擷取，最多到字元上限（預設 64 KiB，OutputTruncated 表示輸出被截斷）。
-標準輸入會立即關閉。子行程未自行結束時，看門狗（預設 60 秒）會結束整個行程
-樹；之後 WaitForExitAsync 擲出 TimeoutException，WatchdogExpired 為 true。
-WaitForOutputAsync 等待輸出包含指定文字，輸出結束仍無該文字則失敗。KillTree
-依要求結束行程樹。Dispose 與 DisposeAsync 會結束整個行程樹，有限度等待根行程
-結束並釋放控制代碼，可重複呼叫。子行程若一直存活，會占住檔案並讓下一個測試
-隨機失敗，所以每個子行程都應經由此 fixture 啟動。行程樹結束只能涵蓋父行程仍
-存活的子孫；比父行程活得更久的子孫無法觸及。
+標準輸入會立即關閉。子行程未自行結束時，看門狗（預設 60 秒）會呼叫與 KillTree
+相同的清理程序。之後 WaitForExitAsync 擲出 TimeoutException，WatchdogExpired 為 true。
+WaitForOutputAsync 等待輸出包含指定文字，輸出結束仍無該文字則失敗。
+
+KillTree、看門狗與釋放作業都只能終止仍在執行的根行程，以及從根行程仍能找到的子孫行程。
+比父行程活得更久的子孫行程可能繼續執行。Dispose 與 DisposeAsync 會在時限內等待根行程
+結束，並釋放控制代碼。兩者都可重複呼叫。存活的子行程可能占住檔案，讓下一個測試隨機失敗。
+請透過此 fixture 啟動每個子行程，並在測試結束時釋放 fixture。
 
 ## RelativePerf
 
@@ -93,8 +94,8 @@ RelativePerf 讓效能門檻跟著機器走。「少於一秒」這類絕對時�
 
 每次量測都會暖身、取至少七個樣本（MinimumSamples）並回報中位數。門檻失敗不重試；不穩定的測試
 請開 Issue。門檻要寫在測試旁邊：參考機器上量到的中位數，以及乘上的餘裕。測試請標
-[Trait("Category", "Performance")]，CI 才能用獨立步驟執行。預設時鐘是 TimeProvider.System；
-測試此 helper 本身時改傳 ManualTimeProvider。
+`[Trait("Category", "Performance")]`。Core CI 在 `Test Core` 步驟中一併執行效能測試和其他測試。
+預設時鐘是 TimeProvider.System。測試此 helper 本身時改傳 ManualTimeProvider。
 
 ## TaskBlock
 

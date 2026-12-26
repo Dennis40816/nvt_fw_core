@@ -69,7 +69,7 @@ Customization does not affect transport serialization or other copies.
 Update every RuntimeQuery consumer: the `DesktopRuntimeQuery` factories and the router wrappers.
 Forward the token that your entry point receives to `Router.ExecuteAsync(request, version, token)`, or use the router method group. The token comes from the IPC server handler, or from your own entry point when you have no server.
 Passing a startup token to `ExecuteStartupPhaseAsync` is optional. A cancel during startup throws `OperationCanceledException`, and the results of commands that already ran are lost. If a tool needs the old result when its window closes during startup, it passes no startup token.
-During shutdown, the IPC server treats any `OperationCanceledException` that a handler throws as a shutdown cancel, even one from an unrelated token. It reports no `HandlerFailed` and writes no response.
+If a handler throws `OperationCanceledException`, the IPC server checks its own token. If the token is cancelled, the server reports no `HandlerFailed` and sends no response. Otherwise, even during shutdown, it reports `HandlerFailed` and sends the error that the host maps from `HandlerError`.
 Update `AppearanceLaunchCommands`, startup dispatch, and handler tests with the new signatures.
 Keep command results, confirmation delivery, and wire bytes unchanged.
 The other two inspected consumers need no source migration.
@@ -414,11 +414,11 @@ The error callback is `Func<RuntimeQueryFailure, string?, RuntimeQueryError>`. T
 
 The optional diagnostic callback is `Action<RuntimeQueryDiagnostic, Exception?>`. Events cover start, stop, pipe creation failure, connection failure, request failure, handler failure, shutdown failure and shutdown timeout. The caller supplies logging text and logging dependencies. Error and diagnostic callbacks must return promptly and must not throw.
 
-The read limit, shutdown bound, client budget and protocol identity have no product defaults in Core. NFH supplies its existing 5,000 ms read timeout, 1,500 ms default CLI budget, protocol version, pipe name, error mappings and logging. The frozen shutdown tests use a 1,500 ms completion bound; the extracted server accepts that bound explicitly.
+The host supplies the server read timeout, shutdown bound, pipe name and protocol version. The Core CLI uses a 1,500 ms client timeout unless `--timeout-ms` overrides it. NFH supplies a 5,000 ms read timeout, error mappings and logging. The shutdown tests pass a 1,500 ms bound to the server.
 
 Pipe writers use compact JSON, UTF-8 without a BOM, and `StreamWriter.WriteLineAsync` with the platform newline (CRLF on Windows). Readers retain the source's `Encoding.UTF8` and disabled encoding detection. The UTF-8 encoding's own preamble is still consumed by `StreamReader`; other encodings are not detected. An open connection with an unterminated response times out. Closing a pipe without a complete frame can produce an IO error, including during reader/writer disposal, as in the source. Pretty output uses the serializer's default platform line endings (CRLF on the Windows baseline); the caller owns its final output newline.
 
-The server keeps waiting for a started handler, so the handler finishes its own cleanup. Shutdown signals the token and, after the bound, closes the pipe and reports `ShutdownTimedOut`. A handler that ignores its token keeps running until it returns, because Core cannot terminate its work. `Stopped` is not reported until that handler returns, and a diagnostic event can arrive after `DisposeAsync` returns. Callers remain responsible for cooperative handler cleanup. These bounded lifecycle changes do not alter request or response bytes.
+During shutdown, the server lets an already-read request finish and flush its response within the shutdown bound. If the wait expires, the server cancels the handler token, closes the pipe and reports `ShutdownTimedOut`. A handler that ignores its token keeps running until it returns, because Core cannot terminate its work. `Stopped` is not reported until that handler returns, and a diagnostic event can arrive after `DisposeAsync` returns. Callers remain responsible for cooperative handler cleanup. These bounded lifecycle changes do not alter request or response bytes.
 
 ## Pipe security
 
@@ -657,7 +657,7 @@ These security changes have no source tool baseline. This task does not perform 
 
 ## What stays in NFH
 
-NFH retains `freeformhelper.runtime.v1`, its protocol version value, static host ownership, `ShellViewModel`, `RuntimeQueryUseCase`, and `Dispatcher.InvokeAsync` integration. NFH also retains its handler table, product parsers, option parsing, CLI usage and output, exit codes, and timeout defaults. NFH keeps shutdown policy, NLog, product error text, and diagnostic text. Product data and application workflows are not part of this module.
+NFH retains `freeformhelper.runtime.v1`, its protocol version value, static host ownership, `ShellViewModel`, `RuntimeQueryUseCase`, and `Dispatcher.InvokeAsync` integration. NFH also retains its handler table, product parsers, option parsing, CLI usage and output, exit codes, and server timeout settings. NFH keeps shutdown policy, NLog, product error text, and diagnostic text. Product data and application workflows are not part of this module.
 
 ## UI thread and host
 

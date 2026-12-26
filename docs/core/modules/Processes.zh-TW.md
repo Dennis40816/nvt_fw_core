@@ -205,7 +205,7 @@ kernel 讀取前的競態測試使用真正的 Windows 匿名管線及確定性�
 
 ## 受控建立行為
 
-`Start` 與兩個 `StartContained` 多載透過同一個 private static `Lock` 序列化。只有經過此 API 的啟動才參與閘門。一般啟動在鎖定前檢查 `startInfo`；受控啟動依序檢查 `startInfo`、`inheritedHandles` 及 `validateImmediatelyBeforeStart` 是否為 null，接著以 `ArgumentException`（`ParamName == "inheritedHandles"`）拒絕任何未初始化的控制代碼。這些檢查都在鎖定前完成。兩參數多載提供永遠回傳 true 的回呼。
+`Start` 與兩個 `StartContained` 多載透過同一個 private static `Lock` 序列化。只有經過此 API 的啟動才參與閘門。`SourceFileNavigator` 直接呼叫 `Process.Start`，可同時啟動編輯器。一般啟動在鎖定前檢查 `startInfo`；受控啟動依序檢查 `startInfo`、`inheritedHandles` 及 `validateImmediatelyBeforeStart` 是否為 null，接著以 `ArgumentException`（`ParamName == "inheritedHandles"`）拒絕任何未初始化的控制代碼。這些檢查都在鎖定前完成。兩參數多載提供永遠回傳 true 的回呼。
 
 `ProcessInheritedHandle` 依序拒絕空白名稱、含 `=` 的名稱，以及有號 `ToInt64()` 值非正的控制代碼。其餘名稱和值保持原樣。`Parse` 使用 `NumberStyles.None` 及 invariant culture；解析失敗保留 `ParamName == "handle"` 與 `Inherited handle must be a positive decimal value.`。解析成功的零值由建構函式拒絕。Record 相等性包含完整名稱及控制代碼；default record 保留 null／零欄位。
 

@@ -52,8 +52,8 @@ public static class UiThread
         return true;
     }
 
-    /// <summary>Gets the running dispatcher and current application only on the dispatcher's thread.</summary>
-    /// <param name="dispatcher">The running dispatcher on success; otherwise null.</param>
+    /// <summary>Checks whether the calling thread has access to the running dispatcher and current application.</summary>
+    /// <param name="dispatcher">The registered running dispatcher when available, even if the calling thread lacks access. Otherwise null.</param>
     /// <param name="application">The current application on success; otherwise null.</param>
     /// <returns>Whether the calling thread has access to the running UI dispatcher and current application.</returns>
     public static bool IsCurrent(out Dispatcher? dispatcher, out global::Avalonia.Application? application)

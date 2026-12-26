@@ -12,6 +12,8 @@ Core Releases are immutable.
    Record the full Core commit that supplied the script in the tool's pull request.
 2. Copy [core-packages.example.json](core-packages.example.json) to `core-packages.json` at the tool's repository root.
    Keep only the packages that the tool references.
+   Set each `release` tag and `asset` name to match the version in the project's `PackageReference`.
+   Replace each `<sha256>` with the hash for that exact asset in the Release's `SHA256SUMS`.
 3. Commit the script and manifest.
    Add `artifacts/core-packages/` to the tool's `.gitignore`.
 4. Add the local folder to `NuGet.config` with the source mapping below.
@@ -73,15 +75,15 @@ SHA-256 values must contain 64 lowercase hexadecimal characters.
 Each package pins its own Release. Packages may use different versions.
 `core-v<version>` contains `Nvt.Core` and `Nvt.Core.Avalonia`.
 From 0.9.9 it also contains `Nvt.Core.TestSupport`, which only test projects reference.
-`Nvt.Core.Fonts` starts at independent version `0.1.0` with tag `core-fonts-v0.1.0`.
-The [example manifest](core-packages.example.json) includes `Nvt.Core.Fonts.0.1.0.nupkg`.
-Its all-zero Fonts SHA-256 is a placeholder. Replace it with the published Release's `SHA256SUMS` value.
+`Nvt.Core.Fonts` has its own `core-fonts-v<version>` Release.
+In both examples, replace `CORE_VERSION` with the exact Core version and `FONTS_VERSION` with the exact Fonts version.
+Keep the square brackets only in `PackageReference` to pin the exact version. Fill in every placeholder before running the script.
 
 ```xml
 <ItemGroup>
-  <PackageReference Include="Nvt.Core" Version="0.9.19" />
-  <PackageReference Include="Nvt.Core.Avalonia" Version="0.9.19" />
-  <PackageReference Include="Nvt.Core.Fonts" Version="0.1.0" />
+  <PackageReference Include="Nvt.Core" Version="[CORE_VERSION]" />
+  <PackageReference Include="Nvt.Core.Avalonia" Version="[CORE_VERSION]" />
+  <PackageReference Include="Nvt.Core.Fonts" Version="[FONTS_VERSION]" />
 </ItemGroup>
 ```
 
@@ -110,7 +112,7 @@ Exit codes are `0` for success, `1` for download or verification failure, and `2
 
 ## Upgrade, rollback, and licenses
 
-To upgrade, change the manifest to the new Release's asset names and SHA-256 values from its `SHA256SUMS`.
+To upgrade, update the manifest with the new Release tag, asset names and SHA-256 values from its `SHA256SUMS`.
 Update the exact package references and lock files, then run the tool's adoption checks again.
 To roll back, put the earlier Release's values back in the manifest and restore its package references and lock files.
 Fonts uses the same manifest with its independent `core-fonts-v<version>` tag in `release`.

@@ -70,7 +70,7 @@ public static bool IsCurrent(out Dispatcher? dispatcher, out Avalonia.Applicatio
 
 - `RegisterRunningDispatcher` 遇到 null 時擲出 `ArgumentNullException`，參數名稱為 `dispatcher`。僅保存 `SupportsRunLoops` 為 true 的 dispatcher；其他登錄不改變既有值。
 - `TryGetRunningDispatcher` 在沒有目前應用程式、沒有登錄或已登錄 dispatcher 不支援執行迴圈時，回傳 false 並將 out 值設為 null。其他情況回傳已登錄的 dispatcher，背景執行緒也可查詢。
-- `IsCurrent` 僅在已登錄 dispatcher 支援執行迴圈、允許目前執行緒存取，且存在目前應用程式時回傳 true。執行緒存取失敗時，dispatcher out 值保留已登錄的 dispatcher，application out 值為 null。沒有目前應用程式時，兩個 out 值皆為 null。
+- `IsCurrent` 僅在已登錄 dispatcher 支援執行迴圈、允許目前執行緒存取，且存在目前應用程式時回傳 true。若 `CheckAccess()` 失敗，`IsCurrent` 回傳 `false`，輸出參數 `dispatcher` 保留已登錄的 dispatcher，`application` 則為 null。沒有目前應用程式時，兩個 out 值皆為 null。
 
 ## 來源
 

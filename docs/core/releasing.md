@@ -120,7 +120,7 @@ Pin Core packages to `core-v<Core version>` and Fonts to `core-fonts-v<Fonts ver
 For example, Core `0.5.0` and Fonts `0.1.0` use different Release tags and exact package versions.
 Each entry has its own asset name and SHA-256 from that Release's `SHA256SUMS`.
 The [example manifest](../../tools/core-packages/core-packages.example.json) includes all three packages.
-Replace its placeholder Fonts checksum with the published checksum before adoption.
+For each package you keep, match the Release tag and asset name to the project's exact version. Replace each checksum placeholder with that asset's SHA-256 from the same Release.
 
 Follow the [Core package download guide](../../tools/core-packages/README.md) to add or upgrade Core in a designated tool:
 
@@ -138,7 +138,7 @@ The script verifies cached files and checks each download's SHA-256 before it re
 It fails on a checksum mismatch and never falls back to another source.
 For a sandbox without network, download on the host first, then run the script with `--offline` inside the sandbox.
 
-To upgrade, use the new Release's asset names and `SHA256SUMS` values in the manifest, then update the lock files.
+To upgrade, use the new Release tag, asset names and `SHA256SUMS` values in the manifest, then update the lock files.
 To roll back, put the earlier Release's values back in the manifest and restore its package references and lock files.
 
 Deliver Core only under the license in `LICENSE-COMPONENTS.txt`, including inside designated tools' releases.
