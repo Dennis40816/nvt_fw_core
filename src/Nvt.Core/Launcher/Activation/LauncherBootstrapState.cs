@@ -144,91 +144,62 @@ public sealed class LauncherBootstrapState
                Failed == other.Failed;
     }
 
+    private LauncherBootstrapState WithPending(PendingLauncherActivation? pending)
+    {
+        return Create(ManagedRootIdentity, Active, LastKnownGood, pending, Failed);
+    }
+
     internal LauncherBootstrapState Begin(ManagedLauncherIdentity candidate)
     {
         return Pending is not null || candidate == Active
             ? throw new InvalidOperationException("Launcher candidate cannot begin from current state.")
-            : Create(
-            ManagedRootIdentity,
-            Active,
-            LastKnownGood,
-            PendingLauncherActivation.Create(
-                candidate,
-                Active,
-                LastKnownGood,
-                LauncherActivationPhase.Requested),
-            Failed);
+            : WithPending(PendingLauncherActivation.Create(candidate, Active, LastKnownGood, LauncherActivationPhase.Requested));
     }
 
     internal LauncherBootstrapState RecordActiveLaunch()
     {
-        ManagedLauncherIdentity active = Pending is null && Active is { } value
-            ? value
+        return Pending is null && Active is { } active
+            ? WithPending(PendingLauncherActivation.Create(active, Active, LastKnownGood, LauncherActivationPhase.ActiveLaunchRecorded))
             : throw new InvalidOperationException("Active launcher attempt cannot begin from current state.");
-        return Create(
-            ManagedRootIdentity,
-            Active,
-            LastKnownGood,
-            PendingLauncherActivation.Create(
-                active,
-                Active,
-                LastKnownGood,
-                LauncherActivationPhase.ActiveLaunchRecorded),
-            Failed);
     }
 
     internal LauncherBootstrapState ClearActiveLaunch(ManagedLauncherIdentity launcher)
     {
-        _ = Pending is
-        { Candidate: var active, Phase: LauncherActivationPhase.ActiveLaunchRecorded } &&
-            active == launcher && Active == launcher
-                ? true
-                : throw new InvalidOperationException("Active launcher guard does not match confirmed process.");
-        return Create(ManagedRootIdentity, Active, LastKnownGood, pending: null, Failed);
+        return Pending is { Phase: LauncherActivationPhase.ActiveLaunchRecorded } pending &&
+            pending.Candidate == launcher && Active == launcher
+            ? WithPending(null)
+            : throw new InvalidOperationException("Active launcher guard does not match confirmed process.");
+    }
+
+    private PendingLauncherActivation RequirePending(LauncherActivationPhase phase, string message)
+    {
+        return Pending is { } pending && pending.Phase == phase ? pending : throw new InvalidOperationException(message);
     }
 
     internal LauncherBootstrapState RecordCandidateLaunch()
     {
-        PendingLauncherActivation pending = Pending is { Phase: LauncherActivationPhase.Requested } value
-            ? value
-            : throw new InvalidOperationException("Launcher candidate is not requested.");
-        return Create(
-            ManagedRootIdentity,
-            Active,
-            LastKnownGood,
-            pending.WithPhase(LauncherActivationPhase.CandidateLaunchRecorded),
-            Failed);
+        PendingLauncherActivation pending = RequirePending(LauncherActivationPhase.Requested, "Launcher candidate is not requested.");
+        return WithPending(pending.WithPhase(LauncherActivationPhase.CandidateLaunchRecorded));
     }
 
     internal LauncherBootstrapState RecordRollbackLaunch()
     {
-        PendingLauncherActivation pending = Pending is
-        { Phase: LauncherActivationPhase.CandidateLaunchRecorded } value
-                ? value
-                : throw new InvalidOperationException("Launcher candidate launch is not recorded.");
-        return Create(
-            ManagedRootIdentity,
-            Active,
-            LastKnownGood,
-            pending.WithPhase(LauncherActivationPhase.RollbackLaunchRecorded),
-            Failed);
+        PendingLauncherActivation pending = RequirePending(LauncherActivationPhase.CandidateLaunchRecorded,
+            "Launcher candidate launch is not recorded.");
+        return WithPending(pending.WithPhase(LauncherActivationPhase.RollbackLaunchRecorded));
     }
 
     internal LauncherBootstrapState CommitReady()
     {
-        ManagedLauncherIdentity candidate = Pending is
-        { Phase: LauncherActivationPhase.CandidateLaunchRecorded } value
-                ? value.Candidate
-                : throw new InvalidOperationException("Launcher candidate readiness is not committable.");
+        ManagedLauncherIdentity candidate = RequirePending(LauncherActivationPhase.CandidateLaunchRecorded,
+            "Launcher candidate readiness is not committable.").Candidate;
         return Create(ManagedRootIdentity, candidate, candidate, pending: null, failed: null);
     }
 
     internal LauncherBootstrapState CommitRollback()
     {
-        PendingLauncherActivation pending = Pending is
-        { Phase: LauncherActivationPhase.RollbackLaunchRecorded } value
-                ? value
-                : throw new InvalidOperationException("Launcher rollback is not committable.");
+        PendingLauncherActivation pending = RequirePending(LauncherActivationPhase.RollbackLaunchRecorded,
+            "Launcher rollback is not committable.");
         ManagedLauncherIdentity rollback = pending.PreviousLastKnownGood ??
             throw new InvalidOperationException("Launcher rollback target is absent.");
         return Create(ManagedRootIdentity, rollback, rollback, pending: null, pending.Candidate);

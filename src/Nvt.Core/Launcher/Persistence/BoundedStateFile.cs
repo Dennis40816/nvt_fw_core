@@ -16,24 +16,27 @@ internal static class BoundedStateFile
             return null;
         }
 
+        return (await ReadFileAsync(path, maximumBytes, cancellationToken).ConfigureAwait(false))?.Bytes;
+    }
+
+    // A rejected length has no bytes or hash. Null means the file changed while being read.
+    internal static async ValueTask<BoundedReadResult?> ReadFileAsync(string path, int maximumBytes, CancellationToken cancellationToken)
+    {
         await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read,
             bufferSize: 64 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
         long admittedLength = stream.Length;
-        if (admittedLength is < 1 || admittedLength > maximumBytes)
-        {
-            return null;
-        }
-        return await ReadContentAsync(stream, admittedLength, cancellationToken).ConfigureAwait(false);
+        return admittedLength is < 1 || admittedLength > maximumBytes
+            ? new(admittedLength, null, null)
+            : await ReadContentAsync(stream, admittedLength, cancellationToken).ConfigureAwait(false);
     }
 
-    internal static async ValueTask<byte[]?> ReadContentAsync(
+    internal static async ValueTask<BoundedReadResult?> ReadContentAsync(
         Stream stream, long admittedLength, CancellationToken cancellationToken)
     {
         try
         {
-            BoundedReadResult result = await BoundedFileReader.ReadAndHashAsync(
+            return await BoundedFileReader.ReadAndHashAsync(
                 stream, admittedLength, FileCaptureMode.CaptureBytes, cancellationToken).ConfigureAwait(false);
-            return result.Bytes;
         }
         catch (FileChangedDuringReadException exception) when (exception.ChangeKind == FileChangeKind.ShortRead)
         {

@@ -14,19 +14,41 @@ public static class LocalJsonDocument
     private static readonly Encoding _utf32Be = new UTF32Encoding(true, false);
 
     private static readonly JsonSerializerOptions _options = CreateFrozenOptions();
+    private static readonly JsonSerializerOptions _strict = new()
+    {
+        AllowDuplicateProperties = false,
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+    };
+
+    /// <summary>Reads one UTF-8 document. Unknown or repeated members and trailing data raise a <see cref="JsonException"/>.</summary>
+    public static T? DeserializeStrict<T>(ReadOnlySpan<byte> utf8Json)
+    {
+        return JsonSerializer.Deserialize<T>(utf8Json, _strict);
+    }
+
+    /// <summary>Parses one UTF-8 document within positive byte and depth limits. Invalid input or duplicate keys throw <see cref="JsonException"/>.</summary>
+    /// <remarks>Dispose the document after use. Set <paramref name="useOwnedSnapshot"/> only for memory kept unchanged until disposal.</remarks>
+    public static JsonDocument DeserializeStrict(ReadOnlyMemory<byte> utf8Json, int maximumBytes,
+        int maximumDepth, bool useOwnedSnapshot = false)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumBytes);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumDepth);
+        if (utf8Json.Length > maximumBytes) { throw new JsonException($"JSON input exceeds the {maximumBytes}-byte limit."); }
+        return JsonDocument.Parse(useOwnedSnapshot ? utf8Json : utf8Json.ToArray(),
+            new JsonDocumentOptions { AllowDuplicateProperties = false, MaxDepth = maximumDepth });
+    }
 
     /// <summary>Creates independent mutable serializer options with the local-state defaults.</summary>
     /// <returns>A fresh copy with indented output and null properties omitted.</returns>
     /// <remarks>Customizing the copy does not affect deserialization or later copies. The copy carries no type resolver until it is used.</remarks>
-    public static JsonSerializerOptions CreateOptions() => new()
+    public static JsonSerializerOptions CreateOptions()
     {
-        WriteIndented = true,
-        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
-    };
+        return new() { WriteIndented = true, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
+    }
 
     private static JsonSerializerOptions CreateFrozenOptions()
     {
-        var options = CreateOptions();
+        JsonSerializerOptions options = CreateOptions();
         options.MakeReadOnly(populateMissingResolver: true);
         return options;
     }

@@ -42,7 +42,7 @@ internal sealed class ManagedSetupMarkerIO
         if (!stream.CanRead || !stream.CanSeek || stream.Length < 1 || stream.Length > _maximumMarkerBytes) return null;
         long length = stream.Length;
         stream.Position = 0;
-        byte[]? bytes = await BoundedStateFile.ReadContentAsync(stream, length, cancellationToken).ConfigureAwait(false);
+        byte[]? bytes = (await BoundedStateFile.ReadContentAsync(stream, length, cancellationToken).ConfigureAwait(false))?.Bytes;
         if (bytes is null) return null;
         ManagedSetupMarker? marker = DecodeValidated(bytes);
         return marker is not null && IsMechanicalIdentity(marker)

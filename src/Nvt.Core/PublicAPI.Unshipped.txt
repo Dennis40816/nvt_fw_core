@@ -1,1 +1,11 @@
 #nullable enable
+Nvt.Core.Launcher.Activation.JsonLauncherMutationFence
+Nvt.Core.Launcher.Activation.JsonLauncherMutationFence.JsonLauncherMutationFence(Nvt.Core.Launcher.Activation.ILauncherBootstrapStateStore! store) -> void
+Nvt.Core.Launcher.Activation.JsonLauncherMutationFence.LoadAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Activation.LauncherMutationProtection!>
+Nvt.Core.Launcher.Activation.JsonLauncherMutationFence.RetireLastKnownGoodOwnerAsync(Nvt.Core.Launcher.Contracts.ManagedVersionAdmission! expectedOwner, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Activation.LauncherMutationFenceIssue>
+Nvt.Core.Launcher.Integration.UpdateSources
+static Nvt.Core.Launcher.Integration.UpdateSources.Catalog(string! fileName, int maximumBytes, System.Func<System.ReadOnlyMemory<byte>, string!, Nvt.Core.Launcher.Integration.UpdateCatalogLoadResult!>! decode) -> Nvt.Core.Launcher.Integration.IUpdateCatalogSource!
+static Nvt.Core.Launcher.Integration.UpdateSources.FileRegistry(string? path, int maximumBytes, System.Func<System.ReadOnlyMemory<byte>, string!, Nvt.Core.Launcher.Integration.UpdateSourceRegistrySnapshot!>! decode) -> Nvt.Core.Launcher.Integration.IUpdateSourceRegistry!
+static Nvt.Core.Launcher.Integration.UpdateSources.HttpsRegistry(string? locator, int maximumBytes, System.Func<System.ReadOnlyMemory<byte>, string!, Nvt.Core.Launcher.Integration.UpdateSourceRegistrySnapshot!>! decode) -> Nvt.Core.Launcher.Integration.IUpdateSourceRegistry!
+static Nvt.Core.Persistence.LocalJsonDocument.DeserializeStrict(System.ReadOnlyMemory<byte> utf8Json, int maximumBytes, int maximumDepth, bool useOwnedSnapshot = false) -> System.Text.Json.JsonDocument!
+static Nvt.Core.Persistence.LocalJsonDocument.DeserializeStrict<T>(System.ReadOnlySpan<byte> utf8Json) -> T?
