@@ -2379,7 +2379,11 @@ function Close-GhAppPullRequest {
 function Assert-GhAppReadArguments {
     param([hashtable]$Context, [string[]]$Arguments)
     $expected = "$($Context.owner)/$($Context.repo)"
-    $refusal = 'Invoke-GhAppRead accepts only repository-scoped read commands.'
+    $refusal = 'Invoke-GhAppRead accepts only repository-scoped read commands. Accepted: ' +
+        'pr view|list|checks, issue view|list, repo view (flags: --repo --json --jq --limit --state --head --base ' +
+        "--author --assignee --label --required --draft); api repos/$expected[/...] (flags: --method GET --jq " +
+        "--paginate --slurp). For workflow runs use api repos/$expected/actions/runs; for commits use " +
+        "api repos/$expected/commits."
     if ($Arguments.Count -lt 2) { throw $refusal }
     $command = $Arguments[0]
     $subcommand = $Arguments[1]
