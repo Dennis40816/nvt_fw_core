@@ -24,8 +24,8 @@ public sealed class UpdateSourcesTests
     public async Task CatalogReadsConfiguredAndRegistrySelectedFilesWithExactIdentities()
     {
         await using TestWorkspace workspace = TestWorkspace.Create();
-        byte[] configured = """{"Patch":1}"""u8.ToArray();
-        byte[] selected = """{"Patch":2} """u8.ToArray();
+        byte[] configured = """[{"Patch":1}]"""u8.ToArray();
+        byte[] selected = """[{"Patch":2}] """u8.ToArray();
         _ = WriteFixture(workspace, "catalog.json", configured);
         string path = WriteFixture(workspace, "selected.json", selected);
         IUpdateCatalogSource source = UpdateSources.Catalog("catalog.json", selected.Length, DecodeCatalog);
@@ -43,7 +43,8 @@ public sealed class UpdateSourcesTests
 
     [Theory]
     [InlineData("{}", 1, UpdateCatalogLoadIssue.CatalogTooLarge)]
-    [InlineData("""{"Patch":1,"Extra":2}""", 100, UpdateCatalogLoadIssue.InvalidManifest)]
+    [InlineData("""[{"Patch":1,"Extra":2}]""", 100, UpdateCatalogLoadIssue.InvalidManifest)]
+    [InlineData("""[{"Patch":-1}]""", 100, UpdateCatalogLoadIssue.InvalidManifest)]
     public async Task RejectedCatalogPublishesNoSnapshot(string json, int limit, UpdateCatalogLoadIssue expected)
     {
         ArgumentNullException.ThrowIfNull(json);
@@ -55,18 +56,41 @@ public sealed class UpdateSourcesTests
 
         Assert.Equal(expected, result.Issue);
         Assert.Null(result.Snapshot);
+        Assert.Null(result.ContentIdentity);
     }
 
     [Fact]
-    public async Task FileRegistryReadsTheExactPublicationAtTheByteLimit()
+    public async Task CatalogOverTheVersionLimitIsInvalidFromEitherPath()
+    {
+        await using TestWorkspace workspace = TestWorkspace.Create();
+        byte[] json = JsonSerializer.SerializeToUtf8Bytes(
+            Enumerable.Range(1, Limits.MaximumCatalogEntries + 1).Select(patch => new CatalogRow(patch)));
+        string path = WriteFixture(workspace, "catalog.json", json);
+        IUpdateCatalogSource source = UpdateSources.Catalog("catalog.json", json.Length, DecodeCatalog);
+        CancellationToken token = TestContext.Current.CancellationToken;
+
+        UpdateCatalogLoadResult root = await source.LoadAsync(workspace.RootPath, token);
+        UpdateCatalogLoadResult exact = await source.LoadCatalogAsync(path, token);
+
+        var expected = new UpdateCatalogLoadResult(null, UpdateCatalogLoadIssue.InvalidManifest);
+        Assert.Equal(expected, root);
+        Assert.Equal(expected, exact);
+    }
+
+    [Fact]
+    public async Task OnlyTheFileRegistryReadsALocalPublicationAtTheByteLimit()
     {
         await using TestWorkspace workspace = TestWorkspace.Create();
         string path = WriteFixture(workspace, "registry.json", _publication);
         IUpdateSourceRegistry registry = UpdateSources.FileRegistry(path, _publication.Length, DecodeRegistry);
+        IUpdateSourceRegistry https = UpdateSources.HttpsRegistry(path, _publication.Length, DecodeRegistry);
 
         UpdateSourceRegistryLoadResult result = await registry.LoadAsync(TestContext.Current.CancellationToken);
+        UpdateSourceRegistryLoadResult rejected = await https.LoadAsync(TestContext.Current.CancellationToken);
 
         AssertPublication(result);
+        Assert.Equal(UpdateSourceRegistryLoadIssue.UnsafeLocator, rejected.Issue);
+        Assert.Null(rejected.Snapshot);
     }
 
     [Fact]
@@ -85,17 +109,24 @@ public sealed class UpdateSourcesTests
         Assert.Null(oversized.Snapshot);
     }
 
-    [Fact]
-    public async Task FileRegistryRejectsAnInvalidPublishedVersion()
+    [Theory]
+    [InlineData("""{"Revision":7,"Version":"1.2"}""")]
+    [InlineData("""{"Revision":0,"Version":"1.0.1"}""")]
+    public async Task RegistriesRejectInvalidVersionsAndRevisions(string json)
     {
+        ArgumentNullException.ThrowIfNull(json);
         await using TestWorkspace workspace = TestWorkspace.Create();
-        string path = WriteFixture(workspace, "registry.json", """{"Revision":7,"Version":"1.2"}"""u8.ToArray());
+        byte[] bytes = Encoding.UTF8.GetBytes(json);
+        string path = WriteFixture(workspace, "registry.json", bytes);
         IUpdateSourceRegistry registry = UpdateSources.FileRegistry(path, 128, DecodeRegistry);
+        using var handler = new RegistryHandler(_ => RegistryResponse(bytes));
 
         UpdateSourceRegistryLoadResult result = await registry.LoadAsync(TestContext.Current.CancellationToken);
+        UpdateSourceRegistryLoadResult https = await ReadHttpsAsync(handler);
 
         Assert.Equal(UpdateSourceRegistryLoadIssue.InvalidManifest, result.Issue);
         Assert.Null(result.Snapshot);
+        Assert.Equal(result, https);
     }
 
     [Fact]
@@ -229,17 +260,19 @@ public sealed class UpdateSourcesTests
         IUpdateCatalogSource source = UpdateSources.Catalog("catalog.json", 128, DecodeCatalog);
         IUpdateSourceRegistry file = UpdateSources.FileRegistry(null, 128, DecodeRegistry);
         IUpdateSourceRegistry https = UpdateSources.HttpsRegistry(null, 128, DecodeRegistry);
+        IUpdateSourceRegistry configured = UpdateSources.HttpsRegistry(_locator.AbsoluteUri, 128, DecodeRegistry);
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => source.LoadAsync("bad\0root", token).AsTask());
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => source.LoadCatalogAsync("relative", token).AsTask());
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => file.LoadAsync(token).AsTask());
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => https.LoadAsync(token).AsTask());
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => configured.LoadAsync(token).AsTask());
     }
 
     [Fact]
     public async Task HttpsRegistryGetsTheExactPublicationAndLeavesTheClientOpen()
     {
-        using var handler = new RegistryHandler(_ => Publication());
+        using var handler = new RegistryHandler(_ => RegistryResponse(_publication));
         using var client = new HttpClient(handler, disposeHandler: false);
         var registry = new UpdateSources.Registry(_locator.AbsoluteUri, _publication.Length, DecodeRegistry, client);
 
@@ -269,7 +302,7 @@ public sealed class UpdateSourcesTests
     [Fact]
     public async Task HttpsRegistryRejectsAnOtherwiseValidPublicationOneByteOverTheLimit()
     {
-        using var handler = new RegistryHandler(_ => Publication());
+        using var handler = new RegistryHandler(_ => RegistryResponse(_publication));
 
         UpdateSourceRegistryLoadResult result = await ReadHttpsAsync(handler, _publication.Length - 1);
 
@@ -299,15 +332,17 @@ public sealed class UpdateSourcesTests
     [InlineData("registry.json")]
     public async Task HttpsRegistryRejectsUnsafeLocatorsBeforeSending(string locator)
     {
-        using var handler = new RegistryHandler(_ => Publication());
+        using var handler = new RegistryHandler(_ => RegistryResponse(_publication));
         using var client = new HttpClient(handler, disposeHandler: false);
         var registry = new UpdateSources.Registry(locator, 128, DecodeRegistry, client);
+        IUpdateSourceRegistry configured = UpdateSources.HttpsRegistry(locator, 128, DecodeRegistry);
 
         UpdateSourceRegistryLoadResult result = await registry.LoadAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(UpdateSourceRegistryLoadIssue.UnsafeLocator, result.Issue);
         Assert.Null(result.Snapshot);
         Assert.Empty(handler.Requests);
+        Assert.Equal(result, await configured.LoadAsync(TestContext.Current.CancellationToken));
     }
 
     [Theory]
@@ -332,7 +367,7 @@ public sealed class UpdateSourcesTests
     public async Task HttpsRegistryFollowsAtMostFiveRedirects(int redirects)
     {
         using var handler = new RegistryHandler(call => call > redirects
-            ? Publication()
+            ? RegistryResponse(_publication)
             : Redirect(HttpStatusCode.TemporaryRedirect, call == 1 ? "https://mirror.example.test/start" : $"hop-{call}"));
 
         UpdateSourceRegistryLoadResult result = await ReadHttpsAsync(handler);
@@ -423,9 +458,9 @@ public sealed class UpdateSourcesTests
         return await registry.LoadAsync(TestContext.Current.CancellationToken);
     }
 
-    private static HttpResponseMessage Publication()
+    private static HttpResponseMessage RegistryResponse(byte[] bytes)
     {
-        return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(_publication) };
+        return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(bytes) };
     }
 
     private static HttpResponseMessage Redirect(HttpStatusCode status, string? target)
@@ -457,8 +492,9 @@ public sealed class UpdateSourcesTests
 
     private static UpdateCatalogLoadResult DecodeCatalog(ReadOnlyMemory<byte> bytes, string digest)
     {
-        CatalogDocument row = LocalJsonDocument.DeserializeStrict<CatalogDocument>(bytes.Span) ?? throw new JsonException();
-        return new(UpdateCatalogSnapshot.Create(Limits, [Package(row.Patch)]), UpdateCatalogLoadIssue.None, new(1, digest));
+        CatalogRow[] rows = LocalJsonDocument.DeserializeStrict<CatalogRow[]>(bytes.Span) ?? throw new JsonException();
+        return new(UpdateCatalogSnapshot.Create(Limits, [.. rows.Select(row => Package(row.Patch))]),
+            UpdateCatalogLoadIssue.None, new(1, digest));
     }
 
     private static UpdateSourceRegistrySnapshot DecodeRegistry(ReadOnlyMemory<byte> bytes, string digest)
@@ -468,7 +504,7 @@ public sealed class UpdateSourcesTests
             UpdateCatalogPublicationAssertion.Create(row.Version, 1, Hash), digest, [Entry()]);
     }
 
-    private sealed record CatalogDocument(int Patch);
+    private sealed record CatalogRow(int Patch);
     private sealed record RegistryDocument(long Revision, string Version);
 
     private sealed class RegistryHandler(Func<int, HttpResponseMessage> respond) : HttpMessageHandler
