@@ -300,17 +300,7 @@ public sealed partial class ManagedActivationCoordinatorTests
         Assert.Equal(["0.10.6"], firstProcess.Starts);
         Assert.Equal(VersionActivationPhase.CandidateLaunchRecorded, store.State.PendingActivation?.Phase);
 
-        var restartedProcess = new FakeProcess(ManagedProcessStartOutcome.Ready);
-        ManagedLauncherResult recovered = await new ManagedActivationCoordinator(
-            "managed",
-            store,
-            new HealthyRepository(),
-            restartedProcess,
-            TimeSpan.FromSeconds(1)).RunAsync(TestContext.Current.CancellationToken);
-
-        Assert.Equal(ManagedLauncherOutcome.RolledBack, recovered.Outcome);
-        Assert.Equal(["0.10.5"], restartedProcess.Starts);
-        Assert.Null(store.State.PendingActivation);
+        await AssertRollbackAfterExitAsync(store);
     }
 
     /// <summary>A failed rollback commit restarts only the recorded fallback and then converges.</summary>
@@ -335,17 +325,38 @@ public sealed partial class ManagedActivationCoordinatorTests
         Assert.Equal(["0.10.6", "0.10.5"], firstProcess.Starts);
         Assert.Equal(VersionActivationPhase.RollbackLaunchRecorded, store.State.PendingActivation?.Phase);
 
-        var restartedProcess = new FakeProcess(ManagedProcessStartOutcome.Ready);
-        ManagedLauncherResult recovered = await new ManagedActivationCoordinator(
-            "managed",
-            store,
-            new HealthyRepository(),
-            restartedProcess,
-            TimeSpan.FromSeconds(1)).RunAsync(TestContext.Current.CancellationToken);
+        await AssertRollbackAfterExitAsync(store);
+    }
+
+    private static async Task AssertRollbackAfterExitAsync(FailingStateStore store)
+    {
+        VersionManagerState recorded = store.State;
+        int saves = store.SaveCount;
+        var process = new FakeProcess(ManagedProcessStartOutcome.Ready);
+        process.LifetimeStatuses.Enqueue(ManagedProcessLifetimeStatus.Active);
+        process.LifetimeStatuses.Enqueue(ManagedProcessLifetimeStatus.Unavailable);
+        process.LifetimeStatuses.Enqueue(ManagedProcessLifetimeStatus.Exited);
+        var coordinator = new ManagedActivationCoordinator(
+            "managed", store, new HealthyRepository(), process, TimeSpan.FromSeconds(1));
+
+        ManagedLauncherResult active = await coordinator.RunAsync(TestContext.Current.CancellationToken);
+        ManagedLauncherResult unknown = await coordinator.RunAsync(TestContext.Current.CancellationToken);
+
+        var expected = new ManagedLauncherResult(
+            ManagedLauncherOutcome.TerminationUnconfirmed, null, ManagedAppVersion.Parse("0.10.6"));
+        Assert.Equal(expected, active);
+        Assert.Equal(expected, unknown);
+        Assert.Equal(saves, store.SaveCount);
+        Assert.Same(recorded, store.State);
+        Assert.Empty(process.Starts);
+
+        ManagedLauncherResult recovered = await coordinator.RunAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(ManagedLauncherOutcome.RolledBack, recovered.Outcome);
-        Assert.Equal(["0.10.5"], restartedProcess.Starts);
+        Assert.Equal(expected.FailedVersion, recovered.FailedVersion);
+        Assert.Equal(["0.10.5"], process.Starts);
         Assert.Null(store.State.PendingActivation);
+        Assert.Equal(expected.FailedVersion, store.State.FailedActivationVersion);
     }
 
     /// <summary>A power cut after candidate-launch recording skips that candidate on restart.</summary>
@@ -358,6 +369,7 @@ public sealed partial class ManagedActivationCoordinatorTests
         VersionManagerState recorded = VersionActivationPolicy.RecordCandidateLaunch(requested);
         var store = new FakeStateStore(recorded);
         var process = new FakeProcess(ManagedProcessStartOutcome.Ready);
+        process.LifetimeStatuses.Enqueue(ManagedProcessLifetimeStatus.Exited);
 
         ManagedLauncherResult recovered = await new ManagedActivationCoordinator(
             "managed",
@@ -384,6 +396,7 @@ public sealed partial class ManagedActivationCoordinatorTests
             ManagedAppVersion.Parse("0.10.6")).State;
         var store = new FakeStateStore(rollbackRecorded);
         var process = new FakeProcess(ManagedProcessStartOutcome.Ready);
+        process.LifetimeStatuses.Enqueue(ManagedProcessLifetimeStatus.Exited);
 
         ManagedLauncherResult recovered = await new ManagedActivationCoordinator(
             "managed",
@@ -410,6 +423,7 @@ public sealed partial class ManagedActivationCoordinatorTests
             ManagedAppVersion.Parse("0.10.6")).State;
         var store = new FailingStateStore(rollbackRecorded, failOnSave: 1);
         var firstProcess = new FakeProcess(ManagedProcessStartOutcome.InvalidReadySignal);
+        firstProcess.LifetimeStatuses.Enqueue(ManagedProcessLifetimeStatus.Exited);
 
         ManagedLauncherResult interrupted = await new ManagedActivationCoordinator(
             "managed",
@@ -423,6 +437,7 @@ public sealed partial class ManagedActivationCoordinatorTests
         Assert.Equal(VersionActivationPhase.RollbackLaunchRecorded, store.State.PendingActivation?.Phase);
 
         var secondProcess = new FakeProcess(ManagedProcessStartOutcome.Ready);
+        secondProcess.LifetimeStatuses.Enqueue(ManagedProcessLifetimeStatus.Exited);
         ManagedLauncherResult recovered = await new ManagedActivationCoordinator(
             "managed",
             store,
@@ -458,6 +473,8 @@ public sealed partial class ManagedActivationCoordinatorTests
             ManagedAppVersion.Parse("0.10.6")).State;
         var store = new FailingStateStore(rollbackRecorded, failOnSave: 1);
         var process = new FakeProcess();
+        process.LifetimeStatuses.Enqueue(ManagedProcessLifetimeStatus.Exited);
+        process.LifetimeStatuses.Enqueue(ManagedProcessLifetimeStatus.Exited);
 
         ManagedLauncherResult interrupted = await new ManagedActivationCoordinator(
             "managed",
@@ -549,6 +566,8 @@ public sealed partial class ManagedActivationCoordinatorTests
     {
         private int _saveCount;
 
+        internal int SaveCount => _saveCount;
+
         internal VersionManagerState State { get; private set; } = state;
 
         public ValueTask<VersionManagerWriteLeaseResult> TryAcquireWriteLeaseAsync(
@@ -586,10 +605,7 @@ public sealed partial class ManagedActivationCoordinatorTests
             CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            return ValueTask.FromResult(
-                LifetimeStatuses.Count == 0
-                    ? ManagedProcessLifetimeStatus.Active
-                    : LifetimeStatuses.Dequeue());
+            return ValueTask.FromResult(LifetimeStatuses.Dequeue());
         }
 
         public ValueTask<ManagedProcessStartResult> StartUntilReadyAsync(

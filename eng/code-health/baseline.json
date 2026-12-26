@@ -106,7 +106,7 @@
       ],
       "kind": "member",
       "ceilings": {
-        "methodLines": 166
+        "methodLines": 134
       }
     },
     {
@@ -120,7 +120,7 @@
       ],
       "kind": "member",
       "ceilings": {
-        "methodLines": 215
+        "methodLines": 137
       }
     },
     {
@@ -134,7 +134,7 @@
       ],
       "kind": "member",
       "ceilings": {
-        "methodLines": 166
+        "methodLines": 109
       }
     },
     {
@@ -347,16 +347,6 @@
     },
     {
       "rule": "blockingWait",
-      "syntaxHash": "50ec3bc606c9576ba859a05f562c958d6b1228671489c51263aa7d314feffbb3",
-      "member": "Nvt.Core.Launcher.Transport.ImmutableBootstrapProcessLaunch.WaitForAdmissionAsync(ImmutableBootstrapWaitBudget,CancellationToken)",
-      "count": 2,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "Result",
-      "path": "src/Nvt.Core/Launcher/Transport/ImmutableBootstrapProcessLaunch.cs"
-    },
-    {
-      "rule": "blockingWait",
       "syntaxHash": "f586ee8d45fc754de4a55f74c7ea7b4007cc4593695509241d4e5c51df94ade9",
       "member": "Nvt.Core.Launcher.Transport.ImmutableBootstrapProcessLaunch.ObserveCleanupAsync(long,TimeSpan)",
       "count": 1,
@@ -453,16 +443,6 @@
       "project": "Nvt.Core",
       "owner": "NVT CORE",
       "symbol": "pragma:CA2000",
-      "path": "src/Nvt.Core/Launcher/Transport/ManagedProcessLifetimeLease.cs"
-    },
-    {
-      "rule": "suppressions",
-      "syntaxHash": "d88327cf318fdbc72457dc1be9a0e14779de56d610210413235b478fc38c6040",
-      "member": "Nvt.Core.Launcher.Transport.ManagedProcessLifetimeLease.Acquire(ManagedLifetimeProtocol,string,string,out ManagedProcessLifetimeLease?)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "SuppressMessage:CA2000:Dispose objects before losing scope",
       "path": "src/Nvt.Core/Launcher/Transport/ManagedProcessLifetimeLease.cs"
     },
     {
@@ -11457,246 +11437,6 @@
     },
     {
       "rule": "suppressionScopes",
-      "syntaxHash": "190a36cca1986129e0a499b6fe0d454f1d71cc4aa108aeeb50c4ca13d787bfe4",
-      "member": "Nvt.Core.Launcher.Transport.ManagedProcessLifetimeLease.Acquire(ManagedLifetimeProtocol,string,string,out ManagedProcessLifetimeLease?)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "attribute:CA2000",
-      "path": "src/Nvt.Core/Launcher/Transport/ManagedProcessLifetimeLease.cs"
-    },
-    {
-      "rule": "suppressionScopes",
-      "syntaxHash": "3709ba2a47caea56b21ca7f889d1767c5d09e92a18595fe72e63c89dc7cc77cb",
-      "member": "Nvt.Core.Launcher.Transport.ManagedProcessLifetimeLease.Acquire(ManagedLifetimeProtocol,string,string,out ManagedProcessLifetimeLease?)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "attribute:CA2000",
-      "path": "src/Nvt.Core/Launcher/Transport/ManagedProcessLifetimeLease.cs"
-    },
-    {
-      "rule": "suppressionScopes",
-      "syntaxHash": "38c434c02bb8f2eb22f3b1d0ec08ca09e958b05e4b707d0e368ca5c09c78d86d",
-      "member": "Nvt.Core.Launcher.Transport.ManagedProcessLifetimeLease.Acquire(ManagedLifetimeProtocol,string,string,out ManagedProcessLifetimeLease?)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "attribute:CA2000",
-      "path": "src/Nvt.Core/Launcher/Transport/ManagedProcessLifetimeLease.cs"
-    },
-    {
-      "rule": "suppressionScopes",
-      "syntaxHash": "3aa2bf8753d770b17b9b987904e75642f9ba3bcfc0411a74ecb392ae0a9e6ad1",
-      "member": "Nvt.Core.Launcher.Transport.ManagedProcessLifetimeLease.Acquire(ManagedLifetimeProtocol,string,string,out ManagedProcessLifetimeLease?)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "attribute:CA2000",
-      "path": "src/Nvt.Core/Launcher/Transport/ManagedProcessLifetimeLease.cs"
-    },
-    {
-      "rule": "suppressionScopes",
-      "syntaxHash": "3ebf1ed4d3ae723bb7f8920d5a30f8ddced72574b302a8517af5546042f6aded",
-      "member": "Nvt.Core.Launcher.Transport.ManagedProcessLifetimeLease.Acquire(ManagedLifetimeProtocol,string,string,out ManagedProcessLifetimeLease?)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "attribute:CA2000",
-      "path": "src/Nvt.Core/Launcher/Transport/ManagedProcessLifetimeLease.cs"
-    },
-    {
-      "rule": "suppressionScopes",
-      "syntaxHash": "3f83b2e6e1ec204cbc4b947d6fd95c0ccb58a9ac2e679e806986bee7b134f732",
-      "member": "Nvt.Core.Launcher.Transport.ManagedProcessLifetimeLease.Acquire(ManagedLifetimeProtocol,string,string,out ManagedProcessLifetimeLease?)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "attribute:CA2000",
-      "path": "src/Nvt.Core/Launcher/Transport/ManagedProcessLifetimeLease.cs"
-    },
-    {
-      "rule": "suppressionScopes",
-      "syntaxHash": "448abc915bf3710bdda2bb03efc03666cb5502d2dfca22db67ac59c35dd2610a",
-      "member": "Nvt.Core.Launcher.Transport.ManagedProcessLifetimeLease.Acquire(ManagedLifetimeProtocol,string,string,out ManagedProcessLifetimeLease?)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "attribute:CA2000",
-      "path": "src/Nvt.Core/Launcher/Transport/ManagedProcessLifetimeLease.cs"
-    },
-    {
-      "rule": "suppressionScopes",
-      "syntaxHash": "451b173a88806fab56b52e37f01a769dcab83effb3c5fc4190c150d4a8190109",
-      "member": "Nvt.Core.Launcher.Transport.ManagedProcessLifetimeLease.Acquire(ManagedLifetimeProtocol,string,string,out ManagedProcessLifetimeLease?)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "attribute:CA2000",
-      "path": "src/Nvt.Core/Launcher/Transport/ManagedProcessLifetimeLease.cs"
-    },
-    {
-      "rule": "suppressionScopes",
-      "syntaxHash": "4bd709c745d7f307f6d5f50c800b08f863b75f30fd4a20d3be1013f5f9a728d0",
-      "member": "Nvt.Core.Launcher.Transport.ManagedProcessLifetimeLease.Acquire(ManagedLifetimeProtocol,string,string,out ManagedProcessLifetimeLease?)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "attribute:CA2000",
-      "path": "src/Nvt.Core/Launcher/Transport/ManagedProcessLifetimeLease.cs"
-    },
-    {
-      "rule": "suppressionScopes",
-      "syntaxHash": "5aa6ff67f63e4a494d2fd26d63d1d8e092cedcd87598cfe189207546c0b8a21b",
-      "member": "Nvt.Core.Launcher.Transport.ManagedProcessLifetimeLease.Acquire(ManagedLifetimeProtocol,string,string,out ManagedProcessLifetimeLease?)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "attribute:CA2000",
-      "path": "src/Nvt.Core/Launcher/Transport/ManagedProcessLifetimeLease.cs"
-    },
-    {
-      "rule": "suppressionScopes",
-      "syntaxHash": "6c5338b4f4dc77423a0045823b0c40114705cd07752949e3b3eaa06f3d85280c",
-      "member": "Nvt.Core.Launcher.Transport.ManagedProcessLifetimeLease.Acquire(ManagedLifetimeProtocol,string,string,out ManagedProcessLifetimeLease?)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "attribute:CA2000",
-      "path": "src/Nvt.Core/Launcher/Transport/ManagedProcessLifetimeLease.cs"
-    },
-    {
-      "rule": "suppressionScopes",
-      "syntaxHash": "71e9d8800a15292aa9773641b6ff7576a3641ef009ae16ea66b1ad963e9ccf8c",
-      "member": "Nvt.Core.Launcher.Transport.ManagedProcessLifetimeLease.Acquire(ManagedLifetimeProtocol,string,string,out ManagedProcessLifetimeLease?)",
-      "count": 3,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "attribute:CA2000",
-      "path": "src/Nvt.Core/Launcher/Transport/ManagedProcessLifetimeLease.cs"
-    },
-    {
-      "rule": "suppressionScopes",
-      "syntaxHash": "7c8bb9020a01c16d41f3854dcbf0297655cf7fe5d7a888d48d873d39edc467ee",
-      "member": "Nvt.Core.Launcher.Transport.ManagedProcessLifetimeLease.Acquire(ManagedLifetimeProtocol,string,string,out ManagedProcessLifetimeLease?)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "attribute:CA2000",
-      "path": "src/Nvt.Core/Launcher/Transport/ManagedProcessLifetimeLease.cs"
-    },
-    {
-      "rule": "suppressionScopes",
-      "syntaxHash": "8559ed957f3fdc43b1bb12b68533d7508651c95d00bbd006cfdd51792c2c2fdb",
-      "member": "Nvt.Core.Launcher.Transport.ManagedProcessLifetimeLease.Acquire(ManagedLifetimeProtocol,string,string,out ManagedProcessLifetimeLease?)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "attribute:CA2000",
-      "path": "src/Nvt.Core/Launcher/Transport/ManagedProcessLifetimeLease.cs"
-    },
-    {
-      "rule": "suppressionScopes",
-      "syntaxHash": "9a6570160dd87a9d328e09bd9f5aa0ea79e7f83f47cf5064f563c860fa79ac9c",
-      "member": "Nvt.Core.Launcher.Transport.ManagedProcessLifetimeLease.Acquire(ManagedLifetimeProtocol,string,string,out ManagedProcessLifetimeLease?)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "attribute:CA2000",
-      "path": "src/Nvt.Core/Launcher/Transport/ManagedProcessLifetimeLease.cs"
-    },
-    {
-      "rule": "suppressionScopes",
-      "syntaxHash": "9daef7671248eec33bcf06578562ff1e9b4f673e23560474ee3d177f7212a2df",
-      "member": "Nvt.Core.Launcher.Transport.ManagedProcessLifetimeLease.Acquire(ManagedLifetimeProtocol,string,string,out ManagedProcessLifetimeLease?)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "attribute:CA2000",
-      "path": "src/Nvt.Core/Launcher/Transport/ManagedProcessLifetimeLease.cs"
-    },
-    {
-      "rule": "suppressionScopes",
-      "syntaxHash": "a5ef9ea68e2db2b3f12dbcbf6f9aa683d7715dea84f4cfd391626ea386c767e8",
-      "member": "Nvt.Core.Launcher.Transport.ManagedProcessLifetimeLease.Acquire(ManagedLifetimeProtocol,string,string,out ManagedProcessLifetimeLease?)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "attribute:CA2000",
-      "path": "src/Nvt.Core/Launcher/Transport/ManagedProcessLifetimeLease.cs"
-    },
-    {
-      "rule": "suppressionScopes",
-      "syntaxHash": "a6913455bebea5ba7ccfb4152bb331b17d9b2704fd433a81c0a1555332e14b3e",
-      "member": "Nvt.Core.Launcher.Transport.ManagedProcessLifetimeLease.Acquire(ManagedLifetimeProtocol,string,string,out ManagedProcessLifetimeLease?)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "attribute:CA2000",
-      "path": "src/Nvt.Core/Launcher/Transport/ManagedProcessLifetimeLease.cs"
-    },
-    {
-      "rule": "suppressionScopes",
-      "syntaxHash": "b4b619a61c4a90024a583ad2ee3a02042ea972d1262075b792ede60db93bcdfa",
-      "member": "Nvt.Core.Launcher.Transport.ManagedProcessLifetimeLease.Acquire(ManagedLifetimeProtocol,string,string,out ManagedProcessLifetimeLease?)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "attribute:CA2000",
-      "path": "src/Nvt.Core/Launcher/Transport/ManagedProcessLifetimeLease.cs"
-    },
-    {
-      "rule": "suppressionScopes",
-      "syntaxHash": "c8da49f79251cee3c4260511a62a7eec014ed4ceff13950f5af02eb1e44da4fe",
-      "member": "Nvt.Core.Launcher.Transport.ManagedProcessLifetimeLease.Acquire(ManagedLifetimeProtocol,string,string,out ManagedProcessLifetimeLease?)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "attribute:CA2000",
-      "path": "src/Nvt.Core/Launcher/Transport/ManagedProcessLifetimeLease.cs"
-    },
-    {
-      "rule": "suppressionScopes",
-      "syntaxHash": "ca5083c34c0f532db942eae1309df2339b7e81da54c6322b3ef2664ddd1fbc7d",
-      "member": "Nvt.Core.Launcher.Transport.ManagedProcessLifetimeLease.Acquire(ManagedLifetimeProtocol,string,string,out ManagedProcessLifetimeLease?)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "attribute:CA2000",
-      "path": "src/Nvt.Core/Launcher/Transport/ManagedProcessLifetimeLease.cs"
-    },
-    {
-      "rule": "suppressionScopes",
-      "syntaxHash": "d37354936d896dda3b0ed49b159bc7d33c4368234aea82cc45d4fd4f4d651833",
-      "member": "Nvt.Core.Launcher.Transport.ManagedProcessLifetimeLease.Acquire(ManagedLifetimeProtocol,string,string,out ManagedProcessLifetimeLease?)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "attribute:CA2000",
-      "path": "src/Nvt.Core/Launcher/Transport/ManagedProcessLifetimeLease.cs"
-    },
-    {
-      "rule": "suppressionScopes",
-      "syntaxHash": "e3c43d1b3930870b350b9c195b6a898e26c74439b4073932c560924f5af1724b",
-      "member": "Nvt.Core.Launcher.Transport.ManagedProcessLifetimeLease.Acquire(ManagedLifetimeProtocol,string,string,out ManagedProcessLifetimeLease?)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "attribute:CA2000",
-      "path": "src/Nvt.Core/Launcher/Transport/ManagedProcessLifetimeLease.cs"
-    },
-    {
-      "rule": "suppressionScopes",
-      "syntaxHash": "f699facd6057aef0a770142776d17f87b02a6bba1a84b9d8b33a4f8c4e246333",
-      "member": "Nvt.Core.Launcher.Transport.ManagedProcessLifetimeLease.Acquire(ManagedLifetimeProtocol,string,string,out ManagedProcessLifetimeLease?)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "attribute:CA2000",
-      "path": "src/Nvt.Core/Launcher/Transport/ManagedProcessLifetimeLease.cs"
-    },
-    {
-      "rule": "suppressionScopes",
       "syntaxHash": "1b64c932573c6947c64343d37913c74f57c1d55065b82ef44276173575d36cc9",
       "member": "Nvt.Core.Launcher.Transport.ManagedProcessLifetimeLease.CaptureInherited(ManagedLifetimeProtocol,string?,ManagedProcessLifetimeKind,bool)",
       "count": 1,
@@ -12779,26 +12519,6 @@
       "rule": "VSTHRD103",
       "syntaxHash": "2309afa3b94a493da95f54ad926056cae52055760ee5219db208310d56279260",
       "member": "Nvt.Core.Launcher.Transport.ImmutableBootstrapProcessLaunch.ObserveCleanupAsync(long,TimeSpan)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "VSTHRD103",
-      "path": "src/Nvt.Core/Launcher/Transport/ImmutableBootstrapProcessLaunch.cs"
-    },
-    {
-      "rule": "VSTHRD103",
-      "syntaxHash": "3a5655089f69b0d30c6ba6fa474ada14491fe37443f978eb25178c8ed34987a7",
-      "member": "Nvt.Core.Launcher.Transport.ImmutableBootstrapProcessLaunch.WaitForAdmissionAsync(ImmutableBootstrapWaitBudget,CancellationToken)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "VSTHRD103",
-      "path": "src/Nvt.Core/Launcher/Transport/ImmutableBootstrapProcessLaunch.cs"
-    },
-    {
-      "rule": "VSTHRD103",
-      "syntaxHash": "e547c786e71989f44ec434f2c70e7ad26f859cf6af27cfb80eea03803748d3b1",
-      "member": "Nvt.Core.Launcher.Transport.ImmutableBootstrapProcessLaunch.WaitForAdmissionAsync(ImmutableBootstrapWaitBudget,CancellationToken)",
       "count": 1,
       "project": "Nvt.Core",
       "owner": "NVT CORE",

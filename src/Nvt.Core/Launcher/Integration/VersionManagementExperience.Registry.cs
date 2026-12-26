@@ -24,7 +24,7 @@ public sealed partial class VersionManagementExperience
                         RegistryStatus = VersionRegistryStatus.NotConfigured,
                         RegistryIssue = UpdateSourceRegistryIssue.NotConfigured,
                     };
-                    return _current;
+                    return RequirePublishedSnapshotUnderLock();
                 }
             }, cancellationToken).ConfigureAwait(false);
         }
@@ -118,7 +118,7 @@ public sealed partial class VersionManagementExperience
         if (!OwnsCheck(check)) { return PublishSuperseded(check); }
         if (!await transaction.AcquireWriterAsync(cancellationToken).ConfigureAwait(false))
         {
-            return PublishRegistryStateUnavailable(check.Prior, check);
+            return PublishRegistryStateUnavailable();
         }
         _ = await transaction.ReloadAsync(cancellationToken).ConfigureAwait(false);
         VersionManagementSnapshot durable = PublishedSnapshot();
@@ -127,7 +127,7 @@ public sealed partial class VersionManagementExperience
             (durable.State.SourceRegistryState?.IsManualPin == true && !allowManualPin) ||
             await transaction.LoadClearLauncherFenceAsync(cancellationToken).ConfigureAwait(false) is null)
         {
-            return PublishRegistryStateUnavailable(durable, check);
+            return PublishRegistryStateUnavailable();
         }
         UpdateSourceRegistryLoadResult reloaded = await LoadRegistryAsync(registry, cancellationToken).ConfigureAwait(false);
         if (!reloaded.IsSuccess || reloaded.Snapshot!.RegistryRevision != snapshot.RegistryRevision ||
@@ -165,7 +165,7 @@ public sealed partial class VersionManagementExperience
         }
         if (await transaction.LoadClearLauncherFenceAsync(cancellationToken).ConfigureAwait(false) is null)
         {
-            return PublishRegistryStateUnavailable(durable, check);
+            return PublishRegistryStateUnavailable();
         }
         var accepted = new VersionSourceRegistryState(snapshot.RegistryRevision, snapshot.ContentDigest, false);
         VersionManagerState basis = durable.State!;
@@ -174,7 +174,7 @@ public sealed partial class VersionManagementExperience
         VersionManagerState state = changed ? basis.WithUpdateSource(basis.UpdateSource!, accepted) : basis;
         if (!await transaction.TrySaveAsync(basis, state, changed, cancellationToken).ConfigureAwait(false))
         {
-            return PublishRegistryStateUnavailable(durable, check);
+            return PublishRegistryStateUnavailable();
         }
         lock (_generationSync)
         {
@@ -212,7 +212,7 @@ public sealed partial class VersionManagementExperience
         }
         if (await transaction.LoadClearLauncherFenceAsync(cancellationToken).ConfigureAwait(false) is null)
         {
-            return PublishRegistryStateUnavailable(durable, check);
+            return PublishRegistryStateUnavailable();
         }
         var accepted = new VersionSourceRegistryState(snapshot.RegistryRevision, snapshot.ContentDigest, false);
         VersionManagerState basis = durable.State!;
@@ -220,7 +220,7 @@ public sealed partial class VersionManagementExperience
         bool changed = !SourcePathEquals(basis.UpdateSource, state.UpdateSource) || basis.SourceRegistryState != accepted;
         if (!await transaction.TrySaveAsync(basis, state, changed, cancellationToken).ConfigureAwait(false))
         {
-            return PublishRegistryStateUnavailable(durable, check);
+            return PublishRegistryStateUnavailable();
         }
         lock (_generationSync)
         {
@@ -266,7 +266,7 @@ public sealed partial class VersionManagementExperience
         lock (_generationSync)
         {
             if (!OwnsCheck(check)) { return RequirePublishedSnapshotUnderLock(); }
-            _current = basis with
+            _current = _current! with
             {
                 Catalog = null,
                 VerifiedCandidate = null,
@@ -282,14 +282,12 @@ public sealed partial class VersionManagementExperience
         }
     }
 
-    private VersionManagementSnapshot PublishRegistryStateUnavailable(VersionManagementSnapshot basis, DiscoveryCheck? check = null)
+    private VersionManagementSnapshot PublishRegistryStateUnavailable()
     {
-        _ = basis;
         lock (_generationSync)
         {
             VersionManagementSnapshot unavailable = PublishStateUnavailable();
             _current = unavailable with { RegistryStatus = VersionRegistryStatus.Unavailable, RegistryIssue = UpdateSourceRegistryIssue.StateUnavailable };
-            if (check is not null) { CompleteOwnedCheckUnderLock(check); }
             return _current;
         }
     }

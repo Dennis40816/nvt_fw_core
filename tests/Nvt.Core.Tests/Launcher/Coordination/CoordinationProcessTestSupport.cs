@@ -45,7 +45,9 @@ internal sealed class TraceLauncherRepository(CoordinationStateStore app, params
 
 internal sealed class TraceLauncherProcess(CoordinationStateStore app) : IManagedLauncherProcess
 {
-    internal ManagedProcessLifetimeStatus Lifetime { get; set; } = ManagedProcessLifetimeStatus.Exited;
+    internal ManagedProcessLifetimeStatus LauncherLifetime { get; init; } = ManagedProcessLifetimeStatus.Exited;
+    internal ManagedProcessLifetimeStatus ApplicationLifetime { get; init; } = ManagedProcessLifetimeStatus.Exited;
+    internal Func<Task>? BeforeStartAsync { get; init; }
     internal LauncherProcessStartOutcome Outcome { get; set; } = LauncherProcessStartOutcome.Ready;
     internal Action? AtReady { get; set; }
     internal List<ManagedLauncherIdentity> Starts { get; } = [];
@@ -54,14 +56,19 @@ internal sealed class TraceLauncherProcess(CoordinationStateStore app) : IManage
         ManagedProcessLifetimeKind kind, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        Assert.True(app.HoldsWriter);
         Assert.Equal(app.StatePath, statePath);
         app.Trace.Add($"lifetime:{kind}");
-        return ValueTask.FromResult(Lifetime);
+        return ValueTask.FromResult(kind == ManagedProcessLifetimeKind.Application ? ApplicationLifetime : LauncherLifetime);
     }
     public async ValueTask<LauncherProcessStartResult> StartUntilReadyAsync(string managedRoot, string statePath,
         ManagedLauncherIdentity launcher, IManagedExecutableLaunchLease executableLease, TimeSpan readyDeadline, CancellationToken cancellationToken)
     {
         Assert.True(executableLease.TryValidateForStart());
+        if (BeforeStartAsync is { } beforeStart)
+        {
+            await beforeStart();
+        }
         Starts.Add(launcher);
         Deadlines.Add(readyDeadline);
         app.Trace.Add($"process:launcher:{launcher.OwnerAppVersion}");
@@ -117,6 +124,7 @@ internal sealed class TraceApplicationProcess(CoordinationStateStore app) : IMan
     public ValueTask<ManagedProcessLifetimeStatus> GetLifetimeStatusAsync(string managedRoot, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        Assert.True(app.HoldsWriter);
         app.Trace.Add("lifetime:Application");
         return ValueTask.FromResult(Lifetime);
     }

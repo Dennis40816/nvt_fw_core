@@ -110,7 +110,7 @@ public static class FileSystemVersionManagerWriteLease
         public void Dispose() => Interlocked.Exchange(ref _stream, null)?.Dispose();
     }
 
-    private static bool IsSharingViolation(IOException exception)
+    internal static bool IsSharingViolation(IOException exception)
     {
         int nativeCode = exception.HResult & 0xFFFF;
         return nativeCode is 32 or 33;

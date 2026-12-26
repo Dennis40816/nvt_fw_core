@@ -207,19 +207,20 @@ public sealed class LocalJsonDocumentTests
         Assert.Null(loaded.ReportJson);
     }
 
-    /// <summary>Pre-cancelled reads preserve cancellation and leave the caller's stream open.</summary>
+    /// <summary>Pre-cancelled reads skip synchronous encoding probes and leave the caller's stream open.</summary>
     [Theory]
     [InlineData("utf8")]
     [InlineData("utf16le")]
     public async Task ObservesCancellation(string encodingName)
     {
         Encoding encoding = GetBomEncoding(encodingName);
-        using var stream = new MemoryStream([.. encoding.GetPreamble(), .. encoding.GetBytes("{}")]);
+        using var stream = new OneByteAtATimeStream([.. encoding.GetPreamble(), .. encoding.GetBytes("{}")]);
         using var cancellation = new CancellationTokenSource();
         await cancellation.CancelAsync();
 
         _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
             await LocalJsonDocument.DeserializeAsync<JsonElement>(stream, cancellation.Token));
+        Assert.Equal(0, stream.SynchronousReads);
         Assert.True(stream.CanRead);
     }
 
@@ -329,7 +330,19 @@ public sealed class LocalJsonDocumentTests
 
     private sealed class OneByteAtATimeStream(byte[] bytes) : MemoryStream(bytes)
     {
-        public override int Read(Span<byte> buffer) => base.Read(buffer[..Math.Min(buffer.Length, 1)]);
+        // The test observes the count only after deserialization finishes.
+        internal int SynchronousReads { get; private set; }
+
+        public override int Read(Span<byte> buffer)
+        {
+            SynchronousReads++;
+            return base.Read(buffer[..Math.Min(buffer.Length, 1)]);
+        }
+
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            return base.ReadAsync(buffer[..Math.Min(buffer.Length, 1)], cancellationToken);
+        }
     }
 
     private sealed class NonSeekableStream(byte[] bytes) : MemoryStream(bytes)

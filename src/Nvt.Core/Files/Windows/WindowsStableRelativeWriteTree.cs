@@ -138,7 +138,6 @@ internal sealed class WindowsStableRelativeWriteRoot : IDisposable
             string stagingPath = Path.Combine(RootPath, stagingDirectoryName, stagingName);
             tree = new(
                 stagingPath,
-                Path.Combine(RootPath, versionsDirectoryName, versionName),
                 versionName, reservation, maximumRelativePathCharacters, isSafeRelativePayloadPath,
                 stagingParent, versionsParent, stagingRoot, afterDirectoryCreated);
             stagingParent = null;
@@ -188,12 +187,10 @@ internal sealed class WindowsStableRelativeWriteRoot : IDisposable
         int stagingStatus = OpenOrCreateDirectory(
             RootHandle,
             stagingDirectoryName,
-            allowWriteShare: false,
             out stagingParent);
         int versionsStatus = OpenOrCreateDirectory(
             RootHandle,
             versionsDirectoryName,
-            allowWriteShare: true,
             out versionsParent);
         if (stagingStatus != WindowsStablePathCustody.NativeMethods.StatusSuccess ||
             versionsStatus != WindowsStablePathCustody.NativeMethods.StatusSuccess ||
@@ -240,10 +237,10 @@ internal sealed class WindowsStableRelativeWriteRoot : IDisposable
         return false;
     }
 
+    // Both parents are rename targets. Share write so Windows can open the destination directory.
     private static int OpenOrCreateDirectory(
         SafeFileHandle parent,
         string name,
-        bool allowWriteShare,
         out SafeFileHandle handle)
     {
         return WindowsStablePathCustody.CreateRelative(
@@ -255,7 +252,7 @@ internal sealed class WindowsStableRelativeWriteRoot : IDisposable
                 WindowsStablePathCustody.NativeMethods.ReadAttributes |
                 WindowsStablePathCustody.NativeMethods.Synchronize,
             WindowsStablePathCustody.NativeMethods.ShareRead |
-                (allowWriteShare ? WindowsStablePathCustody.NativeMethods.ShareWrite : 0) |
+                WindowsStablePathCustody.NativeMethods.ShareWrite |
                 WindowsStablePathCustody.NativeMethods.ShareDelete,
             WindowsStablePathCustody.NativeMethods.DirectoryFile |
                 WindowsStablePathCustody.NativeMethods.SynchronousIoNonAlert |
@@ -308,7 +305,6 @@ internal sealed class WindowsStableRelativeWriteTree : IDisposable
     private readonly SafeFileHandle _versionsParent;
     private readonly WindowsStableTreeReservation _reservation;
     private readonly string _stagingPath;
-    private readonly string _finalPath;
     private readonly string _versionName;
     // Guard: each operation validates this phase before accessing handles; successful transitions replace it.
     private Phase _phase = new Phase.Writing();
@@ -326,7 +322,6 @@ internal sealed class WindowsStableRelativeWriteTree : IDisposable
 
     internal WindowsStableRelativeWriteTree(
         string stagingPath,
-        string finalPath,
         string versionName,
         WindowsStableTreeReservation reservation,
         int maximumRelativePathCharacters,
@@ -340,7 +335,6 @@ internal sealed class WindowsStableRelativeWriteTree : IDisposable
         ArgumentNullException.ThrowIfNull(isSafeRelativePayloadPath);
         reservation.Limits.Validate();
         _stagingPath = stagingPath;
-        _finalPath = finalPath;
         _versionName = versionName;
         _reservation = reservation;
         _maximumRelativePathCharacters = maximumRelativePathCharacters;
@@ -523,11 +517,16 @@ internal sealed class WindowsStableRelativeWriteTree : IDisposable
             WindowsStableOwnedTreeSnapshot snapshot = _phase is Phase.Prepared prepared
                 ? prepared.Snapshot
                 : ((Phase.Promoted)_phase).Snapshot;
-            issue = WindowsStablePathCustody.TryDeleteExactTreeFromHeldDirectory(
-                _phase is Phase.Promoted ? _finalPath : StagingPath,
-                _directories[string.Empty],
-                snapshot,
-                _reservation.Limits);
+            SafeFileHandle root = _directories[string.Empty];
+            // An interruption during file deletion must leave residue only in staging.
+            int renameStatus = _phase is Phase.Promoted
+                ? WindowsStablePathCustody.RenameRelative(
+                    root, _stagingParent, Path.GetFileName(_stagingPath))
+                : WindowsStablePathCustody.NativeMethods.StatusSuccess;
+            issue = renameStatus == WindowsStablePathCustody.NativeMethods.StatusSuccess
+                ? WindowsStablePathCustody.TryDeleteExactTreeFromHeldDirectory(
+                    _stagingPath, root, snapshot, _reservation.Limits)
+                : WindowsStablePathCustody.MapStatus(renameStatus);
             ReleaseOwnedHandles();
             _phase = new Phase.CleanedUp(issue);
             return issue;

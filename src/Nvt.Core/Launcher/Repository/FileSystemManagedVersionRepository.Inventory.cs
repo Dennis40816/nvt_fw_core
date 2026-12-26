@@ -73,12 +73,14 @@ public sealed partial class FileSystemManagedVersionRepository
         {
             cancellationToken.ThrowIfCancellationRequested();
             string target = RepositoryPathSafety.GetExactVersionDirectory(versionsRoot, admission.Version);
+            bool hasLockedFile = false;
             ManagedVersionDamageReason? damage = roles.FailedActivationVersion == admission.Version
                 ? ManagedVersionDamageReason.FailedActivation
                 : await proof.VerifyAsync(
                     target,
                     admission,
-                    cancellationToken).ConfigureAwait(false);
+                    cancellationToken,
+                    onFileLocked: () => hasLockedFile = true).ConfigureAwait(false);
             rows.Add(new(
                 admission.Version,
                 admission.AdmissionIdentity,
@@ -87,7 +89,10 @@ public sealed partial class FileSystemManagedVersionRepository
                 roles.ActiveVersion == admission.Version,
                 roles.LastKnownGoodVersion == admission.Version,
                 ManagedVersionAdmissionState.Admitted,
-                admission));
+                admission)
+            {
+                HasLockedFile = hasLockedFile,
+            });
         }
     }
 

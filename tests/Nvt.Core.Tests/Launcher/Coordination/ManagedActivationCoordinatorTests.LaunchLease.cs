@@ -1,16 +1,111 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
+using System.Runtime.Versioning;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using Nvt.Core.Launcher.Activation;
 using Nvt.Core.Launcher.Contracts;
-
 using Nvt.Core.Launcher.Coordination;
-
+using Nvt.Core.Launcher.Repository;
+using Nvt.Core.Tests.Launcher.Repository;
 using Xunit;
+using TestFiles = Nvt.Core.TestSupport.TestFiles;
 
 namespace Nvt.Core.Tests.Launcher.Coordination;
 
 public sealed partial class ManagedActivationCoordinatorTests
 {
+    /// <summary>An exclusive handle on the admission file keeps the candidate pending until the next run.</summary>
+    [Fact]
+    public Task LockedCandidateAdmissionPreservesRequestForRetry() =>
+        AssertLockedCandidateRetriesAsync(FileSystemManagedVersionRepository.AdmissionFileName, FileShare.None);
+
+    /// <summary>A byte-range lock blocks the payload hash read even though the file opens successfully.</summary>
+    [Fact]
+    [SupportedOSPlatform("windows")]
+    public Task LockedCandidatePayloadPreservesRequestForRetry() =>
+        AssertLockedCandidateRetriesAsync("reference/nested/data.bin", FileShare.Read, file => file.Lock(0, file.Length));
+
+    /// <summary>Denied read access damages the candidate and starts only the last-known-good version.</summary>
+    [Fact]
+    [SupportedOSPlatform("windows")]
+    public async Task DeniedCandidateAdmissionReadRollsBack()
+    {
+        RepositoryFixture.RequireWindows();
+        using var fixture = new RepositoryFixture();
+        var previous = await fixture.SeedInstalledAsync();
+        var candidate = Admission("0.10.7");
+        string root = Path.Combine(fixture.ManagedRoot, FileSystemManagedVersionRepository.VersionsDirectoryName,
+            candidate.Version.ToString());
+        Directory.CreateDirectory(root);
+        var file = new FileInfo(Path.Combine(root, FileSystemManagedVersionRepository.AdmissionFileName));
+        TestFiles.WriteAllBytes(file.FullName, fixture.Codec.Encode(candidate).ToArray());
+        using var store = new CoordinationStateStore(RequestActivation(fixture, previous, candidate));
+        var process = new FakeProcess(ManagedProcessStartOutcome.Ready);
+        var coordinator = new ManagedActivationCoordinator(fixture.ManagedRoot, store, fixture.Repository, process);
+        var security = file.GetAccessControl();
+        using var identity = WindowsIdentity.GetCurrent();
+        var deny = new FileSystemAccessRule(identity.User!, FileSystemRights.ReadData, AccessControlType.Deny);
+        security.AddAccessRule(deny);
+        try
+        {
+            file.SetAccessControl(security);
+            var inventory = await fixture.InventoryAsync(candidate);
+            Assert.Equal(ManagedVersionDamageReason.Unreadable, inventory.Inventory!.Find(candidate.Version)!.DamageReason);
+
+            var result = await coordinator.RunAsync(TestContext.Current.CancellationToken);
+
+            Assert.Equal(ManagedLauncherOutcome.RolledBack, result.Outcome);
+            Assert.Equal(candidate.Version, store.State.FailedActivationVersion);
+            Assert.Null(store.State.PendingActivation);
+            Assert.Equal(previous.Version.ToString(), Assert.Single(process.Starts));
+        }
+        finally
+        {
+            security.RemoveAccessRuleSpecific(deny);
+            file.SetAccessControl(security);
+        }
+    }
+
+    private static async Task AssertLockedCandidateRetriesAsync(string relativePath, FileShare share,
+        Action<FileStream>? lockRange = null)
+    {
+        RepositoryFixture.RequireWindows();
+        using var fixture = new RepositoryFixture();
+        var candidate = await fixture.SeedInstalledAsync();
+        var requested = RequestActivation(fixture, Admission("0.10.5"), candidate);
+        using var store = new CoordinationStateStore(requested);
+        var process = new FakeProcess(ManagedProcessStartOutcome.Ready);
+        var coordinator = new ManagedActivationCoordinator(fixture.ManagedRoot, store, fixture.Repository, process);
+
+        using (var held = new FileStream(fixture.InstalledPath(relativePath), FileMode.Open, FileAccess.Read, share))
+        {
+            lockRange?.Invoke(held);
+            var blocked = await coordinator.RunAsync(TestContext.Current.CancellationToken);
+
+            Assert.Equal(ManagedLauncherOutcome.StateUnavailable, blocked.Outcome);
+            Assert.Equal(0, store.SaveCount);
+            Assert.Equal(requested.PendingActivation, store.State.PendingActivation);
+            Assert.Null(store.State.FailedActivationVersion);
+            Assert.Empty(process.Starts);
+        }
+
+        var retry = await coordinator.RunAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(ManagedLauncherOutcome.Ready, retry.Outcome);
+        Assert.Equal(candidate.Version, store.State.ActiveVersion);
+        Assert.Null(store.State.PendingActivation);
+        Assert.Equal(candidate.Version.ToString(), Assert.Single(process.Starts));
+    }
+
+    private static VersionManagerState RequestActivation(RepositoryFixture fixture,
+        ManagedVersionAdmission previous, ManagedVersionAdmission candidate)
+    {
+        var initial = VersionManagerState.Create(null, previous.Version, previous.Version, [previous, candidate],
+            null, null, false, managedRootIdentity: fixture.ManagedRoot);
+        return VersionActivationPolicy.BeginActivation(initial, candidate.Version);
+    }
+
     /// <summary>An executable lease failure starts nothing and does not create a durable launch tombstone.</summary>
     [Fact]
     public async Task ExecutableLeaseFailureOccursBeforeLaunchJournalWrite()

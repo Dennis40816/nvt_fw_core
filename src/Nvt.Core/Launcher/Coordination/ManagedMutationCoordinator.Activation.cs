@@ -12,8 +12,7 @@ public sealed partial class ManagedMutationCoordinator
     public async ValueTask<ManagedMutationSnapshot> AcknowledgeRetentionReviewAsync(
         CancellationToken cancellationToken)
     {
-        ThrowIfDisposed();
-        await _mutation.WaitAsync(cancellationToken).ConfigureAwait(false);
+        await EnterMutationAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             using VersionManagerWriteLeaseResult lease = await AcquireSupersedingWriteLeaseAsync(cancellationToken).ConfigureAwait(false);
@@ -35,7 +34,7 @@ public sealed partial class ManagedMutationCoordinator
             if (state.RetentionReviewDue)
             {
                 state = state.WithRetentionReviewDue(retentionReviewDue: false);
-                if (!await TrySaveAsync(state, cancellationToken).ConfigureAwait(false))
+                if (!await TrySaveAsync(_stateStore, state, cancellationToken).ConfigureAwait(false))
                 {
                     return PublishStateUnavailable();
                 }
@@ -54,8 +53,7 @@ public sealed partial class ManagedMutationCoordinator
         ManagedAppVersion version,
         CancellationToken cancellationToken)
     {
-        ThrowIfDisposed();
-        await _mutation.WaitAsync(cancellationToken).ConfigureAwait(false);
+        await EnterMutationAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             using VersionManagerWriteLeaseResult lease = await AcquireSupersedingWriteLeaseAsync(cancellationToken).ConfigureAwait(false);
@@ -80,8 +78,7 @@ public sealed partial class ManagedMutationCoordinator
                     "A managed-version filesystem mutation still requires recovery.");
             }
             ManagedVersionInventoryReadResult inventoryResult = await InventoryAsync(
-                state,
-                cancellationToken).ConfigureAwait(false);
+                _managedRoot, _repository, state, cancellationToken).ConfigureAwait(false);
             if (!inventoryResult.IsSuccess)
             {
                 _ = PublishInventoryUnavailable(state);
@@ -110,8 +107,7 @@ public sealed partial class ManagedMutationCoordinator
     public async ValueTask<ManagedMutationSnapshot> CancelPendingActivationAsync(
         CancellationToken cancellationToken)
     {
-        ThrowIfDisposed();
-        await _mutation.WaitAsync(cancellationToken).ConfigureAwait(false);
+        await EnterMutationAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             using VersionManagerWriteLeaseResult lease = await AcquireWriteLeaseAsync(
@@ -131,8 +127,7 @@ public sealed partial class ManagedMutationCoordinator
             state = VersionActivationPolicy.CancelRequestedActivation(state);
             await SaveOrThrowAsync(state, cancellationToken).ConfigureAwait(false);
             ManagedVersionInventoryReadResult inventoryResult = await InventoryAsync(
-                state,
-                cancellationToken).ConfigureAwait(false);
+                _managedRoot, _repository, state, cancellationToken).ConfigureAwait(false);
             _current = WithInventory(current, state, inventoryResult);
             return _current;
         }

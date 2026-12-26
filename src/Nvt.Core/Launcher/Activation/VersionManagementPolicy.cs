@@ -50,7 +50,10 @@ public sealed record InstalledVersionSnapshot(
     bool IsActive,
     bool IsLastKnownGood,
     ManagedVersionAdmissionState AdmissionState = ManagedVersionAdmissionState.Admitted,
-    ManagedVersionAdmission? ObservedAdmission = null);
+    ManagedVersionAdmission? ObservedAdmission = null)
+{
+    internal bool HasLockedFile { get; init; }
+}
 
 /// <summary>Stable reason a managed-version deletion is blocked.</summary>
 public enum ManagedVersionDeleteBlock
