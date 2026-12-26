@@ -98,7 +98,7 @@ public sealed partial class NumberScrubber
 
     private void OnInputTextChanged(object? sender, TextChangedEventArgs e)
     {
-        if (!_isEditing)
+        if (!_isEditing || (IsReadOnly && _inputBox?.Text == DisplayText))
         {
             return;
         }

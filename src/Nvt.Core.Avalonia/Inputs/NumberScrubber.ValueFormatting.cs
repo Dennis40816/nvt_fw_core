@@ -8,21 +8,22 @@ namespace Nvt.Core.Avalonia.Inputs;
 /// <summary>A decimal input with live text updates, wheel steps and a draggable border.</summary>
 public sealed partial class NumberScrubber
 {
+    private string DisplayText => IsMixed ? "*" : DecimalInputRules.Format(Value, FormatString);
+
     private void CommitText()
     {
-        ApplyTextToValue();
+        if (!IsReadOnly)
+        {
+            ApplyTextToValue();
+        }
+
         UpdateTextFromValue(force: true);
     }
 
     private void ApplyTextToValue()
     {
-        if (_inputBox is null)
-        {
-            return;
-        }
-
-        if (DecimalInputRules.TryParseText(_inputBox.Text, SmallChange, SnapToStep,
-            Minimum, Maximum, out var value))
+        if (DecimalInputRules.TryParseText(_inputBox?.Text, SmallChange, SnapToStep,
+            Minimum, Maximum, out decimal value))
         {
             SetCurrentValue(ValueProperty, value);
         }
@@ -30,27 +31,12 @@ public sealed partial class NumberScrubber
 
     private void UpdateTextFromValue(bool force)
     {
-        if (_inputBox is null)
+        if (_inputBox is null || (_isEditing && !force))
         {
             return;
         }
 
-        if (_isEditing && !force)
-        {
-            return;
-        }
-
-        if (IsMixed)
-        {
-            if (_inputBox.Text != "*")
-            {
-                _inputBox.Text = "*";
-            }
-
-            return;
-        }
-
-        var formatted = DecimalInputRules.Format(Value, FormatString);
+        string formatted = DisplayText;
         if (_inputBox.Text != formatted)
         {
             _inputBox.Text = formatted;

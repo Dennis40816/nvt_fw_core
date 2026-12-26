@@ -7,6 +7,7 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Avalonia.Threading;
 using Nvt.Core.Avalonia.RuntimeQuery;
 using Nvt.Core.RuntimeQuery;
 using Nvt.Core.TestSupport;
@@ -70,6 +71,103 @@ public sealed partial class RuntimeQueryGenericCommandsTests
             "FILE_EXISTS", "The screenshot file already exists.");
         Assert.Equal(original, TestFiles.ReadAllBytes(path));
         Assert.Equal(new[] { path }, Directory.GetFiles(workspace.RootPath));
+    }
+
+    /// <summary>Encoding starts off the UI thread and the UI handles a callback before publication.</summary>
+    [AvaloniaFact]
+    public async Task DispatcherHandlesCallbackWhileScreenshotPublicationIsBlocked()
+    {
+        using var workspace = TestWorkspace.Create();
+        string path = workspace.GetPath("capture.png");
+        Window window = CaptureWindow();
+        try
+        {
+            window.Show();
+            Dispatcher dispatcher = UiTestDispatcher.Capture(window);
+            var encoding = new SignalWait("UI callback during PNG encoding");
+            var callback = new SignalWait("UI callback during PNG publication");
+            CancellationToken token = TestContext.Current.CancellationToken;
+            byte[]? staged = null;
+
+            RuntimeQueryScreenshotResult result = await RuntimeQueryGenericCommands.CaptureWindowAsync(
+                window, path, temporaryPath => TestFiles.Move(temporaryPath, path),
+                beforeEncode: () => UiTestDispatcher.WaitForCallback(dispatcher, encoding, token),
+                beforePublish: () =>
+                {
+                    Assert.False(File.Exists(path));
+                    staged = TestFiles.ReadAllBytes(Assert.Single(Directory.GetFiles(workspace.RootPath, "*.tmp")));
+                    UiTestDispatcher.WaitForCallback(dispatcher, callback, token);
+                }, token);
+
+            Assert.True(encoding.IsSet);
+            Assert.True(callback.IsSet);
+            Assert.Null(result.Error);
+            Assert.Equal(staged, TestFiles.ReadAllBytes(path));
+            Assert.Equal(new FileInfo(path).Length, result.FileSize);
+            Assert.Equal([path], Directory.GetFiles(workspace.RootPath));
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    /// <summary>Cancellation after the PNG is flushed removes the staged file without publishing it.</summary>
+    [AvaloniaFact]
+    public async Task ScreenshotCancellationAfterFlushLeavesNoFile()
+    {
+        using var workspace = TestWorkspace.Create();
+        using var cancellation = new CancellationTokenSource();
+        string path = workspace.GetPath("capture.png");
+        Window window = CaptureWindow();
+        try
+        {
+            window.Show();
+            OperationCanceledException error = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+                RuntimeQueryGenericCommands.CaptureWindowAsync(window, path,
+                    _ => Assert.Fail("Cancellation must prevent publication."),
+                    beforeEncode: null, beforePublish: cancellation.Cancel, cancellation.Token));
+
+            Assert.Equal(cancellation.Token, error.CancellationToken);
+            Assert.Empty(Directory.GetFiles(workspace.RootPath));
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    /// <summary>A screenshot below a Unix directory link gets the permissions of a normal new file.</summary>
+    [AvaloniaFact]
+    public async Task ScreenshotThroughDirectoryLinkUsesNormalUnixPermissions()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Skip("Unix file permissions require a Unix host.");
+            return;
+        }
+
+        using var workspace = TestWorkspace.Create();
+        string directory = workspace.GetPath("output");
+        Directory.CreateDirectory(directory);
+        Directory.CreateSymbolicLink(workspace.GetPath("link"), directory);
+        string reference = workspace.GetPath("output/reference");
+        TestFiles.WriteAllBytes(reference, []);
+        string path = workspace.GetPath("link/capture.png");
+        Window window = CaptureWindow();
+        try
+        {
+            window.Show();
+            RuntimeQueryResponseEnvelope response = await Router(Options(window)).RouteAsync(
+                "screenshot", Arg("path", path), TestContext.Current.CancellationToken);
+
+            Assert.True(response.Ok);
+            Assert.Equal(File.GetUnixFileMode(reference), File.GetUnixFileMode(workspace.GetPath("output/capture.png")));
+        }
+        finally
+        {
+            window.Close();
+        }
     }
 
     /// <summary>Default capture lays out fixed content and saves a PNG at the current size and scaling.</summary>

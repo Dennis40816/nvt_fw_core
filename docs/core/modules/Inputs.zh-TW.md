@@ -20,7 +20,7 @@
 | `RequireAltForWheel` | `bool` | `true` | 滾輪調整是否需要 Alt。 |
 | `SnapToStep` | `bool` | `true` | 將文字數值取整到 `SmallChange` 的倍數，滾輪／拖曳步數取整為整數，中點皆向遠離零的方向取整。 |
 | `ScrubPixelsPerStep` | `double` | `6.0` | 每個拖曳步長所需的垂直像素，有效最小值為 1。 |
-| `IsReadOnly` | `bool` | `false` | 文字框設為唯讀、停用拖曳區域命中測試，並拒絕滾輪及開始新拖曳。 |
+| `IsReadOnly` | `bool` | `false` | 文字框設為唯讀、停用拖曳區域命中測試，並拒絕滾輪及開始新拖曳。按 Enter 或失去焦點時，依 `Value` 更新顯示，不解析顯示文字或將數值吸附至步長。 |
 | `IsMixed` | `bool` | `false` | 顯示 `*`；取得焦點時清空文字，不改變數值或此旗標。 |
 | `ScrubHint` | `string?` | `null` | 新增屬性：拖曳區域工具提示；null 或空字串代表沒有提示，純空白則保留。 |
 
@@ -30,7 +30,7 @@
 
 焦點在內部的文字框。控制項會把自己的 `AutomationProperties.Name` 傳給這個文字框，螢幕閱讀器才讀得到名稱。
 
-解析使用 `decimal.TryParse`、`NumberStyles.Float` 及 `CultureInfo.InvariantCulture`。接受前後空白、正負號及指數；拒絕千分位分隔符號及文化特定的小數逗號。空白、無效及超出 decimal 範圍的文字不改變 `Value`。編輯期間，每次可解析的文字變更都立即正規化至步長並限制範圍，同時保留輸入文字。Enter 提交並更新文字；Escape 從目前數值更新文字，保留所有即時數值更新。兩者都不結束編輯。失去焦點時提交、結束編輯並更新文字。`IsMixed` 不會自動清除。
+解析使用 `decimal.TryParse`、`NumberStyles.Float` 及 `CultureInfo.InvariantCulture`。接受前後空白、正負號及指數；拒絕千分位分隔符號及文化特定的小數逗號。空白、無效及超出 decimal 範圍的文字不改變 `Value`。編輯期間，每次可解析的文字變更都立即正規化至步長並限制範圍，同時保留輸入文字。按 Enter 或失去焦點時，只有可編輯的欄位會提交文字。兩種情況都會依目前數值更新顯示。按 Escape 會更新顯示，保留所有即時數值變更。按 Enter 或 Escape 都不結束編輯，失去焦點才結束。`IsMixed` 不會自動清除。
 
 滾輪使用實際垂直差值，可要求 Alt。垂直差值為零時忽略。
 符合條件的非零滾輪事件會標記為已處理，即使取整後差值為零或 `SmallChange` 非正。

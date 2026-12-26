@@ -851,20 +851,20 @@ Screenshot needs no `--confirm`, even when the router enables confirmation.
 The owner assigned `ChangesState` because capture accepts only an absolute path and never overwrites a file.
 This explicit exception keeps screenshot out of `WritesData`.
 Core requires a fully qualified path ending in `.png`, ignoring extension case.
-Core normalizes the absolute path and checks file existence before capture or window lookup.
+Core normalizes the absolute path. A worker checks the destination and parent folder before capture or window lookup.
 An invalid or missing path returns `INVALID_ARGUMENTS` with `Argument '--path' must be an absolute path ending in '.png'.`.
 An existing file or folder at the destination returns `FILE_EXISTS` with `The screenshot file already exists.` and remains unchanged.
 A missing parent folder returns `INVALID_ARGUMENTS` with `The folder for '--path' does not exist.`.
 
-Default capture updates window layout. A minimized window or a window with no size returns `CAPTURE_UNAVAILABLE` with `The main window has no visible size to capture.`. Otherwise it renders a `RenderTargetBitmap` at the current window size and scaling.
-It writes PNG data to a temporary file in the destination folder.
-It moves that file to the final name without replacement and removes the temporary file on failure.
+Default capture updates window layout and renders on the UI thread. A minimized window or a window with no size returns `CAPTURE_UNAVAILABLE` with `The main window has no visible size to capture.`. Otherwise it renders a `RenderTargetBitmap` at the current window size and scaling.
+A worker encodes the PNG and writes it to a temporary file in the destination folder.
+The worker moves that file to the final name without replacement and removes the temporary file on failure.
 If the destination appears before the move, Core returns the same `FILE_EXISTS` failure.
 Other capture exceptions escape the handler.
 
 Set `CaptureScreenshot` to use the tool's own asynchronous capture.
 NVT FW Combiner can use its production capture this way.
-The delegate receives the normalized absolute path and the invocation cancellation token.
+Core invokes the delegate on the UI thread with the normalized absolute path and the invocation cancellation token.
 The delegate owns frame waits, layout, capture, and writing without replacement.
 Core does not update layout or obtain the main window before this delegate runs.
 Return `RuntimeQueryScreenshotResult.Success` with the saved image dimensions and file size.

@@ -20,7 +20,7 @@ The eleven supported styled properties keep their types and defaults.
 | `RequireAltForWheel` | `bool` | `true` | Requires Alt for wheel adjustment. |
 | `SnapToStep` | `bool` | `true` | Rounds text values to a multiple of `SmallChange`, and wheel/drag step counts to integers, away from zero at midpoints. |
 | `ScrubPixelsPerStep` | `double` | `6.0` | Vertical pixels per drag step, with an effective minimum of 1. |
-| `IsReadOnly` | `bool` | `false` | Makes the text box read-only, disables drag-area hit testing and rejects wheel input/new drags. |
+| `IsReadOnly` | `bool` | `false` | Makes the text box read-only, disables drag-area hit testing and rejects wheel input/new drags. Enter and focus loss refresh the display from `Value` without parsing or snapping the displayed text. |
 | `IsMixed` | `bool` | `false` | Displays `*`; focus clears text without changing the value or this flag. |
 | `ScrubHint` | `string?` | `null` | New property: drag-area tooltip; null or empty means no tooltip. Whitespace is retained. |
 
@@ -30,7 +30,7 @@ The host includes its normal Avalonia text-box theme, the existing `Theme/ThemeT
 
 The inner text box takes the focus. The control passes its `AutomationProperties.Name` to that text box, so a screen reader reads the name.
 
-Parsing uses `decimal.TryParse` with `NumberStyles.Float` and `CultureInfo.InvariantCulture`. Leading/trailing whitespace, signs and exponents are accepted; thousands separators and culture-specific decimal commas are rejected. Empty, invalid and decimal-out-of-range text leave `Value` unchanged. During editing, each parsable text change normalizes to the step and clamps immediately while keeping the typed text. Enter commits and refreshes text. Escape refreshes text from the current value and keeps all live value updates. Neither key ends editing. Lost focus commits, ends editing and refreshes text. `IsMixed` is never cleared automatically.
+Parsing uses `decimal.TryParse` with `NumberStyles.Float` and `CultureInfo.InvariantCulture`. Leading/trailing whitespace, signs and exponents are accepted; thousands separators and culture-specific decimal commas are rejected. Empty, invalid and decimal-out-of-range text leave `Value` unchanged. During editing, each parsable text change normalizes to the step and clamps immediately while keeping the typed text. Enter and focus loss commit text only when the field is editable. Both refresh the display from the current value. Escape refreshes the display and keeps all live value updates. Neither key ends editing. Losing focus ends editing. `IsMixed` is never cleared automatically.
 
 Wheel input uses the actual vertical delta, with optional Alt gating. It ignores zero vertical delta.
 Eligible nonzero wheel events are handled even when the rounded delta is zero or `SmallChange` is nonpositive.
