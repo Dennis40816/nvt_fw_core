@@ -25,8 +25,8 @@ Started handlers own cooperative cancellation.
 A handler that ignores the token still returns its original response.
 Finish committed mutation cleanup without the cancelled request token.
 Core preserves unrelated exceptions and still runs an approved close action.
-The default screenshot checks cancellation before rendering and before file commit.
-Its temporary-file cleanup always runs.
+The default screenshot checks cancellation before rendering and before it creates the file.
+It deletes the file it created when the write fails.
 Custom capture receives the invocation token and owns its cancellation and committed cleanup.
 
 The old registration used two delegates:
@@ -857,9 +857,9 @@ An existing file or folder at the destination returns `FILE_EXISTS` with `The sc
 A missing parent folder returns `INVALID_ARGUMENTS` with `The folder for '--path' does not exist.`.
 
 Default capture updates window layout and renders on the UI thread. A minimized window or a window with no size returns `CAPTURE_UNAVAILABLE` with `The main window has no visible size to capture.`. Otherwise it renders a `RenderTargetBitmap` at the current window size and scaling.
-A worker encodes the PNG and writes it to a temporary file in the destination folder.
-The worker moves that file to the final name without replacement and removes the temporary file on failure.
-If the destination appears before the move, Core returns the same `FILE_EXISTS` failure.
+A worker encodes the PNG in memory, then creates the destination file and writes it without replacement.
+The worker deletes the file it created if the write fails.
+If the destination appears before the file is created, Core returns the same `FILE_EXISTS` failure.
 Other capture exceptions escape the handler.
 
 Set `CaptureScreenshot` to use the tool's own asynchronous capture.
@@ -933,7 +933,7 @@ Use the wrapped handler in the tool's existing server setup.
 
 Headless tests check exact response data, messages, navigation decisions, and deferred closing.
 Exit tests cover both router settings, callback precedence, parser failures, legacy decisions, and response return before `Close` runs.
-Fixed window content verifies PNG dimensions at two scaling values and temporary-file cleanup after success and failure.
+Fixed window content verifies PNG dimensions at two scaling values, and that success leaves one file and failure leaves none.
 Tests also verify path checks before replacement capture, delegate-owned layout, and unchanged tool failures and exceptions.
 
 Use the already-restored packages with `AVALONIA_TELEMETRY_OPTOUT=1`:

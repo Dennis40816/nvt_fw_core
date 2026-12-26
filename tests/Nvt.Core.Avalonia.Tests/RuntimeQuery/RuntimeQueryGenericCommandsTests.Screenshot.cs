@@ -73,9 +73,9 @@ public sealed partial class RuntimeQueryGenericCommandsTests
         Assert.Equal(new[] { path }, Directory.GetFiles(workspace.RootPath));
     }
 
-    /// <summary>Encoding starts off the UI thread and the UI handles a callback before publication.</summary>
+    /// <summary>Encoding runs off the UI thread and no file exists until the PNG is encoded.</summary>
     [AvaloniaFact]
-    public async Task DispatcherHandlesCallbackWhileScreenshotPublicationIsBlocked()
+    public async Task DispatcherHandlesCallbackWhileScreenshotEncodingIsBlocked()
     {
         using var workspace = TestWorkspace.Create();
         string path = workspace.GetPath("capture.png");
@@ -85,24 +85,19 @@ public sealed partial class RuntimeQueryGenericCommandsTests
             window.Show();
             Dispatcher dispatcher = UiTestDispatcher.Capture(window);
             var encoding = new SignalWait("UI callback during PNG encoding");
-            var callback = new SignalWait("UI callback during PNG publication");
             CancellationToken token = TestContext.Current.CancellationToken;
-            byte[]? staged = null;
 
             RuntimeQueryScreenshotResult result = await RuntimeQueryGenericCommands.CaptureWindowAsync(
-                window, path, temporaryPath => TestFiles.Move(temporaryPath, path),
-                beforeEncode: () => UiTestDispatcher.WaitForCallback(dispatcher, encoding, token),
-                beforePublish: () =>
+                window, path,
+                beforeEncode: () =>
                 {
                     Assert.False(File.Exists(path));
-                    staged = TestFiles.ReadAllBytes(Assert.Single(Directory.GetFiles(workspace.RootPath, "*.tmp")));
-                    UiTestDispatcher.WaitForCallback(dispatcher, callback, token);
-                }, token);
+                    UiTestDispatcher.WaitForCallback(dispatcher, encoding, token);
+                },
+                afterCreate: null, token);
 
             Assert.True(encoding.IsSet);
-            Assert.True(callback.IsSet);
             Assert.Null(result.Error);
-            Assert.Equal(staged, TestFiles.ReadAllBytes(path));
             Assert.Equal(new FileInfo(path).Length, result.FileSize);
             Assert.Equal([path], Directory.GetFiles(workspace.RootPath));
         }
@@ -112,9 +107,9 @@ public sealed partial class RuntimeQueryGenericCommandsTests
         }
     }
 
-    /// <summary>Cancellation after the PNG is flushed removes the staged file without publishing it.</summary>
+    /// <summary>Cancellation before the destination is created leaves no file.</summary>
     [AvaloniaFact]
-    public async Task ScreenshotCancellationAfterFlushLeavesNoFile()
+    public async Task ScreenshotCancellationBeforeCreateLeavesNoFile()
     {
         using var workspace = TestWorkspace.Create();
         using var cancellation = new CancellationTokenSource();
@@ -125,10 +120,34 @@ public sealed partial class RuntimeQueryGenericCommandsTests
             window.Show();
             OperationCanceledException error = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
                 RuntimeQueryGenericCommands.CaptureWindowAsync(window, path,
-                    _ => Assert.Fail("Cancellation must prevent publication."),
-                    beforeEncode: null, beforePublish: cancellation.Cancel, cancellation.Token));
+                    beforeEncode: cancellation.Cancel,
+                    afterCreate: () => Assert.Fail("Cancellation must prevent the file."), cancellation.Token));
 
             Assert.Equal(cancellation.Token, error.CancellationToken);
+            Assert.Empty(Directory.GetFiles(workspace.RootPath));
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    /// <summary>A failed write removes the file this capture created and keeps the original error.</summary>
+    [AvaloniaFact]
+    public async Task ScreenshotWriteFailureLeavesNoFile()
+    {
+        using var workspace = TestWorkspace.Create();
+        var expected = new IOException("Synthetic write failure.");
+        string path = workspace.GetPath("capture.png");
+        Window window = CaptureWindow();
+        try
+        {
+            window.Show();
+            IOException error = await Assert.ThrowsAsync<IOException>(() =>
+                RuntimeQueryGenericCommands.CaptureWindowAsync(window, path,
+                    beforeEncode: null, afterCreate: () => throw expected, TestContext.Current.CancellationToken));
+
+            Assert.Same(expected, error);
             Assert.Empty(Directory.GetFiles(workspace.RootPath));
         }
         finally
@@ -271,7 +290,7 @@ public sealed partial class RuntimeQueryGenericCommandsTests
         }
     }
 
-    /// <summary>A destination created during render survives the default capture's no-replace move.</summary>
+    /// <summary>A destination created during render survives the default capture, which never replaces a file.</summary>
     [AvaloniaFact]
     public async Task ScreenshotHandlesFileAppearingAfterInitialCheck()
     {

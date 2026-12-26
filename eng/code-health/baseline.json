@@ -3507,16 +3507,6 @@
     },
     {
       "rule": "RS0030",
-      "syntaxHash": "57db926ba6a5df1aaa1f9fa322187e9ee4addd61d1f8f46ae4244e92e378a5c4",
-      "member": "Nvt.Core.Avalonia.RuntimeQuery.RuntimeQueryGenericCommands.CaptureWindow(Window,string,CancellationToken)",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia",
-      "owner": "NVT CORE",
-      "symbol": "M:System.IO.File.Move(System.String,System.String,System.Boolean)",
-      "path": "src/Nvt.Core.Avalonia/RuntimeQuery/RuntimeQueryGenericCommands.Screenshot.cs"
-    },
-    {
-      "rule": "RS0030",
       "syntaxHash": "59be3f449aef333575b222ecae49527a6f69495bac80a2fd122c80c6faaf9384",
       "member": "Nvt.Core.Avalonia.RuntimeQuery.RuntimeQueryGenericCommands.Exit(RuntimeQueryGenericCommandOptions,IReadOnlyDictionary<string, string>?)",
       "count": 1,
