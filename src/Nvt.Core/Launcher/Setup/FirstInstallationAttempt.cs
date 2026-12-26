@@ -86,7 +86,7 @@ internal sealed class FirstInstallationAttempt(
                     return failed;
                 }
             }
-            ManagedFirstInstallationResult? launchFailure = await LaunchAsync(cancellationToken).ConfigureAwait(false);
+            ManagedFirstInstallationResult? launchFailure = await LaunchAsync(_admission!, cancellationToken).ConfigureAwait(false);
             return launchFailure ?? await FinalizeAsync().ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (_promoted is not null && cancellationToken.IsCancellationRequested)
@@ -189,13 +189,13 @@ internal sealed class FirstInstallationAttempt(
         {
             acquired = await _promoted!.AcquireBootstrapLaunchLeaseAsync(
                 _plan.Payload.Bootstrap,
-                _admission!.Linked.Token).ConfigureAwait(false);
+                _admission.Linked.Token).ConfigureAwait(false);
             // Take ownership before cancellation/deadline checks; the adapter may
             // create a valid lease and cancel the caller before this resumes.
             _bootstrapLease = acquired.Lease;
         }
         catch (OperationCanceledException) when (
-            _admission!.Deadline.IsCancellationRequested &&
+            _admission.Deadline.IsCancellationRequested &&
             !cancellationToken.IsCancellationRequested)
         {
             return LaunchFailure(
@@ -205,7 +205,7 @@ internal sealed class FirstInstallationAttempt(
                 ManagedFirstInstallationLaunchIssue.TimedOut);
         }
         cancellationToken.ThrowIfCancellationRequested();
-        if (_services.TimeProvider.GetElapsedTime(_admission!.Started) >= ManagedLauncherEntryCoordinator.StartupHangGuard)
+        if (_services.TimeProvider.GetElapsedTime(_admission.Started) >= ManagedLauncherEntryCoordinator.StartupHangGuard)
         {
             return LaunchFailure(
                 _plan,
@@ -225,14 +225,11 @@ internal sealed class FirstInstallationAttempt(
         return null;
     }
 
-    private async ValueTask<ManagedFirstInstallationResult?> LaunchAsync(CancellationToken cancellationToken)
+    private async ValueTask<ManagedFirstInstallationResult?> LaunchAsync(
+        FirstInstallationAdmission admissionBudget, CancellationToken cancellationToken)
     {
         _progress?.Report(ManagedFirstInstallationProgress.Indeterminate(
             ManagedFirstInstallationProgressStage.StartingApplication));
-        CancellationTokenSource activeAdmissionDeadline = _admission?.Deadline ??
-            throw new InvalidOperationException("Bootstrap admission deadline was not created.");
-        CancellationTokenSource activeAdmissionLinked = _admission?.Linked ??
-            throw new InvalidOperationException("Bootstrap admission token was not created.");
         ImmutableBootstrapStartResult started;
         try
         {
@@ -244,10 +241,10 @@ internal sealed class FirstInstallationAttempt(
                 _plan.ManagedRoot,
                 _plan.Payload.Bootstrap,
                 ownedLease,
-                activeAdmissionLinked.Token).ConfigureAwait(false);
+                admissionBudget.Linked.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (
-            activeAdmissionDeadline.IsCancellationRequested &&
+            admissionBudget.Deadline.IsCancellationRequested &&
             !cancellationToken.IsCancellationRequested)
         {
             return InterruptedLaunchFailure(
@@ -284,7 +281,7 @@ internal sealed class FirstInstallationAttempt(
             IImmutableBootstrapLaunch admittedLaunch = launch!;
 
             ManagedFirstInstallationResult? failure = await ObserveAdmissionAsync(
-                admittedLaunch, activeAdmissionDeadline, activeAdmissionLinked, cancellationToken).ConfigureAwait(false);
+                admittedLaunch, admissionBudget, cancellationToken).ConfigureAwait(false);
             return failure ?? await ObserveCompletionAsync(admittedLaunch, cancellationToken).ConfigureAwait(false);
         }
         finally
@@ -295,8 +292,7 @@ internal sealed class FirstInstallationAttempt(
 
     private async ValueTask<ManagedFirstInstallationResult?> ObserveAdmissionAsync(
         IImmutableBootstrapLaunch admittedLaunch,
-        CancellationTokenSource activeAdmissionDeadline,
-        CancellationTokenSource activeAdmissionLinked,
+        FirstInstallationAdmission admissionBudget,
         CancellationToken cancellationToken)
     {
         ImmutableBootstrapAdmissionResult admission;
@@ -305,11 +301,11 @@ internal sealed class FirstInstallationAttempt(
             admission = await admittedLaunch
                 .WaitForAdmissionAsync(
                     ManagedLauncherEntryCoordinator.RemainingBudget(
-                        _services.TimeProvider.GetElapsedTime(_admission!.Started)),
-                    activeAdmissionLinked.Token).ConfigureAwait(false);
+                        _services.TimeProvider.GetElapsedTime(admissionBudget.Started)),
+                    admissionBudget.Linked.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (
-            activeAdmissionDeadline.IsCancellationRequested &&
+            admissionBudget.Deadline.IsCancellationRequested &&
             !cancellationToken.IsCancellationRequested)
         {
             return InterruptedLaunchFailure(
@@ -338,7 +334,7 @@ internal sealed class FirstInstallationAttempt(
                 ManagedFirstInstallationLaunchIssue.TerminationUnconfirmed,
                 admission.ExitCode);
         }
-        if (_services.TimeProvider.GetElapsedTime(_admission!.Started) >= ManagedLauncherEntryCoordinator.StartupHangGuard)
+        if (_services.TimeProvider.GetElapsedTime(admissionBudget.Started) >= ManagedLauncherEntryCoordinator.StartupHangGuard)
         {
             return LaunchFailure(
                 _plan,
@@ -369,22 +365,17 @@ internal sealed class FirstInstallationAttempt(
         CancellationToken cancellationToken)
     {
         ImmutableBootstrapCompletionResult completion;
-        long completionStarted = _services.TimeProvider.GetTimestamp();
-        using CancellationTokenSource completionDeadline = new(
-            ManagedLauncherEntryCoordinator.StartupHangGuard,
-            _services.TimeProvider);
-        using var completionLinked = CancellationTokenSource.CreateLinkedTokenSource(
-            cancellationToken,
-            completionDeadline.Token);
+        using FirstInstallationAdmission completionBudget = FirstInstallationAdmission.Create(
+            _services.TimeProvider, cancellationToken);
         try
         {
             completion = await admittedLaunch.WaitForCompletionAsync(
                 ManagedLauncherEntryCoordinator.RemainingBudget(
-                    _services.TimeProvider.GetElapsedTime(completionStarted)),
-                completionLinked.Token).ConfigureAwait(false);
+                    _services.TimeProvider.GetElapsedTime(completionBudget.Started)),
+                completionBudget.Linked.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (
-            completionDeadline.IsCancellationRequested &&
+            completionBudget.Deadline.IsCancellationRequested &&
             !cancellationToken.IsCancellationRequested)
         {
             return InterruptedLaunchFailure(
@@ -413,7 +404,7 @@ internal sealed class FirstInstallationAttempt(
                 ManagedFirstInstallationLaunchIssue.TerminationUnconfirmed,
                 completion.ExitCode);
         }
-        bool timedOut = _services.TimeProvider.GetElapsedTime(completionStarted) >=
+        bool timedOut = _services.TimeProvider.GetElapsedTime(completionBudget.Started) >=
             ManagedLauncherEntryCoordinator.StartupHangGuard;
         if (timedOut || completion.Outcome != ImmutableBootstrapCompletionOutcome.Ready)
         {

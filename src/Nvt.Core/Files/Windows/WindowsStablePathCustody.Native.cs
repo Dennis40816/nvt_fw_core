@@ -7,10 +7,6 @@ namespace Nvt.Core.Files.Windows;
 
 internal sealed partial class WindowsStablePathCustody
 {
-    [System.Diagnostics.CodeAnalysis.SuppressMessage(
-        "Reliability",
-        "CA2000:Dispose objects before losing scope",
-        Justification = "Successful ownership transfers into the result custody; failures dispose handles.")]
     private static partial WindowsStableCustodyResult TryAcquireWindows(
         string rootPath,
         string? relativeFileName,
@@ -44,7 +40,6 @@ internal sealed partial class WindowsStablePathCustody
                 out SafeFileHandle? parentHandle);
             if (ancestorIssue != WindowsStableCustodyIssue.None || parentHandle is null)
             {
-                DisposeHandles(handles);
                 return WindowsStableCustodyResult.Failure(ancestorIssue);
             }
             bool rootIsDirectory = relativeFileName is null;
@@ -75,13 +70,11 @@ internal sealed partial class WindowsStablePathCustody
                 if (confirmedStatus == NativeMethods.StatusSuccess)
                 {
                     rootHandle.Dispose();
-                    DisposeHandles(handles);
                     return WindowsStableCustodyResult.Failure(WindowsStableCustodyIssue.Changed);
                 }
                 if (IsExactChildMissingStatus(confirmedStatus))
                 {
                     rootHandle.Dispose();
-                    DisposeHandles(handles);
                     return kind == AcquisitionKind.SingleFile
                         ? WindowsStableCustodyResult.MissingExactChild()
                         : WindowsStableCustodyResult.Failure(
@@ -92,13 +85,11 @@ internal sealed partial class WindowsStablePathCustody
             if (rootStatus != NativeMethods.StatusSuccess)
             {
                 rootHandle.Dispose();
-                DisposeHandles(handles);
                 return WindowsStableCustodyResult.Failure(MapStatus(rootStatus));
             }
             if (!HasExpectedType(rootHandle, rootIsDirectory))
             {
                 rootHandle.Dispose();
-                DisposeHandles(handles);
                 return WindowsStableCustodyResult.Failure(WindowsStableCustodyIssue.ReparsePoint);
             }
             handles.Add(rootHandle);
@@ -114,7 +105,6 @@ internal sealed partial class WindowsStablePathCustody
             {
                 if (treeLimits is not { } limits)
                 {
-                    DisposeHandles(handles);
                     return WindowsStableCustodyResult.Failure(WindowsStableCustodyIssue.Unavailable);
                 }
                 WindowsStableCustodyIssue treeIssue = CaptureTree(
@@ -129,7 +119,6 @@ internal sealed partial class WindowsStablePathCustody
                     cancellationToken);
                 if (treeIssue != WindowsStableCustodyIssue.None)
                 {
-                    DisposeHandles(handles);
                     return WindowsStableCustodyResult.Failure(treeIssue);
                 }
             }
@@ -137,35 +126,22 @@ internal sealed partial class WindowsStablePathCustody
             cancellationToken.ThrowIfCancellationRequested();
             if (!RevalidateIdentities(identities))
             {
-                DisposeHandles(handles);
                 return WindowsStableCustodyResult.Failure(WindowsStableCustodyIssue.Changed);
             }
-            WindowsStableCustodyResult result = new(
-                new WindowsStablePathCustody(
-                    custodyRoot,
-                    rootDirectoryHandle,
-                    handles,
-                    files,
-                    identities,
-                    topology),
-                WindowsStableCustodyIssue.None);
+            WindowsStableCustodyResult result = new(null, WindowsStableCustodyIssue.None)
+            {
+                Custody = new(custodyRoot, rootDirectoryHandle, handles, files, identities, topology),
+            };
             ownershipTransferred = true;
             return result;
         }
-        catch (OperationCanceledException)
-        {
-            DisposeHandles(handles);
-            throw;
-        }
         catch (UnauthorizedAccessException)
         {
-            DisposeHandles(handles);
             return WindowsStableCustodyResult.Failure(WindowsStableCustodyIssue.AccessDenied);
         }
         catch (Exception exception) when (exception is
             IOException or NotSupportedException or ArgumentException)
         {
-            DisposeHandles(handles);
             return WindowsStableCustodyResult.Failure(WindowsStableCustodyIssue.Unavailable);
         }
         finally
