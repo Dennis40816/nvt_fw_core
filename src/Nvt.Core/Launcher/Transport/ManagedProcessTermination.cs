@@ -49,40 +49,20 @@ internal sealed class ManagedProcessTermination : IManagedProcessTermination
         ArgumentNullException.ThrowIfNull(process);
         try
         {
-            if (_operations.HasExited(process))
+            if (!_operations.HasExited(process))
             {
-                return new(true, _operations.GetExitCode(process));
+                _operations.Kill(process);
             }
-        }
-        catch (Exception exception) when (IsTerminationUncertainty(exception))
-        {
-            return ManagedProcessTerminationResult.Unconfirmed;
-        }
 
-        try
-        {
-            _operations.Kill(process);
-        }
-        catch (Exception exception) when (IsTerminationUncertainty(exception))
-        {
-            return ManagedProcessTerminationResult.Unconfirmed;
-        }
-
-        try
-        {
+            // Windows can expose the exit code before it closes inherited handles and signals the process.
             return _operations.WaitForExit(process, _waitTimeout) && _operations.HasExited(process)
                 ? new(true, _operations.GetExitCode(process))
                 : ManagedProcessTerminationResult.Unconfirmed;
         }
-        catch (Exception exception) when (IsTerminationUncertainty(exception))
+        catch (Exception exception) when (exception is AggregateException or InvalidOperationException or Win32Exception)
         {
             return ManagedProcessTerminationResult.Unconfirmed;
         }
-    }
-
-    private static bool IsTerminationUncertainty(Exception exception)
-    {
-        return exception is AggregateException or InvalidOperationException or Win32Exception;
     }
 
     private sealed class ProcessTerminationOperations : IManagedProcessTerminationOperations

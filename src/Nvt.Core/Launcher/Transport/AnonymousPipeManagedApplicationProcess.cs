@@ -167,41 +167,18 @@ public sealed class AnonymousPipeManagedApplicationProcess : IManagedApplication
         Process process, ManagedProcessLifetimeLease lifetime, AnonymousPipeServerStream pipe,
         ManagedAppVersion version, ManagedStartDeadline deadline)
     {
-        Task<string?> readyTask = BoundedUtf8LineReader.ReadAsync(
-            pipe,
-            _protocol.MaximumReadyLineCharacters,
-            bufferSize: 256,
-            deadline.Token);
-        Task exitTask = process.WaitForExitAsync(deadline.Token);
-        Task completed = await Task.WhenAny(readyTask, exitTask).ConfigureAwait(false);
+        string? ready = await AnonymousPipeProcessStart.ReadSignalAsync(
+            process, pipe, _protocol.MaximumReadyLineCharacters, bufferSize: 256, deadline.Token).ConfigureAwait(false);
         deadline.Token.ThrowIfCancellationRequested();
-        if (readyTask.IsCompletedSuccessfully)
+        return ready switch
         {
-            string? ready = await readyTask.ConfigureAwait(false);
-            string expected = $"READY:{version}";
-            if (string.Equals(ready, expected, StringComparison.Ordinal))
-            {
-                return lifetime.TryReleaseAcceptedTree()
+            { Length: 0 } => Terminate(process, lifetime, ManagedProcessStartOutcome.ExitedBeforeReady),
+            _ when string.Equals(ready, $"READY:{version}", StringComparison.Ordinal) =>
+                lifetime.TryReleaseAcceptedTree()
                     ? new(ManagedProcessStartOutcome.Ready, null)
-                    : Terminate(process, lifetime, ManagedProcessStartOutcome.StartFailed);
-            }
-            if (ready is { Length: 0 })
-            {
-                await exitTask.ConfigureAwait(false);
-                return Terminate(
-                    process,
-                    lifetime,
-                    ManagedProcessStartOutcome.ExitedBeforeReady);
-            }
-            return Terminate(process, lifetime, ManagedProcessStartOutcome.InvalidReadySignal);
-        }
-        if (completed == exitTask && exitTask.IsCompletedSuccessfully)
-        {
-            return Terminate(process, lifetime, ManagedProcessStartOutcome.ExitedBeforeReady);
-        }
-
-        await completed.ConfigureAwait(false);
-        return Terminate(process, lifetime, ManagedProcessStartOutcome.ReadyTimeout);
+                    : Terminate(process, lifetime, ManagedProcessStartOutcome.StartFailed),
+            _ => Terminate(process, lifetime, ManagedProcessStartOutcome.InvalidReadySignal),
+        };
     }
 
     private ManagedProcessStartResult Terminate(

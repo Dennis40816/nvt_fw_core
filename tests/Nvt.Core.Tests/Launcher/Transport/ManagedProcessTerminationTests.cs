@@ -89,14 +89,25 @@ public sealed class ManagedProcessTerminationTests
         Assert.Equal(failAt + 1, operations.Calls);
     }
 
-    /// <summary>An already exited root returns its exit code without attempting a kill.</summary>
+    /// <summary>
+    /// An already exited root is never killed. Its exit code counts only after the signaled wait succeeds, because a
+    /// readable exit code does not show that Windows has released the inherited handles.
+    /// </summary>
     [Fact]
     public void AlreadyExitedProcessIsConfirmed()
     {
         using var process = new Process();
-        var operations = new ExitedOperations();
-        Assert.Equal(new ManagedProcessTerminationResult(true, 7),
-            new ManagedProcessTermination(operations).ConfirmExited(process));
+        TimeSpan timeout = TimeSpan.FromMilliseconds(25);
+        ManagedProcessTerminationResult Confirm(Func<bool> wait) =>
+            new ManagedProcessTermination(new ExitedOperations(observed =>
+            {
+                Assert.Equal(timeout, observed);
+                return wait();
+            }), timeout).ConfirmExited(process);
+
+        Assert.Equal(new ManagedProcessTerminationResult(true, 7), Confirm(static () => true));
+        Assert.Equal(ManagedProcessTerminationResult.Unconfirmed, Confirm(static () => false));
+        Assert.Equal(ManagedProcessTerminationResult.Unconfirmed, Confirm(static () => throw new Win32Exception(6)));
     }
 
     private sealed class AggregateKillFailureOperations(bool rootExitsDuringKill)
@@ -145,12 +156,11 @@ public sealed class ManagedProcessTerminationTests
         public int GetExitCode(Process process) => throw new InvalidOperationException("No confirmed exit.");
     }
 
-    private sealed class ExitedOperations : IManagedProcessTerminationOperations
+    private sealed class ExitedOperations(Func<TimeSpan, bool> wait) : IManagedProcessTerminationOperations
     {
         public bool HasExited(Process process) => true;
-        public void Kill(Process process) => throw new InvalidOperationException("Exited root needs no kill.");
-        public bool WaitForExit(Process process, TimeSpan timeout) =>
-            throw new InvalidOperationException("Exited root needs no wait.");
+        public void Kill(Process process) => Assert.Fail("Exited root needs no kill.");
+        public bool WaitForExit(Process process, TimeSpan timeout) => wait(timeout);
         public int GetExitCode(Process process) => 7;
     }
 }
