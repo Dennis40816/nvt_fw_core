@@ -69,7 +69,7 @@ Customization does not affect transport serialization or other copies.
 Update every RuntimeQuery consumer: the `DesktopRuntimeQuery` factories and the router wrappers.
 Forward the token that your entry point receives to `Router.ExecuteAsync(request, version, token)`, or use the router method group. The token comes from the IPC server handler, or from your own entry point when you have no server.
 Passing a startup token to `ExecuteStartupPhaseAsync` is optional. A cancel during startup throws `OperationCanceledException`, and the results of commands that already ran are lost. If a tool needs the old result when its window closes during startup, it passes no startup token.
-If a handler throws `OperationCanceledException`, the IPC server checks its own token. If the token is cancelled, the server reports no `HandlerFailed` and sends no response. Otherwise, even during shutdown, it reports `HandlerFailed` and sends the error that the host maps from `HandlerError`.
+If a handler throws `OperationCanceledException`, the IPC server checks its own token. If the token is cancelled, the server reports no `HandlerFailed` and sends no response. Otherwise, even during shutdown, it reports `HandlerFailed` and sends the error that the tool's error callback returns for `HandlerError`.
 Update `AppearanceLaunchCommands`, startup dispatch, and handler tests with the new signatures.
 Keep command results, confirmation delivery, and wire bytes unchanged.
 The other two inspected consumers need no source migration.
@@ -414,7 +414,7 @@ The error callback is `Func<RuntimeQueryFailure, string?, RuntimeQueryError>`. T
 
 The optional diagnostic callback is `Action<RuntimeQueryDiagnostic, Exception?>`. Events cover start, stop, pipe creation failure, connection failure, request failure, handler failure, shutdown failure and shutdown timeout. The caller supplies logging text and logging dependencies. Error and diagnostic callbacks must return promptly and must not throw.
 
-The host supplies the server read timeout, shutdown bound, pipe name and protocol version. The Core CLI uses a 1,500 ms client timeout unless `--timeout-ms` overrides it. NFH supplies a 5,000 ms read timeout, error mappings and logging. The shutdown tests pass a 1,500 ms bound to the server.
+The tool supplies the server read timeout, shutdown bound, pipe name and protocol version. The Core CLI uses a 1,500 ms client timeout unless `--timeout-ms` overrides it. NFH supplies a 5,000 ms read timeout, error mappings and logging.
 
 Pipe writers use compact JSON, UTF-8 without a BOM, and `StreamWriter.WriteLineAsync` with the platform newline (CRLF on Windows). Readers retain the source's `Encoding.UTF8` and disabled encoding detection. The UTF-8 encoding's own preamble is still consumed by `StreamReader`; other encodings are not detected. An open connection with an unterminated response times out. Closing a pipe without a complete frame can produce an IO error, including during reader/writer disposal, as in the source. Pretty output uses the serializer's default platform line endings (CRLF on the Windows baseline); the caller owns its final output newline.
 

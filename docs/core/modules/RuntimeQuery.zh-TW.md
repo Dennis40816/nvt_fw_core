@@ -68,7 +68,7 @@ options.PropertyNameCaseInsensitive = true;
 更新每一個 RuntimeQuery 使用端的 `DesktopRuntimeQuery` 工廠及路由包裝器。
 將你的進入點收到的 token 傳給 `Router.ExecuteAsync(request, version, token)`，或直接使用路由器的方法群組。token 來自 IPC 伺服器的處理委派；沒有伺服器時，來自你自己的進入點。
 傳入啟動 token 給 `ExecuteStartupPhaseAsync` 是選用的。啟動期間取消會擲回 `OperationCanceledException`，已執行命令的結果會遺失。工具若要保留視窗在啟動時關閉的舊結果，就不要傳啟動 token。
-處理委派擲出 `OperationCanceledException` 時，IPC 伺服器會檢查自己的 token。若 token 已取消，伺服器不回報 `HandlerFailed`，也不送出回應。若 token 尚未取消，即使已開始關閉，伺服器仍會回報 `HandlerFailed`，並送出主機為 `HandlerError` 指定的錯誤回應。
+處理委派擲出 `OperationCanceledException` 時，IPC 伺服器會檢查自己的 token。若 token 已取消，伺服器不回報 `HandlerFailed`，也不送出回應。若 token 尚未取消，即使已開始關閉，伺服器仍會回報 `HandlerFailed`，並送出工具的錯誤 callback 為 `HandlerError` 回傳的錯誤。
 更新 `AppearanceLaunchCommands`、啟動派送與處理委派測試的簽章。
 命令結果、確認資訊傳遞與傳輸位元組保持不變。
 另外兩個已檢視的工具不需原始碼遷移。
@@ -413,7 +413,7 @@ query window-size --size 1280,720
 
 可省略的診斷回呼為 `Action<RuntimeQueryDiagnostic, Exception?>`。事件涵蓋啟動、停止、管道建立失敗、連線失敗、請求失敗、處理委派失敗、關閉失敗與關閉逾時。呼叫端提供日誌文字與日誌相依套件。錯誤與診斷回呼必須迅速返回，且不得擲回例外。
 
-主機提供伺服器的讀取逾時、關閉時間上限、管道名稱與協定版本。Core CLI 的用戶端逾時預設為 1,500 毫秒，可用 `--timeout-ms` 覆寫。NFH 提供 5,000 毫秒的讀取逾時、錯誤對應與日誌。關閉測試傳給伺服器的時間上限為 1,500 毫秒。
+工具提供伺服器的讀取逾時、關閉時間上限、管道名稱與協定版本。Core CLI 的用戶端逾時預設為 1,500 毫秒，可用 `--timeout-ms` 覆寫。NFH 提供 5,000 毫秒的讀取逾時、錯誤對應與日誌。
 
 管道寫入端使用精簡 JSON、不含 BOM 的 UTF-8，以及採用平台換行字元的 `StreamWriter.WriteLineAsync`（Windows 為 CRLF）。讀取端保留來源的 `Encoding.UTF8` 並停用編碼偵測。`StreamReader` 仍會消耗 UTF-8 編碼本身的前導碼；不偵測其他編碼。連線保持開啟但回應未以換行結尾時會逾時。未完成框架即關閉管道可能產生 IO 錯誤，包含讀取器／寫入器釋放期間，與來源一致。格式化輸出使用序列化器預設的平台換行字元（Windows 基準為 CRLF）；最後的輸出換行由呼叫端負責。
 
