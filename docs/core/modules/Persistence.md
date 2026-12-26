@@ -25,12 +25,18 @@ Tests pin exact output bytes and independent option copies.
 [`LocalJsonDocument`](../../../src/Nvt.Core/Persistence/LocalJsonDocument.cs) supplies the existing local-state JSON options, host-supplied directory/file-name composition, and streamed deserialization of UTF-8 and BOM-marked UTF-16/UTF-32. It requires a seekable stream and leaves it open. File writing, atomic promotion, size limits, schemas, and fallback policy remain with the host. The original extraction changed the namespace, visibility, copyright header, and API documentation.
 The copy factory now isolates mutable serializer configuration.
 
+## Strict JSON deserialization
+
 Use `LocalJsonDocument.DeserializeStrict<T>(utf8Json)` for one complete UTF-8 value in a `ReadOnlySpan<byte>`. For a typed object, an unknown or repeated member at any level throws `JsonException`. Only whitespace may follow the value. Mark required fields on the product type and handle a JSON null according to its contract. This opt-in reader leaves `DeserializeAsync<T>` and `CreateOptions()` unchanged. [StrictJsonTests](../../../tests/Nvt.Core.Tests/Persistence/StrictJsonTests.cs) covers nested members and trailing input.
 
 For schema validation, use `LocalJsonDocument.DeserializeStrict(utf8Json, maximumBytes, maximumDepth)` with `ReadOnlyMemory<byte>` and two positive limits. The reader accepts the exact byte limit and rejects oversized or excessively nested input, duplicate keys, a UTF-8 BOM, comments, trailing commas and additional values with `JsonException`. It takes a private copy by default. Pass `useOwnedSnapshot: true` to avoid a second copy when the bytes are already private and will remain unchanged until the returned `JsonDocument` is disposed.
 
+## Snapshot persistence
+
 [`LatestSnapshotPersistenceCoordinator<TSnapshot>`](../../../src/Nvt.Core/Persistence/LatestSnapshotPersistenceCoordinator.cs) captures host-supplied snapshots synchronously, serializes saves, cancels superseded work, and reports terminal outcomes with request generations. Retry reuses the latest captured value. `CompleteAsync` seals admission and waits for the current save and its observer without cancelling them; `Reopen` preserves the serial tail after a failed close. Save failures are recorded without faulting the tail, and later success does not clear `LastFailure`. The coordinator has no dispose API; hosts await completion before disposing their persistence resources. Besides the namespace, public visibility, copyright header, and API documentation, the sole implementation change at extraction was replacing `private readonly Lock _gate` with `private readonly object _gate` for net8.0. Commit 32c4f757 restored `private readonly Lock _gate`, so the gate now matches the frozen source. All `lock` statements and mutual-exclusion boundaries are unchanged.
 A later change differs from the frozen source on purpose. A cancellation callback of a superseded save can throw. The coordinator then records the `AggregateException` in `LastFailure` and still queues the new snapshot.
+
+## Extraction and verification
 
 Frozen module baseline: NFC (`nvt_fw_combiner`), `origin/1.2.x`, commit `60e3f28e9c9f9926097e642e22e59d2a92ebc00e`. Source was read with `git show` at that commit:
 

@@ -670,7 +670,7 @@ var fence = new JsonLauncherMutationFence(launcherStateStore);
 
 HTTPS 登錄接受位址字串與位元組上限，大小等於上限時仍可讀取。Core 請求 JSON，停用 Cookie，最多跟隨五次重新導向。所有請求與本文讀取共用 45 秒期限。每個位址都必須使用 HTTPS，且不得含使用者資訊或片段。目標缺漏或不安全時回傳 `UnsafeLocator`，第六次重新導向回傳 `RegistryUnavailable`。HTTP 404 回傳 `RegistryMissing`。HTTP 401、403 及成功回傳的 HTML 頁面都回傳 `AuthenticationRequired`。Core 會辨識 `text/html`，也會略過開頭的 UTF-8 BOM 和空白，檢查是否以 `<html` 或 `<!doctype html` 開頭。宣告長度超限時不讀本文，否則最多讀到上限後一個位元組。逾時回傳 `RegistryTimedOut`，呼叫端取消時則傳遞取消例外。
 
-空文件會在解碼前回傳 `InvalidManifest`。兩個解碼函式都會收到 `ReadOnlyMemory<byte>` 與原始內容的小寫 SHA-256。產品端負責驗證資料格式與發布權限。`DecodeCatalog` 回傳 `UpdateCatalogLoadResult`，在 `ContentIdentity` 填入格式版本和雜湊值。`DecodeRegistry` 回傳 `UpdateSourceRegistrySnapshot`，在 `ContentDigest` 填入雜湊值。可用 [`LocalJsonDocument.DeserializeStrict`](Persistence.zh-TW.md) 讀取有大小及深度限制的 JSON 文件，或依型別檢查欄位。JSON 與格式錯誤會回傳 `InvalidManifest`。
+空文件會在解碼前回傳 `InvalidManifest`。兩個解碼函式都會收到 `ReadOnlyMemory<byte>` 與原始內容的小寫 SHA-256。產品端負責驗證資料格式與發布權限。`DecodeCatalog` 回傳 `UpdateCatalogLoadResult`，在 `ContentIdentity` 填入格式版本和雜湊值。`DecodeRegistry` 回傳 `UpdateSourceRegistrySnapshot`，在 `ContentDigest` 填入雜湊值。可用 [`LocalJsonDocument.DeserializeStrict`](Persistence.zh-TW.md) 讀取有大小及深度限制的 JSON 文件，或依型別檢查欄位。JSON 與格式錯誤，以及解碼函式以 `ArgumentException` 拒絕的值，會回傳 `InvalidManifest`。`UnsafeSource` 與 `UnsafeLocator` 只描述路徑或位址，不描述內容。
 
 [JsonLauncherMutationFence](../../../src/Nvt.Core/Launcher/Activation/LauncherMutationFence.cs) 在呼叫端持有應用程式寫入租約期間，透過產品的 `ILauncherBootstrapStateStore` 存取狀態。`LoadAsync()` 將不存在的紀錄視為無阻擋，另行區分狀態無效與無法讀取。待處理的擁有者依候選、先前使用中、先前最後已知良好的順序排列，完整身分相同時只保留第一次出現的項目。`RetireLastKnownGoodOwnerAsync(expectedOwner)` 會重讀狀態，要求沒有待處理的啟動交易，且指定身分僅持有回復權限。身分不符或不存在時回傳 `Invalid`，無法讀取或儲存時回傳 `Unavailable`。只有成功儲存才回傳 `None`，協調器才能繼續刪除該擁有者。使用中的啟動器會成為回復目標，原有的失敗紀錄會保留。
 

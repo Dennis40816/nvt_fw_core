@@ -125,6 +125,11 @@ public static class UpdateSources
         return new Registry(locator, maximumBytes, decode, _client);
     }
 
+    private static bool IsManifestError(Exception exception)
+    {
+        return exception is JsonException or FormatException or ArgumentException;
+    }
+
     private sealed class CatalogSource(string fileName, int maximumBytes,
         Func<ReadOnlyMemory<byte>, string, UpdateCatalogLoadResult> decode) : IUpdateCatalogSource
     {
@@ -142,6 +147,7 @@ public static class UpdateSources
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(path);
             token.ThrowIfCancellationRequested();
+            BoundedReadResult? read;
             try
             {
                 if (name is not null) { path = RootedPathGuard.ResolveFileNameUnderRoot(name, path); }
@@ -151,7 +157,15 @@ public static class UpdateSources
                 {
                     return new(null, CatalogIssue.UnsafeSource);
                 }
-                BoundedReadResult? read = await BoundedStateFile.ReadFileAsync(path, maximumBytes, token).ConfigureAwait(false);
+                read = await BoundedStateFile.ReadFileAsync(path, maximumBytes, token).ConfigureAwait(false);
+            }
+            catch (UnauthorizedAccessException) { return new(null, CatalogIssue.PermissionDenied); }
+            catch (IOException ex) when (ex is FileNotFoundException or DirectoryNotFoundException) { return new(null, CatalogIssue.SourceMissing); }
+            catch (IOException) { return new(null, CatalogIssue.SourceUnavailable); }
+            catch (Exception ex) when (ex is ArgumentException or NotSupportedException) { return new(null, CatalogIssue.UnsafeSource); }
+
+            try
+            {
                 return read switch
                 {
                     null => new(null, CatalogIssue.UnstableRead),
@@ -160,11 +174,7 @@ public static class UpdateSources
                     { } file => decode(file.Bytes!, Convert.ToHexStringLower(file.Sha256!)),
                 };
             }
-            catch (UnauthorizedAccessException) { return new(null, CatalogIssue.PermissionDenied); }
-            catch (IOException ex) when (ex is FileNotFoundException or DirectoryNotFoundException) { return new(null, CatalogIssue.SourceMissing); }
-            catch (IOException) { return new(null, CatalogIssue.SourceUnavailable); }
-            catch (Exception ex) when (ex is ArgumentException or NotSupportedException) { return new(null, CatalogIssue.UnsafeSource); }
-            catch (Exception ex) when (ex is JsonException or FormatException) { return new(null, CatalogIssue.InvalidManifest); }
+            catch (Exception ex) when (IsManifestError(ex)) { return new(null, CatalogIssue.InvalidManifest); }
         }
     }
 
@@ -196,7 +206,7 @@ public static class UpdateSources
             catch (UnauthorizedAccessException) { return new(null, RegistryIssue.PermissionDenied); }
             catch (IOException ex) when (ex is FileNotFoundException or DirectoryNotFoundException) { return new(null, RegistryIssue.RegistryMissing); }
             catch (Exception ex) when (ex is IOException or HttpRequestException) { return new(null, RegistryIssue.RegistryUnavailable); }
-            catch (Exception ex) when (ex is JsonException or FormatException or ArgumentException) { return new(null, RegistryIssue.InvalidManifest); }
+            catch (Exception ex) when (IsManifestError(ex)) { return new(null, RegistryIssue.InvalidManifest); }
         }
 
         private async Task<UpdateSourceRegistryLoadResult> ReadHttpsAsync(HttpClient http, string address, CancellationToken token)

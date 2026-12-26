@@ -25,12 +25,18 @@ byte[] bytes = JsonSerializer.SerializeToUtf8Bytes(snapshot, options);
 [`LocalJsonDocument`](../../../src/Nvt.Core/Persistence/LocalJsonDocument.cs) 提供既有本機狀態 JSON 選項、由 host 傳入的目錄／檔名組合，以及 UTF-8 與帶 BOM 的 UTF-16／UTF-32 串流反序列化。輸入 stream 必須可 seek，且讀取後保持開啟。檔案寫入、原子替換、大小上限、schema 與 fallback 政策仍由 host 負責。原始抽取變更 namespace、公開可見性、版權標頭與 API 文件。
 副本工廠現在隔離可變的序列化組態。
 
+## 嚴格 JSON 反序列化
+
 將 `ReadOnlySpan<byte>` 傳給 `LocalJsonDocument.DeserializeStrict<T>(utf8Json)` 即可讀取單一完整的 UTF-8 JSON 值。依型別讀取物件時，任何層級出現未知或重複欄位都會拋出 `JsonException`，值後方只允許空白。產品端須在型別上標示必填欄位，並依契約處理 JSON null。既有的 `DeserializeAsync<T>` 與 `CreateOptions()` 行為不變。[StrictJsonTests](../../../tests/Nvt.Core.Tests/Persistence/StrictJsonTests.cs) 涵蓋巢狀欄位與尾端資料。
 
 驗證結構描述時，將 `ReadOnlyMemory<byte>` 和兩個正整數上限傳給 `LocalJsonDocument.DeserializeStrict(utf8Json, maximumBytes, maximumDepth)`。大小剛好等於上限時可讀取。大小或巢狀深度超限、鍵名重複、UTF-8 BOM、註解、尾逗號和額外的 JSON 值都會引發 `JsonException`。預設會複製輸入資料。若已持有私有快照，且能確保在釋放回傳的 `JsonDocument` 前內容不變，可傳入 `useOwnedSnapshot: true` 省去第二次複製。
 
+## 快照儲存
+
 [`LatestSnapshotPersistenceCoordinator<TSnapshot>`](../../../src/Nvt.Core/Persistence/LatestSnapshotPersistenceCoordinator.cs) 同步擷取 host 提供的 snapshot、序列化儲存、取消被新 snapshot 取代的工作，並以 request generation 回報終止結果。Retry 重用最新已擷取的值。`CompleteAsync` 封閉新工作准入，等待目前 save 與 observer 完成，不取消它們；`Reopen` 在關閉失敗後保留原有序列 tail。Save 失敗會被記錄，不會使 tail fault；後續成功也不會清除 `LastFailure`。Coordinator 沒有 dispose API；host 須等待完成再釋放 persistence 資源。除 namespace、公開可見性、版權標頭與 API 文件外，原始抽取時唯一的實作變更是為了 net8.0 將 `private readonly Lock _gate` 改為 `private readonly object _gate`。Commit 32c4f757 已改回 `private readonly Lock _gate`，因此 gate 現在與凍結來源相同。所有 `lock` 與互斥邊界均維持原樣。
 之後有一項刻意與凍結來源不同的修改。被取代的儲存工作，其取消回呼可能拋出例外。Coordinator 此時把 `AggregateException` 記入 `LastFailure`，新的 snapshot 照常排入。
+
+## 抽取與驗證
 
 模組凍結基準：NFC（`nvt_fw_combiner`）、`origin/1.2.x`、commit `60e3f28e9c9f9926097e642e22e59d2a92ebc00e`。來源均以該 commit 的 `git show` 讀取：
 
