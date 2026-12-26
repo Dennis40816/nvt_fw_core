@@ -166,11 +166,14 @@ internal sealed class TestPayloadCapture(ManagedDistributionPayloadIdentity iden
     : IManagedDistributionPayloadCapture, IManagedDistributionPayloadContent
 {
     public ManagedDistributionPayloadIdentity Identity => identity;
+    internal Action? AfterLauncherCopy { get; init; }
     internal int CopyCount { get; private set; }
     public ValueTask CopyDistributionLauncherAsync(string destination, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested(); CopyCount++;
-        SetupFixture.Write(destination, launcher); return ValueTask.CompletedTask;
+        SetupFixture.Write(destination, launcher);
+        AfterLauncherCopy?.Invoke();
+        return ValueTask.CompletedTask;
     }
     public ValueTask CopyBootstrapAsync(string destination, CancellationToken cancellationToken)
     {

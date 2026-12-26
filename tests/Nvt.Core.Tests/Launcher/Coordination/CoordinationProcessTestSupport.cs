@@ -46,7 +46,7 @@ internal sealed class TraceLauncherRepository(CoordinationStateStore app, params
 internal sealed class TraceLauncherProcess(CoordinationStateStore app) : IManagedLauncherProcess
 {
     internal ManagedProcessLifetimeStatus LauncherLifetime { get; init; } = ManagedProcessLifetimeStatus.Exited;
-    internal ManagedProcessLifetimeStatus ApplicationLifetime { get; init; } = ManagedProcessLifetimeStatus.Exited;
+    internal ManagedProcessLifetimeStatus ApplicationLifetime { get; set; } = ManagedProcessLifetimeStatus.Exited;
     internal Func<Task>? BeforeStartAsync { get; init; }
     internal LauncherProcessStartOutcome Outcome { get; set; } = LauncherProcessStartOutcome.Ready;
     internal Action? AtReady { get; set; }

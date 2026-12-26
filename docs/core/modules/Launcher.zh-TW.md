@@ -254,7 +254,7 @@ Application supervision 在 load、root validation、完整 inventory、executab
 
 在 `Requested` 階段，`FileSystemManagedVersionRepository` 驗證候選版本時，若因共用違規（Windows 錯誤 32）或鎖定違規（錯誤 33）而無法讀取該版本的檔案，`ManagedActivationCoordinator` 會回傳 `StateUnavailable`，不儲存狀態，也不啟動任何程序。檔案解鎖後，下次執行會重試同一筆啟用請求。其他讀取失敗（包括拒絕存取）仍會將候選版本判為損毀，並執行回復。
 
-Bootstrap 從選擇版本到完成啟動都持有 Bootstrap 生命週期租約。取得狀態寫入鎖後，先排除互相衝突的紀錄，再依序檢查 Launcher 和 App 程序。兩者都回報 `Exited` 後，才會變更紀錄、復原已準備的安裝或刪除，或選擇要啟動的程序。即使 READY 已清除其中一筆或兩筆啟動紀錄，也要檢查。若任一方回報 `Active` 或 `Unavailable`，Bootstrap 不寫入狀態，也不啟動程序。
+Bootstrap 從選擇版本到完成啟動都持有 Bootstrap 生命週期租約。取得狀態寫入鎖後，先排除互相衝突的紀錄，再依序檢查 Launcher 和 App 程序。兩者都回報 `Exited` 後，才會變更紀錄、復原已準備的安裝或刪除，或選擇要啟動的程序。即使 READY 已清除其中一筆或兩筆啟動紀錄，也要檢查。重啟請求處於 `Requested` 階段時，正在關閉的 App 可能仍持有租約。若 App 回報 `Active`，Bootstrap 每 250 毫秒重查一次，最多等 5 秒。App 一回報 `Exited` 就繼續啟動。等待期間取消，兩份紀錄都維持原狀。其他階段不等待。若任一程序仍在執行或無法取得狀態，Bootstrap 不寫入狀態，也不啟動程序。
 
 若安裝或刪除仍待處理、紀錄互相衝突，或 Launcher 紀錄與 App 的一般啟動紀錄或啟用請求並存，受阻時回傳 `AppMutationPending`。其餘無法確認程序已結束的情況回傳 `TerminationUnconfirmed`，並帶回紀錄中的候選 Launcher 或現用的 Launcher。有無備援版本都要做相同檢查。
 
@@ -314,7 +314,7 @@ NFC 保留嚴格 state／manifest／catalog codec、product identity／payload p
 - `src/NvtFwCombiner.VersionManagement.Infrastructure/VersionManagement/FileSystemInstalledLauncherRepository.cs`：owner-bound identity、封閉 topology 及 launcher／application 個別內容 proof； `src/NvtFwCombiner.VersionManagement.Infrastructure/VersionManagement/FileSystemLauncherInstallationSelfTest.cs`：依序執行的唯讀 observation 與最後 durable snapshot 比對；產品 state path 與嚴格 state reader 由呼叫端提供； `src/NvtFwCombiner.VersionManagement.Application/VersionManagement/LauncherInstallationSelfTest.cs`：query port 與正規化唯讀 result。
 - `src/NvtFwCombiner.VersionManagement.Infrastructure/VersionManagement/ManagedPathSafety.cs`：repository source confinement、精確 version child 與 bounded-read result mapping；安全 payload grammar 使用 Contracts validated receipt 與必要的產品 callback。
 
-`InstallAsync`、`InventoryAsync`、`DeleteAsync`、`VerifyPackageAsync` 與 `AcquireApplicationLaunchLeaseAsync` 保留既有 `IManagedVersionRepository` 簽章。`FileSystemInstalledLauncherRepository` 實作既有 owner-bound verification 與 launch-lease port。ZIP plan、解壓 destination、native handle 與 fault gate 保持 internal。Files 擁有 relative write creation、ancestor／tree custody、held promotion 與精確 cleanup。Repository 不新增 native custody partial，也不使用一般 AtomicOutput 寫入 payload tree。 安裝先取得已存在 managed root 的 held custody，才 admission 來源。已驗證 package plan 保留精確 payload-file 數量、implicit directory 與實際 expanded bytes，再加入 admission document。解壓使用 plan 的 bounded reader 及 admission 後內容 digest；Repository 透過同一 relative write tree 寫入嚴格 adapter 的有界 admission bytes，檢查實體 reservation 與 topology，在 held volume 上不覆蓋地 promotion，擷取精確 promoted immutable tree，並重新驗證完整 installed payload。只有通過此 proof 的相同 admission 才具冪等性；同版不同 identity 絕不取代既有 tree。失敗的 `ManagedVersionInstallResult` 可在 `FailureDetail` 指出失敗步驟；這是穩定的診斷字串，不含路徑、例外訊息或 UI 文字。改判為 `CleanupIncomplete` 的結果保留最初造成失敗的步驟。成功時，以及該失敗沒有記錄步驟時，`FailureDetail` 為 null。精確 cleanup 成功時傳遞取消；foreign child 或被替換的 identity 阻止 cleanup 時，回傳 `CleanupIncomplete` 並保留 foreign content。
+`InstallAsync`、`InventoryAsync`、`DeleteAsync`、`VerifyPackageAsync` 與 `AcquireApplicationLaunchLeaseAsync` 保留既有 `IManagedVersionRepository` 簽章。`FileSystemInstalledLauncherRepository` 實作既有 owner-bound verification 與 launch-lease port。ZIP plan、解壓 destination、native handle 與 fault gate 保持 internal。Files 擁有 relative write creation、ancestor／tree custody、held promotion 與精確 cleanup。Repository 不新增 native custody partial，也不使用一般 AtomicOutput 寫入 payload tree。 安裝先取得已存在 managed root 的 held custody，才 admission 來源。已驗證 package plan 保留精確 payload-file 數量、implicit directory 與實際 expanded bytes，再加入 admission document。解壓使用 plan 的 bounded reader 及 admission 後內容 digest；Repository 透過同一 relative write tree 寫入嚴格 adapter 的有界 admission bytes，檢查檔案數量、大小與目錄結構。釋放任何檔案控制代碼前，先將所有套件檔案寫入磁碟，包括 admission 文件。任一檔案寫入磁碟失敗，安裝就會在重新命名前停止。全部成功後，才在同一磁碟區將目錄改為正式名稱，取得該目錄的控制權並重新驗證完整套件。這個步驟不會覆蓋既有版本。只有通過此 proof 的相同 admission 才具冪等性；同版不同 identity 絕不取代既有 tree。失敗的 `ManagedVersionInstallResult` 可在 `FailureDetail` 指出失敗步驟；這是穩定的診斷字串，不含路徑、例外訊息或 UI 文字。改判為 `CleanupIncomplete` 的結果保留最初造成失敗的步驟。成功時，以及該失敗沒有記錄步驟時，`FailureDetail` 為 null。精確 cleanup 成功時傳遞取消；foreign child 或被替換的 identity 阻止 cleanup 時，回傳 `CleanupIncomplete` 並保留 foreign content。
 
 NFC 明確提供凍結上限：**4,096 archive entries**、**4,097 installed files**、**4,096 installed directories**、**134,217,728 compressed package bytes**、**536,870,912 actual expanded bytes**、**1,048,576 manifest／checksum bytes**、**4,096 admission bytes** 及 **200,000,000 launcher／Bootstrap executable bytes**。Held installed tree 包含 admission 的總上限為 **536,875,008 bytes**。Contracts path receipt 保留 **512 個 relative-path 字元**。Repository 透過既有 verifier 重新檢查 copied positive limits，並使用 Files reservation limits；不為其他 application 放寬任何上限。 Installed proof 先比較嚴格解碼的精確 admission，再檢查 manifest digest 與產品解碼，接著驗證 checksum、實際總內容及封閉檔案清單。Missing、modified、unexpected、unreadable 與 activation-failed observation 保留 typed damage category。完整 directory enumeration 失敗或 unadmitted observation 中的目錄消失時，回傳 `Unavailable`，不發布部分 inventory。健康 self-admission 在呼叫端提交 application state 前，仍只是 unadmitted observation。刪除先檢查取消、active protection 與 tree safety，非空目錄須有相符 admission，並依序移除 payload entry、admission 與版本目錄，讓中途失敗的刪除仍可重試。
 
@@ -490,7 +490,9 @@ NFC 的 descriptor 與 marker 上限各為 65,536 bytes。 NFC 分別保留 JSON
 
 ### 保留的行為
 
-只有 Setup 可以寫入 `staging`、`root-promoted` 與 `bootstrap-launch-recorded` marker phase。 每次變更已提升 root 的 marker 前，必須完成精確 root 證明。 只有通過資格檢查的 Setup completion 能刪除所持有的精確 marker。 失敗時保留阻擋後續安裝的證據。 既有 root 不會被覆寫、重新繫結、修復或遷移。 Files 在 `Files/Windows/Setup/` 擁有 parent 與 staging handle。 新 owner 組合既有 stable-custody primitive。 它負責建立 marker、探測寫入權限、建立 staging，並提升為最終名稱。 清理只會刪除已觀察為空、原生身分相同的直接 staging child。 對已由本交易標記刪除但尚未消失的目錄，只繼續觀察，避免對替代物再次下達刪除。 重試仍最多 20 次，每次間隔 250 毫秒。 沒有任意的空子樹清理。 既有 Files custody 檔案與原生 primitive 都未變更。復原執行器對完整樹與中斷前綴使用同一個 private 步驟，在觀察 staging 殘留與 snapshot proof 之後完成 evidence。
+只有 Setup 可以寫入 `staging`、`root-promoted` 與 `bootstrap-launch-recorded` marker phase。 每次變更已提升 root 的 marker 前，必須完成精確 root 證明。 目錄改為正式名稱後，Setup 會保留標記，直到安裝成功完成。 既有 root 不會被覆寫、重新繫結、修復或遷移。 Files 在 `Files/Windows/Setup/` 擁有 parent 與 staging handle。 新 owner 組合既有 stable-custody primitive。 它負責建立 marker、探測寫入權限、建立 staging，並提升為最終名稱。 安裝期間，Setup 確認套件儲存庫的 `.staging` 目錄為空且身分符合後，才會移除該目錄。 對已由本交易標記刪除但尚未消失的目錄，只繼續觀察，避免對替代物再次下達刪除。 重試仍最多 20 次，每次間隔 250 毫秒。 沒有任意的空子樹清理。 復原執行器對完整樹與中斷前綴使用同一個 private 步驟，在觀察 staging 殘留與 snapshot proof 之後完成 evidence。
+
+若在目錄改為正式名稱前取消安裝或安裝失敗，Setup 會利用仍持有的控制代碼，依序移除本次建立的交易目錄、已清空的暫存目錄，最後才移除標記。清理不受取消要求影響，成功後可在原資料夾重新安裝。無法確認檔案歸屬時，Setup 會保留原狀。若清理失敗，會保留標記並回報原本的錯誤或取消結果。
 
 Setup 在最後一次檢查目錄結構後、替換標記前確認是否已取消。此時取消會保留上一階段的完整標記。一旦開始寫入，Setup 會就地覆寫持有的檔案、依新內容的位元組數設定檔案長度，再將資料寫入磁碟，期間不再處理取消。強制終止程序仍可能中斷就地寫入。
 
@@ -579,7 +581,9 @@ Coordinator 先檢查 plan 與正值 writer timeout，再檢查確認動作，�
 
 `ConvergeReady` 保留兩份 durable state 與完整 root，只移除精確 staging／marker 殘留。 變更前取消回傳 `Cancelled`；不可逆刪除後的取消仍由復原持有責任。 最後 marker 邊界刻意以不可取消觀察完成終態檢查。 無法證明的 staging 與 torn marker 仍不可執行，且零變更。 Marker 移除後若外部重建殘留，不寫入替代 marker。
 
-在 `Staging` 階段，前綴檢查直接回傳初步觀察結果。若交易目錄仍存在，復原程序需要 seed 才能量測目錄樹。缺少 seed 時，即使仍有 manifest 或目錄骨架，證據檢查也會回傳 `StateUnavailable`。診斷結果為 `HealthUnavailable`，沒有可執行的復原動作。程序會保留 marker，不刪除任何檔案。
+若 Setup 在重新命名後中斷，標記仍為 `staging`，而暫存區中的交易目錄已不存在，復原程序會檢查正式安裝目錄。當兩份狀態檔都不存在時，必須確認它是完整根目錄且 Launcher 已安裝，或確認它正好是移除中斷後剩下的內容，才會提供 `RemoveIncompleteInstallation`。後續驗證與刪除都使用同一個目錄。若兩個目錄同時存在，就不提供移除選項。移除中斷後，只要正式目錄內仍有 `versions`，就能繼續移除。正式目錄若已清空則保留不動，因為它可能是其他人建立的。這時使用者必須手動移除該目錄與 marker。
+
+若程序遭強制終止後暫存區中的交易目錄仍存在，復原程序需要 seed 才能量測目錄樹。缺少 seed 時，即使仍有 manifest 或目錄骨架，證據檢查也會回傳 `StateUnavailable`。診斷結果為 `HealthUnavailable`，沒有可執行的復原動作。程序會保留 marker，不刪除任何檔案。Setup 自己的清理若在刪除 seed 之後中斷，也受同樣限制。這時使用者必須先手動移除暫存容器與 marker，才能重新安裝。
 
 ### 上限與 Files 重用
 

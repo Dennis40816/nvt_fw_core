@@ -9,15 +9,14 @@ namespace Nvt.Core.Launcher.Recovery;
 public sealed partial class FileSystemManagedSetupRecoveryExecution
 {
     private async ValueTask<PrefixObservation> ObserveMarkerDerivedPrefixAsync(
-        ManagedSetupRecoveryTransaction transaction,
-        ManagedVersionAdmission admission,
-        ManagedAppVersion version,
-        string treeRoot,
+        RecoveryObservation observation,
         CancellationToken cancellationToken)
     {
+        var (transaction, admission, treeRoot, _, _, _) = observation;
+        ManagedAppVersion version = admission.Version;
         try
         {
-            if (transaction.Phase == ManagedSetupRecoveryPhase.Staging)
+            if (observation.IsStagingTree)
             {
                 return await ObserveEarlyStagingAsync(transaction, cancellationToken).ConfigureAwait(false);
             }
@@ -207,7 +206,7 @@ public sealed partial class FileSystemManagedSetupRecoveryExecution
             return new(false, null, null, null, null, null, ManagedSetupRecoveryEvidenceIssue.Invalid);
         }
         StagingObservation residue = await ObserveStagingResidueAsync(
-            transaction, snapshot, cancellationToken).ConfigureAwait(false);
+            transaction, expectedChild: null, cancellationToken).ConfigureAwait(false);
         string terminalInventory = await SecureSnapshotProofAsync(
             custody,
             snapshot,
@@ -228,12 +227,12 @@ public sealed partial class FileSystemManagedSetupRecoveryExecution
 
     private ValueTask<StagingObservation> ObserveStagingResidueAsync(
         ManagedSetupRecoveryTransaction transaction,
-        WindowsStableOwnedTreeSnapshot treeSnapshot,
+        WindowsStableOwnedTreeSnapshot? expectedChild,
         CancellationToken cancellationToken)
     {
         return ObserveStagingContainerAsync(
             transaction.ManagedRootIdentity,
-            transaction.Phase == ManagedSetupRecoveryPhase.Staging ? treeSnapshot : null,
+            expectedChild,
             transaction.TransactionId,
             RecoveryTreeLimits(transaction.Payload),
             cancellationToken);

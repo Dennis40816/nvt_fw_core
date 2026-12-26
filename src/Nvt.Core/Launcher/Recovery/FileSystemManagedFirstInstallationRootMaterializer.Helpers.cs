@@ -35,12 +35,14 @@ public sealed partial class FileSystemManagedFirstInstallationRootMaterializer
     private WindowsStableTreeLimits CreateSetupTreeLimits(
         string root,
         long launcherSize,
-        long bootstrapSize)
+        long bootstrapSize,
+        bool staging = false)
     {
-        long seedBytes = new FileInfo(Path.Combine(root, _layout.SeedFileName)).Length;
+        var seed = new FileInfo(Path.Combine(root, _layout.SeedFileName));
+        long seedBytes = staging && !seed.Exists ? 0 : seed.Length;
         return new WindowsStableTreeLimits(
             checked(_payloadTreeLimits.MaximumFiles + 3),
-            checked(_payloadTreeLimits.MaximumDirectories + 2),
+            checked(_payloadTreeLimits.MaximumDirectories + (staging ? 3 : 2)),
             checked(
                 _payloadTreeLimits.MaximumBytes +
                 launcherSize +
@@ -236,8 +238,10 @@ public sealed partial class FileSystemManagedFirstInstallationRootMaterializer
         }
         finally
         {
+            if (ownedHandle is not null || stream is not null)
+                WindowsStablePathCustody.MarkDeleteOnClose(handle);
             ownedHandle?.Dispose();
-            if (stream is not null) await stream.DisposeAsync().ConfigureAwait(false);
+            if (stream is not null) await DisposeMarkerStreamAsync(stream, null).ConfigureAwait(false);
         }
     }
 

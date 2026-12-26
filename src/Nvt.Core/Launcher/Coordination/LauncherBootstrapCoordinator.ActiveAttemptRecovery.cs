@@ -3,11 +3,14 @@
 using Nvt.Core.Launcher.Activation;
 using Nvt.Core.Launcher.Contracts;
 using Nvt.Core.Launcher.Persistence;
+using Nvt.Core.Launcher.Transport;
 
 namespace Nvt.Core.Launcher.Coordination;
 
 public sealed partial class LauncherBootstrapCoordinator
 {
+    internal TimeProvider RestartClock { get; init; } = TimeProvider.System;
+
     private async ValueTask<ActiveAttemptRecovery> RecoverBeforeLaunchAsync(
         VersionManagerState appState,
         LauncherBootstrapState launcherState,
@@ -33,8 +36,7 @@ public sealed partial class LauncherBootstrapCoordinator
         // Either READY commit can clear its journal while the other process is still running.
         if (await _process.GetLifetimeStatusAsync(_statePath, ManagedProcessLifetimeKind.Launcher, cancellationToken)
                 .ConfigureAwait(false) != ManagedProcessLifetimeStatus.Exited ||
-            await _process.GetLifetimeStatusAsync(_statePath, ManagedProcessLifetimeKind.Application, cancellationToken)
-                .ConfigureAwait(false) != ManagedProcessLifetimeStatus.Exited)
+            !await HasApplicationExitedAsync(appPhase, cancellationToken).ConfigureAwait(false))
         {
             return appState.PendingMutation is not null ||
                 (pending is not null && appPhase is VersionActivationPhase.ActiveLaunchRecorded or VersionActivationPhase.Requested)
@@ -71,6 +73,23 @@ public sealed partial class LauncherBootstrapCoordinator
             }
         }
         return new(LauncherBootstrapOutcome.Ready, appState, launcherState, Failed: null);
+    }
+
+    private async ValueTask<bool> HasApplicationExitedAsync(VersionActivationPhase? phase, CancellationToken cancellationToken)
+    {
+        // A restart can reach Bootstrap before the departing app releases its lifetime lease.
+        long started = RestartClock.GetTimestamp();
+        TimeSpan interval = TimeSpan.FromMilliseconds(250);
+        while (true)
+        {
+            ManagedProcessLifetimeStatus status = await _process.GetLifetimeStatusAsync(
+                _statePath, ManagedProcessLifetimeKind.Application, cancellationToken).ConfigureAwait(false);
+            TimeSpan remaining = ManagedProcessTermination.DefaultWaitTimeout - RestartClock.GetElapsedTime(started);
+            if (phase != VersionActivationPhase.Requested || status != ManagedProcessLifetimeStatus.Active ||
+                remaining <= TimeSpan.Zero)
+                return status == ManagedProcessLifetimeStatus.Exited;
+            await Task.Delay(remaining < interval ? remaining : interval, RestartClock, cancellationToken).ConfigureAwait(false);
+        }
     }
 
     private sealed record ActiveAttemptRecovery(

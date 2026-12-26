@@ -451,6 +451,14 @@ internal sealed class WindowsStableRelativeWriteTree : IDisposable
         {
             return WindowsStableCustodyIssue.Changed;
         }
+        try
+        {
+            foreach (SafeFileHandle file in _files.Values) RandomAccess.FlushToDisk(file);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return WindowsStableCustodyIssue.Unavailable;
+        }
         foreach (SafeFileHandle file in _files.Values)
         {
             file.Dispose();
