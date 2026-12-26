@@ -4,7 +4,7 @@ using System.Diagnostics;
 
 namespace Nvt.Core.Processes;
 
-/// <summary>Serializes every production process start in this process.</summary>
+/// <summary>Serializes process starts made through <c>Start</c> and <c>StartContained</c>.</summary>
 public static class ProcessLaunchGate
 {
     private static readonly Lock _startLock = new();

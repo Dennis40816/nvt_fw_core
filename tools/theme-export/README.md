@@ -8,7 +8,7 @@ Conclusion: this tool copies the theme part of Core into a separate folder, in a
 - The icon name table (`Nvt.Core.Avalonia/Icons`).
 - The font role names (`Nvt.Core.Fonts/FontRoles.axaml`). No font file is exported.
 
-The list of files is in `ALLOWLIST` in `export.py`. A file that is not in the list is never copied.
+`export.py` lists the Core files in `ALLOWLIST`. It also copies the five files in `STATIC` from the local `templates/` directory.
 
 ## Run
 
@@ -17,7 +17,7 @@ python tools/theme-export/export.py --words <path to the words file> --ref origi
 ```
 
 - `--words` is required. The words file is not part of this repository. Ask the maintainer for the path.
-- `--ref` is a Git ref. The export reads the files from that ref, not from the working tree.
+- `--ref` selects the Git commit for `ALLOWLIST`. The `STATIC` files always come from the working tree beside `export.py`.
 - `--out` is the output folder. The default is `artifacts/theme-export`, which Git ignores.
 
 The output folder holds `staging/` (the files), `manifest.json` and `manifest.csv` (path, source blob, SHA-256, size, reason).

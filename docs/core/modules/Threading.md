@@ -70,7 +70,7 @@ public static bool IsCurrent(out Dispatcher? dispatcher, out Avalonia.Applicatio
 
 - `RegisterRunningDispatcher` throws `ArgumentNullException` with parameter name `dispatcher` for null. It stores only dispatchers with `SupportsRunLoops`; other registrations leave the existing value unchanged.
 - `TryGetRunningDispatcher` returns false and a null out value when there is no current application, no registration, or the registered dispatcher does not support run loops. Otherwise it returns the registered dispatcher, including from a background thread.
-- `IsCurrent` returns true only when the registered dispatcher supports run loops, grants thread access, and a current application exists. When thread access fails, the dispatcher out value keeps the registered dispatcher and the application out value is null. When no current application exists, both out values are null.
+- `IsCurrent` returns true only when the registered dispatcher supports run loops, grants thread access, and a current application exists. If `CheckAccess()` fails, `IsCurrent` returns `false` with the registered `dispatcher` and a null `application`. When no current application exists, both out values are null.
 
 ## Provenance
 

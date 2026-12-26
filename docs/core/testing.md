@@ -27,7 +27,7 @@ Each rule has a reason. Read the reason before you ask for an exception.
    - Warm up, take at least seven samples and use the median. Do not retry. Report an unstable test as an issue (rule 13).
    - Write the threshold next to the test: the median measured on the reference machine and the margin applied.
    - Use `RelativePerf` for all of this. It is the only test code that reads a clock to measure speed. A test does not start its own timer.
-   - Mark the test `[Trait("Category", "Performance")]`. CI runs these tests in a separate step, and a failure there blocks merging.
+   - Mark the test `[Trait("Category", "Performance")]`. Core CI runs these tests with the other tests in the `Test Core` step. A failure blocks merging.
    - A wait must still have a watchdog limit. The limit only prevents a hang.
    - Why: wall-clock time depends on the machine, not on the code. A ratio or a count does not.
 
@@ -45,7 +45,7 @@ Each rule has a reason. Read the reason before you ask for an exception.
    - Why: many private setups are slow. They also fail in different ways.
 
 7. **Use `ChildProcessFixture` for child processes.**
-   - The fixture ends the whole process tree when the test ends.
+   - Dispose the fixture at the end of the test. It asks the OS to terminate the root process and any descendants still reachable from it. A descendant that outlives its parent can keep running.
    - It limits the size of the captured output.
    - It has a watchdog.
    - Why: a process that stays alive holds the workspace folder. That caused flaky failures.

@@ -34,7 +34,7 @@ owner（Dennis）的暫定目標，原話：
 
 ## 文件
 
-- [src/](src/)：Nvt.Core 程式庫（`Nvt.Core` 與 `Nvt.Core.Avalonia`）
+- [src/](src/)：Nvt.Core 程式庫（`Nvt.Core`、`Nvt.Core.Avalonia` 與 `Nvt.Core.Fonts`）
 - [tools/](tools/)：派工佇列工具與 nvt-sched
 - [docs/vision.md](docs/vision.md)：目標、版本節奏、階段
 - [docs/components.md](docs/components.md)：元件對照表（三個專案各自的實作與成熟度）
@@ -44,7 +44,9 @@ owner（Dennis）的暫定目標，原話：
 
 ## Nvt.Core 程式庫
 
-[Nvt.Core.sln](Nvt.Core.sln) 包含不依賴 UI 的 `Nvt.Core`（`net10.0`）、`Nvt.Core.Avalonia`（`net10.0`、Avalonia 12.1.1），以及各自的空白 xUnit 測試專案。Avalonia 測試專案參照 `Avalonia.Headless.XUnit`；Task 0 不抽取應用程式主機或執行階段程式碼。
+[Nvt.Core.sln](Nvt.Core.sln) 包含不依賴 UI 的 `Nvt.Core`、`Nvt.Core.Avalonia`、`Nvt.Core.Fonts` 與共用測試程式庫 `Nvt.Core.TestSupport`。
+方案也包含各程式庫的 xUnit 測試、原始碼引用測試與兩個測試探針（`Nvt.Core.TestProbe` 和 `Nvt.Core.LinkedProbe`）。
+所有專案都以 `net10.0` 為目標。Avalonia 測試使用 `Avalonia.Headless.XUnit`。
 
 凍結的設定基準：NFC（`nvt_fw_combiner`）、`origin/1.2.x`、commit `60e3f28e9c9f9926097e642e22e59d2a92ebc00e`。慣例取自：
 
@@ -61,7 +63,7 @@ dotnet build Nvt.Core.sln --no-restore
 dotnet test Nvt.Core.sln --no-build
 ```
 
-Task 0 沒有行為測試或工具採用，因此尚不適用執行階段零差異驗證。後續每個抽取任務都必須移植來源模組既有測試，並加入行為特徵測試。NFC 改用 Core 時，須在切換前後執行原模組測試，UI 變更包含 `NvtFwCombiner.UiSmoke.Tests`，並在相同 OS、字型、DPI 與主題下，比較輸出位元組或 UI 快照與凍結基準是否一致；不得更新基準來接受差異。
+Task 0 僅建立專案架構。每個抽取任務都必須移植來源模組既有測試，並加入行為特徵測試。NFC 改用 Core 時，須在切換前後執行原模組測試，UI 變更包含 `NvtFwCombiner.UiSmoke.Tests`，並在相同 OS、字型、DPI 與主題下，比較輸出位元組或 UI 快照與凍結基準是否一致；不得更新基準來接受差異。
 
 ### 模組
 

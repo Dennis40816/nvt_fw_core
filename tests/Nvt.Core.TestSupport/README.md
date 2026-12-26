@@ -83,15 +83,17 @@ watchdog around any task and passes the task's own failure through unchanged.
 ChildProcessFixture.Start runs an executable without a shell. It captures
 standard output and standard error together, in arrival order, up to a
 character limit (default 64 KiB, OutputTruncated tells that output was cut).
-Standard input is closed at once. A watchdog (default 60 s) ends the process
-tree if the child does not exit; WaitForExitAsync then throws TimeoutException
-and WatchdogExpired is true. WaitForOutputAsync waits until the output contains
-a text, and fails when the output ends without it. KillTree ends the tree on
-request. Dispose and DisposeAsync end the whole tree, wait a bounded time for
-the root to exit, and release the handle; they are idempotent. A child that
-stays alive holds files open and makes the next test fail at random, so start
-every child through the fixture. The tree kill reaches descendants while their
-parent is alive; a descendant that outlives its parent is not reachable.
+Standard input is closed at once. If the child does not exit, the watchdog
+(default 60 s) calls the same cleanup routine as KillTree. WaitForExitAsync
+then throws TimeoutException and WatchdogExpired is true. WaitForOutputAsync
+waits for specific text and fails if the output ends without it.
+
+KillTree, the watchdog and disposal can terminate only the running root process
+and descendants still reachable from it. A descendant that outlives its parent
+can keep running. Dispose and DisposeAsync wait a bounded time for the root to
+exit and release the handle. Both are idempotent. A child that stays alive can
+hold files open and make the next test fail at random. Start every child
+through the fixture and dispose it at the end of the test.
 
 ## RelativePerf
 
@@ -110,8 +112,8 @@ one second" fails on a slow runner and hides a regression on a fast one. Use one
 Each measurement warms up, takes at least seven samples (MinimumSamples) and reports the median. Never
 retry a failed threshold; report an unstable test as an issue. Write the threshold next to the test:
 the median measured on the reference machine and the margin applied. Mark the test with
-[Trait("Category", "Performance")] so CI can run it in its own step. The default clock is
-TimeProvider.System. A test of the helper itself passes a ManualTimeProvider.
+`[Trait("Category", "Performance")]`. Core CI runs it with the other tests in the `Test Core` step.
+The default clock is TimeProvider.System. A test of the helper itself passes a ManualTimeProvider.
 
 ## TaskBlock
 
