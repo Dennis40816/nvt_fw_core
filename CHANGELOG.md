@@ -15,7 +15,7 @@ Each `core-v*` release ships `Nvt.Core` and `Nvt.Core.Avalonia` with the same ve
 Tag `core-v0.9.20` on commit `<pending>` (#<pending>).
 
 This release adds update catalog and registry readers, launcher owner protection and strict JSON readers. It also lets you retry a version deletion that an open file stopped. The packages are `Nvt.Core`, `Nvt.Core.Avalonia` and `Nvt.Core.TestSupport`.
-All public C# API changes are additions to `Nvt.Core`. `Nvt.Core.Avalonia` and `Nvt.Core.TestSupport` change only their version.
+All public C# API changes are additions to `Nvt.Core`. `Nvt.Core.Avalonia` and `Nvt.Core.TestSupport` have no code change. Only their documentation and version change.
 
 ### Added
 
@@ -30,7 +30,7 @@ All public C# API changes are additions to `Nvt.Core`. `Nvt.Core.Avalonia` and `
 
 ## 0.9.19 - 2026-12-23
 
-Tag `core-v0.9.19` on commit `<pending>` (#<pending>).
+Tag `core-v0.9.19` on commit `5f099c41` (#546).
 
 This release adds a file lease, a process-run resource hold, outline thickness tokens, new dialog options and an opt-in neutral black Dark palette. The packages are `Nvt.Core`, `Nvt.Core.Avalonia` and `Nvt.Core.TestSupport`.
 `PublicAPI.Unshipped.txt` records the C# API changes. All of them are additions. `Nvt.Core.TestSupport` changes only its version.
