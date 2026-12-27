@@ -13,7 +13,7 @@ public static partial class RuntimeQueryGenericCommands
         RuntimeQueryGenericCommandOptions options, IReadOnlyDictionary<string, string>? args, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (args is null || !args.TryGetValue("path", out var path) || string.IsNullOrWhiteSpace(path) ||
+        if (args is null || !args.TryGetValue("path", out string? path) || string.IsNullOrWhiteSpace(path) ||
             !Path.IsPathFullyQualified(path) || !path.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
         {
             return InvalidScreenshotPath();
@@ -28,32 +28,24 @@ public static partial class RuntimeQueryGenericCommands
             return InvalidScreenshotPath();
         }
 
-        if (File.Exists(path) || Directory.Exists(path))
-        {
-            return ScreenshotFileExists();
-        }
-
-        if (!Directory.Exists(Path.GetDirectoryName(path)))
-        {
-            return RuntimeQueryResponseEnvelope.Failure(
-                RuntimeQueryGenericFailureCodes.InvalidArguments, "The folder for '--path' does not exist.");
-        }
-
         RuntimeQueryScreenshotResult result;
-        if (options.CaptureScreenshot is { } capture)
+        if (await Task.Run(() => CheckDestination(path), cancellationToken) is { } failure)
+        {
+            result = failure;
+        }
+        else if (options.CaptureScreenshot is { } capture)
         {
             cancellationToken.ThrowIfCancellationRequested();
             result = await capture(path, cancellationToken);
         }
+        else if (options.GetMainWindow() is { } window)
+        {
+            // Without the token: the work always starts, so it always releases the bitmap, and it checks the token itself.
+            result = await Task.Run(CaptureWindow(window, path, cancellationToken), CancellationToken.None);
+        }
         else
         {
-            var window = options.GetMainWindow();
-            if (window is null)
-            {
-                return NoMainWindow();
-            }
-
-            result = CaptureWindow(window, path, cancellationToken);
+            return NoMainWindow();
         }
 
         return result.Error is { } error
@@ -67,53 +59,95 @@ public static partial class RuntimeQueryGenericCommands
             });
     }
 
-    private static RuntimeQueryScreenshotResult CaptureWindow(Window window, string path, CancellationToken cancellationToken)
+    private static RuntimeQueryScreenshotResult? CheckDestination(string path)
+    {
+        return File.Exists(path) || Directory.Exists(path) ? ScreenshotFileExists()
+            : Directory.Exists(Path.GetDirectoryName(path)) ? null
+            : RuntimeQueryScreenshotResult.Failure(
+                RuntimeQueryGenericFailureCodes.InvalidArguments, "The folder for '--path' does not exist.");
+    }
+
+    // Renders on the UI thread and returns the encode and publish work for a worker.
+    private static Func<RuntimeQueryScreenshotResult> CaptureWindow(Window window, string path,
+        CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         window.UpdateLayout();
         if (window.WindowState == WindowState.Minimized || window.Bounds.Width <= 0 || window.Bounds.Height <= 0)
         {
-            return RuntimeQueryScreenshotResult.Failure(
+            return () => RuntimeQueryScreenshotResult.Failure(
                 RuntimeQueryGenericFailureCodes.CaptureUnavailable, "The main window has no visible size to capture.");
         }
 
         var dpi = new Vector(96 * window.RenderScaling, 96 * window.RenderScaling);
-        using var bitmap = new RenderTargetBitmap(PixelSize.FromSizeWithDpi(window.Bounds.Size, dpi), dpi);
         cancellationToken.ThrowIfCancellationRequested();
-        bitmap.Render(window);
-        cancellationToken.ThrowIfCancellationRequested();
-        var temporaryPath = Path.Combine(Path.GetDirectoryName(path)!, $".runtime-query-{Guid.NewGuid():N}.tmp");
-        var stream = new FileStream(temporaryPath, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        RenderTargetBitmap? bitmap = new(PixelSize.FromSizeWithDpi(window.Bounds.Size, dpi), dpi);
         try
         {
-            using (stream)
+            bitmap.Render(window);
+            var rendered = bitmap;
+            var probe = window as IScreenshotCaptureProbe;
+            Func<RuntimeQueryScreenshotResult> publish = () =>
             {
-                bitmap.Save(stream, PngBitmapEncoderOptions.Default);
-            }
+                using var owned = rendered;
+                probe?.BeforeEncode();
+                cancellationToken.ThrowIfCancellationRequested();
 
-            cancellationToken.ThrowIfCancellationRequested();
-            var fileSize = new FileInfo(temporaryPath).Length;
-            try
-            {
-                File.Move(temporaryPath, path, overwrite: false);
-            }
-            catch (IOException) when (File.Exists(path))
-            {
-                return RuntimeQueryScreenshotResult.Failure(
-                    RuntimeQueryGenericFailureCodes.FileExists, "The screenshot file already exists.");
-            }
+                // The final name appears only with the whole PNG, even if the process ends during the encode.
+                var temporaryPath = Path.Combine(Path.GetDirectoryName(path)!, $".runtime-query-{Guid.NewGuid():N}.tmp");
+                var stream = new FileStream(temporaryPath, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+                try
+                {
+                    using (stream)
+                    {
+                        owned.Save(stream, PngBitmapEncoderOptions.Default);
+                    }
 
-            return RuntimeQueryScreenshotResult.Success(bitmap.PixelSize.Width, bitmap.PixelSize.Height, fileSize);
+                    probe?.BeforePublish();
+                    cancellationToken.ThrowIfCancellationRequested();
+                    var fileSize = new FileInfo(temporaryPath).Length;
+                    try
+                    {
+                        File.Move(temporaryPath, path, overwrite: false);
+                    }
+                    catch (IOException) when (File.Exists(path))
+                    {
+                        return ScreenshotFileExists();
+                    }
+
+                    return RuntimeQueryScreenshotResult.Success(owned.PixelSize.Width, owned.PixelSize.Height, fileSize);
+                }
+                finally
+                {
+                    File.Delete(temporaryPath);
+                }
+            };
+            bitmap = null;
+            return publish;
         }
         finally
         {
-            File.Delete(temporaryPath);
+            bitmap?.Dispose();
         }
     }
 
-    private static RuntimeQueryResponseEnvelope InvalidScreenshotPath() => RuntimeQueryResponseEnvelope.Failure(
-        RuntimeQueryGenericFailureCodes.InvalidArguments, "Argument '--path' must be an absolute path ending in '.png'.");
+    // A test window implements this to act on the worker between the steps of the default capture.
+    internal interface IScreenshotCaptureProbe
+    {
+        void BeforeEncode();
 
-    private static RuntimeQueryResponseEnvelope ScreenshotFileExists() => RuntimeQueryResponseEnvelope.Failure(
-        RuntimeQueryGenericFailureCodes.FileExists, "The screenshot file already exists.");
+        void BeforePublish();
+    }
+
+    private static RuntimeQueryResponseEnvelope InvalidScreenshotPath()
+    {
+        return RuntimeQueryResponseEnvelope.Failure(
+            RuntimeQueryGenericFailureCodes.InvalidArguments, "Argument '--path' must be an absolute path ending in '.png'.");
+    }
+
+    private static RuntimeQueryScreenshotResult ScreenshotFileExists()
+    {
+        return RuntimeQueryScreenshotResult.Failure(
+            RuntimeQueryGenericFailureCodes.FileExists, "The screenshot file already exists.");
+    }
 }

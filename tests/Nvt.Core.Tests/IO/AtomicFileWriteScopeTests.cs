@@ -103,7 +103,7 @@ public sealed class AtomicFileWriteScopeTests : IDisposable
     {
         string path = Path.Combine(_directory, "doc.json");
 
-        using (IAtomicFileWriteScopePlatform scope = OpenPlatform(path))
+        using (IAtomicFileWriteScopePlatform scope = AtomicFileWriteScope.OpenPlatform(path))
         {
             _ = await Assert.ThrowsAnyAsync<IOException>(async () => await scope.WriteAsync(
                 _newBytes,
@@ -128,7 +128,7 @@ public sealed class AtomicFileWriteScopeTests : IDisposable
         TestFiles.WriteAllBytes(path, _priorBytes);
         using var cancellation = new CancellationTokenSource();
 
-        using (IAtomicFileWriteScopePlatform scope = OpenPlatform(path))
+        using (IAtomicFileWriteScopePlatform scope = AtomicFileWriteScope.OpenPlatform(path))
         {
             _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => await scope.WriteAsync(
                 _newBytes,
@@ -148,7 +148,7 @@ public sealed class AtomicFileWriteScopeTests : IDisposable
         string path = Path.Combine(_directory, "doc.json");
         using var cancellation = new CancellationTokenSource();
 
-        using (IAtomicFileWriteScopePlatform scope = OpenPlatform(path))
+        using (IAtomicFileWriteScopePlatform scope = AtomicFileWriteScope.OpenPlatform(path))
         {
             await scope.WriteAsync(
                 _newBytes,
@@ -183,7 +183,7 @@ public sealed class AtomicFileWriteScopeTests : IDisposable
         string path = Path.Combine(_directory, "doc.json");
         string? temporaryName = null;
 
-        using (IAtomicFileWriteScopePlatform scope = OpenPlatform(path))
+        using (IAtomicFileWriteScopePlatform scope = AtomicFileWriteScope.OpenPlatform(path))
         {
             await scope.WriteAsync(
                 _newBytes,
@@ -207,7 +207,7 @@ public sealed class AtomicFileWriteScopeTests : IDisposable
     {
         string path = Path.Combine(_directory, "doc.json");
 
-        using (IAtomicFileWriteScopePlatform scope = OpenPlatform(path))
+        using (IAtomicFileWriteScopePlatform scope = AtomicFileWriteScope.OpenPlatform(path))
         {
             _ = await Assert.ThrowsAsync<InvalidOperationException>(async () => await scope.WriteAsync(
                 _newBytes,
@@ -361,8 +361,4 @@ public sealed class AtomicFileWriteScopeTests : IDisposable
         Directory.Move(nested, moved);
         Directory.Move(moved, nested);
     }
-
-    private static IAtomicFileWriteScopePlatform OpenPlatform(string path) => OperatingSystem.IsWindows()
-        ? WindowsAtomicFileWriteScope.Open(path)
-        : UnixAtomicFileWriteScope.Open(path);
 }

@@ -133,7 +133,8 @@ public static class TextExportHost
         => (await storageProvider.SaveFilePickerAsync(options))?.Path;
 
     internal static async Task<TextExportOutcome> SaveTextFileAsync(Func<FilePickerSaveOptions, Task<Uri?>>? pick,
-        FilePickerSaveOptions options, string text, bool includeBom, CancellationToken cancellationToken)
+        FilePickerSaveOptions options, string text, bool includeBom, CancellationToken cancellationToken,
+        Func<string, string, bool, CancellationToken, Task>? write = null)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(text);
@@ -142,7 +143,8 @@ public static class TextExportHost
         string? path = StoragePickerPaths.FromUri(await pick(options));
         if (path is null)
             return TextExportOutcome.Cancelled;
-        await TextExportWriter.WriteAsync(path, text, includeBom, cancellationToken);
+        write ??= TextExportWriter.WriteAsync;
+        await Task.Run(() => write(path, text, includeBom, cancellationToken), cancellationToken);
         return TextExportOutcome.Saved;
     }
 }

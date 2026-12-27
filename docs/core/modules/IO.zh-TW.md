@@ -113,4 +113,6 @@ dotnet test Nvt.Core.sln --no-build
 
 已知限制皆承襲自 NFC 的程式。目錄不存在時，`Open` 與 `HasExactDirectoryPath` 會拋出 `IOException`；`HasExactDirectoryPath` 只在路徑被重新導向時回傳 `false`。Linux 與 macOS 上，父路徑中的符號連結可能拋出 `UnauthorizedAccessException`。Linux 與 macOS 的僅建立模式使用硬連結，在不支援硬連結的檔案系統上會失敗。macOS 沿用 NFC 的 `fcntl(F_GETPATH)` 與 `openat`，這兩者在 libc 是變參函式，Apple arm64 上未經測試，`/var` 對應 `/private/var` 的路徑可能被判為「已改變」。Core CI 只在 Windows 上執行，Unix 實作不在其中執行。
 
+Windows 或 Unix 的實作只由一個 internal factory `AtomicFileWriteScope.OpenPlatform` 挑選。scope 本身和測試都經由它。
+
 來源：NFC `NvtFwCombiner.Infrastructure.Files`（`AtomicFileWriteScope`、`WindowsAtomicFileWriteScope`、`UnixAtomicFileWriteScope`）。[`AtomicFileWriteScopeTests`](../../../tests/Nvt.Core.Tests/IO/AtomicFileWriteScopeTests.cs) 涵蓋發布、僅建立、取消、清理、同層檔名、缺少或連結的父資料夾與 lease；[`WindowsAtomicFileWriteScopeTests`](../../../tests/Nvt.Core.Tests/IO/WindowsAtomicFileWriteScopeTests.cs) 涵蓋 NTSTATUS 對應。NFC 採用 Core 0.9.17 後即可刪除自己的副本。孤兒同層檔的解析器留在 NFC，因為 Core 沒有使用者。
