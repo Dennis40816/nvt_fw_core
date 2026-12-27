@@ -7,8 +7,6 @@ namespace Nvt.Core.Files.Windows;
 
 internal sealed partial class WindowsStablePathCustody
 {
-    [SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification =
-        "Successful exact file custody transfers every held handle into the returned owner.")]
     internal static WindowsStableCustodyResult TryAcquireDeleteCapableFile(
         string absoluteFilePath,
         CancellationToken cancellationToken = default)
@@ -36,7 +34,6 @@ internal sealed partial class WindowsStablePathCustody
                 out SafeFileHandle? parentHandle);
             if (ancestorIssue != WindowsStableCustodyIssue.None || parentHandle is null)
             {
-                DisposeHandles(handles);
                 return WindowsStableCustodyResult.Failure(ancestorIssue);
             }
             string name = Path.GetFileName(filePath);
@@ -52,13 +49,11 @@ internal sealed partial class WindowsStablePathCustody
             if (IsExactChildMissingStatus(status))
             {
                 fileHandle.Dispose();
-                DisposeHandles(handles);
                 return WindowsStableCustodyResult.MissingExactChild();
             }
             if (status != NativeMethods.StatusSuccess || !HasExpectedType(fileHandle, directory: false))
             {
                 fileHandle.Dispose();
-                DisposeHandles(handles);
                 return WindowsStableCustodyResult.Failure(
                     status == NativeMethods.StatusSuccess
                         ? WindowsStableCustodyIssue.ReparsePoint
@@ -69,32 +64,20 @@ internal sealed partial class WindowsStablePathCustody
             files.Add(name, new(filePath, fileHandle));
             topology.Add(parent, [name]);
             WindowsStableCustodyResult result = RevalidateIdentities(identities)
-                ? new(
-                    new WindowsStablePathCustody(
-                        parent,
-                        parentHandle,
-                        handles,
-                        files,
-                        identities,
-                        topology),
-                    WindowsStableCustodyIssue.None)
-                : FailAndDispose(handles, WindowsStableCustodyIssue.Changed);
+                ? new(null, WindowsStableCustodyIssue.None)
+                {
+                    Custody = new(parent, parentHandle, handles, files, identities, topology),
+                }
+                : WindowsStableCustodyResult.Failure(WindowsStableCustodyIssue.Changed);
             ownershipTransferred = result.IsAcquired;
             return result;
         }
-        catch (OperationCanceledException)
-        {
-            DisposeHandles(handles);
-            throw;
-        }
         catch (UnauthorizedAccessException)
         {
-            DisposeHandles(handles);
             return WindowsStableCustodyResult.Failure(WindowsStableCustodyIssue.AccessDenied);
         }
         catch (Exception exception) when (exception is IOException or NotSupportedException)
         {
-            DisposeHandles(handles);
             return WindowsStableCustodyResult.Failure(WindowsStableCustodyIssue.Unavailable);
         }
         finally
@@ -106,8 +89,6 @@ internal sealed partial class WindowsStablePathCustody
         }
     }
 
-    [SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification =
-        "Successful exact tree custody transfers every held handle into the returned owner.")]
     internal static WindowsStableCustodyResult TryAcquireDeleteCapableTree(
         string absoluteRoot,
         WindowsStableTreeLimits limits,
@@ -137,7 +118,6 @@ internal sealed partial class WindowsStablePathCustody
                 out SafeFileHandle? parentHandle);
             if (ancestorIssue != WindowsStableCustodyIssue.None || parentHandle is null)
             {
-                DisposeHandles(handles);
                 return WindowsStableCustodyResult.Failure(ancestorIssue);
             }
             int status = OpenRelative(
@@ -152,7 +132,6 @@ internal sealed partial class WindowsStablePathCustody
             if (status != NativeMethods.StatusSuccess || !HasExpectedType(rootHandle, directory: true))
             {
                 rootHandle.Dispose();
-                DisposeHandles(handles);
                 return WindowsStableCustodyResult.Failure(
                     status == NativeMethods.StatusSuccess
                         ? WindowsStableCustodyIssue.ReparsePoint
@@ -172,36 +151,23 @@ internal sealed partial class WindowsStablePathCustody
                 requestDeleteAccess: false,
                 cancellationToken);
             WindowsStableCustodyResult result = captured == WindowsStableCustodyIssue.None && RevalidateIdentities(identities)
-                ? new(
-                    new WindowsStablePathCustody(
-                        root,
-                        rootHandle,
-                        handles,
-                        files,
-                        identities,
-                        topology),
-                    WindowsStableCustodyIssue.None)
-                : FailAndDispose(
-                    handles,
+                ? new(null, WindowsStableCustodyIssue.None)
+                {
+                    Custody = new(root, rootHandle, handles, files, identities, topology),
+                }
+                : WindowsStableCustodyResult.Failure(
                     captured == WindowsStableCustodyIssue.None
                         ? WindowsStableCustodyIssue.Changed
                         : captured);
             ownershipTransferred = result.IsAcquired;
             return result;
         }
-        catch (OperationCanceledException)
-        {
-            DisposeHandles(handles);
-            throw;
-        }
         catch (UnauthorizedAccessException)
         {
-            DisposeHandles(handles);
             return WindowsStableCustodyResult.Failure(WindowsStableCustodyIssue.AccessDenied);
         }
         catch (Exception exception) when (exception is IOException or NotSupportedException)
         {
-            DisposeHandles(handles);
             return WindowsStableCustodyResult.Failure(WindowsStableCustodyIssue.Unavailable);
         }
         finally
@@ -384,8 +350,6 @@ internal sealed partial class WindowsStablePathCustody
         return true;
     }
 
-    [SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification =
-        "The duplicate of the exact held root transfers into the returned custody; every failure disposes it.")]
     private static WindowsStableCustodyResult TryCaptureTreeFromHeldDirectory(
         string absoluteRoot,
         SafeFileHandle heldRoot,
@@ -415,7 +379,6 @@ internal sealed partial class WindowsStablePathCustody
             identities.Add((root, rootHandle));
             if (!IsSameIdentity(heldRoot, rootHandle))
             {
-                DisposeHandles(handles);
                 return WindowsStableCustodyResult.Failure(WindowsStableCustodyIssue.Changed);
             }
             WindowsStableCustodyIssue captured = CaptureTree(
@@ -432,33 +395,21 @@ internal sealed partial class WindowsStablePathCustody
             if (captured != WindowsStableCustodyIssue.None ||
                 !RevalidateIdentities(identities))
             {
-                DisposeHandles(handles);
                 return WindowsStableCustodyResult.Failure(
                     captured == WindowsStableCustodyIssue.None
                         ? WindowsStableCustodyIssue.Changed
                         : captured);
             }
-            WindowsStableCustodyResult result = new(
-                new WindowsStablePathCustody(
-                    root,
-                    rootHandle,
-                    handles,
-                    files,
-                    identities,
-                    topology),
-                WindowsStableCustodyIssue.None);
+            WindowsStableCustodyResult result = new(null, WindowsStableCustodyIssue.None)
+            {
+                Custody = new(root, rootHandle, handles, files, identities, topology),
+            };
             ownershipTransferred = true;
             return result;
-        }
-        catch (OperationCanceledException)
-        {
-            DisposeHandles(handles);
-            throw;
         }
         catch (Exception exception) when (exception is
             IOException or UnauthorizedAccessException or NotSupportedException)
         {
-            DisposeHandles(handles);
             return WindowsStableCustodyResult.Failure(WindowsStableCustodyIssue.Unavailable);
         }
         finally
@@ -664,14 +615,6 @@ internal sealed partial class WindowsStablePathCustody
                 StringComparison.Ordinal))];
         }
         expectedHandle.Dispose();
-    }
-
-    private static WindowsStableCustodyResult FailAndDispose(
-        List<SafeFileHandle> handles,
-        WindowsStableCustodyIssue issue)
-    {
-        DisposeHandles(handles);
-        return WindowsStableCustodyResult.Failure(issue);
     }
 
     private bool TryFindHeldDirectory(string absolute, out SafeFileHandle? handle)
