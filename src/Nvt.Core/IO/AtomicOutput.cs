@@ -62,8 +62,7 @@ public static class AtomicOutput
         string source,
         string target,
         Func<string, string, bool> isSameVolume,
-        CancellationToken cancellationToken,
-        Func<string, FileStream>? createStream = null)
+        CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(source);
         ArgumentException.ThrowIfNullOrWhiteSpace(target);
@@ -87,6 +86,16 @@ public static class AtomicOutput
             return;
         }
 
+        await MoveAcrossVolumesAsync(fullSource, fullTarget, CreateTemporaryStream, cancellationToken);
+    }
+
+    // The source stays open until the target is published, so Windows refuses a second writer that would replace it.
+    internal static async Task MoveAcrossVolumesAsync(
+        string fullSource,
+        string fullTarget,
+        Func<string, FileStream> createStream,
+        CancellationToken cancellationToken)
+    {
         await using (var input = new FileStream(
             fullSource,
             FileMode.Open,
@@ -96,7 +105,7 @@ public static class AtomicOutput
             FileOptions.Asynchronous | FileOptions.SequentialScan))
         {
             await PublishAsync(fullTarget, (stream, token) => input.CopyToAsync(stream, token),
-                byteContract: false, createStream ?? CreateTemporaryStream, cancellationToken);
+                byteContract: false, createStream, cancellationToken);
         }
         File.Delete(fullSource);
     }

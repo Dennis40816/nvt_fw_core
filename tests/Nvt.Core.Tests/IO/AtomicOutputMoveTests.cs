@@ -70,10 +70,11 @@ public sealed class AtomicOutputMoveTests : IDisposable
         TestFiles.WriteAllBytes(newer, _priorBytes);
         Exception? replacementError = null;
 
-        await AtomicOutput.MoveAsync(source, target, (_, _) => false, TestContext.Current.CancellationToken,
+        await AtomicOutput.MoveAcrossVolumesAsync(source, target,
             path => new FlushCallbackFileStream(path, async () =>
                 replacementError = await Record.ExceptionAsync(() =>
-                    AtomicOutput.MoveAsync(newer, source, TestContext.Current.CancellationToken))));
+                    AtomicOutput.MoveAsync(newer, source, TestContext.Current.CancellationToken))),
+            TestContext.Current.CancellationToken);
 
         Assert.Equal(_sourceBytes, await ReadBytesAsync(target));
         Assert.True(File.Exists(newer) || File.Exists(source), "The second writer's content was deleted.");
