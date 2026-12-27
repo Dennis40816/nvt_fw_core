@@ -10,6 +10,24 @@ Each `core-v*` release ships `Nvt.Core` and `Nvt.Core.Avalonia` with the same ve
 
 - `Nvt.Core.Fonts` 0.1.2 carries the new component `LICENSE` (Part 1 grant, MIT text and third-party notices) in its package. The font files, the font license texts and the C# API are the same as in 0.1.1. The release tag will be `core-fonts-v0.1.2`.
 
+## 0.9.20 - 2026-12-27
+
+Tag `core-v0.9.20` on commit `<pending>` (#<pending>).
+
+This release adds update catalog and registry readers, launcher owner protection and strict JSON readers. It also lets you retry a version deletion that an open file stopped. The packages are `Nvt.Core`, `Nvt.Core.Avalonia` and `Nvt.Core.TestSupport`.
+All public C# API changes are additions to `Nvt.Core`. `Nvt.Core.Avalonia` and `Nvt.Core.TestSupport` change only their version.
+
+### Added
+
+- `Nvt.Core.Launcher.Integration.UpdateSources.Catalog` reads a named catalog in a configured folder or an exact catalog path selected by a registry. `FileRegistry` reads a registry from an absolute local or UNC path. Both readers enforce the supplied byte limit and reject reparse points. The product decoder receives the exact document bytes and their lowercase SHA-256.
+- `Nvt.Core.Launcher.Integration.UpdateSources.HttpsRegistry` reads a registry over HTTPS. It follows up to five redirects within one 45-second deadline, including the response body. It checks the supplied byte limit while reading and recognizes HTTP 401, HTTP 403 and HTML sign-in responses. A blank registry locator returns `NotConfigured`.
+- `Nvt.Core.Launcher.Activation.JsonLauncherMutationFence` reads launcher ownership from the product's `ILauncherBootstrapStateStore`. The caller must hold the application writer lease. It protects active and pending owners. Before retiring a last-known-good-only owner, it reads the state again and checks the exact admission. A successful save makes the active launcher the fallback and preserves the failed launcher record.
+- `Nvt.Core.Persistence.LocalJsonDocument.DeserializeStrict<T>` reads one complete UTF-8 JSON value and rejects unknown or repeated object members and trailing data. The `DeserializeStrict` overload that returns a `JsonDocument` enforces byte and depth limits and rejects duplicate keys. It copies the input by default. A caller that owns an unchanged snapshot can pass `useOwnedSnapshot: true` to avoid a second copy. The existing JSON readers and serializer options are unchanged.
+
+### Fixed
+
+- `Nvt.Core` `FileSystemManagedVersionRepository.DeleteAsync` now removes the admission file after the payload. On Windows, an open payload file could stop deletion after the admission file was gone, so a retry could no longer recognize the installed version. The admission file now survives that failure and deletion can be retried after the file is released. A retry can also remove an empty version directory left by an interrupted deletion. A nonempty directory still requires matching admission.
+
 ## 0.9.19 - 2026-12-23
 
 Tag `core-v0.9.19` on commit `<pending>` (#<pending>).
