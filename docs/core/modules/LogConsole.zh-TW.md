@@ -725,7 +725,7 @@ Hover、建立選單及啟用時重新檢查能力；此查詢不得執行 IO。
 產生投影的 snapshot 與 projection 一起退役，不建立完整大型訊息字串。
 不可開啟的連結仍顯示裝飾，tooltip 保留完整 target 與原因。
 Ctrl-left 的按下與放開必須命中同一 target，途中不能超過既有拖曳門檻。
-休止底線使用 `NfcBorderSoftBrush`，hover 使用 `NfcAccentBrush`；搜尋命中前景最後繪製。Ctrl+Enter 開啟唯一連結；多個連結時先開啟選擇選單。
+游標未停留在連結上時，底線使用 `Nvt.Console.LinkUnderlineBrush`，預設為 `NfcBorderBrush`。游標停留時使用 `NfcAccentBrush`。搜尋命中的前景最後繪製。Ctrl+Enter 開啟唯一連結；多個連結時先開啟選擇選單。
 檔案行／欄及資料夾 kind 原樣交給 opener。
 
 列選單由 `ConsoleMenuBuilder` 與 controller commands 建立：複製訊息、列或來源，

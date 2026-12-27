@@ -851,7 +851,7 @@ Every adopted snapshot synchronizes the cache, including an empty Clear snapshot
 Its producing snapshot and projection retire together; no complete large message is created for parsing.
 Unavailable links remain decorated and show their full target and reason in the tooltip.
 Ctrl-left press and release must hit the same target, with no excursion over the configured drag threshold.
-Resting underlines use `NfcBorderSoftBrush`; hover uses `NfcAccentBrush`, and search-hit foreground paints last. Ctrl+Enter opens a unique link or offers a choice menu for multiple links.
+Resting links use `Nvt.Console.LinkUnderlineBrush` for the underline. It defaults to `NfcBorderBrush`. Hover uses `NfcAccentBrush`. The presenter draws the search-hit foreground last. Ctrl+Enter opens a unique link or offers a choice menu for multiple links.
 File line/column and folder kind pass unchanged to the opener.
 
 Row menus use `ConsoleMenuBuilder` and controller commands: copy message, row or source; expand/collapse;

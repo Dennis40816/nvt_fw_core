@@ -2,7 +2,7 @@
 
 The linked probe runs Core code inside a test-only child process.
 It references `src/Nvt.Core` and never ships or packs.
-It uses a framework-dependent .NET 8 apphost with no package references.
+It uses a framework-dependent .NET 10 apphost with no package references.
 It runs from any folder under any executable name.
 
 ## Ownership

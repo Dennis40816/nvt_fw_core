@@ -205,7 +205,7 @@ The before-kernel-read test uses a real Windows anonymous pipe and deterministic
 
 ## Contained creation behavior
 
-`Start` and both `StartContained` overloads serialize through the same private static `Lock`. Only starts routed through this API participate in that gate. Ordinary start checks `startInfo` before locking. Contained start checks `startInfo`, `inheritedHandles`, and `validateImmediatelyBeforeStart` for null, in that order, then rejects any uninitialized inherited handle with `ArgumentException` (`ParamName == "inheritedHandles"`). All of this happens before locking. The two-argument overload supplies a callback returning true.
+`Start` and both `StartContained` overloads serialize through the same private static `Lock`. Only starts routed through this API participate in that gate. `SourceFileNavigator` calls `Process.Start` directly and can launch an editor concurrently. Ordinary start checks `startInfo` before locking. Contained start checks `startInfo`, `inheritedHandles`, and `validateImmediatelyBeforeStart` for null, in that order, then rejects any uninitialized inherited handle with `ArgumentException` (`ParamName == "inheritedHandles"`). All of this happens before locking. The two-argument overload supplies a callback returning true.
 
 `ProcessInheritedHandle` rejects blank names, then names containing `=`, then handles whose signed `ToInt64()` value is nonpositive. Names and values are otherwise unchanged. `Parse` uses `NumberStyles.None` and invariant culture; a parse failure uses `ParamName == "handle"` and `Inherited handle must be a positive decimal value.`. Parsed zero reaches the constructor's nonpositive predicate. Record equality includes the exact name and handle. The default record retains null/zero fields.
 

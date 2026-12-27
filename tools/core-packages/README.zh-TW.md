@@ -11,6 +11,8 @@ Core Release 發布後不可變更。
    在工具的 pull request 記錄提供此腳本的完整 Core commit。
 2. 將 [core-packages.example.json](core-packages.example.json) 複製為工具儲存庫根目錄的 `core-packages.json`。
    只保留工具有參考的套件。
+   依專案 `PackageReference` 指定的版本，填入各套件的 `release` 標籤與 `asset` 檔名。
+   將每個 `<sha256>` 換成該 Release 的 `SHA256SUMS` 中對應檔案的雜湊值。
 3. 提交腳本與 manifest。
    在工具的 `.gitignore` 加入 `artifacts/core-packages/`。
 4. 依照下方來源對應設定，在 `NuGet.config` 加入本機資料夾。
@@ -72,15 +74,15 @@ SHA-256 必須是 64 個小寫十六進位字元。
 每個套件各自固定 Release，不要求所有套件使用相同版本。
 `core-v<version>` 包含 `Nvt.Core` 與 `Nvt.Core.Avalonia`。
 0.9.9 起另含 `Nvt.Core.TestSupport`，只給測試專案引用。
-`Nvt.Core.Fonts` 使用獨立版本 `0.1.0` 與 `core-fonts-v0.1.0`。
-[範例 manifest](core-packages.example.json) 已包含 `Nvt.Core.Fonts.0.1.0.nupkg`。
-範例字型項目的全零 SHA-256 是佔位值，必須換成該 Release 的 `SHA256SUMS` 所列雜湊。
+`Nvt.Core.Fonts` 有獨立的 `core-fonts-v<version>` Release。
+兩份範例中的 `CORE_VERSION` 和 `FONTS_VERSION` 請分別換成 Core 和 Fonts 的確切版本。
+只在 `PackageReference` 中保留方括號，以固定確切版本。執行腳本前，請填妥所有欄位。
 
 ```xml
 <ItemGroup>
-  <PackageReference Include="Nvt.Core" Version="0.9.19" />
-  <PackageReference Include="Nvt.Core.Avalonia" Version="0.9.19" />
-  <PackageReference Include="Nvt.Core.Fonts" Version="0.1.0" />
+  <PackageReference Include="Nvt.Core" Version="[CORE_VERSION]" />
+  <PackageReference Include="Nvt.Core.Avalonia" Version="[CORE_VERSION]" />
+  <PackageReference Include="Nvt.Core.Fonts" Version="[FONTS_VERSION]" />
 </ItemGroup>
 ```
 
@@ -109,7 +111,7 @@ SHA-256 不符時不重試。
 
 ## 升級、回復與授權
 
-升級時，將 manifest 改為新 Release 的資產名稱與 `SHA256SUMS` 中的 SHA-256。
+升級時，將 manifest 改為新 Release 的標籤、資產名稱與 `SHA256SUMS` 中的 SHA-256。
 更新確切套件參考與鎖定檔，再執行工具的採用驗證。
 回復時，將較早 Release 的值放回 manifest，並還原其套件參考與鎖定檔。
 字型套件使用同一份 manifest，並在 `release` 固定獨立的 `core-fonts-v<version>` 標籤。

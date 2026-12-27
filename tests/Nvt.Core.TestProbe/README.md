@@ -1,7 +1,7 @@
 # Test probe
 
 The test probe is a synthetic child process for process lifetime tests.
-It targets .NET 8 and uses only the base class library.
+It targets .NET 10 and uses only the base class library.
 It does not reference the library under test.
 It runs from any folder under any executable name.
 

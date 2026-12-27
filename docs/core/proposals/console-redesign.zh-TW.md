@@ -181,7 +181,8 @@ metadata 與 placeholder 最低對比為 5.399 / 6.512。
 新增 token：無。
 等級是語意色，不另建六套 console 專用顏色。
 文字維持至少 4.5:1，焦點、輸入邊界與捲軸維持至少 3:1。
-休止連結的細底線使用 `NfcBorderSoftBrush`，它是輔助提示，連結文字本身仍滿足文字對比。
+原提案採用 `NfcBorderSoftBrush` 畫出休止連結的細底線，作為輔助提示。連結文字本身仍滿足文字對比。
+[目前的實作](../modules/LogConsole.zh-TW.md) 使用 `Nvt.Console.LinkUnderlineBrush`，預設為 `NfcBorderBrush`。
 
 圖片使用 Core 預設 NFC accent。
 NFH 與 NFU 實作時依 Theme.md 注入各自的七個 `NfcAccent*` 值。
