@@ -418,7 +418,7 @@ NFC 保留 entry composition、嚴格 manifest／state schemas、必要 product 
 
 安裝進度 observer 可能在持有 writer lease 時執行，必須儘快返回。 安裝結果與 launch-failure record 的 property 均為唯讀，並在建構時驗證，因此 record copy 無法略過驗證；未產生的 outcome／issue 與未使用的路由目標已省略，其餘 enum 數值保持原樣。接管 promoted receipt 後，呼叫端要求的取消以外的非致命例外會轉為 recovery-owned 的 `RecoveryRequired`，且 launch failure 為 null；promotion 前的例外傳遞行為不變。 `ManagedFirstInstallationLaunchFailure.StageAllowsIssue` 在單一私有驗證步驟共用 Launcher admission 與 application READY 的 20 個共同失敗原因，並保留各階段的專屬分支。
 
-根目錄 promotion 開始後，`IManagedFirstInstallationRootMaterializer.MaterializeAsync` 必須回傳具型別結果（包括取消），失敗時保留 recovery marker，並釋放未透過結果轉交的 custody。介面無法在擲出例外時傳達 promotion 狀態，進度也不代表 promotion；因此違反契約的 adapter 若未回傳 receipt 就擲出 caller cancellation，結果仍為 `Cancelled`，Core 無法接管或釋放未回傳的 custody。
+根目錄 promotion 開始後，`IManagedFirstInstallationRootMaterializer.MaterializeAsync` 必須回傳具型別結果（包括取消），並釋放未透過結果轉交的 custody。根目錄改名成功後，之後的任何失敗都保留 recovery marker。改名失敗時，只有在清掉本次的 staging 之後才移除 marker；改名結果是 `RecoveryRequired` 時兩者都保留。介面無法在擲出例外時傳達 promotion 狀態，進度也不代表 promotion；因此違反契約的 adapter 若未回傳 receipt 就擲出 caller cancellation，結果仍為 `Cancelled`，Core 無法接管或釋放未回傳的 custody。
 
 Entry 依序准入 payload metadata、讀取 state、觀察精確 root。只有 state 與 root 都確實不存在時才允許 Setup。現有、殘留或不安全的 root 屬於 recovery。健康入口不取得 writer、不儲存 state、不讀套件內容，也不列舉版本。既有 Bootstrap handoff 是 process-admission port；程序建立仍只由 contained-start gate 擁有。 Preparation 在 payload inspection 或 source selection 前檢查 state、root 與 destination。不可變 plan 綁定使用者檢視過的 root、state path、payload 與 candidate publication；確認由 caller 的明確操作提供。執行取得 writer、重查上述事實、capture 精確 payload、reverify 精確 candidate，並使用既有 canonical seed。Materializer 擁有 staging 與 promotion。同一 writer 下記錄 Bootstrap launch，再取得 promoted Bootstrap 的獨立 executable lease。Payload capture 持續保留至這兩個操作結束，並在 writer 釋放前 Dispose；任一操作拋出例外時也維持此順序。先釋放 writer，才將該 lease 交給既有 handoff。App 回報有效的 READY 後，Setup 重新取得寫入鎖並重載已繫結的標準首次執行狀態，才完成相符的交易。
 
@@ -583,7 +583,7 @@ Coordinator 先檢查 plan 與正值 writer timeout，再檢查確認動作，�
 
 若 Setup 在重新命名後中斷，標記仍為 `staging`，而暫存區中的交易目錄已不存在，復原程序會檢查正式安裝目錄。當兩份狀態檔都不存在時，必須確認它是完整根目錄且 Launcher 已安裝，或確認它正好是移除中斷後剩下的內容，才會提供 `RemoveIncompleteInstallation`。後續驗證與刪除都使用同一個目錄。若兩個目錄同時存在，就不提供移除選項。移除中斷後，只要正式目錄內仍有 `versions`，就能繼續移除。正式目錄若已清空則保留不動，因為它可能是其他人建立的。這時使用者必須手動移除該目錄與 marker。
 
-若程序遭強制終止後暫存區中的交易目錄仍存在，復原程序需要 seed 才能量測目錄樹。缺少 seed 時，即使仍有 manifest 或目錄骨架，證據檢查也會回傳 `StateUnavailable`。診斷結果為 `HealthUnavailable`，沒有可執行的復原動作。程序會保留 marker，不刪除任何檔案。Setup 自己的清理若在刪除 seed 之後中斷，也受同樣限制。這時使用者必須先手動移除暫存容器與 marker，才能重新安裝。
+若程序遭強制終止後暫存區中的交易目錄仍存在，復原程序需要 seed 才能量測目錄樹。缺少 seed 時，即使仍有 manifest 或目錄骨架，證據檢查也會回傳 `StateUnavailable`。診斷結果為 `HealthUnavailable`，沒有可執行的復原動作。程序會保留 marker，不刪除任何檔案。Setup 自己的清理若在刪除 seed 之後中斷，也受同樣限制。seed 寫入後若遭強制終止或刪除失敗，也可能在交易目錄內留下安裝過程建立的空 `.staging` 目錄。復原程序不接受這個目錄，不提供任何動作。遇到這些情況，使用者必須先手動移除暫存容器與 marker，才能重新安裝。
 
 ### 上限與 Files 重用
 
@@ -652,7 +652,7 @@ Internal nullable `BeforeDelete(n)` 與 `AfterDelete(n)` 使用相同的 1-based
 
 `Nvt.Core.Launcher.Integration.VersionManagementExperience` 組合既有 `ManagedMutationCoordinator`，不新增第二個 mutation lock、semaphore 或 writer owner。`_generationSync` 只保護 discovery／publication。NFC 保留嚴格 schema、locator、release authority、signing、三版本 retention 與 UI／MessageCenter policy。必要 adapter 提供已准入 facts，Core 重查機械身分與上限。不新增 `LauncherEngine`、plugin 或 signing framework。
 
-六個 partial 與目前實體行數為 `VersionManagementExperience.cs`（161）、`.Check.cs`（211）、`.Registry.cs`（308）、`.Registry.Admission.cs`（321）、`.FreshInstallation.cs`（161）、`.Publication.cs`（277）。其他 Integration owner 為 `VersionManagementContracts.cs`、`VersionManagementLimits.cs`、`UpdateCatalogSource.cs`、`UpdateCatalogSnapshot.cs`、`UpdateSourceRegistryModels.cs`、`UpdateSourceRegistryStatus.cs`、`VersionEnvironmentSelfTest.cs`、`VersionDiscoverySession.cs`、`ReplicatedUpdateSourceRegistry.cs`、`ReplicaReadSlot.cs`、`ExperiencePackageSelection.cs`、`ManagedInstallationLayout.cs`。
+六個 partial 與目前實體行數為 `VersionManagementExperience.cs`（162）、`.Check.cs`（200）、`.Registry.cs`（306）、`.Registry.Admission.cs`（321）、`.FreshInstallation.cs`（161）、`.Publication.cs`（273）。其他 Integration owner 為 `VersionManagementContracts.cs`、`VersionManagementLimits.cs`、`UpdateCatalogSource.cs`、`UpdateCatalogSnapshot.cs`、`UpdateSourceRegistryModels.cs`、`UpdateSourceRegistryStatus.cs`、`VersionEnvironmentSelfTest.cs`、`VersionDiscoverySession.cs`、`ReplicatedUpdateSourceRegistry.cs`、`ReplicaReadSlot.cs`、`ExperiencePackageSelection.cs`、`ManagedInstallationLayout.cs`。
 
 首次安裝 inspection 依序嘗試 Latest、宣告順序的 Available，絕不選 Deprecated；成功要求支援 managed launcher，且最新 package 不早於執行中的版本。Reverification 比對 registry／publication、source role／path 與完整 captured candidate identity，不重做執行中版本門檻。這些 query 不取得 writer，也不改變 discovery 或 durable state。 Inspection 與 reverification 共用一個 private 步驟，處理取消、registry 設定檢查、載入與 issue 映射。
 
@@ -773,7 +773,7 @@ Core 新增測試以方法計數，以下數量不含 theory row。Replica class
 
 | 固定的行為 | Core class 與方法數 |
 | --- | --- |
-| 發布與例外保留 | 共 6 個方法。`VersionManagementExperiencePublicationTests.StoppedDeleteReturnsSecondInventoryWithoutPublishingIt` 涵蓋上述四種結果。 |
+| 發布與例外保留 | 共 9 個方法。`VersionManagementExperiencePublicationTests.StoppedDeleteReturnsSecondInventoryWithoutPublishingIt` 涵蓋上述四種結果。 |
 | 啟用版本改變後安裝 | `VersionManagementExperienceTests.ActiveVersionChangeAtSameSourceRejectsPreviouslyCheckedPackage` 驗證不寫入異動日誌，也不呼叫儲存庫安裝。 |
 | 先取消再還原狀態 | `VersionManagementExperienceTests.SupersessionCancelsInlineCheckBeforeRestoringSourceStatus` 涵蓋在回呼內完成的情況。`MutationInterruptingRefreshRestoresPriorSourceStatus` 涵蓋非同步完成的情況，包含自動檢查未發現更新。`CancellingReplacementCheckRestoresLastCompletedObservation` 涵蓋兩次檢查重疊的情況。 |
 | 完整 readmission、fence 與 consumer 上限 | `VersionManagementExperienceAdmissionTests`：8 |
@@ -786,7 +786,7 @@ Core 新增測試以方法計數，以下數量不含 theory row。Replica class
 
 ### 與凍結來源的核准差異
 
-- 凍結來源由同一 experience 擁有完整 snapshot；Core 組合既有 coordinator cache，因此 release projection 僅採用同一操作已觀察的 snapshot，以保留例外並避免接管無關狀態。由 `VersionManagementExperiencePublicationTests` 全部六個方法固定，包括 `ReloadFailureAfterInitializationPreservesOriginalExceptionAndReleasesGate` 與 `BusyOperationAfterRegistrySaveFailureKeepsUnavailableState`。
+- 凍結來源由同一 experience 擁有完整 snapshot；Core 組合既有 coordinator cache，因此 release projection 僅採用同一操作已觀察的 snapshot，以保留例外並避免接管無關狀態。由 `VersionManagementExperiencePublicationTests` 全部九個方法固定，包括 `ReloadFailureAfterInitializationPreservesOriginalExceptionAndReleasesGate` 與 `BusyOperationAfterRegistrySaveFailureKeepsUnavailableState`。
 - 凍結來源公開 discovery session、self-test 建構式及 catalog search；Core 將 `VersionDiscoverySession` 與兩個 self-test 建構式保持 internal，以縮小 adapter API。owner 2026-12-15 決定（Q269）：`UpdateCatalogSnapshot.FindNewestNewerThan`、`FindNewestNotifyNewerThan`，以及 `VersionManagerState.CreateDurableSnapshotToken` 與其 `DurableSnapshotToken.Matches`，在下一版 Core 公開，使用端不必保留自己的搜尋與狀態比對副本。行為由 `DiscoveryAndLayoutTests`、`EnvironmentSelfTestContractTests`、`CatalogContractTests.SearchPreservesStrictNewnessAndNotificationPolicy` 固定；visibility 記錄於 API 清單，沒有專用 visibility 測試。
 - 凍結的 internal catalog／registry 建構假設 NFC 已驗證；Core 提供 public static `Create` factory，套用明確上限、descriptor `RegistryId`、null-entry 拒絕與精確絕對路徑正規化檢查。Catalog 擁有排序後的唯讀 rows，registry rows 複製為唯讀 view，讓外部 adapter 准入具有機械檢查與不可變性。由 `AdmissionBoundaryTests`、`CatalogContractTests.CatalogOwnsRowsAndOrdersNewestFirst`，以及 `RegistryContractTests.SnapshotRejectsInconsistentFacts`、`EntryRejectsNoncanonicalAndDirectoryPaths`、`PublishedCollectionsOwnReadOnlyCopies` 固定。
 - 凍結來源儲存 `VersionEnvironmentSelfTestAttempt.IsVerified` 與 registry-entry `SourceRoot`；Core 從 authoritative field 計算，避免重複事實，仍保留凍結 consistency 檢查。由 `EnvironmentSelfTestContractTests.VerifiedAttemptPreservesValues`、`InconsistentAttemptsAreRejected` 與 `RegistryContractTests.EntryPreservesAdmittedPathsAndRole` 固定。

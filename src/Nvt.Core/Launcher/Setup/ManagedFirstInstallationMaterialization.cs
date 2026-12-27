@@ -153,7 +153,8 @@ public interface IManagedFirstInstallationRootMaterializer
     /// <summary>Stages, verifies, and atomically promotes one exact fresh root.</summary>
     /// <remarks>
     /// Once promotion starts, return a typed result even for cancellation; never throw cancellation.
-    /// Retain the recovery marker on failure and release custody not transferred in the result.
+    /// Retain the recovery marker on a failure after the root rename succeeds, and release custody not transferred in the result.
+    /// A failed rename may remove the marker only after removing this operation's staging.
     /// A thrown exception carries no promotion signal, so the caller cannot adopt unreturned custody.
     /// </remarks>
     ValueTask<ManagedFirstInstallationMaterializationResult> MaterializeAsync(
@@ -170,7 +171,8 @@ public interface IManagedFirstInstallationRootMaterializer
     /// </summary>
     /// <remarks>
     /// Once promotion starts, return a typed result even for cancellation; never throw cancellation.
-    /// Retain the recovery marker on failure and release custody not transferred in the result.
+    /// Retain the recovery marker on a failure after the root rename succeeds, and release custody not transferred in the result.
+    /// A failed rename may remove the marker only after removing this operation's staging.
     /// Progress is not a promotion signal; a thrown exception cannot transfer custody to the caller.
     /// The default implementation calls the overload without <c>progress</c>, so it reports no progress;
     /// an implementation that reports progress overrides this overload.
