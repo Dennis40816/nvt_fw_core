@@ -60,6 +60,28 @@ public sealed class AtomicOutputMoveTests : IDisposable
     }
 
     [Fact]
+    public async Task CrossVolumeMovePreservesSecondWriterContentDuringFlush()
+    {
+        var source = Path.Combine(_directory, "draft.bin");
+        var target = Path.Combine(_directory, "published.bin");
+        var newer = Path.Combine(_directory, "newer.bin");
+        TestFiles.WriteAllBytes(source, _sourceBytes);
+        TestFiles.WriteAllBytes(newer, _priorBytes);
+        Exception? replacementError = null;
+
+        await AtomicOutput.MoveAsync(source, target, (_, _) => false, TestContext.Current.CancellationToken,
+            path => new FlushCallbackFileStream(path, async () =>
+                replacementError = await Record.ExceptionAsync(() =>
+                    AtomicOutput.MoveAsync(newer, source, TestContext.Current.CancellationToken))));
+
+        Assert.Equal(_sourceBytes, await ReadBytesAsync(target));
+        Assert.True(File.Exists(newer) || File.Exists(source), "The second writer's content was deleted.");
+        Assert.True(replacementError is IOException or UnauthorizedAccessException);
+        Assert.Equal(_priorBytes, await ReadBytesAsync(newer));
+        Assert.False(File.Exists(source));
+    }
+
+    [Fact]
     public async Task ThePublicOverloadMovesOnOneVolume()
     {
         var source = Path.Combine(_directory, "draft.json");
@@ -166,6 +188,17 @@ public sealed class AtomicOutputMoveTests : IDisposable
     public async Task BlankPathsAreRejected(string? source, string? target)
     {
         await Assert.ThrowsAnyAsync<ArgumentException>(() => AtomicOutput.MoveAsync(source!, target!, TestContext.Current.CancellationToken));
+    }
+
+    private sealed class FlushCallbackFileStream(string path, Func<Task> onFlush)
+        : FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None,
+            64 * 1024, FileOptions.Asynchronous | FileOptions.WriteThrough)
+    {
+        public override async Task FlushAsync(CancellationToken cancellationToken)
+        {
+            await onFlush();
+            await base.FlushAsync(cancellationToken);
+        }
     }
 
     public void Dispose() => _workspace.Dispose();
