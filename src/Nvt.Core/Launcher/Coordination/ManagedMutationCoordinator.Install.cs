@@ -29,37 +29,13 @@ public sealed partial class ManagedMutationCoordinator
                     new(null, ManagedVersionInstallIssue.StateUnavailable, WasAlreadyInstalled: false),
                     PublishStateUnavailable());
             }
-            ManagedMutationSnapshot current = await ReloadDurableCurrentWithoutLockAsync(cancellationToken)
-                .ConfigureAwait(false);
-            if (current.State is not { } state)
+            (ManagedMutationSnapshot current, VersionManagerState? state) =
+                await ReloadForMutationAsync(cancellationToken).ConfigureAwait(false);
+            if (state is null)
             {
                 return new(
                     new(null, ManagedVersionInstallIssue.StateUnavailable, WasAlreadyInstalled: false),
                     current);
-            }
-            if (current.InventoryIssue != ManagedVersionInventoryReadIssue.None)
-            {
-                return new(
-                    new(null, ManagedVersionInstallIssue.StateUnavailable, WasAlreadyInstalled: false),
-                    current);
-            }
-            if (state.PendingActivation is not null)
-            {
-                return new(
-                    new(null, ManagedVersionInstallIssue.StateUnavailable, WasAlreadyInstalled: false),
-                    current);
-            }
-            if (state.PendingMutation is not null)
-            {
-                current = await RecoverPendingMutationAndRefreshInventoryAsync(
-                    current, state, cancellationToken).ConfigureAwait(false);
-                state = current.State!;
-                if (current.InventoryIssue != ManagedVersionInventoryReadIssue.None || state.PendingMutation is not null)
-                {
-                    return new(
-                        new(null, ManagedVersionInstallIssue.StateUnavailable, WasAlreadyInstalled: false),
-                        current);
-                }
             }
             if (state.UpdateSource is not { } sourceRoot || await _packages.SelectPackageAsync(state, version, cancellationToken).ConfigureAwait(false) is not { } package || package.Version != version)
             {
@@ -162,22 +138,13 @@ public sealed partial class ManagedMutationCoordinator
                 _retention, state,
                 inventory,
                 result.IsSuccess && !result.WasAlreadyInstalled);
-            if (!await TrySaveAsync(_stateStore, state, cancellationToken).ConfigureAwait(false))
+            if (!await SaveAndPublishMutationAsync(
+                current, prepared, state, inventoryResult, cancellationToken).ConfigureAwait(false))
             {
-                VersionManagerState durablePrepared = prepared;
-                ManagedVersionInventoryReadResult recoveryInventory = await InventoryAsync(
-                    _managedRoot, _repository, durablePrepared, cancellationToken).ConfigureAwait(false);
-                _current = WithInventory(current, durablePrepared, recoveryInventory);
                 return new(
                     new(null, ManagedVersionInstallIssue.StateUnavailable, WasAlreadyInstalled: false),
                     _current);
             }
-            _current = current with
-            {
-                State = state,
-                Inventory = inventory,
-                InventoryIssue = ManagedVersionInventoryReadIssue.None,
-            };
             return new(result, _current);
         }
         catch (OperationCanceledException)

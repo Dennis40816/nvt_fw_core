@@ -52,6 +52,45 @@ public sealed partial class ManagedMutationCoordinator
         return ObserveReloadedSnapshot(_current, context);
     }
 
+    private async ValueTask<(ManagedMutationSnapshot Snapshot, VersionManagerState? State)> ReloadForMutationAsync(
+        CancellationToken cancellationToken)
+    {
+        ManagedMutationSnapshot current = await ReloadDurableCurrentWithoutLockAsync(cancellationToken)
+            .ConfigureAwait(false);
+        if (current.State is not { } state ||
+            current.InventoryIssue != ManagedVersionInventoryReadIssue.None ||
+            state.PendingActivation is not null)
+        {
+            return (current, null);
+        }
+        if (state.PendingMutation is not null)
+        {
+            current = await RecoverPendingMutationAndRefreshInventoryAsync(
+                current, state, cancellationToken).ConfigureAwait(false);
+            state = current.State!;
+            if (current.InventoryIssue != ManagedVersionInventoryReadIssue.None || state.PendingMutation is not null)
+            {
+                return (current, null);
+            }
+        }
+        return (current, state);
+    }
+
+    private async ValueTask<bool> SaveAndPublishMutationAsync(
+        ManagedMutationSnapshot current, VersionManagerState prepared, VersionManagerState state,
+        ManagedVersionInventoryReadResult inventoryResult, CancellationToken cancellationToken)
+    {
+        bool saved = await TrySaveAsync(_stateStore, state, cancellationToken).ConfigureAwait(false);
+        if (!saved)
+        {
+            state = prepared;
+            inventoryResult = await InventoryAsync(
+                _managedRoot, _repository, state, cancellationToken).ConfigureAwait(false);
+        }
+        _current = WithInventory(current, state, inventoryResult);
+        return saved;
+    }
+
     private ManagedMutationSnapshot PublishStateUnavailable()
     {
         _current = new(_current?.State, ManagedVersionInventory.Create([]),
