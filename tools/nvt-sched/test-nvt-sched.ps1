@@ -1586,13 +1586,25 @@ exit $LASTEXITCODE
         foreach ($operation in 'add', 'install', 'run', 'remove') { Reject { Invoke-NvtCommand $operation 'net-failover' } 2 }
         Assert ($script:targets.Count -eq 0)
     }
-    Test 'net-failover add registers, starts once and then does nothing' {
+    Test 'net-failover add registers and starts, and a repeat only restarts' {
         . $useSystemScheduler
         $null = Invoke-NvtCommand add 'net-failover'
         Assert (($script:targets -join ',') -ceq 'register|\NVT\,start|\NVT\')
         $script:targets.Clear()
         $null = Invoke-NvtCommand install 'net-failover'
-        Assert ($script:targets.Count -eq 0)
+        Assert (($script:targets -join ',') -ceq 'stop|\NVT\,start|\NVT\')
+    }
+    Test 'net-failover disabled root task is replaced only when the new folder already has one' {
+        . $useSystemScheduler
+        $disabled = $installerXml.Replace('<Settings>', '<Settings><Enabled>false</Enabled>')
+        $script:sys['\'] = $disabled
+        Reject { Invoke-NvtCommand add 'net-failover' } 5
+        Assert ($script:targets.Count -eq 0 -and $script:sys['\'] -ceq $disabled)
+        Reject { Invoke-NvtCommand remove 'net-failover' } 8
+        $script:sys['\NVT\'] = (New-NvtSystemDefinition 'net-failover').Xml
+        $script:sysState['\NVT\'] = 'Ready'
+        $null = Invoke-NvtCommand add 'net-failover'
+        Assert (-not $script:sys['\'])
     }
     Test 'net-failover add removes the root task only after the new one stays running' {
         . $useSystemScheduler
@@ -1615,12 +1627,14 @@ exit $LASTEXITCODE
         $script:sys['\NVT\'] = $installerXml
         $script:sysState['\NVT\'] = 'Running'
         $null = Invoke-NvtCommand add 'net-failover'
-        Assert (($script:targets -join ',') -ceq 'register|\NVT\' -and $script:sys['\NVT\'] -cne $installerXml)
+        Assert (($script:targets -join ',') -ceq 'register|\NVT\,stop|\NVT\,start|\NVT\')
+        Assert ($script:sys['\NVT\'] -cne $installerXml)
         $script:targets.Clear()
         $script:sys['\NVT\'] = $installerXml
-        $script:sysState['\NVT\'] = 'Ready'
+        $script:sysState['\NVT\'] = 'Running'
         $script:startResult = 'Ready'
         Reject { Invoke-NvtCommand add 'net-failover' } 5
+        Assert (($script:targets -join ',') -ceq 'register|\NVT\,stop|\NVT\,start|\NVT\,register|\NVT\,start|\NVT\')
         Assert ($script:sys['\NVT\'] -ceq $installerXml)
         Assert ('unregister|\NVT\' -notin $script:targets)
     }
@@ -1667,6 +1681,14 @@ exit $LASTEXITCODE
         }
         Assert ($script:targets.Count -eq 0)
     }
+    Test 'net-failover row that cannot be read is Unknown and keeps the other rows' {
+        . $useSystemScheduler
+        $script:sys['\NVT\'] = $installerXml
+        function Export-ScheduledTask { [CmdletBinding()]param($TaskName, $TaskPath) throw 'unreadable' }
+        $rows = @(Invoke-NvtCommand list 'commander-tick')
+        Assert (@($rows | Where-Object TaskName -ceq 'net-failover')[0].Status -ceq 'Unknown')
+        Assert (@($rows | Where-Object TaskName -ceq 'commander-tick').Count -ge 1)
+    }
     Test 'audit names a hidden net-failover and does not report it removed' {
         function Get-NvtDataRoot { Join-Path $testRoot 'audit-hidden\NVT\sched' }
         $null = New-Item -ItemType Directory -Path (Join-Path $testRoot 'audit-hidden')
@@ -1676,6 +1698,11 @@ exit $LASTEXITCODE
         function Get-NvtTaskVisibility { param($TaskPath, $TaskName) 'Hidden' }
         $report = Get-Content -LiteralPath (Invoke-NvtAudit ([DateTimeOffset]'2026-10-12T08:30:00+08:00')).Path -Raw
         Assert ($report -match '刪除 0' -and $report -match '已安裝，但這個視窗看不到')
+        # A later elevated run sees it again and does not call it new.
+        $script:extraTasks = @([pscustomobject]@{ TaskPath = '\NVT\'; TaskName = 'net-failover'; State = 'Running'; Author = 'commander'; Description = 'elevated view' })
+        $report = Get-Content -LiteralPath (Invoke-NvtAudit ([DateTimeOffset]'2026-10-15T08:30:00+08:00')).Path -Raw
+        Assert ($report -match '新增 0')
+        $script:extraTasks = @()
         function Get-NvtTaskVisibility { param($TaskPath, $TaskName) 'Missing' }
         $report = Get-Content -LiteralPath (Invoke-NvtAudit ([DateTimeOffset]'2026-10-19T08:30:00+08:00')).Path -Raw
         Assert ($report -match 'net-failover.*：沒安裝')

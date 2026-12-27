@@ -133,7 +133,7 @@ PID 重用須核對啟動時間。`EveryMinutes`（1–44640，預設 20）、`D
 "%ProgramFiles%\PowerShell\7\pwsh.exe" -NoProfile -NonInteractive -WindowStyle Hidden -File "%ProgramFiles%\net-failover\net-failover.ps1" -AdapterMatch "Realtek PCIe GbE"
 ```
 
-腳本由 net-failover 的安裝程式複製；nvt-sched 只負責註冊，不需要 commander 資料夾。
+腳本由 net-failover 的安裝程式複製；nvt-sched 只負責註冊。變更類指令不需要 commander 資料夾，`list` 與 `status` 仍需要。
 
 ```powershell
 pwsh -NoProfile -File .\tools\nvt-sched\nvt-sched.ps1 install -Id net-failover -DryRun
@@ -143,14 +143,16 @@ pwsh -NoProfile -File .\tools\nvt-sched\nvt-sched.ps1 install -Id net-failover -
 
 1. 腳本與 `pwsh.exe` 的檔案和所在資料夾，只有 SYSTEM、Administrators、TrustedInstaller 能改才接受；
    上層每一層資料夾也不能讓其他帳號刪除、改權限或持有。
-2. `\` 或 `\NVT\` 裡的 `net-failover` 若不是以 SYSTEM 執行同一條指令，或已停用，一律拒絕。
+2. `\` 或 `\NVT\` 裡的 `net-failover` 若不是以 SYSTEM 執行同一條指令，一律拒絕。`\NVT\` 裡的已停用，或
+   `\NVT\` 沒有而根目錄的已停用，也拒絕。
 3. 註冊 `\NVT\net-failover`，或換掉舊安裝程式用同一條指令註冊的版本。
-4. 匯出並比對定義、啟動，10 秒後確認仍在執行。
-5. 之後才停掉並移除根目錄的 `\net-failover`。失敗時保留原有排程，新註冊的會移除。
+4. 匯出並比對定義、啟動（正在執行的先停再啟動），10 秒後確認仍在執行。
+5. 之後才停掉並移除根目錄的 `\net-failover`。失敗時保留原有排程：被換掉的註冊會還原並重新啟動，新註冊的
+   會移除。
 
 一般權限的視窗讀不到 SYSTEM 排程。`list`、`status` 對「已安裝但讀不到」回 `NotVisible`，沒安裝回
-`NotInstalled`，排程器答不清楚回 `Unknown`。`audit` 同樣分這三種，看不到的不列為刪除。`remove`
-會停掉執行中的行程；這是工具唯一會結束行程的情況。
+`NotInstalled`，排程器答不清楚回 `Unknown`。`audit` 同樣分這三種，看不到的不列為刪除。`install` 與
+`remove` 會停掉執行中的行程；工具只有這兩種情況會結束行程。提權執行時不寫錯誤檔。
 
 ## 每週排程清單
 
