@@ -726,6 +726,11 @@ function Add-NvtSystemTask([string]$TaskId, [switch]$Preview) {
         # A running instance keeps the old definition and script: restart it, so this check covers the new ones.
         if ([string](Get-NvtTask $TaskId).State -ceq 'Running') {
             Stop-ScheduledTask -TaskName $name -TaskPath '\NVT\' -ErrorAction Stop
+            # IgnoreNew drops a start while the old instance still counts as running.
+            for ($wait = 0; [string](Get-NvtTask $TaskId).State -ceq 'Running'; $wait++) {
+                if ($wait -ge 10) { Stop-Nvt 5 'The old instance did not stop; earlier tasks are kept.' }
+                Start-NvtPause 1
+            }
         }
         Start-ScheduledTask -TaskName $name -TaskPath '\NVT\' -ErrorAction Stop
         # A script that fails at startup exits within seconds.
@@ -733,11 +738,10 @@ function Add-NvtSystemTask([string]$TaskId, [switch]$Preview) {
         if ([string](Get-NvtTask $TaskId).State -cne 'Running') { Stop-Nvt 5 'The new task did not stay running; earlier tasks are kept.' }
     } catch {
         # Leave what was there before, so a failed install cannot add a second startup task.
-        if ($previous) {
-            $null = Register-ScheduledTask -TaskName $name -TaskPath '\NVT\' -Xml $previous -Force -ErrorAction Stop
-            if ($running) { Start-ScheduledTask -TaskName $name -TaskPath '\NVT\' -ErrorAction Stop }
-        }
+        if ($previous) { $null = Register-ScheduledTask -TaskName $name -TaskPath '\NVT\' -Xml $previous -Force -ErrorAction Stop }
         elseif (-not $current) { Remove-NvtSystemTask $name '\NVT\' }
+        # What was running is started again, also when its definition did not change.
+        if ($running) { Start-ScheduledTask -TaskName $name -TaskPath '\NVT\' -ErrorAction Stop }
         throw
     }
     if ($legacy) {

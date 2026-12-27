@@ -1594,6 +1594,24 @@ exit $LASTEXITCODE
         $null = Invoke-NvtCommand install 'net-failover'
         Assert (($script:targets -join ',') -ceq 'stop|\NVT\,start|\NVT\')
     }
+    Test 'net-failover restart failure of an unchanged running task starts it again' {
+        . $useSystemScheduler
+        $definition = (New-NvtSystemDefinition 'net-failover').Xml
+        $script:sys['\NVT\'] = $definition
+        $script:sysState['\NVT\'] = 'Running'
+        $script:startResult = 'Ready'
+        Reject { Invoke-NvtCommand add 'net-failover' } 5
+        Assert (($script:targets -join ',') -ceq 'stop|\NVT\,start|\NVT\,start|\NVT\')
+        Assert ($script:sys['\NVT\'] -ceq $definition)
+    }
+    Test 'net-failover does not start over an instance that did not stop' {
+        . $useSystemScheduler
+        $script:sys['\NVT\'] = (New-NvtSystemDefinition 'net-failover').Xml
+        $script:sysState['\NVT\'] = 'Running'
+        function Stop-ScheduledTask { [CmdletBinding()]param($TaskName, $TaskPath) $script:targets.Add("stop|$TaskPath") }
+        Reject { Invoke-NvtCommand add 'net-failover' } 5
+        Assert (($script:targets -join ',') -ceq 'stop|\NVT\,start|\NVT\')
+    }
     Test 'net-failover disabled root task is replaced only when the new folder already has one' {
         . $useSystemScheduler
         $disabled = $installerXml.Replace('<Settings>', '<Settings><Enabled>false</Enabled>')
