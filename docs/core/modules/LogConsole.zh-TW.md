@@ -725,7 +725,7 @@ Hover、建立選單及啟用時重新檢查能力；此查詢不得執行 IO。
 產生投影的 snapshot 與 projection 一起退役，不建立完整大型訊息字串。
 不可開啟的連結仍顯示裝飾，tooltip 保留完整 target 與原因。
 Ctrl-left 的按下與放開必須命中同一 target，途中不能超過既有拖曳門檻。
-休止底線使用 `NfcBorderSoftBrush`，hover 使用 `NfcAccentBrush`；搜尋命中前景最後繪製。Ctrl+Enter 開啟唯一連結；多個連結時先開啟選擇選單。
+游標未停留在連結上時，底線使用 `Nvt.Console.LinkUnderlineBrush`，預設為 `NfcBorderBrush`。游標停留時使用 `NfcAccentBrush`。搜尋命中的前景最後繪製。Ctrl+Enter 開啟唯一連結；多個連結時先開啟選擇選單。
 檔案行／欄及資料夾 kind 原樣交給 opener。
 
 列選單由 `ConsoleMenuBuilder` 與 controller commands 建立：複製訊息、列或來源，
@@ -734,9 +734,23 @@ Ctrl-left 的按下與放開必須命中同一 target，途中不能超過既有
 Command 只保留身分，執行前以新快照及目前 filter／selection 重新驗證列、generation、target 與 adapter，
 不等待畫面更新。所有複製及開啟操作共用 controller 的單一狀態版本 fence，涵蓋投影讀取、
 格式化及 adapter 能力回呼。Filter、搜尋、選取、閱讀狀態、匯出選項或歷史改變時取消交付，
-即使回呼還原原始輸入也一樣。選取複製在格式化後再次核對交付身分目前的可見性與選取狀態。
+即使回呼還原原始輸入也一樣。複製選取內容時，格式化後會依列 ID 為最新投影建立一次索引，
+再逐一核對每個已選取列的可見性、成員與選取狀態，包含超出剪貼簿上限的列。
 Detach 釋放列選單 commands 的 delegates 與 subscribers；Dispose 也釋放 copy-selection command。
 選單標籤使用 `Nvt.Console.List.Menu.*` 的英文預設及與其他列表文字相同的宿主 resource override／fallback。
+停用命令的說明使用下列資源鍵。宿主未提供翻譯時，會顯示預設英文。連結工具提示也沿用這些說明。
+若 `IConsoleLinkOpener.GetUnavailableReason` 傳回原因，Core 會原樣顯示。
+
+| 資源鍵 | 預設英文 |
+| --- | --- |
+| `Nvt.Console.List.Menu.ControllerUnavailable` | Controller is unavailable |
+| `Nvt.Console.List.Menu.ControllerDisposed` | Controller is disposed |
+| `Nvt.Console.List.Menu.StateChanged` | Console state changed |
+| `Nvt.Console.List.Menu.RowNotVisible` | Row is no longer visible |
+| `Nvt.Console.List.Menu.LinkRemoved` | Link is no longer in this row |
+| `Nvt.Console.List.Menu.ClipboardUnavailable` | Clipboard is unavailable |
+| `Nvt.Console.List.Menu.NoLink` | No link in this row |
+| `Nvt.Console.List.Menu.LinkOpeningUnavailable` | Link opening is unavailable |
 
 所有 clipboard 路徑共用有界 builder，最多送出 65,536 個 UTF-16 字元，以有界 chunk 讀取訊息。
 列複製在上限前與既有 export prefix、原始換行及去重 suffix 一致。

@@ -11,6 +11,23 @@ namespace Nvt.Core.Tests.Launcher.Coordination;
 
 public sealed partial class ManagedActivationCoordinatorTests
 {
+    /// <summary>A prepared installation blocks even a healthy active version before any launch attempt.</summary>
+    [Fact]
+    public async Task PreparedInstallReturnsStateUnavailableWithoutLaunching()
+    {
+        VersionManagerState prepared = State().WithPendingMutation(
+            new(ManagedVersionMutationKind.Install, Admission("0.10.7")));
+        var store = new FakeStateStore(prepared);
+        var process = new FakeProcess(ManagedProcessStartOutcome.Ready);
+        var coordinator = new ManagedActivationCoordinator("managed", store, new HealthyRepository(), process);
+
+        ManagedLauncherResult result = await coordinator.RunAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(new ManagedLauncherResult(ManagedLauncherOutcome.StateUnavailable, null, null), result);
+        Assert.Same(prepared, store.State);
+        Assert.Empty(process.Starts);
+    }
+
     /// <summary>Unconfirmed candidate cleanup preserves the recoverable journal and starts no fallback.</summary>
     [Fact]
     public async Task CandidateTerminationUnconfirmedPreservesJournalWithoutStartingFallback()
@@ -158,6 +175,7 @@ public sealed partial class ManagedActivationCoordinatorTests
             failed).State;
         var store = new FakeStateStore(rollbackRecorded);
         var process = new FakeProcess(ManagedProcessStartOutcome.Ready);
+        process.LifetimeStatuses.Enqueue(ManagedProcessLifetimeStatus.Exited);
         var coordinator = new ManagedActivationCoordinator(
             "managed",
             store,

@@ -7,6 +7,7 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Avalonia.Threading;
 using Nvt.Core.Avalonia.RuntimeQuery;
 using Nvt.Core.RuntimeQuery;
 using Nvt.Core.TestSupport;
@@ -70,6 +71,122 @@ public sealed partial class RuntimeQueryGenericCommandsTests
             "FILE_EXISTS", "The screenshot file already exists.");
         Assert.Equal(original, TestFiles.ReadAllBytes(path));
         Assert.Equal(new[] { path }, Directory.GetFiles(workspace.RootPath));
+    }
+
+    /// <summary>Encoding runs off the UI thread and no file exists until the PNG is encoded.</summary>
+    [AvaloniaFact]
+    public async Task DispatcherHandlesCallbackWhileScreenshotEncodingIsBlocked()
+    {
+        using var workspace = TestWorkspace.Create();
+        string path = workspace.GetPath("capture.png");
+        Window window = CaptureWindow();
+        try
+        {
+            window.Show();
+            Dispatcher dispatcher = UiTestDispatcher.Capture(window);
+            var encoding = new SignalWait("UI callback during PNG encoding");
+            CancellationToken token = TestContext.Current.CancellationToken;
+
+            RuntimeQueryScreenshotResult result = await RuntimeQueryGenericCommands.CaptureWindowAsync(
+                window, path,
+                beforeEncode: () =>
+                {
+                    Assert.False(File.Exists(path));
+                    UiTestDispatcher.WaitForCallback(dispatcher, encoding, token);
+                },
+                afterCreate: null, token);
+
+            Assert.True(encoding.IsSet);
+            Assert.Null(result.Error);
+            Assert.Equal(new FileInfo(path).Length, result.FileSize);
+            Assert.Equal([path], Directory.GetFiles(workspace.RootPath));
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    /// <summary>Cancellation before the destination is created leaves no file.</summary>
+    [AvaloniaFact]
+    public async Task ScreenshotCancellationBeforeCreateLeavesNoFile()
+    {
+        using var workspace = TestWorkspace.Create();
+        using var cancellation = new CancellationTokenSource();
+        string path = workspace.GetPath("capture.png");
+        Window window = CaptureWindow();
+        try
+        {
+            window.Show();
+            OperationCanceledException error = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+                RuntimeQueryGenericCommands.CaptureWindowAsync(window, path,
+                    beforeEncode: cancellation.Cancel,
+                    afterCreate: () => Assert.Fail("Cancellation must prevent the file."), cancellation.Token));
+
+            Assert.Equal(cancellation.Token, error.CancellationToken);
+            Assert.Empty(Directory.GetFiles(workspace.RootPath));
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    /// <summary>A failed write removes the file this capture created and keeps the original error.</summary>
+    [AvaloniaFact]
+    public async Task ScreenshotWriteFailureLeavesNoFile()
+    {
+        using var workspace = TestWorkspace.Create();
+        var expected = new IOException("Synthetic write failure.");
+        string path = workspace.GetPath("capture.png");
+        Window window = CaptureWindow();
+        try
+        {
+            window.Show();
+            IOException error = await Assert.ThrowsAsync<IOException>(() =>
+                RuntimeQueryGenericCommands.CaptureWindowAsync(window, path,
+                    beforeEncode: null, afterCreate: () => throw expected, TestContext.Current.CancellationToken));
+
+            Assert.Same(expected, error);
+            Assert.Empty(Directory.GetFiles(workspace.RootPath));
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    /// <summary>A screenshot below a Unix directory link gets the permissions of a normal new file.</summary>
+    [AvaloniaFact]
+    public async Task ScreenshotThroughDirectoryLinkUsesNormalUnixPermissions()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Skip("Unix file permissions require a Unix host.");
+            return;
+        }
+
+        using var workspace = TestWorkspace.Create();
+        string directory = workspace.GetPath("output");
+        Directory.CreateDirectory(directory);
+        Directory.CreateSymbolicLink(workspace.GetPath("link"), directory);
+        string reference = workspace.GetPath("output/reference");
+        TestFiles.WriteAllBytes(reference, []);
+        string path = workspace.GetPath("link/capture.png");
+        Window window = CaptureWindow();
+        try
+        {
+            window.Show();
+            RuntimeQueryResponseEnvelope response = await Router(Options(window)).RouteAsync(
+                "screenshot", Arg("path", path), TestContext.Current.CancellationToken);
+
+            Assert.True(response.Ok);
+            Assert.Equal(File.GetUnixFileMode(reference), File.GetUnixFileMode(workspace.GetPath("output/capture.png")));
+        }
+        finally
+        {
+            window.Close();
+        }
     }
 
     /// <summary>Default capture lays out fixed content and saves a PNG at the current size and scaling.</summary>
@@ -173,7 +290,7 @@ public sealed partial class RuntimeQueryGenericCommandsTests
         }
     }
 
-    /// <summary>A destination created during render survives the default capture's no-replace move.</summary>
+    /// <summary>A destination created during render survives the default capture, which never replaces a file.</summary>
     [AvaloniaFact]
     public async Task ScreenshotHandlesFileAppearingAfterInitialCheck()
     {

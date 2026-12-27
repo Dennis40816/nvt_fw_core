@@ -5,9 +5,11 @@ using Nvt.Core.Launcher.Contracts;
 using Nvt.Core.Launcher.Coordination;
 using Nvt.Core.Launcher.Integration;
 using Nvt.Core.Launcher.Persistence;
+using Nvt.Core.TestSupport;
 using Xunit;
 using static Nvt.Core.Tests.Launcher.Integration.VersionManagementExperienceTestSupport;
 using VersionDeleteOperationResult = Nvt.Core.Launcher.Integration.VersionDeleteOperationResult;
+using VersionInstallOperationResult = Nvt.Core.Launcher.Integration.VersionInstallOperationResult;
 
 namespace Nvt.Core.Tests.Launcher.Integration;
 
@@ -91,27 +93,13 @@ public sealed class VersionManagementExperiencePublicationTests
         var catalogs = new GatedCheckCatalog(Catalog("0.10.6"));
         using VersionManagementExperience experience = VersionManagementExperienceTestFactory.Create(
             ManagedAppVersion.Parse("0.10.5"), "managed-root", store, catalogs, new HealthyRepository());
-        Task<VersionManagementSnapshot> checking = experience.CheckAsync(true, TestContext.Current.CancellationToken).AsTask();
-        await catalogs.Started.Task.WaitAsync(TestContext.Current.CancellationToken);
-        Task<VersionManagementSnapshot> initializing = experience.InitializeAsync(
-            TestContext.Current.CancellationToken, isReadOnly: true).AsTask();
-        try
-        {
-            await store.Started.Task.WaitAsync(TestContext.Current.CancellationToken);
-            _ = catalogs.Release.TrySetResult();
-            VersionManagementSnapshot completed = await checking;
-            Assert.NotNull(completed.Catalog);
-            Assert.NotNull(completed.VerifiedCandidate);
-            Assert.True(completed.ShouldPromptForUpdate);
-        }
-        finally
-        {
-            _ = catalogs.Release.TrySetResult();
-            _ = store.Release.TrySetResult();
-        }
-        VersionManagementSnapshot reloaded = await initializing;
 
-        // The frozen reload captures the in-flight check's prior, not its later completed result.
+        (VersionManagementSnapshot completed, VersionManagementSnapshot reloaded) =
+            await CompleteCheckDuringReloadAsync(experience, store, catalogs);
+
+        Assert.NotNull(completed.Catalog);
+        Assert.NotNull(completed.VerifiedCandidate);
+        Assert.True(completed.ShouldPromptForUpdate);
         Assert.Null(reloaded.Catalog);
         Assert.Null(reloaded.VerifiedCandidate);
         Assert.Equal(VersionSourceStatus.Checking, reloaded.SourceStatus);
@@ -121,6 +109,103 @@ public sealed class VersionManagementExperiencePublicationTests
         Assert.NotNull(repeated.VerifiedCandidate);
         Assert.False(repeated.ShouldPromptForUpdate);
         Assert.Equal(2, repeated.Generation);
+    }
+
+    /// <summary>The offered package stays installable without a second discovery or prompt.</summary>
+    [Fact]
+    public async Task ReloadKeepsUpdateOfferedDuringInventoryRead()
+    {
+        CancellationToken token = TestContext.Current.CancellationToken;
+        using var store = new GatedReloadStore(Initial());
+        var catalogs = new GatedCheckCatalog(Catalog("0.10.6"));
+        using VersionManagementExperience experience = VersionManagementExperienceTestFactory.Create(
+            ManagedAppVersion.Parse("0.10.5"), "managed-root", store, catalogs, new HealthyRepository());
+
+        (VersionManagementSnapshot completed, VersionManagementSnapshot reloaded) =
+            await CompleteCheckDuringReloadAsync(experience, store, catalogs);
+        VersionManagementSnapshot current = await experience.ResumeRegistryAsync(token);
+        VersionInstallOperationResult installed = await experience.InstallAsync(completed.VerifiedCandidate!.Version, token);
+
+        Assert.True(completed.ShouldPromptForUpdate);
+        Assert.Same(completed.Catalog, current.Catalog);
+        Assert.Same(completed.VerifiedCandidate, current.VerifiedCandidate);
+        Assert.Same(reloaded.Inventory, current.Inventory);
+        Assert.True(installed.Install.IsSuccess);
+    }
+
+    /// <summary>Saving the cancelled handoff must keep a check that finished after the reload.</summary>
+    [Fact]
+    public async Task CancellingActivationReturnsCheckCompletedDuringSave()
+    {
+        CancellationToken token = TestContext.Current.CancellationToken;
+        VersionManagerState initial = State([Admission("0.10.5"), Admission("0.10.4")], "0.10.5", "0.10.5");
+        using var store = new MemoryStateStore(
+            VersionActivationPolicy.BeginActivation(initial, ManagedAppVersion.Parse("0.10.4")));
+        var catalogs = new GatedCheckCatalog(Catalog("0.10.6"));
+        using VersionManagementExperience experience = VersionManagementExperienceTestFactory.Create(
+            ManagedAppVersion.Parse("0.10.5"), "managed-root", store, catalogs, new HealthyRepository());
+        Task<VersionManagementSnapshot> checking = experience.CheckAsync(true, token).AsTask();
+        await catalogs.Started.WaitAsync(token);
+        store.BeforeSave = () =>
+        {
+            catalogs.Release.Set();
+            TaskBlock.UntilComplete(SignalWait.WaitAsync(checking, "check during save", cancellationToken: token));
+        };
+
+        VersionManagementSnapshot cancelled = await experience.CancelPendingActivationAsync(token);
+        VersionManagementSnapshot completed = await checking;
+
+        Assert.Null(cancelled.State!.PendingActivation);
+        Assert.Equal(VersionSourceStatus.Connected, cancelled.SourceStatus);
+        Assert.Equal(completed.Generation, cancelled.Generation);
+        Assert.Same(completed.Catalog, cancelled.Catalog);
+        Assert.True(cancelled.ShouldPromptForUpdate);
+    }
+
+    /// <summary>The original check publishes the inventory reloaded while its catalog was pending.</summary>
+    [Fact]
+    public async Task CheckCompletingAfterReloadKeepsNewlyInstalledVersion()
+    {
+        CancellationToken token = TestContext.Current.CancellationToken;
+        using var store = new MemoryStateStore(Initial());
+        var catalogs = new GatedCheckCatalog(Catalog("0.10.7"));
+        using VersionManagementExperience experience = VersionManagementExperienceTestFactory.Create(
+            ManagedAppVersion.Parse("0.10.5"), "managed-root", store, catalogs, new HealthyRepository());
+        Task<VersionManagementSnapshot> checking = experience.CheckAsync(true, token).AsTask();
+        await catalogs.Started.WaitAsync(token);
+        store.ReplaceState(State([Admission("0.10.5"), Admission("0.10.6")], "0.10.5", "0.10.5"));
+
+        VersionManagementSnapshot reloaded = await experience.InitializeAsync(token, isReadOnly: true);
+        catalogs.Release.Set();
+        VersionManagementSnapshot completed = await checking;
+
+        Assert.Equal(VersionSourceStatus.Checking, reloaded.SourceStatus);
+        Assert.Equal(VersionSourceStatus.Connected, completed.SourceStatus);
+        Assert.True(completed.ShouldPromptForUpdate);
+        Assert.Same(reloaded.Inventory, completed.Inventory);
+        Assert.Equal(2, completed.Inventory.HealthyCount);
+        Assert.NotNull(completed.Inventory.Find(ManagedAppVersion.Parse("0.10.6")));
+    }
+
+    private static async Task<(VersionManagementSnapshot Completed, VersionManagementSnapshot Reloaded)>
+        CompleteCheckDuringReloadAsync(VersionManagementExperience experience, GatedReloadStore store, GatedCheckCatalog catalogs)
+    {
+        CancellationToken token = TestContext.Current.CancellationToken;
+        Task<VersionManagementSnapshot> checking = experience.CheckAsync(true, token).AsTask();
+        await catalogs.Started.WaitAsync(token);
+        Task<VersionManagementSnapshot> initializing = experience.InitializeAsync(token, isReadOnly: true).AsTask();
+        try
+        {
+            await store.Started.Task.WaitAsync(SignalWait.DefaultWatchdog, token);
+            catalogs.Release.Set();
+            await SignalWait.WaitAsync(checking, "check during reload", cancellationToken: token);
+        }
+        finally
+        {
+            catalogs.Release.Set();
+            _ = store.Release.TrySetResult();
+        }
+        return (await checking, await initializing);
     }
 
     /// <summary>A failure before the first snapshot is available survives release and the gate can be acquired again.</summary>
@@ -228,41 +313,19 @@ public sealed class VersionManagementExperiencePublicationTests
         }
     }
 
-    private sealed class GatedReloadStore(VersionManagerState state) : MemoryStateStore(state)
-    {
-        // Guard: Interlocked selects the gated reload; Started/Release order the test and coordinator.
-        private int _loads;
-        // Guard: TaskCompletionSource synchronizes the adapter and test continuations.
-        internal TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        // Guard: TaskCompletionSource synchronizes the adapter and test continuations.
-        internal TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        public override async ValueTask<VersionManagerStateLoadResult> LoadAsync(CancellationToken cancellationToken)
-        {
-            if (Interlocked.Increment(ref _loads) == 2)
-            {
-                _ = Started.TrySetResult();
-                await Release.Task.WaitAsync(cancellationToken);
-            }
-            return await base.LoadAsync(cancellationToken);
-        }
-    }
-
     private sealed class GatedCheckCatalog(UpdateCatalogSnapshot catalog) : IRootCatalogSourceTestDouble
     {
         // Guard: Interlocked selects the first check; Started/Release order its completion.
         private int _loads;
-        // Guard: TaskCompletionSource synchronizes the adapter and test continuations.
-        internal TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        // Guard: TaskCompletionSource synchronizes the adapter and test continuations.
-        internal TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        internal SignalWait Started { get; } = new("catalog read");
+        internal SignalWait Release { get; } = new("release catalog read");
 
         public async ValueTask<UpdateCatalogLoadResult> LoadAsync(string sourceRoot, CancellationToken cancellationToken)
         {
             if (Interlocked.Increment(ref _loads) == 1)
             {
-                _ = Started.TrySetResult();
-                await Release.Task.WaitAsync(cancellationToken);
+                Started.Set();
+                await Release.WaitAsync(cancellationToken).ConfigureAwait(false);
             }
             return new(catalog, UpdateCatalogLoadIssue.None, new(1, CatalogContentDigest));
         }

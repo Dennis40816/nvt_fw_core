@@ -3,6 +3,7 @@
 using Nvt.Core.Launcher.Activation;
 using Nvt.Core.Launcher.Contracts;
 using Nvt.Core.Launcher.Integration;
+using Nvt.Core.TestSupport;
 using Xunit;
 using static Nvt.Core.Tests.Launcher.Integration.VersionManagementExperienceTestSupport;
 using TransactionRepository = Nvt.Core.Tests.Launcher.Coordination.ManagedMutationTestSupport.TransactionRepository;
@@ -165,7 +166,7 @@ public sealed class VersionManagementExperienceGenerationTests
     private static MemoryStateStore Store(string source) => new(State(
         [Admission("0.10.5")], "0.10.5", "0.10.5", source));
 
-    /// <summary>Disposal keeps the frozen release exception; cancellation keeps its prepared journal for restart.</summary>
+    /// <summary>Closing rejects queued discovery and stale receipts. Cancellation clears an unpromoted install.</summary>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -173,7 +174,7 @@ public sealed class VersionManagementExperienceGenerationTests
     {
         string latest = SourcePath("mutation-interruption");
         using var store = Store(latest);
-        var catalog = new FixedCatalogSource(Catalog("0.10.6"));
+        var catalog = new MutableCatalogSource(Catalog("0.10.6"));
         var repository = new GatedInstallRepository(store.State.Admissions);
         using VersionManagementExperience experience = VersionManagementExperienceTestFactory.Create(
             ManagedAppVersion.Parse("0.10.5"), "managed-root", store, catalog, repository);
@@ -183,21 +184,26 @@ public sealed class VersionManagementExperienceGenerationTests
             ManagedAppVersion.Parse("0.10.6"), caller.Token).AsTask();
         await repository.Started.Task.WaitAsync(TestContext.Current.CancellationToken);
 
-        if (dispose) { experience.Dispose(); }
-        else { await caller.CancelAsync(); }
-        _ = repository.Release.TrySetResult();
         if (dispose)
         {
-            _ = await Assert.ThrowsAsync<ObjectDisposedException>(() => installing.WaitAsync(TestContext.Current.CancellationToken));
-            Assert.Null(store.State.PendingMutation);
-            Assert.Equal(2, store.SaveCount);
+            Task<VersionManagementSnapshot> queued = experience.CheckAsync(false, CancellationToken.None).AsTask();
+            Assert.False(queued.IsCompleted);
+            experience.Dispose();
+            _ = repository.Release.TrySetResult();
+            ObjectDisposedException closed = await Assert.ThrowsAsync<ObjectDisposedException>(() =>
+                installing.WaitAsync(SignalWait.DefaultWatchdog, TestContext.Current.CancellationToken));
+            Assert.Equal(typeof(VersionManagementExperience).FullName, closed.ObjectName);
+            await Assert.ThrowsAsync<ObjectDisposedException>(() =>
+                queued.WaitAsync(SignalWait.DefaultWatchdog, TestContext.Current.CancellationToken));
+            Assert.Equal(1, catalog.LoadCount);
         }
         else
         {
+            await caller.CancelAsync();
             _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => installing.WaitAsync(TestContext.Current.CancellationToken));
-            Assert.Equal(ManagedVersionMutationKind.Install, store.State.PendingMutation?.Kind);
-            Assert.Equal(1, store.SaveCount);
         }
+        Assert.Null(store.State.PendingMutation);
+        Assert.Equal(2, store.SaveCount);
         Assert.False(store.HoldsWriter);
 
         using VersionManagementExperience restarted = VersionManagementExperienceTestFactory.Create(

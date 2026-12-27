@@ -112,6 +112,10 @@ Nvt.Core.Launcher.Activation.InstalledVersionSnapshot.ObservedAdmission.get -> N
 Nvt.Core.Launcher.Activation.InstalledVersionSnapshot.ObservedAdmission.init -> void
 Nvt.Core.Launcher.Activation.InstalledVersionSnapshot.Version.get -> Nvt.Core.Launcher.Contracts.ManagedAppVersion
 Nvt.Core.Launcher.Activation.InstalledVersionSnapshot.Version.init -> void
+Nvt.Core.Launcher.Activation.JsonLauncherMutationFence
+Nvt.Core.Launcher.Activation.JsonLauncherMutationFence.JsonLauncherMutationFence(Nvt.Core.Launcher.Activation.ILauncherBootstrapStateStore! store) -> void
+Nvt.Core.Launcher.Activation.JsonLauncherMutationFence.LoadAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Activation.LauncherMutationProtection!>
+Nvt.Core.Launcher.Activation.JsonLauncherMutationFence.RetireLastKnownGoodOwnerAsync(Nvt.Core.Launcher.Contracts.ManagedVersionAdmission! expectedOwner, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Activation.LauncherMutationFenceIssue>
 Nvt.Core.Launcher.Activation.LauncherActivationPhase
 Nvt.Core.Launcher.Activation.LauncherActivationPhase.ActiveLaunchRecorded = 3 -> Nvt.Core.Launcher.Activation.LauncherActivationPhase
 Nvt.Core.Launcher.Activation.LauncherActivationPhase.CandidateLaunchRecorded = 1 -> Nvt.Core.Launcher.Activation.LauncherActivationPhase
@@ -780,6 +784,7 @@ Nvt.Core.Launcher.Integration.UpdateSourceRegistrySnapshot.Entries.get -> System
 Nvt.Core.Launcher.Integration.UpdateSourceRegistrySnapshot.PublishedAtUtc.get -> System.DateTimeOffset
 Nvt.Core.Launcher.Integration.UpdateSourceRegistrySnapshot.RegistryId.get -> string!
 Nvt.Core.Launcher.Integration.UpdateSourceRegistrySnapshot.RegistryRevision.get -> long
+Nvt.Core.Launcher.Integration.UpdateSources
 Nvt.Core.Launcher.Integration.VersionDeleteOperationResult
 Nvt.Core.Launcher.Integration.VersionDeleteOperationResult.Decision.get -> Nvt.Core.Launcher.Activation.ManagedVersionDeleteDecision!
 Nvt.Core.Launcher.Integration.VersionDeleteOperationResult.Decision.init -> void
@@ -2342,6 +2347,9 @@ static Nvt.Core.Launcher.Integration.UpdateCatalogPublicationAssertion.Create(st
 static Nvt.Core.Launcher.Integration.UpdateCatalogSnapshot.Create(Nvt.Core.Launcher.Integration.VersionManagementLimits! limits, System.Collections.Generic.IReadOnlyList<Nvt.Core.Launcher.Contracts.UpdateCatalogVersionSnapshot!>! versions) -> Nvt.Core.Launcher.Integration.UpdateCatalogSnapshot!
 static Nvt.Core.Launcher.Integration.UpdateSourceRegistryEntry.Create(string! catalogPath, Nvt.Core.Launcher.Integration.UpdateSourceRegistryEntryStatus status) -> Nvt.Core.Launcher.Integration.UpdateSourceRegistryEntry!
 static Nvt.Core.Launcher.Integration.UpdateSourceRegistrySnapshot.Create(Nvt.Core.Launcher.Integration.VersionManagementLimits! limits, Nvt.Core.Launcher.Contracts.ProductDescriptor! descriptor, string! registryId, long registryRevision, System.DateTimeOffset publishedAtUtc, Nvt.Core.Launcher.Integration.UpdateCatalogPublicationAssertion! catalogPublication, string! contentDigest, System.Collections.Generic.IReadOnlyList<Nvt.Core.Launcher.Integration.UpdateSourceRegistryEntry!>! entries) -> Nvt.Core.Launcher.Integration.UpdateSourceRegistrySnapshot!
+static Nvt.Core.Launcher.Integration.UpdateSources.Catalog(string! fileName, int maximumBytes, System.Func<System.ReadOnlyMemory<byte>, string!, Nvt.Core.Launcher.Integration.UpdateCatalogLoadResult!>! decode) -> Nvt.Core.Launcher.Integration.IUpdateCatalogSource!
+static Nvt.Core.Launcher.Integration.UpdateSources.FileRegistry(string? path, int maximumBytes, System.Func<System.ReadOnlyMemory<byte>, string!, Nvt.Core.Launcher.Integration.UpdateSourceRegistrySnapshot!>! decode) -> Nvt.Core.Launcher.Integration.IUpdateSourceRegistry!
+static Nvt.Core.Launcher.Integration.UpdateSources.HttpsRegistry(string? locator, int maximumBytes, System.Func<System.ReadOnlyMemory<byte>, string!, Nvt.Core.Launcher.Integration.UpdateSourceRegistrySnapshot!>! decode) -> Nvt.Core.Launcher.Integration.IUpdateSourceRegistry!
 static Nvt.Core.Launcher.Persistence.FileSystemVersionManagerWriteLease.TryAcquireAsync(string! statePath, System.TimeSpan waitTimeout, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Nvt.Core.Launcher.Persistence.VersionManagerWriteLeaseResult!>
 static Nvt.Core.Launcher.Persistence.LauncherBootstrapStateFile.DerivePath(string! versionManagerStatePath, string! pathSuffix) -> string!
 static Nvt.Core.Launcher.Repository.RepositoryPathSafety.HasReparseComponent(string! path) -> bool
@@ -2369,6 +2377,8 @@ static Nvt.Core.LogConsole.ConsoleTimeFormatter.Format(System.DateTimeOffset tim
 static Nvt.Core.MessageCenter.MessageCenterActivityFilter.Apply(System.Collections.Generic.IEnumerable<Nvt.Core.MessageCenter.MessageCenterActivity!>! activities, Nvt.Core.MessageCenter.MessageActivityFilter filter, bool includeDebug) -> System.Collections.Generic.IReadOnlyList<Nvt.Core.MessageCenter.MessageCenterActivityItem!>!
 static Nvt.Core.Persistence.LocalJsonDocument.CreateOptions() -> System.Text.Json.JsonSerializerOptions!
 static Nvt.Core.Persistence.LocalJsonDocument.DeserializeAsync<T>(System.IO.Stream! stream, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<T?>
+static Nvt.Core.Persistence.LocalJsonDocument.DeserializeStrict(System.ReadOnlyMemory<byte> utf8Json, int maximumBytes, int maximumDepth, bool useOwnedSnapshot = false) -> System.Text.Json.JsonDocument!
+static Nvt.Core.Persistence.LocalJsonDocument.DeserializeStrict<T>(System.ReadOnlySpan<byte> utf8Json) -> T?
 static Nvt.Core.Persistence.LocalJsonDocument.GetPath(string! localStateDirectory, string! fileName) -> string!
 static Nvt.Core.Processes.ProcessInheritedHandle.Parse(string! environmentVariable, string! handle) -> Nvt.Core.Processes.ProcessInheritedHandle
 static Nvt.Core.Processes.ProcessLaunchGate.Start(System.Diagnostics.ProcessStartInfo! startInfo) -> System.Diagnostics.Process?

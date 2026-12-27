@@ -5,6 +5,7 @@ using Nvt.Core.Launcher.Contracts;
 using Nvt.Core.Launcher.Coordination;
 using Nvt.Core.Launcher.Persistence;
 using Nvt.Core.Launcher.Setup;
+using Nvt.Core.Launcher.Transport;
 using Nvt.Core.TestSupport;
 using Xunit;
 
@@ -13,6 +14,7 @@ namespace Nvt.Core.Tests.Launcher.Coordination;
 /// <summary>Compares full synthetic durable state, writer scopes and process traces across both journals.</summary>
 public sealed class CoordinationCrashMatrixTests
 {
+    private static readonly TimeSpan _restartPollInterval = TimeSpan.FromMilliseconds(250);
     private static readonly ManagedAppVersion _current = ManagedAppVersion.Parse("1.0.0");
     private static readonly ManagedAppVersion _candidate = ManagedAppVersion.Parse("1.0.1");
     private static readonly ManagedVersionAdmission _currentAdmission = Admission(_current);
@@ -23,16 +25,16 @@ public sealed class CoordinationCrashMatrixTests
     private static readonly string[][] _plans =
     [
         ["new", "requested", "recordRollback", "rollback", "launcherGuardNew"],
-        ["existing", "conflict", "conflict", "conflict", "conflict"],
         ["existing", "conflict", "conflict", "conflict", "launcherGuardExisting"],
         ["existing", "conflict", "conflict", "conflict", "launcherGuardExisting"],
-        ["appGuardExisting", "conflict", "conflict", "conflict", "conflict"],
+        ["existing", "conflict", "conflict", "conflict", "launcherGuardExisting"],
+        ["appGuardExisting", "conflict", "recordRollback", "rollback", "dualGuardsExisting"],
         ["conflict", "conflict", "conflict", "conflict", "conflict"],
         ["conflict", "conflict", "conflict", "conflict", "conflict"],
     ];
     private static readonly string[] _applicationRestartTrace =
         [$"acquire:{ManagedLauncherEntryCoordinator.StartupHangGuard.Ticks}", "writer:None", "load:app",
-            "save:app:RollbackLaunchRecorded", "inventory:app", "repository:app:1.0.0", "process:app:1.0.0",
+            "lifetime:Application", "save:app:RollbackLaunchRecorded", "inventory:app", "repository:app:1.0.0", "process:app:1.0.0",
             "process:writer:held", "save:app:committed"];
     private static readonly ManagedProcessLifetimeStatus[] _lifetimes =
         [ManagedProcessLifetimeStatus.Active, ManagedProcessLifetimeStatus.Exited, ManagedProcessLifetimeStatus.Unavailable];
@@ -45,7 +47,13 @@ public sealed class CoordinationCrashMatrixTests
             for (int launcher = 0; launcher < _plans[app].Length; launcher++)
             {
                 foreach (ManagedProcessLifetimeStatus lifetime in _lifetimes)
-                { yield return [app, launcher, lifetime, _plans[app][launcher]]; }
+                {
+                    yield return [app, launcher, lifetime, lifetime, _plans[app][launcher]];
+                    if (lifetime != ManagedProcessLifetimeStatus.Exited && _plans[app][launcher] != "conflict")
+                    {
+                        yield return [app, launcher, ManagedProcessLifetimeStatus.Exited, lifetime, _plans[app][launcher]];
+                    }
+                }
             }
         }
     }
@@ -54,39 +62,54 @@ public sealed class CoordinationCrashMatrixTests
     [Theory]
     [MemberData(nameof(CrossJournalCases))]
     public async Task CrossJournalCrashMatrixPreservesCompleteStateAndWriterTrace(
-        int appJournal, int launcherJournal, ManagedProcessLifetimeStatus lifetime, string plan)
+        int appJournal, int launcherJournal, ManagedProcessLifetimeStatus launcherLifetime,
+        ManagedProcessLifetimeStatus appLifetime, string plan)
     {
         string root = Path.GetFullPath("synthetic-matrix-root");
         VersionManagerState initialApp = AppState(root, appJournal);
         LauncherBootstrapState initialLauncher = LauncherState(root, launcherJournal);
         using var app = new CoordinationStateStore(initialApp);
         var launcher = new CoordinationLauncherStateStore(app, initialLauncher);
-        var process = new TraceLauncherProcess(app) { Lifetime = lifetime };
-        var coordinator = new LauncherBootstrapCoordinator(root, app.StatePath, app, launcher,
-            new TraceLauncherRepository(app, _launchers), process);
-
-        LauncherBootstrapResult result = await coordinator.RunAsync(TestContext.Current.CancellationToken);
+        var process = new TraceLauncherProcess(app) { LauncherLifetime = launcherLifetime, ApplicationLifetime = appLifetime };
+        var time = new ManualTimeProvider(DateTimeOffset.UnixEpoch);
+        var coordinator = new LauncherBootstrapCoordinator(root, app.StatePath, app, launcher, new TraceLauncherRepository(app, _launchers), process)
+        { RestartClock = time };
+        Task<LauncherBootstrapResult> runningTask = coordinator.RunAsync(TestContext.Current.CancellationToken).AsTask();
 
         string acquireWriter = $"acquire:{ManagedLauncherEntryCoordinator.StartupHangGuard.Ticks}";
         var expectedTrace = new List<string> { acquireWriter, "writer:None", "load:app", "load:launcher" };
-        bool guarded = plan.StartsWith("launcherGuard", StringComparison.Ordinal) || plan == "appGuardExisting";
-        if (plan == "conflict" || guarded && lifetime != ManagedProcessLifetimeStatus.Exited)
+        if (plan != "conflict")
         {
-            if (guarded) { expectedTrace.Add(plan == "appGuardExisting" ? "lifetime:Application" : "lifetime:Launcher"); }
-            Assert.Equal(plan == "conflict" ? LauncherBootstrapOutcome.AppMutationPending : LauncherBootstrapOutcome.TerminationUnconfirmed,
-                result.Outcome);
+            expectedTrace.Add("lifetime:Launcher");
+            if (launcherLifetime == ManagedProcessLifetimeStatus.Exited)
+            {
+                expectedTrace.Add("lifetime:Application");
+                if (appJournal == 1 && appLifetime == ManagedProcessLifetimeStatus.Active)
+                    await AdvanceRestartTimeoutAsync(time, expectedTrace);
+            }
+        }
+        LauncherBootstrapResult result = await runningTask.WaitAsync(SignalWait.DefaultWatchdog, TestContext.Current.CancellationToken);
+        if (plan == "conflict" || launcherLifetime != ManagedProcessLifetimeStatus.Exited ||
+            appLifetime != ManagedProcessLifetimeStatus.Exited)
+        {
+            bool mutationPending = plan == "conflict" || (appJournal is 1 or 4 && launcherJournal != 0);
+            Assert.Equal(mutationPending ? LauncherBootstrapOutcome.AppMutationPending
+                : LauncherBootstrapOutcome.TerminationUnconfirmed, result.Outcome);
+            Assert.Null(result.RunningLauncher);
+            Assert.Equal(mutationPending ? null : initialLauncher.Pending?.Candidate ?? _currentLauncher, result.FailedLauncher);
             Assert.Equal(CoordinationStateCodec.Encode(initialApp), CoordinationStateCodec.Encode(app.State));
             Assert.Equal(CoordinationStateCodec.Encode(initialLauncher), CoordinationStateCodec.Encode(launcher.State!));
+            Assert.Equal(0, app.SaveCount);
+            Assert.Equal(0, launcher.SaveCount);
             Assert.Empty(process.Starts);
             Assert.Equal(expectedTrace, app.Trace);
             return;
         }
 
-        if (guarded)
-        {
-            expectedTrace.Add(plan == "appGuardExisting" ? "lifetime:Application" : "lifetime:Launcher");
-            expectedTrace.Add(plan == "appGuardExisting" ? "save:app:committed" : "save:launcher:committed");
-        }
+        bool appGuard = initialApp.PendingActivation?.Phase == VersionActivationPhase.ActiveLaunchRecorded;
+        bool launcherGuard = initialLauncher.Pending?.Phase == LauncherActivationPhase.ActiveLaunchRecorded;
+        if (appGuard) { expectedTrace.Add("save:app:committed"); }
+        if (launcherGuard) { expectedTrace.Add("save:launcher:committed"); }
         bool rollback = plan is "recordRollback" or "rollback";
         bool newCandidate = plan is "new" or "requested" or "launcherGuardNew";
         ManagedLauncherIdentity running = newCandidate ? _candidateLauncher : _currentLauncher;
@@ -95,14 +118,12 @@ public sealed class CoordinationCrashMatrixTests
         if (plan is "new" or "launcherGuardNew") { expectedTrace.Add("save:launcher:Requested"); }
         if (newCandidate) { expectedTrace.Add("save:launcher:CandidateLaunchRecorded"); }
         else if (!rollback) { expectedTrace.Add("save:launcher:ActiveLaunchRecorded"); }
-        expectedTrace.Add($"process:launcher:{running.OwnerAppVersion}");
-        expectedTrace.Add("process:writer:released");
-        expectedTrace.Add(acquireWriter);
-        expectedTrace.Add("writer:None");
-        expectedTrace.Add("load:app");
-        expectedTrace.Add("load:launcher");
-        expectedTrace.Add("save:launcher:committed");
-        VersionManagerState expectedApp = plan == "appGuardExisting"
+        expectedTrace.AddRange(
+        [
+            $"process:launcher:{running.OwnerAppVersion}", "process:writer:released", acquireWriter,
+            "writer:None", "load:app", "load:launcher", "save:launcher:committed",
+        ]);
+        VersionManagerState expectedApp = appGuard
             ? VersionActivationPolicy.ClearActiveLaunch(initialApp, _current) : initialApp;
         LauncherBootstrapState expectedLauncher = LauncherBootstrapState.Create(root, running, running, null,
             rollback ? _candidateLauncher : null);
@@ -117,6 +138,67 @@ public sealed class CoordinationCrashMatrixTests
         using VersionManagerWriteLeaseResult released = await FileSystemVersionManagerWriteLease.TryAcquireAsync(
             app.StatePath, TimeSpan.Zero, TestContext.Current.CancellationToken);
         Assert.True(released.HoldsStatePath(app.StatePath));
+    }
+
+    private static async Task WaitForRestartPollAsync(ManualTimeProvider time)
+    {
+        await time.WhenPendingAsync(1, _restartPollInterval, TestContext.Current.CancellationToken)
+            .WaitAsync(SignalWait.DefaultWatchdog, TestContext.Current.CancellationToken);
+    }
+
+    private static async Task AdvanceRestartTimeoutAsync(ManualTimeProvider time, List<string> expectedTrace)
+    {
+        for (TimeSpan elapsed = TimeSpan.Zero; elapsed < ManagedProcessTermination.DefaultWaitTimeout; elapsed += _restartPollInterval)
+        {
+            await WaitForRestartPollAsync(time);
+            time.Advance(_restartPollInterval);
+            expectedTrace.Add("lifetime:Application");
+        }
+    }
+
+    /// <summary>A requested restart waits for the departing app and preserves both journals on cancellation.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RequestedRestartWaitsForApplicationExitOrCancellationAsync(bool cancel)
+    {
+        string root = Path.GetFullPath("synthetic-restart-root");
+        VersionManagerState initialApp = AppState(root, 1);
+        LauncherBootstrapState initialLauncher = LauncherState(root, 0);
+        using var app = new CoordinationStateStore(initialApp);
+        var launcher = new CoordinationLauncherStateStore(app, initialLauncher);
+        var process = new TraceLauncherProcess(app) { ApplicationLifetime = ManagedProcessLifetimeStatus.Active };
+        var time = new ManualTimeProvider(DateTimeOffset.UnixEpoch);
+        var coordinator = new LauncherBootstrapCoordinator(root, app.StatePath, app, launcher,
+            new TraceLauncherRepository(app, _launchers), process)
+        { RestartClock = time };
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        Task<LauncherBootstrapResult> running = coordinator.RunAsync(cancellation.Token).AsTask();
+
+        await WaitForRestartPollAsync(time);
+        Assert.Empty(process.Starts);
+        Assert.Equal(0, launcher.SaveCount);
+        if (cancel)
+        {
+            await cancellation.CancelAsync();
+            _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+                running.WaitAsync(SignalWait.DefaultWatchdog, TestContext.Current.CancellationToken));
+            Assert.Empty(process.Starts);
+            Assert.Equal(0, launcher.SaveCount);
+        }
+        else
+        {
+            process.ApplicationLifetime = ManagedProcessLifetimeStatus.Exited;
+            time.Advance(_restartPollInterval);
+            LauncherBootstrapResult result = await running.WaitAsync(SignalWait.DefaultWatchdog, TestContext.Current.CancellationToken);
+            Assert.Equal(LauncherBootstrapOutcome.Ready, result.Outcome);
+            Assert.Equal(_currentLauncher, Assert.Single(process.Starts));
+            Assert.Equal(2, launcher.SaveCount);
+        }
+        Assert.False(app.HoldsWriter);
+        Assert.Equal(0, app.SaveCount);
+        Assert.Equal(CoordinationStateCodec.Encode(initialApp), CoordinationStateCodec.Encode(app.State));
+        Assert.Equal(CoordinationStateCodec.Encode(initialLauncher), CoordinationStateCodec.Encode(launcher.State!));
     }
 
     /// <summary>Existing, candidate and rollback launches keep their respective journal transitions.</summary>
@@ -237,6 +319,33 @@ public sealed class CoordinationCrashMatrixTests
         Assert.Null(launcher.State.Pending);
     }
 
+    /// <summary>A failed rollback save after clearing the app attempt still identifies the interrupted candidate.</summary>
+    [Fact]
+    public async Task FailedRollbackSaveAfterAppRecoveryNamesFailedLauncher()
+    {
+        string root = Path.GetFullPath("synthetic-crash-root");
+        VersionManagerState ready = AppState(root, 0);
+        VersionManagerState recordedApp = VersionActivationPolicy.RecordActiveLaunch(ready);
+        LauncherBootstrapState recordedLauncher = LauncherState(root, 2);
+        using var app = new CoordinationStateStore(recordedApp);
+        var launcher = new CoordinationLauncherStateStore(app, recordedLauncher) { FailOnSave = 1 };
+        var process = new TraceLauncherProcess(app);
+        var coordinator = new LauncherBootstrapCoordinator(root, app.StatePath, app, launcher,
+            new TraceLauncherRepository(app, _launchers), process);
+
+        LauncherBootstrapResult result = await coordinator.RunAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(LauncherBootstrapOutcome.StateUnavailable, result.Outcome);
+        Assert.Equal(_candidateLauncher, result.FailedLauncher);
+        Assert.Null(result.RunningLauncher);
+        Assert.Equal(1, app.SaveCount);
+        Assert.Equal(1, launcher.SaveCount);
+        Assert.Equal(CoordinationStateCodec.Encode(ready), CoordinationStateCodec.Encode(app.State));
+        Assert.Equal(CoordinationStateCodec.Encode(recordedLauncher), CoordinationStateCodec.Encode(launcher.State!));
+        Assert.Empty(process.Starts);
+        Assert.False(app.HoldsWriter);
+    }
+
     /// <summary>Rollback READY with a failed durable commit survives serialization and retries only its recorded fallback.</summary>
     [Fact]
     public async Task LauncherRollbackReadyCommitFailureRemainsJournaledUntilRestart()
@@ -249,6 +358,7 @@ public sealed class CoordinationCrashMatrixTests
         LauncherBootstrapResult interrupted = await new LauncherBootstrapCoordinator(root, app.StatePath, app, launcher,
             new TraceLauncherRepository(app, _launchers), first).RunAsync(TestContext.Current.CancellationToken);
         Assert.Equal(LauncherBootstrapOutcome.StateUnavailable, interrupted.Outcome);
+        Assert.Equal(_candidateLauncher, interrupted.FailedLauncher);
         Assert.Equal(CoordinationStateCodec.Encode(recorded), CoordinationStateCodec.Encode(launcher.State!));
         var restarted = new TraceLauncherProcess(app);
         LauncherBootstrapResult recovered = await new LauncherBootstrapCoordinator(root, app.StatePath, app, launcher,
@@ -259,11 +369,35 @@ public sealed class CoordinationCrashMatrixTests
         Assert.Null(launcher.State!.Pending);
     }
 
+    /// <summary>After a power cut, two confirmed exits allow recovery and a subsequent ordinary launch.</summary>
+    [Fact]
+    public async Task DualActiveGuardsClearAfterBothExitsAndAllowAnotherStart()
+    {
+        string root = Path.GetFullPath("synthetic-guard-root");
+        using var app = new CoordinationStateStore(AppState(root, 4));
+        var launcher = new CoordinationLauncherStateStore(app, LauncherState(root, 4));
+        var process = new TraceLauncherProcess(app);
+        var coordinator = new LauncherBootstrapCoordinator(root, app.StatePath, app, launcher,
+            new TraceLauncherRepository(app, _launchers), process);
+
+        LauncherBootstrapResult recovered = await coordinator.RunAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(LauncherBootstrapOutcome.Ready, recovered.Outcome);
+        Assert.Null(app.State.PendingActivation);
+        Assert.Null(launcher.State!.Pending);
+
+        LauncherBootstrapResult next = await coordinator.RunAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(LauncherBootstrapOutcome.Ready, next.Outcome);
+        Assert.Equal([_currentLauncher, _currentLauncher], process.Starts);
+    }
+
     /// <summary>A failed guard-clear save preserves the exact app and launcher journals without starting a process.</summary>
     [Theory]
+    [InlineData(1, 4, false)]
     [InlineData(2, 4, false)]
     [InlineData(3, 4, false)]
     [InlineData(4, 0, true)]
+    [InlineData(4, 4, true)]
     public async Task CrossJournalGuardClearFailurePreservesBothSerializedJournals(int appJournal, int launcherJournal, bool failApp)
     {
         string root = Path.GetFullPath("synthetic-guard-root");
@@ -325,10 +459,18 @@ public sealed class CoordinationCrashMatrixTests
         Assert.Null(app.State.PendingActivation);
     }
 
-    private static ManagedVersionAdmission Admission(ManagedAppVersion version) => new(version, $"admission-{version}", new string('c', 64));
-    private static ManagedLauncherIdentity Identity(ManagedAppVersion owner, char hash) => ManagedLauncherIdentity.Create(
-        CoordinationFixture.Product, 200_000_000, owner, $"admission-{owner}", new string('c', 64), owner, 1,
-        CoordinationFixture.Product.LauncherExecutableRelativePath, 123, new string(hash, 64));
+    private static ManagedVersionAdmission Admission(ManagedAppVersion version)
+    {
+        return new(version, $"admission-{version}", new string('c', 64));
+    }
+
+    private static ManagedLauncherIdentity Identity(ManagedAppVersion owner, char hash)
+    {
+        return ManagedLauncherIdentity.Create(
+            CoordinationFixture.Product, 200_000_000, owner, $"admission-{owner}", new string('c', 64), owner, 1,
+            CoordinationFixture.Product.LauncherExecutableRelativePath, 123, new string(hash, 64));
+    }
+
     private static VersionManagerState AppState(string root, int journal)
     {
         VersionManagerState state = VersionManagerState.Create(Path.GetFullPath("synthetic-source"), journal == 0 ? _candidate : _current,

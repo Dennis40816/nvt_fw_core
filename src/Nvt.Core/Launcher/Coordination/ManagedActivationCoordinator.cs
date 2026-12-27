@@ -225,19 +225,19 @@ public sealed class ManagedActivationCoordinator
         {
             return (null, new(ManagedLauncherOutcome.InvalidState, null, null));
         }
+        if (state.PendingMutation is not null)
+        {
+            return (null, new(ManagedLauncherOutcome.StateUnavailable, null, null));
+        }
         PendingVersionActivation? pending = state.PendingActivation;
+        if (pending is { Phase: not VersionActivationPhase.Requested } &&
+            await _process.GetLifetimeStatusAsync(_managedRoot, cancellationToken)
+                .ConfigureAwait(false) != ManagedProcessLifetimeStatus.Exited)
+        {
+            return (null, new(ManagedLauncherOutcome.TerminationUnconfirmed, null, pending.CandidateVersion));
+        }
         if (pending?.Phase == VersionActivationPhase.ActiveLaunchRecorded)
         {
-            ManagedProcessLifetimeStatus lifetime = await _process.GetLifetimeStatusAsync(
-                _managedRoot,
-                cancellationToken).ConfigureAwait(false);
-            if (lifetime != ManagedProcessLifetimeStatus.Exited)
-            {
-                return (null, new(
-                    ManagedLauncherOutcome.TerminationUnconfirmed,
-                    null,
-                    pending.CandidateVersion));
-            }
             state = VersionActivationPolicy.ClearActiveLaunch(state, pending.CandidateVersion);
             if (!await TrySaveAsync(state, cancellationToken).ConfigureAwait(false))
             {
@@ -446,9 +446,11 @@ public sealed class ManagedActivationCoordinator
             state.LastKnownGoodVersion,
             state.FailedActivationVersion,
             cancellationToken).ConfigureAwait(false);
-        return !inventoryResult.IsSuccess
+        InstalledVersionSnapshot? row = inventoryResult.Inventory?.Find(version);
+        return !inventoryResult.IsSuccess ||
+            (row is { HasLockedFile: true } && state.PendingActivation?.Phase == VersionActivationPhase.Requested)
             ? ManagedVersionHealth.Unavailable
-            : inventoryResult.Inventory!.Find(version) is
+            : row is
             {
                 AdmissionState: ManagedVersionAdmissionState.Admitted,
                 Integrity: ManagedVersionIntegrity.Healthy,

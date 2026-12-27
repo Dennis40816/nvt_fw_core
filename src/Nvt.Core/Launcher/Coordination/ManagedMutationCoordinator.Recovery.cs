@@ -2,32 +2,47 @@
 
 using Nvt.Core.Launcher.Activation;
 using Nvt.Core.Launcher.Contracts;
+using Nvt.Core.Launcher.Persistence;
 
 namespace Nvt.Core.Launcher.Coordination;
 
 public sealed partial class ManagedMutationCoordinator
 {
+    private async ValueTask RecoverCancelledMutationAsync()
+    {
+        try
+        {
+            _ = await ReloadDurableCurrentWithoutLockAsync(CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // Preserve the original cancellation. A later writable reload can retry recovery.
+        }
+    }
+
     private async ValueTask<ManagedMutationSnapshot> RecoverPendingMutationAndRefreshInventoryAsync(
         ManagedMutationSnapshot current,
         VersionManagerState state,
         CancellationToken cancellationToken)
     {
-        state = await ReconcilePendingMutationAsync(state, cancellationToken).ConfigureAwait(false);
+        state = await ReconcilePendingMutationAsync(
+            state, _managedRoot, _stateStore, _repository, _retention, cancellationToken).ConfigureAwait(false);
         ManagedVersionInventoryReadResult inventory = await InventoryAsync(
-            state, cancellationToken).ConfigureAwait(false);
+            _managedRoot, _repository, state, cancellationToken).ConfigureAwait(false);
         _current = WithInventory(current, state, inventory);
         return _current;
     }
 
-    private async ValueTask<VersionManagerState> ReconcilePendingMutationAsync(
-        VersionManagerState state,
+    // The caller holds the exact writer and has already checked the launcher journal.
+    internal static async ValueTask<VersionManagerState> ReconcilePendingMutationAsync(
+        VersionManagerState state, string managedRoot, IVersionManagerStateStore stateStore,
+        IManagedVersionRepository repository, IManagedRetentionPolicy? retention,
         CancellationToken cancellationToken)
     {
         PendingManagedVersionMutation pending = state.PendingMutation ??
             throw new InvalidOperationException("No managed-version mutation requires recovery.");
         ManagedVersionInventoryReadResult inventoryResult = await InventoryAsync(
-            state,
-            cancellationToken).ConfigureAwait(false);
+            managedRoot, repository, state, cancellationToken).ConfigureAwait(false);
         if (!inventoryResult.IsSuccess)
         {
             return state;
@@ -46,47 +61,42 @@ public sealed partial class ManagedMutationCoordinator
                      row.ObservedAdmission == pending.Admission)
             {
                 converged = CommitInstall(state, pending.Admission);
-                ManagedVersionInventoryReadResult committedInventoryResult = await InventoryAsync(
-                    converged,
-                    cancellationToken).ConfigureAwait(false);
-                if (!committedInventoryResult.IsSuccess)
+                if (retention is not null)
                 {
-                    return state;
+                    ManagedVersionInventoryReadResult committedInventoryResult = await InventoryAsync(
+                        managedRoot, repository, converged, cancellationToken).ConfigureAwait(false);
+                    if (!committedInventoryResult.IsSuccess)
+                    {
+                        return state;
+                    }
+                    converged = MarkRetentionReviewDue(retention, converged, committedInventoryResult.Inventory!,
+                        updateSucceeded: true);
                 }
-                converged = MarkRetentionReviewDue(
-                    converged,
-                    committedInventoryResult.Inventory!,
-                    updateSucceeded: true);
             }
         }
         else
         {
-            ManagedVersionDeleteIssue issue = await _repository.DeleteAsync(
-                _managedRoot,
-                pending.Admission,
-                state.ActiveVersion,
-                cancellationToken).ConfigureAwait(false);
+            ManagedVersionDeleteIssue issue = await repository.DeleteAsync(
+                managedRoot, pending.Admission, state.ActiveVersion, cancellationToken).ConfigureAwait(false);
             if (issue is ManagedVersionDeleteIssue.None or ManagedVersionDeleteIssue.NotInstalled)
             {
                 converged = CommitDelete(state, pending.Admission);
-                if (converged.RetentionReviewDue)
+                if (retention is not null && converged.RetentionReviewDue)
                 {
                     ManagedVersionInventoryReadResult committedInventoryResult = await InventoryAsync(
-                        converged,
-                        cancellationToken).ConfigureAwait(false);
+                        managedRoot, repository, converged, cancellationToken).ConfigureAwait(false);
                     if (!committedInventoryResult.IsSuccess)
                     {
                         return state;
                     }
                     converged = ClearRetentionReviewIfAtOrBelowThreshold(
-                        converged,
-                        committedInventoryResult.Inventory!);
+                        retention, converged, committedInventoryResult.Inventory!);
                 }
             }
         }
 
         return converged is not null &&
-               await TrySaveAsync(converged, cancellationToken).ConfigureAwait(false)
+               await TrySaveAsync(stateStore, converged, cancellationToken).ConfigureAwait(false)
             ? converged
             : state;
     }
@@ -106,23 +116,23 @@ public sealed partial class ManagedMutationCoordinator
             state.FailedActivationVersion);
     }
 
-    private VersionManagerState MarkRetentionReviewDue(
-        VersionManagerState state,
+    private static VersionManagerState MarkRetentionReviewDue(
+        IManagedRetentionPolicy retention, VersionManagerState state,
         ManagedVersionInventory inventory,
         bool updateSucceeded)
     {
         return !state.RetentionReviewDue &&
-               _retention.ShouldOfferRetentionReview(inventory, updateSucceeded)
+               retention.ShouldOfferRetentionReview(inventory, updateSucceeded)
             ? state.WithRetentionReviewDue(retentionReviewDue: true)
             : state;
     }
 
-    private VersionManagerState ClearRetentionReviewIfAtOrBelowThreshold(
-        VersionManagerState state,
+    private static VersionManagerState ClearRetentionReviewIfAtOrBelowThreshold(
+        IManagedRetentionPolicy retention, VersionManagerState state,
         ManagedVersionInventory inventory)
     {
         return state.RetentionReviewDue &&
-               _retention.ShouldClearRetentionReview(inventory)
+               retention.ShouldClearRetentionReview(inventory)
             ? state.WithRetentionReviewDue(retentionReviewDue: false)
             : state;
     }
@@ -142,11 +152,11 @@ public sealed partial class ManagedMutationCoordinator
             state.FailedActivationVersion == admission.Version ? null : state.FailedActivationVersion);
     }
 
-    private async ValueTask<bool> TrySaveAsync(
-        VersionManagerState state,
+    private static async ValueTask<bool> TrySaveAsync(
+        IVersionManagerStateStore stateStore, VersionManagerState state,
         CancellationToken cancellationToken)
     {
-        VersionManagerStateSaveResult saved = await _stateStore.TrySaveAsync(
+        VersionManagerStateSaveResult saved = await stateStore.TrySaveAsync(
             state,
             cancellationToken).ConfigureAwait(false);
         return saved.IsSuccess;
@@ -156,7 +166,7 @@ public sealed partial class ManagedMutationCoordinator
         VersionManagerState state,
         CancellationToken cancellationToken)
     {
-        if (!await TrySaveAsync(state, cancellationToken).ConfigureAwait(false))
+        if (!await TrySaveAsync(_stateStore, state, cancellationToken).ConfigureAwait(false))
         {
             throw new InvalidOperationException("Version-manager state is unavailable.");
         }
@@ -172,8 +182,14 @@ public sealed partial class ManagedMutationCoordinator
         return new("Version-manager state is invalid and requires recovery.");
     }
 
-    private void ThrowIfDisposed()
+    private async ValueTask EnterMutationAsync(CancellationToken cancellationToken)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
+        await _mutation.WaitAsync(cancellationToken).ConfigureAwait(false);
+        if (_disposed)
+        {
+            _ = _mutation.Release();
+            throw new ObjectDisposedException(nameof(ManagedMutationCoordinator));
+        }
     }
 }

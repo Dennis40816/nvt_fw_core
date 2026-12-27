@@ -20,7 +20,7 @@ public sealed partial class ManagedMutationCoordinator : IManagedApplicationInit
     // Guard: Volatile.Read/Write publishes the callback; invocation is under _mutation only.
     private Action? _supersedeRunningCheck;
     private ManagedMutationSnapshot? _current;
-    private bool _disposed;
+    private volatile bool _disposed;
 
     /// <summary>Creates coordination with explicit paths, repositories and mandatory caller policies.</summary>
     public ManagedMutationCoordinator(string managedRoot, string statePath,
@@ -61,8 +61,7 @@ public sealed partial class ManagedMutationCoordinator : IManagedApplicationInit
         CancellationToken cancellationToken,
         bool isReadOnly = false)
     {
-        ThrowIfDisposed();
-        await _mutation.WaitAsync(cancellationToken).ConfigureAwait(false);
+        await EnterMutationAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             return await VersionManagementInitialization.LoadAsync(isReadOnly, writerLeaseTimeout,
@@ -80,8 +79,7 @@ public sealed partial class ManagedMutationCoordinator : IManagedApplicationInit
         bool rollbackLossConfirmed,
         CancellationToken cancellationToken)
     {
-        ThrowIfDisposed();
-        await _mutation.WaitAsync(cancellationToken).ConfigureAwait(false);
+        await EnterMutationAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             using VersionManagerWriteLeaseResult lease = await AcquireSupersedingWriteLeaseAsync(cancellationToken).ConfigureAwait(false);
@@ -146,8 +144,7 @@ public sealed partial class ManagedMutationCoordinator : IManagedApplicationInit
                 }
             }
             ManagedVersionInventoryReadResult inventoryResult = await InventoryAsync(
-                state,
-                cancellationToken).ConfigureAwait(false);
+                _managedRoot, _repository, state, cancellationToken).ConfigureAwait(false);
             if (!inventoryResult.IsSuccess)
             {
                 ManagedMutationSnapshot unavailable = PublishInventoryUnavailable(state);
@@ -198,7 +195,7 @@ public sealed partial class ManagedMutationCoordinator : IManagedApplicationInit
             }
             VersionManagerState prepared = state.WithPendingMutation(
                 new(ManagedVersionMutationKind.Delete, exactAdmission));
-            if (!await TrySaveAsync(prepared, cancellationToken).ConfigureAwait(false))
+            if (!await TrySaveAsync(_stateStore, prepared, cancellationToken).ConfigureAwait(false))
             {
                 return new(
                     decision,
@@ -206,26 +203,31 @@ public sealed partial class ManagedMutationCoordinator : IManagedApplicationInit
                     RepositoryIssue: null,
                     current with { Inventory = inventory });
             }
-            state = prepared;
+            return await DeletePreparedAsync(current, prepared, decision, exactAdmission, cancellationToken)
+                .ConfigureAwait(false);
+        }
+        finally
+        {
+            PublishAndReleaseMutation();
+        }
+    }
+
+    private async ValueTask<VersionDeleteOperationResult> DeletePreparedAsync(
+        ManagedMutationSnapshot current, VersionManagerState prepared, ManagedVersionDeleteDecision decision,
+        ManagedVersionAdmission exactAdmission, CancellationToken cancellationToken)
+    {
+        _current = current with { State = prepared };
+        try
+        {
             ManagedVersionDeleteIssue deleteIssue = await _repository.DeleteAsync(
-                _managedRoot,
-                exactAdmission,
-                state.ActiveVersion,
-                cancellationToken).ConfigureAwait(false);
-            bool filesystemDeleteCommitted = deleteIssue is
-                ManagedVersionDeleteIssue.None or ManagedVersionDeleteIssue.NotInstalled;
-            if (filesystemDeleteCommitted)
+                _managedRoot, exactAdmission, prepared.ActiveVersion, cancellationToken).ConfigureAwait(false);
+            if (deleteIssue is not (ManagedVersionDeleteIssue.None or ManagedVersionDeleteIssue.NotInstalled))
             {
-                state = CommitDelete(state, exactAdmission);
-            }
-            else
-            {
-                VersionManagerState cleared = state.WithPendingMutation(null);
-                if (!await TrySaveAsync(cleared, cancellationToken).ConfigureAwait(false))
+                VersionManagerState cleared = prepared.WithPendingMutation(null);
+                if (!await TrySaveAsync(_stateStore, cleared, cancellationToken).ConfigureAwait(false))
                 {
                     ManagedVersionInventoryReadResult preparedInventory = await InventoryAsync(
-                        prepared,
-                        cancellationToken).ConfigureAwait(false);
+                        _managedRoot, _repository, prepared, cancellationToken).ConfigureAwait(false);
                     _current = WithInventory(current, prepared, preparedInventory);
                     return new(
                         decision,
@@ -233,11 +235,9 @@ public sealed partial class ManagedMutationCoordinator : IManagedApplicationInit
                         deleteIssue,
                         _current);
                 }
-                state = cleared;
                 ManagedVersionInventoryReadResult clearedInventory = await InventoryAsync(
-                    state,
-                    cancellationToken).ConfigureAwait(false);
-                _current = WithInventory(current, state, clearedInventory);
+                    _managedRoot, _repository, cleared, cancellationToken).ConfigureAwait(false);
+                _current = WithInventory(current, cleared, clearedInventory);
                 return new(
                     decision,
                     clearedInventory.IsSuccess
@@ -246,7 +246,9 @@ public sealed partial class ManagedMutationCoordinator : IManagedApplicationInit
                     deleteIssue,
                     _current);
             }
-            inventoryResult = await InventoryAsync(state, cancellationToken).ConfigureAwait(false);
+            VersionManagerState state = CommitDelete(prepared, exactAdmission);
+            ManagedVersionInventoryReadResult inventoryResult = await InventoryAsync(
+                _managedRoot, _repository, state, cancellationToken).ConfigureAwait(false);
             if (!inventoryResult.IsSuccess)
             {
                 _current = WithInventory(current, prepared, inventoryResult);
@@ -256,15 +258,13 @@ public sealed partial class ManagedMutationCoordinator : IManagedApplicationInit
                     deleteIssue,
                     _current);
             }
-            inventory = inventoryResult.Inventory!;
-            state = ClearRetentionReviewIfAtOrBelowThreshold(state, inventory);
-            if (!await TrySaveAsync(state, cancellationToken).ConfigureAwait(false))
+            ManagedVersionInventory inventory = inventoryResult.Inventory!;
+            state = ClearRetentionReviewIfAtOrBelowThreshold(_retention, state, inventory);
+            if (!await TrySaveAsync(_stateStore, state, cancellationToken).ConfigureAwait(false))
             {
-                VersionManagerState durablePrepared = prepared;
                 ManagedVersionInventoryReadResult durableInventory = await InventoryAsync(
-                    durablePrepared,
-                    cancellationToken).ConfigureAwait(false);
-                _current = WithInventory(current, durablePrepared, durableInventory);
+                    _managedRoot, _repository, prepared, cancellationToken).ConfigureAwait(false);
+                _current = WithInventory(current, prepared, durableInventory);
                 return new(
                     decision,
                     VersionDeleteOperationIssue.StateUnavailable,
@@ -277,25 +277,19 @@ public sealed partial class ManagedMutationCoordinator : IManagedApplicationInit
                 Inventory = inventory,
                 InventoryIssue = ManagedVersionInventoryReadIssue.None,
             };
-            return new(
-                decision,
-                filesystemDeleteCommitted
-                    ? VersionDeleteOperationIssue.None
-                    : VersionDeleteOperationIssue.RepositoryFailure,
-                deleteIssue,
-                _current);
+            return new(decision, VersionDeleteOperationIssue.None, deleteIssue, _current);
         }
-        finally
+        catch (OperationCanceledException)
         {
-            PublishAndReleaseMutation();
+            await RecoverCancelledMutationAsync().ConfigureAwait(false);
+            throw;
         }
     }
 
     /// <inheritdoc />
     public void Dispose()
     {
-        if (_disposed) { return; }
-        _mutation.Dispose();
+        // No wait handle is used. Owners and queued callers still need to release the semaphore.
         _disposed = true;
     }
 }

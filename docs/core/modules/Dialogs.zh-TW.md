@@ -19,7 +19,9 @@
 
 `ConfirmDialog.ConsequenceText` 在訊息下方加一段文字，說明這個動作的後果。`ConfirmDialog.NextStartMessage` 加一個框起來的警告，說明這個動作會改變下次啟動的什麼。它只是文字，沒有核取方塊，Core 也不儲存任何選擇。null 或空白不顯示。顯示任一段文字的對話框寬 440。高度跟隨內容，最高 480，超過後內文捲動。這兩個尺寸是 literal，因為 Core 沒有對話框尺寸鍵。之後清掉文字，視窗仍保持寬 440。警告框使用 `NfcBorderBrush`、`NfcCompactCornerRadius`、`NfcTextSecondaryBrush`、1 的邊框與 8 的內距。
 
-`ConfirmDialog.DismissText` 與 `DismissTip` 加第三個按鈕，讓使用者暫不選擇。這個按鈕與 Escape 都以沒有結果的方式關閉對話框。直接關閉視窗也一樣。此時 `ShowDialog<bool?>` 回傳 null，取消按鈕則回傳 false。`ShowDialog<bool>` 對這些情況都回傳 false。除非取消是預設按鈕，否則它移到最左邊，與另外兩個按鈕分開。視窗尺寸同上。沒有設定 `DismissText` 時，確認視窗的 Escape 沒有作用。
+`ConfirmDialog.DismissText` 設為非空白文字時，會顯示第三個按鈕，讓使用者暫不選擇。這個按鈕與 Escape 都以沒有結果的方式關閉對話框。直接關閉視窗也一樣。此時 `ShowDialog<bool?>` 回傳 null，取消按鈕則回傳 false。`ShowDialog<bool>` 對這些情況都回傳 false。除非取消是預設按鈕，否則它移到最左邊，與另外兩個按鈕分開。視窗尺寸同上。沒有設定 `DismissText` 時，確認視窗的 Escape 沒有作用。
+
+`DismissTip` 設定第三個按鈕的提示文字。只有目前的提示是字串時，才能讀回文字。沒有提示或 [`ToolTipTextWrapping`](Focus.zh-TW.md) 已將提示轉為 `TextBlock` 時，讀取此屬性會得到 null。
 
 變更 `DefaultButton` 時，同一個控制項會保留鍵盤焦點與焦點框狀態。按鈕在一列放不下時，頁尾會換列，按鈕文字本身不換行；若左右兩組放不下，分開的取消按鈕會獨佔一列。兩個短文字按鈕的版面不變。
 
@@ -109,7 +111,7 @@ DXF 用語、命令決策、設定／重設／匯出行為、ViewModel、應用�
 
 - `StoragePickerPaths.FirstLocalPath`、`LocalPath`：使用 `Uri.LocalPath`，包含非 file URI；null／空的開啟結果及 null 儲存結果回傳 null，多選時取第一筆。
 - `FilePickerOptionFactory.Open`、`Save`、`NormalizeExtension`：標題、類型名稱、樣式、副檔名及建議檔名均由宿主提供。選填的所有檔案名稱會在最後加入 `*`。開啟選單只允許單選；儲存保留傳入副檔名。正規化會去空白、移除一個前置點、轉小寫，空值則原樣回傳備用值。樣式清單會複製；必要參考參數拒絕 null。
-- `TextExportHost.TrySetClipboardTextAsync(IClipboard?, string)`：沒有剪貼簿回傳 false，寫入後回傳 true，平台例外直接傳遞。`SaveTextFileAsync(IStorageProvider?, FilePickerSaveOptions, string, bool includeBom = true, CancellationToken = default)` 原樣傳入選項；沒有提供者為 Unavailable、沒有選擇為 Cancelled，透過 `TextExportWriter` 發布完成才是 Saved。選檔與寫入錯誤直接傳遞；取消僅適用於寫入。
+- `TextExportHost.TrySetClipboardTextAsync(IClipboard?, string)`：沒有剪貼簿回傳 false，寫入後回傳 true，平台例外直接傳遞。`SaveTextFileAsync(IStorageProvider?, FilePickerSaveOptions, string, bool includeBom = true, CancellationToken = default)` 原樣傳入選項；沒有提供者為 Unavailable、沒有選擇為 Cancelled，透過 `TextExportWriter` 發布完成才是 Saved。選檔視窗在 UI 執行緒上執行。背景執行緒負責檢查目的地、編碼文字與發布檔案。選檔與寫入錯誤直接傳遞。取消僅適用於寫入。
 
 宿主直接提供剪貼簿及儲存介面，取代 NFH 的 `TopLevel`。單次呼叫的內部委派可測試 Avalonia 不允許客戶端實作的介面。[`PlatformFileDialogsTests`](../../../tests/Nvt.Core.Avalonia.Tests/Dialogs/PlatformFileDialogsTests.cs) 移植適用的 NFH 選檔案例，涵蓋路徑、篩選、剪貼簿、三種結果、精確位元組及錯誤傳遞。產品標題、格式清單、組件查詢及 UI 訊息留在 NFH。採用後 NFH 可刪除 `StoragePickerPaths.cs`、`TextExportHost.cs`；產品選項工廠保留並呼叫 Core。
 

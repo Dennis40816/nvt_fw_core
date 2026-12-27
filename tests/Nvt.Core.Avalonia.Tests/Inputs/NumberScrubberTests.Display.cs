@@ -2,6 +2,7 @@
 
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Data;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Styling;
@@ -58,6 +59,71 @@ public sealed partial class NumberScrubberTests
         {
             ToolTip.SetIsOpen(control, false);
             ToolTip.SetIsOpen(Area(control), false);
+            window.Close();
+        }
+    }
+
+    /// <summary>Focus loss and Enter refresh the read-only display without snapping the bound value.</summary>
+    [AvaloniaFact]
+    public void ReadOnlyFocusLossAndEnterKeepTheBoundValue()
+    {
+        var source = new BoundRangeSource { Value = 2.5m };
+        var control = new NumberScrubber { IsReadOnly = true };
+        using IDisposable binding = control.Bind(NumberScrubber.ValueProperty,
+            new Binding(nameof(BoundRangeSource.Value)) { Source = source });
+        TextBox input = Input(control);
+        var other = new TextBox();
+        Window window = Host(new StackPanel { Children = { other, control } });
+        try
+        {
+            window.Show();
+            Assert.True(other.Focus());
+            Drain();
+            Assert.Equal("2.5", input.Text);
+            int changes = 0;
+            source.PropertyChanged += (_, _) => changes++;
+
+            Assert.True(input.Focus(NavigationMethod.Tab));
+            Assert.True(other.Focus(NavigationMethod.Tab));
+            Drain();
+            Assert.Equal(2.5m, control.Value);
+            Assert.Equal(2.5m, source.Value);
+            Assert.Equal(0, changes);
+
+            Assert.True(input.Focus());
+            Assert.True(Press(input, Key.Enter).Handled);
+            Drain();
+            Assert.Equal(2.5m, control.Value);
+            Assert.Equal(2.5m, source.Value);
+            Assert.Equal(0, changes);
+
+            source.Value = 4.5m;
+            Assert.Equal("2.5", input.Text);
+            Assert.True(Press(input, Key.Enter).Handled);
+            Drain();
+            Assert.Equal("4.5", input.Text);
+            Assert.Equal(4.5m, control.Value);
+            Assert.Equal(4.5m, source.Value);
+            Assert.Equal(1, changes);
+
+            Assert.True(other.Focus());
+            Drain();
+            Assert.Equal("4.5", input.Text);
+            Assert.Equal(4.5m, source.Value);
+            Assert.Equal(1, changes);
+
+            Assert.True(input.Focus());
+            source.Value = 2.5m;
+            Assert.Equal("4.5", input.Text);
+            Assert.True(other.Focus());
+            Drain();
+            Assert.Equal("2.5", input.Text);
+            Assert.Equal(2.5m, control.Value);
+            Assert.Equal(2.5m, source.Value);
+            Assert.Equal(2, changes);
+        }
+        finally
+        {
             window.Close();
         }
     }

@@ -25,7 +25,7 @@ UI 包裝器在派送前檢查取消，並在排入佇列的工作開始前再�
 忽略 token 的處理委派仍回傳原本的回應。
 已提交變更的清理流程不得使用已取消的請求 token。
 Core 保留無關的例外，且仍執行已核准的關閉動作。
-預設截圖在繪製前與檔案提交前檢查取消，暫存檔清理一定執行。
+預設截圖在繪製前與建立檔案前檢查取消。寫入失敗時，刪除自己建立的檔案。
 替代擷取接收呼叫的 token，自行負責取消與已提交檔案的清理。
 
 舊版登錄使用兩個委派：
@@ -68,7 +68,7 @@ options.PropertyNameCaseInsensitive = true;
 更新每一個 RuntimeQuery 使用端的 `DesktopRuntimeQuery` 工廠及路由包裝器。
 將你的進入點收到的 token 傳給 `Router.ExecuteAsync(request, version, token)`，或直接使用路由器的方法群組。token 來自 IPC 伺服器的處理委派；沒有伺服器時，來自你自己的進入點。
 傳入啟動 token 給 `ExecuteStartupPhaseAsync` 是選用的。啟動期間取消會擲回 `OperationCanceledException`，已執行命令的結果會遺失。工具若要保留視窗在啟動時關閉的舊結果，就不要傳啟動 token。
-關閉期間，IPC 伺服器把處理委派擲出的任何 `OperationCanceledException`（含無關 token 的）都當成關閉取消，不回報 `HandlerFailed`，也不寫出回應。
+處理委派擲出 `OperationCanceledException` 時，IPC 伺服器會檢查自己的 token。若 token 已取消，伺服器不回報 `HandlerFailed`，也不送出回應。若 token 尚未取消，即使已開始關閉，伺服器仍會回報 `HandlerFailed`，並送出工具的錯誤 callback 為 `HandlerError` 回傳的錯誤。
 更新 `AppearanceLaunchCommands`、啟動派送與處理委派測試的簽章。
 命令結果、確認資訊傳遞與傳輸位元組保持不變。
 另外兩個已檢視的工具不需原始碼遷移。
@@ -413,11 +413,11 @@ query window-size --size 1280,720
 
 可省略的診斷回呼為 `Action<RuntimeQueryDiagnostic, Exception?>`。事件涵蓋啟動、停止、管道建立失敗、連線失敗、請求失敗、處理委派失敗、關閉失敗與關閉逾時。呼叫端提供日誌文字與日誌相依套件。錯誤與診斷回呼必須迅速返回，且不得擲回例外。
 
-Core 不提供產品預設的讀取限制、關閉上限、用戶端預算或協定識別。NFH 提供現有的 5,000 毫秒讀取逾時、1,500 毫秒預設 CLI 預算、協定版本、管道名稱、錯誤對應與日誌。凍結來源的關閉測試採用 1,500 毫秒完成上限；擷取的伺服器明確接收此上限。
+工具提供伺服器的讀取逾時、關閉時間上限、管道名稱與協定版本。Core CLI 的用戶端逾時預設為 1,500 毫秒，可用 `--timeout-ms` 覆寫。NFH 提供 5,000 毫秒的讀取逾時、錯誤對應與日誌。
 
 管道寫入端使用精簡 JSON、不含 BOM 的 UTF-8，以及採用平台換行字元的 `StreamWriter.WriteLineAsync`（Windows 為 CRLF）。讀取端保留來源的 `Encoding.UTF8` 並停用編碼偵測。`StreamReader` 仍會消耗 UTF-8 編碼本身的前導碼；不偵測其他編碼。連線保持開啟但回應未以換行結尾時會逾時。未完成框架即關閉管道可能產生 IO 錯誤，包含讀取器／寫入器釋放期間，與來源一致。格式化輸出使用序列化器預設的平台換行字元（Windows 基準為 CRLF）；最後的輸出換行由呼叫端負責。
 
-伺服器會持續等待已開始的處理委派，讓它自行完成清理。關閉時會發出 token 取消通知，超過時間上限後關閉管道並回報 `ShutdownTimedOut`。忽略 token 的處理委派會執行到自行返回，因為 Core 無法終止它的工作。該處理委派返回前不會回報 `Stopped`，診斷事件也可能在 `DisposeAsync` 返回之後才出現。呼叫端仍須負責處理委派的合作式清理。這些有時間上限的生命週期調整不改變請求或回應位元組。
+關閉時，伺服器讓已讀取的請求在關閉時間上限內完成處理並送出緩衝區中的回應。若等待逾時，伺服器才會取消處理委派的 token、關閉管道並回報 `ShutdownTimedOut`。忽略 token 的處理委派會執行到自行返回，因為 Core 無法終止它的工作。該處理委派返回前不會回報 `Stopped`，診斷事件也可能在 `DisposeAsync` 返回之後才出現。呼叫端仍須負責處理委派的合作式清理。這些有時間上限的生命週期調整不改變請求或回應位元組。
 
 ## Pipe security
 
@@ -656,7 +656,7 @@ dotnet test tests/Nvt.Core.Tests/Nvt.Core.Tests.csproj --no-build --filter "Full
 
 ## 留在 NFH 的內容
 
-NFH 保留 `freeformhelper.runtime.v1`、協定版本值、靜態 host 擁有權、`ShellViewModel`、`RuntimeQueryUseCase` 與 `Dispatcher.InvokeAsync` 整合。NFH 也保留處理委派表、產品解析器、選項解析、CLI 使用說明與輸出、結束代碼及逾時預設值。NFH 保留關閉政策、NLog、產品錯誤文字與診斷文字。產品資料與應用程式流程不屬於本模組。
+NFH 保留 `freeformhelper.runtime.v1`、協定版本值、靜態 host 擁有權、`ShellViewModel`、`RuntimeQueryUseCase` 與 `Dispatcher.InvokeAsync` 整合。NFH 也保留處理委派表、產品解析器、選項解析、CLI 使用說明與輸出、結束代碼及伺服器逾時設定。NFH 保留關閉政策、NLog、產品錯誤文字與診斷文字。產品資料與應用程式流程不屬於本模組。
 
 ## UI thread and host
 
@@ -850,20 +850,20 @@ Screenshot 不要求 `--confirm`，即使路由器已啟用確認防護。
 擁有者將其指定為 `ChangesState`，因為擷取只接受絕對路徑，且永不覆寫檔案。
 此明確例外讓 screenshot 不屬於 `WritesData`。
 Core 要求完整絕對路徑，且副檔名必須為 `.png`，不區分副檔名大小寫。
-Core 先正規化絕對路徑並檢查檔案是否存在，再執行擷取或查詢主視窗。
+Core 先正規化絕對路徑，由背景執行緒檢查目的地與上層資料夾，再執行擷取或查詢主視窗。
 無效或缺少路徑時回傳 `INVALID_ARGUMENTS`，訊息為 `Argument '--path' must be an absolute path ending in '.png'.`。
 目的地已有檔案或資料夾時回傳 `FILE_EXISTS`，訊息為 `The screenshot file already exists.`，且內容保持不變。
 上層資料夾不存在時回傳 `INVALID_ARGUMENTS`，訊息為 `The folder for '--path' does not exist.`。
 
-預設擷取先更新視窗排版。視窗最小化或沒有大小時，回傳 `CAPTURE_UNAVAILABLE`，訊息為 `The main window has no visible size to capture.`。否則以目前視窗大小及縮放比例繪製 `RenderTargetBitmap`。
-PNG 先寫入目的資料夾內的暫存檔。
-Core 不覆寫地移至最終名稱，失敗時刪除暫存檔。
-若目的檔在移動前出現，Core 回傳相同的 `FILE_EXISTS` 失敗。
+預設擷取在 UI 執行緒上更新視窗排版並繪製畫面。視窗最小化或沒有大小時，回傳 `CAPTURE_UNAVAILABLE`，訊息為 `The main window has no visible size to capture.`。否則以目前視窗大小及縮放比例繪製 `RenderTargetBitmap`。
+背景執行緒先將畫面編碼為記憶體中的 PNG，再建立目的檔並寫入，不覆寫既有檔案。
+若寫入失敗，背景執行緒會刪除自己建立的檔案。
+若目的檔在建立前出現，Core 回傳相同的 `FILE_EXISTS` 失敗。
 其他擷取例外會向外傳遞。
 
 設定 `CaptureScreenshot` 可使用工具自己的非同步擷取流程。
 NVT FW Combiner 可用此方式接上正式擷取。
-委派接收正規化後的絕對路徑與呼叫的取消 token。
+Core 在 UI 執行緒上呼叫委派，傳入正規化後的絕對路徑與呼叫的取消 token。
 委派負責等待影格、排版、擷取及不覆寫的寫入。
 Core 在呼叫委派前不更新排版，也不取得主視窗。
 成功時回傳 `RuntimeQueryScreenshotResult.Success`，包含已儲存影像的像素尺寸及檔案大小。
@@ -932,7 +932,7 @@ var handler = RuntimeQueryUiThread.Wrap(
 
 Headless 測試驗證完整回應資料、訊息、導覽決策及延後關閉。
 Exit 測試涵蓋兩種路由器設定、委派優先順序、解析失敗、舊版決策，以及回應先於 `Close` 執行。
-固定視窗內容驗證兩種縮放比例的 PNG 尺寸，以及成功和失敗後的暫存檔清理。
+固定視窗內容驗證兩種縮放比例的 PNG 尺寸，以及成功後只留一個檔案、失敗後不留檔案。
 測試也驗證替代擷取前的路徑檢查、委派自行排版，以及工具失敗與例外的原樣傳遞。
 
 使用已還原的套件，設定 `AVALONIA_TELEMETRY_OPTOUT=1` 後執行：

@@ -35,13 +35,12 @@
  * 26  | Final token check                            | OCE; complete S
  * 27  | Identity reopen/type/identity mismatch        | Changed; probe closes before S
  * 28  | Success                                      | None; transfer S to custody, no release
- * 29  | OCE catch                                    | reverse S, rethrow, finally repeats Dispose
- * 30  | UnauthorizedAccessException catch            | AccessDenied; reverse S, finally repeats
- * 31  | IO/NotSupported/ArgumentException catch       | Unavailable; reverse S, finally repeats
+ * 29  | Cancellation                                 | OCE propagates; finally releases S
+ * 30  | UnauthorizedAccessException catch            | AccessDenied; finally releases S
+ * 31  | IO/NotSupported/ArgumentException catch       | Unavailable; finally releases S
  * 32  | Other hook/allocation/marshalling faults      | propagate; finally reverse S
  * 33  | Dispose / clone disposal                     | independent owners; Dispose is idempotent
- * Repeated SafeFileHandle.Dispose calls are not repeated native closes. The
- * seam exposes no close counter/order or per-child observation hook.
+ * The seam exposes no close counter/order or per-child observation hook.
  */
 
 using System.Runtime.InteropServices;

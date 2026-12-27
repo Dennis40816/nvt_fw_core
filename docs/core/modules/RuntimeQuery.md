@@ -25,8 +25,8 @@ Started handlers own cooperative cancellation.
 A handler that ignores the token still returns its original response.
 Finish committed mutation cleanup without the cancelled request token.
 Core preserves unrelated exceptions and still runs an approved close action.
-The default screenshot checks cancellation before rendering and before file commit.
-Its temporary-file cleanup always runs.
+The default screenshot checks cancellation before rendering and before it creates the file.
+It deletes the file it created when the write fails.
 Custom capture receives the invocation token and owns its cancellation and committed cleanup.
 
 The old registration used two delegates:
@@ -69,7 +69,7 @@ Customization does not affect transport serialization or other copies.
 Update every RuntimeQuery consumer: the `DesktopRuntimeQuery` factories and the router wrappers.
 Forward the token that your entry point receives to `Router.ExecuteAsync(request, version, token)`, or use the router method group. The token comes from the IPC server handler, or from your own entry point when you have no server.
 Passing a startup token to `ExecuteStartupPhaseAsync` is optional. A cancel during startup throws `OperationCanceledException`, and the results of commands that already ran are lost. If a tool needs the old result when its window closes during startup, it passes no startup token.
-During shutdown, the IPC server treats any `OperationCanceledException` that a handler throws as a shutdown cancel, even one from an unrelated token. It reports no `HandlerFailed` and writes no response.
+If a handler throws `OperationCanceledException`, the IPC server checks its own token. If the token is cancelled, the server reports no `HandlerFailed` and sends no response. Otherwise, even during shutdown, it reports `HandlerFailed` and sends the error that the tool's error callback returns for `HandlerError`.
 Update `AppearanceLaunchCommands`, startup dispatch, and handler tests with the new signatures.
 Keep command results, confirmation delivery, and wire bytes unchanged.
 The other two inspected consumers need no source migration.
@@ -414,11 +414,11 @@ The error callback is `Func<RuntimeQueryFailure, string?, RuntimeQueryError>`. T
 
 The optional diagnostic callback is `Action<RuntimeQueryDiagnostic, Exception?>`. Events cover start, stop, pipe creation failure, connection failure, request failure, handler failure, shutdown failure and shutdown timeout. The caller supplies logging text and logging dependencies. Error and diagnostic callbacks must return promptly and must not throw.
 
-The read limit, shutdown bound, client budget and protocol identity have no product defaults in Core. NFH supplies its existing 5,000 ms read timeout, 1,500 ms default CLI budget, protocol version, pipe name, error mappings and logging. The frozen shutdown tests use a 1,500 ms completion bound; the extracted server accepts that bound explicitly.
+The tool supplies the server read timeout, shutdown bound, pipe name and protocol version. The Core CLI uses a 1,500 ms client timeout unless `--timeout-ms` overrides it. NFH supplies a 5,000 ms read timeout, error mappings and logging.
 
 Pipe writers use compact JSON, UTF-8 without a BOM, and `StreamWriter.WriteLineAsync` with the platform newline (CRLF on Windows). Readers retain the source's `Encoding.UTF8` and disabled encoding detection. The UTF-8 encoding's own preamble is still consumed by `StreamReader`; other encodings are not detected. An open connection with an unterminated response times out. Closing a pipe without a complete frame can produce an IO error, including during reader/writer disposal, as in the source. Pretty output uses the serializer's default platform line endings (CRLF on the Windows baseline); the caller owns its final output newline.
 
-The server keeps waiting for a started handler, so the handler finishes its own cleanup. Shutdown signals the token and, after the bound, closes the pipe and reports `ShutdownTimedOut`. A handler that ignores its token keeps running until it returns, because Core cannot terminate its work. `Stopped` is not reported until that handler returns, and a diagnostic event can arrive after `DisposeAsync` returns. Callers remain responsible for cooperative handler cleanup. These bounded lifecycle changes do not alter request or response bytes.
+During shutdown, the server lets an already-read request finish and flush its response within the shutdown bound. If the wait expires, the server cancels the handler token, closes the pipe and reports `ShutdownTimedOut`. A handler that ignores its token keeps running until it returns, because Core cannot terminate its work. `Stopped` is not reported until that handler returns, and a diagnostic event can arrive after `DisposeAsync` returns. Callers remain responsible for cooperative handler cleanup. These bounded lifecycle changes do not alter request or response bytes.
 
 ## Pipe security
 
@@ -657,7 +657,7 @@ These security changes have no source tool baseline. This task does not perform 
 
 ## What stays in NFH
 
-NFH retains `freeformhelper.runtime.v1`, its protocol version value, static host ownership, `ShellViewModel`, `RuntimeQueryUseCase`, and `Dispatcher.InvokeAsync` integration. NFH also retains its handler table, product parsers, option parsing, CLI usage and output, exit codes, and timeout defaults. NFH keeps shutdown policy, NLog, product error text, and diagnostic text. Product data and application workflows are not part of this module.
+NFH retains `freeformhelper.runtime.v1`, its protocol version value, static host ownership, `ShellViewModel`, `RuntimeQueryUseCase`, and `Dispatcher.InvokeAsync` integration. NFH also retains its handler table, product parsers, option parsing, CLI usage and output, exit codes, and server timeout settings. NFH keeps shutdown policy, NLog, product error text, and diagnostic text. Product data and application workflows are not part of this module.
 
 ## UI thread and host
 
@@ -851,20 +851,20 @@ Screenshot needs no `--confirm`, even when the router enables confirmation.
 The owner assigned `ChangesState` because capture accepts only an absolute path and never overwrites a file.
 This explicit exception keeps screenshot out of `WritesData`.
 Core requires a fully qualified path ending in `.png`, ignoring extension case.
-Core normalizes the absolute path and checks file existence before capture or window lookup.
+Core normalizes the absolute path. A worker checks the destination and parent folder before capture or window lookup.
 An invalid or missing path returns `INVALID_ARGUMENTS` with `Argument '--path' must be an absolute path ending in '.png'.`.
 An existing file or folder at the destination returns `FILE_EXISTS` with `The screenshot file already exists.` and remains unchanged.
 A missing parent folder returns `INVALID_ARGUMENTS` with `The folder for '--path' does not exist.`.
 
-Default capture updates window layout. A minimized window or a window with no size returns `CAPTURE_UNAVAILABLE` with `The main window has no visible size to capture.`. Otherwise it renders a `RenderTargetBitmap` at the current window size and scaling.
-It writes PNG data to a temporary file in the destination folder.
-It moves that file to the final name without replacement and removes the temporary file on failure.
-If the destination appears before the move, Core returns the same `FILE_EXISTS` failure.
+Default capture updates window layout and renders on the UI thread. A minimized window or a window with no size returns `CAPTURE_UNAVAILABLE` with `The main window has no visible size to capture.`. Otherwise it renders a `RenderTargetBitmap` at the current window size and scaling.
+A worker encodes the PNG in memory, then creates the destination file and writes it without replacement.
+The worker deletes the file it created if the write fails.
+If the destination appears before the file is created, Core returns the same `FILE_EXISTS` failure.
 Other capture exceptions escape the handler.
 
 Set `CaptureScreenshot` to use the tool's own asynchronous capture.
 NVT FW Combiner can use its production capture this way.
-The delegate receives the normalized absolute path and the invocation cancellation token.
+Core invokes the delegate on the UI thread with the normalized absolute path and the invocation cancellation token.
 The delegate owns frame waits, layout, capture, and writing without replacement.
 Core does not update layout or obtain the main window before this delegate runs.
 Return `RuntimeQueryScreenshotResult.Success` with the saved image dimensions and file size.
@@ -933,7 +933,7 @@ Use the wrapped handler in the tool's existing server setup.
 
 Headless tests check exact response data, messages, navigation decisions, and deferred closing.
 Exit tests cover both router settings, callback precedence, parser failures, legacy decisions, and response return before `Close` runs.
-Fixed window content verifies PNG dimensions at two scaling values and temporary-file cleanup after success and failure.
+Fixed window content verifies PNG dimensions at two scaling values, and that success leaves one file and failure leaves none.
 Tests also verify path checks before replacement capture, delegate-owned layout, and unchanged tool failures and exceptions.
 
 Use the already-restored packages with `AVALONIA_TELEMETRY_OPTOUT=1`:

@@ -1,6 +1,7 @@
 """One-way export of the theme batch of Core (theme tokens, control styles, icon name table, font role names).
 
-Reads the files from a fixed Git ref of the Core repository (not from the working tree), applies the
+Reads the ALLOWLIST files from a fixed Git ref of the Core repository and the STATIC files from the
+templates folder beside this script, applies the
 transforms below, writes the result and the file manifest to the output folder. Then it runs leak_check.py.
 Nothing is pushed. A push of the result needs a separate approval of the exact tree.
 

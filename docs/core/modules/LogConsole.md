@@ -851,7 +851,7 @@ Every adopted snapshot synchronizes the cache, including an empty Clear snapshot
 Its producing snapshot and projection retire together; no complete large message is created for parsing.
 Unavailable links remain decorated and show their full target and reason in the tooltip.
 Ctrl-left press and release must hit the same target, with no excursion over the configured drag threshold.
-Resting underlines use `NfcBorderSoftBrush`; hover uses `NfcAccentBrush`, and search-hit foreground paints last. Ctrl+Enter opens a unique link or offers a choice menu for multiple links.
+Resting links use `Nvt.Console.LinkUnderlineBrush` for the underline. It defaults to `NfcBorderBrush`. Hover uses `NfcAccentBrush`. The presenter draws the search-hit foreground last. Ctrl+Enter opens a unique link or offers a choice menu for multiple links.
 File line/column and folder kind pass unchanged to the opener.
 
 Row menus use `ConsoleMenuBuilder` and controller commands: copy message, row or source; expand/collapse;
@@ -861,10 +861,25 @@ row, generation, target and adapter against a fresh snapshot and current filter/
 without waiting for display refresh. A single controller state version fences every copy and open operation,
 including projection reads, formatting and adapter availability callbacks. Changes to filter, search, selection,
 reading state, export options or history cancel delivery, even if a callback restores the original inputs.
-Selection copy rechecks delivered identities against current visibility and selection after formatting.
+After formatting, selection copy indexes the fresh projection by row ID once. It checks visibility,
+membership and selection for every selected row, including those beyond the clipboard limit.
 Detach releases row-menu delegates and subscribers; Dispose also releases
 the copy-selection command. Menu labels use `Nvt.Console.List.Menu.*` English defaults
 and the same host resource override/fallback path as other list text.
+Disabled commands use the following keys for their explanations. The English text applies when a host
+provides no translation. Link tooltips also use these defaults. Core displays the reason returned by
+`IConsoleLinkOpener.GetUnavailableReason` verbatim.
+
+| Resource key | English default |
+| --- | --- |
+| `Nvt.Console.List.Menu.ControllerUnavailable` | Controller is unavailable |
+| `Nvt.Console.List.Menu.ControllerDisposed` | Controller is disposed |
+| `Nvt.Console.List.Menu.StateChanged` | Console state changed |
+| `Nvt.Console.List.Menu.RowNotVisible` | Row is no longer visible |
+| `Nvt.Console.List.Menu.LinkRemoved` | Link is no longer in this row |
+| `Nvt.Console.List.Menu.ClipboardUnavailable` | Clipboard is unavailable |
+| `Nvt.Console.List.Menu.NoLink` | No link in this row |
+| `Nvt.Console.List.Menu.LinkOpeningUnavailable` | Link opening is unavailable |
 
 Clipboard paths share one bounded builder. At most 65,536 UTF-16 characters are sent, with messages read in
 bounded chunks; row copy matches the existing export prefix, original newlines and dedupe suffix until the cap.

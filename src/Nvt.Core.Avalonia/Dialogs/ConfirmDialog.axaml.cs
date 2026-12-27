@@ -108,7 +108,7 @@ public sealed partial class ConfirmDialog : Window
         }
     }
 
-    /// <summary>Gets or sets the tooltip of the <see cref="DismissText"/> button, or null for no tooltip.</summary>
+    /// <summary>Gets or sets the tooltip of the <see cref="DismissText"/> button. The getter returns null unless the tip is a plain string.</summary>
     public string? DismissTip
     {
         get => ToolTip.GetTip(_dismissButton!) as string;

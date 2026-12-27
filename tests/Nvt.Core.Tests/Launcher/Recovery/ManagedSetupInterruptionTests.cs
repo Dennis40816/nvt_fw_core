@@ -13,19 +13,19 @@ namespace Nvt.Core.Tests.Launcher.Recovery;
 /// <summary>Checks interruption evidence at every setup durability boundary.</summary>
 public sealed class ManagedSetupInterruptionTests
 {
-    /// <summary>Injected interruptions preserve each exact durable prefix and release custody.</summary>
+    /// <summary>Caught failures clean unpromoted setup and retain the exact marker after promotion.</summary>
     [Theory]
     [InlineData("BeforeStagingMarkerWrite", false, null)]
-    [InlineData("AfterStagingMarkerWrite", false, "staging")]
-    [InlineData("BeforeSeedWrite", false, "staging")]
-    [InlineData("AfterSeedWrite", false, "staging")]
-    [InlineData("BeforePromotion", false, "staging")]
+    [InlineData("AfterStagingMarkerWrite", false, null)]
+    [InlineData("BeforeSeedWrite", false, null)]
+    [InlineData("AfterSeedWrite", false, null)]
+    [InlineData("BeforePromotion", false, null)]
     [InlineData("AfterPromotion", true, "staging")]
     [InlineData("BeforeRootPromotedMarkerWrite", true, "staging")]
     [InlineData("AfterRootPromotedMarkerWrite", true, "root-promoted")]
     [InlineData("BeforeBootstrapLaunchMarkerWrite", true, "root-promoted")]
     [InlineData("AfterBootstrapLaunchMarkerWrite", true, "bootstrap-launch-recorded")]
-    public async Task FailureAtEveryDurableBoundaryRetainsPrefix(string boundaryName, bool rootPromoted, string? phase)
+    public async Task FailureAtEveryDurableBoundaryRetainsOnlyPromotedEvidenceAsync(string boundaryName, bool rootPromoted, string? phase)
     {
         SetupFixture.RequireNative();
         using var fixture = new SetupFixture();
@@ -52,14 +52,16 @@ public sealed class ManagedSetupInterruptionTests
                 : ManagedFirstInstallationMaterializationIssue.PromotionFailed, result.Issue);
         }
         Assert.Equal(rootPromoted, Directory.Exists(fixture.Root));
-        Assert.True(File.Exists(fixture.MarkerPath));
+        Assert.Equal(rootPromoted, File.Exists(fixture.MarkerPath));
+        Assert.False(Directory.Exists(fixture.StagingPath));
         var fact = await fixture.Probe().ObserveAsync(fixture.Root, fixture.StatePath, TestContext.Current.CancellationToken);
-        if (phase is null) Assert.Equal(ManagedSetupRecoveryFactKind.Malformed, fact.Kind);
-        else
+        if (phase is null)
         {
-            Assert.Equal(ManagedSetupRecoveryFactKind.Exact, fact.Kind);
-            Assert.Equal(phase, fixture.Codec.Decode(await SetupFixture.ReadAsync(fixture.MarkerPath))!.Phase);
+            Assert.Equal(ManagedSetupRecoveryFactKind.Absent, fact.Kind);
+            return;
         }
+        Assert.Equal(ManagedSetupRecoveryFactKind.Exact, fact.Kind);
+        Assert.Equal(phase, fixture.Codec.Decode(await SetupFixture.ReadAsync(fixture.MarkerPath))!.Phase);
         new FileInfo(fixture.MarkerPath).MoveTo(fixture.MarkerPath + ".released");
     }
 
@@ -68,8 +70,8 @@ public sealed class ManagedSetupInterruptionTests
     [InlineData("BeforeStagingMarkerWrite", false, null, false, false, false)]
     [InlineData("AfterStagingMarkerWrite", false, "staging", false, false, true)]
     [InlineData("BeforePromotion", false, "staging", true, false, true)]
-    [InlineData("AfterPromotion", true, "staging", true, false, false)]
-    [InlineData("BeforeRootPromotedMarkerWrite", true, "staging", true, false, false)]
+    [InlineData("AfterPromotion", true, "staging", true, false, true)]
+    [InlineData("BeforeRootPromotedMarkerWrite", true, "staging", true, false, true)]
     [InlineData("AfterRootPromotedMarkerWrite", true, "root-promoted", true, false, true)]
     [InlineData("BeforeBootstrapLaunchMarkerWrite", true, "root-promoted", true, false, true)]
     [InlineData("AfterBootstrapLaunchMarkerWrite", true, "bootstrap-launch-recorded", true, false, true)]

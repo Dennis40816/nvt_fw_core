@@ -22,6 +22,14 @@ internal static partial class ManagedMutationTestSupport
         active: "0.10.5",
         lastKnownGood: "0.10.5");
     internal static ManagedVersionAdmission Admission(string version) => new(ManagedAppVersion.Parse(version), $"identity-{version}", Hash);
+    internal static ManagedLauncherIdentity LauncherIdentity(ManagedVersionAdmission admission)
+    {
+        return ManagedLauncherIdentity.Create(
+            CoordinationFixture.Product, 200_000_000, admission.Version, admission.AdmissionIdentity,
+            admission.ReleaseManifestSha256, admission.Version, 1,
+            CoordinationFixture.Product.LauncherExecutableRelativePath, 1, new string('b', 64));
+    }
+
     internal static TestCatalog Catalog(string version) => new([UpdateCatalogVersionSnapshot.Create(
         134_217_728, 65_536, ManagedAppVersion.Parse(version), new DateTimeOffset(2026, 8, 21, 0, 0, 0, TimeSpan.Zero),
         new($"packages/SyntheticApp-v{version}-win-x64.zip"), 42, Hash, Hash, $"Release {version}", UpdateNotificationPolicy.Notify)]);

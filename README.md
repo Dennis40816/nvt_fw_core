@@ -34,7 +34,7 @@ The owner (Dennis)'s tentative goal, in his own words:
 
 ## Documents
 
-- [src/](src/): Nvt.Core libraries (`Nvt.Core` and `Nvt.Core.Avalonia`)
+- [src/](src/): Nvt.Core libraries (`Nvt.Core`, `Nvt.Core.Avalonia` and `Nvt.Core.Fonts`)
 - [tools/](tools/): dispatch queue tools and nvt-sched
 - [docs/vision.md](docs/vision.md): goals, version cadence, stages
 - [docs/components.md](docs/components.md): component comparison table (each of the three projects' implementations and maturity)
@@ -44,7 +44,9 @@ The owner (Dennis)'s tentative goal, in his own words:
 
 ## Nvt.Core libraries
 
-[Nvt.Core.sln](Nvt.Core.sln) contains the UI-independent `Nvt.Core` library (`net10.0`), `Nvt.Core.Avalonia` (`net10.0`, Avalonia 12.1.1), and their empty xUnit test projects. The Avalonia test project references `Avalonia.Headless.XUnit`; no application host or runtime code is extracted in Task 0.
+[Nvt.Core.sln](Nvt.Core.sln) contains the UI-independent `Nvt.Core` library, `Nvt.Core.Avalonia`, `Nvt.Core.Fonts` and the shared `Nvt.Core.TestSupport` library.
+It also includes their xUnit tests, the source consumption tests and two test probes (`Nvt.Core.TestProbe` and `Nvt.Core.LinkedProbe`).
+All projects target `net10.0`. The Avalonia tests use `Avalonia.Headless.XUnit`.
 
 Frozen configuration baseline: NFC (`nvt_fw_combiner`), `origin/1.2.x`, commit `60e3f28e9c9f9926097e642e22e59d2a92ebc00e`. Conventions are taken from:
 
@@ -61,7 +63,7 @@ dotnet build Nvt.Core.sln --no-restore
 dotnet test Nvt.Core.sln --no-build
 ```
 
-Task 0 has no behavior tests or tool adoption, so runtime zero-difference verification does not yet apply. Each later extraction must port the source module's existing tests and add characterization tests. When NFC switches to Core, run its original module tests before and after the switch, including `NvtFwCombiner.UiSmoke.Tests` for UI changes, and compare output bytes or UI snapshots against the frozen baseline with the same OS, fonts, DPI, and theme. Do not refresh baselines to accept a difference.
+Task 0 covered project setup only. Each extraction must port the source module's existing tests and add characterization tests. When NFC switches to Core, run its original module tests before and after the switch, including `NvtFwCombiner.UiSmoke.Tests` for UI changes, and compare output bytes or UI snapshots against the frozen baseline with the same OS, fonts, DPI, and theme. Do not refresh baselines to accept a difference.
 
 ### Modules
 

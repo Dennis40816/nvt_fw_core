@@ -44,13 +44,18 @@ public sealed class AtomicFileWriteScope : IDisposable
     /// <exception cref="PlatformNotSupportedException">The platform is not Windows, Linux or macOS.</exception>
     public static AtomicFileWriteScope Open(string destinationPath)
     {
+        return new(OpenPlatform(destinationPath));
+    }
+
+    internal static IAtomicFileWriteScopePlatform OpenPlatform(string destinationPath)
+    {
         ArgumentException.ThrowIfNullOrWhiteSpace(destinationPath);
-        return new(OperatingSystem.IsWindows()
+        return OperatingSystem.IsWindows()
             ? WindowsAtomicFileWriteScope.Open(destinationPath)
             : OperatingSystem.IsLinux() || OperatingSystem.IsMacOS()
                 ? UnixAtomicFileWriteScope.Open(destinationPath)
                 : throw new PlatformNotSupportedException(
-                    "Atomic file write scopes require Windows, Linux, or macOS filesystem primitives."));
+                    "Atomic file write scopes require Windows, Linux, or macOS filesystem primitives.");
     }
 
     /// <summary>Asks whether an existing directory is at exactly this path, without creating any file.</summary>
