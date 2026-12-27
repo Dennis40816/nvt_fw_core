@@ -96,15 +96,11 @@ public sealed partial class FileSystemManagedSetupRecoveryExecution
     private async ValueTask<ManagedSetupRecoveryEvidenceObservation> ObserveInventoryAsync(
         RecoveryObservation observation, CancellationToken cancellationToken)
     {
-        var (transaction, admission, treeRoot, appState, launcherObservation, marker) = observation;
-        var launcherState = launcherObservation.Value!;
-        var version = admission.Version;
-        bool missingStatePair = appState.Value!.Issue == VersionManagerStateLoadIssue.Missing &&
-            launcherState.Issue == LauncherBootstrapStateLoadIssue.Missing;
-        if (missingStatePair)
+        var (transaction, admission, treeRoot, _, _, _) = observation;
+        if (observation.IsStatePairMissing)
         {
             PrefixObservation prefix = await ObserveMarkerDerivedPrefixAsync(
-                transaction, admission, version, treeRoot, cancellationToken).ConfigureAwait(false);
+                transaction, admission, admission.Version, treeRoot, cancellationToken).ConfigureAwait(false);
             if (prefix.Issue is { } prefixIssue)
             {
                 return Failure(prefixIssue);
@@ -112,14 +108,8 @@ public sealed partial class FileSystemManagedSetupRecoveryExecution
             if (prefix.IsExact)
             {
                 return CreateEvidence(
-                    transaction,
-                    admission,
+                    observation,
                     installedLauncher: null,
-                    launcherState,
-                    appState,
-                    launcherObservation,
-                    marker,
-                    treeRoot,
                     prefix.Snapshot,
                     prefix.TreeInventory!,
                     prefix.StagingInventory!,
@@ -167,10 +157,6 @@ public sealed partial class FileSystemManagedSetupRecoveryExecution
         RecoveryObservation observation, WindowsStablePathCustody custody, WindowsStableTreeLimits limits,
         CancellationToken cancellationToken)
     {
-        var (_, admission, treeRoot, appState, launcherObservation, _) = observation;
-        var launcherState = launcherObservation.Value!;
-        bool missingStatePair = appState.Value!.Issue == VersionManagerStateLoadIssue.Missing &&
-            launcherState.Issue == LauncherBootstrapStateLoadIssue.Missing;
         if (!custody.RevalidateClosedTree() ||
             !custody.TryCreateOwnedSnapshot(out WindowsStableOwnedTreeSnapshot? snapshot))
         {
@@ -178,7 +164,7 @@ public sealed partial class FileSystemManagedSetupRecoveryExecution
         }
         bool closedRoot = await VerifyClosedRecoveryRootAsync(
             observation, custody, snapshot!, cancellationToken).ConfigureAwait(false);
-        if (!closedRoot && missingStatePair)
+        if (!closedRoot && observation.IsStatePairMissing)
         {
             return await ObserveRetainedManifestAsync(observation, custody, snapshot!, limits, cancellationToken).ConfigureAwait(false);
         }
@@ -187,8 +173,8 @@ public sealed partial class FileSystemManagedSetupRecoveryExecution
             return Failure(ManagedSetupRecoveryEvidenceIssue.SourceChanged);
         }
         InstalledLauncherResult installed = await _launcherRepository.VerifyAsync(
-            treeRoot,
-            admission,
+            observation.TreeRoot,
+            observation.Admission,
             cancellationToken).ConfigureAwait(false);
         if (!installed.IsVerified)
         {
@@ -207,10 +193,8 @@ public sealed partial class FileSystemManagedSetupRecoveryExecution
         RecoveryObservation observation, WindowsStablePathCustody custody, WindowsStableOwnedTreeSnapshot snapshot,
         ManagedLauncherIdentity? installedLauncher, WindowsStableTreeLimits limits, CancellationToken cancellationToken)
     {
-        var (transaction, admission, treeRoot, appState, launcherObservation, marker) = observation;
-        var launcherState = launcherObservation.Value!;
         StagingObservation staging = await ObserveStagingResidueAsync(
-            transaction,
+            observation.Transaction,
             snapshot,
             cancellationToken).ConfigureAwait(false);
         string treeInventory = await SecureSnapshotProofAsync(
@@ -220,14 +204,8 @@ public sealed partial class FileSystemManagedSetupRecoveryExecution
         return staging.Issue is { } stagingIssue
             ? Failure(stagingIssue)
             : CreateEvidence(
-                transaction,
-                admission,
+                observation,
                 installedLauncher,
-                launcherState,
-                appState,
-                launcherObservation,
-                marker,
-                treeRoot,
                 snapshot,
                 treeInventory,
                 staging.Inventory!,
@@ -306,20 +284,16 @@ public sealed partial class FileSystemManagedSetupRecoveryExecution
     }
 
     private ManagedSetupRecoveryEvidenceObservation CreateEvidence(
-        ManagedSetupRecoveryTransaction transaction,
-        ManagedVersionAdmission admission,
+        RecoveryObservation observation,
         ManagedLauncherIdentity? installedLauncher,
-        LauncherBootstrapStateLoadResult launcherState,
-        StateFileObservation<VersionManagerStateLoadResult> appState,
-        StateFileObservation<LauncherBootstrapStateLoadResult> launcherObservation,
-        StateFileObservation<RawFileEvidence> marker,
-        string treeRoot,
         WindowsStableOwnedTreeSnapshot? treeSnapshot,
         string treeInventory,
         string stagingInventory,
         string stagingDigest,
         WindowsStableTreeLimits limits)
     {
+        var (transaction, admission, treeRoot, appState, launcherObservation, marker) = observation;
+        LauncherBootstrapStateLoadResult launcherState = launcherObservation.Value!;
         string treeDigest = treeSnapshot is null ? "absent" : ProofDigest(treeInventory);
         var token = new FileSystemRecoveryToken(
             _statePath,
@@ -353,5 +327,10 @@ public sealed partial class FileSystemManagedSetupRecoveryExecution
         ManagedVersionAdmission Admission, string TreeRoot,
         StateFileObservation<VersionManagerStateLoadResult> Application,
         StateFileObservation<LauncherBootstrapStateLoadResult> Launcher,
-        StateFileObservation<RawFileEvidence> Marker);
+        StateFileObservation<RawFileEvidence> Marker)
+    {
+        internal bool IsStatePairMissing =>
+            Application.Value!.Issue == VersionManagerStateLoadIssue.Missing &&
+            Launcher.Value!.Issue == LauncherBootstrapStateLoadIssue.Missing;
+    }
 }

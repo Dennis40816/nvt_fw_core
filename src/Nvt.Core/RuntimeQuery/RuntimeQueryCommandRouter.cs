@@ -5,7 +5,6 @@ namespace Nvt.Core.RuntimeQuery;
 /// <summary>Checks requests and routes command names to the caller's handlers.</summary>
 public sealed partial class RuntimeQueryCommandRouter
 {
-    private readonly Dictionary<string, Func<RuntimeQueryInvocation, IReadOnlyDictionary<string, string>?, CancellationToken, Task<RuntimeQueryResponseEnvelope>>>? _handlers;
     private readonly IReadOnlyDictionary<string, Func<IReadOnlyDictionary<string, string>?, CancellationToken, Task<RuntimeQueryResponseEnvelope>>>? _argumentHandlers;
     private readonly Dictionary<string, RuntimeQueryCommand>? _commands;
     private readonly bool _requireConfirmation;
@@ -24,7 +23,6 @@ public sealed partial class RuntimeQueryCommandRouter
     public RuntimeQueryCommandRouter(IReadOnlyList<RuntimeQueryCommand> commands, bool requireConfirmation)
     {
         ArgumentNullException.ThrowIfNull(commands);
-        var handlers = new Dictionary<string, Func<RuntimeQueryInvocation, IReadOnlyDictionary<string, string>?, CancellationToken, Task<RuntimeQueryResponseEnvelope>>>(StringComparer.Ordinal);
         var definitions = new Dictionary<string, RuntimeQueryCommand>(StringComparer.Ordinal);
         var names = new string[commands.Count];
         for (var index = 0; index < commands.Count; index++)
@@ -38,12 +36,10 @@ public sealed partial class RuntimeQueryCommandRouter
                 throw new ArgumentException("Command names must be trimmed and lowercase invariant.", nameof(commands));
             }
 
-            handlers.Add(command.Name, command.Handler);
             definitions.Add(command.Name, command);
             names[index] = command.Name;
         }
 
-        _handlers = handlers;
         _commands = definitions;
         _requireConfirmation = requireConfirmation;
         RegisteredCommands = Array.AsReadOnly(names);
@@ -87,11 +83,11 @@ public sealed partial class RuntimeQueryCommandRouter
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var command = commandText?.Trim().ToLowerInvariant();
-        Func<RuntimeQueryInvocation, IReadOnlyDictionary<string, string>?, CancellationToken, Task<RuntimeQueryResponseEnvelope>>? handler = null;
+        string? command = commandText?.Trim().ToLowerInvariant();
+        RuntimeQueryCommand? definition = null;
         Func<IReadOnlyDictionary<string, string>?, CancellationToken, Task<RuntimeQueryResponseEnvelope>>? argumentHandler = null;
-        if (string.IsNullOrWhiteSpace(command) || !(_handlers is not null
-            ? _handlers.TryGetValue(command, out handler)
+        if (string.IsNullOrWhiteSpace(command) || !(_commands is not null
+            ? _commands.TryGetValue(command, out definition)
             : _argumentHandlers!.TryGetValue(command, out argumentHandler)))
         {
             return Task.FromResult(RuntimeQueryResponseEnvelope.Failure(
@@ -99,16 +95,16 @@ public sealed partial class RuntimeQueryCommandRouter
                 message: $"Unknown query command '{commandText}'."));
         }
 
-        if (!isStartup && _commands?.GetValueOrDefault(command)?.StartupPhase == RuntimeQueryStartupPhase.BeforeFirstFrame)
+        if (!isStartup && definition?.StartupPhase == RuntimeQueryStartupPhase.BeforeFirstFrame)
         {
             return Task.FromResult(RuntimeQueryResponseEnvelope.Failure(
                 code: "STARTUP_ONLY",
                 message: $"Command '{command}' can be used only at startup."));
         }
 
-        if (_requireConfirmation)
+        if (_requireConfirmation && definition is not null)
         {
-            if (_commands![command].Risk == RuntimeQueryCommandRisk.WritesData)
+            if (definition.Risk == RuntimeQueryCommandRisk.WritesData)
             {
                 var confirmed = startupConfirmed;
                 RuntimeQueryResponseEnvelope? error = null;
@@ -128,7 +124,7 @@ public sealed partial class RuntimeQueryCommandRouter
                 }
             }
 
-            if (!isStartup && args is not null && !_commands![command].ReceivesConfirmation)
+            if (!isStartup && args is not null && !definition.ReceivesConfirmation)
             {
                 var handlerArgs = new Dictionary<string, string>(StringComparer.Ordinal);
                 foreach (var argument in args)
@@ -144,8 +140,8 @@ public sealed partial class RuntimeQueryCommandRouter
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        return _handlers is not null
-            ? handler!(isStartup ? RuntimeQueryInvocation.Startup : RuntimeQueryInvocation.Runtime, args, cancellationToken)
+        return definition is not null
+            ? definition.Handler(isStartup ? RuntimeQueryInvocation.Startup : RuntimeQueryInvocation.Runtime, args, cancellationToken)
             : argumentHandler!(args, cancellationToken);
     }
 }

@@ -55,15 +55,37 @@ public sealed partial class SystemExternalProcessRunner
 
             TerminalSignal signal = await WaitForTerminalSignalAsync(timeout, cancellationToken).ConfigureAwait(false);
             CleanupSchedule schedule = seams.Timing.Schedule(seams.Time.GetTimestamp(), seams.Time.TimestampFrequency);
+            ExternalProcessCleanup cleanup = await CleanUpAsync(signal, schedule).ConfigureAwait(false);
+            if (cancellationToken.IsCancellationRequested)
+            {
+                Notify(ExternalProcessRunnerPhase.Returning);
+                throw new OperationCanceledException(
+                    $"The external process run was canceled; observed cleanup: {cleanup}.",
+                    innerException: null,
+                    cancellationToken);
+            }
+
+            var result = new ExternalProcessResult(
+                signal == TerminalSignal.NaturalExit ? process.ExitCode : -1,
+                signal == TerminalSignal.Timeout,
+                TextOf(_stdout),
+                TextOf(_stderr))
+            {
+                Cleanup = cleanup,
+            };
+            Notify(ExternalProcessRunnerPhase.Returning);
+            return result;
+        }
+
+        private async Task<ExternalProcessCleanup> CleanUpAsync(TerminalSignal signal, CleanupSchedule schedule)
+        {
             Task streams = Settled(_stdout, _stderr);
 
             bool heldAfterExit = false;
             if (signal == TerminalSignal.NaturalExit)
             {
-                await WaitUntilAsync(
-                        Task.WhenAny(streams, _cancellationSignal.Task),
-                        schedule.HeldOutputGraceAt)
-                    .ConfigureAwait(false);
+                Task drainOrCancellation = Task.WhenAny([streams, _cancellationSignal.Task]);
+                await WaitUntilAsync(drainOrCancellation, schedule.HeldOutputGraceAt).ConfigureAwait(false);
                 if (!streams.IsCompleted)
                 {
                     heldAfterExit = !_cancellationSignal.Task.IsCompleted;
@@ -94,26 +116,7 @@ public sealed partial class SystemExternalProcessRunner
             // within the same deadline so a just-finishing CancelAsync cannot cause a spurious Detached phase.
             await WaitUntilAsync(Settled([.. TerminalWork(streams), readersStopping]), schedule.DeadlineAt).ConfigureAwait(false);
 
-            ExternalProcessCleanup cleanup = Classify(heldAfterExit);
-            if (cancellationToken.IsCancellationRequested)
-            {
-                Notify(ExternalProcessRunnerPhase.Returning);
-                throw new OperationCanceledException(
-                    $"The external process run was canceled; observed cleanup: {cleanup}.",
-                    innerException: null,
-                    cancellationToken);
-            }
-
-            var result = new ExternalProcessResult(
-                signal == TerminalSignal.NaturalExit ? process.ExitCode : -1,
-                signal == TerminalSignal.Timeout,
-                TextOf(_stdout),
-                TextOf(_stderr))
-            {
-                Cleanup = cleanup,
-            };
-            Notify(ExternalProcessRunnerPhase.Returning);
-            return result;
+            return Classify(heldAfterExit);
         }
 
         /// <summary>Always runs from the runner's finally block; returns without waiting for detached work.</summary>
