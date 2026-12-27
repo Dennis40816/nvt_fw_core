@@ -1,7 +1,9 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
 using Nvt.Core.Launcher.Recovery;
+using Nvt.Core.Launcher.Repository;
 using Nvt.Core.Launcher.Setup;
+using Nvt.Core.Tests.Launcher.Repository;
 using Xunit;
 
 namespace Nvt.Core.Tests.Launcher.Recovery;
@@ -47,7 +49,7 @@ public sealed class ManagedSetupMaterializerTests
         Assert.Equal("owner-data", await SetupFixture.TextAsync(sentinel));
     }
 
-    /// <summary>Cancellation after native marker creation releases all held handles.</summary>
+    /// <summary>Cancellation after native marker creation removes the marker and releases all held handles.</summary>
     [Fact]
     public async Task MarkerWriteCancellationReleasesNativeHandle()
     {
@@ -60,6 +62,8 @@ public sealed class ManagedSetupMaterializerTests
         };
         await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
             await fixture.MaterializeAsync(hooks, token: cancellation.Token));
+        Assert.False(File.Exists(fixture.MarkerPath));
+        SetupFixture.Write(fixture.MarkerPath, "replacement");
         string displaced = fixture.MarkerPath + ".displaced";
         new FileInfo(fixture.MarkerPath).MoveTo(displaced);
         Assert.True(File.Exists(displaced));
@@ -67,7 +71,141 @@ public sealed class ManagedSetupMaterializerTests
         Directory.Move(fixture.Parent + ".moved", fixture.Parent);
     }
 
-    /// <summary>A failure before promotion retains the exact marker and owned staging.</summary>
+    /// <summary>Cancellation at the first phase change leaves the complete staging marker.</summary>
+    [Fact]
+    public async Task CancelledPromotionMarkerWritePreservesStagingMarker()
+    {
+        SetupFixture.RequireNative();
+        using var fixture = new SetupFixture();
+        using var cancellation = new CancellationTokenSource();
+        var hooks = CancelBeforeMarkerWrite(ManagedSetupBoundary.BeforeRootPromotedMarkerWrite, cancellation);
+
+        var result = await fixture.MaterializeAsync(hooks, token: cancellation.Token);
+
+        Assert.Equal(ManagedFirstInstallationMaterializationIssue.RecoveryRequired, result.Issue);
+        var fact = await fixture.Probe().ObserveAsync(fixture.Root, fixture.StatePath, TestContext.Current.CancellationToken);
+        Assert.Equal(ManagedSetupRecoveryFactKind.Exact, fact.Kind);
+        Assert.Equal(ManagedSetupRecoveryPhase.Staging, fact.Transaction?.Phase);
+    }
+
+    /// <summary>Cancellation before Bootstrap launch leaves the promoted root's marker readable.</summary>
+    [Fact]
+    public async Task CancelledBootstrapMarkerWritePreservesPromotedMarker()
+    {
+        SetupFixture.RequireNative();
+        using var fixture = new SetupFixture();
+        using var cancellation = new CancellationTokenSource();
+        var hooks = CancelBeforeMarkerWrite(ManagedSetupBoundary.BeforeBootstrapLaunchMarkerWrite, cancellation);
+        var result = await fixture.MaterializeAsync(hooks);
+        Assert.True(result.IsSuccess, result.Issue.ToString());
+
+        using (var installation = result.Installation!)
+        {
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
+                await installation.RecordBootstrapLaunchAsync(cancellation.Token));
+        }
+
+        var fact = await fixture.Probe().ObserveAsync(fixture.Root, fixture.StatePath, TestContext.Current.CancellationToken);
+        Assert.Equal(ManagedSetupRecoveryFactKind.Exact, fact.Kind);
+        Assert.Equal(ManagedSetupRecoveryPhase.RootPromoted, fact.Transaction?.Phase);
+    }
+
+    private static ManagedSetupTestHooks CancelBeforeMarkerWrite(
+        ManagedSetupBoundary boundary, CancellationTokenSource cancellation) => new()
+        {
+            BoundaryReached = observed =>
+            {
+                if (observed == boundary) cancellation.Cancel();
+            },
+        };
+
+    /// <summary>Cancellation between copies removes owned staging unless the container has a foreign child.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CancelledLauncherCopyRespectsContainerOwnershipAsync(bool foreignChild)
+    {
+        SetupFixture.RequireNative();
+        using var fixture = new SetupFixture();
+        using var cancellation = new CancellationTokenSource();
+        string sentinel = Path.Combine(fixture.StagingPath, "keep.txt");
+        using var payload = new TestPayloadCapture(SetupFixture.PayloadIdentity())
+        {
+            AfterLauncherCopy = () =>
+            {
+                if (foreignChild) SetupFixture.Write(sentinel, "owner-data");
+                cancellation.Cancel();
+            },
+        };
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
+            await fixture.MaterializeAsync(payload: payload, token: cancellation.Token));
+
+        Assert.Equal(1, payload.CopyCount);
+        Assert.Equal(0, fixture.Repository.InstallCount);
+        Assert.False(Directory.Exists(fixture.Root));
+        if (foreignChild)
+        {
+            Assert.Equal("owner-data", await SetupFixture.TextAsync(sentinel));
+            ManagedSetupMarker marker = Assert.IsType<ManagedSetupMarker>(
+                fixture.Codec.Decode(await SetupFixture.ReadAsync(fixture.MarkerPath)));
+            Assert.Equal("staging", marker.Phase);
+            string staged = Path.Combine(fixture.StagingPath, marker.TransactionId);
+            string launcher = Path.Combine(staged, SetupFixture.Layout.DistributionLauncherFileName);
+            Assert.Equal("distribution-launcher", await SetupFixture.TextAsync(launcher));
+            return;
+        }
+        Assert.False(File.Exists(fixture.MarkerPath));
+        Assert.False(Directory.Exists(fixture.StagingPath));
+        ManagedFirstInstallationMaterializationResult retry = await fixture.MaterializeAsync();
+        using IManagedPromotedFirstInstallation? installation = retry.Installation;
+        Assert.True(retry.IsSuccess, retry.Issue.ToString());
+    }
+
+    /// <summary>Cancellation or an I/O failure during extraction allows a fresh install in the same folder.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task InterruptedPackageExtractionRemovesStagingAndAllowsRetryAsync(bool cancel)
+    {
+        SetupFixture.RequireNative();
+        using var cancellation = new CancellationTokenSource();
+        bool extractionStarted = false;
+        using var repository = new RepositoryFixture(operations: new RepositoryOperations
+        {
+            WrapExtractionDestination = (_, stream) =>
+            {
+                extractionStarted = true;
+                if (!cancel) throw new IOException("Package write failed.");
+                cancellation.Cancel();
+                return stream;
+            },
+        });
+        using var fixture = new SetupFixture(installedPackage: repository.Package);
+
+        if (cancel)
+        {
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
+                await fixture.MaterializeAsync(repository, new(), cancellation.Token));
+        }
+        else
+        {
+            ManagedFirstInstallationMaterializationResult result = await fixture.MaterializeAsync(repository, new());
+            Assert.Null(result.Installation);
+            Assert.Equal(ManagedFirstInstallationMaterializationIssue.PromotionFailed, result.Issue);
+        }
+
+        Assert.True(extractionStarted);
+        Assert.False(Directory.Exists(fixture.Root));
+        Assert.False(File.Exists(fixture.MarkerPath));
+        Assert.False(Directory.Exists(fixture.StagingPath));
+        using var retryRepository = new RepositoryFixture(repository.Package);
+        ManagedFirstInstallationMaterializationResult retry = await fixture.MaterializeAsync(retryRepository, new());
+        using IManagedPromotedFirstInstallation? installation = retry.Installation;
+        Assert.True(retry.IsSuccess, retry.Issue.ToString());
+    }
+
+    /// <summary>A mismatched launcher prevents proving ownership of the staged contents.</summary>
     [Fact]
     public async Task PrePromotionFailureRetainsMarkerAndOwnedStaging()
     {

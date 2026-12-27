@@ -2,7 +2,6 @@
 
 using System.ComponentModel;
 using System.Diagnostics;
-using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
@@ -69,14 +68,12 @@ public sealed partial class ManagedProcessLifetimeLease : IDisposable
         string statePath,
         ManagedProcessLifetimeKind kind)
     {
-        _ = Acquire(protocol, statePath, kind, out ManagedProcessLifetimeLease? lease);
-        return lease;
+        return Acquire(protocol, statePath, GetSuffix(kind), out _);
     }
 
     internal static ManagedProcessLifetimeLease? TryAcquire(ManagedLifetimeProtocol protocol, string statePath, string suffix)
     {
-        _ = Acquire(protocol, statePath, suffix, out ManagedProcessLifetimeLease? lease);
-        return lease;
+        return Acquire(protocol, statePath, suffix, out _);
     }
 
     /// <summary>Tries to acquire the lifetime lease of one kind and reports why it failed.</summary>
@@ -91,33 +88,34 @@ public sealed partial class ManagedProcessLifetimeLease : IDisposable
         ManagedProcessLifetimeKind kind,
         out ManagedProcessLifetimeLease? lease)
     {
-        return Acquire(protocol, statePath, GetSuffix(kind), out lease);
+        lease = Acquire(protocol, statePath, GetSuffix(kind), out ManagedProcessLifetimeLeaseAcquisitionOutcome outcome);
+        return outcome;
     }
 
-    [SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification =
-        "Successful lifetime ownership transfers through the acquisition out parameter.")]
-    private static ManagedProcessLifetimeLeaseAcquisitionOutcome Acquire(
+    private static ManagedProcessLifetimeLease? Acquire(
         ManagedLifetimeProtocol protocol,
         string statePath,
         string suffix,
-        out ManagedProcessLifetimeLease? lease)
+        out ManagedProcessLifetimeLeaseAcquisitionOutcome outcome)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(statePath);
         ArgumentException.ThrowIfNullOrWhiteSpace(suffix);
-        lease = null;
+        outcome = ManagedProcessLifetimeLeaseAcquisitionOutcome.Unavailable;
         if (!OperatingSystem.IsWindows())
         {
-            return ManagedProcessLifetimeLeaseAcquisitionOutcome.Unavailable;
+            return null;
         }
         FileStream? stream = null;
         SafeFileHandle? job = null;
         try
         {
             string normalizedStatePath = Path.GetFullPath(statePath);
-            string path = normalizedStatePath + suffix;
-            _ = Directory.CreateDirectory(Path.GetDirectoryName(path) ??
-                throw new ArgumentException("Lifetime lease has no parent directory.", nameof(statePath)));
-            stream = new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+            stream = AcquireLeaseFile(normalizedStatePath, suffix, out ManagedProcessLifetimeLeaseAcquisitionOutcome fileOutcome);
+            if (stream is null)
+            {
+                outcome = fileOutcome;
+                return null;
+            }
             _ = SetHandleInformation(
                     stream.SafeFileHandle.DangerousGetHandle(),
                     HandleFlagInherit,
@@ -131,33 +129,50 @@ public sealed partial class ManagedProcessLifetimeLease : IDisposable
             job = OpenOrCreateJob(jobName);
             if (job is null)
             {
-                return ManagedProcessLifetimeLeaseAcquisitionOutcome.Unavailable;
+                return null;
             }
-            lease = new ManagedProcessLifetimeLease(
-                protocol,
-                stream,
-                job,
-                jobName,
-                normalizedStatePath,
-                kind);
+            var lease = new ManagedProcessLifetimeLease(protocol, stream, job, jobName, normalizedStatePath, kind);
             stream = null;
             job = null;
-            return ManagedProcessLifetimeLeaseAcquisitionOutcome.Acquired;
+            outcome = ManagedProcessLifetimeLeaseAcquisitionOutcome.Acquired;
+            return lease;
         }
-        catch (IOException exception) when ((exception.HResult & 0xffff) is 32 or 33)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or Win32Exception)
         {
-            return ManagedProcessLifetimeLeaseAcquisitionOutcome.Busy;
-        }
-        catch (Exception exception) when (exception is
-            IOException or UnauthorizedAccessException or Win32Exception)
-        {
-            return ManagedProcessLifetimeLeaseAcquisitionOutcome.Unavailable;
+            return null;
         }
         finally
         {
             stream?.Dispose();
             job?.Dispose();
         }
+    }
+
+    // A direct Bootstrap already runs in its own process. Only the parent of a supervised start needs a Job.
+    internal static FileStream? AcquireDirectBootstrap(string statePath, out ManagedProcessLifetimeLeaseAcquisitionOutcome outcome)
+    {
+        return AcquireLeaseFile(statePath, BootstrapSuffix, out outcome);
+    }
+
+    private static FileStream? AcquireLeaseFile(string statePath, string suffix, out ManagedProcessLifetimeLeaseAcquisitionOutcome outcome)
+    {
+        try
+        {
+            string path = statePath + suffix;
+            _ = Directory.CreateDirectory(Path.GetDirectoryName(path) ??
+                throw new ArgumentException("Lifetime lease has no parent directory.", nameof(statePath)));
+            outcome = ManagedProcessLifetimeLeaseAcquisitionOutcome.Acquired;
+            return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        }
+        catch (IOException exception) when (FileSystemVersionManagerWriteLease.IsSharingViolation(exception))
+        {
+            outcome = ManagedProcessLifetimeLeaseAcquisitionOutcome.Busy;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            outcome = ManagedProcessLifetimeLeaseAcquisitionOutcome.Unavailable;
+        }
+        return null;
     }
 
     internal static ManagedProcessLifetimeStatus GetStatus(ManagedLifetimeProtocol protocol, string statePath, string suffix)

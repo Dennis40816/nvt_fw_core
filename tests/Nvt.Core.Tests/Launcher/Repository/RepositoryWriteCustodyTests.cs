@@ -152,7 +152,7 @@ public sealed class RepositoryWriteCustodyTests
         fixture.AssertEmptyStaging();
     }
 
-    /// <summary>Cancellation after promotion rolls back the held final tree and preserves a reused staging name.</summary>
+    /// <summary>A reused staging name blocks rollback and leaves the complete version available for retry.</summary>
     [Fact]
     public async Task PromotedTreeCancellationPreservesForeignStagingReplacement()
     {
@@ -171,12 +171,15 @@ public sealed class RepositoryWriteCustodyTests
                 cancellation.Cancel();
             },
         });
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
-            await fixture.Repository.InstallAsync(fixture.ManagedRoot, fixture.SourceRoot, fixture.Package.Candidate,
-                cancellation.Token));
-        Assert.False(Directory.Exists(fixture.VersionRoot));
+        var result = await fixture.Repository.InstallAsync(fixture.ManagedRoot, fixture.SourceRoot,
+            fixture.Package.Candidate, cancellation.Token);
+
+        Assert.Equal(ManagedVersionInstallIssue.CleanupIncomplete, result.Issue);
         Assert.NotNull(foreign);
         Assert.Equal("foreign", await TestFiles.ReadAllTextAsync(foreign, TestContext.Current.CancellationToken));
+        var retry = await fixture.InstallAsync();
+        Assert.True(retry.IsSuccess);
+        Assert.True(retry.WasAlreadyInstalled);
     }
 
     /// <summary>A captured plan retains the package file's sharing custody until extraction finishes.</summary>

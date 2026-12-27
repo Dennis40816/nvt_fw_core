@@ -24,6 +24,7 @@ byte[] bytes = JsonSerializer.SerializeToUtf8Bytes(snapshot, options);
 
 [`LocalJsonDocument`](../../../src/Nvt.Core/Persistence/LocalJsonDocument.cs) 提供既有本機狀態 JSON 選項、由 host 傳入的目錄／檔名組合，以及 UTF-8 與帶 BOM 的 UTF-16／UTF-32 串流反序列化。輸入 stream 必須可 seek，且讀取後保持開啟。檔案寫入、原子替換、大小上限、schema 與 fallback 政策仍由 host 負責。原始抽取變更 namespace、公開可見性、版權標頭與 API 文件。
 副本工廠現在隔離可變的序列化組態。
+`DeserializeAsync` 從讀取編碼前綴開始，就使用呼叫端的取消權杖進行非同步讀取。
 
 ## 嚴格 JSON 反序列化
 

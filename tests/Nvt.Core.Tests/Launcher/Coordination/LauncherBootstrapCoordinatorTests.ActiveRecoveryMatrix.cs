@@ -117,9 +117,15 @@ public sealed partial class LauncherBootstrapCoordinatorTests
         Assert.Equal(launcherPhase, launcherStore.Current!.Pending?.Phase);
     }
 
-    /// <summary>Two ordinary active guards are ambiguous and neither may be cleared.</summary>
-    [Fact]
-    public async Task DualActiveGuardsRemainFailClosedWithoutLifetimeInspection()
+    /// <summary>Either unconfirmed exit preserves both ordinary attempts and blocks a second launch.</summary>
+    [Theory]
+    [InlineData(ManagedProcessLifetimeStatus.Active, ManagedProcessLifetimeStatus.Exited)]
+    [InlineData(ManagedProcessLifetimeStatus.Unavailable, ManagedProcessLifetimeStatus.Exited)]
+    [InlineData(ManagedProcessLifetimeStatus.Exited, ManagedProcessLifetimeStatus.Active)]
+    [InlineData(ManagedProcessLifetimeStatus.Exited, ManagedProcessLifetimeStatus.Unavailable)]
+    public async Task DualActiveGuardsRemainWhenEitherExitIsUnconfirmed(
+        ManagedProcessLifetimeStatus appLifetime,
+        ManagedProcessLifetimeStatus launcherLifetime)
     {
         var appStore = new RecordingAppStateStore(
             VersionActivationPolicy.RecordActiveLaunch(AppState(_app100)));
@@ -127,6 +133,8 @@ public sealed partial class LauncherBootstrapCoordinatorTests
             LauncherBootstrapState.Create(Root, _launcher100, _launcher100, pending: null, failed: null)
                 .RecordActiveLaunch());
         var process = new RecordingLauncherProcess(LauncherProcessStartOutcome.Ready);
+        process.ApplicationLifetimeStatuses.Enqueue(appLifetime);
+        process.LauncherLifetimeStatuses.Enqueue(launcherLifetime);
 
         LauncherBootstrapResult result = await Create(
             appStore,
@@ -135,68 +143,95 @@ public sealed partial class LauncherBootstrapCoordinatorTests
             process).RunAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(LauncherBootstrapOutcome.AppMutationPending, result.Outcome);
+        Assert.Null(result.FailedLauncher);
+        Assert.Empty(appLifetime == ManagedProcessLifetimeStatus.Exited
+            ? process.LauncherLifetimeStatuses
+            : process.ApplicationLifetimeStatuses);
         Assert.Empty(process.Started);
         Assert.Equal(0, appStore.SaveCount);
         Assert.Equal(0, launcherStore.SaveCount);
     }
 
-    /// <summary>An application active guard cannot be cleared across a launcher candidate or rollback journal.</summary>
+    /// <summary>Launcher recovery waits for both exits before clearing the ordinary app attempt.</summary>
     [Theory]
-    [InlineData((int)LauncherActivationPhase.CandidateLaunchRecorded)]
-    [InlineData((int)LauncherActivationPhase.RollbackLaunchRecorded)]
-    public async Task ApplicationActiveGuardWithLauncherRecoveryJournalRemainsFailClosed(
-        int launcherPhaseValue)
+    [InlineData(LauncherActivationPhase.CandidateLaunchRecorded, ManagedProcessLifetimeStatus.Exited, ManagedProcessLifetimeStatus.Active)]
+    [InlineData(LauncherActivationPhase.CandidateLaunchRecorded, ManagedProcessLifetimeStatus.Exited, ManagedProcessLifetimeStatus.Unavailable)]
+    [InlineData(LauncherActivationPhase.CandidateLaunchRecorded, ManagedProcessLifetimeStatus.Active, ManagedProcessLifetimeStatus.Exited)]
+    [InlineData(LauncherActivationPhase.CandidateLaunchRecorded, ManagedProcessLifetimeStatus.Unavailable, ManagedProcessLifetimeStatus.Exited)]
+    [InlineData(LauncherActivationPhase.RollbackLaunchRecorded, ManagedProcessLifetimeStatus.Exited, ManagedProcessLifetimeStatus.Active)]
+    [InlineData(LauncherActivationPhase.RollbackLaunchRecorded, ManagedProcessLifetimeStatus.Exited, ManagedProcessLifetimeStatus.Unavailable)]
+    [InlineData(LauncherActivationPhase.RollbackLaunchRecorded, ManagedProcessLifetimeStatus.Active, ManagedProcessLifetimeStatus.Exited)]
+    [InlineData(LauncherActivationPhase.RollbackLaunchRecorded, ManagedProcessLifetimeStatus.Unavailable, ManagedProcessLifetimeStatus.Exited)]
+    public async Task ApplicationActiveGuardWithLauncherRecoveryJournalWaitsForBothExits(
+        LauncherActivationPhase launcherPhase,
+        ManagedProcessLifetimeStatus appLifetime,
+        ManagedProcessLifetimeStatus launcherLifetime)
     {
-        LauncherActivationPhase launcherPhase = (LauncherActivationPhase)launcherPhaseValue;
-        LauncherBootstrapState launcherState = LauncherBootstrapState.Create(
-                Root,
-                _launcher100,
-                _launcher100,
-                pending: null,
-                failed: null)
-            .Begin(_launcher101)
-            .RecordCandidateLaunch();
-        if (launcherPhase == LauncherActivationPhase.RollbackLaunchRecorded)
-        {
-            launcherState = launcherState.RecordRollbackLaunch();
-        }
+        PendingLauncherActivation pending = PendingLauncherActivation.Create(
+            _launcher101, _launcher100, _launcher100, launcherPhase);
         var appStore = new RecordingAppStateStore(
             VersionActivationPolicy.RecordActiveLaunch(AppState(_app100)));
-        var launcherStore = new RecordingLauncherStateStore(launcherState);
+        var launcherStore = new RecordingLauncherStateStore(
+            LauncherBootstrapState.Create(Root, _launcher100, _launcher100, pending, failed: null));
         var process = new RecordingLauncherProcess(LauncherProcessStartOutcome.Ready);
+        process.ApplicationLifetimeStatuses.Enqueue(appLifetime);
+        process.LauncherLifetimeStatuses.Enqueue(launcherLifetime);
+        LauncherBootstrapCoordinator coordinator = Create(
+            appStore, launcherStore, new RecordingLauncherRepository(_launcher100, _launcher101), process);
 
-        LauncherBootstrapResult result = await Create(
-            appStore,
-            launcherStore,
-            new RecordingLauncherRepository(_launcher100, _launcher101),
-            process).RunAsync(TestContext.Current.CancellationToken);
+        LauncherBootstrapResult blocked = await coordinator.RunAsync(TestContext.Current.CancellationToken);
 
-        Assert.Equal(LauncherBootstrapOutcome.AppMutationPending, result.Outcome);
+        Assert.Equal(LauncherBootstrapOutcome.AppMutationPending, blocked.Outcome);
+        Assert.Null(blocked.FailedLauncher);
         Assert.Empty(process.Started);
         Assert.Equal(0, appStore.SaveCount);
         Assert.Equal(0, launcherStore.SaveCount);
+
+        process.LauncherLifetimeStatuses.Enqueue(ManagedProcessLifetimeStatus.Exited);
+        process.ApplicationLifetimeStatuses.Enqueue(ManagedProcessLifetimeStatus.Exited);
+        LauncherBootstrapResult recovered = await coordinator.RunAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(LauncherBootstrapOutcome.RolledBack, recovered.Outcome);
+        Assert.Equal(_launcher100, Assert.Single(process.Started));
+        Assert.Equal(_launcher101, recovered.FailedLauncher);
+        Assert.Equal(1, appStore.SaveCount);
+        Assert.Null(appStore.ReadyState.PendingActivation);
+        Assert.Equal(launcherPhase == LauncherActivationPhase.CandidateLaunchRecorded ? 2 : 1, launcherStore.SaveCount);
+        Assert.Null(launcherStore.Current!.Pending);
     }
 
-    /// <summary>A launcher active guard cannot bypass an unrecorded application request.</summary>
-    [Fact]
-    public async Task LauncherActiveGuardWithRequestedApplicationRemainsFailClosed()
+    /// <summary>An exited Launcher can retry the same application request after an interrupted start.</summary>
+    [Theory]
+    [InlineData(ManagedProcessLifetimeStatus.Active)]
+    [InlineData(ManagedProcessLifetimeStatus.Unavailable)]
+    public async Task LauncherActiveGuardWithRequestedApplicationWaitsForExit(ManagedProcessLifetimeStatus lifetime)
     {
         var appStore = new RecordingAppStateStore(AppStateWithPendingActivation());
         var launcherStore = new RecordingLauncherStateStore(
             LauncherBootstrapState.Create(Root, _launcher100, _launcher100, pending: null, failed: null)
                 .RecordActiveLaunch());
         var process = new RecordingLauncherProcess(LauncherProcessStartOutcome.Ready);
+        process.LauncherLifetimeStatuses.Enqueue(lifetime);
+        process.LauncherLifetimeStatuses.Enqueue(ManagedProcessLifetimeStatus.Exited);
+        LauncherBootstrapCoordinator coordinator = Create(
+            appStore, launcherStore, new RecordingLauncherRepository(_launcher100), process);
 
-        LauncherBootstrapResult result = await Create(
-            appStore,
-            launcherStore,
-            new RecordingLauncherRepository(_launcher100),
-            process).RunAsync(TestContext.Current.CancellationToken);
+        LauncherBootstrapResult blocked = await coordinator.RunAsync(TestContext.Current.CancellationToken);
 
-        Assert.Equal(LauncherBootstrapOutcome.AppMutationPending, result.Outcome);
+        Assert.Equal(LauncherBootstrapOutcome.AppMutationPending, blocked.Outcome);
+        Assert.Null(blocked.FailedLauncher);
         Assert.Empty(process.Started);
         Assert.Equal(0, appStore.SaveCount);
         Assert.Equal(0, launcherStore.SaveCount);
+
+        LauncherBootstrapResult recovered = await coordinator.RunAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(LauncherBootstrapOutcome.Ready, recovered.Outcome);
+        Assert.Equal([_launcher100], process.Started);
+        Assert.Equal(0, appStore.SaveCount);
+        Assert.Equal(VersionActivationPhase.Requested, appStore.ReadyState.PendingActivation?.Phase);
+        Assert.Equal(3, launcherStore.SaveCount);
+        Assert.Null(launcherStore.Current!.Pending);
     }
 
     /// <summary>A power cut while clearing the Desktop guard preserves the exact active attempt.</summary>

@@ -89,7 +89,7 @@ public sealed partial class VersionManagementExperience
         lock (_generationSync)
         {
             if (!OwnsCheck(check)) { return RequirePublishedSnapshotUnderLock(); }
-            VersionManagementSnapshot prior = check.Prior;
+            VersionManagementSnapshot prior = _current!;
             bool prompt = isAutomatic && verified is not null && _session.TryPublishAutomaticPrompt(
                 check.Generation, prior.State!.ActiveVersion ?? _services.CurrentAppVersion, verified);
             VersionSourceStatus status = loaded.IsSuccess && selected is null
@@ -144,7 +144,7 @@ public sealed partial class VersionManagementExperience
             await transaction.LoadClearLauncherFenceAsync(cancellationToken).ConfigureAwait(false) is null)
         {
             _ = transaction.PublishStateUnavailable();
-            return PublishStateUnavailable();
+            return PublishedSnapshot();
         }
         _ = await transaction.ReloadAsync(cancellationToken).ConfigureAwait(false);
         VersionManagementSnapshot current = PublishedSnapshot();
@@ -152,7 +152,7 @@ public sealed partial class VersionManagementExperience
         bool registryAware = _services.SourceRegistry is not null || state.SourceRegistryState is not null;
         if (registryAware && await transaction.LoadClearLauncherFenceAsync(cancellationToken).ConfigureAwait(false) is null)
         {
-            return PublishRegistryStateUnavailable(current);
+            return PublishRegistryStateUnavailable();
         }
         VersionSourceRegistryState? registryState = registryAware
             ? new(state.SourceRegistryState?.AcceptedRevision ?? 0, state.SourceRegistryState?.AcceptedDigest, true) : null;
@@ -161,7 +161,7 @@ public sealed partial class VersionManagementExperience
         VersionManagerState proposed = state.WithUpdateSource(committedSource, registryState);
         if (!await transaction.TrySaveAsync(state, proposed, true, cancellationToken).ConfigureAwait(false))
         {
-            return registryAware ? PublishRegistryStateUnavailable(current) : PublishStateUnavailable();
+            return registryAware ? PublishRegistryStateUnavailable() : PublishStateUnavailable();
         }
         lock (_generationSync)
         {
@@ -189,17 +189,6 @@ public sealed partial class VersionManagementExperience
             return verified is null && newer ? VersionSourceStatus.Invalid : VersionSourceStatus.Connected;
         }
         return ResolveCatalogIssueStatus(loaded.Issue);
-    }
-
-    private VersionSourceStatus ResolveInterruptedSourceStatus(VersionManagementSnapshot snapshot)
-    {
-        if (snapshot.State?.UpdateSource is null) { return VersionSourceStatus.NotConfigured; }
-        if (snapshot.Catalog is not null)
-        {
-            bool newer = snapshot.Catalog.FindNewestNewerThan(snapshot.State.ActiveVersion ?? _services.CurrentAppVersion) is not null;
-            return snapshot.VerifiedCandidate is null && newer ? VersionSourceStatus.Invalid : VersionSourceStatus.Connected;
-        }
-        return snapshot.CatalogIssue is { } issue ? ResolveCatalogIssueStatus(issue) : VersionSourceStatus.Offline;
     }
 
     private static VersionSourceStatus ResolveCatalogIssueStatus(UpdateCatalogLoadIssue issue) => issue switch

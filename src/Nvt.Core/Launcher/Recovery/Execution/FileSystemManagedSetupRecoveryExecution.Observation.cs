@@ -38,6 +38,12 @@ public sealed partial class FileSystemManagedSetupRecoveryExecution
                         transaction.ManagedRootIdentity),
                     transaction.TransactionId)
                 : Path.GetFullPath(transaction.ManagedRootIdentity);
+            // Setup can stop between the rename and the marker update. Removal deletes the seed before the
+            // versions directory, so that directory still identifies the final root after an interrupted removal.
+            if (transaction.Phase == ManagedSetupRecoveryPhase.Staging && !Directory.Exists(treeRoot) &&
+                Directory.Exists(Path.Combine(transaction.ManagedRootIdentity,
+                    FileSystemManagedVersionRepository.VersionsDirectoryName)))
+                treeRoot = transaction.ManagedRootIdentity;
         }
         catch (Exception exception) when (exception is
             ArgumentException or IOException or NotSupportedException)
@@ -96,11 +102,11 @@ public sealed partial class FileSystemManagedSetupRecoveryExecution
     private async ValueTask<ManagedSetupRecoveryEvidenceObservation> ObserveInventoryAsync(
         RecoveryObservation observation, CancellationToken cancellationToken)
     {
-        var (transaction, admission, treeRoot, _, _, _) = observation;
+        var (transaction, _, treeRoot, _, _, _) = observation;
         if (observation.IsStatePairMissing)
         {
             PrefixObservation prefix = await ObserveMarkerDerivedPrefixAsync(
-                transaction, admission, admission.Version, treeRoot, cancellationToken).ConfigureAwait(false);
+                observation, cancellationToken).ConfigureAwait(false);
             if (prefix.Issue is { } prefixIssue)
             {
                 return Failure(prefixIssue);
@@ -195,7 +201,7 @@ public sealed partial class FileSystemManagedSetupRecoveryExecution
     {
         StagingObservation staging = await ObserveStagingResidueAsync(
             observation.Transaction,
-            snapshot,
+            observation.IsStagingTree ? snapshot : null,
             cancellationToken).ConfigureAwait(false);
         string treeInventory = await SecureSnapshotProofAsync(
             custody,
@@ -299,7 +305,7 @@ public sealed partial class FileSystemManagedSetupRecoveryExecution
             _statePath,
             transaction.ManagedRootIdentity,
             transaction.TransactionId,
-            transaction.Phase,
+            observation.IsStagingTree,
             admission.Version.ToString(),
             TransactionDigest(transaction),
             treeRoot,
@@ -329,6 +335,9 @@ public sealed partial class FileSystemManagedSetupRecoveryExecution
         StateFileObservation<LauncherBootstrapStateLoadResult> Launcher,
         StateFileObservation<RawFileEvidence> Marker)
     {
+        internal bool IsStagingTree { get; } =
+            !RepositoryPathSafety.PathComparer.Equals(TreeRoot, Transaction.ManagedRootIdentity);
+
         internal bool IsStatePairMissing =>
             Application.Value!.Issue == VersionManagerStateLoadIssue.Missing &&
             Launcher.Value!.Issue == LauncherBootstrapStateLoadIssue.Missing;

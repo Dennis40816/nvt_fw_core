@@ -69,7 +69,7 @@ public sealed partial class FileSystemManagedSetupRecoveryExecution
             return ManagedSetupRecoveryExecutionPortOutcome.ManualInterventionRequired;
         }
         if (action == ManagedSetupRecoveryAction.RemoveIncompleteInstallation &&
-            token.Phase == ManagedSetupRecoveryPhase.Staging)
+            token.IsStagingTree)
         {
             WindowsStableCustodyResult finalRoot =
                 WindowsStablePathCustody.TryAcquireImmutableTreeOrExactMissing(
@@ -152,21 +152,13 @@ public sealed partial class FileSystemManagedSetupRecoveryExecution
         {
             return ManagedSetupRecoveryExecutionPortOutcome.SourceChanged;
         }
-        if (!validateTreeAndStaging)
-        {
-            return token.Phase == ManagedSetupRecoveryPhase.Staging &&
-                !IsExactFinalRootMissing(token, cancellationToken)
-                ? ManagedSetupRecoveryExecutionPortOutcome.ManualInterventionRequired
-                : null;
-        }
-
-        bool absentEarlyStaging = token.Phase == ManagedSetupRecoveryPhase.Staging &&
-            string.IsNullOrEmpty(token.TreeInventory);
-        if (token.Phase == ManagedSetupRecoveryPhase.Staging &&
-            !IsExactFinalRootMissing(token, cancellationToken))
+        if (token.IsStagingTree && !IsExactFinalRootMissing(token, cancellationToken))
         {
             return ManagedSetupRecoveryExecutionPortOutcome.ManualInterventionRequired;
         }
+        if (!validateTreeAndStaging) return null;
+
+        bool absentEarlyStaging = token.IsStagingTree && string.IsNullOrEmpty(token.TreeInventory);
         ExecutionTreeObservation tree = absentEarlyStaging
             ? new(null, string.Empty, "absent", Issue: null)
             : await ObserveExactTreeAsync(
@@ -188,7 +180,7 @@ public sealed partial class FileSystemManagedSetupRecoveryExecution
 
         StagingObservation staging = await ObserveStagingContainerAsync(
             token.ManagedRoot,
-            token.Phase == ManagedSetupRecoveryPhase.Staging ? tree.Snapshot : null,
+            token.IsStagingTree ? tree.Snapshot : null,
             token.TransactionId,
             RecoveryTreeLimits(token),
             cancellationToken).ConfigureAwait(false);

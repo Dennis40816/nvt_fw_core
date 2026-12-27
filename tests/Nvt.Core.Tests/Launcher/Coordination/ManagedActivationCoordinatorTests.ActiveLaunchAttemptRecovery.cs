@@ -39,6 +39,8 @@ public sealed partial class ManagedActivationCoordinatorTests
         Assert.Equal(ManagedLauncherOutcome.TerminationUnconfirmed, first.Outcome);
         Assert.Equal(ManagedLauncherOutcome.TerminationUnconfirmed, second.Outcome);
         Assert.Equal(ManagedLauncherOutcome.TerminationUnconfirmed, unreadable.Outcome);
+        Assert.Equal(ManagedAppVersion.Parse("0.10.5"), second.FailedVersion);
+        Assert.Equal(second.FailedVersion, unreadable.FailedVersion);
         Assert.Equal(ManagedLauncherOutcome.Ready, recovered.Outcome);
         Assert.Equal(["0.10.5", "0.10.5"], process.Starts);
         Assert.Null(store.State.PendingActivation);
@@ -174,7 +176,7 @@ public sealed partial class LauncherBootstrapCoordinatorTests
                 : LauncherLifetimeStatuses;
             return ValueTask.FromResult(
                 statuses.Count == 0
-                    ? ManagedProcessLifetimeStatus.Active
+                    ? ManagedProcessLifetimeStatus.Exited
                     : statuses.Dequeue());
         }
 
@@ -206,6 +208,7 @@ public sealed partial class LauncherBootstrapCoordinatorTests
         var process = new RecordingLauncherProcess(
             LauncherProcessStartOutcome.TerminationUnconfirmed,
             LauncherProcessStartOutcome.Ready);
+        process.LauncherLifetimeStatuses.Enqueue(ManagedProcessLifetimeStatus.Exited);
         process.LauncherLifetimeStatuses.Enqueue(ManagedProcessLifetimeStatus.Active);
         process.LauncherLifetimeStatuses.Enqueue(ManagedProcessLifetimeStatus.Unavailable);
         process.LauncherLifetimeStatuses.Enqueue(ManagedProcessLifetimeStatus.Exited);
@@ -227,6 +230,8 @@ public sealed partial class LauncherBootstrapCoordinatorTests
         Assert.Equal(LauncherBootstrapOutcome.TerminationUnconfirmed, first.Outcome);
         Assert.Equal(LauncherBootstrapOutcome.TerminationUnconfirmed, second.Outcome);
         Assert.Equal(LauncherBootstrapOutcome.TerminationUnconfirmed, unreadable.Outcome);
+        Assert.Equal(_launcher100, second.FailedLauncher);
+        Assert.Equal(second.FailedLauncher, unreadable.FailedLauncher);
         Assert.Equal(LauncherBootstrapOutcome.Ready, recovered.Outcome);
         Assert.Equal([_launcher100, _launcher100], process.Started);
         Assert.Null(launcherStore.Current!.Pending);

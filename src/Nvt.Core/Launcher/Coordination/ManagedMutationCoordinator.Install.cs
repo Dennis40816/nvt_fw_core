@@ -13,8 +13,7 @@ public sealed partial class ManagedMutationCoordinator
         ManagedAppVersion version,
         CancellationToken cancellationToken)
     {
-        ThrowIfDisposed();
-        await _mutation.WaitAsync(cancellationToken).ConfigureAwait(false);
+        await EnterMutationAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             using VersionManagerWriteLeaseResult lease = await AcquireSupersedingWriteLeaseAsync(cancellationToken).ConfigureAwait(false);
@@ -72,8 +71,7 @@ public sealed partial class ManagedMutationCoordinator
             if (existingAdmission is not null)
             {
                 ManagedVersionInventoryReadResult existingInventoryResult = await InventoryAsync(
-                    state,
-                    cancellationToken).ConfigureAwait(false);
+                    _managedRoot, _repository, state, cancellationToken).ConfigureAwait(false);
                 _current = WithInventory(current, state, existingInventoryResult);
                 if (!existingInventoryResult.IsSuccess)
                 {
@@ -106,15 +104,29 @@ public sealed partial class ManagedMutationCoordinator
             }
             VersionManagerState prepared = state.WithPendingMutation(
                 new(ManagedVersionMutationKind.Install, expectedAdmission));
-            if (!await TrySaveAsync(prepared, cancellationToken).ConfigureAwait(false))
+            if (!await TrySaveAsync(_stateStore, prepared, cancellationToken).ConfigureAwait(false))
             {
                 return new(
                     new(null, ManagedVersionInstallIssue.StateUnavailable, WasAlreadyInstalled: false),
                     current);
             }
-            state = prepared;
-            _current = current with { State = state };
+            return await InstallPreparedAsync(
+                current, prepared, sourceRoot, package, expectedAdmission, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            PublishAndReleaseMutation();
+        }
+    }
 
+    private async ValueTask<VersionInstallOperationResult> InstallPreparedAsync(
+        ManagedMutationSnapshot current, VersionManagerState prepared, string sourceRoot,
+        UpdateCatalogVersionSnapshot package, ManagedVersionAdmission expectedAdmission,
+        CancellationToken cancellationToken)
+    {
+        _current = current with { State = prepared };
+        try
+        {
             ManagedVersionInstallResult result = await _repository.InstallAsync(
                 _managedRoot,
                 sourceRoot,
@@ -123,7 +135,7 @@ public sealed partial class ManagedMutationCoordinator
             if (!result.IsSuccess || result.Admission != expectedAdmission)
             {
                 current = await RecoverPendingMutationAndRefreshInventoryAsync(
-                    current, state, cancellationToken).ConfigureAwait(false);
+                    current, prepared, cancellationToken).ConfigureAwait(false);
                 ManagedVersionInstallIssue issue = current.InventoryIssue != ManagedVersionInventoryReadIssue.None ||
                     current.State!.PendingMutation is not null
                     ? ManagedVersionInstallIssue.StateUnavailable
@@ -135,10 +147,9 @@ public sealed partial class ManagedMutationCoordinator
                     _current);
             }
 
-            state = CommitInstall(state, expectedAdmission);
+            VersionManagerState state = CommitInstall(prepared, expectedAdmission);
             ManagedVersionInventoryReadResult inventoryResult = await InventoryAsync(
-                state,
-                cancellationToken).ConfigureAwait(false);
+                _managedRoot, _repository, state, cancellationToken).ConfigureAwait(false);
             if (!inventoryResult.IsSuccess)
             {
                 _current = WithInventory(current, prepared, inventoryResult);
@@ -148,15 +159,14 @@ public sealed partial class ManagedMutationCoordinator
             }
             ManagedVersionInventory inventory = inventoryResult.Inventory!;
             state = MarkRetentionReviewDue(
-                state,
+                _retention, state,
                 inventory,
                 result.IsSuccess && !result.WasAlreadyInstalled);
-            if (!await TrySaveAsync(state, cancellationToken).ConfigureAwait(false))
+            if (!await TrySaveAsync(_stateStore, state, cancellationToken).ConfigureAwait(false))
             {
                 VersionManagerState durablePrepared = prepared;
                 ManagedVersionInventoryReadResult recoveryInventory = await InventoryAsync(
-                    durablePrepared,
-                    cancellationToken).ConfigureAwait(false);
+                    _managedRoot, _repository, durablePrepared, cancellationToken).ConfigureAwait(false);
                 _current = WithInventory(current, durablePrepared, recoveryInventory);
                 return new(
                     new(null, ManagedVersionInstallIssue.StateUnavailable, WasAlreadyInstalled: false),
@@ -170,9 +180,10 @@ public sealed partial class ManagedMutationCoordinator
             };
             return new(result, _current);
         }
-        finally
+        catch (OperationCanceledException)
         {
-            PublishAndReleaseMutation();
+            await RecoverCancelledMutationAsync().ConfigureAwait(false);
+            throw;
         }
     }
 }

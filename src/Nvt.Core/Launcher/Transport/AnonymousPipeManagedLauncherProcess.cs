@@ -209,39 +209,18 @@ public sealed class AnonymousPipeManagedLauncherProcess : IManagedLauncherProces
         }
         deadline.Token.ThrowIfCancellationRequested();
 
-        Task<string?> readyTask = BoundedUtf8LineReader.ReadAsync(
-            pipe,
-            _protocol.MaximumReadyLineCharacters,
-            bufferSize: 512,
-            deadline.Token);
-        Task exitTask = process.WaitForExitAsync(deadline.Token);
-        Task completed = await Task.WhenAny(readyTask, exitTask).ConfigureAwait(false);
+        string? ready = await AnonymousPipeProcessStart.ReadSignalAsync(
+            process, pipe, _protocol.MaximumReadyLineCharacters, bufferSize: 512, deadline.Token).ConfigureAwait(false);
         deadline.Token.ThrowIfCancellationRequested();
-        if (readyTask.IsCompletedSuccessfully)
+        return ready switch
         {
-            string? ready = await readyTask.ConfigureAwait(false);
-            if (LauncherReadyProtocol.TryParse(
-                    ready,
-                    expected,
-                    out ManagedVersionAdmission? readyAdmission))
-            {
-                return lifetime.TryReleaseAcceptedTree()
+            { Length: 0 } => Exited(process, lifetime),
+            _ when LauncherReadyProtocol.TryParse(ready, expected, out ManagedVersionAdmission? readyAdmission) =>
+                lifetime.TryReleaseAcceptedTree()
                     ? new(LauncherProcessStartOutcome.Ready, null, readyAdmission)
-                    : Terminate(process, lifetime, LauncherProcessStartOutcome.StartFailed);
-            }
-            if (ready is { Length: 0 })
-            {
-                await exitTask.ConfigureAwait(false);
-                return Exited(process, lifetime);
-            }
-            return Terminate(process, lifetime, LauncherProcessStartOutcome.InvalidReadySignal);
-        }
-        if (completed == exitTask && exitTask.IsCompletedSuccessfully)
-        {
-            return Exited(process, lifetime);
-        }
-        await completed.ConfigureAwait(false);
-        return Terminate(process, lifetime, LauncherProcessStartOutcome.ReadyTimeout);
+                    : Terminate(process, lifetime, LauncherProcessStartOutcome.StartFailed),
+            _ => Terminate(process, lifetime, LauncherProcessStartOutcome.InvalidReadySignal),
+        };
     }
 
     private static LauncherProcessStartResult Failure(LauncherProcessStartOutcome outcome)

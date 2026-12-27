@@ -59,9 +59,30 @@ public sealed class AnonymousPipeManagedLauncherProcessTests
             TransportFixture.Launcher(), lease, ManagedLauncherEntryCoordinator.StartupHangGuard, TestContext.Current.CancellationToken);
         Assert.Equal(LauncherProcessStartOutcome.Ready, result.Outcome);
         int processId = await ProcessMarkerWaiter.WaitAsync(marker, TestContext.Current.CancellationToken);
-        await WaitForExitAsync(processId);
+        await TransportFixture.WaitForExitAsync(processId);
         Assert.Equal(new[] { "--managed-root", Path.GetFullPath(workspace.RootPath), "--state-path", Path.GetFullPath(statePath) },
             await TestFiles.ReadLinesAsync(arguments, TestContext.Current.CancellationToken));
+        Assert.Equal(new ManagedVersionAdmission(TransportFixture.Version, "fixture-admission", new string('a', 64)),
+            result.ReadyAdmission);
+    }
+
+    /// <summary>A launcher that exits before the read completes still supplies its exact admission.</summary>
+    [Fact]
+    public async Task LauncherExitBeforeReadCompletionPreservesReady()
+    {
+        RequireWindows();
+        using var workspace = TestWorkspace.Create();
+        using var environment = ProbeEnvironment("ready-partial");
+        using var pending = new PendingReadyPipe(TransportFixture.Names.LauncherReadyHandle, workspace.GetPath("launcher.pid"));
+        using var admission = BootstrapAdmissionSignal.Capture(TransportFixture.Names);
+        using var process = Create(admission, pending.Hooks);
+        using var lease = Lease(ProcessProbe.Executable);
+
+        LauncherProcessStartResult result = await process.StartUntilReadyAsync(workspace.RootPath,
+            workspace.GetPath("state.json"), TransportFixture.Launcher(), lease,
+            ManagedLauncherEntryCoordinator.StartupHangGuard, TestContext.Current.CancellationToken);
+
+        Assert.Equal(LauncherProcessStartOutcome.Ready, result.Outcome);
         Assert.Equal(new ManagedVersionAdmission(TransportFixture.Version, "fixture-admission", new string('a', 64)),
             result.ReadyAdmission);
     }
@@ -90,7 +111,7 @@ public sealed class AnonymousPipeManagedLauncherProcessTests
                 childId = await ProcessMarkerWaiter.WaitAsync(marker + ".child", TestContext.Current.CancellationToken);
                 Assert.Equal(LauncherProcessStartOutcome.Ready, result.Outcome);
             }
-            await WaitForExitAsync(rootId);
+            await TransportFixture.WaitForExitAsync(rootId);
             using Process descendant = Process.GetProcessById(childId);
             Assert.False(descendant.HasExited);
         }
@@ -312,20 +333,6 @@ public sealed class AnonymousPipeManagedLauncherProcessTests
             ("CORE_TEST_PROBE_TREE_MARKER", treeMarker), ("CORE_TEST_PROBE_IDENTITY_MARKER", identityMarker));
 
     private static ProbeLease Lease(string executable) => new(executable, Path.GetDirectoryName(executable)!);
-
-    private static async Task WaitForExitAsync(int processId)
-    {
-        try
-        {
-            using Process process = Process.GetProcessById(processId);
-            await SignalWait.WaitAsync(process.WaitForExitAsync(TestContext.Current.CancellationToken),
-                "Launcher probe exit", cancellationToken: TestContext.Current.CancellationToken);
-        }
-        catch (ArgumentException)
-        {
-            // The probe already exited before the process handle was opened.
-        }
-    }
 
     private static void Terminate(int processId)
     {
