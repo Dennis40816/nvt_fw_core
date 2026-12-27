@@ -36,6 +36,7 @@ $realReadState = ${function:Read-NvtState}
 $realProbe = ${function:Get-NvtProcessProbe}
 $realLock = ${function:Open-NvtRunLock}
 $realEntry = ${function:Get-NvtEntry}
+$realVisibility = ${function:Get-NvtTaskVisibility}
 
 # Independent legacy headless fixture (EveryMinutes 20, enabled); machine values are placeholders.
 # Previous-action fixtures below also exercise the original root action during migration.
@@ -92,6 +93,8 @@ function ConvertTo-NvtAccountSid([string]$UserId) {
     return Get-NvtSid
 }
 function Get-NvtDataRoot { Join-Path $testRoot 'NVT\sched' }
+function Get-NvtTaskVisibility { param($TaskPath, $TaskName) 'Missing' }
+function Test-NvtElevated { $false }
 function Read-NvtState { param($TaskId) return $script:fakeState }
 function Get-NvtProcessProbe { param($ProcessId) return $script:probe }
 function Open-NvtRunLock {
@@ -255,6 +258,7 @@ $sourceRoot = '__SOURCE__'
 function Get-NvtSid { 'S-1-5-21-1234' }
 function Get-NvtProcessProbe { param($ProcessId) @{ Kind = 'Missing' } }
 function Get-NvtDataRoot { Join-Path $PSScriptRoot 'cli-data\NVT\sched' }
+function Get-NvtTaskVisibility { param($TaskPath, $TaskName) 'Missing' }
 function Get-NvtEntry {
     param($TaskId)
     @{ Script = Join-Path $sourceRoot 'nvt-sched.ps1'; SuccessExitCodes = @(0, 10); Description = '測試每 {0} 分鐘，腳本 {1}，維護 commander. Mock every {0} minutes, script {1}, maintainer commander.' }
@@ -422,7 +426,8 @@ Invoke-NvtCli -Command list -Json:$AsJson
         function Read-NvtState { param($TaskId) & $realReadState $TaskId }
         $before = Get-FixtureSnapshot
         $result = @(Invoke-NvtCommand list 'commander-tick')
-        Assert ($result.Count -eq 1 -and $result[0].Status -ceq 'NotInstalled')
+        Assert ($result.Count -eq 2 -and $result[0].Status -ceq 'NotInstalled')
+        Assert ($result[1].TaskName -ceq 'net-failover' -and $result[1].Status -ceq 'NotInstalled')
         Assert ($null -eq $result[0].State -and $result[0].History.Count -eq 0)
         Assert (($script:calls -join ',') -ceq 'get')
         Assert ((Get-FixtureSnapshot) -ceq $before) 'List must not create state directories.'
@@ -437,7 +442,7 @@ Invoke-NvtCli -Command list -Json:$AsJson
         )
         $before = Get-FixtureSnapshot
         $result = @(Invoke-NvtCommand list 'commander-tick')
-        Assert ($result.Count -eq 2)
+        Assert ($result.Count -eq 3 -and $result[2].TaskName -ceq 'net-failover')
         Assert ($result[0].Status -ceq 'Installed' -and $result[1].Status -ceq 'Unmanaged')
         Assert ($result[1].State -ceq 'Disabled' -and $result[1].History.Count -eq 0 -and $null -eq $result[1].Worker)
         Assert (($script:calls -join ',') -ceq 'get,info,export,info') 'Only the managed definition is exported; no mutations.'
@@ -447,12 +452,12 @@ Invoke-NvtCli -Command list -Json:$AsJson
         $script:taskXml = $null
         $script:extraTasks = @([pscustomobject]@{ TaskName = "NVT-$(Get-NvtSid)-leftover"; TaskPath = '\'; State = 'Ready' })
         $result = @(Invoke-NvtCommand list 'commander-tick')
-        Assert ($result.Count -eq 2 -and $result[0].Status -ceq 'NotInstalled' -and $result[1].Status -ceq 'Unmanaged')
+        Assert ($result.Count -eq 3 -and $result[0].Status -ceq 'NotInstalled' -and $result[1].Status -ceq 'Unmanaged')
     }
     Test 'list remains readable for a modified allowlisted task definition' {
         $script:taskXml = $script:baseline.Replace('nvt-sched-runner.ps1', 'other.ps1')
         $before = Get-FixtureSnapshot
-        $result = Invoke-NvtCommand list 'commander-tick'
+        $result = @(Invoke-NvtCommand list 'commander-tick')[0]
         Assert ($result.Status -ceq 'DefinitionMismatch' -and $result.LastTaskResult -eq 10)
         Assert (($script:calls -join ',') -ceq 'get,info,export')
         Assert ((Get-FixtureSnapshot) -ceq $before)
@@ -473,7 +478,7 @@ Invoke-NvtCli -Command list -Json:$AsJson
                 default { 'Installed' }
             }
             Assert ($parsed[0].Status -ceq $expected -and $plain.Text.Contains($expected))
-            if ($scenario -eq 'Unmanaged') { Assert ($parsed.Count -eq 2 -and $parsed[1].Status -ceq 'Unmanaged') }
+            if ($scenario -eq 'Unmanaged') { Assert ($parsed.Count -eq 3 -and $parsed[1].Status -ceq 'Unmanaged') }
             if ($ShowExamples -and $scenario -in 'Missing', 'Mismatch') {
                 Write-Output "MOCK list ($expected, exit $($plain.Code)):`n$($plain.Text)"
                 Write-Output "MOCK list -Json ($expected, exit $($jsonResult.Code)):`n$($jsonResult.Text)"
@@ -561,7 +566,7 @@ Invoke-NvtCli -Command list -Json:$AsJson
         foreach ($xml in $script:baseline, $script:registered) {
             $script:taskXml = Get-PreviousActionXml $xml
             $before = Get-FixtureSnapshot
-            $result = Invoke-NvtCommand list 'commander-tick'
+            $result = @(Invoke-NvtCommand list 'commander-tick')[0]
             Assert ($result.Status -ceq 'DefinitionOutdated' -and $result.LastTaskResult -eq 10)
             Assert ((Get-FixtureSnapshot) -ceq $before)
             $caught = $null
@@ -585,7 +590,7 @@ Invoke-NvtCli -Command list -Json:$AsJson
             Assert ((Get-FixtureSnapshot) -ceq $before) 'Update must retain state and history bytes.'
             $null = Invoke-NvtCommand $operation 'commander-tick'
             Assert (@($script:calls | Where-Object { $_ -eq 'register' }).Count -eq 1)
-            Assert ((Invoke-NvtCommand list 'commander-tick').Status -ceq 'Installed')
+            Assert (@(Invoke-NvtCommand list 'commander-tick')[0].Status -ceq 'Installed')
         }
     }
     Test 'priority 7 from an earlier install is outdated and install upgrades it to 4' {
@@ -597,14 +602,14 @@ Invoke-NvtCli -Command list -Json:$AsJson
                     $script:calls.Clear()
                     $script:taskXml = $xml -replace '<Priority>[47]</Priority>', $element
                     Assert ($script:taskXml -cnotmatch '<Priority>4<')
-                    Assert ((Invoke-NvtCommand list 'commander-tick').Status -ceq 'DefinitionOutdated')
+                    Assert (@(Invoke-NvtCommand list 'commander-tick')[0].Status -ceq 'DefinitionOutdated')
                     Reject { Invoke-NvtCommand run 'commander-tick' } 4
                     Reject { Invoke-NvtCommand remove 'commander-tick' } 4
                     Assert ('register' -notin $script:calls -and 'start' -notin $script:calls)
                     $null = Invoke-NvtCommand $operation 'commander-tick'
                     Assert (@($script:calls | Where-Object { $_ -eq 'register' }).Count -eq 1 -and 'force' -in $script:calls)
                     Assert ($script:taskXml.Contains('<Priority>4</Priority>'))
-                    Assert ((Invoke-NvtCommand list 'commander-tick').Status -ceq 'Installed')
+                    Assert (@(Invoke-NvtCommand list 'commander-tick')[0].Status -ceq 'Installed')
                 }
             }
         }
@@ -614,7 +619,7 @@ Invoke-NvtCli -Command list -Json:$AsJson
             $script:taskXml = $script:baseline.Replace('<Priority>4</Priority>', "<Priority>$priority</Priority>")
             $original = $script:taskXml
             Assert ($original -cne $script:baseline)
-            Assert ((Invoke-NvtCommand list 'commander-tick').Status -ceq 'DefinitionMismatch')
+            Assert (@(Invoke-NvtCommand list 'commander-tick')[0].Status -ceq 'DefinitionMismatch')
             Reject { Invoke-NvtCommand add 'commander-tick' } 4
             Reject { Invoke-NvtCommand run 'commander-tick' } 4
             Assert ($script:taskXml -ceq $original)
@@ -641,7 +646,7 @@ Invoke-NvtCli -Command list -Json:$AsJson
         }
         Assert ('register' -notin $script:calls -and 'disable' -notin $script:calls)
         $script:taskXml = (Get-PreviousActionXml $script:baseline).Replace('nvt-sched-runner.ps1', 'other.ps1')
-        Assert ((Invoke-NvtCommand list 'commander-tick').Status -ceq 'DefinitionMismatch')
+        Assert (@(Invoke-NvtCommand list 'commander-tick')[0].Status -ceq 'DefinitionMismatch')
     }
     Test 'outdated update refuses active or unknown workers and unavailable locks' {
         $script:taskXml = Get-PreviousActionXml $script:baseline
@@ -788,7 +793,7 @@ Invoke-NvtCli -Command list -Json:$AsJson
         $null = Invoke-NvtCommand add 'commander-tick'
         $null = Invoke-NvtCommand run 'commander-tick'
         Assert ('register' -notin $script:calls -and 'start' -in $script:calls)
-        Assert ((Invoke-NvtCommand list 'commander-tick').Status -ceq 'Installed')
+        Assert (@(Invoke-NvtCommand list 'commander-tick')[0].Status -ceq 'Installed')
     }
     Test 'XML DTD is rejected without resolving external content' {
         Reject { ConvertTo-NvtXml '<!DOCTYPE Task SYSTEM "file:///does-not-exist"><Task />' }
@@ -804,7 +809,7 @@ Invoke-NvtCli -Command list -Json:$AsJson
         Assert ('start' -in $script:calls)
         $script:fakeState.ExitCode = 10
         $script:fakeState.LastSuccessUtc = '2026-10-05T00:00:00Z'
-        $result = Invoke-NvtCommand list 'commander-tick'
+        $result = @(Invoke-NvtCommand list 'commander-tick')[0]
         Assert ($result.ExitCode -eq 10 -and $result.LastTaskResult -eq 10)
         Assert ($result.LastSuccessUtc -eq '2026-10-05T00:00:00Z')
         Assert ($result.NextRunTime -eq [datetime]'2026-10-05T12:20:00')
@@ -999,13 +1004,13 @@ Invoke-NvtCli -Command list -Json:$AsJson
         Assert ($records[0].ExitCode -eq 2 -and $records[-1].ExitCode -eq 10 -and $records[-2].ExitCode -eq 10)
         foreach ($record in $records) { Assert ($record.Count -eq 3 -and $record.ContainsKey('StartTimeUtc') -and $record.ContainsKey('EndTimeUtc') -and $record.ContainsKey('ExitCode')) }
         $before = Get-FixtureSnapshot
-        $result = Invoke-NvtCommand list 'commander-tick'
+        $result = @(Invoke-NvtCommand list 'commander-tick')[0]
         Assert ($result.History.Count -eq 5)
         Assert (($result.History.ExitCode -join ',') -ceq '10,10,49,48,47')
         $parsed = ConvertFrom-Json -InputObject (Invoke-NvtCommand list 'commander-tick' -Json) -NoEnumerate
         Assert ($parsed -is [array] -and $parsed[0].History -is [array] -and $parsed[0].History.Count -eq 5)
         $script:taskXml = $null
-        $removed = Invoke-NvtCommand list 'commander-tick'
+        $removed = @(Invoke-NvtCommand list 'commander-tick')[0]
         Assert ($removed.Status -ceq 'NotInstalled' -and $removed.History.Count -eq 5) 'Retained history remains queryable after removal.'
         Assert ((Get-FixtureSnapshot) -ceq $before)
     }
@@ -1037,7 +1042,7 @@ Invoke-NvtCli -Command list -Json:$AsJson
         Assert ($plain.Text -match 'History \(latest 5, newest first\)' -and $plain.Text -match 'StartTimeUtc\s+EndTimeUtc\s+ExitCode')
         Assert ($plain.Text -match 'Result\s+: 10' -and $plain.Text -match 'ResultSource\s+: RunnerState')
         $parsed = ConvertFrom-Json -InputObject $jsonResult.Text -NoEnumerate
-        Assert ($parsed.Count -eq 2 -and $parsed[0].History -is [array] -and $parsed[0].History.Count -eq 1)
+        Assert ($parsed.Count -eq 3 -and $parsed[0].History -is [array] -and $parsed[0].History.Count -eq 1)
         Assert ($parsed[0].History[0].ExitCode -eq 10 -and $parsed[0].ExitCode -eq 10)
         Assert ($parsed[0].Result -eq 10 -and $parsed[0].ResultSource -ceq 'RunnerState' -and $parsed[0].LastTaskResult -eq 0)
         Assert ($parsed[1].History -is [array] -and $parsed[1].History.Count -eq 0)
@@ -1142,10 +1147,10 @@ Invoke-NvtCli -Command list -Json:$AsJson
         $script:extraTasks = @([pscustomobject]@{ TaskName = "NVT-$(Get-NvtSid)-old-tick"; TaskPath = '\'; State = 'Disabled' })
         $before = Get-FixtureSnapshot
         $tasks = @(Invoke-NvtCommand list 'commander-tick')
-        Assert ($tasks.Count -eq 3 -and -not $tasks[0].Legacy -and $tasks[0].TaskPath -ceq '\NVT\')
+        Assert ($tasks.Count -eq 4 -and -not $tasks[0].Legacy -and $tasks[0].TaskPath -ceq '\NVT\')
         Assert ($tasks[1].Legacy -and $tasks[2].Legacy -and $tasks[1].Status -ceq 'Unmanaged')
         $status = ConvertFrom-Json -InputObject (Invoke-NvtCommand status 'commander-tick' -Json) -NoEnumerate
-        Assert ($status.Count -eq 3 -and $status[0].Status -ceq 'Installed')
+        Assert ($status.Count -eq 4 -and $status[0].Status -ceq 'Installed')
         Assert ((Get-FixtureSnapshot) -ceq $before)
     }
     Test 'legacy runner verifies its root definition and refuses a disabled legacy task' {
@@ -1175,7 +1180,7 @@ Invoke-NvtCli -Command list -Json:$AsJson
     }
     Test 'headless runner failure appears in list and audit despite Scheduler zero' {
         Set-MockRunResult 7
-        $task = Invoke-NvtCommand list 'commander-tick'
+        $task = @(Invoke-NvtCommand list 'commander-tick')[0]
         Assert ($task.Result -eq 7 -and $task.ResultSource -ceq 'RunnerState' -and $task.LastTaskResult -eq 0)
         $audit = Invoke-MockResultAudit
         Assert ($audit.Tasks[0].Result -eq 7 -and $audit.Tasks[0].LastTaskResult -eq 0)
@@ -1184,7 +1189,7 @@ Invoke-NvtCli -Command list -Json:$AsJson
     }
     Test 'headless commander tick result ten keeps its audit explanation despite Scheduler zero' {
         Set-MockRunResult 10
-        $task = Invoke-NvtCommand status 'commander-tick'
+        $task = @(Invoke-NvtCommand status 'commander-tick')[0]
         Assert ($task.Result -eq 10 -and $task.ResultSource -ceq 'RunnerState' -and $task.LastTaskResult -eq 0)
         $audit = Invoke-MockResultAudit
         Assert ($audit.Tasks[0].Result -eq 10 -and $audit.Tasks[0].LastTaskResult -eq 0)
@@ -1193,7 +1198,7 @@ Invoke-NvtCli -Command list -Json:$AsJson
     }
     Test 'headless runner exit one, as in the 2026-10-07 incident, is a failure despite Scheduler zero' {
         Set-MockRunResult 1
-        $task = Invoke-NvtCommand list 'commander-tick'
+        $task = @(Invoke-NvtCommand list 'commander-tick')[0]
         Assert ($task.Result -eq 1 -and $task.ResultSource -ceq 'RunnerState' -and $task.LastTaskResult -eq 0)
         $audit = Invoke-MockResultAudit
         Assert ('失敗' -in @(Get-NvtAuditFlags $audit.Tasks[0]))
@@ -1201,7 +1206,7 @@ Invoke-NvtCli -Command list -Json:$AsJson
     Test 'a headless-looking action with another child never borrows runner state' {
         Set-MockRunResult 0
         $script:taskXml = $script:baseline.Replace('nvt-sched-runner.ps1', 'other.ps1')
-        $task = Invoke-NvtCommand list 'commander-tick'
+        $task = @(Invoke-NvtCommand list 'commander-tick')[0]
         Assert ($task.Status -ceq 'DefinitionMismatch')
         Assert ($task.Result -ceq 'Unknown' -and $task.ResultSource -ceq 'Unknown' -and $task.LastTaskResult -eq 0)
         $audit = Invoke-MockResultAudit
@@ -1210,7 +1215,7 @@ Invoke-NvtCli -Command list -Json:$AsJson
     Test 'state older than the latest headless run returns Unknown and audit failure' {
         Set-MockRunResult 0
         $script:fakeState.UpdatedAtUtc = ([DateTimeOffset]'2026-10-05T03:59:00Z').ToString('o')
-        $task = Invoke-NvtCommand list 'commander-tick'
+        $task = @(Invoke-NvtCommand list 'commander-tick')[0]
         Assert ($task.Result -ceq 'Unknown' -and $task.ResultSource -ceq 'Unknown' -and $task.LastTaskResult -eq 0)
         Assert ($task.ExitCode -eq 0) 'Retain the raw runner field for compatibility.'
         $audit = Invoke-MockResultAudit
@@ -1224,7 +1229,7 @@ Invoke-NvtCli -Command list -Json:$AsJson
         function Read-NvtState { param($TaskId) & $realReadState $TaskId }
         $before = Get-FixtureSnapshot
         Assert ($null -eq (Get-NvtStatePath 'commander-tick'))
-        $task = Invoke-NvtCommand status 'commander-tick'
+        $task = @(Invoke-NvtCommand status 'commander-tick')[0]
         Assert ($task.Result -ceq 'Unknown' -and $task.ResultSource -ceq 'Unknown' -and $task.LastTaskResult -eq 0)
         Assert ((Get-FixtureSnapshot) -ceq $before)
         $audit = Invoke-MockResultAudit
@@ -1234,11 +1239,11 @@ Invoke-NvtCli -Command list -Json:$AsJson
         Set-MockRunResult 0
         foreach ($seconds in 0, 4, 5) {
             $script:fakeState.UpdatedAtUtc = ([DateTimeOffset]'2026-10-05T04:00:00Z').AddSeconds(-$seconds).ToString('o')
-            $task = Invoke-NvtCommand list 'commander-tick'
+            $task = @(Invoke-NvtCommand list 'commander-tick')[0]
             Assert ($task.Result -eq 0 -and $task.ResultSource -ceq 'RunnerState') "Accept $seconds seconds of clock tolerance."
         }
         $script:fakeState.UpdatedAtUtc = ([DateTimeOffset]'2026-10-05T03:59:55Z').AddMilliseconds(-1).ToString('o')
-        $task = Invoke-NvtCommand list 'commander-tick'
+        $task = @(Invoke-NvtCommand list 'commander-tick')[0]
         Assert ($task.ResultSource -ceq 'Unknown') 'Reject state more than five seconds older than the latest run.'
     }
     Test 'incomplete or invalid headless state cannot turn Scheduler zero into success' {
@@ -1254,7 +1259,7 @@ Invoke-NvtCli -Command list -Json:$AsJson
         )) {
             Set-MockRunResult 0
             & $change
-            $task = Invoke-NvtCommand list 'commander-tick'
+            $task = @(Invoke-NvtCommand list 'commander-tick')[0]
             Assert ($task.Result -ceq 'Unknown' -and $task.ResultSource -ceq 'Unknown')
             $audit = Invoke-MockResultAudit
             Assert ('失敗' -in @(Get-NvtAuditFlags $audit.Tasks[0]))
@@ -1265,7 +1270,7 @@ Invoke-NvtCli -Command list -Json:$AsJson
             foreach ($stateCode in 0, 7, 10) {
                 Set-MockRunResult $stateCode
                 $script:infoByKey['\NVT\commander-tick'].LastTaskResult = $schedulerCode
-                $task = Invoke-NvtCommand list 'commander-tick'
+                $task = @(Invoke-NvtCommand list 'commander-tick')[0]
                 Assert ($task.Result -eq $schedulerCode -and $task.ResultSource -ceq 'Scheduler')
                 $audit = Invoke-MockResultAudit
                 Assert ($audit.Tasks[0].Result -eq $schedulerCode -and $audit.Tasks[0].ResultSource -ceq 'Scheduler')
@@ -1438,6 +1443,7 @@ try {
 . '__SCHED__'
 function Get-NvtSid { 'S-1-5-21-1234' }
 function Get-NvtDataRoot { '__ROOT__\NVT\sched' }
+function Get-NvtTaskVisibility { param($TaskPath, $TaskName) 'Missing' }
 function Get-ScheduledTask {
     [CmdletBinding()]param($TaskPath)
     Add-Content -LiteralPath '__ROOT__\audit-scans.log' -Value scan
@@ -1490,6 +1496,245 @@ exit $LASTEXITCODE
         $null = & (Get-NvtHostPath) -NoLogo -NoProfile -NonInteractive -File $harness 2>&1
         Assert ($LASTEXITCODE -eq 10 -and @(Get-Content -LiteralPath $scanPath).Count -eq 1)
         Assert (@(Get-Content -LiteralPath $logPath).Count -eq 2)
+    }
+    # A two-folder fake Scheduler for the SYSTEM task. Dot-source it inside a test.
+    $useSystemScheduler = {
+        $script:sys = @{ '\NVT\' = $null; '\' = $null }
+        $script:sysState = @{ '\NVT\' = 'Ready'; '\' = 'Running' }
+        $script:startResult = 'Running'
+        $script:elevated = $true
+        function Test-NvtElevated { $script:elevated }
+        function Assert-NvtAdminOnly { param($Path) } # The real check has its own tests.
+        function Start-NvtPause { param($Seconds) }
+        function Get-ScheduledTask {
+            [CmdletBinding()]param($TaskPath)
+            foreach ($path in '\NVT\', '\') {
+                if ($script:sys[$path]) { [pscustomobject]@{ TaskName = 'net-failover'; TaskPath = $path; State = $script:sysState[$path] } }
+            }
+        }
+        function Export-ScheduledTask {
+            [CmdletBinding()]param($TaskName, $TaskPath)
+            Assert ($TaskName -ceq 'net-failover')
+            $script:sys[$TaskPath]
+        }
+        function Register-ScheduledTask {
+            [CmdletBinding()]param($TaskName, $TaskPath, $Xml, [switch]$Force)
+            Assert ($TaskName -ceq 'net-failover' -and $TaskPath -ceq '\NVT\')
+            Assert ([bool]$Force -eq [bool]$script:sys[$TaskPath]) 'Force only replaces an existing definition.'
+            $script:targets.Add("register|$TaskPath")
+            $script:sys[$TaskPath] = $Xml
+        }
+        function Disable-ScheduledTask {
+            [CmdletBinding()]param($TaskName, $TaskPath)
+            $script:targets.Add("disable|$TaskPath")
+        }
+        function Stop-ScheduledTask {
+            [CmdletBinding()]param($TaskName, $TaskPath)
+            $script:targets.Add("stop|$TaskPath")
+            $script:sysState[$TaskPath] = 'Ready'
+        }
+        function Unregister-ScheduledTask {
+            [CmdletBinding(SupportsShouldProcess)]param($TaskName, $TaskPath)
+            $script:targets.Add("unregister|$TaskPath")
+            $script:sys[$TaskPath] = $null
+        }
+        function Start-ScheduledTask {
+            [CmdletBinding()]param($TaskName, $TaskPath)
+            $script:targets.Add("start|$TaskPath")
+            $script:sysState[$TaskPath] = $script:startResult
+        }
+    }
+    $systemScript = Join-Path ([Environment]::GetFolderPath('ProgramFiles')) 'net-failover\net-failover.ps1'
+    $systemArguments = '-NoProfile -NonInteractive -WindowStyle Hidden -File "' + $systemScript + '" -AdapterMatch "Realtek PCIe GbE"'
+    # What the installer registered before nvt-sched: same command, cmdlet defaults.
+    $installerXml = @"
+<Task version="1.3" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+  <RegistrationInfo><Description>older installer</Description></RegistrationInfo>
+  <Triggers><BootTrigger /></Triggers>
+  <Principals><Principal id="Author"><UserId>S-1-5-18</UserId><RunLevel>HighestAvailable</RunLevel></Principal></Principals>
+  <Settings><MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy><ExecutionTimeLimit>PT0S</ExecutionTimeLimit></Settings>
+  <Actions Context="Author"><Exec><Command>$([Security.SecurityElement]::Escape((Get-NvtHostPath)))</Command><Arguments>$([Security.SecurityElement]::Escape($systemArguments))</Arguments></Exec></Actions>
+</Task>
+"@
+
+    Test 'net-failover entry is a fixed SYSTEM startup task under Program Files' {
+        $script:CommanderDir = ''
+        try { $entry = Get-NvtEntry 'net-failover' }
+        finally { $script:CommanderDir = $commanderRoot }
+        Assert ($entry.Identity -ceq 'System' -and $entry.Trigger -ceq 'Startup' -and $entry.TimeLimit -ceq 'PT0S')
+        Assert ($entry.Script -ceq $systemScript)
+        Assert ((Get-NvtName 'net-failover' -Legacy) -ceq 'net-failover')
+    }
+    Test 'net-failover preview is the SYSTEM definition and needs no elevation' {
+        . $useSystemScheduler
+        $script:elevated = $false
+        $output = Invoke-NvtCommand add 'net-failover' -Preview
+        Assert ($output.StartsWith("TaskPath: \NVT\`nTaskName: net-failover"))
+        $doc = ConvertTo-NvtXml $output.Substring($output.IndexOf('<?xml'))
+        Assert ($null -ne $doc.Task.Triggers.SelectSingleNode('*[local-name()="BootTrigger"]'))
+        Assert ($doc.Task.Principals.Principal.UserId -ceq 'S-1-5-18' -and $doc.Task.Principals.Principal.RunLevel -ceq 'HighestAvailable')
+        Assert ($doc.Task.Settings.ExecutionTimeLimit -ceq 'PT0S' -and $doc.Task.Settings.MultipleInstancesPolicy -ceq 'IgnoreNew')
+        Assert ($doc.Task.Settings.RestartOnFailure.Count -eq '3' -and $doc.Task.Settings.RestartOnFailure.Interval -ceq 'PT1M')
+        Assert ($doc.Task.Settings.DisallowStartIfOnBatteries -ceq 'false' -and $doc.Task.Settings.StopIfGoingOnBatteries -ceq 'false')
+        Assert ($doc.Task.Actions.Exec.Command -ceq (Get-NvtHostPath) -and $doc.Task.Actions.Exec.Arguments -ceq $systemArguments)
+        Assert ($doc.Task.RegistrationInfo.Author -ceq 'commander' -and $doc.Task.RegistrationInfo.Description.Contains($systemScript))
+        Assert ($script:targets.Count -eq 0)
+    }
+    Test 'net-failover changes need an elevated window' {
+        . $useSystemScheduler
+        $script:elevated = $false
+        foreach ($operation in 'add', 'install', 'run', 'remove') { Reject { Invoke-NvtCommand $operation 'net-failover' } 2 }
+        Assert ($script:targets.Count -eq 0)
+    }
+    Test 'net-failover add registers, starts once and then does nothing' {
+        . $useSystemScheduler
+        $null = Invoke-NvtCommand add 'net-failover'
+        Assert (($script:targets -join ',') -ceq 'register|\NVT\,start|\NVT\')
+        $script:targets.Clear()
+        $null = Invoke-NvtCommand install 'net-failover'
+        Assert ($script:targets.Count -eq 0)
+    }
+    Test 'net-failover add removes the root task only after the new one stays running' {
+        . $useSystemScheduler
+        $script:sys['\'] = $installerXml
+        $message = Invoke-NvtCommand add 'net-failover'
+        Assert ($message -match 'root task removed')
+        Assert (($script:targets -join ',') -ceq 'register|\NVT\,start|\NVT\,disable|\,stop|\,unregister|\')
+        Assert ($script:sys['\NVT\'] -and -not $script:sys['\'])
+    }
+    Test 'net-failover that does not stay running keeps the root task and adds nothing' {
+        . $useSystemScheduler
+        $script:sys['\'] = $installerXml
+        $script:startResult = 'Ready'
+        Reject { Invoke-NvtCommand add 'net-failover' } 5
+        Assert ($script:sys['\'] -ceq $installerXml -and -not $script:sys['\NVT\'])
+        Assert (@($script:targets | Where-Object { $_.EndsWith('|\') }).Count -eq 0) 'The root task is untouched.'
+    }
+    Test 'net-failover replaces the older installer registration and restores it on failure' {
+        . $useSystemScheduler
+        $script:sys['\NVT\'] = $installerXml
+        $script:sysState['\NVT\'] = 'Running'
+        $null = Invoke-NvtCommand add 'net-failover'
+        Assert (($script:targets -join ',') -ceq 'register|\NVT\' -and $script:sys['\NVT\'] -cne $installerXml)
+        $script:targets.Clear()
+        $script:sys['\NVT\'] = $installerXml
+        $script:sysState['\NVT\'] = 'Ready'
+        $script:startResult = 'Ready'
+        Reject { Invoke-NvtCommand add 'net-failover' } 5
+        Assert ($script:sys['\NVT\'] -ceq $installerXml)
+        Assert ('unregister|\NVT\' -notin $script:targets)
+    }
+    Test 'net-failover never changes a foreign or disabled task' {
+        . $useSystemScheduler
+        foreach ($foreign in @(
+                $installerXml.Replace('net-failover.ps1', 'other.ps1'),
+                $installerXml.Replace('S-1-5-18', (Get-NvtSid)),
+                $installerXml.Replace('</Actions>', '<Exec><Command>cmd.exe</Command></Exec></Actions>'))) {
+            foreach ($folder in '\', '\NVT\') {
+                $script:sys = @{ '\NVT\' = $null; '\' = $null }
+                $script:sys[$folder] = $foreign
+                Reject { Invoke-NvtCommand add 'net-failover' } 4
+                Assert ($script:targets.Count -eq 0 -and $script:sys[$folder] -ceq $foreign)
+            }
+        }
+        $script:sys = @{ '\NVT\' = $installerXml.Replace('<Settings>', '<Settings><Enabled>false</Enabled>'); '\' = $null }
+        Reject { Invoke-NvtCommand add 'net-failover' } 5
+        Assert ($script:targets.Count -eq 0)
+    }
+    Test 'net-failover run needs the current definition and remove accepts the same command' {
+        . $useSystemScheduler
+        Reject { Invoke-NvtCommand run 'net-failover' } 8
+        $script:sys['\NVT\'] = $installerXml
+        Reject { Invoke-NvtCommand run 'net-failover' } 4
+        Assert ($script:targets.Count -eq 0)
+        $null = Invoke-NvtCommand remove 'net-failover'
+        Assert (($script:targets -join ',') -ceq 'disable|\NVT\,stop|\NVT\,unregister|\NVT\')
+    }
+    Test 'net-failover list tells hidden, absent and installed apart' {
+        . $useSystemScheduler
+        foreach ($pair in @(@('Hidden', 'NotVisible'), @('Missing', 'NotInstalled'), @('Unknown', 'Unknown'))) {
+            $script:visibility = $pair[0]
+            function Get-NvtTaskVisibility { param($TaskPath, $TaskName) $script:visibility }
+            $rows = @(Invoke-NvtCommand list 'commander-tick' | Where-Object TaskName -ceq 'net-failover')
+            Assert ($rows[0].Status -ceq $pair[1] -and $null -eq $rows[0].State)
+            Assert ($rows.Count -eq $(if ($pair[0] -eq 'Missing') { 1 } else { 2 })) 'A root row appears unless it is known to be absent.'
+        }
+        foreach ($pair in @(@($installerXml, 'DefinitionOutdated'), @((New-NvtSystemDefinition 'net-failover').Xml, 'Installed'),
+                @($installerXml.Replace('net-failover.ps1', 'other.ps1'), 'DefinitionMismatch'))) {
+            $script:sys['\NVT\'] = $pair[0]
+            $row = @(Invoke-NvtCommand list 'commander-tick' | Where-Object { $_.TaskName -ceq 'net-failover' -and -not $_.Legacy })
+            Assert ($row.Count -eq 1 -and $row[0].Status -ceq $pair[1] -and $row[0].ResultSource -ceq 'Scheduler')
+        }
+        Assert ($script:targets.Count -eq 0)
+    }
+    Test 'audit names a hidden net-failover and does not report it removed' {
+        function Get-NvtDataRoot { Join-Path $testRoot 'audit-hidden\NVT\sched' }
+        $null = New-Item -ItemType Directory -Path (Join-Path $testRoot 'audit-hidden')
+        $script:extraTasks = @([pscustomobject]@{ TaskPath = '\NVT\'; TaskName = 'net-failover'; State = 'Running'; Author = 'commander'; Description = 'elevated view' })
+        $null = Invoke-NvtAudit ([DateTimeOffset]'2026-10-05T08:30:00+08:00')
+        $script:extraTasks = @()
+        function Get-NvtTaskVisibility { param($TaskPath, $TaskName) 'Hidden' }
+        $report = Get-Content -LiteralPath (Invoke-NvtAudit ([DateTimeOffset]'2026-10-12T08:30:00+08:00')).Path -Raw
+        Assert ($report -match '刪除 0' -and $report -match '已安裝，但這個視窗看不到')
+        function Get-NvtTaskVisibility { param($TaskPath, $TaskName) 'Missing' }
+        $report = Get-Content -LiteralPath (Invoke-NvtAudit ([DateTimeOffset]'2026-10-19T08:30:00+08:00')).Path -Raw
+        Assert ($report -match 'net-failover.*：沒安裝')
+    }
+    Test 'task visibility maps Scheduler errors without reaching the service' {
+        foreach ($pair in @(@($null, 'Visible'), @([UnauthorizedAccessException]::new(), 'Hidden'),
+                @([IO.FileNotFoundException]::new(), 'Missing'), @([InvalidOperationException]::new(), 'Unknown'))) {
+            $script:failure = $pair[0]
+            function New-Object {
+                param($ComObject)
+                $folder = [pscustomobject]@{} | Add-Member -PassThru ScriptMethod GetTask { if ($script:failure) { throw $script:failure } }
+                $service = [pscustomobject]@{ Folder = $folder } | Add-Member -PassThru ScriptMethod Connect { }
+                $service | Add-Member -PassThru ScriptMethod GetFolder { $this.Folder }
+            }
+            Assert ((& $realVisibility '\NVT\' 'net-failover') -ceq $pair[1])
+        }
+    }
+    Test 'administrator-only check accepts the real PowerShell host and rejects a user folder' {
+        Assert-NvtAdminOnly (Get-NvtHostPath)
+        $file = Join-Path $testRoot 'writable.ps1'
+        Set-Content -LiteralPath $file -Value 'exit 0'
+        Reject { Assert-NvtAdminOnly $file } 3
+        Reject { Assert-NvtAdminOnly (Join-Path $testRoot 'missing.ps1') } 3
+    }
+    Test 'administrator-only check looks at every folder level' {
+        $file = Join-Path $testRoot 'levels\inner\script.ps1'
+        $null = New-Item -ItemType Directory -Path (Split-Path $file -Parent) -Force
+        Set-Content -LiteralPath $file -Value 'exit 0'
+        $admins = [Security.Principal.SecurityIdentifier]::new('S-1-5-32-544')
+        $users = [Security.Principal.SecurityIdentifier]::new('S-1-5-32-545')
+        function New-FakeAcl($Owner, $Rights, $Propagation = 'None') {
+            $acl = [Security.AccessControl.DirectorySecurity]::new()
+            $acl.SetOwner($Owner)
+            $acl.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new($admins, 'FullControl', 'Allow'))
+            if ($Rights) {
+                $acl.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new($users, $Rights, 'ContainerInherit', $Propagation, 'Allow'))
+            }
+            return $acl
+        }
+        function Get-NvtAcl { param($Path) if ($Path -ieq $script:openPath) { $script:openAcl } else { New-FakeAcl $admins 'ReadAndExecute' } }
+        $folder = Split-Path $file -Parent
+        $ancestor = Split-Path $folder -Parent
+        foreach ($case in @(
+                @($file, (New-FakeAcl $admins 'WriteData'), $false),
+                @($folder, (New-FakeAcl $admins 'CreateFiles'), $false),
+                @($folder, (New-FakeAcl $users $null), $false),
+                @($ancestor, (New-FakeAcl $admins 'DeleteSubdirectoriesAndFiles'), $false),
+                @($ancestor, (New-FakeAcl $admins 'ChangePermissions'), $false),
+                @([IO.Path]::GetPathRoot($file), (New-FakeAcl $admins 'Delete'), $false),
+                @($ancestor, (New-FakeAcl $admins 'CreateDirectories'), $true),
+                @($folder, (New-FakeAcl $admins 'FullControl' 'InheritOnly'), $true))) {
+            $script:openPath = $case[0]
+            $script:openAcl = $case[1]
+            if ($case[2]) { Assert-NvtAdminOnly $file } else { Reject { Assert-NvtAdminOnly $file } 3 }
+        }
+    }
+    Test 'CLI rejects tick-only options for net-failover' {
+        Reject-Cli @('add', '-Id', 'net-failover', '-EveryMinutes', '5', '-DryRun')
+        Reject-Cli @('add', '-Id', 'net-failover', '-DataDir', $commanderRoot, '-DryRun')
     }
     Write-Output "RESULT: $script:passed passed, 0 failed; Scheduler mocked; synthetic tick uses isolated inputs/outputs."
 } finally {
