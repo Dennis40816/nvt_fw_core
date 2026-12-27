@@ -48,7 +48,7 @@ public static Task MoveAsync(string source, string target, CancellationToken can
 - A missing source throws `FileNotFoundException`. A move onto the same path does nothing. Blank paths throw `ArgumentException`.
 - Two paths are on the same volume when their path roots are equal (ignoring case on Windows). A mount point under the same root is treated as the same volume.
 
-The cross-volume branch keeps the source open with `FileShare.Read` (no write or delete sharing) through copying, flushing and target publication. The handle closes before the source is deleted by path, so a replacement between closing and deletion remains unprotected.
+On Windows, the cross-volume branch keeps the source open with `FileShare.Read` (no write or delete sharing) through copying, flushing and target publication. The handle closes before the source is deleted by path, so a replacement between closing and deletion remains unprotected.
 
 ## WriteBytesAsync
 

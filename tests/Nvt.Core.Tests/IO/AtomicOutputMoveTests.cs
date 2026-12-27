@@ -62,6 +62,7 @@ public sealed class AtomicOutputMoveTests : IDisposable
     [Fact]
     public async Task CrossVolumeMovePreservesSecondWriterContentDuringFlush()
     {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows enforces file sharing.");
         var source = Path.Combine(_directory, "draft.bin");
         var target = Path.Combine(_directory, "published.bin");
         var newer = Path.Combine(_directory, "newer.bin");
