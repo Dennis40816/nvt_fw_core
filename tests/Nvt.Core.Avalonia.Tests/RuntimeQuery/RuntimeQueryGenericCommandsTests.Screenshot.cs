@@ -7,6 +7,7 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Avalonia.Threading;
 using Nvt.Core.Avalonia.RuntimeQuery;
 using Nvt.Core.RuntimeQuery;
 using Nvt.Core.TestSupport;
@@ -70,6 +71,127 @@ public sealed partial class RuntimeQueryGenericCommandsTests
             "FILE_EXISTS", "The screenshot file already exists.");
         Assert.Equal(original, TestFiles.ReadAllBytes(path));
         Assert.Equal(new[] { path }, Directory.GetFiles(workspace.RootPath));
+    }
+
+    /// <summary>Encoding runs off the UI thread and the final name appears only after the whole PNG is written.</summary>
+    [AvaloniaFact]
+    public async Task DispatcherHandlesCallbackWhileScreenshotEncodingIsBlocked()
+    {
+        using var workspace = TestWorkspace.Create();
+        string path = workspace.GetPath("capture.png");
+        CancellationToken token = TestContext.Current.CancellationToken;
+        var encoding = new SignalWait("UI callback during PNG encoding");
+        Dispatcher? dispatcher = null;
+        bool publishing = false;
+        Window window = CaptureWindow(
+            beforeEncode: () =>
+            {
+                Assert.False(File.Exists(path));
+                UiTestDispatcher.WaitForCallback(dispatcher!, encoding, token);
+            },
+            beforePublish: () =>
+            {
+                publishing = true;
+                Assert.False(File.Exists(path));
+            });
+        try
+        {
+            window.Show();
+            dispatcher = UiTestDispatcher.Capture(window);
+
+            RuntimeQueryResponseEnvelope response = await Router(Options(window)).RouteAsync(
+                "screenshot", Arg("path", path), token);
+
+            Assert.True(encoding.IsSet);
+            Assert.True(publishing);
+            Assert.True(response.Ok);
+            Assert.Equal([path], Directory.GetFiles(workspace.RootPath));
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    /// <summary>Cancellation before the encode leaves no file.</summary>
+    [AvaloniaFact]
+    public async Task ScreenshotCancellationBeforeCreateLeavesNoFile()
+    {
+        using var workspace = TestWorkspace.Create();
+        using var cancellation = new CancellationTokenSource();
+        string path = workspace.GetPath("capture.png");
+        Window window = CaptureWindow(
+            beforeEncode: cancellation.Cancel,
+            beforePublish: () => Assert.Fail("Cancellation must stop the capture."));
+        try
+        {
+            window.Show();
+            OperationCanceledException error = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+                Router(Options(window)).RouteAsync("screenshot", Arg("path", path), cancellation.Token));
+
+            Assert.Equal(cancellation.Token, error.CancellationToken);
+            Assert.Empty(Directory.GetFiles(workspace.RootPath));
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    /// <summary>A failure before the publish removes the temporary file and keeps the original error.</summary>
+    [AvaloniaFact]
+    public async Task ScreenshotWriteFailureLeavesNoFile()
+    {
+        using var workspace = TestWorkspace.Create();
+        var expected = new IOException("Synthetic write failure.");
+        string path = workspace.GetPath("capture.png");
+        Window window = CaptureWindow(beforePublish: () => throw expected);
+        try
+        {
+            window.Show();
+            IOException error = await Assert.ThrowsAsync<IOException>(() =>
+                Router(Options(window)).RouteAsync("screenshot", Arg("path", path), TestContext.Current.CancellationToken));
+
+            Assert.Same(expected, error);
+            Assert.Empty(Directory.GetFiles(workspace.RootPath));
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    /// <summary>A screenshot below a Unix directory link gets the permissions of a normal new file.</summary>
+    [AvaloniaFact]
+    public async Task ScreenshotThroughDirectoryLinkUsesNormalUnixPermissions()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Skip("Unix file permissions require a Unix host.");
+            return;
+        }
+
+        using var workspace = TestWorkspace.Create();
+        string directory = workspace.GetPath("output");
+        Directory.CreateDirectory(directory);
+        Directory.CreateSymbolicLink(workspace.GetPath("link"), directory);
+        string reference = workspace.GetPath("output/reference");
+        TestFiles.WriteAllBytes(reference, []);
+        string path = workspace.GetPath("link/capture.png");
+        Window window = CaptureWindow();
+        try
+        {
+            window.Show();
+            RuntimeQueryResponseEnvelope response = await Router(Options(window)).RouteAsync(
+                "screenshot", Arg("path", path), TestContext.Current.CancellationToken);
+
+            Assert.True(response.Ok);
+            Assert.Equal(File.GetUnixFileMode(reference), File.GetUnixFileMode(workspace.GetPath("output/capture.png")));
+        }
+        finally
+        {
+            window.Close();
+        }
     }
 
     /// <summary>Default capture lays out fixed content and saves a PNG at the current size and scaling.</summary>
@@ -173,7 +295,7 @@ public sealed partial class RuntimeQueryGenericCommandsTests
         }
     }
 
-    /// <summary>A destination created during render survives the default capture's no-replace move.</summary>
+    /// <summary>A destination created during render survives the default capture, which never replaces a file.</summary>
     [AvaloniaFact]
     public async Task ScreenshotHandlesFileAppearingAfterInitialCheck()
     {
@@ -283,13 +405,24 @@ public sealed partial class RuntimeQueryGenericCommandsTests
         Assert.Empty(Directory.GetFiles(workspace.RootPath));
     }
 
-    private static Window CaptureWindow() => new()
+    private static ProbeWindow CaptureWindow(Action? beforeEncode = null, Action? beforePublish = null) =>
+        new ProbeWindow(beforeEncode, beforePublish)
+        {
+            Width = 160,
+            Height = 96,
+            Background = Brushes.White,
+            Content = new Border { Background = Brushes.Red }
+        };
+
+    private sealed class ProbeWindow(Action? beforeEncode, Action? beforePublish)
+        : Window, RuntimeQueryGenericCommands.IScreenshotCaptureProbe
     {
-        Width = 160,
-        Height = 96,
-        Background = Brushes.White,
-        Content = new Border { Background = Brushes.Red }
-    };
+        protected override Type StyleKeyOverride => typeof(Window);
+
+        public void BeforeEncode() => beforeEncode?.Invoke();
+
+        public void BeforePublish() => beforePublish?.Invoke();
+    }
 
     private sealed class RacingCaptureContent(string path) : Control
     {

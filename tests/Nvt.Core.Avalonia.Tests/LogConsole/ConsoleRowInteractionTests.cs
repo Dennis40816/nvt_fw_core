@@ -143,6 +143,39 @@ public sealed class ConsoleRowInteractionTests
     }
 
     [AvaloniaFact]
+    public void DisabledOpenLinkUsesTheHostLabelAndExplanation()
+    {
+        const string label = "\u958B\u555F\u9023\u7D50";
+        const string explanation = "\u6B64\u5217\u6C92\u6709\u9023\u7D50";
+        using var scene = new ConsoleInteractionScene(message: "Build complete");
+        scene.View.Resources["Nvt.Console.List.Menu.OpenLink"] = label;
+        scene.View.Resources["Nvt.Console.List.Menu.NoLink"] = explanation;
+
+        scene.Key(Key.Apps);
+
+        MenuFlyout menu = Assert.IsType<MenuFlyout>(scene.View.RowInteraction!.OpenMenu);
+        Assert.True(menu.IsOpen);
+        MenuItem item = Assert.Single(menu.Items.OfType<MenuItem>(), entry => Equals(entry.Header, label));
+        Assert.False(item.IsEnabled);
+        Assert.True(ToolTip.GetShowOnDisabled(item));
+        Assert.Equal(explanation, ToolTip.GetTip(item));
+    }
+
+    [AvaloniaFact]
+    public void OpenLinkKeepsTheAdapterExplanationVerbatim()
+    {
+        using var scene = new ConsoleInteractionScene();
+        scene.Adapters.UnavailableReason = "Link opening is unavailable";
+        scene.View.Resources["Nvt.Console.List.Menu.LinkOpeningUnavailable"] = "Cannot open links";
+
+        scene.Key(Key.Apps);
+
+        MenuItem item = scene.View.RowInteraction!.OpenMenu!.Items.OfType<MenuItem>().Last();
+        Assert.False(item.IsEnabled);
+        Assert.Equal("Link opening is unavailable", ToolTip.GetTip(item));
+    }
+
+    [AvaloniaFact]
     public void RowCopyMatchesTheExistingExportFormat()
     {
         using var scene = new ConsoleInteractionScene(count: 1);
@@ -289,6 +322,49 @@ public sealed class ConsoleRowInteractionTests
         ConsoleInteractionWindow.Pump(scene.Window);
         scene.Key(Key.C, RawInputModifiers.Control);
         Assert.DoesNotContain("[dxf]", Assert.Single(scene.Adapters.Copied), StringComparison.Ordinal);
+    }
+
+    [AvaloniaFact]
+    [Trait("Category", "Performance")]
+    public void CopyAllReadsEachRowIdOnceForIndexingAndOnceForLookup()
+    {
+        long small = CopyAllIdReads(5_000);
+        long large = CopyAllIdReads(10_000);
+
+        Assert.Equal(10_000L, small);
+        Assert.Equal(2 * small, large);
+    }
+
+    private static long CopyAllIdReads(int count)
+    {
+        using var store = new ConsoleTestStore(maxEntries: count);
+        Assert.True(store.Store.AddBatch(store.Store.Generation, Enumerable.Range(1, count)
+            .Select(index => new LogWrite(LogLevel.Info, "app", new InMemoryLogTextContent($"message {index}")))));
+        using var scene = new ConsoleInteractionScene(count: 0, store: store);
+        scene.Key(Key.A, RawInputModifiers.Control);
+        Assert.Equal(count, scene.Controller.ViewState.Selection.Count);
+        long before = scene.Controller.RowCommands.SelectionIdReads;
+
+        scene.Key(Key.C, RawInputModifiers.Control);
+
+        Assert.Equal(ConsoleCopyText.MaximumCharacters, Assert.Single(scene.Adapters.Copied).Length);
+        return scene.Controller.RowCommands.SelectionIdReads - before;
+    }
+
+    [AvaloniaFact]
+    public void CopyRejectsASelectionChangeBeyondTheClipboardLimit()
+    {
+        using var content = new ConsoleMeasureContent(new string('a', ConsoleCopyText.MaximumCharacters));
+        using var scene = new ConsoleInteractionScene(count: 2, content: content);
+        scene.Key(Key.A, RawInputModifiers.Control);
+        content.OnRead = () => scene.Controller.RequestViewState(scene.Controller.ViewState with { Selection = [1] });
+        long before = scene.Controller.RowCommands.SelectionIdReads;
+
+        scene.Controller.CopySelectionCommand.Execute(null);
+
+        Assert.Equal(4L, scene.Controller.RowCommands.SelectionIdReads - before);
+        Assert.Equal([1L], scene.Controller.ViewState.Selection);
+        Assert.Empty(scene.Adapters.Copied);
     }
 
     [AvaloniaFact]
