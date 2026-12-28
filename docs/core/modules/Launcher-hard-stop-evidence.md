@@ -30,7 +30,8 @@ state(s), staging container and final marker. It compares the complete surviving
 names/types and file hashes, then creates fresh stores and an executor over disk.
 Before rows expect the first n-1 deletions removed, after rows the first n.
 Restart must delete exactly the remaining count, or diagnose `NoRecoveryNeeded`
-after the final marker deletion. Fixture constructors used to reopen state create no workspace
+after the final marker deletion. Two cases instead delete nothing and keep the marker:
+`staging` after deletions 13 through 23, and `root-with-staging-marker` after deletion 23. Fixture constructors used to reopen state create no workspace
 and neither recreate missing installation content nor own the parent's cleanup.
 
 Each gate atomically publishes its exact boundary marker, then flushes
@@ -43,8 +44,8 @@ Setup restart asserts marker phase, promotion, application-state presence, stage
 final payload location, every payload file hash, exact directory inventory, and the recovery result.
 `BeforeStagingMarkerWrite` leaves an empty marker and requires manual intervention.
 `AfterPromotion` and `BeforeRootPromotedMarkerWrite` leave a staging marker beside an
-already promoted root; recovery must require manual intervention without mutation.
-The other seven rows must offer rollback and complete physical removal under a new writer lease.
+already promoted root; recovery verifies that root and offers its removal.
+All nine rows after `BeforeStagingMarkerWrite` must offer rollback and complete physical removal under a new writer lease.
 
 ## Exact pre-delete boundary
 
@@ -72,18 +73,20 @@ nor marked it for deletion.
 `DeleteHooksBracketEachPhysicalDeletionInOrder` adds three shape rows. Each callback
 checks the independently listed n-th target still exists before deletion and is absent
 afterward; the final assertion requires exactly `before(1), after(1), ...` through the
-last marker. The 154 hard-stop rows have no implementation skip:
+last marker. The 160 hard-stop rows have no implementation skip:
 
-| Shape | Deletions on each side | Before rows | After rows |
+| Shape | Deletions | Before rows | After rows |
 | --- | --- | ---: | ---: |
 | `root` | 1 through 25 inclusive | 25 | 25 |
 | `root-with-launcher-state` | 1 through 26 inclusive | 26 | 26 |
 | `staging` | 1 through 26 inclusive | 26 | 26 |
+| `root-with-staging-marker` | 2, 13 and 21 through 24 | 0 | 6 |
 
 ## Results
 
-Windows 11 host with native custody access, 2026-11-29, Release build. The filter selects the
-154 executor hard-stop rows and the 3 hook-order rows.
+Windows 11 host with native custody access, 2026-11-29, Release build. The filter selected the
+154 executor hard-stop rows of that date and the 3 hook-order rows. The six
+`root-with-staging-marker` rows were added later and are not in this run.
 
 | Run | Before rows (77) | After rows (77) | Hook-order rows (3) |
 | --- | --- | --- | --- |
