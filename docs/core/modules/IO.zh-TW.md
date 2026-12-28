@@ -48,6 +48,8 @@ public static Task MoveAsync(string source, string target, CancellationToken can
 - 來源不存在時擲出 `FileNotFoundException`。來源與目標相同時什麼都不做。路徑為空白時擲出 `ArgumentException`。
 - 兩個路徑的根相同（Windows 不分大小寫）時視為同一磁碟。同一個根底下的掛載點也視為同一磁碟。
 
+在 Windows 上，跨磁碟分支會以 `FileShare.Read` 持續開啟來源（不允許寫入或刪除共享），直到複製、flush 與目標發布完成。來源 handle 關閉後才依路徑刪除來源，因此關閉與刪除之間發生的替換或改寫仍未受保護。
+
 ## WriteBytesAsync
 
 ```csharp
