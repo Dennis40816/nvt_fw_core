@@ -5,6 +5,8 @@ using System.Globalization;
 using System.IO.Pipes;
 using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
+using Nvt.Core.TestSupport;
+using Xunit;
 using static Nvt.Core.WindowsNativeMethods;
 
 namespace Nvt.Core.Tests.Launcher.Transport;
@@ -41,6 +43,27 @@ internal static class WindowsPipeHandles
 
     internal static bool IsOpen(string handle) =>
         GetHandleInformation(new IntPtr(long.Parse(handle, CultureInfo.InvariantCulture)), out _);
+
+    // Windows hands a closed handle value out again at once, so "is this value open" proves nothing after a close.
+    // The source stays open for the comparison and tells the original object from a later one with the same value.
+    internal static bool Names(string handle, IntPtr source)
+    {
+        Assert.True(GetHandleInformation(source, out _), "The comparison source must still be open.");
+        return KernelObjects.CompareObjectHandles(new IntPtr(long.Parse(handle, CultureInfo.InvariantCulture)), source);
+    }
+
+    internal static IntPtr ClientHandle(AnonymousPipeServerStream pipe) =>
+        new(long.Parse(pipe.GetClientHandleAsString(), NumberStyles.None, CultureInfo.InvariantCulture));
+
+    // A non-inheritable second handle, for a test that does not own the source. It keeps the object open.
+    internal static SafeFileHandle Retain(string handle)
+    {
+        IntPtr process = GetCurrentProcess();
+        IntPtr source = new(long.Parse(handle, CultureInfo.InvariantCulture));
+        return DuplicateHandle(process, source, process, out SafeFileHandle duplicate, 0, false, 2)
+            ? duplicate
+            : throw new Win32Exception(Marshal.GetLastPInvokeError());
+    }
 
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]

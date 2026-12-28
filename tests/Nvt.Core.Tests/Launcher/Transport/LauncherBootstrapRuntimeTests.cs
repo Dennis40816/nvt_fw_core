@@ -2,6 +2,7 @@
 
 using System.IO.Pipes;
 using System.Text;
+using Microsoft.Win32.SafeHandles;
 using Nvt.Core.Hosting;
 using Nvt.Core.Launcher.Activation;
 using Nvt.Core.Launcher.Contracts;
@@ -10,6 +11,7 @@ using Nvt.Core.Launcher.Persistence;
 using Nvt.Core.Launcher.Setup;
 using Nvt.Core.Launcher.Transport;
 using Nvt.Core.TestSupport;
+using Nvt.Core.Tests.Launcher.Coordination;
 using Nvt.Core.Tests.Processes;
 using Xunit;
 
@@ -123,8 +125,8 @@ public sealed class LauncherBootstrapRuntimeTests
         Assert.True(start.TryAuthorize());
         Assert.Equal(10, await entry.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
         Assert.Equal(_expectedTrace.Inherited, trace.Events);
-        Assert.False(WindowsPipeHandles.IsOpen(startHandle));
-        Assert.False(WindowsPipeHandles.IsOpen(admissionHandle));
+        Assert.False(WindowsPipeHandles.Names(startHandle, start.InheritedHandle.Handle));
+        Assert.False(WindowsPipeHandles.Names(admissionHandle, WindowsPipeHandles.ClientHandle(admission)));
         // The local seam isolates capture order; the linked child also runs native capture
         // through the public runtime, with actual handle closure and gated composition.
         await LinkedBootstrapTests.AssertRuntimeAsync(identity, authorize: true);
@@ -173,6 +175,218 @@ public sealed class LauncherBootstrapRuntimeTests
         Assert.Equal(expected, await runtime.RunEntryAsync(workspace.RootPath, workspace.GetPath("state.json"), TestContext.Current.CancellationToken));
     }
 
+    /// <summary>The second direct entry cannot recover a first candidate between writer release and process start.</summary>
+    [Fact]
+    public async Task SecondDirectEntryIsBusyBeforeFirstCandidateAcquiresLauncherLifetime()
+    {
+        RequireWindows();
+        using ProtocolEnvironmentScope environment = EmptyContext();
+        string root = Path.GetFullPath("managed-root");
+        using var app = new CoordinationStateStore(AppState(root));
+        var launcher = new CoordinationLauncherStateStore(app);
+        var versions = new TraceApplicationRepository(app, CoordinationFixture.Product);
+        ManagedLauncherIdentity candidate = ManagedMutationTestSupport.LauncherIdentity(Admission);
+        var protocol = new ManagedLifetimeProtocol(TransportFixture.Names, JobNamePrefix);
+        var second = new TraceLauncherProcess(app);
+        LauncherBootstrapRuntime competing = RecoveryRuntime(app, launcher, versions, second, candidate);
+        var first = new TraceLauncherProcess(app)
+        {
+            BeforeStartAsync = async () =>
+            {
+                Assert.False(app.HoldsWriter);
+                LauncherBootstrapState recorded = launcher.State!;
+                Assert.Equal(LauncherActivationPhase.CandidateLaunchRecorded, recorded.Pending?.Phase);
+                Assert.Null(recorded.Pending?.PreviousLastKnownGood);
+                Assert.Equal(candidate, recorded.Pending?.Candidate);
+                Assert.Equal(ManagedProcessLifetimeStatus.Active, ManagedProcessLifetimeLease.GetStatus(
+                    protocol, app.StatePath, ManagedProcessLifetimeKind.Bootstrap));
+
+                int exit = await competing.RunEntryAsync(root, app.StatePath, TestContext.Current.CancellationToken);
+
+                Assert.Equal(2, exit);
+                Assert.Empty(second.Starts);
+                Assert.Equal(1, app.WriteLeaseCount);
+                Assert.Equal(2, launcher.SaveCount);
+                Assert.Equal(CoordinationStateCodec.Encode(recorded), CoordinationStateCodec.Encode(launcher.State!));
+            },
+        };
+        LauncherBootstrapRuntime runtime = RecoveryRuntime(app, launcher, versions, first, candidate);
+
+        int completed = await runtime.RunEntryAsync(root, app.StatePath, TestContext.Current.CancellationToken);
+
+        Assert.Equal(0, completed);
+        Assert.Equal(candidate, Assert.Single(first.Starts));
+        Assert.Equal(candidate, launcher.State!.Active);
+        Assert.Null(launcher.State!.Pending);
+        Assert.Equal(3, launcher.SaveCount);
+        Assert.Equal(0, app.SaveCount);
+        Assert.False(app.HoldsWriter);
+        Assert.Equal(ManagedProcessLifetimeStatus.Exited, ManagedProcessLifetimeLease.GetStatus(
+            protocol, app.StatePath, ManagedProcessLifetimeKind.Bootstrap));
+    }
+
+    /// <summary>Bootstrap recovers the durable prepare record when cancellation recovery could not run.</summary>
+    [Theory]
+    [InlineData(ManagedVersionMutationKind.Install)]
+    [InlineData(ManagedVersionMutationKind.Delete)]
+    public async Task BootstrapRestartsHealthyVersionAfterInterruptedMutation(ManagedVersionMutationKind kind)
+    {
+        using ProtocolEnvironmentScope environment = EmptyContext();
+        string root = Path.GetFullPath("managed-root");
+        ManagedVersionAdmission target = ManagedMutationTestSupport.Admission("1.2.4");
+        VersionManagerState initial = VersionManagerState.Create("source", Admission.Version, Admission.Version,
+            kind == ManagedVersionMutationKind.Install ? [Admission] : [Admission, target],
+            null, null, false, managedRootIdentity: root);
+        using var app = new CoordinationStateStore(initial);
+        using CancellationTokenSource cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var versions = new ManagedMutationTestSupport.TransactionRepository(initial.Admissions)
+        {
+            BeforeInstall = Interrupt,
+            BeforeDelete = Interrupt,
+        };
+        var packages = new ManagedMutationTestSupport.FixedPackageSelection(ManagedMutationTestSupport.Catalog("1.2.4"));
+        using (ManagedMutationCoordinator mutations = ManagedMutationTestFactory.Create(root, app, packages, versions))
+        {
+            await Assert.ThrowsAsync<OperationCanceledException>(() => kind == ManagedVersionMutationKind.Install
+                ? mutations.InstallAsync(target.Version, cancellation.Token).AsTask()
+                : mutations.DeleteAsync(target.Version, false, cancellation.Token).AsTask());
+        }
+        Assert.Equal(kind, app.State.PendingMutation?.Kind);
+        Assert.False(app.HoldsWriter);
+        app.BeforeLoad = null;
+        versions.BeforeDelete = () => Assert.True(app.HoldsWriter);
+        ManagedLauncherIdentity active = ManagedMutationTestSupport.LauncherIdentity(Admission);
+        LauncherBootstrapState journal = LauncherBootstrapState.Create(root, active, active, null, null);
+
+        await AssertActiveLauncherStartsAsync(app, journal, versions, new TraceLauncherProcess(app));
+
+        Assert.Null(app.State.PendingMutation);
+        Assert.Equal(Admission, Assert.Single(app.State.Admissions));
+        Assert.Equal(kind == ManagedVersionMutationKind.Delete ? 1 : 0, versions.DeleteCalls);
+        Assert.Equal(0, versions.InstallCalls);
+        Assert.Equal(2, app.SaveCount);
+
+        void Interrupt()
+        {
+            Assert.Equal(kind, app.State.PendingMutation?.Kind);
+            app.BeforeLoad = () => throw new IOException("Interrupted before the recovery read.");
+            cancellation.Cancel();
+            throw new OperationCanceledException(cancellation.Token);
+        }
+    }
+
+    /// <summary>Bootstrap hands the persisted request to the active Launcher after its previous process exits.</summary>
+    [Fact]
+    public async Task BootstrapRetriesRequestedActivationAfterInterruptedLauncherStart()
+    {
+        using ProtocolEnvironmentScope environment = EmptyContext();
+        string root = Path.GetFullPath("managed-root");
+        ManagedVersionAdmission target = ManagedMutationTestSupport.Admission("1.2.4");
+        VersionManagerState initial = VersionManagerState.Create("source", Admission.Version, Admission.Version,
+            [Admission, target], null, null, false, managedRootIdentity: root);
+        VersionManagerState requested = VersionActivationPolicy.BeginActivation(initial, target.Version);
+        using var app = new CoordinationStateStore(requested);
+        ManagedLauncherIdentity active = ManagedMutationTestSupport.LauncherIdentity(Admission);
+        LauncherBootstrapState recorded = LauncherBootstrapState.Create(root, active, active, null, null).RecordActiveLaunch();
+        var versions = new TraceApplicationRepository(app, CoordinationFixture.Product);
+        var process = new TraceLauncherProcess(app)
+        {
+            LauncherLifetime = ManagedProcessLifetimeStatus.Exited,
+            AtReady = () =>
+            {
+                VersionManagerState pending = app.State;
+                Assert.Equal(CoordinationStateCodec.Encode(requested), CoordinationStateCodec.Encode(pending));
+                VersionManagerState candidate = VersionActivationPolicy.RecordCandidateLaunch(pending);
+                app.ReplaceState(VersionActivationPolicy.CommitReady(candidate, target.Version));
+            },
+        };
+
+        await AssertActiveLauncherStartsAsync(app, recorded, versions, process);
+
+        Assert.Equal(target.Version, app.State.ActiveVersion);
+        Assert.Null(app.State.PendingActivation);
+    }
+
+    /// <summary>After either save fails, the next entry resumes from the last persisted pair of journals.</summary>
+    [Theory]
+    [InlineData(LauncherActivationPhase.CandidateLaunchRecorded, true, 0)]
+    [InlineData(LauncherActivationPhase.CandidateLaunchRecorded, false, 0)]
+    [InlineData(LauncherActivationPhase.RollbackLaunchRecorded, true, 0)]
+    [InlineData(LauncherActivationPhase.RollbackLaunchRecorded, false, 1)]
+    public async Task BootstrapResumesLauncherRecoveryAfterFailedSave(
+        LauncherActivationPhase phase, bool failAppSave, int startsBeforeFailedSave)
+    {
+        using ProtocolEnvironmentScope environment = EmptyContext();
+        string root = Path.GetFullPath("managed-root");
+        ManagedVersionAdmission target = ManagedMutationTestSupport.Admission("1.2.4");
+        VersionManagerState ready = VersionManagerState.Create("source", target.Version, target.Version,
+            [Admission, target], null, null, false, managedRootIdentity: root);
+        VersionManagerState recordedApp = VersionActivationPolicy.RecordActiveLaunch(ready);
+        using var app = new CoordinationStateStore(recordedApp, failOnSave: failAppSave ? 1 : int.MaxValue);
+        ManagedLauncherIdentity fallback = ManagedMutationTestSupport.LauncherIdentity(Admission);
+        ManagedLauncherIdentity candidate = ManagedMutationTestSupport.LauncherIdentity(target);
+        LauncherBootstrapState launched = LauncherBootstrapState.Create(root, fallback, fallback, null, null)
+            .Begin(candidate).RecordCandidateLaunch();
+        LauncherBootstrapState recorded = phase == LauncherActivationPhase.CandidateLaunchRecorded
+            ? launched : launched.RecordRollbackLaunch();
+        var launcher = new CoordinationLauncherStateStore(app, recorded)
+        {
+            FailOnSave = failAppSave ? int.MaxValue : 1,
+        };
+        var versions = new TraceApplicationRepository(app, CoordinationFixture.Product);
+        var process = new TraceLauncherProcess(app);
+        LauncherBootstrapRuntime runtime = RecoveryRuntime(app, launcher, versions, process, fallback, candidate);
+
+        int interrupted = await runtime.RunEntryAsync(root, app.StatePath, TestContext.Current.CancellationToken);
+
+        Assert.Equal(18, interrupted);
+        Assert.Equal(startsBeforeFailedSave, process.Starts.Count);
+        Assert.All(process.Starts, started => Assert.Equal(fallback, started));
+        Assert.Equal(1, app.SaveCount);
+        Assert.Equal(failAppSave ? 0 : 1, launcher.SaveCount);
+        Assert.Equal(CoordinationStateCodec.Encode(failAppSave ? recordedApp : ready), CoordinationStateCodec.Encode(app.State));
+        Assert.Equal(CoordinationStateCodec.Encode(recorded), CoordinationStateCodec.Encode(launcher.State!));
+        Assert.False(app.HoldsWriter);
+
+        var retry = new TraceLauncherProcess(app);
+        LauncherBootstrapRuntime restarted = RecoveryRuntime(app, launcher, versions, retry, fallback, candidate);
+        int recovered = await restarted.RunEntryAsync(root, app.StatePath, TestContext.Current.CancellationToken);
+
+        Assert.Equal(1, recovered);
+        Assert.Equal(fallback, Assert.Single(retry.Starts));
+        Assert.Equal(failAppSave ? 2 : 1, app.SaveCount);
+        Assert.Equal(CoordinationStateCodec.Encode(ready), CoordinationStateCodec.Encode(app.State));
+        LauncherBootstrapState expected = LauncherBootstrapState.Create(root, fallback, fallback, null, candidate);
+        Assert.Equal(CoordinationStateCodec.Encode(expected), CoordinationStateCodec.Encode(launcher.State!));
+        Assert.False(app.HoldsWriter);
+    }
+
+    private static LauncherBootstrapRuntime RecoveryRuntime(
+        CoordinationStateStore app, CoordinationLauncherStateStore launcher,
+        IManagedVersionRepository versions, TraceLauncherProcess process, params ManagedLauncherIdentity[] identities)
+    {
+        return Runtime(
+            (_, _) => new(app, app, launcher, versions, new TraceLauncherRepository(app, identities)),
+            new LauncherBootstrapRuntimeHooks(LauncherProcess: process));
+    }
+
+    private static async Task AssertActiveLauncherStartsAsync(
+        CoordinationStateStore app, LauncherBootstrapState journal,
+        IManagedVersionRepository versions, TraceLauncherProcess process)
+    {
+        ManagedLauncherIdentity active = journal.Active!;
+        var launcher = new CoordinationLauncherStateStore(app, journal);
+        LauncherBootstrapRuntime runtime = RecoveryRuntime(app, launcher, versions, process, active);
+
+        int exit = await runtime.RunEntryAsync(
+            journal.ManagedRootIdentity, app.StatePath, TestContext.Current.CancellationToken);
+
+        Assert.Equal(0, exit);
+        Assert.Equal(active, Assert.Single(process.Starts));
+        Assert.Null(launcher.State!.Pending);
+        Assert.False(app.HoldsWriter);
+    }
+
     /// <summary>Every coordinator outcome keeps its exact completion or encoded failure exit, including undefined outcomes.</summary>
     [Theory]
     [InlineData(LauncherBootstrapOutcome.Ready, 0)]
@@ -219,7 +433,7 @@ public sealed class LauncherBootstrapRuntimeTests
         var runtime = Runtime(static (_, _) => throw new InvalidOperationException("State must not be accessed."));
         using LauncherReadyInheritance context = runtime.CaptureNestedReadyContext();
         Assert.Equal(LauncherReadyInheritanceOutcome.InvalidInheritedContext, context.Outcome);
-        Assert.False(WindowsPipeHandles.IsOpen(handle));
+        Assert.False(WindowsPipeHandles.Names(handle, WindowsPipeHandles.ClientHandle(pipe)));
         Assert.Null(HostEnvironment.GetVariable(TransportFixture.Names.LauncherReadyHandle));
         Assert.Null(HostEnvironment.GetVariable(TransportFixture.Names.ExpectedLauncherReady));
     }
@@ -303,10 +517,13 @@ public sealed class LauncherBootstrapRuntimeTests
         pipe.DisposeLocalCopyOfClientHandle();
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         if (mismatch == "cancelled") { await cancellation.CancelAsync(); }
-        Assert.False(await runtime.ReportNestedReadyAsync(context, workspace.RootPath, workspace.GetPath("state.json"), cancellation.Token));
-        Assert.True(WindowsPipeHandles.IsOpen(handle));
+        using (SafeFileHandle retained = WindowsPipeHandles.Retain(handle))
+        {
+            Assert.False(await runtime.ReportNestedReadyAsync(context, workspace.RootPath, workspace.GetPath("state.json"), cancellation.Token));
+            Assert.True(WindowsPipeHandles.Names(handle, retained.DangerousGetHandle()));
+        }
         context.Dispose();
-        Assert.False(WindowsPipeHandles.IsOpen(handle));
+        // The read ends only after every client handle is closed, so it proves the release.
         using var reader = new StreamReader(pipe, Encoding.UTF8, leaveOpen: true);
         Assert.Empty(await reader.ReadToEndAsync(TestContext.Current.CancellationToken).WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
     }
@@ -350,7 +567,7 @@ public sealed class LauncherBootstrapRuntimeTests
             mutation is null ? [Admission] : [Admission, mutation.Admission], activation, null, false, mutation, root);
     private static void RequireWindows()
     {
-        if (!OperatingSystem.IsWindows()) { Assert.Skip("This test requires Windows anonymous-pipe handle inheritance capture."); }
+        if (!OperatingSystem.IsWindows()) { Assert.Skip("This test requires Windows handle or lifetime lease support."); }
     }
 
     private sealed class TraceLog

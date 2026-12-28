@@ -156,7 +156,7 @@ public sealed partial class VersionManagementExperience : IVersionManagementExpe
 
     private sealed record DiscoveryCheck(
         CancellationTokenSource Cancellation, long Generation,
-        VersionManagementSnapshot Prior, CancellationToken Token);
+        VersionManagementSnapshot Prior, bool IsRegistryCheck, CancellationToken Token);
 
     private sealed record CheckStart(DiscoveryCheck? Check, VersionManagementSnapshot? Snapshot);
 }

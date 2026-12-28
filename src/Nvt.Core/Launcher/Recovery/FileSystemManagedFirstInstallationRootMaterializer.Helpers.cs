@@ -35,12 +35,14 @@ public sealed partial class FileSystemManagedFirstInstallationRootMaterializer
     private WindowsStableTreeLimits CreateSetupTreeLimits(
         string root,
         long launcherSize,
-        long bootstrapSize)
+        long bootstrapSize,
+        bool staging = false)
     {
-        long seedBytes = new FileInfo(Path.Combine(root, _layout.SeedFileName)).Length;
+        var seed = new FileInfo(Path.Combine(root, _layout.SeedFileName));
+        long seedBytes = staging && !seed.Exists ? 0 : seed.Length;
         return new WindowsStableTreeLimits(
             checked(_payloadTreeLimits.MaximumFiles + 3),
-            checked(_payloadTreeLimits.MaximumDirectories + 2),
+            checked(_payloadTreeLimits.MaximumDirectories + (staging ? 3 : 2)),
             checked(
                 _payloadTreeLimits.MaximumBytes +
                 launcherSize +
@@ -236,8 +238,10 @@ public sealed partial class FileSystemManagedFirstInstallationRootMaterializer
         }
         finally
         {
+            if (ownedHandle is not null || stream is not null)
+                WindowsStablePathCustody.MarkDeleteOnClose(handle);
             ownedHandle?.Dispose();
-            if (stream is not null) await stream.DisposeAsync().ConfigureAwait(false);
+            if (stream is not null) await DisposeMarkerStreamAsync(stream, null).ConfigureAwait(false);
         }
     }
 
@@ -333,10 +337,11 @@ public sealed partial class FileSystemManagedFirstInstallationRootMaterializer
         }
         boundaryReached?.Invoke(replacement.Phase == ManagedSetupMarkerIO.RootPromotedPhase
             ? ManagedSetupBoundary.BeforeRootPromotedMarkerWrite : ManagedSetupBoundary.BeforeBootstrapLaunchMarkerWrite);
+        cancellationToken.ThrowIfCancellationRequested();
         stream.Position = 0;
-        stream.SetLength(0);
-        await stream.WriteAsync(bytes, cancellationToken).ConfigureAwait(false);
-        await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
+        await stream.WriteAsync(bytes, CancellationToken.None).ConfigureAwait(false);
+        stream.SetLength(bytes.Length);
+        await stream.FlushAsync(CancellationToken.None).ConfigureAwait(false);
         FlushToDisk(stream);
         boundaryReached?.Invoke(replacement.Phase == ManagedSetupMarkerIO.RootPromotedPhase
             ? ManagedSetupBoundary.AfterRootPromotedMarkerWrite : ManagedSetupBoundary.AfterBootstrapLaunchMarkerWrite);

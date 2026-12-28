@@ -2,10 +2,11 @@
 
 English | [繁體中文](README.zh-TW.md)
 
-A local Windows Task Scheduler wrapper for the allowlisted shadow tick. Requires
+A local Windows Task Scheduler wrapper for two allowlisted tasks: the shadow tick (`commander-tick`) and
+[net-failover](#net-failover-system-task). Requires
 PowerShell 7 in `Program Files\PowerShell\7` and Windows `ScheduledTasks`.
-The owner runs management commands in a normal, non-elevated window. No passwords,
-network requests, policy bypasses or process termination are used.
+The owner runs `commander-tick` commands in a normal, non-elevated window. No passwords,
+network requests or policy bypasses are used. The sections below describe `commander-tick` unless they say otherwise.
 
 ## Path parameters
 
@@ -131,6 +132,40 @@ An earlier timestamp returns `Unknown`, even when retained state records success
 `install`/`add`. `DataDir` must equal the allowlisted tick's directory. `Json` is
 supported by `list`/`status`. Unknown commands, parameters and IDs are rejected.
 DryRun prints TaskPath, TaskName and XML without Scheduler or state IO.
+
+## net-failover (SYSTEM task)
+
+`-Id net-failover` manages `\NVT\net-failover`. It runs as SYSTEM at startup, stays running, restarts
+three times at one-minute intervals after a failure, and ignores a second start. It runs:
+
+```text
+"%ProgramFiles%\PowerShell\7\pwsh.exe" -NoProfile -NonInteractive -WindowStyle Hidden -File "%ProgramFiles%\net-failover\net-failover.ps1" -AdapterMatch "Realtek PCIe GbE"
+```
+
+The installer of net-failover copies the script; nvt-sched only registers it. The change commands need no
+commander folder; `list` and `status` still do.
+
+```powershell
+pwsh -NoProfile -File .\tools\nvt-sched\nvt-sched.ps1 install -Id net-failover -DryRun
+```
+
+`install`, `add`, `run` and `remove` need an elevated PowerShell 7. `install` without `-DryRun` then:
+
+1. Refuses the script or `pwsh.exe` unless only SYSTEM, Administrators and TrustedInstaller can change the
+   file and its folder, and no other account can delete, re-permission or own any folder above it.
+2. Refuses a task named `net-failover` in `\` or `\NVT\` that does not run exactly this command as SYSTEM.
+   Refuses a disabled one in `\NVT\`, and a disabled root task when `\NVT\` has none.
+3. Registers `\NVT\net-failover`, or replaces the earlier installer's registration of the same command.
+4. Exports and checks the definition, starts the task (a running one is stopped and started again), and
+   checks after 10 seconds that it still runs.
+5. Only then stops and removes the root task `\net-failover`. On failure the earlier tasks stay, a replaced
+   registration is restored and started again, and a newly registered task is removed.
+
+A normal window cannot read a SYSTEM task. `list` and `status` report `NotVisible` for an installed but
+unreadable task, `NotInstalled` for an absent one and `Unknown` when Task Scheduler gives no clear answer.
+`audit` names the same three cases and does not report a hidden task as removed. `install` and `remove` stop
+the running instance; these are the only cases where the tool ends a process. An elevated run does not write
+the error file.
 
 ## Weekly task audit
 

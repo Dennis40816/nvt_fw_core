@@ -4,6 +4,8 @@ using System.Runtime.CompilerServices;
 using Avalonia.Controls;
 using Avalonia.Threading;
 using Nvt.Core.Avalonia.Threading;
+using Nvt.Core.TestSupport;
+using Xunit;
 
 namespace Nvt.Core.Avalonia.Tests;
 
@@ -11,6 +13,13 @@ namespace Nvt.Core.Avalonia.Tests;
 internal static class UiTestDispatcher
 {
     private static readonly ConditionalWeakTable<object, Dispatcher> _dispatchers = new();
+
+    internal static void WaitForCallback(Dispatcher dispatcher, SignalWait callback, CancellationToken cancellationToken)
+    {
+        Assert.False(dispatcher.CheckAccess());
+        dispatcher.Post(() => callback.Set());
+        TaskBlock.UntilComplete(callback.WaitAsync(cancellationToken));
+    }
 
     internal static Dispatcher Capture(object owner)
     {

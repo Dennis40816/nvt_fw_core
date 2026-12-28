@@ -96,6 +96,11 @@ internal sealed class ManagedSetupDestinationCustody(string root, WindowsSetupPa
     internal bool RevalidateClosedTree() => files.RevalidateClosedTree();
     internal WindowsStableCustodyResult TryCloneClosedTree(CancellationToken cancellationToken) => files.TryCloneClosedTree(cancellationToken);
 
+    internal bool TryDeleteStaging(WindowsStableOwnedTreeSnapshot snapshot, WindowsStableTreeLimits limits)
+    {
+        return files.TryDeleteStaging(snapshot, limits);
+    }
+
     internal ManagedFirstInstallationMaterializationIssue Promote(string finalName)
     {
         int status = files.Promote(finalName, out bool marked);

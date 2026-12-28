@@ -55,9 +55,10 @@ public sealed class WindowsStableRelativeWriteTreeTests
 
         Assert.Equal(WindowsStableCustodyIssue.None, tree.RollbackPromotionAndCleanup());
         Assert.False(Directory.Exists(finalPath));
+        Assert.False(Directory.Exists(tree.StagingPath));
     }
 
-    /// <summary>Cancellation after promotion cannot prevent exact cleanup or delete a reused staging name.</summary>
+    /// <summary>Cancellation cannot prevent rollback, and repeating cleanup preserves a later staging replacement.</summary>
     [Fact]
     public void PromotedTreeCancellationCleansHeldRootAndPreservesForeignStagingReplacement()
     {
@@ -94,10 +95,6 @@ public sealed class WindowsStableRelativeWriteTreeTests
         Assert.Equal(WindowsStableCustodyIssue.None, tree.PrepareForPromotion());
         Assert.Equal(WindowsStableCustodyIssue.None, tree.Promote());
         string finalPath = Path.Combine(managedRoot, "versions", "0.10.6");
-        string reusedStaging = tree.StagingPath;
-        _ = Directory.CreateDirectory(reusedStaging);
-        string foreign = Path.Combine(reusedStaging, "foreign.txt");
-        TestFiles.WriteAllText(foreign, "foreign");
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         cancellation.Cancel();
 
@@ -106,6 +103,12 @@ public sealed class WindowsStableRelativeWriteTreeTests
 
         Assert.Equal(WindowsStableCustodyIssue.None, tree.RollbackPromotionAndCleanup());
         Assert.False(Directory.Exists(finalPath));
+        Assert.False(Directory.Exists(tree.StagingPath));
+
+        _ = Directory.CreateDirectory(tree.StagingPath);
+        string foreign = Path.Combine(tree.StagingPath, "foreign.txt");
+        TestFiles.WriteAllText(foreign, "foreign");
+        Assert.Equal(WindowsStableCustodyIssue.None, tree.Cleanup());
         Assert.Equal("foreign", TestFiles.ReadAllText(foreign));
     }
 
@@ -155,8 +158,11 @@ public sealed class WindowsStableRelativeWriteTreeTests
             TestContext.Current.CancellationToken);
         Assert.False(captured.IsAcquired);
         Assert.Equal(WindowsStableCustodyIssue.Changed, captured.Issue);
-        Assert.Equal(WindowsStableCustodyIssue.Changed, tree.RollbackPromotionAndCleanup());
         Assert.Equal("foreign", TestFiles.ReadAllText(Path.Combine(finalPath, "nested", "payload.bin")));
+
+        Assert.Equal(WindowsStableCustodyIssue.Changed, tree.RollbackPromotionAndCleanup());
+        Assert.False(Directory.Exists(finalPath));
+        Assert.Equal("foreign"u8.ToArray(), TestFiles.ReadAllBytes(stagedPayload));
         Assert.Equal([1, 2, 3, 4], TestFiles.ReadAllBytes(releasedOriginal));
     }
 

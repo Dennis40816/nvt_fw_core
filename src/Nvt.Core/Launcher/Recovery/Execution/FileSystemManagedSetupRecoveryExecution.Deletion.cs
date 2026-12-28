@@ -21,7 +21,7 @@ public sealed partial class FileSystemManagedSetupRecoveryExecution
             WindowsStableOwnedTreeSnapshot? snapshot = null;
             if (absentTree)
             {
-                if (token.Phase != ManagedSetupRecoveryPhase.Staging)
+                if (!token.IsStagingTree)
                 {
                     var missing = WindowsStablePathCustody.TryAcquireImmutableTreeOrExactMissing(
                         token.TreeRoot, WindowsStableTreeLimits.ForRecoverySkeleton(0), cancellationToken);
@@ -49,14 +49,14 @@ public sealed partial class FileSystemManagedSetupRecoveryExecution
                     return new(null, ManagedSetupRecoveryExecutionPortOutcome.SourceChanged);
             }
             var staging = await ObserveStagingContainerAsync(token.ManagedRoot,
-                token.Phase == ManagedSetupRecoveryPhase.Staging ? snapshot : null,
+                token.IsStagingTree ? snapshot : null,
                 token.TransactionId, RecoveryTreeLimits(token), cancellationToken).ConfigureAwait(false);
             if (staging.Issue is not null ||
                 !string.Equals(staging.Inventory, token.StagingInventory, StringComparison.Ordinal) ||
                 !string.Equals(staging.Digest, token.StagingSha256, StringComparison.Ordinal))
                 return new(null, staging.Issue is null ? ManagedSetupRecoveryExecutionPortOutcome.SourceChanged
                     : MapExecutionIssue(staging.Issue.Value));
-            if (token.Phase != ManagedSetupRecoveryPhase.Staging && custody is not null &&
+            if (!token.IsStagingTree && custody is not null &&
                 !custody.RevalidateClosedTree())
                 return new(null, ManagedSetupRecoveryExecutionPortOutcome.SourceChanged);
             transferred = true;
@@ -157,7 +157,7 @@ public sealed partial class FileSystemManagedSetupRecoveryExecution
         {
             return ManagedSetupRecoveryExecutionPortOutcome.ManualInterventionRequired;
         }
-        if (token.Phase == ManagedSetupRecoveryPhase.Staging &&
+        if (token.IsStagingTree &&
             !IsExactFinalRootMissing(token, cancellationToken))
         {
             return ManagedSetupRecoveryExecutionPortOutcome.ManualInterventionRequired;

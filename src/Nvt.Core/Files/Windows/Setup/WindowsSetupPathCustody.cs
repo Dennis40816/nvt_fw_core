@@ -103,6 +103,20 @@ internal sealed partial class WindowsSetupPathCustody : IDisposable
             : throw new IOException("The managed setup package root is unavailable.");
     }
 
+    internal bool TryDeleteStaging(WindowsStableOwnedTreeSnapshot snapshot, WindowsStableTreeLimits limits)
+    {
+        if (_child is null || _childPath is null || _container is null ||
+            Path.GetDirectoryName(_childPath) is not { } container ||
+            !WindowsStablePathCustody.TryEnumerateChildNames(container, 1, out string[] names) ||
+            names is not [var only] || only != Path.GetFileName(_childPath) ||
+            WindowsStablePathCustody.TryDeleteExactTreeFromHeldDirectory(_childPath, _child, snapshot, limits)
+                != WindowsStableCustodyIssue.None) return false;
+        _child.Dispose();
+        if (!WindowsStablePathCustody.MarkDeleteOnClose(_container)) return false;
+        _container.Dispose();
+        return ObserveEntry(Path.GetFileName(container)) == Native.StatusObjectNameNotFound;
+    }
+
     internal int Promote(string finalName, out bool containerDeleteMarked)
     {
         ThrowIfDisposed();

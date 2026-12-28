@@ -1,7 +1,10 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
+using Avalonia.Headless.XUnit;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
 using Nvt.Core.Avalonia.Dialogs;
+using Nvt.Core.IO;
 using Nvt.Core.TestSupport;
 using Xunit;
 
@@ -55,6 +58,30 @@ public sealed class PlatformFileDialogsStateTests
 
         await SignalWait.WaitAsync(copying, "clipboard result", cancellationToken: TestContext.Current.CancellationToken);
         Assert.True(await copying);
+    }
+
+    [AvaloniaFact]
+    public async Task DispatcherHandlesCallbackWhileTextExportIsBlocked()
+    {
+        using var workspace = TestWorkspace.Create();
+        string path = workspace.GetPath("report.txt");
+        Dispatcher dispatcher = UiTestDispatcher.Capture(this);
+        var callback = new SignalWait("UI callback during text export");
+
+        TextExportOutcome outcome = await TextExportHost.SaveTextFileAsync(_ =>
+        {
+            Assert.True(dispatcher.CheckAccess());
+            return Task.FromResult<Uri?>(new Uri(path));
+        }, new FilePickerSaveOptions(), "report", false, TestContext.Current.CancellationToken,
+            (target, text, includeBom, token) =>
+            {
+                UiTestDispatcher.WaitForCallback(dispatcher, callback, token);
+                return TextExportWriter.WriteAsync(target, text, includeBom, token);
+            });
+
+        Assert.True(callback.IsSet);
+        Assert.Equal(TextExportOutcome.Saved, outcome);
+        Assert.Equal("report"u8.ToArray(), TestFiles.ReadAllBytes(path));
     }
 
     [Fact]

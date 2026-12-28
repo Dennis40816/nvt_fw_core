@@ -92,6 +92,26 @@ internal static partial class VersionManagementExperienceTestSupport
         }
     }
 
+    internal sealed class GatedReloadStore(VersionManagerState state) : MemoryStateStore(state)
+    {
+        // Guard: Interlocked selects the gated reload; Started/Release order the test and coordinator.
+        private int _loads;
+        // Guard: TaskCompletionSource synchronizes the adapter and test continuations.
+        internal TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        // Guard: TaskCompletionSource synchronizes the adapter and test continuations.
+        internal TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public override async ValueTask<VersionManagerStateLoadResult> LoadAsync(CancellationToken cancellationToken)
+        {
+            if (Interlocked.Increment(ref _loads) == 2)
+            {
+                _ = Started.TrySetResult();
+                await Release.Task.WaitAsync(cancellationToken);
+            }
+            return await base.LoadAsync(cancellationToken);
+        }
+    }
+
     internal sealed class ReloadChangedStateStore(VersionManagerState initial, VersionManagerState changed) : MemoryStateStore(initial)
     {
         public override ValueTask<VersionManagerStateLoadResult> LoadAsync(CancellationToken cancellationToken)

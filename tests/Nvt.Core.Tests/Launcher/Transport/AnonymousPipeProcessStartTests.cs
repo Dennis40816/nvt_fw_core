@@ -3,6 +3,7 @@
 using System.Diagnostics;
 using System.IO.Pipes;
 using System.Reflection;
+using Microsoft.Win32.SafeHandles;
 using Nvt.Core.Launcher.Contracts;
 using Nvt.Core.Launcher.Coordination;
 using Nvt.Core.Launcher.Setup;
@@ -43,6 +44,7 @@ public sealed class AnonymousPipeProcessStartTests
         using var expiry = new CancellationTokenSource();
         var trace = new List<string>();
         string? handle = null;
+        SafeFileHandle? retained = null;
         bool created = false;
         using var lease = new ProbeLease(ProcessProbe.Executable, workspace.RootPath, () =>
         {
@@ -53,6 +55,7 @@ public sealed class AnonymousPipeProcessStartTests
         var hooks = new ManagedProcessStartHooks(info =>
         {
             handle = info.Environment[TransportFixture.Names.LauncherReadyHandle];
+            retained = WindowsPipeHandles.Retain(handle!);
             trace.Add("before");
             if (!expireInLease) { expiry.Cancel(); }
         }, () => created = true, expiry.Token);
@@ -62,7 +65,8 @@ public sealed class AnonymousPipeProcessStartTests
         Assert.False(created);
         string[] expected = expireInLease ? ["before", "validate"] : ["before"];
         Assert.Equal(expected, trace);
-        AssertLocalHandleReleased(handle);
+        AssertLocalHandleReleased(handle, retained);
+        retained!.Dispose();
     }
 
     /// <summary>Refusal and faults at both validation stages preserve failure without invoking creation hooks.</summary>
@@ -74,6 +78,7 @@ public sealed class AnonymousPipeProcessStartTests
     {
         using var workspace = TestWorkspace.Create();
         string? handle = null;
+        SafeFileHandle? retained = null;
         bool created = false;
         int validations = 0;
         using var lease = new ProbeLease(ProcessProbe.Executable, workspace.RootPath, () =>
@@ -85,6 +90,7 @@ public sealed class AnonymousPipeProcessStartTests
         var hooks = new ManagedProcessStartHooks(info =>
         {
             handle = info.Environment[TransportFixture.Names.LauncherReadyHandle];
+            retained = WindowsPipeHandles.Retain(handle!);
             if (failure == "hook-fault") { throw new InvalidOperationException("Injected hook fault."); }
         }, () => created = true);
         LauncherProcessStartResult result = await RunLauncherAsync(workspace, lease, hooks, cancellationToken: TestContext.Current.CancellationToken);
@@ -92,7 +98,8 @@ public sealed class AnonymousPipeProcessStartTests
         Assert.Null(result.ExitCode);
         Assert.False(created);
         Assert.Equal(failure == "hook-fault" ? 0 : 1, validations);
-        AssertLocalHandleReleased(handle);
+        AssertLocalHandleReleased(handle, retained);
+        retained!.Dispose();
     }
 
     /// <summary>Post-create fault, expiry and cancellation retain actual child ownership before any throwing hook.</summary>
@@ -110,6 +117,7 @@ public sealed class AnonymousPipeProcessStartTests
         var termination = new RecordingTermination();
         var trace = new List<string>();
         string? handle = null;
+        SafeFileHandle? retained = null;
         Action after = failure switch
         {
             "expiry" => expiry.Cancel,
@@ -119,11 +127,12 @@ public sealed class AnonymousPipeProcessStartTests
         var hooks = new ManagedProcessStartHooks(info =>
         {
             handle = info.Environment[TransportFixture.Names.LauncherReadyHandle];
+            retained = WindowsPipeHandles.Retain(handle!);
             info.CreateNoWindow = true;
             trace.Add("before");
         }, () =>
         {
-            AssertLocalHandleReleased(handle);
+            AssertLocalHandleReleased(handle, retained);
             trace.Add("after");
             after();
         }, expiry.Token);
@@ -141,7 +150,8 @@ public sealed class AnonymousPipeProcessStartTests
         }
         Assert.Equal<string>(["before", "after", "terminate"], trace.Concat(termination.Trace));
         Assert.True(termination.ExitConfirmed);
-        AssertLocalHandleReleased(handle);
+        AssertLocalHandleReleased(handle, retained);
+        retained!.Dispose();
     }
 
     /// <summary>All callers preserve full argv and window flags, while each retains its own working directory.</summary>
@@ -288,10 +298,11 @@ public sealed class AnonymousPipeProcessStartTests
         Assert.Equal(ProcessWindowStyle.Normal, info.WindowStyle);
     }
 
-    private static void AssertLocalHandleReleased(string? handle)
+    private static void AssertLocalHandleReleased(string? handle, SafeFileHandle? retained)
     {
         Assert.NotNull(handle);
-        Assert.False(WindowsPipeHandles.IsOpen(handle));
+        Assert.NotNull(retained);
+        Assert.False(WindowsPipeHandles.Names(handle, retained.DangerousGetHandle()));
     }
 
     private sealed class ThrowingExecutableLease : IManagedExecutableLaunchLease

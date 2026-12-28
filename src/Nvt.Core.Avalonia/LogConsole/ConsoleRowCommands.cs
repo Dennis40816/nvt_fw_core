@@ -7,6 +7,14 @@ namespace Nvt.Core.Avalonia.LogConsole;
 
 internal enum ConsoleRowAction { CopyMessage, CopyRow, CopySource, Toggle, FilterSource, FilterLevel, OpenLink }
 
+internal readonly record struct ConsoleRowReason(string? Key, string? AdapterText = null)
+{
+    internal string Format(ConsoleListView view)
+    {
+        return AdapterText ?? ConsoleListText.Format(view, "Nvt.Console.List.Menu." + Key);
+    }
+}
+
 // UI-thread-only command lifetime. Commands retain identities, never borrowed content.
 internal sealed class ConsoleRowCommands
 {
@@ -40,6 +48,15 @@ internal sealed class ConsoleRowCommands
             || !controller.IsPublishedStateCurrent) return false;
         return controller.Projection.Rows.Any(row => ConsoleRowSelection.Contains(row, controller.ViewState));
     }
+
+    internal long SelectionIdReads { get; private set; }
+
+    private ConsoleRowId SelectionId(ConsoleRow row)
+    {
+        SelectionIdReads++;
+        return row.Id;
+    }
+
     private bool CopySelected()
     {
         if (_lifetime is not { Controller: var controller } || controller.Clipboard is null) return false;
@@ -50,45 +67,49 @@ internal sealed class ConsoleRowCommands
         if (rows.Length == 0) return false;
         var text = ConsoleCopyText.Rows(rows, controller.ExportOptions);
         using var current = controller.CaptureCommandProjection();
-        if (current is null || !rows.All(row => current.Rows.Any(item => item.Id == row.Id
+        if (current is null) return false;
+        Dictionary<ConsoleRowId, ConsoleRow> byId = current.Rows.ToDictionary(SelectionId);
+        if (!rows.All(row => byId.TryGetValue(SelectionId(row), out ConsoleRow? item)
             && item.MemberSequences.SequenceEqual(row.MemberSequences)
-            && ConsoleRowSelection.Contains(item, controller.ViewState)))
+            && ConsoleRowSelection.Contains(item, controller.ViewState))
             || !controller.IsCommandStateCurrent(version, projection)) return false;
         controller.Clipboard.SetText(text);
         return true;
     }
 
-    internal string? Reason(ConsoleRowAction action, ConsoleRowId id, LinkTarget? target = null)
+    internal ConsoleRowReason? Reason(ConsoleRowAction action, ConsoleRowId id, LinkTarget? target = null)
     {
-        if (_lifetime is not { Controller: var controller } || !controller.IsActive) return "Controller is disposed";
+        if (_lifetime is not { Controller: var controller } || !controller.IsActive) return new("ControllerDisposed");
         var version = controller.CommandStateVersion;
-        if (!controller.IsPublishedStateCurrent) return "Console state changed";
-        var reason = Reason(controller, action, controller.Projection.Rows.FirstOrDefault(row => row.Id == id), target, controller.GetLinks);
+        if (!controller.IsPublishedStateCurrent) return new("StateChanged");
+        ConsoleRowReason? reason = Reason(controller, action, controller.Projection.Rows.FirstOrDefault(row => row.Id == id), target, controller.GetLinks);
         // Content readers and app adapters ran above. Availability is the published state, so only a change of the
         // state while they ran, or a shutdown, cancels the answer; Execute validates against a fresh capture.
-        return controller.CommandStateVersion == version && controller.IsPublishedStateCurrent ? reason : "Console state changed";
+        return controller.CommandStateVersion == version && controller.IsPublishedStateCurrent ? reason : new("StateChanged");
     }
 
-    // The presenter hit-tests links from its already published row; hover only asks the app adapter.
-    internal string? HoverReason(LinkTarget target)
+    internal ConsoleRowReason? LinkReason(LinkTarget target)
     {
-        if (_lifetime is not { Controller: var controller }) return "Controller is disposed";
-        return controller.LinkOpener is null ? "Link opening is unavailable" : controller.LinkOpener.GetUnavailableReason(target);
+        return _lifetime?.Controller switch
+        {
+            null => new("ControllerDisposed"),
+            { LinkOpener: null } => new("LinkOpeningUnavailable"),
+            { LinkOpener: { } opener } => opener.GetUnavailableReason(target) is { } text ? new(null, text) : null,
+        };
     }
 
-    private static string? Reason(ConsoleController controller, ConsoleRowAction action, ConsoleRow? row, LinkTarget? target,
+    private ConsoleRowReason? Reason(ConsoleController controller, ConsoleRowAction action, ConsoleRow? row, LinkTarget? target,
         Func<ConsoleRow, ConsoleLinkIndex> getLinks)
     {
-        if (row is null) return "Row is no longer visible";
+        if (row is null) return new("RowNotVisible");
         if (action == ConsoleRowAction.OpenLink && target is not null
             && !(row.LinkSpans ?? getLinks(row).Spans).Any(link => link.Target == target))
-            return "Link is no longer in this row";
+            return new("LinkRemoved");
         return action switch
         {
             ConsoleRowAction.CopyMessage or ConsoleRowAction.CopyRow or ConsoleRowAction.CopySource
-                => controller.Clipboard is null ? "Clipboard is unavailable" : null,
-            ConsoleRowAction.OpenLink => target is null ? "No link in this row"
-                : controller.LinkOpener is null ? "Link opening is unavailable" : controller.LinkOpener.GetUnavailableReason(target),
+                => controller.Clipboard is null ? new("ClipboardUnavailable") : null,
+            ConsoleRowAction.OpenLink => target is null ? new("NoLink") : LinkReason(target),
             _ => null,
         };
     }
