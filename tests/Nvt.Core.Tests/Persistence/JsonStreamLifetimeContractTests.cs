@@ -33,6 +33,8 @@ public sealed class JsonStreamLifetimeContractTests
             OperationCanceledException failure = await read;
 
             Assert.Equal(cancellation.Token, failure.CancellationToken);
+            Assert.Equal(4, stream.FirstReadRequestLength);
+            Assert.Equal(cancellation.Token, stream.PrefixReadToken);
             Assert.Equal(cancellation.Token, stream.ReadToken);
             Assert.True(stream.CanRead);
             stream.Position = 0;
@@ -67,17 +69,33 @@ public sealed class JsonStreamLifetimeContractTests
 
     private sealed class GatedReadStream(byte[] bytes) : MemoryStream(bytes)
     {
-        internal SignalWait ReadStarted { get; } = new("async read entered");
+        // The deserializer reads this stream sequentially. MemoryStream fills the entire prefix on the first read.
+        private int _reads;
+
+        internal SignalWait ReadStarted { get; } = new("document read entered");
 
         internal SignalWait ReleaseRead { get; } = new("release async read");
+
+        internal int FirstReadRequestLength { get; private set; }
+
+        internal CancellationToken PrefixReadToken { get; private set; }
 
         internal CancellationToken ReadToken { get; private set; }
 
         public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
         {
-            ReadToken = cancellationToken;
-            ReadStarted.Set();
-            await ReleaseRead.WaitAsync(TestContext.Current.CancellationToken);
+            if (++_reads == 1)
+            {
+                FirstReadRequestLength = buffer.Length;
+                PrefixReadToken = cancellationToken;
+            }
+            else if (_reads == 2)
+            {
+                ReadToken = cancellationToken;
+                ReadStarted.Set();
+                await ReleaseRead.WaitAsync(TestContext.Current.CancellationToken);
+            }
+
             return await base.ReadAsync(buffer, cancellationToken);
         }
     }

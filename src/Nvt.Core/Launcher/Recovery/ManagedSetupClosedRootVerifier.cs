@@ -69,7 +69,7 @@ internal sealed class ManagedSetupClosedRootVerifier(IManagedVersionRepository r
         ManagedVersionAdmission admission,
         CancellationToken cancellationToken)
     {
-        if (!await VerifyPayloadAndSeedAsync(
+        return await VerifyPayloadAndSeedAsync(
                 layout, seedStoreFactory, root,
                 launcherSize,
                 launcherSha256,
@@ -77,11 +77,13 @@ internal sealed class ManagedSetupClosedRootVerifier(IManagedVersionRepository r
                 bootstrapSize,
                 bootstrapSha256,
                 admission,
-                cancellationToken).ConfigureAwait(false))
-        {
-            return false;
-        }
+                cancellationToken).ConfigureAwait(false) &&
+            await VerifyInstalledVersionAsync(root, admission, cancellationToken).ConfigureAwait(false);
+    }
 
+    internal async ValueTask<bool> VerifyInstalledVersionAsync(
+        string root, ManagedVersionAdmission admission, CancellationToken cancellationToken)
+    {
         ManagedVersionInventoryReadResult inventory = await _repository.InventoryAsync(
             root,
             [admission],

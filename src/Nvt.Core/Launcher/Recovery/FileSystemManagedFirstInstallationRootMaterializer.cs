@@ -175,6 +175,7 @@ public sealed partial class FileSystemManagedFirstInstallationRootMaterializer
     {
         ManagedSetupDestinationCustody? custody = null;
         FileStream? markerStream = null;
+        bool cleanup = true;
         try
         {
             ManagedFirstInstallationMaterializationIssue custodyIssue =
@@ -208,7 +209,7 @@ public sealed partial class FileSystemManagedFirstInstallationRootMaterializer
                 return Failure(createdMarker.Issue);
             }
             markerStream = createdMarker.Stream!;
-            ManagedFirstInstallationMaterializationIssue promoted = await StageAndPromoteAsync(
+            (ManagedFirstInstallationMaterializationIssue promoted, cleanup) = await StageAndPromoteAsync(
                 request, transaction, custody, markerStream, cancellationToken).ConfigureAwait(false);
             if (promoted != ManagedFirstInstallationMaterializationIssue.None)
             {
@@ -219,12 +220,8 @@ public sealed partial class FileSystemManagedFirstInstallationRootMaterializer
                 ManagedFirstInstallationMaterializationIssue.None)
             {
                 Installation = new PromotedInstallation(
-                    request.Root,
-                    request.ExpectedAdmission,
-                    request.PayloadIdentity.Bootstrap,
-                    transaction.PromotedMarker,
-                    markerStream,
-                    custody,
+                    request.Root, request.ExpectedAdmission, request.PayloadIdentity.Bootstrap,
+                    transaction.PromotedMarker, markerStream, custody,
                     _markerIO, _maximumExecutableBytes, _observerDiagnostics, _hooks.BoundaryReached,
                     cancellation => VerifyClosedRootAsync(
                         request.Root,
@@ -244,6 +241,8 @@ public sealed partial class FileSystemManagedFirstInstallationRootMaterializer
         }
         finally
         {
+            if (cleanup && markerStream is not null)
+                await CleanupStagingAsync(request, custody!, markerStream).ConfigureAwait(false);
             try { if (markerStream is not null) await DisposeMarkerStreamAsync(markerStream, _observerDiagnostics).ConfigureAwait(false); }
             finally { custody?.Dispose(); }
         }
@@ -270,7 +269,7 @@ public sealed partial class FileSystemManagedFirstInstallationRootMaterializer
         return new(Path.GetFileName(markerPath), stagingContainer, stagingRoot, marker, promotedMarker);
     }
 
-    private async ValueTask<ManagedFirstInstallationMaterializationIssue> StageAndPromoteAsync(
+    private async ValueTask<(ManagedFirstInstallationMaterializationIssue Issue, bool Cleanup)> StageAndPromoteAsync(
         MaterializationRequest request,
         SetupTransaction transaction,
         ManagedSetupDestinationCustody custody,
@@ -281,30 +280,70 @@ public sealed partial class FileSystemManagedFirstInstallationRootMaterializer
             request, transaction, custody, cancellationToken).ConfigureAwait(false);
         if (staged != ManagedFirstInstallationMaterializationIssue.None)
         {
-            return staged;
+            return (staged, false);
         }
         staged = await InstallStagedPayloadAsync(
             request, transaction, custody, cancellationToken).ConfigureAwait(false);
         if (staged != ManagedFirstInstallationMaterializationIssue.None)
         {
-            return staged;
+            return (staged, staged != ManagedFirstInstallationMaterializationIssue.RecoveryRequired);
         }
 
         if (Directory.Exists(request.Root) || File.Exists(request.Root))
         {
-            return ManagedFirstInstallationMaterializationIssue.RecoveryRequired;
+            return (ManagedFirstInstallationMaterializationIssue.RecoveryRequired, false);
         }
         _hooks.BoundaryReached?.Invoke(ManagedSetupBoundary.BeforePromotion);
         ManagedFirstInstallationMaterializationIssue promotion = custody.Promote(
             Path.GetFileName(request.Root));
         if (promotion != ManagedFirstInstallationMaterializationIssue.None)
         {
-            return promotion;
+            return (promotion, promotion != ManagedFirstInstallationMaterializationIssue.RecoveryRequired);
         }
-        return await CompletePromotedRootAsync(
+        return (await CompletePromotedRootAsync(
             request, transaction, custody, markerStream, cancellationToken).ConfigureAwait(false)
             ? ManagedFirstInstallationMaterializationIssue.None
-            : ManagedFirstInstallationMaterializationIssue.RecoveryRequired;
+            : ManagedFirstInstallationMaterializationIssue.RecoveryRequired, false);
+    }
+
+    private async ValueTask CleanupStagingAsync(
+        MaterializationRequest request, ManagedSetupDestinationCustody custody, FileStream marker)
+    {
+        try
+        {
+            WindowsStableOwnedTreeSnapshot? snapshot;
+            WindowsStableTreeLimits limits;
+            using (WindowsStableRelativeWriteRoot root = custody.OpenPackageWriteRoot())
+            {
+                limits = CreateSetupTreeLimits(root.RootPath, request.PayloadIdentity.LauncherSize,
+                    request.PayloadIdentity.Bootstrap.Length, staging: true);
+                using WindowsStablePathCustody? tree = WindowsStablePathCustody.TryCaptureImmutableTreeFromHeldDirectory(
+                    root.RootPath, root.RootHandle, limits).Custody;
+                if (tree is null || !tree.TryCreateOwnedSnapshot(out snapshot) || snapshot is null) return;
+
+                const string versions = FileSystemManagedVersionRepository.VersionsDirectoryName;
+                string version = $"{versions}/{request.ExpectedAdmission.Version}";
+                string prefix = version + "/";
+                if (snapshot.Files.Keys.Any(path => path != _layout.DistributionLauncherFileName &&
+                    path != _layout.BootstrapFileName && path != _layout.SeedFileName &&
+                    !path.StartsWith(prefix, StringComparison.Ordinal)) ||
+                    snapshot.Directories.Keys.Any(path => path is not ("" or versions or
+                        FileSystemManagedVersionRepository.StagingDirectoryName) &&
+                        path != version && !path.StartsWith(prefix, StringComparison.Ordinal))) return;
+
+                if (snapshot.Files.ContainsKey(_layout.SeedFileName) && !snapshot.Directories.ContainsKey(version)) return;
+                if (snapshot.Directories.ContainsKey(version) &&
+                    !await new ManagedSetupClosedRootVerifier(_repository, _layout, _seedStoreFactory)
+                        .VerifyInstalledVersionAsync(root.RootPath, request.ExpectedAdmission, CancellationToken.None)
+                        .ConfigureAwait(false)) return;
+            }
+            if (custody.TryDeleteStaging(snapshot, limits))
+                WindowsStablePathCustody.MarkDeleteOnClose(marker.SafeFileHandle);
+        }
+        catch (Exception exception) when (SetupExceptionPolicy.IsNonFatal(exception))
+        {
+            SetupExceptionPolicy.ReportDiagnostics(exception, _observerDiagnostics);
+        }
     }
 
     private async ValueTask<ManagedFirstInstallationMaterializationIssue> CopyBootstrapFilesAsync(

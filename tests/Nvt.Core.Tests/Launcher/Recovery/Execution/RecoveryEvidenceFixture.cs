@@ -176,6 +176,13 @@ internal sealed class RecoveryEvidenceFixture : IDisposable
         }
     }
 
+    internal static async Task<RecoveryEvidenceFixture> CreatePromotedBeforeMarkerUpdateAsync()
+    {
+        RecoveryEvidenceFixture fixture = await CreateAsync();
+        fixture.Transaction = fixture.CreateTransaction(ManagedSetupRecoveryPhase.Staging, 21, 19);
+        return fixture;
+    }
+
     private ManagedSetupRecoveryTransaction CreateTransaction(ManagedSetupRecoveryPhase phase, long launcherSize, long bootstrapSize) =>
         new("0123456789abcdef0123456789abcdef", ManagedRoot, StatePath, phase,
             ["managed", Path.GetFileName(MarkerPath), ".managed-setup-staging/0123456789abcdef0123456789abcdef"],

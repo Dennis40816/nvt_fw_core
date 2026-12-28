@@ -480,7 +480,7 @@ public sealed partial class FileSystemManagedSetupRecoveryExecution
         string StatePath,
         string ManagedRoot,
         string TransactionId,
-        ManagedSetupRecoveryPhase Phase,
+        bool IsStagingTree,
         string Version,
         string TransactionSha256,
         string TreeRoot,

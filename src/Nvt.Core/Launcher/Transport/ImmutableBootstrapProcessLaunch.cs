@@ -3,7 +3,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO.Pipes;
-using System.Runtime.CompilerServices;
 using System.Text;
 
 namespace Nvt.Core.Launcher.Transport;
@@ -78,28 +77,20 @@ internal sealed class ImmutableBootstrapProcessLaunch : IImmutableBootstrapLaunc
             {
                 return failure!;
             }
-            Task<string?> signalTask = BoundedUtf8LineReader.ReadAsync(
-                _authority.AdmissionPipe, MaximumAdmissionLineCharacters, bufferSize: 64, operation.Token);
-            Task exitTask = process.WaitForExitAsync(operation.Token);
-            Task completed = await Task.WhenAny(signalTask, exitTask).ConfigureAwait(false);
-            if (signalTask.IsCompletedSuccessfully && IsAdmitted(signalTask.Result) &&
-                !operation.IsCancellationRequested &&
+            string? signal = await AnonymousPipeProcessStart.ReadSignalAsync(
+                process, _authority.AdmissionPipe, MaximumAdmissionLineCharacters, bufferSize: 64, operation.Token)
+                .ConfigureAwait(false);
+            if (IsAdmitted(signal) && !operation.IsCancellationRequested &&
                 IsWithinBudget(budgetStarted, budget.RemainingOperation))
             {
                 return AcceptAdmission();
             }
-            if (exitTask.IsCompletedSuccessfully)
+            if (process.HasExited)
             {
-                return await HandleExitedBeforeAdmissionAsync(
-                    process, signalTask.ConfigureAwait(false), budgetStarted, budget, operation.Token).ConfigureAwait(false);
+                ImmutableBootstrapAdmissionResult exited = MapExitBeforeAdmission(process.ExitCode);
+                return await FailBeforeAdmissionAsync(
+                    exited.Outcome, exited.ExitCode, budgetStarted, budget.RemainingTotal, exited.ExitIssue).ConfigureAwait(false);
             }
-            if (signalTask.IsCompletedSuccessfully)
-            {
-                string? signal = signalTask.Result;
-                return await HandleCompletedSignalAsync(
-                    process, exitTask.ConfigureAwait(false), signal, budgetStarted, budget).ConfigureAwait(false);
-            }
-            await completed.ConfigureAwait(false);
             return await FailBeforeAdmissionAsync(
                 ImmutableBootstrapAdmissionOutcome.HealthUnavailable, exitCode: null, budgetStarted, budget.RemainingTotal).ConfigureAwait(false);
         }
@@ -154,49 +145,6 @@ internal sealed class ImmutableBootstrapProcessLaunch : IImmutableBootstrapLaunc
                 budget.RemainingTotal).ConfigureAwait(false));
         }
         return (process, null);
-    }
-
-    private async ValueTask<ImmutableBootstrapAdmissionResult> HandleExitedBeforeAdmissionAsync(
-        Process process, ConfiguredTaskAwaitable<string?> signalTask, long budgetStarted,
-        ImmutableBootstrapWaitBudget budget, CancellationToken cancellationToken)
-    {
-        string? signal = await signalTask;
-        if (IsAdmitted(signal) &&
-            !cancellationToken.IsCancellationRequested &&
-            IsWithinBudget(budgetStarted, budget.RemainingOperation))
-        {
-            return AcceptAdmission();
-        }
-        int exitCode = process.ExitCode;
-        ImmutableBootstrapAdmissionResult exited = MapExitBeforeAdmission(exitCode);
-        return await FailBeforeAdmissionAsync(
-            exited.Outcome,
-            exited.ExitCode,
-            budgetStarted,
-            budget.RemainingTotal,
-            exited.ExitIssue).ConfigureAwait(false);
-    }
-
-    private async ValueTask<ImmutableBootstrapAdmissionResult> HandleCompletedSignalAsync(
-        Process process, ConfiguredTaskAwaitable exitTask, string? signal, long budgetStarted, ImmutableBootstrapWaitBudget budget)
-    {
-        if (signal is { Length: 0 })
-        {
-            await exitTask;
-            int exitCode = process.ExitCode;
-            ImmutableBootstrapAdmissionResult exited = MapExitBeforeAdmission(exitCode);
-            return await FailBeforeAdmissionAsync(
-                exited.Outcome,
-                exited.ExitCode,
-                budgetStarted,
-                budget.RemainingTotal,
-                exited.ExitIssue).ConfigureAwait(false);
-        }
-        return await FailBeforeAdmissionAsync(
-            ImmutableBootstrapAdmissionOutcome.HealthUnavailable,
-            exitCode: null,
-            budgetStarted,
-            budget.RemainingTotal).ConfigureAwait(false);
     }
 
     public async ValueTask<ImmutableBootstrapCompletionResult> WaitForCompletionAsync(

@@ -120,7 +120,9 @@ public sealed partial class ManagedActivationCoordinatorTests
             CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            return ValueTask.FromResult(ManagedProcessLifetimeStatus.Active);
+            return ValueTask.FromResult(Started.Task.IsCompleted
+                ? ManagedProcessLifetimeStatus.Active
+                : ManagedProcessLifetimeStatus.Exited);
         }
 
         public async ValueTask<ManagedProcessStartResult> StartUntilReadyAsync(

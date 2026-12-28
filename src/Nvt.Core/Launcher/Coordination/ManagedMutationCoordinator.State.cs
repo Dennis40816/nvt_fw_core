@@ -38,11 +38,12 @@ public sealed partial class ManagedMutationCoordinator
         }
         else if (recoverPendingMutation && state?.PendingMutation is not null)
         {
-            state = await ReconcilePendingMutationAsync(state, cancellationToken).ConfigureAwait(false);
+            state = await ReconcilePendingMutationAsync(
+                state, _managedRoot, _stateStore, _repository, _retention, cancellationToken).ConfigureAwait(false);
         }
         ManagedVersionInventoryReadResult inventory = state is null
             ? ManagedVersionInventoryReadResult.Unavailable()
-            : await InventoryAsync(state, cancellationToken).ConfigureAwait(false);
+            : await InventoryAsync(_managedRoot, _repository, state, cancellationToken).ConfigureAwait(false);
         _current = new(state, inventory.Inventory ?? ManagedVersionInventory.Create([]),
             launcherFenceUnavailable ? VersionManagerStateLoadIssue.Unavailable
             : managedRootMismatch ? VersionManagerStateLoadIssue.ManagedRootMismatch
@@ -76,12 +77,12 @@ public sealed partial class ManagedMutationCoordinator
         };
     }
 
-    private async ValueTask<ManagedVersionInventoryReadResult> InventoryAsync(
-        VersionManagerState state,
+    private static async ValueTask<ManagedVersionInventoryReadResult> InventoryAsync(
+        string managedRoot, IManagedVersionRepository repository, VersionManagerState state,
         CancellationToken cancellationToken)
     {
-        ManagedVersionInventoryReadResult observedResult = await _repository.InventoryAsync(
-            _managedRoot,
+        ManagedVersionInventoryReadResult observedResult = await repository.InventoryAsync(
+            managedRoot,
             state.Admissions,
             state.ActiveVersion,
             state.LastKnownGoodVersion,

@@ -3,6 +3,8 @@
 using Nvt.Core.Launcher.Activation;
 using Nvt.Core.Launcher.Contracts;
 using Nvt.Core.Launcher.Integration;
+using Nvt.Core.Launcher.Persistence;
+using Nvt.Core.TestSupport;
 using Xunit;
 using static Nvt.Core.Tests.Launcher.Integration.VersionManagementExperienceTestSupport;
 using VersionDeleteOperationIssue = Nvt.Core.Launcher.Coordination.VersionDeleteOperationIssue;
@@ -451,6 +453,157 @@ public sealed partial class VersionManagementExperienceTests
         Assert.Equal(0, source.LoadCount);
     }
 
+    [Theory]
+    [InlineData("0.10.6", "source-root", VersionSourceStatus.Offline)]
+    [InlineData("0.10.5", "new-source", VersionSourceStatus.Offline)]
+    [InlineData("0.10.5", "source-root", VersionSourceStatus.Checking)]
+    internal async Task ReplacementCheckUsesReloadedActiveVersionAndInventory(
+        string active, string source, VersionSourceStatus expectedDuringReload)
+    {
+        CancellationToken token = TestContext.Current.CancellationToken;
+        using var store = new MemoryStateStore(State([Admission("0.10.5")], "0.10.5", "0.10.5"));
+        var catalogs = new CancelFirstCatalogSource(Catalog(active));
+        var repository = new HealthyRepository();
+        using VersionManagementExperience experience = VersionManagementExperienceTestFactory.Create(
+            ManagedAppVersion.Parse("0.10.5"), "managed-root", store, catalogs, repository);
+        Task<VersionManagementSnapshot> first = experience.CheckAsync(true, token).AsTask();
+        await catalogs.FirstLoadStarted.Task.WaitAsync(SignalWait.DefaultWatchdog, token);
+        store.ReplaceState(State([Admission("0.10.5"), Admission("0.10.6")], active, "0.10.5", source));
+        VersionManagementSnapshot reloaded = await experience.InitializeAsync(token, isReadOnly: true);
+
+        VersionManagementSnapshot replacement = await experience.CheckAsync(true, token);
+        await SignalWait.WaitAsync(first, "superseded check", cancellationToken: token);
+
+        Assert.Equal(expectedDuringReload, reloaded.SourceStatus);
+        Assert.Equal(source, replacement.State!.UpdateSource);
+        Assert.Equal(ManagedAppVersion.Parse(active), replacement.State.ActiveVersion);
+        Assert.Same(reloaded.Inventory, replacement.Inventory);
+        Assert.Equal(2, replacement.Inventory.HealthyCount);
+        Assert.Equal(VersionSourceStatus.Connected, replacement.SourceStatus);
+        Assert.Null(replacement.VerifiedCandidate);
+        Assert.False(replacement.ShouldPromptForUpdate);
+        Assert.Equal(0, repository.VerifyCount);
+    }
+
+    [Fact]
+    public async Task CancellingReplacementCheckRestoresLastCompletedObservation()
+    {
+        CancellationToken token = TestContext.Current.CancellationToken;
+        using var store = new GatedReloadStore(State([Admission("0.10.5")], "0.10.5", "0.10.5"));
+        var source = new CompletedThenBlockingCatalogSource(new(Catalog("0.10.6"), UpdateCatalogLoadIssue.None));
+        using VersionManagementExperience experience = VersionManagementExperienceTestFactory.Create(
+            ManagedAppVersion.Parse("0.10.5"), "managed-root", store, source, new HealthyRepository());
+        VersionManagementSnapshot completed = await experience.CheckAsync(false, token);
+        Assert.Equal(VersionSourceStatus.Connected, completed.SourceStatus);
+        Task<VersionManagementSnapshot> first = experience.CheckAsync(false, token).AsTask();
+        await source.SecondCheckStarted.WaitAsync(token);
+        using var caller = CancellationTokenSource.CreateLinkedTokenSource(token);
+        Task<VersionManagementSnapshot> replacement = experience.CheckAsync(false, caller.Token).AsTask();
+        await source.ThirdCheckStarted.WaitAsync(token);
+
+        Task<VersionManagementSnapshot> reload = experience.InitializeAsync(token, isReadOnly: true).AsTask();
+        try
+        {
+            await store.Started.Task.WaitAsync(SignalWait.DefaultWatchdog, token);
+            await caller.CancelAsync();
+            _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(
+                () => replacement.WaitAsync(SignalWait.DefaultWatchdog, token));
+        }
+        finally
+        {
+            _ = store.Release.TrySetResult();
+        }
+        await SignalWait.WaitAsync(first, "superseded check", cancellationToken: token);
+        VersionManagementSnapshot reloaded = await reload;
+        Assert.Equal(VersionSourceStatus.Connected, reloaded.SourceStatus);
+        Assert.Same(completed.Catalog, reloaded.Catalog);
+        Assert.Equal(completed.Generation, reloaded.Generation);
+
+        using var nextCaller = CancellationTokenSource.CreateLinkedTokenSource(token);
+        Task<VersionManagementSnapshot> next = experience.CheckAsync(false, nextCaller.Token).AsTask();
+        VersionManagementSnapshot checking = await experience.ResumeRegistryAsync(token);
+        Assert.Equal(VersionSourceStatus.Checking, checking.SourceStatus);
+        await nextCaller.CancelAsync();
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => next.WaitAsync(SignalWait.DefaultWatchdog, token));
+        VersionManagementSnapshot restored = await experience.ResumeRegistryAsync(token);
+
+        Assert.Equal(VersionSourceStatus.Connected, restored.SourceStatus);
+        Assert.Same(completed.Catalog, restored.Catalog);
+        Assert.Equal(completed.Generation, restored.Generation);
+        Assert.Same(reloaded.Inventory, restored.Inventory);
+
+        VersionManagementSnapshot mutated = await experience.AcknowledgeRetentionReviewAsync(token);
+        Assert.Equal(VersionSourceStatus.Connected, mutated.SourceStatus);
+    }
+
+    /// <summary>Neither result repeats the prompt when retention acknowledgement interrupts a refresh.</summary>
+    [Fact]
+    public async Task MutationInterruptingRefreshKeepsCatalogWithoutRepeatingPrompt()
+    {
+        CancellationToken token = TestContext.Current.CancellationToken;
+        VersionManagerState initial = State([Admission("0.10.5")], "0.10.5", "0.10.5").WithRetentionReviewDue(true);
+        using var store = new MemoryStateStore(initial);
+        var source = new CompletedThenBlockingCatalogSource(new(Catalog("0.10.6"), UpdateCatalogLoadIssue.None));
+        using VersionManagementExperience experience = VersionManagementExperienceTestFactory.Create(
+            ManagedAppVersion.Parse("0.10.5"), "managed-root", store, source, new HealthyRepository());
+        VersionManagementSnapshot offered = await experience.CheckAsync(true, token);
+        Assert.True(offered.ShouldPromptForUpdate);
+        Task<VersionManagementSnapshot> refresh = experience.CheckAsync(false, token).AsTask();
+        await source.SecondCheckStarted.WaitAsync(token);
+
+        VersionManagementSnapshot acknowledged = await experience.AcknowledgeRetentionReviewAsync(token);
+        await SignalWait.WaitAsync(refresh, "interrupted refresh", cancellationToken: token);
+        VersionManagementSnapshot interrupted = await refresh;
+
+        Assert.False(acknowledged.State!.RetentionReviewDue);
+        Assert.False(acknowledged.ShouldPromptForUpdate);
+        Assert.False(interrupted.ShouldPromptForUpdate);
+        Assert.Same(offered.Catalog, acknowledged.Catalog);
+        Assert.Same(offered.Catalog, interrupted.Catalog);
+        Assert.Equal(VersionSourceStatus.Connected, interrupted.SourceStatus);
+    }
+
+    /// <summary>A busy writer retires discovery before a manual source is reloaded for a retry.</summary>
+    [Fact]
+    public async Task CancellingPinnedRetryAfterBusyWriterLeavesNoCheckRunning()
+    {
+        CancellationToken token = TestContext.Current.CancellationToken;
+        string pinned = SourcePath("pinned");
+        using var store = new MemoryStateStore(State([Admission("0.10.5")], "0.10.5", "0.10.5",
+            pinned, new(0, null, isManualPin: true)));
+        var registry = new SequenceRegistrySource(
+            Registry(1, FirstRegistryDigest, (SourcePath("latest"), UpdateSourceRegistryEntryStatus.Latest)));
+        var source = new CompletedThenBlockingCatalogSource(new(Catalog("0.10.6"), UpdateCatalogLoadIssue.None));
+        using VersionManagementExperience experience = VersionManagementExperienceTestFactory.Create(
+            ManagedAppVersion.Parse("0.10.5"), "managed-root", store, source, new HealthyRepository(), registry);
+        VersionManagementSnapshot offered = await experience.CheckAsync(true, token);
+        Task<VersionManagementSnapshot> refresh = experience.CheckAsync(false, token).AsTask();
+        await source.SecondCheckStarted.WaitAsync(token);
+        using (VersionManagerWriteLeaseResult writer = await store.TryAcquireWriteLeaseAsync(TimeSpan.Zero, token))
+        {
+            Assert.True(writer.IsAcquired);
+            VersionManagementSnapshot busy = await experience.InitializeAsync(token);
+            Assert.Equal(VersionManagerStateLoadIssue.Unavailable, busy.StateIssue);
+            Assert.False(busy.ShouldPromptForUpdate);
+        }
+
+        using var caller = CancellationTokenSource.CreateLinkedTokenSource(token);
+        Task<VersionManagementSnapshot> retry = experience.CheckAsync(false, caller.Token).AsTask();
+        await source.ThirdCheckStarted.WaitAsync(token);
+        await caller.CancelAsync();
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => retry.WaitAsync(SignalWait.DefaultWatchdog, token));
+        await SignalWait.WaitAsync(refresh, "retired refresh", cancellationToken: token);
+        VersionManagementSnapshot reloaded = await experience.InitializeAsync(token, isReadOnly: true);
+
+        Assert.Equal(VersionSourceStatus.Offline, reloaded.SourceStatus);
+        Assert.Equal(VersionRegistryStatus.ManualPin, reloaded.RegistryStatus);
+        Assert.Same(offered.Catalog, reloaded.Catalog);
+        Assert.False(reloaded.ShouldPromptForUpdate);
+        Assert.Equal(0, registry.LoadCount);
+    }
+
     /// <summary>An interrupted refresh restores the last completed source result instead of remaining Checking.</summary>
     [Theory]
     [InlineData(VersionSourceStatus.Connected, true, (int)UpdateCatalogLoadIssue.None)]
@@ -463,10 +616,12 @@ public sealed partial class VersionManagementExperienceTests
     [InlineData(VersionSourceStatus.Invalid, true, (int)UpdateCatalogLoadIssue.InvalidManifest)]
     [InlineData(VersionSourceStatus.Invalid, true, (int)UpdateCatalogLoadIssue.UnstableRead)]
     [InlineData(VersionSourceStatus.Invalid, true, 999)]
+    [InlineData(VersionSourceStatus.Connected, true, (int)UpdateCatalogLoadIssue.None, "0.10.5")]
     public async Task MutationInterruptingRefreshRestoresPriorSourceStatus(
         VersionSourceStatus expected,
         bool verifyPackages,
-        int issueCode)
+        int issueCode,
+        string? automaticCatalogVersion = null)
     {
         VersionManagerState initial = State(
             [Admission("0.10.5")],
@@ -474,7 +629,7 @@ public sealed partial class VersionManagementExperienceTests
             lastKnownGood: "0.10.5");
         UpdateCatalogLoadIssue issue = (UpdateCatalogLoadIssue)issueCode;
         UpdateCatalogLoadResult firstResult = issue == UpdateCatalogLoadIssue.None
-            ? new(Catalog("0.10.6"), UpdateCatalogLoadIssue.None)
+            ? new(Catalog(automaticCatalogVersion ?? "0.10.6"), UpdateCatalogLoadIssue.None)
             : new(null, issue);
         var source = new CompletedThenBlockingCatalogSource(firstResult);
         using var inlineStore12 = new MemoryStateStore(initial);
@@ -486,14 +641,15 @@ public sealed partial class VersionManagementExperienceTests
             new HealthyRepository(verifyPackages));
 
         VersionManagementSnapshot completed = await experience.CheckAsync(
-            isAutomatic: false,
+            isAutomatic: automaticCatalogVersion is not null,
             TestContext.Current.CancellationToken);
         Assert.Equal(expected, completed.SourceStatus);
+        Assert.Same(automaticCatalogVersion is null ? firstResult.Snapshot : null, completed.Catalog);
 
         Task<VersionManagementSnapshot> interruptedCheck = experience.CheckAsync(
             isAutomatic: false,
             TestContext.Current.CancellationToken).AsTask();
-        _ = await source.SecondCheckStarted.Task.WaitAsync(TestContext.Current.CancellationToken);
+        await source.SecondCheckStarted.WaitAsync(TestContext.Current.CancellationToken);
         VersionManagementSnapshot restored = await experience.AcknowledgeRetentionReviewAsync(
             TestContext.Current.CancellationToken);
         VersionManagementSnapshot interruptedResult = await interruptedCheck;
@@ -568,9 +724,8 @@ public sealed partial class VersionManagementExperienceTests
         // Guard: Interlocked/Volatile publishes cancellation to the owning test.
         private int _secondCheckWasCancelled;
 
-        // Guard: TaskCompletionSource synchronizes the adapter and test continuations.
-        internal TaskCompletionSource<bool> SecondCheckStarted { get; } =
-            new(TaskCreationOptions.RunContinuationsAsynchronously);
+        internal SignalWait SecondCheckStarted { get; } = new("first refresh started");
+        internal SignalWait ThirdCheckStarted { get; } = new("replacement refresh started");
 
         internal bool SecondCheckWasCancelled => Volatile.Read(ref _secondCheckWasCancelled) != 0;
 
@@ -578,7 +733,8 @@ public sealed partial class VersionManagementExperienceTests
             string sourceRoot,
             CancellationToken cancellationToken)
         {
-            if (Interlocked.Increment(ref _loadCount) == 1)
+            int load = Interlocked.Increment(ref _loadCount);
+            if (load == 1)
             {
                 return firstResult;
             }
@@ -586,12 +742,12 @@ public sealed partial class VersionManagementExperienceTests
             var pending = new TaskCompletionSource<UpdateCatalogLoadResult>(TaskCreationOptions.RunContinuationsAsynchronously);
             using CancellationTokenRegistration registration = cancellationToken.Register(
                 () => pending.TrySetCanceled(cancellationToken));
-            _ = SecondCheckStarted.TrySetResult(true);
+            _ = (load == 2 ? SecondCheckStarted : ThirdCheckStarted).Set();
             try
             {
                 return await pending.Task;
             }
-            catch (OperationCanceledException)
+            catch (OperationCanceledException) when (load == 2)
             {
                 _ = Interlocked.Exchange(ref _secondCheckWasCancelled, 1);
                 throw;

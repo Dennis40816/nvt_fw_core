@@ -264,6 +264,29 @@ public sealed partial class VersionManagementExperienceTests
         Assert.Null(stateStore.State.PendingMutation);
     }
 
+    [Fact]
+    public async Task ActiveVersionChangeAtSameSourceRejectsPreviouslyCheckedPackage()
+    {
+        VersionManagerState initial = State([Admission("0.10.5"), Admission("0.10.6")], "0.10.5", "0.10.5");
+        using var store = new MemoryStateStore(initial);
+        var repository = new TransactionRepository(initial.Admissions);
+        using VersionManagementExperience experience = VersionManagementExperienceTestFactory.Create(
+            ManagedAppVersion.Parse("0.10.5"), "managed-root", store, new FixedCatalogSource(Catalog("0.10.7")), repository);
+        VersionManagementSnapshot completed = await experience.CheckAsync(false, TestContext.Current.CancellationToken);
+        ManagedAppVersion requested = Assert.Single(completed.Catalog!.Versions).Version;
+        store.ReplaceState(State(initial.Admissions, active: "0.10.6", lastKnownGood: "0.10.5"));
+
+        VersionInstallOperationResult result = await experience.InstallAsync(requested, TestContext.Current.CancellationToken);
+
+        Assert.Equal(ManagedVersionInstallIssue.PackageUnavailable, result.Install.Issue);
+        Assert.Equal(initial.UpdateSource, result.Snapshot.State!.UpdateSource);
+        Assert.Equal(ManagedAppVersion.Parse("0.10.6"), result.Snapshot.State.ActiveVersion);
+        Assert.Null(result.Snapshot.Catalog);
+        Assert.Equal(0, store.SaveCount);
+        Assert.Null(store.State.PendingMutation);
+        Assert.Equal(0, repository.InstallCalls);
+    }
+
     /// <summary>A newer catalog generation that removes the requested version fails before mutation.</summary>
     [Fact]
     public async Task CurrentCatalogWithoutRequestedVersionReturnsPackageUnavailableWithoutMutation()
