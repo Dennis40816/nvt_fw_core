@@ -86,8 +86,27 @@ public static class AtomicOutput
             return;
         }
 
-        await PublishAsync(fullTarget, (stream, token) => CopySourceAsync(fullSource, stream, token),
-            byteContract: false, CreateTemporaryStream, cancellationToken);
+        await MoveAcrossVolumesAsync(fullSource, fullTarget, CreateTemporaryStream, cancellationToken);
+    }
+
+    // The source stays open until the target is published, so Windows refuses a second writer that would replace it.
+    internal static async Task MoveAcrossVolumesAsync(
+        string fullSource,
+        string fullTarget,
+        Func<string, FileStream> createStream,
+        CancellationToken cancellationToken)
+    {
+        await using (var input = new FileStream(
+            fullSource,
+            FileMode.Open,
+            FileAccess.Read,
+            FileShare.Read,
+            64 * 1024,
+            FileOptions.Asynchronous | FileOptions.SequentialScan))
+        {
+            await PublishAsync(fullTarget, (stream, token) => input.CopyToAsync(stream, token),
+                byteContract: false, createStream, cancellationToken);
+        }
         File.Delete(fullSource);
     }
 
@@ -96,18 +115,6 @@ public static class AtomicOutput
 
     private static StringComparison PathComparison =>
         OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
-
-    private static async Task CopySourceAsync(string source, Stream destination, CancellationToken cancellationToken)
-    {
-        await using var input = new FileStream(
-            source,
-            FileMode.Open,
-            FileAccess.Read,
-            FileShare.Read,
-            64 * 1024,
-            FileOptions.Asynchronous | FileOptions.SequentialScan);
-        await input.CopyToAsync(destination, cancellationToken);
-    }
 
     // Per-call factories let tests inject stream faults without changing global state.
     internal static Task WriteBytesAsync(
