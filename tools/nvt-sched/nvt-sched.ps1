@@ -3,7 +3,7 @@
 [CmdletBinding(PositionalBinding = $false)]
 param(
     [Parameter(Position = 0)][ValidateSet('install', 'add', 'list', 'status', 'audit', 'run', 'remove')][string]$Command,
-    [ValidateSet('commander-tick')][string]$Id = 'commander-tick',
+    [ValidateSet('commander-tick', 'net-failover')][string]$Id = 'commander-tick',
     [ValidateRange(1, 44640)][int]$EveryMinutes = 20,
     [string]$DataDir,
     [string]$CommanderDir = $env:COMMANDER_DIR,
@@ -42,21 +42,38 @@ function Assert-NvtPath([string]$Path, [switch]$Directory) {
 
 function Get-NvtSid { [Security.Principal.WindowsIdentity]::GetCurrent().User.Value }
 function Get-NvtName([string]$TaskId, [switch]$Legacy) {
-    if ($TaskId -cne 'commander-tick') { Stop-Nvt 2 'Id is not allowlisted.' }
-    if ($Legacy) { return "NVT-$(Get-NvtSid)-$TaskId" }
+    if ($TaskId -cnotin 'commander-tick', 'net-failover') { Stop-Nvt 2 'Id is not allowlisted.' }
+    # Only commander-tick ever had SID-qualified root names; net-failover keeps its name.
+    if ($Legacy -and $TaskId -ceq 'commander-tick') { return "NVT-$(Get-NvtSid)-$TaskId" }
     return $TaskId
 }
+
+function Test-NvtSystemId([string]$TaskId) { return $TaskId -ceq 'net-failover' }
 
 function Get-NvtEntry([string]$TaskId) {
     $null = Get-NvtName $TaskId
     $path = Assert-NvtPath (Join-Path $PSScriptRoot 'allowlist.psd1')
     $entries = Import-PowerShellDataFile -LiteralPath $path -ErrorAction Stop
-    if ($entries.Count -ne 1 -or -not $entries.ContainsKey($TaskId)) { Stop-Nvt 2 'Invalid allowlist.' }
+    if (((@($entries.Keys) | Sort-Object) -join ',') -cne 'commander-tick,net-failover') { Stop-Nvt 2 'Invalid allowlist.' }
     $entry = $entries[$TaskId]
-    if ($entry.Count -ne 3 -or -not $entry.ContainsKey('Script') -or
-        -not $entry.ContainsKey('Description') -or [string]::IsNullOrWhiteSpace($entry.Description) -or
-        -not $entry.ContainsKey('SuccessExitCodes') -or
-        ($entry.SuccessExitCodes -join ',') -cne '0,10') { Stop-Nvt 2 'Invalid allowlist entry.' }
+    # Identity, trigger and time limit are fixed per id: the allowlist declares them
+    # and cannot change them.
+    $fixed = if (Test-NvtSystemId $TaskId) {
+        @{ Identity = 'System'; Trigger = 'Startup'; TimeLimit = 'PT0S' }
+    } else {
+        @{ Identity = 'CurrentUser'; Trigger = 'IntervalAndLogon'; TimeLimit = 'PT5M'; SuccessExitCodes = '0,10' }
+    }
+    $free = @('Script', 'Description') + @(if (Test-NvtSystemId $TaskId) { 'Arguments' })
+    if (((@($entry.Keys) | Sort-Object) -join ',') -cne (((@($fixed.Keys) + $free) | Sort-Object) -join ',') -or
+        [string]::IsNullOrWhiteSpace($entry.Description) -or
+        @($fixed.Keys | Where-Object { ($entry[$_] -join ',') -cne $fixed[$_] }).Count) { Stop-Nvt 2 'Invalid allowlist entry.' }
+    if (Test-NvtSystemId $TaskId) {
+        # Named parameters with quoted literal values only.
+        if ($entry.Arguments -cnotmatch '^-[A-Za-z]+ "[^"\\]*"( -[A-Za-z]+ "[^"\\]*")*$' -or
+            [IO.Path]::GetExtension($entry.Script) -ine '.ps1') { Stop-Nvt 2 'Invalid allowlist entry.' }
+        $entry.Script = Join-Path ([Environment]::GetFolderPath('ProgramFiles')) $entry.Script
+        return $entry
+    }
     if (-not $script:CommanderDir) { Stop-Nvt 2 'Set COMMANDER_DIR or pass -CommanderDir (commander folder).' }
     $commander = Assert-NvtPath $script:CommanderDir -Directory
     $entry.Script = Join-Path $commander $entry.Script
@@ -321,7 +338,7 @@ function ConvertTo-NvtNormalizedXml([xml]$Document) {
             Hidden = 'false'; Priority = '7'; RunOnlyIfIdle = 'false'
             RunOnlyIfNetworkAvailable = 'false'; WakeToRun = 'false'
         }
-        '/t:Task/t:Triggers/t:TimeTrigger | /t:Task/t:Triggers/t:LogonTrigger' = @{ Enabled = 'true' }
+        '/t:Task/t:Triggers/t:TimeTrigger | /t:Task/t:Triggers/t:LogonTrigger | /t:Task/t:Triggers/t:BootTrigger' = @{ Enabled = 'true' }
         '/t:Task/t:Triggers/*/t:Repetition' = @{ StopAtDurationEnd = 'false' }
     }
     foreach ($path in $defaults.Keys) {
@@ -479,8 +496,10 @@ function Get-NvtList {
     # The only supported allowlist ID is fixed by Get-NvtName/Get-NvtEntry.
     # Querying must still work if its script or task definition has changed.
     $managedName = Get-NvtName 'commander-tick'
-    $tasks = @(Get-ScheduledTask -ErrorAction Stop | Where-Object {
-        $_.TaskPath -eq '\NVT\' -or ($_.TaskPath -eq '\' -and $_.TaskName.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase))
+    $all = @(Get-ScheduledTask -ErrorAction Stop)
+    $tasks = @($all | Where-Object {
+        ($_.TaskPath -eq '\NVT\' -and -not (Test-NvtSystemId $_.TaskName)) -or
+        ($_.TaskPath -eq '\' -and $_.TaskName.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase))
     } | Sort-Object @{ Expression = { $_.TaskPath -eq '\' } }, TaskName)
     if (-not @($tasks | Where-Object { $_.TaskPath -eq '\NVT\' -and $_.TaskName -ieq $managedName }).Count) {
         $tasks = @([pscustomobject]@{ TaskPath = '\NVT\'; TaskName = $managedName; State = $null }) + $tasks
@@ -519,6 +538,7 @@ function Get-NvtList {
             History = $history
         }
     }
+    Get-NvtSystemRows 'net-failover' $all
 }
 
 function Format-NvtList([object[]]$Tasks) {
@@ -556,6 +576,238 @@ function Remove-NvtTask([string]$TaskId, [switch]$Legacy) {
     return "$path$name removed; state retained."
 }
 
+# Resident tasks that run as SYSTEM (net-failover). They have no runner, state or
+# history: Task Scheduler is the only evidence.
+
+function Test-NvtElevated {
+    ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+}
+
+function Assert-NvtElevated {
+    if (-not (Test-NvtElevated)) { Stop-Nvt 2 'This task runs as SYSTEM; run this command from an elevated PowerShell 7.' }
+}
+
+function Get-NvtAcl([string]$Path) { Get-Acl -LiteralPath $Path -ErrorAction Stop }
+
+function Assert-NvtAdminOnly([string]$Path) {
+    # SYSTEM runs this file, so nobody but SYSTEM, Administrators or TrustedInstaller
+    # may change it or swap any folder above it.
+    $trusted = 'S-1-5-18', 'S-1-5-32-544', 'S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464'
+    # Delete, delete child, change permissions, take ownership, GENERIC_ALL: replace what is there.
+    $replace = 0x10000 -bor 0x40 -bor 0x40000 -bor 0x80000 -bor 0x10000000
+    # The file and its folder also refuse: write/add, write attributes, GENERIC_WRITE.
+    $write = $replace -bor 0x2 -bor 0x4 -bor 0x10 -bor 0x100 -bor 0x40000000
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { Stop-Nvt 3 "The allowlisted file is not installed: $Path" }
+    $current = Assert-NvtPath $Path
+    for ($depth = 0; $current; $depth++) {
+        $acl = Get-NvtAcl $current
+        $mask = if ($depth -le 1) { $write } else { $replace }
+        $open = @($acl.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier]) | Where-Object {
+            $_.AccessControlType -eq 'Allow' -and -not ($_.PropagationFlags -band [Security.AccessControl.PropagationFlags]::InheritOnly) -and
+            # OWNER RIGHTS applies to the owner, which is checked separately.
+            $_.IdentityReference.Value -notin ($trusted + 'S-1-3-4') -and (([int]$_.FileSystemRights) -band $mask)
+        })
+        if ($open.Count -or $acl.GetOwner([Security.Principal.SecurityIdentifier]).Value -notin $trusted) {
+            Stop-Nvt 3 "A SYSTEM task needs an administrator-only path; others can change: $current"
+        }
+        $parent = [IO.Directory]::GetParent($current)
+        $current = if ($parent) { $parent.FullName } else { $null }
+    }
+}
+
+function Get-NvtTaskVisibility([string]$TaskPath, [string]$TaskName) {
+    # Get-ScheduledTask omits tasks this account may not read. The Scheduler error
+    # tells a hidden task (access denied) from an absent one.
+    try {
+        $service = New-Object -ComObject Schedule.Service
+        $service.Connect()
+        $folder = if ($TaskPath -eq '\') { '\' } else { $TaskPath.TrimEnd('\') }
+        $null = $service.GetFolder($folder).GetTask($TaskName)
+        return 'Visible'
+    } catch {
+        switch ($_.Exception.GetBaseException().HResult) {
+            -2147024891 { return 'Hidden' }
+            { $_ -in -2147024894, -2147024893 } { return 'Missing' }
+            default { return 'Unknown' }
+        }
+    }
+}
+
+function Start-NvtPause([int]$Seconds) { Start-Sleep -Seconds $Seconds }
+
+function New-NvtSystemDefinition([string]$TaskId) {
+    $entry = Get-NvtEntry $TaskId
+    $hostPath = Get-NvtHostPath
+    $arguments = '-NoProfile -NonInteractive -WindowStyle Hidden -File "' + $entry.Script + '" ' + $entry.Arguments
+    $escape = { param($value) [Security.SecurityElement]::Escape([string]$value) }
+    $xml = @"
+<?xml version="1.0" encoding="UTF-16"?>
+<Task version="1.4" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+  <RegistrationInfo><Author>commander</Author><Description>$(& $escape ($entry.Description -f $entry.Script))</Description></RegistrationInfo>
+  <Triggers><BootTrigger><Enabled>true</Enabled></BootTrigger></Triggers>
+  <Principals><Principal id="System"><UserId>S-1-5-18</UserId><RunLevel>HighestAvailable</RunLevel></Principal></Principals>
+  <Settings>
+    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
+    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries><StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
+    <AllowHardTerminate>true</AllowHardTerminate><StartWhenAvailable>true</StartWhenAvailable>
+    <RunOnlyIfNetworkAvailable>false</RunOnlyIfNetworkAvailable>
+    <IdleSettings><StopOnIdleEnd>false</StopOnIdleEnd><RestartOnIdle>false</RestartOnIdle></IdleSettings>
+    <AllowStartOnDemand>true</AllowStartOnDemand><Enabled>true</Enabled><Hidden>false</Hidden>
+    <RunOnlyIfIdle>false</RunOnlyIfIdle><WakeToRun>false</WakeToRun><ExecutionTimeLimit>$($entry.TimeLimit)</ExecutionTimeLimit><Priority>7</Priority>
+    <RestartOnFailure><Interval>PT1M</Interval><Count>3</Count></RestartOnFailure>
+  </Settings>
+  <Actions Context="System"><Exec><Command>$(& $escape $hostPath)</Command><Arguments>$(& $escape $arguments)</Arguments></Exec></Actions>
+</Task>
+"@
+    return [pscustomobject]@{ TaskPath = '\NVT\'; TaskName = Get-NvtName $TaskId; Xml = $xml }
+}
+
+function Test-NvtSystemCommand([string]$Xml, [string]$ExpectedXml) {
+    # Ours means: exactly the allowlisted command, run as SYSTEM. Other settings may
+    # differ, as in the registration the installer made before nvt-sched.
+    $document = ConvertTo-NvtNormalizedXml (ConvertTo-NvtXml $Xml)
+    $expected = ConvertTo-NvtXml $ExpectedXml
+    $principals = @($document.Task.Principals.ChildNodes | Where-Object NodeType -eq Element)
+    $actions = @($document.Task.Actions.ChildNodes | Where-Object NodeType -eq Element)
+    if ($principals.Count -ne 1 -or $actions.Count -ne 1 -or $actions[0].LocalName -cne 'Exec') { return $false }
+    $parts = @($actions[0].ChildNodes | Where-Object NodeType -eq Element | ForEach-Object LocalName | Sort-Object)
+    return ([string]$principals[0].UserId -ceq 'S-1-5-18' -and ($parts -join ',') -ceq 'Arguments,Command' -and
+        [string]$actions[0].Command -ieq [string]$expected.Task.Actions.Exec.Command -and
+        [string]$actions[0].Arguments -ceq [string]$expected.Task.Actions.Exec.Arguments)
+}
+
+function Get-NvtSystemOwnedXml([string]$TaskId, [string]$ExpectedXml, [switch]$Legacy) {
+    $path = if ($Legacy) { '\' } else { '\NVT\' }
+    $xml = Export-ScheduledTask -TaskName (Get-NvtName $TaskId -Legacy:$Legacy) -TaskPath $path -ErrorAction Stop
+    if (-not (Test-NvtSystemCommand $xml $ExpectedXml)) {
+        Stop-Nvt 4 "The task in $path does not run the allowlisted command as SYSTEM; refusing to change it."
+    }
+    return $xml
+}
+
+function Test-NvtTaskEnabled([string]$Xml) {
+    return [string](ConvertTo-NvtNormalizedXml (ConvertTo-NvtXml $Xml)).Task.Settings.Enabled -ceq 'true'
+}
+
+function Remove-NvtSystemTask([string]$TaskName, [string]$TaskPath) {
+    $null = Disable-ScheduledTask -TaskName $TaskName -TaskPath $TaskPath -ErrorAction Stop
+    Stop-ScheduledTask -TaskName $TaskName -TaskPath $TaskPath -ErrorAction Stop
+    Unregister-ScheduledTask -TaskName $TaskName -TaskPath $TaskPath -Confirm:$false -ErrorAction Stop
+}
+
+function Add-NvtSystemTask([string]$TaskId, [switch]$Preview) {
+    $definition = New-NvtSystemDefinition $TaskId
+    Assert-NvtAdminOnly (Get-NvtHostPath)
+    Assert-NvtAdminOnly (Get-NvtEntry $TaskId).Script
+    $name = $definition.TaskName
+    if ($Preview) { return "TaskPath: \NVT\`nTaskName: $name`n$($definition.Xml)" }
+    Assert-NvtElevated
+    # Refuse a foreign or disabled task in either folder before changing anything.
+    $legacy = Get-NvtTask $TaskId -Legacy
+    $current = Get-NvtTask $TaskId
+    if ($legacy) {
+        $root = Get-NvtSystemOwnedXml $TaskId $definition.Xml -Legacy
+        # With nothing in \NVT\, a disabled root task was turned off on purpose.
+        if (-not $current -and -not (Test-NvtTaskEnabled $root)) { Stop-Nvt 5 'The root task is disabled; refusing to replace it.' }
+    }
+    $previous = $null
+    if ($current) {
+        $xml = Get-NvtSystemOwnedXml $TaskId $definition.Xml
+        if (-not (Test-NvtTaskEnabled $xml)) { Stop-Nvt 5 'Task is disabled; refusing to change it.' }
+        try { $null = Assert-NvtDefinition $TaskId $xml $definition.Xml } catch { $previous = $xml }
+    }
+    $running = $current -and [string]$current.State -ceq 'Running'
+    if (-not $current -or $previous) {
+        $null = Register-ScheduledTask -TaskName $name -TaskPath '\NVT\' -Xml $definition.Xml -Force:([bool]$previous) -ErrorAction Stop
+    }
+    try {
+        if (-not (Get-NvtTask $TaskId)) { Stop-Nvt 4 'New task could not be verified.' }
+        $null = Assert-NvtDefinition $TaskId (Export-ScheduledTask -TaskName $name -TaskPath '\NVT\' -ErrorAction Stop) $definition.Xml
+        # A running instance keeps the old definition and script: restart it, so this check covers the new ones.
+        if ([string](Get-NvtTask $TaskId).State -ceq 'Running') {
+            Stop-ScheduledTask -TaskName $name -TaskPath '\NVT\' -ErrorAction Stop
+            # IgnoreNew drops a start while the old instance still counts as running.
+            for ($wait = 0; [string](Get-NvtTask $TaskId).State -ceq 'Running'; $wait++) {
+                if ($wait -ge 10) { Stop-Nvt 5 'The old instance did not stop; earlier tasks are kept.' }
+                Start-NvtPause 1
+            }
+        }
+        Start-ScheduledTask -TaskName $name -TaskPath '\NVT\' -ErrorAction Stop
+        # A script that fails at startup exits within seconds.
+        Start-NvtPause 10
+        if ([string](Get-NvtTask $TaskId).State -cne 'Running') { Stop-Nvt 5 'The new task did not stay running; earlier tasks are kept.' }
+    } catch {
+        # Leave what was there before, so a failed install cannot add a second startup task.
+        if ($previous) { $null = Register-ScheduledTask -TaskName $name -TaskPath '\NVT\' -Xml $previous -Force -ErrorAction Stop }
+        elseif (-not $current) { Remove-NvtSystemTask $name '\NVT\' }
+        # What was running is started again, also when its definition did not change.
+        if ($running) { Start-ScheduledTask -TaskName $name -TaskPath '\NVT\' -ErrorAction Stop }
+        throw
+    }
+    if ($legacy) {
+        Remove-NvtSystemTask $name '\'
+        return "\NVT\$name verified and running; root task removed."
+    }
+    return "\NVT\$name verified and running."
+}
+
+function Invoke-NvtSystemCommand([string]$Operation, [string]$TaskId, [switch]$Preview) {
+    if ($Operation -eq 'add') { return Add-NvtSystemTask $TaskId -Preview:$Preview }
+    Assert-NvtElevated
+    if (-not (Get-NvtTask $TaskId)) {
+        if (Get-NvtTask $TaskId -Legacy) { Stop-Nvt 8 'Task is not installed in \NVT\; the root task is still there (install replaces it).' }
+        Stop-Nvt 8 'Task is not installed.'
+    }
+    $name = Get-NvtName $TaskId
+    $definition = New-NvtSystemDefinition $TaskId
+    $xml = Get-NvtSystemOwnedXml $TaskId $definition.Xml
+    if ($Operation -eq 'remove') {
+        Remove-NvtSystemTask $name '\NVT\'
+        return "\NVT\$name removed."
+    }
+    $null = Assert-NvtDefinition $TaskId $xml $definition.Xml
+    Assert-NvtAdminOnly (Get-NvtHostPath)
+    Assert-NvtAdminOnly (Get-NvtEntry $TaskId).Script
+    Start-ScheduledTask -TaskName $name -TaskPath '\NVT\' -ErrorAction Stop
+    return "$name submitted; use list to inspect."
+}
+
+function Get-NvtSystemRows([string]$TaskId, [object[]]$Tasks) {
+    foreach ($legacy in $false, $true) {
+        $path = if ($legacy) { '\' } else { '\NVT\' }
+        $name = Get-NvtName $TaskId -Legacy:$legacy
+        $task = $Tasks | Where-Object { $_.TaskPath -eq $path -and $_.TaskName -ieq $name } | Select-Object -First 1
+        $info = $null
+        if ($task) {
+            # A failed query or parse stays on this row; the other rows are still listed.
+            try {
+                $info = Get-ScheduledTaskInfo -TaskName $name -TaskPath $path -ErrorAction Stop
+                # Querying must still work if the definition is foreign or changed.
+                $xml = Export-ScheduledTask -TaskName $name -TaskPath $path -ErrorAction Stop
+                $expected = (New-NvtSystemDefinition $TaskId).Xml
+                $status = 'DefinitionMismatch'
+                if (Test-NvtSystemCommand $xml $expected) {
+                    $status = 'DefinitionOutdated'
+                    if (-not $legacy) { try { $null = Assert-NvtDefinition $TaskId $xml $expected; $status = 'Installed' } catch { } }
+                }
+            } catch { $status = 'Unknown' }
+        } else {
+            $status = switch (Get-NvtTaskVisibility $path $name) { 'Hidden' { 'NotVisible' } 'Missing' { 'NotInstalled' } default { 'Unknown' } }
+            # An absent root task is not worth a row.
+            if ($legacy -and $status -eq 'NotInstalled') { continue }
+        }
+        $runResult = Get-NvtRunResult $task $info $null
+        [pscustomobject][ordered]@{
+            TaskPath = $path; TaskName = $name; Legacy = $legacy; Status = $status
+            State = if ($task) { [string]$task.State } else { $null }
+            Worker = $null; LastSuccessUtc = $null; ExitCode = $null
+            LastTaskResult = $info.LastTaskResult; NextRunTime = $info.NextRunTime
+            Result = $runResult.Result; ResultSource = $runResult.ResultSource
+            History = @()
+        }
+    }
+}
+
 function Invoke-NvtCommand([string]$Operation, [string]$TaskId, [int]$Minutes = 20, [string]$Directory, [switch]$Preview, [switch]$Json) {
     if ($Operation -eq 'install') { $Operation = 'add' }
     if ($Operation -eq 'status') { $Operation = 'list' }
@@ -569,6 +821,7 @@ function Invoke-NvtCommand([string]$Operation, [string]$TaskId, [int]$Minutes = 
         if ($Json) { return ConvertTo-Json -InputObject $result -Depth 5 }
         return $result
     }
+    if (Test-NvtSystemId $TaskId) { return Invoke-NvtSystemCommand $Operation $TaskId -Preview:$Preview }
     $null = Get-NvtEntry $TaskId
     $name = Get-NvtName $TaskId
     if ($Operation -eq 'add') {
@@ -697,7 +950,12 @@ function Invoke-NvtAudit([DateTimeOffset]$At = [DateTimeOffset]::Now) {
         $after = @($tasks | ForEach-Object { $_.TaskPath + $_.TaskName })
         # The first report establishes a baseline rather than claiming all tasks are new.
         $added = @(if ($previous) { $after | Where-Object { $_ -notin $before } })
-        $removed = @(if ($previous) { $before | Where-Object { $_ -notin $after } })
+        # A SYSTEM task can be absent from this enumeration only because this window
+        # may not read it: name those, and do not report them as removed.
+        $unlisted = @(if ('\NVT\net-failover' -notin $after) {
+            @{ Name = '\NVT\net-failover'; Visibility = Get-NvtTaskVisibility '\NVT\' 'net-failover' }
+        })
+        $removed = @(if ($previous) { $before | Where-Object { $_ -notin $after -and ($_ -notin $unlisted.Name -or $unlisted.Visibility -eq 'Missing') } })
         $attention = @($tasks | Where-Object { @(Get-NvtAuditFlags $_ | Where-Object { $_ -ne '屬於我們的' }).Count -gt 0 })
         $lines = [Collections.Generic.List[string]]::new()
         $lines.Add("本次共 $($tasks.Count) 個排程，需要注意 $($attention.Count) 個；新增 $($added.Count)、刪除 $($removed.Count)。停用由 owner 決定。")
@@ -726,6 +984,17 @@ function Invoke-NvtAudit([DateTimeOffset]$At = [DateTimeOffset]::Now) {
             $suggested++
         }
         if ($suggested -eq 0) { $lines.Add('沒有足夠依據提出停用建議。') }
+        if ($unlisted.Count) {
+            $lines.Add(''); $lines.Add('## 白名單裡沒列出的工作'); $lines.Add('')
+            foreach ($item in $unlisted) {
+                $reason = switch ($item.Visibility) {
+                    'Hidden' { '已安裝，但這個視窗看不到；要提權的 PowerShell 才能檢查' }
+                    'Missing' { '沒安裝' }
+                    default { '無法判斷有沒有安裝' }
+                }
+                $lines.Add("- $(ConvertTo-NvtAuditText $item.Name)：$reason。")
+            }
+        }
         foreach ($group in '我們的', '廠商的') {
             $lines.Add(''); $lines.Add("## $group"); $lines.Add('')
             $members = @($tasks | Where-Object { ('屬於我們的' -in @(Get-NvtAuditFlags $_)) -eq ($group -eq '我們的') })
@@ -743,7 +1012,10 @@ function Invoke-NvtAudit([DateTimeOffset]$At = [DateTimeOffset]::Now) {
             }
         }
         [IO.File]::WriteAllText($paths.Report, ($lines -join "`n") + "`n", [Text.UTF8Encoding]::new($false))
-        $bytes = [Text.UTF8Encoding]::new($false).GetBytes(([ordered]@{ At = $At.ToString('o'); Tasks = $tasks } | ConvertTo-Json -Depth 5))
+        # Keep what an elevated run saw, so this window does not later report it as new or lose its removal.
+        $hidden = @($unlisted | Where-Object Visibility -ne 'Missing' | ForEach-Object Name)
+        $kept = @(if ($previous) { $previous.Tasks | Where-Object { ($_.TaskPath + $_.TaskName) -in $hidden } })
+        $bytes = [Text.UTF8Encoding]::new($false).GetBytes(([ordered]@{ At = $At.ToString('o'); Tasks = @($tasks) + $kept } | ConvertTo-Json -Depth 5))
         if ($bytes.Length -gt 4MB) { Stop-Nvt 9 'Audit snapshot exceeds its size limit.' }
         $stream.Position = 0
         $stream.Write($bytes, 0, $bytes.Length)
@@ -838,9 +1110,12 @@ function Invoke-NvtCli {
     $ErrorActionPreference = 'Stop'
     try {
         $script:CommanderDir = $CommanderDir
-        if (-not $CommanderDir) { Stop-Nvt 2 'Set COMMANDER_DIR or pass -CommanderDir (commander folder).' }
-        if ($Command -notin 'add', 'install' -and ($PSBoundParameters.ContainsKey('EveryMinutes') -or $PSBoundParameters.ContainsKey('DataDir'))) {
-            Stop-Nvt 2 'EveryMinutes and DataDir are supported only with install/add.'
+        # The SYSTEM task does not live in the commander folder; queries still list the tick.
+        $systemChange = (Test-NvtSystemId $Id) -and $Command -in 'add', 'install', 'run', 'remove'
+        if (-not $CommanderDir -and -not $systemChange) { Stop-Nvt 2 'Set COMMANDER_DIR or pass -CommanderDir (commander folder).' }
+        if (($Command -notin 'add', 'install' -or (Test-NvtSystemId $Id)) -and
+            ($PSBoundParameters.ContainsKey('EveryMinutes') -or $PSBoundParameters.ContainsKey('DataDir'))) {
+            Stop-Nvt 2 'EveryMinutes and DataDir are supported only with install/add of commander-tick.'
         }
         $result = Invoke-NvtCommand $Command $Id $EveryMinutes $DataDir -Preview:$DryRun -Json:$Json
         if ($Command -in 'list', 'status' -and -not $Json) { Format-NvtList @($result) }
@@ -850,7 +1125,8 @@ function Invoke-NvtCli {
         $code = 9
         $message = 'Local scheduler or file access failed; inspect permissions and installation.'
         if ($_.Exception.Data.Contains('NvtCode')) { $code = [int]$_.Exception.Data['NvtCode']; $message = $_.Exception.Message }
-        if (-not $DryRun -and $Command -in 'add', 'install', 'run', 'remove') {
+        # An elevated run writes nothing into the user-writable data folder.
+        if (-not $DryRun -and $Command -in 'add', 'install', 'run', 'remove' -and -not (Test-NvtElevated)) {
             try { Write-NvtError $Id $Command $code } catch { $message += ' Error status could not be saved.' }
         }
         [Console]::Error.WriteLine("nvt-sched: [$code] $message")
