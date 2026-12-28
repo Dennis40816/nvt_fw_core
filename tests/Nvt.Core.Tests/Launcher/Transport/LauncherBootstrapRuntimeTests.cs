@@ -2,6 +2,7 @@
 
 using System.IO.Pipes;
 using System.Text;
+using Microsoft.Win32.SafeHandles;
 using Nvt.Core.Hosting;
 using Nvt.Core.Launcher.Activation;
 using Nvt.Core.Launcher.Contracts;
@@ -124,8 +125,8 @@ public sealed class LauncherBootstrapRuntimeTests
         Assert.True(start.TryAuthorize());
         Assert.Equal(10, await entry.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
         Assert.Equal(_expectedTrace.Inherited, trace.Events);
-        Assert.False(WindowsPipeHandles.IsOpen(startHandle));
-        Assert.False(WindowsPipeHandles.IsOpen(admissionHandle));
+        Assert.False(WindowsPipeHandles.Names(startHandle, start.InheritedHandle.Handle));
+        Assert.False(WindowsPipeHandles.Names(admissionHandle, WindowsPipeHandles.ClientHandle(admission)));
         // The local seam isolates capture order; the linked child also runs native capture
         // through the public runtime, with actual handle closure and gated composition.
         await LinkedBootstrapTests.AssertRuntimeAsync(identity, authorize: true);
@@ -432,7 +433,7 @@ public sealed class LauncherBootstrapRuntimeTests
         var runtime = Runtime(static (_, _) => throw new InvalidOperationException("State must not be accessed."));
         using LauncherReadyInheritance context = runtime.CaptureNestedReadyContext();
         Assert.Equal(LauncherReadyInheritanceOutcome.InvalidInheritedContext, context.Outcome);
-        Assert.False(WindowsPipeHandles.IsOpen(handle));
+        Assert.False(WindowsPipeHandles.Names(handle, WindowsPipeHandles.ClientHandle(pipe)));
         Assert.Null(HostEnvironment.GetVariable(TransportFixture.Names.LauncherReadyHandle));
         Assert.Null(HostEnvironment.GetVariable(TransportFixture.Names.ExpectedLauncherReady));
     }
@@ -516,10 +517,13 @@ public sealed class LauncherBootstrapRuntimeTests
         pipe.DisposeLocalCopyOfClientHandle();
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         if (mismatch == "cancelled") { await cancellation.CancelAsync(); }
-        Assert.False(await runtime.ReportNestedReadyAsync(context, workspace.RootPath, workspace.GetPath("state.json"), cancellation.Token));
-        Assert.True(WindowsPipeHandles.IsOpen(handle));
+        using (SafeFileHandle retained = WindowsPipeHandles.Retain(handle))
+        {
+            Assert.False(await runtime.ReportNestedReadyAsync(context, workspace.RootPath, workspace.GetPath("state.json"), cancellation.Token));
+            Assert.True(WindowsPipeHandles.Names(handle, retained.DangerousGetHandle()));
+        }
         context.Dispose();
-        Assert.False(WindowsPipeHandles.IsOpen(handle));
+        // The read ends only after every client handle is closed, so it proves the release.
         using var reader = new StreamReader(pipe, Encoding.UTF8, leaveOpen: true);
         Assert.Empty(await reader.ReadToEndAsync(TestContext.Current.CancellationToken).WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
     }

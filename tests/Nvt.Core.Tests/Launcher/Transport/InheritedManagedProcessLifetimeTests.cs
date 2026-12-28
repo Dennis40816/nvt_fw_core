@@ -124,7 +124,7 @@ public sealed class InheritedManagedProcessLifetimeTests
         using IInheritedManagedProcessLifetimeCapture capture = Entry().Capture(state, ManagedProcessLifetimeKind.Application, true);
         Assert.Equal(InheritedManagedProcessLifetimeOutcome.InvalidInheritedContext, capture.Outcome);
         AssertConsumed();
-        Assert.False(WindowsPipeHandles.IsOpen(duplicate));
+        Assert.False(WindowsPipeHandles.Names(duplicate, lease.InheritedHandleValue));
         Assert.True(WindowsPipeHandles.IsOpen(lease.InheritedHandle));
     }
 
@@ -144,7 +144,7 @@ public sealed class InheritedManagedProcessLifetimeTests
         using var environment = ApplyLifetime(start);
         using IInheritedManagedProcessLifetimeCapture capture = Entry().Capture(state, ManagedProcessLifetimeKind.Application, true);
         Assert.Equal(InheritedManagedProcessLifetimeOutcome.InvalidInheritedContext, capture.Outcome);
-        Assert.False(WindowsPipeHandles.IsOpen(duplicate));
+        Assert.False(WindowsPipeHandles.Names(duplicate, arbitrary.SafeFileHandle.DangerousGetHandle()));
         AssertConsumed();
     }
 
