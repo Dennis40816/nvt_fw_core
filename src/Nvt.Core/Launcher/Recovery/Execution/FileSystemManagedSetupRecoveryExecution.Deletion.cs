@@ -93,7 +93,6 @@ public sealed partial class FileSystemManagedSetupRecoveryExecution
             ManagedSetupRecoveryExecutionPortOutcome? progressIssue =
                 await RevalidateRollbackTreeStepAsync(
                     token,
-                    treeCustodyHeld: true,
                     cancellationToken).ConfigureAwait(false);
             if (progressIssue is not null)
             {
@@ -143,7 +142,6 @@ public sealed partial class FileSystemManagedSetupRecoveryExecution
     private async ValueTask<ManagedSetupRecoveryExecutionPortOutcome?>
         RevalidateRollbackTreeStepAsync(
             FileSystemRecoveryToken token,
-            bool treeCustodyHeld,
             CancellationToken cancellationToken)
     {
         if (!string.Equals(
@@ -170,26 +168,7 @@ public sealed partial class FileSystemManagedSetupRecoveryExecution
         {
             return ManagedSetupRecoveryExecutionPortOutcome.SourceChanged;
         }
-        if (treeCustodyHeld)
-        {
-            return null;
-        }
-        StagingObservation staging = await ObserveStagingContainerAsync(
-            token.ManagedRoot,
-            expectedChild: null,
-            token.TransactionId,
-            RecoveryTreeLimits(token),
-            cancellationToken).ConfigureAwait(false);
-        if (staging.Issue is not null)
-        {
-            return ManagedSetupRecoveryExecutionPortOutcome.ManualInterventionRequired;
-        }
-        string? expectedStaging = token.StagingInventory;
-        return expectedStaging is not null &&
-            string.Equals(staging.Inventory, expectedStaging, StringComparison.Ordinal) &&
-            string.Equals(staging.Digest, ProofOrAbsentDigest(expectedStaging), StringComparison.Ordinal)
-                ? null
-                : ManagedSetupRecoveryExecutionPortOutcome.ManualInterventionRequired;
+        return null;
     }
 
     private static string ProofOrAbsentDigest(string proof)
