@@ -173,6 +173,16 @@ public sealed class LauncherBootstrapRuntime
         ArgumentException.ThrowIfNullOrWhiteSpace(statePath);
         string root = Path.GetFullPath(managedRoot);
         string state = Path.GetFullPath(statePath);
+        ManagedProcessLifetimeLeaseAcquisitionOutcome acquisition = ManagedProcessLifetimeLeaseAcquisitionOutcome.Acquired;
+        using FileStream? directLifetime = startup.Outcome == LauncherBootstrapStartupOutcome.LegacyDirect
+            ? ManagedProcessLifetimeLease.AcquireDirectBootstrap(state, out acquisition)
+            : null;
+        if (acquisition != ManagedProcessLifetimeLeaseAcquisitionOutcome.Acquired)
+        {
+            return ImmutableBootstrapExitCodeCodec.EncodeFailure(acquisition == ManagedProcessLifetimeLeaseAcquisitionOutcome.Busy
+                ? ImmutableBootstrapExitIssue.Busy
+                : ImmutableBootstrapExitIssue.StateUnavailable);
+        }
         LauncherBootstrapRuntimeServices services = _compose(root, state);
         IVersionManagerStateStore stateStore = services.ApplicationStateStore;
         ManagedVersionSeedOutcome seedOutcome = await new ManagedVersionSeedBootstrapper(
@@ -207,7 +217,10 @@ public sealed class LauncherBootstrapRuntime
             stateStore,
             services.LauncherStateStore,
             services.LauncherRepository,
-            process);
+            _hooks.LauncherProcess ?? process)
+        {
+            VersionRepository = services.VersionRepository,
+        };
         LauncherBootstrapResult result = await coordinator.RunAsync(cancellationToken).ConfigureAwait(false);
         return EncodeCoordinatorOutcome(result.Outcome);
     }
@@ -404,4 +417,5 @@ public sealed class LauncherBootstrapRuntime
 }
 
 internal sealed record LauncherBootstrapRuntimeHooks(
-    Func<string, ManagedProcessLifetimeKind, bool, IInheritedManagedProcessLifetimeCapture>? CaptureLifetime = null);
+    Func<string, ManagedProcessLifetimeKind, bool, IInheritedManagedProcessLifetimeCapture>? CaptureLifetime = null,
+    IManagedLauncherProcess? LauncherProcess = null);

@@ -67,7 +67,8 @@ public static class LocalJsonDocument
         Stream stream,
         CancellationToken cancellationToken)
     {
-        Encoding? sourceEncoding = PositionAfterLegacyByteOrderMark(stream);
+        Encoding? sourceEncoding = await PositionAfterLegacyByteOrderMarkAsync(stream, cancellationToken)
+            .ConfigureAwait(false);
         if (sourceEncoding is null)
         {
             return await JsonSerializer.DeserializeAsync<T>(stream, _options, cancellationToken)
@@ -83,10 +84,13 @@ public static class LocalJsonDocument
             .ConfigureAwait(false);
     }
 
-    private static Encoding? PositionAfterLegacyByteOrderMark(Stream stream)
+    private static async ValueTask<Encoding?> PositionAfterLegacyByteOrderMarkAsync(
+        Stream stream,
+        CancellationToken cancellationToken)
     {
-        Span<byte> prefix = stackalloc byte[4];
-        int read = stream.ReadAtLeast(prefix, prefix.Length, throwOnEndOfStream: false);
+        byte[] prefix = new byte[4];
+        int read = await stream.ReadAtLeastAsync(prefix, prefix.Length, throwOnEndOfStream: false, cancellationToken)
+            .ConfigureAwait(false);
         bool utf32Le = read >= 4 && prefix[0] == 0xFF && prefix[1] == 0xFE && prefix[2] == 0 && prefix[3] == 0;
         bool utf32Be = read >= 4 && prefix[0] == 0 && prefix[1] == 0 && prefix[2] == 0xFE && prefix[3] == 0xFF;
         if (utf32Le || utf32Be)

@@ -55,8 +55,7 @@ public sealed partial class ManagedMutationCoordinator
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(operation);
-        ThrowIfDisposed();
-        await _mutation.WaitAsync(cancellationToken).ConfigureAwait(false);
+        await EnterMutationAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             if (supersedeRunningCheck)
@@ -160,7 +159,8 @@ public sealed partial class ManagedMutationCoordinator
             {
                 return false;
             }
-            if (stateChanged && !await _owner.TrySaveAsync(proposed, cancellationToken).ConfigureAwait(false))
+            if (stateChanged && !await ManagedMutationCoordinator.TrySaveAsync(
+                _owner._stateStore, proposed, cancellationToken).ConfigureAwait(false))
             {
                 return false;
             }

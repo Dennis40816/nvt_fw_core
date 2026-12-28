@@ -14,8 +14,12 @@ public sealed class RecoveryInterruptionTests
     public async Task RealExecutorHardStopReloadsPhysicalPrefix(string shape, int deletion, string side)
     {
         RecoveryEvidenceFixture.RequireNative();
-        using var fixture = shape == "staging" ? await RecoveryEvidenceFixture.CreateFullStagingAsync()
-            : await RecoveryEvidenceFixture.CreateAsync(withLauncherState: shape == "root-with-launcher-state");
+        using var fixture = shape switch
+        {
+            "staging" => await RecoveryEvidenceFixture.CreateFullStagingAsync(),
+            "root-with-staging-marker" => await RecoveryEvidenceFixture.CreatePromotedBeforeMarkerUpdateAsync(),
+            _ => await RecoveryEvidenceFixture.CreateAsync(withLauncherState: shape == "root-with-launcher-state"),
+        };
         string parent = Path.GetDirectoryName(fixture.ManagedRoot)!;
         var marker = RecoveryHardStopChild.Marker(fixture.Transaction);
         RecoveryHardStop.WriteJson(fixture.MarkerPath, marker);
@@ -24,7 +28,7 @@ public sealed class RecoveryInterruptionTests
         using (var lease = await fixture.ApplicationStore.TryAcquireWriteLeaseAsync(TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken))
             Assert.True(lease.IsAcquired);
         string[] order = DeletionOrder(fixture, shape);
-        Assert.Equal(shape == "root" ? 25 : 26, order.Length);
+        Assert.Equal(shape is "root" or "root-with-staging-marker" ? 25 : 26, order.Length);
         int removed = side == "before" ? deletion - 1 : deletion;
         var expected = ExpectedPrefix(parent, order, removed);
         string signal = Path.Combine(parent, "hard-stop-ready");
@@ -77,6 +81,14 @@ public sealed class RecoveryInterruptionTests
             Assert.Equal(ManagedSetupRecoveryEvidenceIssue.StateUnavailable, evidence.Issue);
             Assert.Null(evidence.ExecutionToken);
             Assert.Equal(0, remaining);
+            Assert.True(File.Exists(restarted.MarkerPath));
+            return;
+        }
+        // An empty final root is indistinguishable from a folder that somebody else created.
+        if (shape == "root-with-staging-marker" && deletion == 23)
+        {
+            Assert.Equal(ManagedSetupRecoveryEvidenceIssue.Invalid, evidence.Issue);
+            Assert.Null(evidence.ExecutionToken);
             Assert.True(File.Exists(restarted.MarkerPath));
             return;
         }
@@ -151,7 +163,8 @@ public sealed class RecoveryInterruptionTests
         return [.. states, .. treeSteps, .. container, Path.GetFileName(fixture.MarkerPath)];
     }
 
-    /// <summary>Enumerates both sides of all 25/26 root and 26 staging deletions, including marker removal.</summary>
+    /// <summary>Enumerates both sides of all 25/26 root and 26 staging deletions, including marker removal.
+    /// A final root whose marker still says staging adds its first payload, seed and closing tree deletions.</summary>
     public static IEnumerable<object[]> PhysicalBoundaries()
     {
         (string Shape, int Count)[] shapes = [("root", 25), ("root-with-launcher-state", 26), ("staging", 26)];
@@ -159,5 +172,7 @@ public sealed class RecoveryInterruptionTests
             foreach (int deletion in Enumerable.Range(1, shape.Count))
                 foreach (string side in new[] { "before", "after" })
                     yield return [shape.Shape, deletion, side];
+        foreach (int deletion in new[] { 2, 13, 21, 22, 23, 24 })
+            yield return ["root-with-staging-marker", deletion, "after"];
     }
 }

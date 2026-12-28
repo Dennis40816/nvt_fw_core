@@ -24,6 +24,7 @@ Tests pin exact output bytes and independent option copies.
 
 [`LocalJsonDocument`](../../../src/Nvt.Core/Persistence/LocalJsonDocument.cs) supplies the existing local-state JSON options, host-supplied directory/file-name composition, and streamed deserialization of UTF-8 and BOM-marked UTF-16/UTF-32. It requires a seekable stream and leaves it open. File writing, atomic promotion, size limits, schemas, and fallback policy remain with the host. The original extraction changed the namespace, visibility, copyright header, and API documentation.
 The copy factory now isolates mutable serializer configuration.
+`DeserializeAsync` uses the caller's cancellation token for asynchronous reads starting with the encoding prefix.
 
 ## Strict JSON deserialization
 
