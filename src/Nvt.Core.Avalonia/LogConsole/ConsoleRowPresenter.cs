@@ -215,7 +215,8 @@ internal sealed class ConsoleRowPresenter : Panel, ICustomHitTest
         base.OnPointerMoved(e);
         var link = LinkAt(e.GetPosition(this));
         _message.SetHoveredTarget(link?.Target);
-        var reason = link is null ? null : _input?.View.Controller?.RowCommands.HoverReason(link.Target);
+        string? reason = link is not null && _input?.View is { } view
+            ? view.Controller?.RowCommands.LinkReason(link.Target)?.Format(view) : null;
         ToolTip.SetTip(_message, link is null ? null : TargetText(link.Target) + (reason is null ? "" : "\n" + reason));
         if (_gesture is { } gesture && gesture.Pointer == e.Pointer
             && Distance(e.GetPosition(this), gesture.Start) > Geometry("DragThreshold")) CancelGesture();

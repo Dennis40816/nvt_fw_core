@@ -48,7 +48,7 @@ internal static class ConsoleMenuBuilder
     {
         var commands = view.Controller?.RowCommands;
         var id = row.Id;
-        var reason = commands?.Reason(action, row.Id, target) ?? (commands is null ? "Controller is unavailable" : null);
+        ConsoleRowReason? reason = commands is null ? new("ControllerUnavailable") : commands.Reason(action, id, target);
         var item = new MenuItem
         {
             Header = target is not null && text == target.Path ? text : ConsoleListText.Format(view, "Nvt.Console.List.Menu." + text),
@@ -56,7 +56,7 @@ internal static class ConsoleMenuBuilder
             IsEnabled = reason is null,
         };
         item.Classes.Add("consoleMenuItem");
-        ToolTip.SetTip(item, reason ?? target?.Path);
+        ToolTip.SetTip(item, reason?.Format(view) ?? target?.Path);
         ToolTip.SetShowOnDisabled(item, true);
         menu.Items.Add(item);
     }

@@ -35,4 +35,12 @@
   <x:String x:Key="Nvt.Console.List.Menu.FilterSource">Filter by this source</x:String>
   <x:String x:Key="Nvt.Console.List.Menu.FilterLevel">Filter by this level</x:String>
   <x:String x:Key="Nvt.Console.List.Menu.OpenLink">Open link</x:String>
+  <x:String x:Key="Nvt.Console.List.Menu.ControllerUnavailable">Controller is unavailable</x:String>
+  <x:String x:Key="Nvt.Console.List.Menu.ControllerDisposed">Controller is disposed</x:String>
+  <x:String x:Key="Nvt.Console.List.Menu.StateChanged">Console state changed</x:String>
+  <x:String x:Key="Nvt.Console.List.Menu.RowNotVisible">Row is no longer visible</x:String>
+  <x:String x:Key="Nvt.Console.List.Menu.LinkRemoved">Link is no longer in this row</x:String>
+  <x:String x:Key="Nvt.Console.List.Menu.ClipboardUnavailable">Clipboard is unavailable</x:String>
+  <x:String x:Key="Nvt.Console.List.Menu.NoLink">No link in this row</x:String>
+  <x:String x:Key="Nvt.Console.List.Menu.LinkOpeningUnavailable">Link opening is unavailable</x:String>
 </ResourceDictionary>

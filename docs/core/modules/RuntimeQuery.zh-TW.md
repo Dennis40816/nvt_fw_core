@@ -850,20 +850,20 @@ Screenshot 不要求 `--confirm`，即使路由器已啟用確認防護。
 擁有者將其指定為 `ChangesState`，因為擷取只接受絕對路徑，且永不覆寫檔案。
 此明確例外讓 screenshot 不屬於 `WritesData`。
 Core 要求完整絕對路徑，且副檔名必須為 `.png`，不區分副檔名大小寫。
-Core 先正規化絕對路徑並檢查檔案是否存在，再執行擷取或查詢主視窗。
+Core 先正規化絕對路徑，由背景執行緒檢查目的地與上層資料夾，再執行擷取或查詢主視窗。
 無效或缺少路徑時回傳 `INVALID_ARGUMENTS`，訊息為 `Argument '--path' must be an absolute path ending in '.png'.`。
 目的地已有檔案或資料夾時回傳 `FILE_EXISTS`，訊息為 `The screenshot file already exists.`，且內容保持不變。
 上層資料夾不存在時回傳 `INVALID_ARGUMENTS`，訊息為 `The folder for '--path' does not exist.`。
 
-預設擷取先更新視窗排版。視窗最小化或沒有大小時，回傳 `CAPTURE_UNAVAILABLE`，訊息為 `The main window has no visible size to capture.`。否則以目前視窗大小及縮放比例繪製 `RenderTargetBitmap`。
-PNG 先寫入目的資料夾內的暫存檔。
-Core 不覆寫地移至最終名稱，失敗時刪除暫存檔。
+預設擷取在 UI 執行緒上更新視窗排版並繪製畫面。視窗最小化或沒有大小時，回傳 `CAPTURE_UNAVAILABLE`，訊息為 `The main window has no visible size to capture.`。否則以目前視窗大小及縮放比例繪製 `RenderTargetBitmap`。
+背景執行緒將 PNG 編碼到目的資料夾內的暫存檔。
+背景執行緒不覆寫地將暫存檔移至最終名稱，失敗時刪除暫存檔。
 若目的檔在移動前出現，Core 回傳相同的 `FILE_EXISTS` 失敗。
 其他擷取例外會向外傳遞。
 
 設定 `CaptureScreenshot` 可使用工具自己的非同步擷取流程。
 NVT FW Combiner 可用此方式接上正式擷取。
-委派接收正規化後的絕對路徑與呼叫的取消 token。
+Core 在 UI 執行緒上呼叫委派，傳入正規化後的絕對路徑與呼叫的取消 token。
 委派負責等待影格、排版、擷取及不覆寫的寫入。
 Core 在呼叫委派前不更新排版，也不取得主視窗。
 成功時回傳 `RuntimeQueryScreenshotResult.Success`，包含已儲存影像的像素尺寸及檔案大小。
