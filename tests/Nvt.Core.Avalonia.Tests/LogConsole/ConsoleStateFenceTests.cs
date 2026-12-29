@@ -53,6 +53,33 @@ public sealed class ConsoleStateFenceTests
     }
 
     [AvaloniaFact]
+    public void SearchRefreshPublishesWhileEntriesKeepArriving()
+    {
+        using var fixture = new ConsoleTestStore();
+        using var content = new ConsoleMeasureContent("message");
+        fixture.Store.Add(new LogWrite(LogLevel.Info, "app", content));
+        fixture.Fence();
+        using var controller = fixture.Controller();
+        var previous = controller.Projection;
+        var arrivals = 0;
+        var publishedWhileArriving = false;
+        Action? onRead = null;
+        onRead = () =>
+        {
+            publishedWhileArriving |= !ReferenceEquals(previous, controller.Projection);
+            if (++arrivals > 5) return;
+            fixture.Store.Add(LogLevel.Info, "app", "later");
+            fixture.Fence();
+            content.OnRead = onRead;
+        };
+        content.OnRead = onRead;
+        controller.SetSearchText("missing");
+        ConsoleTestView.Pump();
+        Assert.True(publishedWhileArriving);
+        Assert.Empty(controller.Projection.Rows);
+    }
+
+    [AvaloniaFact]
     public void LinkCanExecuteCancelsShutdownDuringAvailability()
     {
         using var fixture = new ConsoleTestStore();
