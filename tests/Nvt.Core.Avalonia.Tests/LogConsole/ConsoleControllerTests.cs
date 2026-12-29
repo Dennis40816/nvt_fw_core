@@ -453,6 +453,25 @@ public sealed class ConsoleControllerTests
         Assert.Equal(text, controller.Projection.Rows[0].TimeText);
     }
 
+    /// <summary>A pause requested by the list after an idle interval also takes the current time.</summary>
+    [AvaloniaFact]
+    public void ListPauseRequestUsesCurrentClockAfterIdleInterval()
+    {
+        using var fixture = new ConsoleTestStore();
+        fixture.Store.Add(LogLevel.Info, "app", "time", fixture.UtcNow.AddSeconds(-2));
+        fixture.Fence();
+        using var controller = fixture.Controller();
+        fixture.UtcNow = fixture.UtcNow.AddSeconds(30);
+        // The list has no clock: it stamps the request with the capture time of what it shows.
+        controller.RequestViewState(controller.ViewState.Pause(controller.Projection));
+        var paused = Assert.IsType<ConsoleFollow.Paused>(controller.ViewState.Follow);
+        Assert.Equal(fixture.UtcNow, paused.PausedAt);
+        // A later scroll keeps the frozen time.
+        fixture.UtcNow = fixture.UtcNow.AddSeconds(10);
+        controller.RequestViewState(controller.ViewState with { Follow = new ConsoleFollow.Paused(paused.Anchor, paused.PausedAt) });
+        Assert.Equal(paused.PausedAt, Assert.IsType<ConsoleFollow.Paused>(controller.ViewState.Follow).PausedAt);
+    }
+
     internal sealed class TrackedContent : ILogTextContent
     {
         // Dispose runs on the writer; test assertions read via Volatile, writes use Interlocked.
