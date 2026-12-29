@@ -123,10 +123,13 @@ public sealed partial class VersionManagementExperience
         {
             VersionManagementSnapshot? retained = sameContext && !observation.Recovering ? prior : null;
             VersionManagementSnapshot? registry = sameSource ? prior : null;
-            return new(state, snapshot.Inventory, sameContext ? prior?.Catalog : null, retained?.VerifiedCandidate,
+            // A registry revision accepted by another process supersedes the catalog admitted under the prior one.
+            bool superseded = sameSource && prior?.State?.SourceRegistryState != state?.SourceRegistryState;
+            return new(state, snapshot.Inventory, sameContext && !superseded ? prior?.Catalog : null,
+                superseded ? null : retained?.VerifiedCandidate,
                 retained?.SourceStatus ?? (state is { UpdateSource: null }
                     ? VersionSourceStatus.NotConfigured : VersionSourceStatus.Offline),
-                retained?.CatalogIssue, retained?.Generation ?? 0, retained?.ShouldPromptForUpdate == true,
+                retained?.CatalogIssue, retained?.Generation ?? 0, !superseded && retained?.ShouldPromptForUpdate == true,
                 snapshot.StateIssue, snapshot.InventoryIssue,
                 state?.SourceRegistryState?.IsManualPin == true ? VersionRegistryStatus.ManualPin
                     : registry?.RegistryStatus ?? VersionRegistryStatus.NotConfigured,
