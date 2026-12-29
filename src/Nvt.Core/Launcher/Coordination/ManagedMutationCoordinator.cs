@@ -103,45 +103,15 @@ public sealed partial class ManagedMutationCoordinator : IManagedApplicationInit
                     RepositoryIssue: null,
                     unavailable);
             }
-            ManagedMutationSnapshot current = await ReloadDurableCurrentWithoutLockAsync(cancellationToken)
-                .ConfigureAwait(false);
-            if (current.State is not { } state)
+            (ManagedMutationSnapshot current, VersionManagerState? state) =
+                await ReloadForMutationAsync(cancellationToken).ConfigureAwait(false);
+            if (state is null)
             {
                 return new(
                     new(ManagedVersionDeleteBlock.RecoveryRequired, RequiresRollbackLossWarning: false),
                     VersionDeleteOperationIssue.StateUnavailable,
                     RepositoryIssue: null,
                     current);
-            }
-            if (current.InventoryIssue != ManagedVersionInventoryReadIssue.None)
-            {
-                return new(
-                    new(ManagedVersionDeleteBlock.RecoveryRequired, RequiresRollbackLossWarning: false),
-                    VersionDeleteOperationIssue.StateUnavailable,
-                    RepositoryIssue: null,
-                    current);
-            }
-            if (state.PendingActivation is not null)
-            {
-                return new(
-                    new(ManagedVersionDeleteBlock.RecoveryRequired, RequiresRollbackLossWarning: false),
-                    VersionDeleteOperationIssue.StateUnavailable,
-                    RepositoryIssue: null,
-                    current);
-            }
-            if (state.PendingMutation is not null)
-            {
-                current = await RecoverPendingMutationAndRefreshInventoryAsync(
-                    current, state, cancellationToken).ConfigureAwait(false);
-                state = current.State!;
-                if (current.InventoryIssue != ManagedVersionInventoryReadIssue.None || state.PendingMutation is not null)
-                {
-                    return new(
-                        new(ManagedVersionDeleteBlock.RecoveryRequired, RequiresRollbackLossWarning: false),
-                        VersionDeleteOperationIssue.StateUnavailable,
-                        RepositoryIssue: null,
-                        current);
-                }
             }
             ManagedVersionInventoryReadResult inventoryResult = await InventoryAsync(
                 _managedRoot, _repository, state, cancellationToken).ConfigureAwait(false);
@@ -260,23 +230,15 @@ public sealed partial class ManagedMutationCoordinator : IManagedApplicationInit
             }
             ManagedVersionInventory inventory = inventoryResult.Inventory!;
             state = ClearRetentionReviewIfAtOrBelowThreshold(_retention, state, inventory);
-            if (!await TrySaveAsync(_stateStore, state, cancellationToken).ConfigureAwait(false))
+            if (!await SaveAndPublishMutationAsync(
+                current, prepared, state, inventoryResult, cancellationToken).ConfigureAwait(false))
             {
-                ManagedVersionInventoryReadResult durableInventory = await InventoryAsync(
-                    _managedRoot, _repository, prepared, cancellationToken).ConfigureAwait(false);
-                _current = WithInventory(current, prepared, durableInventory);
                 return new(
                     decision,
                     VersionDeleteOperationIssue.StateUnavailable,
                     deleteIssue,
                     _current);
             }
-            _current = current with
-            {
-                State = state,
-                Inventory = inventory,
-                InventoryIssue = ManagedVersionInventoryReadIssue.None,
-            };
             return new(decision, VersionDeleteOperationIssue.None, deleteIssue, _current);
         }
         catch (OperationCanceledException)

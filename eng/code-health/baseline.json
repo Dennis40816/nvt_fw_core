@@ -92,7 +92,7 @@
       ],
       "kind": "member",
       "ceilings": {
-        "methodLines": 137
+        "methodLines": 107
       }
     },
     {
@@ -106,7 +106,7 @@
       ],
       "kind": "member",
       "ceilings": {
-        "methodLines": 109
+        "methodLines": 85
       }
     },
     {
