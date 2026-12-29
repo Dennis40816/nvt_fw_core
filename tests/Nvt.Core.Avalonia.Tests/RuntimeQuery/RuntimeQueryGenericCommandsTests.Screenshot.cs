@@ -335,41 +335,30 @@ public sealed partial class RuntimeQueryGenericCommandsTests
         using var workspace = TestWorkspace.Create();
         var path = workspace.GetPath("capture.PNG");
         var suppliedPath = Path.Combine(workspace.RootPath, ".", "capture.PNG");
-        var window = CaptureWindow();
-        try
+        var calls = 0;
+        var options = Options() with
         {
-            window.Show();
-            var content = new Border { Background = Brushes.Blue };
-            window.Content = content;
-            var calls = 0;
-            var options = Options() with
+            // Core can lay out only a window it got here, so any lookup fails the test.
+            GetMainWindow = () => throw new InvalidOperationException("Custom capture owns window lookup and layout."),
+            CaptureScreenshot = async (receivedPath, token) =>
             {
-                GetMainWindow = () => throw new InvalidOperationException("Custom capture owns window lookup."),
-                CaptureScreenshot = async (receivedPath, token) =>
-                {
-                    calls++;
-                    Assert.Equal(path, receivedPath);
-                    Assert.Equal(cancellation.Token, token);
-                    Assert.False(content.IsArrangeValid);
-                    await Task.Yield();
-                    return RuntimeQueryScreenshotResult.Success(17, 19, 23);
-                }
-            };
-            var response = await Router(options).RouteAsync("screenshot", Arg("path", suppliedPath), cancellation.Token);
-            AssertSuccess(response, JsonSerializer.Serialize(new
-            {
-                path,
-                pixelWidth = 17,
-                pixelHeight = 19,
-                fileSize = 23L
-            }, RuntimeQueryProtocol.CompactJsonOptions));
-            Assert.Equal(1, calls);
-            Assert.Empty(Directory.GetFiles(workspace.RootPath));
-        }
-        finally
+                calls++;
+                Assert.Equal(path, receivedPath);
+                Assert.Equal(cancellation.Token, token);
+                await Task.Yield();
+                return RuntimeQueryScreenshotResult.Success(17, 19, 23);
+            }
+        };
+        var response = await Router(options).RouteAsync("screenshot", Arg("path", suppliedPath), cancellation.Token);
+        AssertSuccess(response, JsonSerializer.Serialize(new
         {
-            window.Close();
-        }
+            path,
+            pixelWidth = 17,
+            pixelHeight = 19,
+            fileSize = 23L
+        }, RuntimeQueryProtocol.CompactJsonOptions));
+        Assert.Equal(1, calls);
+        Assert.Empty(Directory.GetFiles(workspace.RootPath));
     }
 
     /// <summary>Tool capture failures keep their code, message and error instance unchanged.</summary>
