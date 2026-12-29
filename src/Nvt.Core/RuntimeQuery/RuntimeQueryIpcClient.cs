@@ -56,14 +56,10 @@ public static class RuntimeQueryIpcClient
             var cancellationToken = timeoutCts.Token;
             using var reader = new StreamReader(
                 client, Encoding.UTF8, detectEncodingFromByteOrderMarks: false, bufferSize: 4096, leaveOpen: true);
-            using var writer = new StreamWriter(
-                client, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false), bufferSize: 4096, leaveOpen: true)
-            {
-                AutoFlush = true
-            };
 
-            var requestJson = JsonSerializer.Serialize(request, RuntimeQueryProtocol.CompactJsonOptions);
-            writer.WriteLineAsync(requestJson).WaitAsync(cancellationToken).GetAwaiter().GetResult();
+            // Written straight to the pipe: cancelling ends the write itself, so no writer is left mid-write to hide the timeout.
+            var requestLine = JsonSerializer.Serialize(request, RuntimeQueryProtocol.CompactJsonOptions) + Environment.NewLine;
+            client.WriteAsync(Encoding.UTF8.GetBytes(requestLine), cancellationToken).AsTask().GetAwaiter().GetResult();
             var responseJson = reader.ReadLineAsync(cancellationToken).AsTask().GetAwaiter().GetResult();
             if (string.IsNullOrWhiteSpace(responseJson))
             {
