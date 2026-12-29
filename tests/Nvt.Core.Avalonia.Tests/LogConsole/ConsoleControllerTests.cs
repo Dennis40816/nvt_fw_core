@@ -237,6 +237,26 @@ public sealed class ConsoleControllerTests
         Assert.False(controller.ViewState.IsExpanded);
     }
 
+    /// <summary>A dedupe transfer resolves a rowless pause to the first surviving frozen row.</summary>
+    [AvaloniaFact]
+    public void PauseWithoutRowIdDedupeChangeResolvesFirstFrozenRow()
+    {
+        using var fixture = new ConsoleTestStore();
+        fixture.Store.Add(LogLevel.Info, "app", "a");
+        fixture.Store.Add(LogLevel.Info, "app", "b");
+        fixture.Store.Add(LogLevel.Info, "app", "a");
+        fixture.Fence();
+        using var controller = fixture.Controller();
+        var first = controller.Projection.Rows[0];
+        controller.Pause();
+        ConsoleTestView.Pump();
+        Assert.Null(controller.Projection.ResolvedAnchorId);
+        controller.ToggleDedupeCommand.Execute(null);
+        ConsoleTestView.Pump();
+        Assert.Equal(new ConsoleRowId(first.Id.Value, true), controller.Projection.ResolvedAnchorId);
+        Assert.Equal(controller.Projection.Rows[0].Id, controller.Projection.ResolvedAnchorId);
+    }
+
     /// <summary>Retained membership removes evicted selection and a reset publishes its new generation.</summary>
     [AvaloniaFact]
     public void EvictionRemovesSelectionAndClearAdvancesGeneration()
