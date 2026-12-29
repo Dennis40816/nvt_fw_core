@@ -2239,16 +2239,6 @@
     },
     {
       "rule": "CA1031",
-      "syntaxHash": "ebfa0c30e139f60caceb22632fe274690a59f7b062fcb9eedd71ad7d49b04c02",
-      "member": "Nvt.Core.RuntimeQuery.RuntimeQueryIpcClient.SendRequest(string,RuntimeQueryRequest,int,Func<RuntimeQueryFailure, string?, RuntimeQueryError>,Func<uint, bool>)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "CA1031",
-      "path": "src/Nvt.Core/RuntimeQuery/RuntimeQueryIpcClient.cs"
-    },
-    {
-      "rule": "CA1031",
       "syntaxHash": "2cc785bd79d3cc5d8043be837aadfe8583972ad3b813ee7a1f2ff6fc0ea106ae",
       "member": "Nvt.Core.RuntimeQuery.RuntimeQueryIpcServer.HandleConnectionAsync(NamedPipeServerStream,CancellationToken)",
       "count": 1,
