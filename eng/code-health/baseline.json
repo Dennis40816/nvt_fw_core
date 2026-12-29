@@ -678,16 +678,6 @@
       "path": "tests/Nvt.Core.Avalonia.Tests/Forms/FormStylesTests.cs"
     },
     {
-      "rule": "asyncVoid",
-      "syntaxHash": "2a93749a617cca88482bf6f0053f66e6b71f6c36a214621ce9f65e1da5ef4dac",
-      "member": "Nvt.Core.Avalonia.Tests.RuntimeQuery.RuntimeQueryGenericCommandsTests.ScreenshotDelegateOwnsLayoutAndReturnsExactData()",
-      "count": 1,
-      "project": "Nvt.Core.Avalonia.Tests",
-      "owner": "NVT CORE",
-      "symbol": "async-lambda:unresolved-void-delegate",
-      "path": "tests/Nvt.Core.Avalonia.Tests/RuntimeQuery/RuntimeQueryGenericCommandsTests.Screenshot.cs"
-    },
-    {
       "rule": "blockingWait",
       "syntaxHash": "f87c128a264c75551c9ca21ff0287b8a4830ba6ded6364511dfe3eb630a749b3",
       "member": "Nvt.Core.Avalonia.Tests.RuntimeQuery.RuntimeQueryUiCancellationTests.CancelledQueuedUiWorkNeverStartsHandler()",
