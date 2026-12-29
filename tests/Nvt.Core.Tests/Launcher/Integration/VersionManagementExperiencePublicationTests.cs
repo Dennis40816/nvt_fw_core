@@ -162,6 +162,30 @@ public sealed class VersionManagementExperiencePublicationTests
         Assert.True(cancelled.ShouldPromptForUpdate);
     }
 
+    /// <summary>A cancellation after the saved withdrawal must not leave the old request published.</summary>
+    [Fact]
+    public async Task CancellingTheInventoryAfterASavedWithdrawalDropsTheOldRequest()
+    {
+        CancellationToken token = TestContext.Current.CancellationToken;
+        VersionManagerState initial = State([Admission("0.10.5"), Admission("0.10.4")], "0.10.5", "0.10.5");
+        using var store = new MemoryStateStore(
+            VersionActivationPolicy.BeginActivation(initial, ManagedAppVersion.Parse("0.10.4")));
+        using var caller = CancellationTokenSource.CreateLinkedTokenSource(token);
+        var repository = new CancelInventoryRepository(caller);
+        using VersionManagementExperience experience = VersionManagementExperienceTestFactory.Create(
+            ManagedAppVersion.Parse("0.10.5"), "managed-root", store,
+            new GatedCheckCatalog(Catalog("0.10.6")), repository);
+        _ = await experience.InitializeAsync(token);
+        store.BeforeSave = () => repository.Armed = true;
+
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => experience.CancelPendingActivationAsync(caller.Token).AsTask());
+        VersionManagementSnapshot after = await experience.ResumeRegistryAsync(token);
+
+        Assert.Null(store.State!.PendingActivation);
+        Assert.Null(after.State!.PendingActivation);
+    }
+
     /// <summary>The original check publishes the inventory reloaded while its catalog was pending.</summary>
     [Fact]
     public async Task CheckCompletingAfterReloadKeepsNewlyInstalledVersion()
@@ -362,6 +386,39 @@ public sealed class VersionManagementExperiencePublicationTests
                 ? throw failure
                 : ValueTask.FromResult(ManagedVersionDeleteIssue.None);
         }
+    }
+
+    private sealed class CancelInventoryRepository(CancellationTokenSource caller) : IManagedVersionRepository
+    {
+        private readonly HealthyRepository _inner = new();
+        // Guard: the save hook sets the flag on the same serialized mutation that reads it.
+        internal bool Armed { get; set; }
+
+        public ValueTask<ManagedPackageVerificationResult> VerifyPackageAsync(
+            string sourceRoot, UpdateCatalogVersionSnapshot package, CancellationToken cancellationToken) =>
+            _inner.VerifyPackageAsync(sourceRoot, package, cancellationToken);
+
+        public ValueTask<ManagedVersionInstallResult> InstallAsync(string managedRoot, string sourceRoot,
+            UpdateCatalogVersionSnapshot package, CancellationToken cancellationToken) =>
+            _inner.InstallAsync(managedRoot, sourceRoot, package, cancellationToken);
+
+        public async ValueTask<ManagedVersionInventoryReadResult> InventoryAsync(string managedRoot,
+            IReadOnlyList<ManagedVersionAdmission> admissions, ManagedAppVersion? activeVersion,
+            ManagedAppVersion? lastKnownGoodVersion, ManagedAppVersion? failedActivationVersion,
+            CancellationToken cancellationToken)
+        {
+            if (Armed)
+            {
+                await caller.CancelAsync().ConfigureAwait(false);
+                cancellationToken.ThrowIfCancellationRequested();
+            }
+            return await _inner.InventoryAsync(
+                managedRoot, admissions, activeVersion, lastKnownGoodVersion, failedActivationVersion, cancellationToken);
+        }
+
+        public ValueTask<ManagedVersionDeleteIssue> DeleteAsync(string managedRoot,
+            ManagedVersionAdmission admission, ManagedAppVersion? activeVersion, CancellationToken cancellationToken) =>
+            _inner.DeleteAsync(managedRoot, admission, activeVersion, cancellationToken);
     }
 
     private sealed class DamageOnSecondInventoryRepository : IManagedVersionRepository
