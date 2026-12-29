@@ -696,7 +696,7 @@ IUpdateSourceRegistry https = UpdateSources.HttpsRegistry(registryLocator, regis
 var fence = new JsonLauncherMutationFence(launcherStateStore);
 ```
 
-[UpdateSources](../../../src/Nvt.Core/Launcher/Integration/UpdateCatalogSource.cs) supplies the readers accepted by `VersionManagementExperience`. Use `catalogs.LoadAsync(root, token)` for the configured filename and `catalogs.LoadCatalogAsync(path, token)` for an exact absolute path selected by a registry. Blank catalog arguments throw. A malformed root or a reparse point in the file or its ancestry returns `UnsafeSource`. Only `SourceMissing` signals absence. The product chooses filenames, schema versions and fallback order.
+[UpdateSources](../../../src/Nvt.Core/Launcher/Integration/UpdateCatalogSource.cs) supplies the readers accepted by `VersionManagementExperience`. Use `catalogs.LoadAsync(root, token)` for the configured filename and `catalogs.LoadCatalogAsync(path, token)` for an exact absolute path selected by a registry. Blank catalog arguments throw. A malformed root or a reparse point in the file or its ancestry returns `UnsafeSource`. Only `SourceMissing` signals absence. The product chooses filenames, schema versions and fallback order. A catalog load inspects and opens its paths on the thread pool, so an unreachable share does not block the calling thread.
 
 Both registries support `LoadAsync(token)` and `ReplicatedUpdateSourceRegistry`. An absent or blank locator returns `NotConfigured`. The file registry requires an exact absolute local or UNC path. Relative paths and reparse points return `UnsafeLocator`. Both file readers use `BoundedStateFile` and `BoundedFileReader` to read and hash the same bytes. A file access denial returns `PermissionDenied`.
 

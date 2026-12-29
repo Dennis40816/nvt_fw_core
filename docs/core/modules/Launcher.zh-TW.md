@@ -692,7 +692,7 @@ IUpdateSourceRegistry https = UpdateSources.HttpsRegistry(registryLocator, regis
 var fence = new JsonLauncherMutationFence(launcherStateStore);
 ```
 
-[UpdateSources](../../../src/Nvt.Core/Launcher/Integration/UpdateCatalogSource.cs) 建立的來源可直接傳給 `VersionManagementExperience`。`catalogs.LoadAsync(root, token)` 在指定資料夾內讀取設定的檔名，`catalogs.LoadCatalogAsync(path, token)` 則讀取登錄指定的完整絕對路徑。傳入空白引數會擲回例外。根路徑格式錯誤、檔案本身或任一上層目錄是重新剖析點時，會回傳 `UnsafeSource`。只有 `SourceMissing` 表示找不到檔案。產品端決定檔名、格式版本與回退順序。
+[UpdateSources](../../../src/Nvt.Core/Launcher/Integration/UpdateCatalogSource.cs) 建立的來源可直接傳給 `VersionManagementExperience`。`catalogs.LoadAsync(root, token)` 在指定資料夾內讀取設定的檔名，`catalogs.LoadCatalogAsync(path, token)` 則讀取登錄指定的完整絕對路徑。傳入空白引數會擲回例外。根路徑格式錯誤、檔案本身或任一上層目錄是重新剖析點時，會回傳 `UnsafeSource`。只有 `SourceMissing` 表示找不到檔案。產品端決定檔名、格式版本與回退順序。讀取更新清單時，路徑檢查與開檔在執行緒集區進行，連不上的網路共用不會卡住呼叫端執行緒。
 
 兩種登錄都支援 `LoadAsync(token)`，也都能傳給 `ReplicatedUpdateSourceRegistry`。未設定或空白的位址會回傳 `NotConfigured`。檔案登錄要求正規化的本機或 UNC 絕對路徑，遇到相對路徑或重新剖析點時回傳 `UnsafeLocator`。兩種檔案讀取器都透過 `BoundedStateFile` 和 `BoundedFileReader` 讀取並計算同一份內容的雜湊。讀取權限不足時回傳 `PermissionDenied`。
 
