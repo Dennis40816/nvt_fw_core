@@ -3,6 +3,7 @@
 using System.IO.Pipes;
 using Nvt.Core.Avalonia.RuntimeQuery;
 using Nvt.Core.RuntimeQuery;
+using Nvt.Core.TestSupport;
 using Xunit;
 
 namespace Nvt.Core.Avalonia.Tests.RuntimeQuery;
@@ -135,11 +136,11 @@ public sealed class RuntimeQueryHostTests
         CancellationToken token = TestContext.Current.CancellationToken;
         var pipeName = RuntimeQueryTestValues.NewPipeName();
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var host = new RuntimeQueryHost(() => RuntimeQueryTestValues.CreateServer(pipeName, async (_, _, _) =>
+        var release = new SignalWait("Release the held request");
+        var host = new RuntimeQueryHost(() => RuntimeQueryTestValues.CreateServer(pipeName, async (_, _, handlerToken) =>
         {
             entered.TrySetResult();
-            await release.Task;
+            await release.WaitAsync(handlerToken);
             return RuntimeQueryResponseEnvelope.Success(null);
         }));
         try
@@ -149,7 +150,7 @@ public sealed class RuntimeQueryHostTests
             await entered.Task.WaitAsync(RuntimeQueryTestValues.ShutdownBound, token);
             Task stop = host.StopAsync();
             host.Start();
-            release.SetResult();
+            release.Set();
             await stop.WaitAsync(RuntimeQueryTestValues.ShutdownBound, token);
             Assert.True((await first).Ok);
 
@@ -157,7 +158,7 @@ public sealed class RuntimeQueryHostTests
         }
         finally
         {
-            release.TrySetResult();
+            release.Set();
             await host.StopAsync().WaitAsync(RuntimeQueryTestValues.ShutdownBound, token);
         }
 
