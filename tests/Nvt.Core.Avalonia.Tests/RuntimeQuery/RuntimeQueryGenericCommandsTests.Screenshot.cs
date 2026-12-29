@@ -340,14 +340,7 @@ public sealed partial class RuntimeQueryGenericCommandsTests
         {
             // Core can lay out only a window it got here, so any lookup fails the test.
             GetMainWindow = () => throw new InvalidOperationException("Custom capture owns window lookup and layout."),
-            CaptureScreenshot = async (receivedPath, token) =>
-            {
-                calls++;
-                Assert.Equal(path, receivedPath);
-                Assert.Equal(cancellation.Token, token);
-                await Task.Yield();
-                return RuntimeQueryScreenshotResult.Success(17, 19, 23);
-            }
+            CaptureScreenshot = CaptureAsync
         };
         var response = await Router(options).RouteAsync("screenshot", Arg("path", suppliedPath), cancellation.Token);
         AssertSuccess(response, JsonSerializer.Serialize(new
@@ -359,6 +352,15 @@ public sealed partial class RuntimeQueryGenericCommandsTests
         }, RuntimeQueryProtocol.CompactJsonOptions));
         Assert.Equal(1, calls);
         Assert.Empty(Directory.GetFiles(workspace.RootPath));
+
+        async Task<RuntimeQueryScreenshotResult> CaptureAsync(string receivedPath, CancellationToken token)
+        {
+            calls++;
+            Assert.Equal(path, receivedPath);
+            Assert.Equal(cancellation.Token, token);
+            await Task.Yield();
+            return RuntimeQueryScreenshotResult.Success(17, 19, 23);
+        }
     }
 
     /// <summary>Tool capture failures keep their code, message and error instance unchanged.</summary>
