@@ -19,7 +19,8 @@ public static class ConsoleProjector
         var (membership, groups) = BuildMembershipAndCounts(snapshot, filter, levels, sources, catalog);
         var context = (options, currentPause, timeBase);
         var (rows, newEvents) = ProjectRows(snapshot, filter, groups, in context);
-        var anchor = ResolvePausedAnchor(rows, currentPause);
+        var anchor = currentPause?.Anchor.RowId is not null
+            ? ResolveReadingAnchor(rows, currentPause.Anchor, currentPause.Anchor.RowOrder) : null;
         // Acquire leases only after all app reads and projection validation succeed.
         var leased = new List<ConsoleRow>();
         try
@@ -126,31 +127,27 @@ public static class ConsoleProjector
                 foreach (var entry in entries)
                     if (entry.Sequence > currentPause.Anchor.ThroughSequence) newEvents++;
         }
-        if (currentPause is not null)
-        {
-            var order = currentPause.Anchor.RowOrder.Select((id, index) => (id, index)).ToDictionary(p => p.id, p => p.index);
-            rows = rows.OrderBy(row => order.TryGetValue(row.Id, out var index) ? index : int.MaxValue)
-                .ThenBy(row => row.Id.Value).ToList();
-        }
+        if (currentPause is not null) rows = OrderPausedRows(rows, currentPause.Anchor.RowOrder).ToList();
         else rows.Sort(static (a, b) => a.LastSequence.CompareTo(b.LastSequence));
         return (rows, newEvents);
     }
 
-    private static ConsoleRowId? ResolvePausedAnchor(List<ConsoleRow> rows, ConsoleFollow.Paused? currentPause)
+    internal static IOrderedEnumerable<ConsoleRow> OrderPausedRows(IEnumerable<ConsoleRow> rows,
+        ImmutableArray<ConsoleRowId> rowOrder)
     {
-        ConsoleRowId? anchor = null;
-        if (currentPause?.Anchor.RowId is { } requested)
-        {
-            var surviving = rows.Select(row => row.Id).ToHashSet();
-            var anchorIndex = currentPause.Anchor.RowOrder.IndexOf(requested);
-            anchor = rows.Find(r => r.Id == requested)?.Id
-                ?? currentPause.Anchor.RowOrder.Skip(anchorIndex + 1).Where(surviving.Contains)
-                    .Select(id => (ConsoleRowId?)id).FirstOrDefault()
-                ?? rows.Where(r => r.LastSequence >= currentPause.Anchor.Sequence)
-                    .MinBy(r => r.LastSequence)?.Id
-                ?? rows.LastOrDefault()?.Id;
-        }
-        return anchor;
+        var order = rowOrder.Select((id, index) => (id, index)).ToDictionary(pair => pair.id, pair => pair.index);
+        return rows.OrderBy(row => order.GetValueOrDefault(row.Id, int.MaxValue)).ThenBy(row => row.Id.Value);
+    }
+
+    internal static ConsoleRowId? ResolveReadingAnchor(IEnumerable<ConsoleRow> rows, ConsoleReadingAnchor anchor,
+        ImmutableArray<ConsoleRowId> rowOrder)
+    {
+        var surviving = rows.Select(row => row.Id).ToHashSet();
+        return rows.FirstOrDefault(row => row.Id == anchor.RowId)?.Id
+            ?? rowOrder.Skip(rowOrder.IndexOf(anchor.RowId ?? default) + 1).Where(surviving.Contains)
+                .Select(id => (ConsoleRowId?)id).FirstOrDefault()
+            ?? rows.Where(row => row.LastSequence >= anchor.Sequence).MinBy(row => row.LastSequence)?.Id
+            ?? rows.LastOrDefault()?.Id;
     }
 
     private static bool MatchesSource(string source, ConsoleFilter filter)

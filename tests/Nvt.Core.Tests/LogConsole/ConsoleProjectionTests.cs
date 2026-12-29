@@ -169,6 +169,41 @@ public sealed class ConsoleProjectionTests
         Assert.Equal(before.Rows[1].Id, projection.ResolvedAnchorId);
     }
 
+    /// <summary>Reading prefers the original row, frozen successor, later sequence, then the last row.</summary>
+    [Theory]
+    [InlineData(0, "all", 1)]
+    [InlineData(0, "tail", 2)]
+    [InlineData(2, "new", 5)]
+    [InlineData(2, "head", 1)]
+    public void PausedAnchorResolutionKeepsChoiceOrder(int anchorIndex, string query, long expectedId)
+    {
+        using var store = LogStoreTests.CreateStore();
+        store.Add(LogLevel.Info, "app", "all head");
+        store.Add(LogLevel.Info, "app", "all tail");
+        store.Add(LogLevel.Info, "app", "all tail third");
+        using var before = Project(store, true);
+        var paused = new ConsoleViewState().Pause(before, before.Rows[anchorIndex].Id);
+        store.Add(LogLevel.Info, "app", "all tail");
+        store.Add(LogLevel.Info, "app", "new");
+        using var snapshot = LogStoreTests.Capture(store);
+        using var projection = ConsoleProjector.Project(snapshot,
+            new ConsoleFilter { Deduplicate = true, SearchText = query }, paused);
+        Assert.Equal(new ConsoleRowId(expectedId, true), projection.ResolvedAnchorId);
+    }
+
+    /// <summary>A pause without a row identity leaves the projector's resolved anchor absent.</summary>
+    [Fact]
+    public void PauseWithoutRowIdLeavesAnchorUnresolved()
+    {
+        using var store = LogStoreTests.CreateStore();
+        store.Add(LogLevel.Info, "app", "message");
+        using var before = Project(store);
+        var paused = new ConsoleViewState().Pause(before);
+        using var snapshot = LogStoreTests.Capture(store);
+        using var projection = ConsoleProjector.Project(snapshot, new ConsoleFilter(), paused);
+        Assert.Null(projection.ResolvedAnchorId);
+    }
+
     /// <summary>Selection maps through grouping, survives filters, and loses evicted members.</summary>
     [Fact]
     public void SelectionRemapsAcrossDedupeAndEviction()
@@ -184,7 +219,7 @@ public sealed class ConsoleProjectionTests
         Assert.Equal(ImmutableHashSet.Create(1L), state.Selection);
         Assert.Equal(ImmutableHashSet.Create(groupId), state.ExpandedIds);
         Assert.Equal(ImmutableHashSet.Create(1L), state.Remap(grouped, raw).Selection);
-        Assert.Single(grouped.Rows.Where(row => row.MemberSequences.Any(state.Selection.Contains)));
+        Assert.Single(grouped.Rows, row => row.MemberSequences.Any(state.Selection.Contains));
         using var snapshot = LogStoreTests.Capture(store);
         using var hidden = ConsoleProjector.Project(snapshot, new ConsoleFilter { Deduplicate = true, EnabledLevels = [] }, state);
         Assert.Single(state.Remap(grouped, hidden).Selection);

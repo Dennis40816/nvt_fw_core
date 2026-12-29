@@ -16,16 +16,8 @@ internal static class ConsoleProjectionTransfer
     {
         if (state.Follow is not ConsoleFollow.Paused paused || paused.Anchor.Generation != projection.Generation)
             return projection;
-        var order = paused.Anchor.RowOrder.Select((id, index) => (id, index)).ToDictionary(pair => pair.id, pair => pair.index);
-        var rows = projection.Rows.OrderBy(row => order.GetValueOrDefault(row.Id, int.MaxValue))
-            .ThenBy(row => row.Id.Value).ToImmutableArray();
-        var surviving = rows.Select(row => row.Id).ToHashSet();
-        var anchor = paused.Anchor.RowId;
-        var resolved = anchor is { } requested && surviving.Contains(requested) ? anchor
-            : paused.Anchor.RowOrder.Skip(paused.Anchor.RowOrder.IndexOf(anchor ?? default) + 1)
-                .Where(surviving.Contains).Select(id => (ConsoleRowId?)id).FirstOrDefault()
-                ?? rows.Where(row => row.LastSequence >= paused.Anchor.Sequence).MinBy(row => row.LastSequence)?.Id
-                ?? rows.LastOrDefault()?.Id;
+        var rows = ConsoleProjector.OrderPausedRows(projection.Rows, paused.Anchor.RowOrder).ToImmutableArray();
+        var resolved = ConsoleProjector.ResolveReadingAnchor(rows, paused.Anchor, paused.Anchor.RowOrder);
         return new ConsoleProjection
         {
             Version = projection.Version,

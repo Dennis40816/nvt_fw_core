@@ -100,6 +100,31 @@ public sealed partial class ConsoleListViewTests
         });
     }
 
+    /// <summary>Pending reading falls back to sequence when an evicted anchor has no frozen order.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task PendingScrollWithEmptyOrderResolvesEvictedAnchor(bool uninitialized) => RunAsync(() =>
+    {
+        using var content = new MeasureCallbackContent("first\nsecond\nthird\nfourth");
+        using var projection = Project(Enumerable.Range(2, 99).Select(i => Row(i))
+            .Prepend(Row(1) with { TextContent = content }));
+        using var trimmed = Project(Enumerable.Range(61, 40).Select(i => Row(i)));
+        var view = new ConsoleListView { Projection = projection };
+        var window = Window(view);
+        try
+        {
+            Scroll(view).Offset = new(0, 0);
+            BeginDeferredMeasureScroll(view, content, paused: false);
+            var anchor = Host(view).CaptureAnchor()! with { RowOrder = uninitialized ? default : [] };
+            view.Projection = trimmed;
+            var restored = Assert.IsType<ConsoleReadingAnchor>(Host(view).RestoreAnchor(anchor, null));
+            Assert.Equal(new ConsoleRowId(61), restored.RowId);
+            Assert.Equal(0, Scroll(view).Offset.Y);
+        }
+        finally { window.Close(); }
+    });
+
     /// <summary>An explicit host resume supersedes scroll intent that has not been delivered.</summary>
     [Fact]
     public Task HostResumeReplacesDeferredScrollRequest() => RunAsync(() =>

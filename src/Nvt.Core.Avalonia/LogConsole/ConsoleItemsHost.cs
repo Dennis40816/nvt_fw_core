@@ -337,17 +337,11 @@ internal sealed class ConsoleItemsHost : Panel, ILogicalScrollable
         for (var i = 0; i < ItemsSource.Count; i++) if (ItemsSource[i].Id == anchor.RowId) { index = i; break; }
         var same = index >= 0;
         if (!same && successor is null && _view?.UserScrollPending == true
-            && anchor.RowId is { } requested && ItemsSource.Projection is { } projection)
+            && anchor.RowId is not null && ItemsSource.Projection is { } projection)
         {
             // Following projections have no resolved anchor; use the live reading snapshot.
-            var surviving = projection.Rows.Select(row => row.Id).ToHashSet();
             var order = anchor.RowOrder.IsDefault ? ImmutableArray<ConsoleRowId>.Empty : anchor.RowOrder;
-            var anchorIndex = order.IndexOf(requested);
-            successor = order.Skip(anchorIndex + 1).Where(surviving.Contains)
-                .Select(id => (ConsoleRowId?)id).FirstOrDefault()
-                ?? projection.Rows.Where(row => row.LastSequence >= anchor.Sequence)
-                    .MinBy(row => row.LastSequence)?.Id
-                ?? projection.Rows.LastOrDefault()?.Id;
+            successor = ConsoleProjector.ResolveReadingAnchor(projection.Rows, anchor, order);
         }
         if (!same && successor is { } id)
             for (var i = 0; i < ItemsSource.Count; i++) if (ItemsSource[i].Id == id) { index = i; break; }
