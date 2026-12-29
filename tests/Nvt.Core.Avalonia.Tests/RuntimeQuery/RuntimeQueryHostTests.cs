@@ -128,6 +128,43 @@ public sealed class RuntimeQueryHostTests
         }
     }
 
+    /// <summary>A start while the previous server still finishes a request listens once that stop ends.</summary>
+    [Fact]
+    public async Task StartDuringAnUnfinishedStopServesAfterTheStop()
+    {
+        CancellationToken token = TestContext.Current.CancellationToken;
+        var pipeName = RuntimeQueryTestValues.NewPipeName();
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var host = new RuntimeQueryHost(() => RuntimeQueryTestValues.CreateServer(pipeName, async (_, _, _) =>
+        {
+            entered.TrySetResult();
+            await release.Task;
+            return RuntimeQueryResponseEnvelope.Success(null);
+        }));
+        try
+        {
+            host.Start();
+            var first = Task.Run(() => Query(pipeName), token);
+            await entered.Task.WaitAsync(RuntimeQueryTestValues.ShutdownBound, token);
+            Task stop = host.StopAsync();
+            host.Start();
+            release.SetResult();
+            await stop.WaitAsync(RuntimeQueryTestValues.ShutdownBound, token);
+            Assert.True((await first).Ok);
+
+            Assert.True((await Task.Run(() => Query(pipeName), token)).Ok);
+        }
+        finally
+        {
+            release.TrySetResult();
+            await host.StopAsync().WaitAsync(RuntimeQueryTestValues.ShutdownBound, token);
+        }
+
+        static RuntimeQueryResponseEnvelope Query(string pipe) => RuntimeQueryIpcClient.SendRequest(
+            pipe, new RuntimeQueryRequest("1", "probe", null), 3000, RuntimeQueryTestValues.NfhError);
+    }
+
     /// <summary>Concurrent start calls share one factory invocation.</summary>
     [Fact]
     public async Task StartWhenCalledConcurrentlyCreatesOneServer()
