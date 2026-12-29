@@ -181,8 +181,13 @@ public sealed class ConsoleController : INotifyPropertyChanged, IDisposable
         if (_viewState.Follow is ConsoleFollow.Following && state.Follow is ConsoleFollow.Paused paused
             && paused.PausedAt == _projection.CapturedAt)
         {
-            using var snapshot = _store.CaptureSnapshot();
-            state = state with { Follow = new ConsoleFollow.Paused(paused.Anchor, snapshot.CapturedAt) };
+            try
+            {
+                using var snapshot = _store.CaptureSnapshot();
+                state = state with { Follow = new ConsoleFollow.Paused(paused.Anchor, snapshot.CapturedAt) };
+            }
+            // The app may dispose its store first; the page keeps the last content and can still be scrolled.
+            catch (ObjectDisposedException error) when (error.ObjectName == typeof(LogStore).FullName) { }
         }
         var selectionChanged = !ReferenceEquals(_viewState.Selection, state.Selection);
         _viewState = state;

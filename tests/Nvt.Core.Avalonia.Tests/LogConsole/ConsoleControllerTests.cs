@@ -466,10 +466,27 @@ public sealed class ConsoleControllerTests
         controller.RequestViewState(controller.ViewState.Pause(controller.Projection));
         var paused = Assert.IsType<ConsoleFollow.Paused>(controller.ViewState.Follow);
         Assert.Equal(fixture.UtcNow, paused.PausedAt);
-        // A later scroll keeps the frozen time.
+        // A later scroll keeps the frozen time, also once the shown projection carries that same time.
+        ConsoleTestView.Pump();
+        Assert.Equal(paused.PausedAt, controller.Projection.CapturedAt);
         fixture.UtcNow = fixture.UtcNow.AddSeconds(10);
-        controller.RequestViewState(controller.ViewState with { Follow = new ConsoleFollow.Paused(paused.Anchor, paused.PausedAt) });
+        var moved = paused.Anchor with { PixelOffset = paused.Anchor.PixelOffset + 1 };
+        controller.RequestViewState(controller.ViewState with { Follow = new ConsoleFollow.Paused(moved, paused.PausedAt) });
         Assert.Equal(paused.PausedAt, Assert.IsType<ConsoleFollow.Paused>(controller.ViewState.Follow).PausedAt);
+    }
+
+    /// <summary>A pause requested after the app disposed its store keeps the shown capture time.</summary>
+    [AvaloniaFact]
+    public void ListPauseRequestAfterStoreDisposalKeepsShownTime()
+    {
+        using var fixture = new ConsoleTestStore();
+        fixture.Store.Add(LogLevel.Info, "app", "time");
+        fixture.Fence();
+        using var controller = fixture.Controller();
+        var shown = controller.Projection.CapturedAt;
+        fixture.Store.Dispose();
+        controller.RequestViewState(controller.ViewState.Pause(controller.Projection));
+        Assert.Equal(shown, Assert.IsType<ConsoleFollow.Paused>(controller.ViewState.Follow).PausedAt);
     }
 
     internal sealed class TrackedContent : ILogTextContent
