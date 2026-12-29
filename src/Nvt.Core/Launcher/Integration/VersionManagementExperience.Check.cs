@@ -89,6 +89,8 @@ public sealed partial class VersionManagementExperience
         lock (_generationSync)
         {
             if (!OwnsCheck(check)) { return RequirePublishedSnapshotUnderLock(); }
+            // A read can fail after the caller gave up; that result must not replace the last one.
+            check.Token.ThrowIfCancellationRequested();
             VersionManagementSnapshot prior = _current!;
             bool prompt = isAutomatic && verified is not null && _session.TryPublishAutomaticPrompt(
                 check.Generation, prior.State!.ActiveVersion ?? _services.CurrentAppVersion, verified);
