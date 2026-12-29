@@ -108,6 +108,11 @@ public static class UpdateSources
         return new CatalogSource(fileName, maximumBytes, decode);
     }
 
+    // Tests observe the thread that inspects the configured paths.
+    internal static IUpdateCatalogSource Catalog(string fileName, int maximumBytes,
+        Func<ReadOnlyMemory<byte>, string, UpdateCatalogLoadResult> decode, Action inspecting) =>
+        new CatalogSource(fileName, maximumBytes, decode, inspecting);
+
     /// <summary>Reads one absolute local or UNC registry path without crossing reparse points. Blank means NotConfigured.</summary>
     public static IUpdateSourceRegistry FileRegistry(string? path, int maximumBytes,
         Func<ReadOnlyMemory<byte>, string, UpdateSourceRegistrySnapshot> decode)
@@ -131,7 +136,7 @@ public static class UpdateSources
     }
 
     private sealed class CatalogSource(string fileName, int maximumBytes,
-        Func<ReadOnlyMemory<byte>, string, UpdateCatalogLoadResult> decode) : IUpdateCatalogSource
+        Func<ReadOnlyMemory<byte>, string, UpdateCatalogLoadResult> decode, Action? inspecting = null) : IUpdateCatalogSource
     {
         public ValueTask<UpdateCatalogLoadResult> LoadAsync(string sourceRoot, CancellationToken cancellationToken)
         {
@@ -147,6 +152,9 @@ public static class UpdateSources
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(path);
             token.ThrowIfCancellationRequested();
+            // The path checks and the open block on an unreachable share, so they never run on the caller's thread.
+            await Task.CompletedTask.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
+            inspecting?.Invoke();
             BoundedReadResult? read;
             try
             {
