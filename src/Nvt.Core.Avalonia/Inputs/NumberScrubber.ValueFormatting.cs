@@ -15,7 +15,8 @@ public sealed partial class NumberScrubber
 
     private void CommitText()
     {
-        if (!IsReadOnly)
+        // Text the user never changed can be older than the bound value, so do not write it back.
+        if (!IsReadOnly && _inputBox?.Text != _writtenText)
         {
             ApplyTextToValue();
         }
