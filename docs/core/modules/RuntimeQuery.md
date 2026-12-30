@@ -670,7 +670,7 @@ The new public types are `RuntimeQueryUiThread` and `RuntimeQueryHost`.
 | --- | --- |
 | `RuntimeQueryUiThread.Wrap(handler, error)` | Returns a server handler with the same delegate signature. |
 | `RuntimeQueryHost(factory)` | Creates a sealed instance host from `Func<RuntimeQueryIpcServer>`. |
-| `RuntimeQueryHost.Start()` | Creates and starts one server under a lock. Repeated starts do nothing while the host owns a server. |
+| `RuntimeQueryHost.Start()` | Creates one server under a lock. Repeated starts do nothing while the host owns a server. The server starts at once, or after a stop that is still running, so `Start()` can return before the pipe listens. |
 | `RuntimeQueryHost.StopAsync()` | Removes the current server under the lock, then disposes it. With no server, it completes immediately. |
 | `RuntimeQueryFailure.DispatcherUnavailable` | Appends one failure value in `Nvt.Core.RuntimeQuery`. Existing failure values and diagnostic values stay unchanged. |
 
@@ -688,7 +688,7 @@ These mappings belong to the tool. Core supplies no product error text for these
 
 `StopAsync` clears host ownership before disposal. A later `Start` creates a new server, as in the frozen host.
 A second `StopAsync` during a stop returns the same task, so every caller waits for the same disposal.
-The host adds no scheduling, window events, lifetime events, static instance, or options.
+Apart from that deferred start, the host adds no scheduling, window events, lifetime events, static instance, or options.
 The tool decides when to start it and calls `StopAsync` on exit.
 
 `StopAsync` stops new connections immediately and cancels connections that have no request line.
