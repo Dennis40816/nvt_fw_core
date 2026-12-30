@@ -116,6 +116,7 @@ To roll back, put the earlier Release's values back in the manifest and restore 
 Fonts uses the same manifest with its independent `core-fonts-v<version>` tag in `release`.
 
 A tool release takes `LICENSE` from a verified downloaded Core package and ships it as `licenses/Nvt.Core/LICENSE`.
+If the app's update format does not accept a `licenses/` path, the app can instead append the original text of that `LICENSE`, unchanged, to the end of its `THIRD-PARTY-NOTICES.txt` at packaging time.
 That license covers Core package code, including Fonts.
 A tool using Fonts also ships the package's `licenses/` folder and preserves Inter dependency licenses and notices.
 See [Fonts license duties](../../docs/core/modules/Fonts.md#license-duties-and-updates).

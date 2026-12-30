@@ -115,6 +115,7 @@ SHA-256 不符時不重試。
 字型套件使用同一份 manifest，並在 `release` 固定獨立的 `core-fonts-v<version>` 標籤。
 
 工具發行時，從已驗證的 Core 下載套件取出 `LICENSE`，放入 `licenses/Nvt.Core/LICENSE`。
+如果 app 的更新格式不接受 `licenses/` 路徑，app 可以改在打包時，把該 `LICENSE` 的原文不做任何修改，接在 `THIRD-PARTY-NOTICES.txt` 的後面。
 此授權涵蓋 Core 套件程式碼，包括 Fonts。
 使用 Fonts 的工具也須隨附套件中的 `licenses/`，並保留 Inter 相依套件的授權與聲明。
 詳見 [Fonts 授權義務](../../docs/core/modules/Fonts.zh-TW.md#授權義務與更新)。
