@@ -250,7 +250,7 @@ Core 沒有已安裝 application 的 coordinator。上層透過 repository 的 `
 
 ### Writer scope 與 durable 順序
 
-Application supervision 在 load、root validation、完整 inventory、executable custody、launch-journal save、READY 與 commit／rollback 全程持有 state store 的精確 writer receipt。State-store adapter 必須為其精確 canonical app-state path 取得 production writer。`ManagedActivationCoordinator` 取得寫入鎖和等待 App 回報 READY 時，分別使用 60 秒的 `ManagedLauncherEntryCoordinator.StartupHangGuard`。只有它的 `readyDeadline` 參數可覆寫 App 的 READY 等待時間，且必須為正值。Bootstrap 每次等待 Launcher 回報 READY 時都使用相同的 60 秒上限，回復舊版本時也一樣。匯入 seed、選擇版本和提交時，Bootstrap 等待寫入鎖最多也是同一個上限。Process creation 前保存 requested 與 recorded launcher phase；nested READY 期間釋放 writer，之後重新取得同一 writer 並重載兩份 durable state。Commit 要求重載後的 admission、root、active app 與精確 recorded launcher identity 一致。Bootstrap 等待寫入鎖達到上限後，才會因爭用而回傳 `Busy` 或 `StateUnavailable`。寫入鎖的 I/O 錯誤、權限變動與儲存失敗仍回傳各自的具型別結果。launcher-state store 不提供第二個 writer。Recorded fallback 不以 directory scanning 或 app candidate 取代。`ManagedActivationCoordinator` 以同一個 private 方法處理三條回退失敗路徑：記錄失敗、儲存狀態並對應結果。
+Application supervision 在 load、root validation、完整 inventory、executable custody、launch-journal save、READY 與 commit／rollback 全程持有 state store 的精確 writer receipt。State-store adapter 必須為其精確 canonical app-state path 取得 production writer。`ManagedActivationCoordinator` 取得寫入鎖和等待 App 回報 READY 時，分別使用 60 秒的 `ManagedLauncherEntryCoordinator.StartupHangGuard`。只有它的 `readyDeadline` 參數可覆寫 App 的 READY 等待時間，且必須為正值。Bootstrap 每次等待 Launcher 回報 READY 的上限是它的三倍（180 秒），回復舊版 Launcher 時也一樣。因此新版 App 啟動卡住時，Launcher 能在同一次啟動內判定失敗並回復舊版。Launcher 本身卡住時，要等滿 180 秒才判定失敗。匯入 seed、選擇版本和提交時，Bootstrap 等待寫入鎖最多也是同一個上限。Process creation 前保存 requested 與 recorded launcher phase；nested READY 期間釋放 writer，之後重新取得同一 writer 並重載兩份 durable state。Commit 要求重載後的 admission、root、active app 與精確 recorded launcher identity 一致。Bootstrap 等待寫入鎖達到上限後，才會因爭用而回傳 `Busy` 或 `StateUnavailable`。寫入鎖的 I/O 錯誤、權限變動與儲存失敗仍回傳各自的具型別結果。launcher-state store 不提供第二個 writer。Recorded fallback 不以 directory scanning 或 app candidate 取代。`ManagedActivationCoordinator` 以同一個 private 方法處理三條回退失敗路徑：記錄失敗、儲存狀態並對應結果。
 
 在 `Requested` 階段，`FileSystemManagedVersionRepository` 驗證候選版本時，若因共用違規（Windows 錯誤 32）或鎖定違規（錯誤 33）而無法讀取該版本的檔案，`ManagedActivationCoordinator` 會回傳 `StateUnavailable`，不儲存狀態，也不啟動任何程序。檔案解鎖後，下次執行會重試同一筆啟用請求。其他讀取失敗（包括拒絕存取）仍會將候選版本判為損毀，並執行回復。
 
@@ -429,14 +429,16 @@ Typed start、admission、completion 與 installation receipt 保留 frozen 驗�
 | 進度提示延遲 | 250 ms |
 | 本機健康檢查 | 等到取得結果或取消 |
 | Setup 初次取得寫入鎖，以及 App 回報 READY 後以可寫入模式重載 | 等到取得寫入鎖或生命週期取消 |
-| 既有安裝與首次安裝的 Bootstrap admission、completion、每次等待 READY 及啟用版本時取得寫入鎖 | `ManagedLauncherEntryCoordinator.StartupHangGuard`（每項操作預設 60 秒） |
+| 既有安裝與首次安裝的 Bootstrap admission、等待 App 回報 READY 及啟用版本時取得寫入鎖 | `ManagedLauncherEntryCoordinator.StartupHangGuard`（每項操作預設 60 秒） |
 | Bootstrap 等待應用程式狀態寫入鎖：選擇 launcher、seed 初始化、後續狀態更新及回報巢狀 READY | `ManagedLauncherEntryCoordinator.StartupHangGuard`。逾時後，選擇 launcher 與 seed 初始化回傳 `Busy` 或 `StateUnavailable`，後續狀態更新回傳 `StateUnavailable`，巢狀 READY 不回報。已記錄的 launcher 狀態不變 |
+| Bootstrap 每次等待 Launcher 回報 READY | 180 秒（準備、新版 App、回復舊版 App 各一個 60 秒） |
+| 既有安裝與首次安裝的 Bootstrap completion | 420 秒（新版 Launcher、回復舊版 Launcher，再加一個 60 秒） |
 | READY 後的 Setup 收尾 | 重新取得寫入鎖、`LoadAsync` 與 `CompleteAsync` 共用一次 60 秒期限 |
 | 失敗或取消後的清理確認 | 最多 500 ms |
 
 `ManagedLauncherEntryCoordinator.RunAsync` 依序檢查承載內容描述檔、狀態和指定的根目錄，直到讀取完成、回傳具型別的錯誤或呼叫端取消。若經過 `ProgressDelay`（250 ms）仍在檢查，選用的 `showCheckingInstallation` 回呼會通知主程式一次。主程式可以在 UI 執行緒顯示「正在檢查安裝狀態…」，並在使用者關閉提示時取消傳入的權杖。即使作業系統呼叫尚未返回，也能取消等待。Core 仍會接收稍後發生的錯誤，隔離的唯讀作業無法啟動子程序。單純經過一段時間不會讓本機檢查回傳 `HealthUnavailable`。
 
-既有安裝通過本機檢查後才開始計算 Bootstrap admission 時間。首次安裝則在 Setup 寫入 `bootstrap-launch-recorded` 後開始計時，包含取得 Bootstrap 執行檔使用權的時間。通過 admission 後，completion 重新計時。達到或超過 completion 時限的收據無法讓啟動成功。清理預留時間不會延長操作期限。經過一段時間不會自動確認安裝計畫。
+既有安裝通過本機檢查後才開始計算 Bootstrap admission 時間。首次安裝則在 Setup 寫入 `bootstrap-launch-recorded` 後開始計時，包含取得 Bootstrap 執行檔使用權的時間。通過 admission 後，completion 重新計時，上限 420 秒。達到或超過 completion 時限的收據無法讓啟動成功。清理預留時間不會延長操作期限。經過一段時間不會自動確認安裝計畫。
 
 收到 READY 後，Setup 以獨立的 60 秒期限完成收尾。重新取得寫入鎖沒有額外的逾時限制。若收尾逾時，Setup 回傳 `RecoveryRequired`，不附 `LaunchFailure`，並保留 `bootstrap-launch-recorded` 供復原。只有收尾成功才會移除標記。每次呼叫各自保管升級後的安裝、執行檔使用權和 admission 工作階段。兩條啟動路徑共用相同的剩餘時間計算。
 

@@ -4,11 +4,11 @@ namespace Nvt.Core.Launcher.Setup;
 
 internal sealed record FirstInstallationAdmission : IDisposable
 {
-    private FirstInstallationAdmission(TimeProvider timeProvider,
+    private FirstInstallationAdmission(TimeProvider timeProvider, TimeSpan guard,
         CancellationToken cancellationToken)
     {
         Started = timeProvider.GetTimestamp();
-        Deadline = new CancellationTokenSource(ManagedLauncherEntryCoordinator.StartupHangGuard, timeProvider);
+        Deadline = new CancellationTokenSource(guard, timeProvider);
         try
         {
             Linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, Deadline.Token);
@@ -26,8 +26,8 @@ internal sealed record FirstInstallationAdmission : IDisposable
     internal CancellationTokenSource Linked { get; }
 
     internal static FirstInstallationAdmission Create(TimeProvider timeProvider,
-        CancellationToken cancellationToken) =>
-        new(timeProvider, cancellationToken);
+        CancellationToken cancellationToken, TimeSpan? guard = null) =>
+        new(timeProvider, guard ?? ManagedLauncherEntryCoordinator.StartupHangGuard, cancellationToken);
 
     public void Dispose()
     {
