@@ -92,8 +92,8 @@ public sealed partial class VersionManagementExperience
             VersionManagementSnapshot prior = _current!;
             bool prompt = isAutomatic && verified is not null && _session.TryPublishAutomaticPrompt(
                 check.Generation, prior.State!.ActiveVersion ?? _services.CurrentAppVersion, verified);
-            VersionSourceStatus status = loaded.IsSuccess && selected is null
-                ? VersionSourceStatus.Connected : ResolveSourceStatus(loaded, verified, prior);
+            VersionSourceStatus status = !loaded.IsSuccess ? ResolveCatalogIssueStatus(loaded.Issue)
+                : selected is not null && verified is null ? VersionSourceStatus.Invalid : VersionSourceStatus.Connected;
             UpdateCatalogSnapshot? catalog = isAutomatic
                 ? verified is not null && selected is not null ? UpdateCatalogSnapshot.Create(_services.Limits, [selected]) : null
                 : loaded.Snapshot;
@@ -178,17 +178,6 @@ public sealed partial class VersionManagementExperience
             };
         }
         return null;
-    }
-
-    private VersionSourceStatus ResolveSourceStatus(
-        UpdateCatalogLoadResult loaded, VerifiedUpdateCandidate? verified, VersionManagementSnapshot current)
-    {
-        if (loaded.IsSuccess)
-        {
-            bool newer = loaded.Snapshot!.FindNewestNewerThan(current.State!.ActiveVersion ?? _services.CurrentAppVersion) is not null;
-            return verified is null && newer ? VersionSourceStatus.Invalid : VersionSourceStatus.Connected;
-        }
-        return ResolveCatalogIssueStatus(loaded.Issue);
     }
 
     private static VersionSourceStatus ResolveCatalogIssueStatus(UpdateCatalogLoadIssue issue) => issue switch

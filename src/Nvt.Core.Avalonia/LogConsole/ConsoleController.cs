@@ -366,9 +366,20 @@ public sealed class ConsoleController : INotifyPropertyChanged, IDisposable
         // Background priority lets binding/layout/render work consume the replacement first.
         ReleaseRetiredProjection();
         if (!refresh) return;
+        List<Exception> notificationErrors = [];
+        if (!TryRefresh(notificationErrors)) return;
+        var errorChanged = SetRefreshError(null);
+        ((ConsoleCopySelectionCommand)CopySelectionCommand).Notify(notifications => PublishNotifications(notifications, notificationErrors));
+        Notify(nameof(ViewState), notificationErrors);
+        Notify(nameof(Projection), notificationErrors);
+        if (errorChanged) Notify(nameof(RefreshError), notificationErrors);
+        Schedule(false);
+        RethrowNotificationErrors(notificationErrors);
+    }
+    private bool TryRefresh(List<Exception> notificationErrors)
+    {
         ConsoleProjection? next = null;
         LogSnapshot? snapshot = null;
-        List<Exception> notificationErrors = [];
         try
         {
             var version = CommandStateVersion;
@@ -377,13 +388,13 @@ public sealed class ConsoleController : INotifyPropertyChanged, IDisposable
             if (!IsCommandStateCurrent(version, next))
             {
                 Schedule(true, retry: true);
-                return;
+                return false;
             }
             var remapped = _viewState.Remap(_projection, next);
             if (_viewState.Follow is ConsoleFollow.Paused && _projection.Deduplicate != next.Deduplicate)
                 next = ConsoleProjectionTransfer.WithPausedOrder(next, remapped);
             // Clear advances admission generation before the writer publishes its reset.
-            if (!IsActive || !_store.IsCurrent(snapshot.Generation)) return;
+            if (!IsActive || !_store.IsCurrent(snapshot.Generation)) return false;
             _linkCache!.Synchronize(snapshot);
             _retired = _current;
             _current = new(next, snapshot);
@@ -391,6 +402,7 @@ public sealed class ConsoleController : INotifyPropertyChanged, IDisposable
             snapshot = null; // Adopt the producing snapshot and projection atomically.
             _viewState = remapped;
             InvalidateCommandState();
+            return true;
         }
         // A reader supplied by the host can throw any non-fatal type. Keep the last good projection, report the
         // failure through RefreshError and recover on the next change. Fatal runtime failures are not swallowed.
@@ -399,16 +411,9 @@ public sealed class ConsoleController : INotifyPropertyChanged, IDisposable
             if (SetRefreshError(error)) Notify(nameof(RefreshError), notificationErrors);
             Schedule(false);
             RethrowNotificationErrors(notificationErrors);
-            return;
+            return false;
         }
         finally { next?.Dispose(); snapshot?.Dispose(); }
-        var errorChanged = SetRefreshError(null);
-        ((ConsoleCopySelectionCommand)CopySelectionCommand).Notify(notifications => PublishNotifications(notifications, notificationErrors));
-        Notify(nameof(ViewState), notificationErrors);
-        Notify(nameof(Projection), notificationErrors);
-        if (errorChanged) Notify(nameof(RefreshError), notificationErrors);
-        Schedule(false);
-        RethrowNotificationErrors(notificationErrors);
     }
     private void RethrowNotificationErrors(List<Exception> errors)
     {

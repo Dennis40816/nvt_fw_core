@@ -42,6 +42,8 @@ public sealed class ConsoleLinkTests
     [InlineData("ExportWriter.cs(142,18)", LinkKind.File, "ExportWriter.cs", 142, 18)]
     [InlineData(@"at \\server\share\報表.log:7:2", LinkKind.File, @"\\server\share\報表.log", 7, 2)]
     [InlineData("at \"C:\\Demo\\sample A\\file with spaces\"(4,2)", LinkKind.File, @"C:\Demo\sample A\file with spaces", 4, 2)]
+    [InlineData("open \"C:\\Downloads\\LICENSE (2)\"", LinkKind.File, @"C:\Downloads\LICENSE (2)", null, null)]
+    [InlineData("\"C:\\Downloads\\LICENSE (2)\"(12,3)", LinkKind.File, @"C:\Downloads\LICENSE (2)", 12, 3)]
     [InlineData(@"輸出 C:\測試\樣品A\資料.bin。完成", LinkKind.File, @"C:\測試\樣品A\資料.bin", null, null)]
     [InlineData(@"folder C:\Demo\Core\。", LinkKind.Folder, @"C:\Demo\Core\", null, null)]
     [InlineData(@"folder \\server\share\output\", LinkKind.Folder, @"\\server\share\output\", null, null)]
