@@ -449,6 +449,7 @@ work, and releases owned projections. Repeated disposal is safe. The app retains
 ownership. The controller calls `SetReady(true)` for the whole store during construction;
 `Dispose()` does not restore its previous readiness. This also affects other subscribers.
 The host must account for that persistent store-wide notification state.
+A view-state update that starts a pause with the capture time of the shown projection gets the current store time instead.
 
 Toolbar actions use `ToggleLevelCommand` (a `LogLevel` parameter),
 `ToggleOnlyMatchesCommand`, `ToggleDedupeCommand`, `SetTimeModeCommand` (a

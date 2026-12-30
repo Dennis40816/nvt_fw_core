@@ -362,6 +362,7 @@ detach 控制項並保留控制器。永久丟棄頁面時才呼叫 `Dispose()`�
 並釋放其投影；重複呼叫安全。Store 仍由 app
 擁有。控制器在建構時對整個 store 呼叫 `SetReady(true)`；`Dispose()` 不會還原先前
 的就緒狀態，其他訂閱者也會受到影響。宿主須納入這個持續生效的 store 通知狀態。
+以畫面投影的擷取時間開始暫停的 view-state 更新，會改用 store 目前的時間。
 
 工具列使用 `ToggleLevelCommand`（`LogLevel` 參數）、`ToggleOnlyMatchesCommand`、
 `ToggleDedupeCommand`、`SetTimeModeCommand`（`ConsoleTimeMode` 參數）、`ClearCommand`
