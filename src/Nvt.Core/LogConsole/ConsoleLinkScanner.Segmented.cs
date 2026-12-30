@@ -65,7 +65,7 @@ public static partial class ConsoleLinkScanner
                 {
                     var path = text.Read(start + 1, end - start - 1);
                     var suffix = text.Read(end + 1, suffixEnd - end - 1);
-                    context.Add(start, suffixEnd - start, ParsePath(path + suffix));
+                    context.Add(start, suffixEnd - start, ParsePath(path + suffix, path.Length));
                 }
                 start = suffixEnd - 1;
             }
