@@ -103,7 +103,15 @@ public sealed partial class VersionManagementExperience : IFreshInstallationCand
             return (null!, FreshInstallationCandidateIssue.RegistryNotConfigured);
         }
         UpdateSourceRegistryLoadResult loaded = await _services.SourceRegistry.LoadAsync(cancellationToken).ConfigureAwait(false);
-        return (loaded.Snapshot!, loaded.IsSuccess ? FreshInstallationCandidateIssue.None : MapFreshRegistryIssue(loaded.Issue));
+        if (!loaded.IsSuccess)
+        {
+            return (null!, MapFreshRegistryIssue(loaded.Issue));
+        }
+        // The consumer limits apply before any catalog read. A foreign identity stays a changed source at re-verification.
+        UpdateSourceRegistrySnapshot snapshot = loaded.Snapshot!;
+        return (snapshot, snapshot.Entries.Count > _services.Limits.MaximumRegistryEntries ||
+            snapshot.RegistryId.Length > _services.Limits.MaximumRegistryIdCharacters
+                ? FreshInstallationCandidateIssue.SourceRejected : FreshInstallationCandidateIssue.None);
     }
 
     private FreshInstallationCandidate CreateFreshCandidate(
