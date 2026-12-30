@@ -202,34 +202,7 @@ internal sealed class ConsoleItemsHost : Panel, ILogicalScrollable
         if (_view is null || ItemsSource.Count == 0 || height <= 0) { ClearRealized(); return viewport; }
         for (var pass = 0; pass < 3; pass++)
         {
-            var first = Math.Max(0, FindRow(Offset.Y) - 1);
-            var last = Math.Min(ItemsSource.Count - 1, FindRow(Offset.Y + height) + 1);
-            var needed = new HashSet<ConsoleRowId>();
-            var changed = false;
-            for (var i = first; i <= last; i++)
-            {
-                _rowVisits++;
-                var row = ItemsSource[i];
-                needed.Add(row.Id);
-                if (!_realized.TryGetValue(row.Id, out var container))
-                {
-                    container = _pool.TryPop(out var recycled) ? recycled : new ConsoleRowPresenter();
-                    _realized.Add(row.Id, container);
-                    Children.Add(container);
-                    _realizationChanged = true;
-                    container.Configure(row, _view, i);
-                }
-                container.Measure(new(width, double.PositiveInfinity));
-                if (_view.ViewState.ExpandedIds.Contains(row.Id)
-                    && Math.Abs(container.DesiredSize.Height - (_tops[i + 1] - _tops[i])) > .01)
-                {
-                    _heights[row.Id] = new(row.TextVersion, MessageWidth, container.DesiredSize.Height);
-                    changed = true;
-                }
-            }
-            foreach (var id in _realized.Keys.Where(id => !needed.Contains(id)).ToArray()) Recycle(id);
-            while (_pool.Count > Math.Max(2, _realized.Count)) _pool.Pop();
-            if (!changed) break;
+            if (!MeasureVisibleRows(width, height)) break;
             readingPosition = _measureReadingPosition ?? readingPosition;
             RebuildHeights();
             if (_measureReadingPosition is not null || PreservesReadingPosition)
@@ -243,6 +216,38 @@ internal sealed class ConsoleItemsHost : Panel, ILogicalScrollable
             else if (wasAtEnd && !PreservesReadingPosition) ScrollToEnd();
         }
         return viewport;
+    }
+
+    private bool MeasureVisibleRows(double width, double height)
+    {
+        var first = Math.Max(0, FindRow(Offset.Y) - 1);
+        var last = Math.Min(ItemsSource.Count - 1, FindRow(Offset.Y + height) + 1);
+        var needed = new HashSet<ConsoleRowId>();
+        var changed = false;
+        for (var i = first; i <= last; i++)
+        {
+            _rowVisits++;
+            var row = ItemsSource[i];
+            needed.Add(row.Id);
+            if (!_realized.TryGetValue(row.Id, out var container))
+            {
+                container = _pool.TryPop(out var recycled) ? recycled : new ConsoleRowPresenter();
+                _realized.Add(row.Id, container);
+                Children.Add(container);
+                _realizationChanged = true;
+                container.Configure(row, _view!, i);
+            }
+            container.Measure(new(width, double.PositiveInfinity));
+            if (_view!.ViewState.ExpandedIds.Contains(row.Id)
+                && Math.Abs(container.DesiredSize.Height - (_tops[i + 1] - _tops[i])) > .01)
+            {
+                _heights[row.Id] = new(row.TextVersion, MessageWidth, container.DesiredSize.Height);
+                changed = true;
+            }
+        }
+        foreach (var id in _realized.Keys.Where(id => !needed.Contains(id)).ToArray()) Recycle(id);
+        while (_pool.Count > Math.Max(2, _realized.Count)) _pool.Pop();
+        return changed;
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)

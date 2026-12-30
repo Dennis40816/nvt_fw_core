@@ -128,6 +128,47 @@ public sealed partial class NumberScrubberTests
         }
     }
 
+    /// <summary>Enter and focus loss on text the user never changed keep a newer bound value.</summary>
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void UneditedCommitKeepsANewerBoundValue(bool enter)
+    {
+        var source = new BoundRangeSource { Value = 4m };
+        var control = new NumberScrubber();
+        using IDisposable binding = control.Bind(NumberScrubber.ValueProperty,
+            new Binding(nameof(BoundRangeSource.Value)) { Source = source, Mode = BindingMode.TwoWay });
+        TextBox input = Input(control);
+        var other = new TextBox();
+        Window window = Host(new StackPanel { Children = { other, control } });
+        try
+        {
+            window.Show();
+            Assert.True(input.Focus());
+            Drain();
+            source.Value = 9m;
+            Drain();
+
+            if (enter)
+            {
+                Assert.True(Press(input, Key.Enter).Handled);
+            }
+            else
+            {
+                Assert.True(other.Focus(NavigationMethod.Tab));
+            }
+            Drain();
+
+            Assert.Equal(9m, source.Value);
+            Assert.Equal(9m, control.Value);
+            Assert.Equal("9", input.Text);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     /// <summary>A queued text change from the control's own write does not put an old value back into a read-only input.</summary>
     [AvaloniaFact]
     public void ReadOnlyQueuedTextChangeKeepsANewerValue()
