@@ -723,6 +723,7 @@ On reload, the checked catalog remains available only if the source path and act
 Registry commit order is: own generation → exact writer → durable reload → complete snapshot match → pin and fence checks → registry reload with exact revision/digest → anti-rollback again → candidate readmission → complete catalog, package and candidate comparison → final fence → conditional save → publication. Equal revision/digest with unchanged source/pin retains the durable object and makes zero saves; manual commits retain their separate fence-before-reload order.
 
 The `CancellationTokenSource` instance identifies the active check. An obsolete check cannot publish a result or consume the session prompt. Caller cancellation retires only the check that caller still owns. Manual checks retain complete catalogs. Automatic checks select the newest eligible `Notify` entry and issue at most one prompt per session for a verified candidate newer than the active version.
+A read that fails after its caller cancelled ends as cancelled and leaves the last result unchanged.
 
 Replica mechanics retain 1–8 ports and the fixed 45-second default: highest valid revision wins; conflicting registry IDs or highest-revision digests reject; equal publications select the first replica; all failures return the primary issue with 1-based observations. Timeout abandons one read, prevents another until completion, observes eventual failure and retires it; caller cancellation leaves the underlying port read uncancelled.
 
