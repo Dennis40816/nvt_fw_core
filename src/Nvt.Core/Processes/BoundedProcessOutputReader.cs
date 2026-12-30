@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
 using System.Buffers;
+using System.Diagnostics;
 using System.Text;
 
 namespace Nvt.Core.Processes;
@@ -25,21 +26,47 @@ internal static class BoundedProcessOutputReader
     /// reads. On Windows, stop interrupts the in-flight pipe read and retains captured text. Other platforms use
     /// the original ReadAsync path; work that does not honor stop still has bounded, detached invocation custody.
     /// </summary>
-    internal static Task<BoundedProcessOutput> DrainProcessStreamAsync(TextReader reader, CancellationToken stopToken)
+    internal static Task<BoundedProcessOutput> DrainProcessStreamAsync(TextReader reader, CancellationToken stopToken) =>
+        DrainProcessStreamAsync(reader, stopToken, timing: null, standardError: false);
+
+#pragma warning disable CA1068 // Local diagnostic only.
+    internal static Task<BoundedProcessOutput> DrainProcessStreamAsync(
+        TextReader reader, CancellationToken stopToken, IProcessDrainTiming? timing, bool standardError)
+#pragma warning restore CA1068
     {
         try
         {
             ArgumentNullException.ThrowIfNull(reader);
+            if (timing is not null)
+            {
+                timing.GetTiming(standardError).CreatedAt = Stopwatch.GetTimestamp();
+            }
+
             return Task.Factory.StartNew(
                 () =>
                 {
-                    if (!OperatingSystem.IsWindows())
+                    if (timing is not null)
                     {
-                        return DrainAsync(reader, stopToken).GetAwaiter().GetResult();
+                        timing.GetTiming(standardError).DelegateBeganAt = Stopwatch.GetTimestamp();
                     }
 
-                    using var readCancellation = new WindowsSynchronousReadCancellation();
-                    return DrainAsync(reader, readCancellation, stopToken).GetAwaiter().GetResult();
+                    try
+                    {
+                        if (!OperatingSystem.IsWindows())
+                        {
+                            return DrainAsync(reader, null, stopToken, timing, standardError).GetAwaiter().GetResult();
+                        }
+
+                        using var readCancellation = new WindowsSynchronousReadCancellation();
+                        return DrainAsync(reader, readCancellation, stopToken, timing, standardError).GetAwaiter().GetResult();
+                    }
+                    finally
+                    {
+                        if (timing is not null)
+                        {
+                            timing.GetTiming(standardError).DelegateEndedAt = Stopwatch.GetTimestamp();
+                        }
+                    }
                 },
                 CancellationToken.None,
                 TaskCreationOptions.LongRunning | TaskCreationOptions.DenyChildAttach,
@@ -63,7 +90,9 @@ internal static class BoundedProcessOutputReader
     private static async Task<BoundedProcessOutput> DrainAsync(
         TextReader reader,
         WindowsSynchronousReadCancellation? readCancellation,
-        CancellationToken stopToken)
+        CancellationToken stopToken,
+        IProcessDrainTiming? timing = null,
+        bool standardError = false)
     {
         ArgumentNullException.ThrowIfNull(reader);
 
@@ -78,33 +107,72 @@ internal static class BoundedProcessOutputReader
                 try
                 {
                     stopToken.ThrowIfCancellationRequested();
-#pragma warning disable CA1849 // Dedicated process drains must not queue an async-over-sync pipe read on the pool.
-                    read = readCancellation is not null && OperatingSystem.IsWindows()
-                        ? readCancellation.Read(reader, readBuffer, ReadBufferLength, stopToken)
-                        : await reader.ReadAsync(
-                            readBuffer.AsMemory(0, ReadBufferLength),
-                            stopToken).ConfigureAwait(false);
-#pragma warning restore CA1849
+                    if (readCancellation is not null && OperatingSystem.IsWindows())
+                    {
+                        read = readCancellation.Read(reader, readBuffer, ReadBufferLength, stopToken, timing, standardError);
+                    }
+                    else
+                    {
+                        if (timing is not null)
+                        {
+                            timing.GetTiming(standardError).StartRead();
+                        }
+
+                        bool returned = false;
+                        try
+                        {
+                            read = await reader.ReadAsync(
+                                readBuffer.AsMemory(0, ReadBufferLength), stopToken).ConfigureAwait(false);
+                            returned = true;
+                        }
+                        finally
+                        {
+                            if (timing is not null)
+                            {
+                                timing.GetTiming(standardError).EndRead(returned);
+                            }
+                        }
+                    }
                 }
                 catch (OperationCanceledException) when (stopToken.IsCancellationRequested)
                 {
+                    if (timing is not null)
+                    {
+                        timing.GetTiming(standardError).CancelledAt = Stopwatch.GetTimestamp();
+                    }
+
                     break;
                 }
                 catch (IOException exception) when (stopToken.IsCancellationRequested &&
                     OperatingSystem.IsWindows() && (exception.HResult & 0xFFFF) == 995) // ERROR_OPERATION_ABORTED
                 {
+                    if (timing is not null)
+                    {
+                        timing.GetTiming(standardError).CancelledAt = Stopwatch.GetTimestamp();
+                    }
+
                     break;
                 }
 
                 if (read == 0)
                 {
                     reachedEndOfStream = true;
+                    if (timing is not null)
+                    {
+                        timing.GetTiming(standardError).EofAt = Stopwatch.GetTimestamp();
+                    }
+
                     break;
                 }
 
                 capture.TotalCharacters = capture.TotalCharacters > long.MaxValue - read
                     ? long.MaxValue
                     : capture.TotalCharacters + read;
+                if (timing is not null)
+                {
+                    timing.GetTiming(standardError).CharactersRead = capture.TotalCharacters;
+                }
+
                 CaptureChunk(ref capture, readBuffer, read);
             }
 

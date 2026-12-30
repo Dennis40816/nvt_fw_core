@@ -26,7 +26,9 @@ internal sealed partial class WindowsSynchronousReadCancellation : IDisposable
         }
     }
 
-    internal int Read(TextReader reader, char[] buffer, int count, CancellationToken stopToken)
+    internal int Read(
+        TextReader reader, char[] buffer, int count, CancellationToken stopToken,
+        IProcessDrainTiming? timing = null, bool standardError = false)
     {
         if (Environment.CurrentManagedThreadId != _managedThreadId)
         {
@@ -41,7 +43,25 @@ internal sealed partial class WindowsSynchronousReadCancellation : IDisposable
         {
             // Registration may run inline if stop won the race before registration.
             stopToken.ThrowIfCancellationRequested();
-            return reader.Read(buffer, 0, count);
+            if (timing is not null)
+            {
+                timing.GetTiming(standardError).StartRead();
+            }
+
+            bool returned = false;
+            try
+            {
+                int read = reader.Read(buffer, 0, count);
+                returned = true;
+                return read;
+            }
+            finally
+            {
+                if (timing is not null)
+                {
+                    timing.GetTiming(standardError).EndRead(returned);
+                }
+            }
         }
         finally
         {

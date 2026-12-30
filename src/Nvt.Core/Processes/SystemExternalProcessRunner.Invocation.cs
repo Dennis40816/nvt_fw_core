@@ -23,7 +23,7 @@ public sealed partial class SystemExternalProcessRunner
     /// </summary>
 #pragma warning disable CA1001 // Release() owns disposal and defers it until detached work settles; a synchronous
     // Dispose would break that custody contract.
-    private sealed class Invocation(Process process, ExternalProcessRunnerSeams seams)
+    private sealed class Invocation(Process process, ExternalProcessRunnerSeams seams) : IProcessDrainTiming
 #pragma warning restore CA1001
     {
         private readonly CancellationTokenSource _readerStop = new();
@@ -39,11 +39,33 @@ public sealed partial class SystemExternalProcessRunner
         private Task<bool>? _termination;
         private int _released;
         private int _finished;
+        private readonly long _pipeClock = Stopwatch.GetTimestamp();
+        private readonly long _pipeUtcTicks = DateTime.UtcNow.Ticks;
+        private readonly long _pipeClockAfterUtc = Stopwatch.GetTimestamp();
+        private ProcessDrainTiming _stdoutTiming;
+        private ProcessDrainTiming _stderrTiming;
+        private long _exitObservedAt;
+        private ProcessPipeLog? _pipeLog;
+
+        ref ProcessDrainTiming IProcessDrainTiming.GetTiming(bool standardError)
+        {
+            if (standardError)
+            {
+                return ref _stderrTiming;
+            }
+
+            return ref _stdoutTiming;
+        }
+
+        private Task<BoundedProcessOutput> StartDrain(TextReader reader, bool standardError) =>
+            seams.Drain == ExternalProcessRunnerSeams.Production.Drain
+                ? BoundedProcessOutputReader.DrainProcessStreamAsync(reader, _readerStop.Token, this, standardError)
+                : seams.Drain(reader, _readerStop.Token);
 
         internal async Task<ExternalProcessResult> ExecuteAsync(TimeSpan timeout, CancellationToken cancellationToken)
         {
-            _stdout = Track(seams.Drain(process.StandardOutput, _readerStop.Token));
-            _stderr = Track(seams.Drain(process.StandardError, _readerStop.Token));
+            _stdout = Track(StartDrain(process.StandardOutput, standardError: false));
+            _stderr = Track(StartDrain(process.StandardError, standardError: true));
             _exit = Track(seams.ObserveExit(process, _exitObservationStop.Token));
 
             // The callback only signals. It never touches the process, so Cancel() returns at
@@ -64,11 +86,14 @@ public sealed partial class SystemExternalProcessRunner
                         Task.WhenAny(streams, _cancellationSignal.Task),
                         schedule.HeldOutputGraceAt)
                     .ConfigureAwait(false);
+                long graceCheckedAt = Stopwatch.GetTimestamp();
                 if (!streams.IsCompleted)
                 {
                     heldAfterExit = !_cancellationSignal.Task.IsCompleted;
                     if (heldAfterExit)
                     {
+                        _pipeLog = ProcessPipeLog.Start(
+                            process, _pipeClock, _pipeUtcTicks, _pipeClockAfterUtc, _exitObservedAt, graceCheckedAt);
                         Notify(ExternalProcessRunnerPhase.OutputHeldAfterExit);
                     }
 
@@ -192,6 +217,8 @@ public sealed partial class SystemExternalProcessRunner
             Notify(disposalFailed
                 ? ExternalProcessRunnerPhase.ResourcesReleaseFailed
                 : ExternalProcessRunnerPhase.ResourcesReleased);
+            // Finish runs only after both drains and all cleanup work settle, including detached work.
+            _pipeLog?.Complete(_stdoutTiming, _stderrTiming);
         }
 
         private async Task<TerminalSignal> WaitForTerminalSignalAsync(
@@ -206,6 +233,11 @@ public sealed partial class SystemExternalProcessRunner
                         Task.Delay(timeout, seams.Time, timeoutStop.Token),
                         _cancellationSignal.Task)
                     .ConfigureAwait(false);
+                if (first == _exit && _exit.IsCompletedSuccessfully)
+                {
+                    _exitObservedAt = Stopwatch.GetTimestamp();
+                }
+
                 await timeoutStop.CancelAsync().ConfigureAwait(false);
             }
 
