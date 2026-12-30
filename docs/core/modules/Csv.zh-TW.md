@@ -17,6 +17,18 @@
 - 欄位內的換行字元完全保留。
 - 傳入 null 時拋出 `ArgumentNullException`，參數名稱為 `value`。原本的私有 helper 會拋出 `NullReferenceException`。
 
+## QuoteAlways
+
+[`CsvQuoting.QuoteAlways`](../../../src/Nvt.Core/Csv/CsvQuoting.cs) 一律加引號。它供 NFH 匯出使用，NFH 的欄位一律加引號。
+
+- 空字串變成 `""`。
+- 內部的雙引號重複一次。其他內容不變。
+- 傳入 null 時拋出 `ArgumentNullException`，參數名稱為 `value`。
+- 欄位需要引號時，`Quote` 呼叫這個方法。跳脫規則只有一份。
+- 它只回傳欄位。分隔字元與換行由呼叫端寫入。
+
+凍結的 NFH 來源：`Dennis40816/nvt-freeform-helper`、commit `11e42130`、`src/FreeformHelper.Application/Export/CsvField.cs`。該 helper 收到 null 時拋出 `NullReferenceException`。
+
 NFU 的呼叫端不會傳入 null。分析欄位不可為 null，或以空字串替代。通訊資料列在處理引號前，先把可為 null 的欄位換成空字串。欄位宣告位於 `src/Nvt.Replay.Analysis/CaptureAnalysis.cs` 與 `src/Nvt.Replay.Core/CaptureModels.cs`。
 
 ## 驗證與採用

@@ -36,6 +36,21 @@ public static class AtomicOutput
         return WriteBytesAsync(path, bytes, CreateTemporaryStream, cancellationToken);
     }
 
+    /// <summary>Publishes bytes on the calling thread through a sibling temporary file after flushing them to disk.</summary>
+    /// <param name="path">The destination path. Its parent directory is created if needed.</param>
+    /// <param name="bytes">The bytes to write without additional encoding or transformation.</param>
+    /// <exception cref="ArgumentException"><paramref name="path"/> is empty or white space.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="path"/> is null.</exception>
+    /// <remarks>
+    /// For a caller that cannot await, such as a save on the UI thread. It does not block on asynchronous work and cannot be cancelled.
+    /// It replaces the destination and cleans up the temporary file as
+    /// <see cref="WriteBytesAsync(string, ReadOnlyMemory{byte}, CancellationToken)"/> does.
+    /// </remarks>
+    public static void WriteBytes(string path, ReadOnlySpan<byte> bytes)
+    {
+        WriteBytes(path, bytes, CreateSynchronousTemporaryStream);
+    }
+
     /// <summary>Moves a file to a path, replacing any file that is already there.</summary>
     /// <param name="source">The file to move. It must exist.</param>
     /// <param name="target">The destination path. Its parent directory is created if needed.</param>
@@ -129,15 +144,55 @@ public static class AtomicOutput
         return PublishAsync(path, write, byteContract: false, createStream, cancellationToken);
     }
 
-    private static FileStream CreateTemporaryStream(string temporaryPath)
+    internal static void WriteBytes(string path, ReadOnlySpan<byte> bytes, Func<string, FileStream> createStream)
     {
-        return new FileStream(
-            temporaryPath,
-            FileMode.CreateNew,
-            FileAccess.Write,
-            FileShare.None,
-            64 * 1024,
-            FileOptions.Asynchronous | FileOptions.WriteThrough);
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        var (fullPath, temporaryPath) = PrepareOutput(path);
+        try
+        {
+            using (var stream = createStream(temporaryPath))
+            {
+                stream.Write(bytes);
+                stream.Flush(flushToDisk: true);
+            }
+            MoveIntoPlace(temporaryPath, fullPath);
+        }
+        finally
+        {
+            TryDeleteTemporary(temporaryPath);
+        }
+    }
+
+    private static FileStream CreateTemporaryStream(string temporaryPath) =>
+        OpenTemporaryStream(temporaryPath, FileOptions.Asynchronous | FileOptions.WriteThrough);
+
+    private static FileStream CreateSynchronousTemporaryStream(string temporaryPath) =>
+        OpenTemporaryStream(temporaryPath, FileOptions.WriteThrough);
+
+    private static FileStream OpenTemporaryStream(string temporaryPath, FileOptions options) =>
+        new(temporaryPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, 64 * 1024, options);
+
+    // The caller has already rejected a blank path.
+    private static (string FullPath, string TemporaryPath) PrepareOutput(string path)
+    {
+        var fullPath = Path.GetFullPath(path);
+        var directory = Path.GetDirectoryName(fullPath) ?? throw new InvalidOperationException("Output path has no parent directory.");
+        Directory.CreateDirectory(directory);
+        return (fullPath, Path.Combine(directory, $".{Path.GetFileName(fullPath)}.{Guid.NewGuid():N}.tmp"));
+    }
+
+    private static void MoveIntoPlace(string temporaryPath, string fullPath) =>
+        File.Move(temporaryPath, fullPath, overwrite: true);
+
+    // The cleanup of the byte contract: it must not replace the error that is already on its way to the caller.
+    private static void TryDeleteTemporary(string temporaryPath)
+    {
+        if (File.Exists(temporaryPath))
+        {
+            try { File.Delete(temporaryPath); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
     }
 
     private static async Task PublishAsync(
@@ -149,10 +204,7 @@ public static class AtomicOutput
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         ArgumentNullException.ThrowIfNull(write);
-        var fullPath = Path.GetFullPath(path);
-        var directory = Path.GetDirectoryName(fullPath) ?? throw new InvalidOperationException("Output path has no parent directory.");
-        Directory.CreateDirectory(directory);
-        var temporaryPath = Path.Combine(directory, $".{Path.GetFileName(fullPath)}.{Guid.NewGuid():N}.tmp");
+        var (fullPath, temporaryPath) = PrepareOutput(path);
         try
         {
             var stream = createStream(temporaryPath);
@@ -177,7 +229,7 @@ public static class AtomicOutput
                 }
             }
             cancellationToken.ThrowIfCancellationRequested();
-            File.Move(temporaryPath, fullPath, overwrite: true);
+            MoveIntoPlace(temporaryPath, fullPath);
         }
         catch when (!byteContract)
         {
@@ -186,12 +238,7 @@ public static class AtomicOutput
         }
         finally
         {
-            if (byteContract && File.Exists(temporaryPath))
-            {
-                try { File.Delete(temporaryPath); }
-                catch (IOException) { }
-                catch (UnauthorizedAccessException) { }
-            }
+            if (byteContract) TryDeleteTemporary(temporaryPath);
         }
     }
 }

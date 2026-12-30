@@ -17,6 +17,18 @@ Frozen parent baseline: NFU (`Dennis40816/nvt-event-buffer-replay`), `origin/0.2
 - Line endings inside a field stay exactly as they are.
 - Null throws `ArgumentNullException` with the parameter name `value`. The old private helpers threw `NullReferenceException` instead.
 
+## QuoteAlways
+
+[`CsvQuoting.QuoteAlways`](../../../src/Nvt.Core/Csv/CsvQuoting.cs) quotes every field. It is for NFH exports, which always quote.
+
+- An empty string becomes `""`.
+- Embedded double quotes are doubled. All other text stays unchanged.
+- Null throws `ArgumentNullException` with the parameter name `value`.
+- `Quote` calls this method when a field needs quoting. The escape rule is in one place.
+- It returns the field only. The caller writes the separator and the line ending.
+
+Frozen NFH source: `Dennis40816/nvt-freeform-helper`, commit `11e42130`, `src/FreeformHelper.Application/Export/CsvField.cs`. That helper throws `NullReferenceException` for null.
+
 No NFU caller passes null. Analysis fields are non-nullable or fall back to empty strings. Communication rows replace nullable fields with empty strings before quoting. The field declarations are in `src/Nvt.Replay.Analysis/CaptureAnalysis.cs` and `src/Nvt.Replay.Core/CaptureModels.cs`.
 
 ## Verification and adoption

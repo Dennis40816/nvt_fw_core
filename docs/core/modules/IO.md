@@ -96,3 +96,37 @@ Verification uses the restored packages:
 dotnet build Nvt.Core.sln --no-restore
 dotnet test Nvt.Core.sln --no-build
 ```
+
+## WriteBytes
+
+```csharp
+public static void WriteBytes(string path, ReadOnlySpan<byte> bytes)
+```
+
+[`AtomicOutput.WriteBytes`](../../../src/Nvt.Core/IO/AtomicOutput.cs) is the synchronous form of `WriteBytesAsync`.
+It is for NFH, which saves settings on the UI thread.
+It does not block on asynchronous work.
+It cannot be cancelled.
+
+- It shares the path preparation, temporary file name, publication and cleanup with `WriteBytesAsync`.
+- It writes the bytes, flushes them to disk, closes the stream and moves the temporary file over the destination.
+- A failure keeps an earlier destination. Parent folders that were created remain.
+- Temporary-file cleanup suppresses `IOException` and `UnauthorizedAccessException`.
+- The caller encodes text. NFH writes UTF-8 without a BOM.
+
+[`AtomicOutputWriteBytesSyncTests`](../../../tests/Nvt.Core.Tests/IO/AtomicOutputWriteBytesSyncTests.cs) covers these points.
+
+Frozen NFH source: `Dennis40816/nvt-freeform-helper`, commit `11e42130`, `src/FreeformHelper.UI/Services/AppGeneralSettingsFile.cs`, `WriteAtomically` and `WriteTemporaryFile`.
+NFH uses `File.Replace` for an existing file. Core uses `File.Move` with overwrite.
+The differences below were observed on Windows with NTFS.
+
+| Case | NFH | Core |
+|---|---|---|
+| Missing destination | Moves the temporary file, because `File.Replace` fails here | Moves the temporary file |
+| Read-only destination | `UnauthorizedAccessException`, destination kept | Same |
+| Hidden attribute, creation time, explicit access rules, alternate streams | Kept from the old file | Taken from the new file, so the old ones are lost |
+| Destination open without delete sharing | `IOException`, destination kept | `UnauthorizedAccessException`, destination kept |
+| Destination open with delete sharing | Replaced | `UnauthorizedAccessException`, destination kept |
+| Temporary-file deletion fails | The deletion error replaces the first error | The first error reaches the caller |
+
+NFH adoption must accept these differences.

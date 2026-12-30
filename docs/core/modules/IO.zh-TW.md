@@ -96,3 +96,37 @@ NFC 在呼叫前完成位元組編碼。
 dotnet build Nvt.Core.sln --no-restore
 dotnet test Nvt.Core.sln --no-build
 ```
+
+## WriteBytes
+
+```csharp
+public static void WriteBytes(string path, ReadOnlySpan<byte> bytes)
+```
+
+[`AtomicOutput.WriteBytes`](../../../src/Nvt.Core/IO/AtomicOutput.cs) 是 `WriteBytesAsync` 的同步版本。
+它供 NFH 使用，NFH 在 UI 執行緒儲存設定。
+它不會阻塞等待非同步工作。
+它無法取消。
+
+- 它與 `WriteBytesAsync` 共用路徑準備、暫存檔命名、發布與清理。
+- 它寫入位元組、flush 到磁碟、關閉串流，再把暫存檔移到目的地覆寫。
+- 失敗時保留原有的目的地。已建立的父目錄會保留。
+- 暫存檔清理會抑制 `IOException` 與 `UnauthorizedAccessException`。
+- 文字由呼叫端編碼。NFH 寫入不含 BOM 的 UTF-8。
+
+[`AtomicOutputWriteBytesSyncTests`](../../../tests/Nvt.Core.Tests/IO/AtomicOutputWriteBytesSyncTests.cs) 涵蓋以上各點。
+
+凍結的 NFH 來源：`Dennis40816/nvt-freeform-helper`、commit `11e42130`、`src/FreeformHelper.UI/Services/AppGeneralSettingsFile.cs` 的 `WriteAtomically` 與 `WriteTemporaryFile`。
+檔案已存在時，NFH 使用 `File.Replace`。Core 使用覆寫式的 `File.Move`。
+下列差異在 Windows 的 NTFS 上實測。
+
+| 情況 | NFH | Core |
+|---|---|---|
+| 目的地不存在 | 移動暫存檔，因為 `File.Replace` 在此會失敗 | 移動暫存檔 |
+| 目的地唯讀 | `UnauthorizedAccessException`，保留目的地 | 相同 |
+| 隱藏屬性、建立時間、明確的存取規則、替代資料流 | 沿用舊檔 | 以新檔為準，舊檔的設定會消失 |
+| 目的地被開啟且未共享刪除 | `IOException`，保留目的地 | `UnauthorizedAccessException`，保留目的地 |
+| 目的地被開啟且共享刪除 | 取代成功 | `UnauthorizedAccessException`，保留目的地 |
+| 暫存檔刪除失敗 | 刪除錯誤蓋過原始錯誤 | 原始錯誤傳給呼叫端 |
+
+NFH 採用時必須接受這些差異。
