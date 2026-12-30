@@ -82,6 +82,8 @@ public sealed class ScannerQuoteOracleTests(ITestOutputHelper output)
             Target("./我的 文件/", false, ("./我的", false), ("文件/", false)),
         };
         var locations = new[] { new Location("", null, null), new Location(":12:3", 12, 3), new Location("(12,3)", 12, 3) };
+        foreach (var location in locations)
+            yield return Compose(Prefix("open "), '"', Target(@"C:\Downloads\LICENSE (2)", false), location, "");
         foreach (var quote in new[] { '"', '\'' })
             yield return Compose(Prefix(quote + "unpaired load/save then ", "load/save"), quote,
                 targets[8], new Location("(3,4)", 3, 4), "");
