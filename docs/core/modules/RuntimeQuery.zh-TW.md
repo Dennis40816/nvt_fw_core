@@ -668,7 +668,7 @@ Core 現在於 `Nvt.Core.Avalonia.RuntimeQuery` 提供 UI 派送與實例 host�
 | --- | --- |
 | `RuntimeQueryUiThread.Wrap(handler, error)` | 回傳相同委派簽章的伺服器處理委派。 |
 | `RuntimeQueryHost(factory)` | 由 `Func<RuntimeQueryIpcServer>` 建立 sealed 實例 host。 |
-| `RuntimeQueryHost.Start()` | 在鎖內建立並啟動一個伺服器。host 已持有伺服器時，重複啟動不產生額外作用。 |
+| `RuntimeQueryHost.Start()` | 在鎖內建立一個伺服器。host 已持有伺服器時，重複啟動不產生額外作用。伺服器立即啟動；前一次停止仍在進行時，等它結束才啟動，因此 `Start()` 可能在管道開始監聽前返回。 |
 | `RuntimeQueryHost.StopAsync()` | 在鎖內取出目前伺服器，再釋放它。沒有伺服器時立即完成。 |
 | `RuntimeQueryFailure.DispatcherUnavailable` | 在 `Nvt.Core.RuntimeQuery` 的失敗列舉末端新增一個值。既有失敗值與診斷值皆不變。 |
 
@@ -686,7 +686,7 @@ NFH 將處理委派失敗對應為 `IPC_ERROR`，保留原始例外訊息。
 
 `StopAsync` 在釋放前清除 host 持有的伺服器。後續 `Start` 會建立新伺服器，與凍結來源一致。
 停止期間再次呼叫 `StopAsync` 會回傳同一個 task，所有呼叫者都等待同一次釋放。
-host 不加入排程、視窗事件、應用程式生命週期事件、靜態實例或選項。
+除了這項延後啟動，host 不加入排程、視窗事件、應用程式生命週期事件、靜態實例或選項。
 工具決定啟動時機，並在結束時呼叫 `StopAsync`。
 
 `StopAsync` 立即停止接受新連線，並取消尚未讀到請求行的連線。
