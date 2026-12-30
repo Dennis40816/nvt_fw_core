@@ -14,29 +14,30 @@ internal sealed class ReplicaReadSlot(
     internal Task<UpdateSourceRegistryLoadResult> LoadAsync(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        Task<UpdateSourceRegistryLoadResult> read;
+        ReadLifecycle read;
         lock (_gate)
         {
             RetireCompletedUnderLock();
             _current ??= new ReadLifecycle(Task.Run(
                 async () => await replica.LoadAsync(CancellationToken.None)
                     .ConfigureAwait(false),
-                CancellationToken.None), Abandoned: false);
+                CancellationToken.None));
             if (_current.Abandoned)
             {
                 return Task.FromResult(new UpdateSourceRegistryLoadResult(
                     null,
                     UpdateSourceRegistryLoadIssue.RegistryTimedOut));
             }
-            read = _current.Read;
+            read = _current;
         }
         return AwaitCurrentAsync(read, cancellationToken);
     }
 
     private async Task<UpdateSourceRegistryLoadResult> AwaitCurrentAsync(
-        Task<UpdateSourceRegistryLoadResult> read,
+        ReadLifecycle lifecycle,
         CancellationToken cancellationToken)
     {
+        Task<UpdateSourceRegistryLoadResult> read = lifecycle.Read;
         try
         {
             UpdateSourceRegistryLoadResult result = await read.WaitAsync(
@@ -45,7 +46,7 @@ internal sealed class ReplicaReadSlot(
                 cancellationToken).ConfigureAwait(false);
             lock (_gate)
             {
-                if (_current is { Abandoned: true } current && ReferenceEquals(current.Read, read))
+                if (lifecycle.Abandoned)
                 {
                     return new(null, UpdateSourceRegistryLoadIssue.RegistryTimedOut);
                 }
@@ -82,7 +83,7 @@ internal sealed class ReplicaReadSlot(
             {
                 return;
             }
-            _current = current with { Abandoned = true };
+            current.Abandoned = true;
             _ = read.ContinueWith(
                 _ => RetireAbandoned(read),
                 CancellationToken.None,
@@ -117,5 +118,10 @@ internal sealed class ReplicaReadSlot(
         _current = null;
     }
 
-    private sealed record ReadLifecycle(Task<UpdateSourceRegistryLoadResult> Read, bool Abandoned);
+    private sealed class ReadLifecycle(Task<UpdateSourceRegistryLoadResult> read)
+    {
+        internal Task<UpdateSourceRegistryLoadResult> Read { get; } = read;
+        // Guard: _gate protects this flag even after the slot retires the read.
+        internal bool Abandoned { get; set; }
+    }
 }
