@@ -69,12 +69,14 @@ public sealed class RepositoryCrashTests
             Assert.Equal(fixture.Package.Files.Count + 3,
                 Directory.EnumerateFiles(observed, "*", SearchOption.AllDirectories).Count());
             process.Kill(entireProcessTree: true);
-            await process.WaitForExitAsync(TestContext.Current.CancellationToken);
+            // WaitForExitAsync can return once the exit code is set. Windows closes the probe's handles after that
+            // and signals the process object last. The restart must not meet those handles, so wait for the signal.
+            Assert.True(process.WaitForExit(SignalWait.DefaultWatchdog), "The stopped probe root was not signaled.");
             await Task.WhenAll(stdout, stderr);
-            await WaitForTreeAsync(fixture, process, Path.Combine(fixture.ManagedRoot, ".staging"), TestContext.Current.CancellationToken);
+            AssertTreeAcquirable(fixture, process, Path.Combine(fixture.ManagedRoot, ".staging"));
             if (afterPromotion)
             {
-                await WaitForTreeAsync(fixture, process, fixture.VersionRoot, TestContext.Current.CancellationToken);
+                AssertTreeAcquirable(fixture, process, fixture.VersionRoot);
             }
             await AssertInventoryAfterHardStopAsync(fixture, observed, afterPromotion);
             var restarted = await fixture.InstallAsync();
@@ -92,28 +94,16 @@ public sealed class RepositoryCrashTests
         }
     }
 
-    private static async Task WaitForTreeAsync(RepositoryFixture fixture, Process probe, string root, CancellationToken cancellationToken)
+    // The signaled probe root holds no handle, so the tree must be free at once. A failure names a holder that is not the probe.
+    private static void AssertTreeAcquirable(RepositoryFixture fixture, Process probe, string root)
     {
-        long started = TimeProvider.System.GetTimestamp();
-        WindowsStableCustodyResult acquired;
-        do
+        WindowsStableCustodyResult acquired = WindowsStablePathCustody.TryAcquireImmutableTree(root,
+            fixture.Repository.TreeLimits, TestContext.Current.CancellationToken);
+        if (!acquired.IsAcquired)
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            acquired = WindowsStablePathCustody.TryAcquireImmutableTree(root,
-                fixture.Repository.TreeLimits, cancellationToken);
-            if (acquired.IsAcquired)
-            {
-                acquired.Custody!.Dispose();
-                return;
-            }
-            if (acquired.Issue != WindowsStableCustodyIssue.Contended)
-            {
-                Assert.Fail(DescribeRestartFailure(fixture, probe, "Tree acquisition failed: " + acquired.Issue));
-            }
-            await Task.Yield();
+            Assert.Fail(DescribeRestartFailure(fixture, probe, "Tree acquisition failed: " + acquired.Issue));
         }
-        while (TimeProvider.System.GetElapsedTime(started) < SignalWait.DefaultWatchdog);
-        Assert.Fail(DescribeRestartFailure(fixture, probe, "Tree acquisition timed out: " + acquired.Issue));
+        acquired.Custody!.Dispose();
     }
 
     // An exception is reduced to its HResult and its source file names and lines. Its message can hold a machine path.
