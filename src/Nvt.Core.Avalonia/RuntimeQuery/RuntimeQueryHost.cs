@@ -21,7 +21,10 @@ public sealed class RuntimeQueryHost
         _factory = factory;
     }
 
-    /// <summary>Creates and starts one server under a lock, or does nothing when one is already present.</summary>
+    /// <summary>
+    /// Creates one server under a lock, or does nothing when one is already present. It starts at once, or after a
+    /// stop that is still running: that server holds the pipe until then.
+    /// </summary>
     public void Start()
     {
         lock (_sync)
@@ -31,8 +34,32 @@ public sealed class RuntimeQueryHost
                 return;
             }
 
-            _server = _factory();
-            _server.Start();
+            var server = _factory();
+            _server = server;
+            if (_stopTask.IsCompleted)
+            {
+                server.Start();
+            }
+            else
+            {
+                _ = _stopTask.ContinueWith(
+                    _ => StartIfStillCurrent(server),
+                    CancellationToken.None,
+                    TaskContinuationOptions.None,
+                    TaskScheduler.Default);
+            }
+        }
+    }
+
+    private void StartIfStillCurrent(RuntimeQueryIpcServer server)
+    {
+        lock (_sync)
+        {
+            // A later stop has already disposed this server.
+            if (ReferenceEquals(_server, server))
+            {
+                server.Start();
+            }
         }
     }
 
@@ -44,7 +71,9 @@ public sealed class RuntimeQueryHost
             if (_server is { } server)
             {
                 _server = null;
-                _stopTask = server.DisposeAsync().AsTask();
+                var disposal = server.DisposeAsync().AsTask();
+                // A server that was still waiting to start must not hide the stop it was waiting for.
+                _stopTask = _stopTask.IsCompleted ? disposal : Task.WhenAll(_stopTask, disposal);
             }
 
             return _stopTask;
