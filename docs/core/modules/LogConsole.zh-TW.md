@@ -181,6 +181,7 @@ Paused 固定原有列位置，新列排在後面。
 新增 raw events 的計數包含只增加去重次數的事件。
 此計數涵蓋 pause watermark 之後仍保留的 matching events，已淘汰事件另列 EvictedCount。
 閱讀 anchor 被淘汰時，依暫停時凍結的列順序選第一個仍存在的後繼列。
+暫停後才到達的閱讀 anchor 不在凍結順序內，改用它的序號定位。
 暫停時 relative time 使用固定 PausedAt。
 
 Level counts 只套來源條件，source counts 只套等級條件。
@@ -353,6 +354,7 @@ callback 返回後才釋放 lease；callback 內重入 dispatcher 也不會提�
 的短暫期間，可用性可能為 true。執行命令時會以新擷取重新驗證，狀態已變就不交付任何內容。
 `ConsoleListView` 的 `Projection` 與 `ViewState` 必須來自指派給 `Controller` 的同一個控制器，
 不一致會讓命令作用在檢視沒有顯示的列上。
+只有 store 新增紀錄時不拒絕這次更新：先發布已擷取的結果，其餘由排入的下一次更新處理。
 
 列表借用 `Projection`，透過 `RequestViewState(state)` 回報不可變的意圖，不直接修改
 控制器輸入，也不 Dispose 借用的投影。`Pause(rowId, textOffset, pixelOffset)` 保存閱讀

@@ -191,6 +191,32 @@ public sealed class ConsoleProjectionTests
         Assert.Equal(new ConsoleRowId(expectedId, true), projection.ResolvedAnchorId);
     }
 
+    /// <summary>A filtered anchor that arrived after the pause resolves to its successor, not the first row.</summary>
+    [Fact]
+    public void FilteredAnchorFromAfterPauseResolvesByPosition()
+    {
+        using var store = LogStoreTests.CreateStore();
+        store.Add(LogLevel.Info, "app", "keep first");
+        store.Add(LogLevel.Info, "app", "keep second");
+        using var before = Project(store);
+        var paused = new ConsoleViewState().Pause(before, before.Rows[0].Id);
+        store.Add(LogLevel.Info, "app", "drop");
+        store.Add(LogLevel.Info, "app", "keep later");
+        using var snapshot = LogStoreTests.Capture(store);
+        using var unfiltered = ConsoleProjector.Project(snapshot, new ConsoleFilter(), paused);
+        var follow = (ConsoleFollow.Paused)paused.Follow;
+        var scrolled = paused with
+        {
+            Follow = new ConsoleFollow.Paused(follow.Anchor with
+            {
+                RowId = unfiltered.Rows[2].Id,
+                Sequence = unfiltered.Rows[2].LastSequence,
+            }, follow.PausedAt),
+        };
+        using var projection = ConsoleProjector.Project(snapshot, new ConsoleFilter { SearchText = "keep" }, scrolled);
+        Assert.Equal(unfiltered.Rows[3].Id, projection.ResolvedAnchorId);
+    }
+
     /// <summary>A pause without a row identity leaves the projector's resolved anchor absent.</summary>
     [Fact]
     public void PauseWithoutRowIdLeavesAnchorUnresolved()
