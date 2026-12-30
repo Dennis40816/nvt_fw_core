@@ -720,6 +720,7 @@ HTTPS 登錄接受位址字串與位元組上限，大小等於上限時仍可�
 Registry commit 順序為：擁有 generation → 精確 writer → durable reload → 完整 snapshot 比對 → pin 與 fence 檢查 → registry reload 並比對精確 revision／digest → 再次 anti-rollback → candidate readmission → 完整 catalog、package、candidate 比對 → 最後 fence → conditional save → publication。Revision／digest 相同且 source／pin 不變時，保留原 durable 物件並零 save；manual commit 保留獨立的 fence-before-reload 順序。
 
 系統以 `CancellationTokenSource` 實例辨識目前的檢查。過時的檢查即使完成，也無法發布結果或用掉本次工作階段的提示機會。呼叫端取消時，只會結束自己仍持有的檢查。手動檢查保留完整的更新清單。自動檢查選取符合 `Notify` 條件的最新項目，且僅在驗證通過、版本比目前更新時提示，每個工作階段最多一次。
+caller 取消後才失敗的讀取以取消結束，上一次的結果不變。
 
 Replica 機制保留 1–8 個 port 與固定 45 秒預設值：最高有效 revision 勝出；registry ID 或最高 revision 的 digest 衝突即拒絕；相同 publication 選第一個 replica；全部失敗時回傳 primary issue，observation 從 1 起算。Timeout 放棄等待該次 read，在其完成前不啟動另一個 read，觀察最終失敗並退役；caller cancellation 不取消底層 port read。
 
