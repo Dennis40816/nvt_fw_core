@@ -160,13 +160,12 @@ internal sealed class ConsoleRowInteraction
 
     private void Navigate(int index, KeyEventArgs e)
     {
-        var page = Math.Max(1, (int)(_host.Viewport.Height / _host.ScrollSize.Height));
         var next = e.Key switch
         {
             Key.Up => index - 1,
             Key.Down => index + 1,
-            Key.PageUp => index - page,
-            Key.PageDown => index + page,
+            Key.PageUp => _host.PageTarget(index, -1),
+            Key.PageDown => _host.PageTarget(index, 1),
             Key.Home => 0,
             _ => _view.Projection!.Rows.Length - 1,
         };

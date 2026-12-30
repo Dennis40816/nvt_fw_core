@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
+using System.Collections.Immutable;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -488,6 +489,30 @@ public sealed class ConsoleRowInteractionTests
         scene.Click(4);
         scene.Key(key);
         Assert.Equal(expected, scene.View.RowInteraction!.FocusedEntry);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(Key.PageDown, 1)]
+    [InlineData(Key.PageUp, -1)]
+    public void PagingOverExpandedRowsMovesOneViewport(Key key, int direction)
+    {
+        using var scene = new ConsoleInteractionScene(count: 40, message: "first\nsecond\nthird");
+        scene.Controller.RequestViewState(scene.Controller.ViewState with
+        { ExpandedIds = Enumerable.Range(1, 40).Select(value => new ConsoleRowId(value)).ToImmutableHashSet() });
+        var host = ConsoleInteractionWindow.Host(scene.View);
+        ConsoleInteractionWindow.Pump(scene.Window);
+        host.Offset = default;
+        ConsoleInteractionWindow.Pump(scene.Window);
+        scene.View.Focus(NavigationMethod.Tab);
+        // Home and End focus a row without the click that would collapse it.
+        scene.SendKey(direction > 0 ? Key.Home : Key.End);
+        var start = scene.View.RowInteraction!.FocusedEntry!.Value;
+        var whole = (long)(host.Viewport.Height / scene.Row(start).Bounds.Height);
+        Assert.InRange(whole, 2, 8);
+
+        scene.SendKey(key);
+
+        Assert.Equal(start + (direction * whole), scene.View.RowInteraction!.FocusedEntry);
     }
 
     [AvaloniaTheory]

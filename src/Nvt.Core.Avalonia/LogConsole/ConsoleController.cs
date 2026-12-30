@@ -242,7 +242,7 @@ public sealed class ConsoleController : INotifyPropertyChanged, IDisposable
     {
         _dispatcher.VerifyAccess();
         if (!IsActive) return null;
-        var version = CommandStateVersion;
+        var version = InputVersion;
         _commandProjectionCaptures++;
         LogSnapshot snapshotLease;
         try { snapshotLease = _store.CaptureSnapshot(); }
@@ -261,8 +261,8 @@ public sealed class ConsoleController : INotifyPropertyChanged, IDisposable
     internal bool IsCommandStateCurrent(long version, ConsoleProjection projection)
     {
         var lifecycle = ReadLifecycle();
-        if (!lifecycle.Active || lifecycle.Version != version) return false;
-        // Snapshot capture performs no content reads. History can publish before Changed reaches us.
+        if (!lifecycle.Active || InputVersion != version) return false;
+        // Snapshot capture performs no content reads. Clear can publish before Changed reaches us.
         LogSnapshot snapshot;
         try { snapshot = _store.CaptureSnapshot(); }
         catch (ObjectDisposedException error) when (error.ObjectName == typeof(LogStore).FullName)
@@ -275,14 +275,15 @@ public sealed class ConsoleController : INotifyPropertyChanged, IDisposable
             lock (_workGate)
             {
                 _lifecycleLockReads++;
-                return !_disposed && _stateVersion == version && snapshot.Version == projection.Version
+                return !_disposed && _stateVersion - _storeChanges == version
                     && snapshot.Generation == projection.Generation && _store.IsCurrent(projection.Generation);
             }
         }
     }
 
     private void InvalidateCommandState() { lock (_workGate) _stateVersion++; }
-    private long RefreshInputVersion() { lock (_workGate) return _stateVersion - _storeChanges; }
+    // The controller inputs alone. Appended entries do not count, or nothing could be copied while logging.
+    internal long InputVersion { get { lock (_workGate) return _stateVersion - _storeChanges; } }
 
     private sealed record ProjectionLease(ConsoleProjection Projection, LogSnapshot Snapshot) : IDisposable
     {
@@ -373,11 +374,11 @@ public sealed class ConsoleController : INotifyPropertyChanged, IDisposable
         LogSnapshot? snapshot = null;
         try
         {
-            var inputs = RefreshInputVersion();
+            var inputs = InputVersion;
             snapshot = _store.CaptureSnapshot();
             next = ConsoleProjector.Project(snapshot, _filter, _viewState, Options);
             // Entries that arrived meanwhile do not discard the result: continuous logging would never publish.
-            if (RefreshInputVersion() != inputs)
+            if (InputVersion != inputs)
             {
                 Schedule(true, retry: true);
                 return false;

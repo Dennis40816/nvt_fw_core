@@ -859,9 +859,10 @@ Row menus use `ConsoleMenuBuilder` and controller commands: copy message, row or
 filter by this source or level; and open link (with a submenu for multiple links). Disabled entries show a reason
 through the existing tooltip service, including while disabled. Commands retain identities and revalidate the
 row, generation, target and adapter against a fresh snapshot and current filter/selection before executing,
-without waiting for display refresh. A single controller state version fences every copy and open operation,
+without waiting for display refresh. A single controller input version fences every copy and open operation,
 including projection reads, formatting and adapter availability callbacks. Changes to filter, search, selection,
-reading state, export options or history cancel delivery, even if a callback restores the original inputs.
+reading state or export options, and Clear, cancel delivery, even if a callback restores the original inputs.
+New store entries do not cancel it, so a copy still delivers while logging continues.
 After formatting, selection copy indexes the fresh projection by row ID once. It checks visibility,
 membership and selection for every selected row, including those beyond the clipboard limit.
 Detach releases row-menu delegates and subscribers; Dispose also releases
@@ -899,6 +900,7 @@ Alt cancels the key gestures.
 The list does not store the value. A host saves it in the `ZoomChanged` handler and assigns it when it builds the view.
 
 The list has one Tab entry. Up/Down, PageUp/PageDown and Home/End move row focus; Shift extends selection.
+PageUp/PageDown move by one viewport of pixels, so expanded rows are not skipped.
 Enter/Space toggles expansion, Ctrl+C copies, Escape closes the row menu before clearing selection,
 and Ctrl+End requests Resume. Shift+F10 and Menu open the focused row menu. Keys route through commands
 and do not intercept TextBox editing or toolbar shortcuts. Realized rows use Core's keyboard-only Focus B

@@ -86,7 +86,7 @@ public sealed class ConsoleCommandReentrancyTests
     }
 
     [AvaloniaFact]
-    public void RowCopyRejectsHistoryPublicationDuringFormatting()
+    public void RowCopyDeliversWhenEntriesArriveDuringFormatting()
     {
         using var fixture = new ConsoleTestStore();
         using var content = new ConsoleMeasureContent("message");
@@ -96,7 +96,22 @@ public sealed class ConsoleCommandReentrancyTests
         using var controller = fixture.Controller(clipboard: adapters);
         content.OnRead = () => { fixture.Store.Add(LogLevel.Info, "dxf", "later"); fixture.Fence(); };
         controller.RowCommands.Create(ConsoleRowAction.CopyRow, new(1)).Execute(null);
-        Assert.Empty(adapters.Copied);
+        Assert.Contains("message", Assert.Single(adapters.Copied), StringComparison.Ordinal);
+    }
+
+    [AvaloniaFact]
+    public void SelectionCopyDeliversWhenEntriesArriveDuringFormatting()
+    {
+        using var fixture = new ConsoleTestStore();
+        using var content = new ConsoleMeasureContent("message");
+        fixture.Store.Add(new LogWrite(LogLevel.Info, "app", content));
+        fixture.Fence();
+        var adapters = new ConsoleInteractionAdapters();
+        using var controller = fixture.Controller(clipboard: adapters);
+        controller.RequestViewState(controller.ViewState with { Selection = [1] });
+        content.OnRead = () => { fixture.Store.Add(LogLevel.Info, "dxf", "later"); fixture.Fence(); };
+        controller.CopySelectionCommand.Execute(null);
+        Assert.Contains("message", Assert.Single(adapters.Copied), StringComparison.Ordinal);
     }
 
     [AvaloniaTheory]

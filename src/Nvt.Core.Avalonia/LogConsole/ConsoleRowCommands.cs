@@ -60,7 +60,7 @@ internal sealed class ConsoleRowCommands
     private bool CopySelected()
     {
         if (_lifetime is not { Controller: var controller } || controller.Clipboard is null) return false;
-        var version = controller.CommandStateVersion;
+        var version = controller.InputVersion;
         using var projection = controller.CaptureCommandProjection();
         if (projection is null) return false;
         var rows = projection.Rows.Where(row => ConsoleRowSelection.Contains(row, controller.ViewState)).ToArray();
@@ -117,7 +117,7 @@ internal sealed class ConsoleRowCommands
     private bool Execute(ConsoleRowAction action, ConsoleRowId id, LinkTarget? target, Action? toggle)
     {
         if (_lifetime is not { Controller: var controller }) return false;
-        var version = controller.CommandStateVersion;
+        var version = controller.InputVersion;
         using var projection = controller.CaptureCommandProjection();
         var row = projection?.Rows.FirstOrDefault(row => row.Id == id);
         if (Reason(controller, action, row, target, controller.GetCommandLinks) is not null || row is null

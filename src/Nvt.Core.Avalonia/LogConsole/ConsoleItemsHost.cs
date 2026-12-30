@@ -313,6 +313,16 @@ internal sealed class ConsoleItemsHost : Panel, ILogicalScrollable
         return Math.Clamp(index, 0, Math.Max(0, ItemsSource.Count - 1));
     }
 
+    // The row one viewport of pixels away. Expanded rows are taller than the row height, so rows cannot be counted.
+    internal int PageTarget(int index, int direction)
+    {
+        var y = _tops[index] + (direction * Viewport.Height);
+        var target = FindRow(y);
+        // Going up, take the first row that starts inside the page.
+        if (direction < 0 && _tops[target] < y) target++;
+        return direction < 0 ? Math.Min(target, index - 1) : Math.Max(target, index + 1);
+    }
+
     private (int Index, double Inset) CaptureReadingPosition()
     {
         var index = FindRow(Offset.Y);

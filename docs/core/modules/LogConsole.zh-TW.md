@@ -733,9 +733,9 @@ Ctrl-left 的按下與放開必須命中同一 target，途中不能超過既有
 展開／收合，依來源或等級篩選，以及開啟連結（多個連結使用子選單）。
 停用項目透過既有 tooltip service 顯示原因，包含 disabled 狀態。
 Command 只保留身分，執行前以新快照及目前 filter／selection 重新驗證列、generation、target 與 adapter，
-不等待畫面更新。所有複製及開啟操作共用 controller 的單一狀態版本 fence，涵蓋投影讀取、
-格式化及 adapter 能力回呼。Filter、搜尋、選取、閱讀狀態、匯出選項或歷史改變時取消交付，
-即使回呼還原原始輸入也一樣。複製選取內容時，格式化後會依列 ID 為最新投影建立一次索引，
+不等待畫面更新。所有複製及開啟操作共用 controller 的單一輸入版本 fence，涵蓋投影讀取、
+格式化及 adapter 能力回呼。Filter、搜尋、選取、閱讀狀態、匯出選項改變或 Clear 時取消交付，
+即使回呼還原原始輸入也一樣。store 只是新增紀錄時不取消，所以持續寫 log 時仍能複製。複製選取內容時，格式化後會依列 ID 為最新投影建立一次索引，
 再逐一核對每個已選取列的可見性、成員與選取狀態，包含超出剪貼簿上限的列。
 Detach 釋放列選單 commands 的 delegates 與 subscribers；Dispose 也釋放 copy-selection command。
 選單標籤使用 `Nvt.Console.List.Menu.*` 的英文預設及與其他列表文字相同的宿主 resource override／fallback。
@@ -769,6 +769,7 @@ Detach 釋放列選單 commands 的 delegates 與 subscribers；Dispose 也釋�
 列表不儲存這個值。宿主在 `ZoomChanged` 處理常式中儲存，建立檢視時再指派回來。
 
 列表只有一個 Tab 入口。Up／Down、PageUp／PageDown 與 Home／End 移動列焦點；Shift 延伸選取。
+PageUp／PageDown 依一個可視高度移動，展開的列不會被跳過。
 Enter／Space 切換展開，Ctrl+C 複製，Escape 先關閉列選單，再清除選取；Ctrl+End 要求 Resume。
 Shift+F10 與 Menu 鍵開啟目前列選單。操作透過 commands，不攔截 TextBox 文字編輯或工具列快捷鍵。
 已實現列使用 Core 只在鍵盤焦點顯示的 Focus B adorner，不加入 Tab 順序；回收焦點列時回到列表入口。
