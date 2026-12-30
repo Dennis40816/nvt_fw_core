@@ -223,6 +223,7 @@ New matching raw events include duplicate increments.
 The new-event count covers retained events after the pause watermark.
 Evicted events are reported separately.
 An evicted reading anchor resolves to the first surviving successor in the frozen paused order.
+A reading anchor that arrived after the pause is not in that order, so it resolves by its sequence.
 Relative time freezes at `PausedAt`.
 
 Level counts apply only the source filter.

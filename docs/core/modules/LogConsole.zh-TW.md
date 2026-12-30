@@ -181,6 +181,7 @@ Paused 固定原有列位置，新列排在後面。
 新增 raw events 的計數包含只增加去重次數的事件。
 此計數涵蓋 pause watermark 之後仍保留的 matching events，已淘汰事件另列 EvictedCount。
 閱讀 anchor 被淘汰時，依暫停時凍結的列順序選第一個仍存在的後繼列。
+暫停後才到達的閱讀 anchor 不在凍結順序內，改用它的序號定位。
 暫停時 relative time 使用固定 PausedAt。
 
 Level counts 只套來源條件，source counts 只套等級條件。
