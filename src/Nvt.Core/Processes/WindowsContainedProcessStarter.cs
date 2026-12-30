@@ -46,35 +46,17 @@ internal static partial class WindowsContainedProcessStarter
         bool resumed = false;
         try
         {
-            var inheritedEnvironment = new Dictionary<string, string?>(
-                startInfo.Environment,
-                StringComparer.OrdinalIgnoreCase);
-            DuplicateInheritedHandles(inheritedHandles, duplicates, inheritedEnvironment);
-
-            bool inheritHandles = duplicates.Count != 0;
-            var startupInfo = new StartupInfoEx
-            {
-                StartupInfo = new StartupInfo
-                {
-                    Size = checked((uint)(inheritHandles
-                        ? Marshal.SizeOf<StartupInfoEx>()
-                        : Marshal.SizeOf<StartupInfo>())),
-                },
-            };
-            uint creationFlags = CreateSuspended | CreateUnicodeEnvironment;
-            if (startInfo.CreateNoWindow)
-            {
-                creationFlags |= CreateNoWindow;
-            }
-            if (inheritHandles)
-            {
-                InitializeHandleAttributes(duplicates, ref attributeList, ref handleList);
-                startupInfo.AttributeList = attributeList;
-                creationFlags |= ExtendedStartupInfoPresent;
-            }
-
-            environment = Marshal.StringToHGlobalUni(CreateEnvironmentBlock(inheritedEnvironment));
-            commandLine = Marshal.StringToHGlobalUni(CreateCommandLine(startInfo));
+            // Publish each allocation to this scope so finally also sees partial preparation.
+            StartupInfoEx startupInfo = PrepareNativeStart(
+                startInfo,
+                inheritedHandles,
+                duplicates,
+                ref attributeList,
+                ref handleList,
+                ref environment,
+                ref commandLine,
+                out bool inheritHandles,
+                out uint creationFlags);
             beforeFinalValidationForTesting?.Invoke();
             if (!validateImmediatelyBeforeCreate())
             {
@@ -118,34 +100,96 @@ internal static partial class WindowsContainedProcessStarter
         }
         finally
         {
-            if (processInformation.Thread is not 0 and not -1)
+            ReleaseStartResources(
+                processInformation,
+                duplicates,
+                attributeList,
+                handleList,
+                environment,
+                commandLine);
+        }
+    }
+
+    [SupportedOSPlatform("windows")]
+    private static StartupInfoEx PrepareNativeStart(
+        ProcessStartInfo startInfo,
+        IReadOnlyList<ProcessInheritedHandle> inheritedHandles,
+        List<SafeFileHandle> duplicates,
+        ref IntPtr attributeList,
+        ref IntPtr handleList,
+        ref IntPtr environment,
+        ref IntPtr commandLine,
+        out bool inheritHandles,
+        out uint creationFlags)
+    {
+        var inheritedEnvironment = new Dictionary<string, string?>(
+            startInfo.Environment,
+            StringComparer.OrdinalIgnoreCase);
+        DuplicateInheritedHandles(inheritedHandles, duplicates, inheritedEnvironment);
+
+        inheritHandles = duplicates.Count != 0;
+        var startupInfo = new StartupInfoEx
+        {
+            StartupInfo = new StartupInfo
             {
-                _ = CloseHandle(processInformation.Thread);
-            }
-            if (processInformation.Process is not 0 and not -1)
-            {
-                _ = CloseHandle(processInformation.Process);
-            }
-            if (attributeList != IntPtr.Zero)
-            {
-                ReleaseAttributeList(attributeList);
-            }
-            if (handleList != IntPtr.Zero)
-            {
-                Marshal.FreeHGlobal(handleList);
-            }
-            if (environment != IntPtr.Zero)
-            {
-                Marshal.FreeHGlobal(environment);
-            }
-            if (commandLine != IntPtr.Zero)
-            {
-                Marshal.FreeHGlobal(commandLine);
-            }
-            foreach (SafeFileHandle duplicate in duplicates)
-            {
-                duplicate.Dispose();
-            }
+                Size = checked((uint)(inheritHandles
+                    ? Marshal.SizeOf<StartupInfoEx>()
+                    : Marshal.SizeOf<StartupInfo>())),
+            },
+        };
+        creationFlags = CreateSuspended | CreateUnicodeEnvironment;
+        if (startInfo.CreateNoWindow)
+        {
+            creationFlags |= CreateNoWindow;
+        }
+        if (inheritHandles)
+        {
+            InitializeHandleAttributes(duplicates, ref attributeList, ref handleList);
+            startupInfo.AttributeList = attributeList;
+            creationFlags |= ExtendedStartupInfoPresent;
+        }
+
+        environment = Marshal.StringToHGlobalUni(CreateEnvironmentBlock(inheritedEnvironment));
+        commandLine = Marshal.StringToHGlobalUni(CreateCommandLine(startInfo));
+        return startupInfo;
+    }
+
+    [SupportedOSPlatform("windows")]
+    private static void ReleaseStartResources(
+        ProcessInformation processInformation,
+        List<SafeFileHandle> duplicates,
+        IntPtr attributeList,
+        IntPtr handleList,
+        IntPtr environment,
+        IntPtr commandLine)
+    {
+        if (processInformation.Thread is not 0 and not -1)
+        {
+            _ = CloseHandle(processInformation.Thread);
+        }
+        if (processInformation.Process is not 0 and not -1)
+        {
+            _ = CloseHandle(processInformation.Process);
+        }
+        if (attributeList != IntPtr.Zero)
+        {
+            ReleaseAttributeList(attributeList);
+        }
+        if (handleList != IntPtr.Zero)
+        {
+            Marshal.FreeHGlobal(handleList);
+        }
+        if (environment != IntPtr.Zero)
+        {
+            Marshal.FreeHGlobal(environment);
+        }
+        if (commandLine != IntPtr.Zero)
+        {
+            Marshal.FreeHGlobal(commandLine);
+        }
+        foreach (SafeFileHandle duplicate in duplicates)
+        {
+            duplicate.Dispose();
         }
     }
 
