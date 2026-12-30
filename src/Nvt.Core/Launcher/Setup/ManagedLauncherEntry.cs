@@ -43,7 +43,7 @@ public sealed class ManagedLauncherEntryCoordinator
     /// <summary>Delay before Presentation may show non-blocking startup progress.</summary>
     public static readonly TimeSpan ProgressDelay = TimeSpan.FromMilliseconds(250);
 
-    /// <summary>Anti-hang guard for each supervised startup operation.</summary>
+    /// <summary>Anti-hang guard for one admission, state-writer or application READY wait.</summary>
     public static readonly TimeSpan StartupHangGuard = TimeSpan.FromSeconds(60);
 
     /// <summary>Observation reserved for cleanup after failure or cancellation.</summary>
