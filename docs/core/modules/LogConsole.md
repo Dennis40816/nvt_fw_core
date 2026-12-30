@@ -438,6 +438,7 @@ published projection. Executing a command validates against a fresh capture and 
 nothing when the state changed. `ConsoleListView.Projection` and `ViewState` must come from
 the controller assigned to `Controller`; a mismatch makes the commands act on rows the view
 does not show.
+New store entries alone do not reject a refresh: it publishes the captured result and the queued refresh picks up the rest.
 
 The list borrows `Projection` and reports immutable intents through
 `RequestViewState(state)`. It does not dispose that projection or mutate controller

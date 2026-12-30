@@ -68,6 +68,25 @@ public sealed class RuntimeQueryIpcClientTests
         await serverTask.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
     }
 
+    /// <summary>A peer that does not read the request in time gives the timeout, not a client error.</summary>
+    [Fact]
+    public async Task SendRequestWhenThePeerDoesNotReadTheRequestReturnsTimeout()
+    {
+        var pipeName = RuntimeQueryTestValues.NewPipeName();
+        await using var peer = RuntimeQueryTestValues.CreatePeer(pipeName);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        var connected = peer.WaitForConnectionAsync(timeout.Token);
+        // Larger than any pipe buffer, so the write is still pending when the budget ends.
+        var request = new RuntimeQueryRequest("1", "probe", new Dictionary<string, string> { ["payload"] = new('x', 1 << 20) });
+
+        RuntimeQueryResponseEnvelope response = await Task.Run(() => RuntimeQueryIpcClient.SendRequest(
+            pipeName, request, 1000, RuntimeQueryTestValues.NfhError))
+            .WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+
+        Assert.Equal(RuntimeQueryResponseEnvelope.Failure("IPC_TIMEOUT", "Runtime query did not complete within timeout."), response);
+        await connected;
+    }
+
     /// <summary>
     /// Connection time is deducted from the later request/response budget. The source used a 1500 ms budget and a
     /// 900 ms connection delay. This port doubles both, so the request write keeps a wide margin under load. Without
