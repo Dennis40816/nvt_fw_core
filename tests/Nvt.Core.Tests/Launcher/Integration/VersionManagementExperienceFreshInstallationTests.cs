@@ -67,6 +67,30 @@ public sealed partial class VersionManagementExperienceFreshInstallationTests
         AssertNoFreshMutation(store, repository);
     }
 
+    /// <summary>A list above the consumer limit is rejected before any catalog or package is read.</summary>
+    [Fact]
+    public async Task RegistryAboveConsumerLimitIsRejectedBeforeCatalogContact()
+    {
+        using var store = new MemoryStateStore(FreshState());
+        var registry = new SequenceRegistrySource(IntegrationTestData.Success(IntegrationTestData.Snapshot(
+            entries: [IntegrationTestData.Entry(), IntegrationTestData.Entry(1, UpdateSourceRegistryEntryStatus.Available)])));
+        var repository = new HealthyRepository();
+        var catalog = new PathCatalogSource();
+        using VersionManagementExperience experience = VersionManagementExperienceTestFactory.Create(
+            ManagedAppVersion.Parse("0.10.5"), "managed-root", store, catalog, repository, registry,
+            limits: new VersionManagementLimits(128, 134_217_728, 65_536, 512, 1, 128));
+
+        FreshInstallationCandidateResult inspected = await experience.InspectFreshInstallationAsync(TestContext.Current.CancellationToken);
+        FreshInstallationCandidateResult reverified = await experience.ReverifyFreshInstallationAsync(
+            ExpectedFreshCandidate(), TestContext.Current.CancellationToken);
+
+        AssertFreshFailure(FreshInstallationCandidateIssue.SourceRejected, inspected);
+        AssertFreshFailure(FreshInstallationCandidateIssue.SourceRejected, reverified);
+        Assert.Empty(catalog.LoadedRoots);
+        Assert.Equal(0, repository.VerifyCount);
+        AssertNoFreshMutation(store, repository);
+    }
+
     /// <summary>An undefined issue throws the exact frozen exception in either operation.</summary>
     [Fact]
     public async Task UndefinedRegistryIssueRetainsLiteralException()
