@@ -46,9 +46,9 @@ public static partial class ConsoleLinkScanner
         return Scan(content);
     }
 
-    private static LinkTarget ParsePath(string value)
+    private static LinkTarget ParsePath(string value, int suffixSearchStart = 0)
     {
-        var suffix = SuffixPattern().Match(value);
+        var suffix = SuffixPattern().Match(value, suffixSearchStart);
         int? line = null;
         int? column = null;
         if (suffix.Success && int.TryParse(suffix.Groups["line"].Value, out var parsedLine))
