@@ -133,6 +133,38 @@ public sealed class ReplicaReadLifecycleTests
         }
     }
 
+    /// <summary>A later waiter must reject a shared read retired before its own deadline.</summary>
+    [Fact]
+    public async Task LaterWaiterRejectsAbandonedReadAfterRetirement()
+    {
+        var primary = new GatedRegistry();
+        var clock = Clock();
+        var registry = new ReplicatedUpdateSourceRegistry([primary], TimeSpan.FromSeconds(45), clock);
+        CancellationToken token = TestContext.Current.CancellationToken;
+        UpdateSourceRegistrySnapshot publication = Snapshot();
+        Task<UpdateSourceRegistryLoadResult>? fresh = null;
+
+        Task<UpdateSourceRegistryLoadResult> first = registry.LoadAsync(token).AsTask();
+        await primary.Started.Task.WaitAsync(token);
+        clock.Advance(TimeSpan.FromSeconds(10));
+        // Starting the next load retires the completed read before the second waiter checks it,
+        // even if the slot's retirement continuation has not run yet.
+        Task<UpdateSourceRegistryLoadResult> second = LoadWithResumeActionAsync(
+            registry, () => fresh = registry.LoadAsync(token).AsTask());
+        clock.Advance(TimeSpan.FromSeconds(35));
+        UpdateSourceRegistryLoadResult timedOut = await first;
+        clock.Advance(TimeSpan.FromSeconds(5));
+        primary.Completion.SetResult(Success(publication));
+        UpdateSourceRegistryLoadResult joined = await second;
+
+        Assert.Equal(UpdateSourceRegistryLoadIssue.RegistryTimedOut, timedOut.Issue);
+        Assert.Equal(UpdateSourceRegistryLoadIssue.RegistryTimedOut, joined.Issue);
+        Assert.Null(joined.Snapshot);
+        Assert.NotNull(fresh);
+        Assert.Same(publication, (await fresh).Snapshot);
+        Assert.Equal(2, primary.LoadCount);
+    }
+
     /// <summary>A completed abandoned read is retired and one new physical read can recover.</summary>
     [Fact]
     public async Task CompletedAbandonedReadAllowsOneFreshPhysicalRead()
@@ -269,5 +301,21 @@ public sealed class ReplicaReadLifecycleTests
         {
             _ = primary.Completion.TrySetResult(Success(Snapshot()));
         }
+    }
+
+    private static async Task<UpdateSourceRegistryLoadResult> LoadWithResumeActionAsync(
+        ReplicatedUpdateSourceRegistry registry, Action onResume)
+    {
+        // Only the first entry into this waiter's execution context should run the action.
+        Action? pending = onResume;
+        var waiter = new AsyncLocal<bool>(change =>
+        {
+            if (change.ThreadContextChanged && change.CurrentValue)
+            {
+                Interlocked.Exchange(ref pending, null)?.Invoke();
+            }
+        });
+        waiter.Value = true;
+        return await registry.LoadAsync(TestContext.Current.CancellationToken);
     }
 }
