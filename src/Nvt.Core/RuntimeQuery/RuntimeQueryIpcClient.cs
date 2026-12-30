@@ -40,6 +40,7 @@ public static class RuntimeQueryIpcClient
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(timeoutMs);
         ArgumentNullException.ThrowIfNull(error);
 
+        CancellationToken budget = default;
         try
         {
             using var client = new NamedPipeClientStream(
@@ -54,6 +55,7 @@ public static class RuntimeQueryIpcClient
 
             using var timeoutCts = new CancellationTokenSource(GetRemainingTimeout(timeoutMs, startedAt));
             var cancellationToken = timeoutCts.Token;
+            budget = cancellationToken;
             using var reader = new StreamReader(
                 client, Encoding.UTF8, detectEncodingFromByteOrderMarks: false, bufferSize: 4096, leaveOpen: true);
             using var writer = new StreamWriter(
@@ -74,9 +76,10 @@ public static class RuntimeQueryIpcClient
                 responseJson, RuntimeQueryProtocol.CompactJsonOptions);
             return response ?? Failure(error, RuntimeQueryFailure.InvalidResponse);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            return Failure(error, ex);
+            // Closing the writer of an abandoned write throws its own error; the spent budget is the cause.
+            return Failure(error, budget.IsCancellationRequested ? new OperationCanceledException(budget) : ex);
         }
     }
 

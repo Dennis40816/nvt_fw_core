@@ -34,6 +34,8 @@ public sealed class ConsoleController : INotifyPropertyChanged, IDisposable
     internal int LifecycleLockReads => Volatile.Read(ref _lifecycleLockReads);
     // _workGate protects the one command state version, including cross-thread store notifications.
     private long _stateVersion;
+    // Store changes are counted inside _stateVersion too; a refresh subtracts them to see only its own inputs.
+    private long _storeChanges;
     internal long CommandStateVersion => ReadLifecycle().Version;
     // All presentation fields and retired leases are UI-thread-only.
     private int _commandProjectionCaptures;
@@ -177,6 +179,18 @@ public sealed class ConsoleController : INotifyPropertyChanged, IDisposable
         VerifyActive();
         ArgumentNullException.ThrowIfNull(state);
         if (_viewState == state) return;
+        // The list stamps a new pause with the capture time of what it shows, which is old after an idle interval.
+        if (_viewState.Follow is ConsoleFollow.Following && state.Follow is ConsoleFollow.Paused paused
+            && paused.PausedAt == _projection.CapturedAt)
+        {
+            try
+            {
+                using var snapshot = _store.CaptureSnapshot();
+                state = state with { Follow = new ConsoleFollow.Paused(paused.Anchor, snapshot.CapturedAt) };
+            }
+            // The app may dispose its store first; the page keeps the last content and can still be scrolled.
+            catch (ObjectDisposedException error) when (error.ObjectName == typeof(LogStore).FullName) { }
+        }
         var selectionChanged = !ReferenceEquals(_viewState.Selection, state.Selection);
         _viewState = state;
         InvalidateCommandState();
@@ -280,6 +294,7 @@ public sealed class ConsoleController : INotifyPropertyChanged, IDisposable
     }
 
     private void InvalidateCommandState() { lock (_workGate) _stateVersion++; }
+    private long RefreshInputVersion() { lock (_workGate) return _stateVersion - _storeChanges; }
 
     private sealed record ProjectionLease(ConsoleProjection Projection, LogSnapshot Snapshot) : IDisposable
     {
@@ -322,7 +337,7 @@ public sealed class ConsoleController : INotifyPropertyChanged, IDisposable
     }
     private void StoreChanged(object? sender, LogChangeSet changes)
     {
-        InvalidateCommandState();
+        lock (_workGate) { _stateVersion++; _storeChanges++; }
         Schedule(true);
     }
     private void Schedule(bool refresh, bool retry = false)
@@ -370,10 +385,11 @@ public sealed class ConsoleController : INotifyPropertyChanged, IDisposable
         LogSnapshot? snapshot = null;
         try
         {
-            var version = CommandStateVersion;
+            var inputs = RefreshInputVersion();
             snapshot = _store.CaptureSnapshot();
             next = ConsoleProjector.Project(snapshot, _filter, _viewState, Options);
-            if (!IsCommandStateCurrent(version, next))
+            // Entries that arrived meanwhile do not discard the result: continuous logging would never publish.
+            if (RefreshInputVersion() != inputs)
             {
                 Schedule(true, retry: true);
                 return false;

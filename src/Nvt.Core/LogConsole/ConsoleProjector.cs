@@ -143,9 +143,11 @@ public static class ConsoleProjector
         ImmutableArray<ConsoleRowId> rowOrder)
     {
         var surviving = rows.Select(row => row.Id).ToHashSet();
+        // A row that arrived after the pause has no place in the frozen order; only its sequence can locate it.
+        var followers = anchor.RowId is { } wanted && !rowOrder.Contains(wanted)
+            ? [] : rowOrder.Skip(rowOrder.IndexOf(anchor.RowId ?? default) + 1);
         return rows.FirstOrDefault(row => row.Id == anchor.RowId)?.Id
-            ?? rowOrder.Skip(rowOrder.IndexOf(anchor.RowId ?? default) + 1).Where(surviving.Contains)
-                .Select(id => (ConsoleRowId?)id).FirstOrDefault()
+            ?? followers.Where(surviving.Contains).Select(id => (ConsoleRowId?)id).FirstOrDefault()
             ?? rows.Where(row => row.LastSequence >= anchor.Sequence).MinBy(row => row.LastSequence)?.Id
             ?? rows.LastOrDefault()?.Id;
     }
