@@ -186,7 +186,7 @@ public sealed partial class LauncherBootstrapCoordinator
             _statePath,
             launcher,
             executableLease,
-            ManagedLauncherEntryCoordinator.StartupHangGuard,
+            ManagedLauncherEntryCoordinator.LauncherReadyGuard,
             cancellationToken).ConfigureAwait(false);
         return start.Outcome switch
         {
@@ -312,7 +312,7 @@ public sealed partial class LauncherBootstrapCoordinator
             _statePath,
             rollback,
             executableLease,
-            ManagedLauncherEntryCoordinator.StartupHangGuard,
+            ManagedLauncherEntryCoordinator.LauncherReadyGuard,
             cancellationToken).ConfigureAwait(false);
         if (start.Outcome != LauncherProcessStartOutcome.Ready)
         {

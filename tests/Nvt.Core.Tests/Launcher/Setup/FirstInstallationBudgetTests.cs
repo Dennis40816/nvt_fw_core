@@ -65,7 +65,7 @@ public sealed class FirstInstallationBudgetTests : FirstInstallationTestSupport
         using InstallHarness harness = await CreateInstallHarnessAsync(timeProvider: time);
         harness.Handoff.CompletionAction = () =>
         {
-            time.Advance(ManagedLauncherEntryCoordinator.StartupHangGuard - TimeSpan.FromTicks(2));
+            time.Advance(TimeSpan.FromSeconds(420) - TimeSpan.FromTicks(2));
             onRead = () =>
             {
                 completionReads++;

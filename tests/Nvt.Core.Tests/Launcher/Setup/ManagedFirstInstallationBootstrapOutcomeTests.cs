@@ -121,7 +121,7 @@ public sealed partial class ManagedFirstInstallationBootstrapOutcomeTests : Firs
     {
         ManualTimeProvider time = new(DateTimeOffset.UnixEpoch);
         using InstallHarness harness = await CreateInstallHarnessAsync(timeProvider: time);
-        harness.Handoff.CompletionAction = () => time.Advance(TimeSpan.FromSeconds(60));
+        harness.Handoff.CompletionAction = () => time.Advance(TimeSpan.FromSeconds(420));
 
         ManagedFirstInstallationResult result = await harness.Experience.InstallAndLaunchAsync(
             harness.Plan,
