@@ -15,6 +15,7 @@ Each `core-v*` release ships `Nvt.Core` and `Nvt.Core.Avalonia` with the same ve
 ### Fixed
 
 - With snapping enabled, `NumberScrubber` now keeps the result of each wheel or drag adjustment, even when the value falls between steps. Small touchpad movements in the same direction now add up across wheel events. Reversing direction or editing the text clears the remainder.
+- On Unix, `AtomicOutput.MoveAsync` now stages cross-device moves (`EXDEV`) in a temporary file with the source's ordinary permissions, subject to umask. A failed or cancelled copy leaves the source and any existing destination intact. When two mounts expose the same directory, matching names leave the original file in place and differing names use a local rename. This preserves the file even when the mounts report different device numbers or the names differ only in case. Rename permission errors still raise `UnauthorizedAccessException`.
 - After rollback, Launcher no longer prompts you to install the version that failed activation. Manual checks still list it, and a later update can still trigger a prompt in the same session.
 
 ## 0.9.20 - 2026-12-27
