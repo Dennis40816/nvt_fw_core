@@ -19,9 +19,9 @@ public sealed class DiscoveryAndLayoutTests
         long current = session.BeginCheck();
         Assert.Equal(1, old);
         Assert.Equal(2, current);
-        Assert.False(session.TryPublishAutomaticPrompt(old, ManagedAppVersion.Parse("1.0.1"), candidate));
-        Assert.True(session.TryPublishAutomaticPrompt(current, ManagedAppVersion.Parse("1.0.1"), candidate));
-        Assert.False(session.TryPublishAutomaticPrompt(session.BeginCheck(), ManagedAppVersion.Parse("1.0.1"), candidate));
+        Assert.False(session.TryPublishAutomaticPrompt(old, ManagedAppVersion.Parse("1.0.1"), null, candidate));
+        Assert.True(session.TryPublishAutomaticPrompt(current, ManagedAppVersion.Parse("1.0.1"), null, candidate));
+        Assert.False(session.TryPublishAutomaticPrompt(session.BeginCheck(), ManagedAppVersion.Parse("1.0.1"), null, candidate));
     }
 
     /// <summary>Equal and older versions cannot consume the sole automatic prompt.</summary>
@@ -31,10 +31,10 @@ public sealed class DiscoveryAndLayoutTests
         var session = new VersionDiscoverySession();
         var candidate = new VerifiedUpdateCandidate(ManagedAppVersion.Parse("1.0.2"), "identity", "");
         long generation = session.BeginCheck();
-        Assert.False(session.TryPublishAutomaticPrompt(generation, ManagedAppVersion.Parse("1.0.3"), candidate));
-        Assert.False(session.TryPublishAutomaticPrompt(generation, candidate.Version, candidate));
-        Assert.True(session.TryPublishAutomaticPrompt(generation, ManagedAppVersion.Parse("1.0.1"), candidate));
-        Assert.False(session.TryPublishAutomaticPrompt(generation, ManagedAppVersion.Parse("1.0.1"), candidate));
+        Assert.False(session.TryPublishAutomaticPrompt(generation, ManagedAppVersion.Parse("1.0.3"), null, candidate));
+        Assert.False(session.TryPublishAutomaticPrompt(generation, candidate.Version, null, candidate));
+        Assert.True(session.TryPublishAutomaticPrompt(generation, ManagedAppVersion.Parse("1.0.1"), null, candidate));
+        Assert.False(session.TryPublishAutomaticPrompt(generation, ManagedAppVersion.Parse("1.0.1"), null, candidate));
     }
 
     /// <summary>Candidate null checking precedes generation and publication guards.</summary>
@@ -42,7 +42,7 @@ public sealed class DiscoveryAndLayoutTests
     public void DiscoveryChecksNullCandidateFirst()
     {
         var session = new VersionDiscoverySession();
-        Assert.Throws<ArgumentNullException>(() => session.TryPublishAutomaticPrompt(-1, default, null!));
+        Assert.Throws<ArgumentNullException>(() => session.TryPublishAutomaticPrompt(-1, default, null, null!));
     }
 
     /// <summary>A canonical side-by-side version resolves the parent root case-insensitively.</summary>

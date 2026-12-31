@@ -92,7 +92,16 @@ public sealed class ActivationTransitionTests
         AssertTransition(phase >= 0, state.FailCandidate, "Launcher candidate is absent.");
     }
 
-    /// <summary>Explicit activation can select an admitted older version and clears the previous failure.</summary>
+    /// <summary>Repeating a successful switch must not turn an ordinary restart into a candidate launch.</summary>
+    [Fact]
+    public void BeginActivationRejectsTheAlreadyActiveVersion()
+    {
+        VersionManagerState committed = VersionActivationPolicy.CommitReady(InPhase(1), Candidate);
+
+        Assert.Throws<InvalidOperationException>(() => VersionActivationPolicy.BeginActivation(committed, Candidate));
+    }
+
+    /// <summary>Switching to a healthy older version clears the previous failure only at READY.</summary>
     [Fact]
     public void HealthyAdmittedOlderVersionCanBeSelectedExplicitly()
     {
@@ -100,10 +109,12 @@ public sealed class ActivationTransitionTests
         Assert.Equal(ManagedVersionIntegrity.Healthy, inventory.Find(Older)?.Integrity);
         VersionManagerState initial = State(failed: Candidate);
         VersionManagerState requested = VersionActivationPolicy.BeginActivation(initial, Older);
-        Assert.Null(requested.FailedActivationVersion);
+        Assert.Equal(Candidate, requested.FailedActivationVersion);
         Assert.Equal(Older, requested.PendingActivation?.CandidateVersion);
-        VersionManagerState committed = VersionActivationPolicy.CommitReady(
-            VersionActivationPolicy.RecordCandidateLaunch(requested), Older);
+        VersionManagerState recorded = VersionActivationPolicy.RecordCandidateLaunch(requested);
+        Assert.Equal(Candidate, recorded.FailedActivationVersion);
+        VersionManagerState committed = VersionActivationPolicy.CommitReady(recorded, Older);
+        Assert.Null(committed.FailedActivationVersion);
         Assert.Equal(Older, committed.ActiveVersion);
         Assert.Equal(Older, committed.LastKnownGoodVersion);
         Assert.Equal(Active, initial.ActiveVersion);
@@ -164,20 +175,17 @@ public sealed class ActivationTransitionTests
         Assert.Null(VersionActivationPolicy.RecordRollbackLaunch(state, Candidate).RollbackVersion);
     }
 
-    /// <summary>A requested cancellation preserves committed authority and the source failure field.</summary>
+    /// <summary>Cancelling a new switch after rollback preserves the failed version and all committed fields.</summary>
     [Fact]
     public void CancelRequestedActivationPreservesCommittedFields()
     {
-        VersionManagerState initial = State(new(Candidate, Admission(Candidate).AdmissionIdentity,
-            Active, Older), failed: Older);
-        VersionManagerState cancelled = VersionActivationPolicy.CancelRequestedActivation(initial);
-        Assert.Null(cancelled.PendingActivation);
-        Assert.Equal(Older, cancelled.FailedActivationVersion);
-        Assert.Equal(Active, cancelled.ActiveVersion);
-        Assert.Equal(Older, cancelled.LastKnownGoodVersion);
-        Assert.Equal(initial.ManagedRootIdentity, cancelled.ManagedRootIdentity);
-        Assert.Equal(initial.UpdateSource, cancelled.UpdateSource);
-        Assert.Equal(initial.Admissions, cancelled.Admissions);
+        VersionManagerState rolledBack = VersionActivationPolicy.CommitRollback(InPhase(2), Older);
+        VersionManagerState requested = VersionActivationPolicy.BeginActivation(rolledBack, Active);
+
+        VersionManagerState cancelled = VersionActivationPolicy.CancelRequestedActivation(requested);
+
+        Assert.Equal(Candidate, cancelled.FailedActivationVersion);
+        Assert.True(rolledBack.CreateDurableSnapshotToken().Matches(cancelled.CreateDurableSnapshotToken()));
     }
 
     /// <summary>Filesystem mutation guards reject both new activation and ordinary active launch before selection.</summary>

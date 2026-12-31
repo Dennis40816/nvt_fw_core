@@ -226,7 +226,8 @@ public sealed partial class VersionManagementExperience
         {
             active = state.ActiveVersion ?? _services.CurrentAppVersion;
             VerifiedUpdateCandidate? visible = selected.NewestPackage.Version > active ? selected.VerifiedCandidate : null;
-            bool prompt = isAutomatic && visible is not null && _session.TryPublishAutomaticPrompt(check.Generation, active, visible);
+            bool prompt = isAutomatic && visible is not null && _session.TryPublishAutomaticPrompt(
+                check.Generation, active, state.FailedActivationVersion, visible);
             _current = durable with
             {
                 State = changed ? state : durable.State,
