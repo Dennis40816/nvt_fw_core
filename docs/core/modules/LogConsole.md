@@ -870,9 +870,10 @@ without waiting for display refresh. Clear and changes to filters, search, selec
 export options cancel delivery, even if a callback restores the original inputs. Opening a link also
 requires the same store version after the adapter checks availability.
 Row and selection copy each use one fresh snapshot and projection. After formatting, the controller
-checks the input version and the store checks its latest publication under lock. These checks cover
-all selected rows in the projection, including those beyond the clipboard limit. Evicted members or
-new occurrences in a copied group cancel the copy. Unrelated entries and display refreshes do not.
+checks the input version and the store checks its latest publication under lock. Copying a single row
+checks only that row. Copying the selection checks all visible selected rows, including those beyond
+the clipboard limit. Evicted members or new occurrences in a copied group cancel the copy.
+Unrelated entries and display refreshes do not.
 Detach releases row-menu delegates and subscribers; Dispose also releases
 the copy-selection command. Menu labels use `Nvt.Console.List.Menu.*` English defaults
 and the same host resource override/fallback path as other list text.

@@ -42,16 +42,16 @@ public sealed partial class LauncherBootstrapCoordinatorTests
     }
 
     /// <summary>A failed candidate selects only the exact recorded prior launcher.</summary>
-    [Fact]
-    public async Task FailedCandidateRollsBackOnlyToExactPriorLauncher()
+    [Theory]
+    [InlineData(LauncherProcessStartOutcome.StartFailed)]
+    [InlineData(LauncherProcessStartOutcome.ExitedBeforeReady)]
+    public async Task FailedCandidateRollsBackOnlyToExactPriorLauncher(LauncherProcessStartOutcome failure)
     {
         var appStore = new RecordingAppStateStore(AppState(_app101, _app100));
         var launcherStore = new RecordingLauncherStateStore(
             LauncherBootstrapState.Create(Root, _launcher100, _launcher100, pending: null, failed: null));
         var repository = new RecordingLauncherRepository(_launcher101, _launcher100);
-        var process = new RecordingLauncherProcess(
-            LauncherProcessStartOutcome.StartFailed,
-            LauncherProcessStartOutcome.Ready);
+        var process = new RecordingLauncherProcess(failure, LauncherProcessStartOutcome.Ready);
         LauncherBootstrapCoordinator coordinator = Create(appStore, launcherStore, repository, process);
 
         LauncherBootstrapResult result = await coordinator.RunAsync(TestContext.Current.CancellationToken);

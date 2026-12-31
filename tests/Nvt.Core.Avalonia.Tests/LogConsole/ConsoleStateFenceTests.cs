@@ -88,7 +88,7 @@ public sealed class ConsoleStateFenceTests
     [AvaloniaFact]
     public void LiveSearchReadsTheNewGroupRepresentativeEvenWithTheSameTextVersion()
     {
-        using var fixture = new ConsoleTestStore();
+        using var fixture = new ConsoleTestStore(maxEntries: 2);
         using var first = new ConsoleMeasureContent("match");
         using var latest = new ConsoleMeasureContent("match");
         fixture.Store.Add(new LogWrite(LogLevel.Info, "app", first));
@@ -97,7 +97,7 @@ public sealed class ConsoleStateFenceTests
         controller.ToggleDedupeCommand.Execute(null);
         controller.SetSearchText("match");
         ConsoleTestView.Pump();
-        fixture.Store.Add(new LogWrite(LogLevel.Info, "app", latest));
+        var latestId = fixture.Store.Add(new LogWrite(LogLevel.Info, "app", latest));
         fixture.Fence();
         var before = latest.ReadCount;
 
@@ -107,6 +107,16 @@ public sealed class ConsoleStateFenceTests
         var row = Assert.Single(controller.Projection.Rows);
         Assert.Equal(2, row.Count);
         Assert.Single(row.SearchHits);
+
+        var reads = latest.ReadCount;
+        fixture.Store.Add(LogLevel.Info, "app", "other");
+        fixture.Fence();
+        ConsoleTestView.Pump();
+
+        var survivor = Assert.Single(controller.Projection.Rows);
+        Assert.Equal(latestId, Assert.Single(survivor.MemberSequences));
+        Assert.Equal(new ConsoleSearchHit(ConsoleSearchArea.Message, 0, 5), Assert.Single(survivor.SearchHits));
+        Assert.Equal(reads, latest.ReadCount);
     }
 
     [AvaloniaFact]

@@ -53,12 +53,20 @@ public sealed class ConsoleRefreshTests
 
         host.Offset = new(0, 200);
         var moved = Assert.IsType<ConsoleFollow.Paused>(scene.Controller.ViewState.Follow);
+        var expected = new ConsoleRowId(11);
+        Assert.Equal(expected, moved.Anchor.RowId);
         ConsoleInteractionWindow.Pump(scene.Window);
 
         var projection = scene.Controller.Projection;
         Assert.Equal(filter ? 25 : 51, projection.RowCount);
         Assert.Equal(filter ? 0 : 1, projection.NewSincePauseCount);
-        if (!filter) Assert.Equal(moved.Anchor.RowId, projection.ResolvedAnchorId);
+        Assert.Equal(expected, projection.ResolvedAnchorId);
+
+        host.Offset = default;
+        ConsoleInteractionWindow.Pump(scene.Window);
+        var top = Assert.IsType<ConsoleFollow.Paused>(scene.Controller.ViewState.Follow);
+        Assert.Equal(projection.Rows[0].Id, top.Anchor.RowId);
+        Assert.Same(projection, scene.Controller.Projection);
     }
 
     /// <summary>Invalid relative formatting is rejected before any event or mode switch.</summary>
