@@ -3,18 +3,6 @@
         xmlns:focus="clr-namespace:Nvt.Core.Avalonia.Focus">
   <Styles.Resources>
     <ResourceDictionary>
-      <ResourceDictionary.ThemeDictionaries>
-        <ResourceDictionary x:Key="Light">
-          <StaticResource x:Key="Nvt.ToolTip.BackgroundBrush" ResourceKey="NfcSurfaceBrush" />
-          <StaticResource x:Key="Nvt.ToolTip.BorderBrush" ResourceKey="NfcBorderSoftBrush" />
-          <StaticResource x:Key="Nvt.ToolTip.ForegroundBrush" ResourceKey="NfcTextBrush" />
-        </ResourceDictionary>
-        <ResourceDictionary x:Key="Dark">
-          <StaticResource x:Key="Nvt.ToolTip.BackgroundBrush" ResourceKey="NfcSurfaceBrush" />
-          <StaticResource x:Key="Nvt.ToolTip.BorderBrush" ResourceKey="NfcBorderSoftBrush" />
-          <StaticResource x:Key="Nvt.ToolTip.ForegroundBrush" ResourceKey="NfcTextBrush" />
-        </ResourceDictionary>
-      </ResourceDictionary.ThemeDictionaries>
       <!-- The shared shape is capped by this token: Pill 8 DIP, Square 6 DIP. -->
       <CornerRadius x:Key="Nvt.ToolTip.CornerRadius">8</CornerRadius>
       <Thickness x:Key="Nvt.ToolTip.Padding">8,4</Thickness>

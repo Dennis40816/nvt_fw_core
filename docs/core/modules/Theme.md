@@ -29,7 +29,7 @@ Theme defines one neutral and semantic palette, radii, sizes, states and focus r
 | `FlyoutPresenterBackground` | `NfcSurfaceBrush` |
 | `FlyoutBorderThemeBrush` | `NfcBorderBrush` |
 
-It uses keyed `StaticResource` aliases, following `Focus/ToolTipStyles.axaml`; a `DynamicResource` stored as a dictionary value is an expression rather than a brush. The aliases follow application theme changes while the popups stay open. The dictionary adds no colors or control styles and does not include or require `ThemeTokens.axaml`; applications may supply the two brushes themselves.
+The dictionary uses keyed `StaticResource` aliases to resolve the brushes. Storing a `DynamicResource` directly in the dictionary would store the expression itself. The aliases follow application theme changes while the popups stay open. The dictionary adds no colors or control styles and does not load or require `ThemeTokens.axaml`. Applications can supply both brushes themselves.
 
 No Core style file includes this dictionary; an application adds it explicitly. Both brushes must be resolvable from Application scope. The aliases do not see brushes that are defined only on a window or a control, nor local overrides there, and without an application-level brush the lookup throws when a popup first opens. `MenuStyles.axaml` keeps its own presenter styles and templates. `FormStyles.axaml` already paints its own ComboBox popup template with `NfcSurfaceBrush` and `NfcBorderBrush` and keeps that template.
 
@@ -243,6 +243,7 @@ ThemeDarkPalettes.SetDarkPalette(Application.Current!.Resources, ThemeDarkPalett
 
 - `ThemeDarkPalette.Navy` is the default. Without the call, every resource and control looks as before.
 - Call it on the resources that merge `ThemeTokens.axaml` directly, in XAML or in code. The neutral dictionary goes directly after that merged dictionary, so application dictionaries merged later still win. Core finds it by `Nvt.Controls.PaletteMode`. Without it, the neutral dictionary goes last.
+- Switching between `Navy` and `Neutral` updates the background, border and text of open tooltips in Dark. Application brush overrides still take precedence.
 - Accent keys stay with the application. Selected row and rail tints follow them. The selected tab, segment and toggle grey does not.
 - `ThemeSeeds` derives its colors from the navy palette, and a seeded key wins over this one. Do not combine the two.
 
@@ -2237,8 +2238,8 @@ Only absolute `avares://` rest-fill sources are recognized. Resolve relative pat
 Null resources, undefined enum values, and worker-thread calls throw before resources change.
 The thread check is `AvaloniaObject.VerifyAccess` on the resource dictionary, or on `Application.Current` when the dictionary is not an `AvaloniaObject`. A worker-thread call throws `InvalidOperationException`.
 Attached controls update through dynamic resources without replacing templates.
-None at a narrower resource root hides fills only within that subtree. Theme and shape changes keep the selected rest-fill mode.
-Soft removes that root's override and uses inherited resources; an ancestor's None setting remains inherited.
+The nearest explicit setting wins. If the application uses `None`, setting `Soft` on a window or subtree restores row and header fills there. Siblings outside that scope keep their inherited setting.
+Theme and shape changes keep the selected rest-fill mode.
 
 ```csharp
 using Nvt.Core.Avalonia.Theme;
@@ -2246,8 +2247,7 @@ ThemeRestFills.SetRestFill(Avalonia.Application.Current!.Resources, ThemeRestFil
 ThemeRestFills.SetRestFill(Avalonia.Application.Current!.Resources, ThemeRestFill.Soft);
 ```
 
-`RestFillSoft.axaml` has no keys and lets the default mode apply.
-`RestFillNone.axaml` sets one plain string token, `Nvt.Controls.RestFillMode`, to `None`. `ControlTokens.axaml` defaults it to `Soft`.
+`RestFillSoft.axaml` and `RestFillNone.axaml` set the string token `Nvt.Controls.RestFillMode` to `Soft` and `None` respectively. `ControlTokens.axaml` defaults it to `Soft`.
 `Nvt.Controls.RestFillMode` is internal. Only the exact string `None` has an effect. Any other value means Soft.
 Change it only through `SetRestFill`.
 The later merged dictionary overrides the default in both themes.
