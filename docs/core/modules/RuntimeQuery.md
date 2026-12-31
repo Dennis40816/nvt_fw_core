@@ -411,6 +411,7 @@ The caller owns the window and dispatches runtime requests on the UI thread.
 The server handler is `Func<RuntimeQueryRequest?, string, CancellationToken, Task<RuntimeQueryResponseEnvelope>>`. It receives the deserialized request, configured protocol version and shutdown token. Empty lines and malformed JSON are rejected by the transport; a JSON null literal and version mismatches reach the handler, exactly as in the frozen transport. Core now provides null/version checks and command routing. The tool keeps its handler table, product parsers, command line, and UI dispatch. Transport tests also pin the original null and version error envelopes.
 
 The error callback is `Func<RuntimeQueryFailure, string?, RuntimeQueryError>`. The detail is the unchanged exception message for `InvalidJson`, `HandlerError`, `IoError` and `ClientError`, and null otherwise. Core wraps the resulting error in a failed envelope. `RuntimeQueryFailure` identifies these failures plus `RequestTimeout`, `EmptyRequest`, `EmptyResponse`, `InvalidResponse`, `ConnectionTimeout` and `ClientTimeout`; its enum names are not wire error codes.
+A client that spends its whole budget reports `ClientTimeout`, also when the budget ends while the request is being written.
 
 The optional diagnostic callback is `Action<RuntimeQueryDiagnostic, Exception?>`. Events cover start, stop, pipe creation failure, connection failure, request failure, handler failure, shutdown failure and shutdown timeout. The caller supplies logging text and logging dependencies. Error and diagnostic callbacks must return promptly and must not throw.
 
@@ -669,7 +670,7 @@ The new public types are `RuntimeQueryUiThread` and `RuntimeQueryHost`.
 | --- | --- |
 | `RuntimeQueryUiThread.Wrap(handler, error)` | Returns a server handler with the same delegate signature. |
 | `RuntimeQueryHost(factory)` | Creates a sealed instance host from `Func<RuntimeQueryIpcServer>`. |
-| `RuntimeQueryHost.Start()` | Creates and starts one server under a lock. Repeated starts do nothing while the host owns a server. |
+| `RuntimeQueryHost.Start()` | Creates one server under a lock. Repeated starts do nothing while the host owns a server. The server starts at once, or after a stop that is still running, so `Start()` can return before the pipe listens. |
 | `RuntimeQueryHost.StopAsync()` | Removes the current server under the lock, then disposes it. With no server, it completes immediately. |
 | `RuntimeQueryFailure.DispatcherUnavailable` | Appends one failure value in `Nvt.Core.RuntimeQuery`. Existing failure values and diagnostic values stay unchanged. |
 
@@ -687,7 +688,7 @@ These mappings belong to the tool. Core supplies no product error text for these
 
 `StopAsync` clears host ownership before disposal. A later `Start` creates a new server, as in the frozen host.
 A second `StopAsync` during a stop returns the same task, so every caller waits for the same disposal.
-The host adds no scheduling, window events, lifetime events, static instance, or options.
+Apart from that deferred start, the host adds no scheduling, window events, lifetime events, static instance, or options.
 The tool decides when to start it and calls `StopAsync` on exit.
 
 `StopAsync` stops new connections immediately and cancels connections that have no request line.

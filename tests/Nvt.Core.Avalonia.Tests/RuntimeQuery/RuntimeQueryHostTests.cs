@@ -3,6 +3,7 @@
 using System.IO.Pipes;
 using Nvt.Core.Avalonia.RuntimeQuery;
 using Nvt.Core.RuntimeQuery;
+using Nvt.Core.TestSupport;
 using Xunit;
 
 namespace Nvt.Core.Avalonia.Tests.RuntimeQuery;
@@ -126,6 +127,43 @@ public sealed class RuntimeQueryHostTests
         {
             await host.StopAsync().WaitAsync(RuntimeQueryTestValues.ShutdownBound, TestContext.Current.CancellationToken);
         }
+    }
+
+    /// <summary>A start while the previous server still finishes a request listens once that stop ends.</summary>
+    [Fact]
+    public async Task StartDuringAnUnfinishedStopServesAfterTheStop()
+    {
+        CancellationToken token = TestContext.Current.CancellationToken;
+        var pipeName = RuntimeQueryTestValues.NewPipeName();
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new SignalWait("Release the held request");
+        var host = new RuntimeQueryHost(() => RuntimeQueryTestValues.CreateServer(pipeName, async (_, _, handlerToken) =>
+        {
+            entered.TrySetResult();
+            await release.WaitAsync(handlerToken);
+            return RuntimeQueryResponseEnvelope.Success(null);
+        }));
+        try
+        {
+            host.Start();
+            var first = Task.Run(() => Query(pipeName), token);
+            await entered.Task.WaitAsync(RuntimeQueryTestValues.ShutdownBound, token);
+            Task stop = host.StopAsync();
+            host.Start();
+            release.Set();
+            await stop.WaitAsync(RuntimeQueryTestValues.ShutdownBound, token);
+            Assert.True((await first).Ok);
+
+            Assert.True((await Task.Run(() => Query(pipeName), token)).Ok);
+        }
+        finally
+        {
+            release.Set();
+            await host.StopAsync().WaitAsync(RuntimeQueryTestValues.ShutdownBound, token);
+        }
+
+        static RuntimeQueryResponseEnvelope Query(string pipe) => RuntimeQueryIpcClient.SendRequest(
+            pipe, new RuntimeQueryRequest("1", "probe", null), 3000, RuntimeQueryTestValues.NfhError);
     }
 
     /// <summary>Concurrent start calls share one factory invocation.</summary>

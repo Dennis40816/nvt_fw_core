@@ -104,9 +104,11 @@ public sealed partial class VersionManagementExperience
     private VersionManagementSnapshot PublishReloadedSnapshot(ManagedMutationSnapshot snapshot, ReloadObservation observation)
     {
         VersionManagerState? state = snapshot.State;
+        VersionManagerState? previous = observation.Prior?.State;
         bool usable = state is not null && snapshot.InventoryIssue == ManagedVersionInventoryReadIssue.None;
-        bool sameSource = usable && observation.Prior?.State?.UpdateSource == state?.UpdateSource;
-        bool sameContext = sameSource && observation.Prior?.State?.ActiveVersion == state?.ActiveVersion;
+        bool sameSource = usable && previous?.UpdateSource == state?.UpdateSource &&
+            previous?.SourceRegistryState == state?.SourceRegistryState;
+        bool sameContext = sameSource && previous?.ActiveVersion == state?.ActiveVersion;
         if (!sameContext) { CancelRunningCheckUnderLock(); }
         if (usable || snapshot.StateIssue is VersionManagerStateLoadIssue.ManagedRootMismatch or VersionManagerStateLoadIssue.Invalid)
         {
@@ -123,13 +125,10 @@ public sealed partial class VersionManagementExperience
         {
             VersionManagementSnapshot? retained = sameContext && !observation.Recovering ? prior : null;
             VersionManagementSnapshot? registry = sameSource ? prior : null;
-            // A registry revision accepted by another process supersedes the catalog admitted under the prior one.
-            bool superseded = sameSource && prior?.State?.SourceRegistryState != state?.SourceRegistryState;
-            return new(state, snapshot.Inventory, sameContext && !superseded ? prior?.Catalog : null,
-                superseded ? null : retained?.VerifiedCandidate,
+            return new(state, snapshot.Inventory, sameContext ? prior?.Catalog : null, retained?.VerifiedCandidate,
                 retained?.SourceStatus ?? (state is { UpdateSource: null }
                     ? VersionSourceStatus.NotConfigured : VersionSourceStatus.Offline),
-                retained?.CatalogIssue, retained?.Generation ?? 0, !superseded && retained?.ShouldPromptForUpdate == true,
+                retained?.CatalogIssue, retained?.Generation ?? 0, retained?.ShouldPromptForUpdate == true,
                 snapshot.StateIssue, snapshot.InventoryIssue,
                 state?.SourceRegistryState?.IsManualPin == true ? VersionRegistryStatus.ManualPin
                     : registry?.RegistryStatus ?? VersionRegistryStatus.NotConfigured,
