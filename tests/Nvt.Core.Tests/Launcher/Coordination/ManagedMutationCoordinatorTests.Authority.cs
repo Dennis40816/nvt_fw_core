@@ -4,6 +4,8 @@ using Nvt.Core.Launcher.Activation;
 using Nvt.Core.Launcher.Contracts;
 using Nvt.Core.Launcher.Coordination;
 using Nvt.Core.Launcher.Persistence;
+using Nvt.Core.Tests.Launcher.Repository;
+using Nvt.Core.Tests.Launcher.Verification;
 using Nvt.Core.TestSupport;
 using Xunit;
 using static Nvt.Core.Tests.Launcher.Coordination.ManagedMutationTestSupport;
@@ -182,6 +184,47 @@ public sealed partial class ManagedMutationCoordinatorTests
         Assert.Equal(ManagedVersionInstallIssue.PackageUnavailable, result.Install.Issue);
         Assert.Equal(0, repository.InstallCalls);
         Assert.Equal(0, store.SaveCount);
+    }
+
+    /// <summary>Only a version with its own launcher can become the target of the next ordinary startup.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PrepareActivationRequiresSupportedManagedLauncher(bool includeLauncher)
+    {
+        CancellationToken token = TestContext.Current.CancellationToken;
+        using var fixture = new RepositoryFixture(PackageFixture.Create(includeLauncher: includeLauncher));
+        var candidate = await fixture.SeedInstalledAsync();
+        var active = Admission("0.10.5");
+        var initial = VersionManagerState.Create(null, active.Version, active.Version, [active, candidate],
+            null, null, false, managedRootIdentity: fixture.ManagedRoot);
+        using var store = new CoordinationStateStore(initial);
+        using var coordinator = ManagedMutationTestFactory.Create(fixture.ManagedRoot, store,
+            new FixedPackageSelection(new([])), fixture.Repository);
+        var snapshot = await coordinator.InitializeAsync(token, isReadOnly: true);
+        Assert.Equal(ManagedVersionIntegrity.Healthy, snapshot.Inventory.Find(candidate.Version)!.Integrity);
+
+        if (includeLauncher)
+        {
+            await coordinator.PrepareActivationAsync(candidate.Version, token);
+            Assert.Equal(candidate.Version, store.State.PendingActivation?.CandidateVersion);
+            return;
+        }
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => coordinator.PrepareActivationAsync(candidate.Version, token).AsTask());
+        Assert.Equal("Activation target has no supported managed launcher.", error.Message);
+        Assert.Equal(0, store.SaveCount);
+        Assert.Equal(CoordinationStateCodec.Encode(initial), CoordinationStateCodec.Encode(store.State));
+
+        var launcher = LauncherIdentity(active);
+        var launcherStore = new CoordinationLauncherStateStore(store,
+            LauncherBootstrapState.Create(fixture.ManagedRoot, launcher, launcher, null, null));
+        var process = new TraceLauncherProcess(store);
+        var bootstrap = new LauncherBootstrapCoordinator(fixture.ManagedRoot, store.StatePath, store, launcherStore,
+            new TraceLauncherRepository(store, launcher), process);
+        Assert.Equal(LauncherBootstrapOutcome.Ready, (await bootstrap.RunAsync(token)).Outcome);
+        Assert.Equal(launcher, Assert.Single(process.Starts));
     }
 
     /// <summary>Bootstrap preserves the reminder when recovering a mutation and waits for a clear Launcher journal.</summary>
