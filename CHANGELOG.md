@@ -12,6 +12,10 @@ Each `core-v*` release ships `Nvt.Core` and `Nvt.Core.Avalonia` with the same ve
 - A new application version that hangs at startup is now rolled back within the same start. Bootstrap waits 180 seconds for each launcher READY, and Setup and entry completion wait 420 seconds. A hung launcher is rejected after 180 seconds instead of 60. `StartupHangGuard` stays 60 seconds.
 - `Nvt.Core.Fonts` 0.1.2 carries the new component `LICENSE` (Part 1 grant, MIT text and third-party notices) in its package. The font files, the font license texts and the C# API are the same as in 0.1.1. The release tag will be `core-fonts-v0.1.2`.
 
+### Fixed
+
+- After rollback, Launcher no longer prompts you to install the version that failed activation. Manual checks still list it, and a later update can still trigger a prompt in the same session.
+
 ## 0.9.20 - 2026-12-27
 
 Tag `core-v0.9.20` on commit `<pending>` (#<pending>).

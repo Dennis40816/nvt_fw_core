@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
+using Nvt.Core.Launcher.Activation;
 using Nvt.Core.Launcher.Contracts;
 using Nvt.Core.Launcher.Integration;
 using Xunit;
@@ -96,5 +97,44 @@ public sealed partial class VersionManagementExperienceVerificationBoundaryTests
         Assert.Equal(VersionSourceStatus.Invalid, snapshot.SourceStatus);
         Assert.Null(snapshot.VerifiedCandidate);
         Assert.False(snapshot.ShouldPromptForUpdate);
+    }
+
+    /// <summary>A failed activation stays visible for manual recovery and leaves the prompt for a later release.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task FailedActivationLeavesAutomaticPromptForNextRelease(bool registry)
+    {
+        string source = SourcePath("failed-activation");
+        ManagedVersionAdmission active = Admission("0.10.5");
+        UpdateCatalogSnapshot catalog = Catalog("0.10.6");
+        UpdateCatalogVersionSnapshot failed = Assert.Single(catalog.Versions);
+        using var store = new MemoryStateStore(VersionManagerState.Create(
+            source, active.Version, active.Version,
+            [active, new(failed.Version, failed.Identity, failed.ReleaseManifestSha256)],
+            pendingActivation: null, failed.Version, retentionReviewDue: false, managedRootIdentity: "managed-root"));
+
+        UpdateCatalogSnapshot next = Catalog("0.10.7");
+        var latest = (source, UpdateSourceRegistryEntryStatus.Latest);
+        UpdateSourceRegistryLoadResult first = Registry(1, FirstRegistryDigest, latest);
+        // Registry checks reload both the registry and the catalog under the writer lease.
+        using VersionManagementExperience experience = VersionManagementExperienceTestFactory.Create(
+            active.Version, "managed-root", store,
+            registry ? new SequencePathCatalogSource(source, catalog, catalog, catalog, catalog, next)
+                : new SequencePathCatalogSource(source, catalog, catalog, next),
+            new HealthyRepository(),
+            registry ? new SequenceRegistrySource(first, first, first, first,
+                RegistryWithPublication("0.10.7", 1, CatalogContentDigest, 2, SecondRegistryDigest, latest)) : null);
+
+        VersionManagementSnapshot automatic = await experience.CheckAsync(true, TestContext.Current.CancellationToken);
+        Assert.Equal(failed.Version, automatic.VerifiedCandidate!.Version);
+        Assert.False(automatic.ShouldPromptForUpdate);
+
+        VersionManagementSnapshot manual = await experience.CheckAsync(false, TestContext.Current.CancellationToken);
+        Assert.Equal(failed.Version, Assert.Single(manual.Catalog!.Versions).Version);
+
+        VersionManagementSnapshot later = await experience.CheckAsync(true, TestContext.Current.CancellationToken);
+        Assert.Equal(ManagedAppVersion.Parse("0.10.7"), later.VerifiedCandidate!.Version);
+        Assert.True(later.ShouldPromptForUpdate);
     }
 }

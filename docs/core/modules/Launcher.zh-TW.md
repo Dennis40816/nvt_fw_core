@@ -728,8 +728,9 @@ HTTPS 登錄接受位址字串與位元組上限，大小等於上限時仍可�
 
 Registry commit 順序為：擁有 generation → 精確 writer → durable reload → 完整 snapshot 比對 → pin 與 fence 檢查 → registry reload 並比對精確 revision／digest → 再次 anti-rollback → candidate readmission → 完整 catalog、package、candidate 比對 → 最後 fence → conditional save → publication。Revision／digest 相同且 source／pin 不變時，保留原 durable 物件並零 save；manual commit 保留獨立的 fence-before-reload 順序。
 
-系統以 `CancellationTokenSource` 實例辨識目前的檢查。過時的檢查即使完成，也無法發布結果或用掉本次工作階段的提示機會。呼叫端取消時，只會結束自己仍持有的檢查。手動檢查保留完整的更新清單。自動檢查選取符合 `Notify` 條件的最新項目，且僅在驗證通過、版本比目前更新時提示，每個工作階段最多一次。
-caller 取消後才失敗的讀取以取消結束，上一次的結果不變。
+系統以 `CancellationTokenSource` 實例辨識目前的檢查。過時的檢查即使完成，也無法發布結果或用掉本次工作階段的提示機會。呼叫端取消時，只會結束自己仍持有的檢查。若讀取在呼叫端取消後才失敗，系統會視為已取消，並保留上一次的結果。
+
+自動檢查會找出標示為 `Notify` 的最新版本。如果它比目前啟用的版本新，系統就會驗證套件。每個工作階段最多顯示一次更新提示。無論使用指定來源或 Registry，只要驗證通過的版本與 `FailedActivationVersion` 相同，`ShouldPromptForUpdate` 就會維持 `false`，後續符合條件的更新仍可觸發提示。手動檢查會顯示完整清單，方便使用者找出啟用失敗的版本並進行修復。
 
 Replica 機制保留 1–8 個 port 與固定 45 秒預設值：最高有效 revision 勝出；registry ID 或最高 revision 的 digest 衝突即拒絕；相同 publication 選第一個 replica；全部失敗時回傳 primary issue，observation 從 1 起算。Timeout 放棄等待該次 read，在其完成前不啟動另一個 read，觀察最終失敗並退役；caller cancellation 不取消底層 port read。
 
@@ -788,6 +789,7 @@ Core 新增測試以方法計數，以下數量不含 theory row。Replica class
 | 啟用版本改變後安裝 | `VersionManagementExperienceTests.ActiveVersionChangeAtSameSourceRejectsPreviouslyCheckedPackage` 驗證不寫入異動日誌，也不呼叫儲存庫安裝。 |
 | 同一來源的登錄狀態變更 | `VersionManagementExperienceSupersededCatalogTests` 的兩個方法涵蓋檢查完成後接受較新的登錄修訂版，以及驗證期間解除手動固定的情況。 |
 | 先取消再還原狀態 | `VersionManagementExperienceTests.SupersessionCancelsInlineCheckBeforeRestoringSourceStatus` 涵蓋在回呼內完成的情況。`MutationInterruptingRefreshRestoresPriorSourceStatus` 涵蓋非同步完成的情況，包含自動檢查未發現更新。`CancellingReplacementCheckRestoresLastCompletedObservation` 涵蓋兩次檢查重疊的情況。 |
+| 回復舊版後的自動更新提示 | `VersionManagementExperienceVerificationBoundaryTests.FailedActivationLeavesAutomaticPromptForNextRelease` 涵蓋指定來源與 Registry。 |
 | 完整 readmission、fence 與 consumer 上限 | `VersionManagementExperienceAdmissionTests`：8 |
 | Generation 所有權、Dispose 與取消 | `VersionManagementExperienceGenerationTests`：6 |
 | 必要 port | `VersionManagementExperienceConstructionTests`：1 |
