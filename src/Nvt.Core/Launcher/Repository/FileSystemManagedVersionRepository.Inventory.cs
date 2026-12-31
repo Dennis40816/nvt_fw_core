@@ -18,31 +18,35 @@ public sealed partial class FileSystemManagedVersionRepository
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(managedRoot);
         ArgumentNullException.ThrowIfNull(admissions);
+        var roles = new InventoryRoles(activeVersion, lastKnownGoodVersion, failedActivationVersion, null);
+        return (await ReadInventoryAsync(managedRoot, admissions, roles, cancellationToken).ConfigureAwait(false)).Inventory;
+    }
+
+    private async ValueTask<(ManagedVersionInventoryReadResult Inventory, PackageManifest? LaunchManifest)> ReadInventoryAsync(
+        string managedRoot, IReadOnlyList<ManagedVersionAdmission> admissions, InventoryRoles roles,
+        CancellationToken cancellationToken)
+    {
         try
         {
             string versionsRoot = Path.Combine(Path.GetFullPath(managedRoot), VersionsDirectoryName);
             if (!ReadVersionsRoot(versionsRoot, out bool versionsRootExists))
             {
-                return ManagedVersionInventoryReadResult.Unavailable();
+                return (ManagedVersionInventoryReadResult.Unavailable(), null);
             }
             var rows = new List<InstalledVersionSnapshot>();
-            var roles = new InventoryRoles(activeVersion, lastKnownGoodVersion, failedActivationVersion);
-            await AddAdmittedRowsAsync(versionsRoot, admissions, roles, rows, cancellationToken).ConfigureAwait(false);
+            PackageManifest? manifest = await AddAdmittedRowsAsync(
+                versionsRoot, admissions, roles, rows, cancellationToken).ConfigureAwait(false);
             if (versionsRootExists && !await AddUnadmittedRowsAsync(
                 versionsRoot, admissions, roles, rows, cancellationToken).ConfigureAwait(false))
             {
-                return ManagedVersionInventoryReadResult.Unavailable();
+                return (ManagedVersionInventoryReadResult.Unavailable(), null);
             }
 
-            return ManagedVersionInventoryReadResult.Success(ManagedVersionInventory.Create(rows));
-        }
-        catch (OperationCanceledException)
-        {
-            throw;
+            return (ManagedVersionInventoryReadResult.Success(ManagedVersionInventory.Create(rows)), manifest);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            return ManagedVersionInventoryReadResult.Unavailable();
+            return (ManagedVersionInventoryReadResult.Unavailable(), null);
         }
     }
 
@@ -65,22 +69,24 @@ public sealed partial class FileSystemManagedVersionRepository
         return true;
     }
 
-    private async ValueTask AddAdmittedRowsAsync(string versionsRoot,
+    private async ValueTask<PackageManifest?> AddAdmittedRowsAsync(string versionsRoot,
         IReadOnlyList<ManagedVersionAdmission> admissions, InventoryRoles roles,
         List<InstalledVersionSnapshot> rows, CancellationToken cancellationToken)
     {
+        PackageManifest? launchManifest = null;
         foreach (ManagedVersionAdmission admission in admissions)
         {
             cancellationToken.ThrowIfCancellationRequested();
             string target = RepositoryPathSafety.GetExactVersionDirectory(versionsRoot, admission.Version);
             bool hasLockedFile = false;
-            ManagedVersionDamageReason? damage = roles.FailedActivationVersion == admission.Version
-                ? ManagedVersionDamageReason.FailedActivation
-                : await proof.VerifyAsync(
-                    target,
-                    admission,
-                    cancellationToken,
+            (ManagedVersionDamageReason? damage, PackageManifest? manifest) = roles.FailedActivationVersion == admission.Version
+                ? (ManagedVersionDamageReason.FailedActivation, null)
+                : await proof.VerifyWithManifestAsync(target, admission, cancellationToken,
                     onFileLocked: () => hasLockedFile = true).ConfigureAwait(false);
+            if (roles.LaunchVersion == admission.Version)
+            {
+                launchManifest = manifest;
+            }
             rows.Add(new(
                 admission.Version,
                 admission.AdmissionIdentity,
@@ -94,6 +100,7 @@ public sealed partial class FileSystemManagedVersionRepository
                 HasLockedFile = hasLockedFile,
             });
         }
+        return launchManifest;
     }
 
     private async ValueTask<bool> AddUnadmittedRowsAsync(string versionsRoot,
@@ -148,7 +155,8 @@ public sealed partial class FileSystemManagedVersionRepository
     private readonly record struct InventoryRoles(
         ManagedAppVersion? ActiveVersion,
         ManagedAppVersion? LastKnownGoodVersion,
-        ManagedAppVersion? FailedActivationVersion);
+        ManagedAppVersion? FailedActivationVersion,
+        ManagedAppVersion? LaunchVersion);
 
     /// <inheritdoc />
     public async ValueTask<ManagedVersionDeleteIssue> DeleteAsync(

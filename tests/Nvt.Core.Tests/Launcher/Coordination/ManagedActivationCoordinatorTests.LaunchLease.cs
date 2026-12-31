@@ -6,6 +6,7 @@ using System.Security.Principal;
 using Nvt.Core.Launcher.Activation;
 using Nvt.Core.Launcher.Contracts;
 using Nvt.Core.Launcher.Coordination;
+using Nvt.Core.Launcher.Persistence;
 using Nvt.Core.Launcher.Repository;
 using Nvt.Core.Tests.Launcher.Repository;
 using Xunit;
@@ -15,6 +16,95 @@ namespace Nvt.Core.Tests.Launcher.Coordination;
 
 public sealed partial class ManagedActivationCoordinatorTests
 {
+    /// <summary>Active, requested and recorded rollback starts each prove the selected tree once under custody.</summary>
+    [Theory]
+    [InlineData(null)]
+    [InlineData(VersionActivationPhase.Requested)]
+    [InlineData(VersionActivationPhase.RollbackLaunchRecorded)]
+    public async Task ApplicationStartVerifiesSelectedPayloadOnce(VersionActivationPhase? phase)
+    {
+        RepositoryFixture.RequireWindows();
+        using var fixture = new RepositoryFixture();
+        var selected = await fixture.SeedInstalledAsync();
+        var process = new FakeProcess(ManagedProcessStartOutcome.Ready);
+        var state = VersionManagerState.Create(null, selected.Version, selected.Version, [selected],
+            null, null, false, managedRootIdentity: fixture.ManagedRoot);
+        if (phase == VersionActivationPhase.Requested)
+        {
+            state = RequestActivation(fixture, Admission("0.10.5"), selected);
+        }
+        else if (phase == VersionActivationPhase.RollbackLaunchRecorded)
+        {
+            var failed = Admission("0.10.7");
+            var requested = RequestActivation(fixture, selected, failed);
+            state = VersionActivationPolicy.RecordRollbackLaunch(
+                VersionActivationPolicy.RecordCandidateLaunch(requested), failed.Version).State;
+            process.LifetimeStatuses.Enqueue(ManagedProcessLifetimeStatus.Exited);
+        }
+        using var store = new CoordinationStateStore(state);
+        var coordinator = new ManagedActivationCoordinator(fixture.ManagedRoot, store, fixture.Repository, process);
+        string payload = fixture.InstalledPath("reference/nested/data.bin");
+        int unprotectedReads = 0;
+        fixture.Package.Policy.BeforeProjection = () =>
+        {
+            try
+            {
+                using var writer = new FileStream(payload, FileMode.Open, FileAccess.Write, FileShare.Read);
+                unprotectedReads++;
+            }
+            catch (IOException exception) when (FileSystemVersionManagerWriteLease.IsSharingViolation(exception)) { }
+        };
+
+        var result = await coordinator.RunAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(phase == VersionActivationPhase.RollbackLaunchRecorded
+            ? ManagedLauncherOutcome.RolledBack : ManagedLauncherOutcome.Ready, result.Outcome);
+        Assert.Equal(selected.Version.ToString(), Assert.Single(process.Starts));
+        Assert.Equal((1, 0), (fixture.Package.Policy.Calls, unprotectedReads));
+    }
+
+    /// <summary>Incomplete inventory must release the selected files without journaling or launching.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task FailedEnumerationAfterPayloadVerificationReleasesTarget(bool cancel)
+    {
+        RepositoryFixture.RequireWindows();
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        string? readme = null;
+        using var fixture = new RepositoryFixture(operations: new RepositoryOperations
+        {
+            EnumerateDirectories = root =>
+            {
+                var blocked = Assert.Throws<IOException>(() => TestFiles.WriteAllBytes(readme!, [1], FileShare.Read));
+                Assert.True(FileSystemVersionManagerWriteLease.IsSharingViolation(blocked));
+                if (!cancel) { throw new IOException("Inventory unavailable."); }
+                cancellation.Cancel();
+                return Directory.EnumerateDirectories(root);
+            },
+        });
+        var selected = await fixture.SeedInstalledAsync();
+        readme = fixture.InstalledPath("README.txt");
+        using var store = new CoordinationStateStore(RequestActivation(fixture, Admission("0.10.5"), selected));
+        var process = new FakeProcess(ManagedProcessStartOutcome.Ready);
+        var coordinator = new ManagedActivationCoordinator(fixture.ManagedRoot, store, fixture.Repository, process);
+
+        if (cancel)
+        {
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => coordinator.RunAsync(cancellation.Token).AsTask());
+        }
+        else
+        {
+            var result = await coordinator.RunAsync(cancellation.Token);
+            Assert.Equal(ManagedLauncherOutcome.StateUnavailable, result.Outcome);
+        }
+        Assert.Equal(1, fixture.Package.Policy.Calls);
+        Assert.Equal(0, store.SaveCount);
+        Assert.Empty(process.Starts);
+        using var released = new FileStream(readme, FileMode.Open, FileAccess.Write, FileShare.None);
+        Assert.True(released.CanWrite);
+    }
+
     /// <summary>An exclusive handle on the admission file keeps the candidate pending until the next run.</summary>
     [Fact]
     public Task LockedCandidateAdmissionPreservesRequestForRetry() =>

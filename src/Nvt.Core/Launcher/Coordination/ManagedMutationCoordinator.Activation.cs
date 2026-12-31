@@ -77,15 +77,7 @@ public sealed partial class ManagedMutationCoordinator
                 throw new InvalidOperationException(
                     "A managed-version filesystem mutation still requires recovery.");
             }
-            ManagedVersionInventoryReadResult inventoryResult = await InventoryAsync(
-                _managedRoot, _repository, state, cancellationToken).ConfigureAwait(false);
-            if (!inventoryResult.IsSuccess)
-            {
-                _ = PublishInventoryUnavailable(state);
-                throw new InvalidOperationException("Installed-version inventory is unavailable.");
-            }
-            ManagedVersionInventory inventory = inventoryResult.Inventory!;
-            InstalledVersionSnapshot target = inventory.Find(version) ??
+            InstalledVersionSnapshot target = current.Inventory.Find(version) ??
                 throw new InvalidOperationException("Activation target is not installed.");
             if (target.AdmissionState != ManagedVersionAdmissionState.Admitted ||
                 target.Integrity != ManagedVersionIntegrity.Healthy)
@@ -94,7 +86,7 @@ public sealed partial class ManagedMutationCoordinator
             }
             state = VersionActivationPolicy.BeginActivation(state, version);
             await SaveOrThrowAsync(state, cancellationToken).ConfigureAwait(false);
-            _current = current with { State = state, Inventory = inventory };
+            _current = current with { State = state };
             return state;
         }
         finally

@@ -12,6 +12,44 @@ namespace Nvt.Core.Tests.Launcher.Coordination;
 
 public sealed partial class ManagedMutationCoordinatorTests
 {
+    /// <summary>Preparing a switch uses the inventory loaded under the same writer lease.</summary>
+    [Fact]
+    public async Task PrepareActivationReadsInventoryOnce()
+    {
+        var candidate = Admission("0.10.6");
+        var initial = State([Admission("0.10.5"), candidate], "0.10.5", "0.10.5");
+        using var store = new MemoryStateStore(initial);
+        var repository = new TransactionRepository(initial.Admissions);
+        using ManagedMutationCoordinator coordinator = Create(store, repository);
+
+        var prepared = await coordinator.PrepareActivationAsync(candidate.Version, TestContext.Current.CancellationToken);
+
+        Assert.Equal(candidate.Version, prepared.PendingActivation?.CandidateVersion);
+        Assert.Equal(prepared.PendingActivation, store.State.PendingActivation);
+        Assert.Equal(1, repository.InventoryCalls);
+    }
+
+    /// <summary>An incomplete reload cannot authorize a switch or save a request.</summary>
+    [Fact]
+    public async Task PrepareActivationRejectsUnavailableInventory()
+    {
+        var candidate = Admission("0.10.6");
+        var initial = State([Admission("0.10.5"), candidate], "0.10.5", "0.10.5");
+        using var store = new MemoryStateStore(initial);
+        var repository = new TransactionRepository(initial.Admissions)
+        {
+            InventoryResultOverride = ManagedVersionInventoryReadResult.Unavailable(),
+        };
+        using ManagedMutationCoordinator coordinator = Create(store, repository);
+
+        var failure = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            coordinator.PrepareActivationAsync(candidate.Version, TestContext.Current.CancellationToken).AsTask());
+
+        Assert.Equal("Installed-version inventory is unavailable.", failure.Message);
+        Assert.Equal(1, repository.InventoryCalls);
+        Assert.Equal(0, store.SaveCount);
+    }
+
     /// <summary>Read-only initialization preserves the prepared install without acquiring, saving or recovering.</summary>
     [Fact]
     public async Task ReadOnlyInitializationPreservesPreparedMutationWithoutWriterOrRecovery()

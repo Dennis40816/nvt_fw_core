@@ -66,6 +66,8 @@ Catalog admission identity 保留 `version|relative-package-path|invariant-packa
 
 [VersionActivationPolicy](../../../src/Nvt.Core/Launcher/Activation/VersionActivationPolicy.cs) 提供 `BeginActivation`、`RecordCandidateLaunch`、`CancelRequestedActivation`、`CommitReady`、`FailActivation`、`RecordRollbackLaunch`、`CommitRollback`、`RecordActiveLaunch` 與 `ClearActiveLaunch`。Phase 保留 `Requested = 0`、`CandidateLaunchRecorded = 1`、`RollbackLaunchRecorded = 2`、`ActiveLaunchRecorded = 3`。
 
+`ManagedMutationCoordinator.PrepareActivationAsync` 會沿用持有寫入租約期間取得的盤點結果，檢查所選版本。若協調器先復原了 `PendingMutation`，就會重新盤點後再檢查目標版本。只有在盤點完整、目標版本已獲准安裝且通過完整性檢查時，才會儲存切換請求。
+
 如果選取的版本與 `ActiveVersion` 相同，`BeginActivation` 會在記錄請求前拋出 `InvalidOperationException`。若要重新啟動該版本，請走一般啟動流程（`RecordActiveLaunch` 和 `ClearActiveLaunch`）。使用者仍可選擇健康且已通過驗證的舊版本。NFC 的自動更新通知只會提示較新的版本。
 
 `BeginActivation` 和 `RecordCandidateLaunch` 都會保留 `FailedActivationVersion`。`CancelRequestedActivation` 只能取消尚未啟動的切換請求，也會保留先前的失敗紀錄。取消結果一存檔，coordinator 就更新內部快照，盤點完成後發布。即使取消盤點，舊請求也不會再出現。
@@ -257,6 +259,8 @@ Core 沒有已安裝 application 的 coordinator。上層透過 repository 的 `
 ### Writer scope 與 durable 順序
 
 Application supervision 在 load、root validation、完整 inventory、executable custody、launch-journal save、READY 與 commit／rollback 全程持有 state store 的精確 writer receipt。State-store adapter 必須為其精確 canonical app-state path 取得 production writer。`ManagedActivationCoordinator` 取得寫入鎖和等待 App 回報 READY 時，分別使用 60 秒的 `ManagedLauncherEntryCoordinator.StartupHangGuard`。只有它的 `readyDeadline` 參數可覆寫 App 的 READY 等待時間，且必須為正值。Bootstrap 每次等待 Launcher 回報 READY 的上限是它的三倍（180 秒），回復舊版 Launcher 時也一樣。因此新版 App 啟動卡住時，Launcher 能在同一次啟動內判定失敗並回復舊版。Launcher 本身卡住時，要等滿 180 秒才判定失敗。匯入 seed、選擇版本和提交時，Bootstrap 等待寫入鎖最多一個 `StartupHangGuard`（60 秒）。Process creation 前保存 requested 與 recorded launcher phase；nested READY 期間釋放 writer，之後重新取得同一 writer 並重載兩份 durable state。Commit 要求重載後的 admission、root、active app 與精確 recorded launcher identity 一致。Bootstrap 等待寫入鎖達到上限後，才會因爭用而回傳 `Busy` 或 `StateUnavailable`。寫入鎖的 I/O 錯誤、權限變動與儲存失敗仍回傳各自的具型別結果。launcher-state store 不提供第二個 writer。Recorded fallback 不以 directory scanning 或 app candidate 取代。`ManagedActivationCoordinator` 以同一個 private 方法處理三條回退失敗路徑：記錄失敗、儲存狀態並對應結果。
+
+每次啟動應用程式或回退時，`FileSystemManagedVersionRepository` 都會先開啟所選版本的檔案，在完整盤點時驗證一次，再依驗證過的 manifest 選出執行檔。這些檔案的控制代碼會保留到程序建立完成。若盤點不完整，協調器會回傳 `StateUnavailable`，不啟動程序。
 
 在 `Requested` 階段，`FileSystemManagedVersionRepository` 驗證候選版本時，若因共用違規（Windows 錯誤 32）或鎖定違規（錯誤 33）而無法讀取該版本的檔案，`ManagedActivationCoordinator` 會回傳 `StateUnavailable`，不儲存狀態，也不啟動任何程序。檔案解鎖後，下次執行會重試同一筆啟用請求。其他讀取失敗（包括拒絕存取）仍會將候選版本判為損毀，並執行回復。
 
