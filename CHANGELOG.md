@@ -14,6 +14,7 @@ Each `core-v*` release ships `Nvt.Core` and `Nvt.Core.Avalonia` with the same ve
 
 ### Fixed
 
+- With snapping enabled, `NumberScrubber` now keeps the result of each wheel or drag adjustment, even when the value falls between steps. Small touchpad movements in the same direction now add up across wheel events. Reversing direction or editing the text clears the remainder.
 - After rollback, Launcher no longer prompts you to install the version that failed activation. Manual checks still list it, and a later update can still trigger a prompt in the same session.
 
 ## 0.9.20 - 2026-12-27

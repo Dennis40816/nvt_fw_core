@@ -98,11 +98,13 @@ public sealed partial class NumberScrubber
 
     private void OnInputTextChanged(object? sender, TextChangedEventArgs e)
     {
-        if (!_isEditing || (IsReadOnly && _inputBox?.Text == _writtenText))
+        // Wheel and drag already rounded the step count. Parsing the display would round the value again.
+        if (!_isEditing || ((IsReadOnly || _showingSnappedAdjustment) && _inputBox?.Text == _writtenText))
         {
             return;
         }
 
+        _showingSnappedAdjustment = false;
         ApplyTextToValue();
     }
 

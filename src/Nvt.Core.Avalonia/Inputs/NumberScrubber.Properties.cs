@@ -160,6 +160,12 @@ public sealed partial class NumberScrubber
             return;
         }
 
+        if (change.Property == SmallChangeProperty || change.Property == SnapToStepProperty)
+        {
+            _wheelRemainder = 0m;
+            return;
+        }
+
         if (change.Property == FormatStringProperty)
         {
             UpdateTextFromValue(force: true);
