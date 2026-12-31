@@ -68,7 +68,7 @@ Catalog admission identity remains `version|relative-package-path|invariant-pack
 
 `BeginActivation` throws `InvalidOperationException` before recording a request if the selected version is already active. To restart that version, use the ordinary launch path (`RecordActiveLaunch` and `ClearActiveLaunch`). You can still select a healthy admitted older version. NFC limits automatic update notifications to newer versions.
 
-`BeginActivation` and `RecordCandidateLaunch` preserve `FailedActivationVersion`. `CancelRequestedActivation` cancels only an unlaunched request and leaves the earlier failure intact. The coordinator publishes the cancellation as soon as it is saved, so cancelling the inventory read cannot bring the request back.
+`BeginActivation` and `RecordCandidateLaunch` preserve `FailedActivationVersion`. `CancelRequestedActivation` cancels only an unlaunched request and leaves the earlier failure intact. The coordinator keeps the cancellation as soon as it is saved and publishes it after the inventory read, so cancelling that read cannot bring the request back.
 
 `CommitReady` clears the earlier failure when the recorded candidate reports READY. If the candidate fails, its version replaces the earlier failure. Rollback restores the recorded admitted LKG if it differs from the failed candidate, otherwise the prior active version. The first rollback selection is recorded and repeated calls return no second target. These journals do not guarantee exactly-once process creation after a crash.
 

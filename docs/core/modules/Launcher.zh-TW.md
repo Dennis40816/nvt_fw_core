@@ -68,7 +68,7 @@ Catalog admission identity 保留 `version|relative-package-path|invariant-packa
 
 如果選取的版本與 `ActiveVersion` 相同，`BeginActivation` 會在記錄請求前拋出 `InvalidOperationException`。若要重新啟動該版本，請走一般啟動流程（`RecordActiveLaunch` 和 `ClearActiveLaunch`）。使用者仍可選擇健康且已通過驗證的舊版本。NFC 的自動更新通知只會提示較新的版本。
 
-`BeginActivation` 和 `RecordCandidateLaunch` 都會保留 `FailedActivationVersion`。`CancelRequestedActivation` 只能取消尚未啟動的切換請求，也會保留先前的失敗紀錄。取消結果一存檔，coordinator 就發布新狀態，之後即使取消盤點，舊請求也不會再出現。
+`BeginActivation` 和 `RecordCandidateLaunch` 都會保留 `FailedActivationVersion`。`CancelRequestedActivation` 只能取消尚未啟動的切換請求，也會保留先前的失敗紀錄。取消結果一存檔，coordinator 就更新內部快照，盤點完成後發布。即使取消盤點，舊請求也不會再出現。
 
 已記錄啟動的候選版本回報 READY 時，`CommitReady` 才會清除先前的失敗紀錄。若候選版本失敗，失敗紀錄就會改為該版本。回復時，若已記錄且通過驗證的 LKG 與失敗版本不同，就回復到該 LKG，否則回復到切換前使用的版本。系統只記錄第一次選取的回復目標，重複呼叫不會取得第二個目標。Journal 不保證當機後程序只啟動一次。
 
