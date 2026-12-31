@@ -14,11 +14,23 @@ public static class ConsoleProjector
     /// <summary>Computes a projection with an app source registry and explicit time presentation inputs.</summary>
     public static ConsoleProjection Project(LogSnapshot snapshot, ConsoleFilter filter, ConsoleViewState viewState,
         ConsoleProjectionOptions options)
+        => Project(snapshot, filter, viewState, options, null, null);
+
+    // One controller, one published search. In its store an entry ID fixes the source and text version
+    // and is never reused. A deduplicated row uses its latest member's ID, not the stable group ID.
+    internal sealed class SearchResults(string query)
+    {
+        internal string Query { get; } = query;
+        internal Dictionary<long, ImmutableArray<ConsoleSearchHit>> Hits { get; } = [];
+    }
+
+    internal static ConsoleProjection Project(LogSnapshot snapshot, ConsoleFilter filter, ConsoleViewState viewState,
+        ConsoleProjectionOptions options, SearchResults? previous, SearchResults? next)
     {
         var (currentPause, timeBase, levels, sources, catalog) = ValidateInputsAndCatalog(snapshot, filter, viewState, options);
         var (membership, groups) = BuildMembershipAndCounts(snapshot, filter, levels, sources, catalog);
         var context = (options, currentPause, timeBase);
-        var (rows, newEvents) = ProjectRows(snapshot, filter, groups, in context);
+        var (rows, newEvents) = ProjectRows(snapshot, filter, groups, in context, previous, next);
         var anchor = currentPause?.Anchor.RowId is not null
             ? ResolveReadingAnchor(rows, currentPause.Anchor, currentPause.Anchor.RowOrder) : null;
         // Acquire leases only after all app reads and projection validation succeed.
@@ -102,9 +114,11 @@ public static class ConsoleProjector
 
     private static (List<ConsoleRow> Rows, int NewEvents) ProjectRows(LogSnapshot snapshot, ConsoleFilter filter,
         IGrouping<long, LogEntry>[] groups,
-        in (ConsoleProjectionOptions Options, ConsoleFollow.Paused? CurrentPause, DateTimeOffset TimeBase) context)
+        in (ConsoleProjectionOptions Options, ConsoleFollow.Paused? CurrentPause, DateTimeOffset TimeBase) context,
+        SearchResults? previous, SearchResults? next)
     {
         var (options, currentPause, timeBase) = context;
+        var cached = previous?.Query == filter.SearchText ? previous.Hits : null;
         var rows = new List<ConsoleRow>();
         var newEvents = 0;
         IEnumerable<IEnumerable<LogEntry>> candidates = filter.Deduplicate
@@ -116,7 +130,10 @@ public static class ConsoleProjector
             var first = entries[0];
             var last = entries[^1];
             if (!filter.EnabledLevels.Contains(last.Level) || !MatchesSource(last.SourceId, filter)) continue;
-            var hits = FindHits(last.TextContent, last.SourceId, filter.SearchText, searchBuffer);
+            if (cached is null || !cached.TryGetValue(last.EntryId, out var hits))
+                hits = FindHits(last.TextContent, last.SourceId, filter.SearchText, searchBuffer);
+            // Keep misses as well. Only representatives in this projection survive to the next refresh.
+            next?.Hits.Add(last.EntryId, hits);
             if (filter.OnlyMatches && filter.SearchText.Length != 0 && hits.IsEmpty) continue;
             var id = filter.Deduplicate ? new ConsoleRowId(last.GroupId, true) : new ConsoleRowId(last.EntryId);
             rows.Add(new ConsoleRow(id, last.Level, last.SourceId, last.TextContent, last.TextContent.Version, last.LinkSpans,

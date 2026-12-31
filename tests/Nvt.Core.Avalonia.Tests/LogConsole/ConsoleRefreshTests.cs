@@ -12,6 +12,55 @@ namespace Nvt.Core.Avalonia.Tests.LogConsole;
 /// <summary>Checks refresh containment, scheduling, and lease retirement.</summary>
 public sealed class ConsoleRefreshTests
 {
+    [AvaloniaFact]
+    public void PausedScrollMovesTheAnchorWithoutCapturingOrPublishing()
+    {
+        using var store = new ConsoleTestStore();
+        using var scene = new ConsoleInteractionScene(count: 50, message: "entry", store: store);
+        var controller = scene.Controller;
+        controller.SetSearchText("entry");
+        ConsoleInteractionWindow.Pump(scene.Window);
+        var host = scene.View.ItemsHost!;
+        host.Offset = new(0, 100);
+        ConsoleInteractionWindow.Pump(scene.Window);
+        var first = Assert.IsType<ConsoleFollow.Paused>(controller.ViewState.Follow);
+        var publications = 0;
+        controller.PropertyChanged += ConsoleTestView.OnProperty(nameof(controller.Projection), () => publications++);
+        var before = store.ClockReads;
+
+        host.Offset = new(0, 200);
+        ConsoleInteractionWindow.Pump(scene.Window);
+        host.Offset = new(0, 300);
+        ConsoleInteractionWindow.Pump(scene.Window);
+
+        var moved = Assert.IsType<ConsoleFollow.Paused>(scene.View.ViewState.Follow);
+        Assert.NotEqual(first.Anchor.RowId, moved.Anchor.RowId);
+        Assert.Equal(first.PausedAt, moved.PausedAt);
+        Assert.Equal((0, 0), (store.ClockReads - before, publications));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void PausedScrollPreservesAPendingRefresh(bool filter)
+    {
+        using var scene = new ConsoleInteractionScene(count: 50, message: "entry");
+        var host = scene.View.ItemsHost!;
+        host.Offset = new(0, 100);
+        ConsoleInteractionWindow.Pump(scene.Window);
+        if (filter) scene.Controller.SetSelectedSources(["app"]);
+        else scene.Publish("later");
+
+        host.Offset = new(0, 200);
+        var moved = Assert.IsType<ConsoleFollow.Paused>(scene.Controller.ViewState.Follow);
+        ConsoleInteractionWindow.Pump(scene.Window);
+
+        var projection = scene.Controller.Projection;
+        Assert.Equal(filter ? 25 : 51, projection.RowCount);
+        Assert.Equal(filter ? 0 : 1, projection.NewSincePauseCount);
+        if (!filter) Assert.Equal(moved.Anchor.RowId, projection.ResolvedAnchorId);
+    }
+
     /// <summary>Invalid relative formatting is rejected before any event or mode switch.</summary>
     [AvaloniaFact]
     public void ConstructorMalformedRelativeTemplateRejectsOptions()
