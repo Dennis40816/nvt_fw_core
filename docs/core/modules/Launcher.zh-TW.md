@@ -713,7 +713,9 @@ HTTPS 登錄接受位址字串與位元組上限，大小等於上限時仍可�
 
 關閉版本管理器會取消正在進行的探索。已取得信號量的操作仍可正常提交並釋放信號量。排隊中的操作取得信號量後會立即釋放並擲出 `ObjectDisposedException`，不讀取更新目錄，也不取得寫入租約。管理器關閉後已停止發布結果，這時要求取得操作的最終快照，也會收到 `ObjectDisposedException`。
 
-重新載入時，只有來源路徑與目前啟用的版本都未改變，才會保留先前檢查過的更新清單。任一項改變後，安裝會回傳 `PackageUnavailable`，直到重新檢查並取得指定套件。若兩者都未改變，且檢查在讀取版本清單期間完成，重新載入的呼叫端仍會看到當時的 `Checking`。後續安裝可直接使用已完成的檢查結果與最新的已安裝版本清單。
+重新載入時，若來源路徑、目前啟用的版本、已接受的登錄修訂版號、摘要或手動固定狀態有任何變更，版本管理器會清除先前的更新清單、已驗證的候選套件與更新提示，並取消仍在使用舊設定的檢查。安裝會回傳 `PackageUnavailable`，直到重新檢查並取得指定套件。
+
+若這五項都未改變，且檢查在讀取已安裝版本清單期間完成，重新載入的呼叫端仍會看到當時的 `Checking`。後續安裝可直接使用已完成的檢查結果與最新的已安裝版本清單。
 
 `Checking` 只出現在回傳給呼叫端的快照。取代進行中的檢查後，若呼叫端取消新檢查，仍會保留上次完成的來源結果及最新的已安裝版本清單。即使上次自動檢查未發現更新、沒有發布清單，來源仍為 `Connected`。`SupersedeRunningCheck` 先遞增世代，再取消進行中的檢查。在取消回呼內完成的檢查仍可能回傳 `Checking`。非同步完成的檢查會看到取消後的狀態。
 
@@ -779,6 +781,7 @@ Core 新增測試以方法計數，以下數量不含 theory row。Replica class
 | --- | --- |
 | 發布與例外保留 | 共 9 個方法。`VersionManagementExperiencePublicationTests.StoppedDeleteReturnsSecondInventoryWithoutPublishingIt` 涵蓋上述四種結果。 |
 | 啟用版本改變後安裝 | `VersionManagementExperienceTests.ActiveVersionChangeAtSameSourceRejectsPreviouslyCheckedPackage` 驗證不寫入異動日誌，也不呼叫儲存庫安裝。 |
+| 同一來源的登錄狀態變更 | `VersionManagementExperienceSupersededCatalogTests` 的兩個方法涵蓋檢查完成後接受較新的登錄修訂版，以及驗證期間解除手動固定的情況。 |
 | 先取消再還原狀態 | `VersionManagementExperienceTests.SupersessionCancelsInlineCheckBeforeRestoringSourceStatus` 涵蓋在回呼內完成的情況。`MutationInterruptingRefreshRestoresPriorSourceStatus` 涵蓋非同步完成的情況，包含自動檢查未發現更新。`CancellingReplacementCheckRestoresLastCompletedObservation` 涵蓋兩次檢查重疊的情況。 |
 | 完整 readmission、fence 與 consumer 上限 | `VersionManagementExperienceAdmissionTests`：8 |
 | Generation 所有權、Dispose 與取消 | `VersionManagementExperienceGenerationTests`：6 |

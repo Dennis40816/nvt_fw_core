@@ -717,7 +717,9 @@ The coordinator calls `SupersedeRunningCheck` inside the mutation gate before ac
 
 Closing the experience cancels active discovery. The mutation already holding the semaphore can commit and release it normally. Queued operations acquire the semaphore, release it and throw `ObjectDisposedException` before contacting the catalog or taking a writer. The closed experience also rejects requests for a final snapshot with `ObjectDisposedException` because it has stopped publishing results.
 
-On reload, the checked catalog remains available only if the source path and active version are unchanged. If either changes, installation returns `PackageUnavailable` until a fresh check supplies the requested package. If both are unchanged and a check finishes during the inventory read, the reload caller still sees the captured `Checking` status. A subsequent install can use the completed check with the refreshed inventory.
+If a reload detects a change to the source path, active version, accepted registry revision, digest or manual pin, it discards the checked catalog, verified candidate and update prompt. It also cancels any check still running under the previous settings. Installation returns `PackageUnavailable` until a fresh check supplies the requested package.
+
+If all five values are unchanged and a check finishes during the inventory read, the reload caller still sees the captured `Checking` status. A subsequent install can use the completed check with the refreshed inventory.
 
 `Checking` appears only in the snapshot returned to an observer. Cancelling a replacement check leaves the last completed source result and the latest inventory intact. This preserves `Connected` even when an automatic check found no update and published no catalog. `SupersedeRunningCheck` advances the generation before cancelling the running check. A check that finishes inside the cancellation callback can still return `Checking`. An asynchronous completion sees the status after cancellation.
 
@@ -783,6 +785,7 @@ New Core tests are counted as test methods, with theory rows excluded from these
 | --- | --- |
 | Publication and exception preservation | Nine methods. `VersionManagementExperiencePublicationTests.StoppedDeleteReturnsSecondInventoryWithoutPublishingIt` covers all four outcomes. |
 | Installation after an active version change | `VersionManagementExperienceTests.ActiveVersionChangeAtSameSourceRejectsPreviouslyCheckedPackage` checks that no journal or repository install starts. |
+| Registry changes at the same source | Two methods in `VersionManagementExperienceSupersededCatalogTests` cover a newer revision after a completed check and removal of a manual pin during verification. |
 | Cancellation before status restoration | `VersionManagementExperienceTests.SupersessionCancelsInlineCheckBeforeRestoringSourceStatus` covers inline completion. `MutationInterruptingRefreshRestoresPriorSourceStatus` covers asynchronous completion, including an automatic check with no update. `CancellingReplacementCheckRestoresLastCompletedObservation` covers overlapping checks. |
 | Complete readmission, fences and consumer limits | `VersionManagementExperienceAdmissionTests`: 8 |
 | Generation ownership, disposal and cancellation | `VersionManagementExperienceGenerationTests`: 6 |
