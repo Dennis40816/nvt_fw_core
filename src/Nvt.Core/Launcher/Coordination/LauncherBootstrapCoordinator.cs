@@ -85,6 +85,10 @@ public sealed partial class LauncherBootstrapCoordinator
             {
                 return Result(LauncherBootstrapOutcome.InvalidState);
             }
+            if (launcherState.Active is not null && launcherState.Failed?.MatchesOwner(desiredAdmission) == true)
+            {
+                return await LaunchActiveAsync(appState, launcherState, lease, cancellationToken).ConfigureAwait(false);
+            }
             InstalledLauncherLaunchResult desiredResult = await _repository.AcquireLaunchLeaseAsync(
                 _managedRoot,
                 desiredAdmission,
@@ -123,10 +127,6 @@ public sealed partial class LauncherBootstrapCoordinator
                     appActivation: null,
                     cancellationToken)
                     .ConfigureAwait(false);
-            }
-            else if (launcherState.Failed == desired && launcherState.Active is not null)
-            {
-                return await LaunchActiveAsync(appState, launcherState, lease, cancellationToken).ConfigureAwait(false);
             }
             else
             {

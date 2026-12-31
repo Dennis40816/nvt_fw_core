@@ -41,18 +41,19 @@ public sealed partial class LauncherBootstrapCoordinatorTests
         AssertStartupWaits(appStore, 2);
     }
 
-    /// <summary>Rollback keeps the exact prior launcher active on the next ordinary startup.</summary>
-    [Fact]
-    public async Task FailedCandidateRollsBackOnlyToExactPriorLauncher()
+    /// <summary>After rollback, the next startup verifies only the prior launcher even if the candidate is gone or damaged.</summary>
+    [Theory]
+    [InlineData(InstalledLauncherIssue.None)]
+    [InlineData(InstalledLauncherIssue.Unavailable)]
+    [InlineData(InstalledLauncherIssue.Tampered)]
+    public async Task FailedCandidateRollsBackOnlyToExactPriorLauncher(InstalledLauncherIssue candidateIssue)
     {
         var appStore = new RecordingAppStateStore(AppState(_app101, _app100));
         var launcherStore = new RecordingLauncherStateStore(
             LauncherBootstrapState.Create(Root, _launcher100, _launcher100, pending: null, failed: null));
         var repository = new RecordingLauncherRepository(_launcher101, _launcher100);
-        var process = new RecordingLauncherProcess(
-            LauncherProcessStartOutcome.StartFailed,
-            LauncherProcessStartOutcome.Ready);
-        LauncherBootstrapCoordinator coordinator = Create(appStore, launcherStore, repository, process);
+        var process = new RecordingLauncherProcess(LauncherProcessStartOutcome.StartFailed, LauncherProcessStartOutcome.Ready);
+        var coordinator = Create(appStore, launcherStore, repository, process);
 
         LauncherBootstrapResult result = await coordinator.RunAsync(TestContext.Current.CancellationToken);
 
@@ -66,12 +67,12 @@ public sealed partial class LauncherBootstrapCoordinatorTests
         Assert.Null(launcherStore.Current.Pending);
         AssertStartupWaits(appStore, 3);
 
-        var restart = new RecordingLauncherProcess(LauncherProcessStartOutcome.Ready);
-        LauncherBootstrapResult next = await Create(appStore, launcherStore, repository, restart)
-            .RunAsync(TestContext.Current.CancellationToken);
-
-        Assert.Equal(_launcher100, Assert.Single(restart.Started));
+        int verificationsBeforeRestart = repository.VerifyCount;
+        repository.Issues[_app101] = candidateIssue;
+        LauncherBootstrapResult next = await coordinator.RunAsync(TestContext.Current.CancellationToken);
         Assert.Equal(LauncherBootstrapOutcome.Ready, next.Outcome);
+        Assert.Equal([_launcher101, _launcher100, _launcher100], process.Started);
+        Assert.Equal(verificationsBeforeRestart + 1, repository.VerifyCount);
         Assert.Equal(_launcher100, next.RunningLauncher);
         Assert.Equal(_launcher101, launcherStore.Current.Failed);
         Assert.Null(launcherStore.Current.Pending);

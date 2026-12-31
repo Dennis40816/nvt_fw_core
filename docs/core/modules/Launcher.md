@@ -268,7 +268,9 @@ After both exits, Bootstrap saves the cleared ordinary app attempt first, then c
 
 For an interrupted Launcher candidate with a fallback, Bootstrap records rollback once and starts only the recorded last-known-good Launcher. Recovery preserves `Failed` because the candidate may have reported READY before the commit was interrupted. The next ordinary start can try that candidate again. A failed rollback save returns `StateUnavailable` with the candidate in `FailedLauncher`. The next start resumes from the last saved journal. With no previous good Launcher, Bootstrap saves the candidate as failed, clears the pending record and returns `StartFailed`. A later start can try the candidate again.
 
-When Bootstrap confirms a candidate start failure, it saves the candidate in `Failed` alongside the rollback record. After rollback succeeds, ordinary starts verify and use the previous Launcher to run the updated app while the app's Launcher exactly matches `Failed`. A different Launcher identity can still be activated.
+When Bootstrap confirms a candidate start failure, it saves the candidate in `Failed` alongside the rollback record. After rollback succeeds, each ordinary start compares the active app's version, admission identity and release manifest hash with the owner recorded in `Failed`. If they match, Bootstrap skips the failed Launcher without requesting its launch lease, then verifies and starts the previous Launcher. The app's package integrity check still covers every file in the manifest, including the Launcher.
+
+If the app crashes or the user closes it before READY during a candidate launch, Bootstrap also records a Launcher failure and skips that Launcher after a successful rollback until the user switches app versions.
 
 To retry after a temporary failure, switch to another app version and then reactivate the version that owns the failed Launcher. The previous Launcher handles the activation. Once READY confirms the requested app and its exact admission, Bootstrap clears `Failed`. The next ordinary start tries that app's Launcher again. An automatic app rollback does not clear the failure.
 

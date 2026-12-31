@@ -268,7 +268,9 @@ Bootstrap 從選擇版本到完成啟動都持有 Bootstrap 生命週期租約�
 
 若候選 Launcher 啟動中斷且有備援版本，Bootstrap 只寫入一次回退紀錄，且只啟動紀錄中最後確認可用的 Launcher。候選版本可能已回報 READY，只是提交時中斷，因此復原時會保留 `Failed` 原值。下次一般啟動仍可重試該候選版本。若回退紀錄儲存失敗，會回傳 `StateUnavailable`，並在 `FailedLauncher` 帶回候選版本。下次啟動從最後儲存的紀錄繼續。若沒有先前確認可用的 Launcher，Bootstrap 會將候選版本記為失敗，清除待處理紀錄並回傳 `StartFailed`。下次啟動可以重新嘗試該版本。
 
-Bootstrap 確認候選 Launcher 啟動失敗時，會將該版本記入 `Failed`，與回退紀錄一併儲存。回退成功後，每次一般啟動時，若現用 App 所附的 Launcher 與 `Failed` 記錄的完整身分相符，Bootstrap 就會驗證並啟動原本的 Launcher，讓它執行更新後的 App。身分不同的 Launcher 仍可啟用。
+Bootstrap 確認候選 Launcher 啟動失敗時，會將該版本記入 `Failed`，與回退紀錄一併儲存。回退成功後，每次一般啟動時，Bootstrap 會比對現用 App 的版本、准入識別碼與發行清單雜湊值。若三者都與 `Failed` 中記錄的 Launcher 所屬 App 相符，Bootstrap 就會直接驗證並啟動原本的 Launcher，無須取得失敗版本的啟動租約。App 套件的完整性檢查仍涵蓋清單中的所有檔案，包括 Launcher。
+
+候選 Launcher 啟動期間，若 App 在回報 READY 前當機或被使用者關閉，Bootstrap 也會將這次啟動記為 Launcher 失敗，回退成功後會略過該 Launcher，直到使用者切換 App 版本。
 
 若要在暫時性失敗後重試，請先切換到其他 App 版本，再重新啟用該 Launcher 所屬的 App 版本。這次啟用仍由原本的 Launcher 執行。Bootstrap 透過 READY 確認啟用的是指定的 App 版本，且完整的准入資料相符後，就會清除 `Failed`。下次一般啟動會重試該 App 所附的 Launcher。App 自動回退時會保留失敗紀錄。
 

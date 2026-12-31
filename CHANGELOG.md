@@ -15,7 +15,7 @@ Each `core-v*` release ships `Nvt.Core` and `Nvt.Core.Avalonia` with the same ve
 ### Fixed
 
 - After rollback, Launcher no longer prompts you to install the version that failed activation. Manual checks still list it, and a later update can still trigger a prompt in the same session.
-- After a confirmed launcher start failure and successful rollback, ordinary startups use the previous launcher to run the updated app. Reactivate that app version to retry its launcher on the next start. An interrupted READY commit or a missing fallback still allows a retry without reactivation.
+- After a confirmed launcher failure and successful rollback, Bootstrap starts the previous launcher even if the failed executable is now missing or damaged. The app package must still pass integrity checks. Reactivate that app version to retry its launcher on the next start. An interrupted READY commit or a missing fallback still allows a retry without reactivation.
 
 ## 0.9.20 - 2026-12-27
 
