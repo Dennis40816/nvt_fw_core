@@ -43,17 +43,17 @@ public sealed partial class LauncherBootstrapCoordinatorTests
 
     /// <summary>After rollback, the next startup verifies only the prior launcher even if the candidate is gone or damaged.</summary>
     [Theory]
-    [InlineData(InstalledLauncherIssue.None)]
-    [InlineData(InstalledLauncherIssue.Unavailable)]
-    [InlineData(InstalledLauncherIssue.Tampered)]
-    public async Task FailedCandidateRollsBackOnlyToExactPriorLauncher(InstalledLauncherIssue candidateIssue)
+    [InlineData(LauncherProcessStartOutcome.StartFailed, InstalledLauncherIssue.None)]
+    [InlineData(LauncherProcessStartOutcome.StartFailed, InstalledLauncherIssue.Unavailable)]
+    [InlineData(LauncherProcessStartOutcome.StartFailed, InstalledLauncherIssue.Tampered)]
+    [InlineData(LauncherProcessStartOutcome.ExitedBeforeReady, InstalledLauncherIssue.None)]
+    public async Task FailedCandidateRollsBackOnlyToExactPriorLauncher(LauncherProcessStartOutcome failure, InstalledLauncherIssue candidateIssue)
     {
         var appStore = new RecordingAppStateStore(AppState(_app101, _app100));
-        var launcherStore = new RecordingLauncherStateStore(
-            LauncherBootstrapState.Create(Root, _launcher100, _launcher100, pending: null, failed: null));
+        var launcherStore = new RecordingLauncherStateStore(LauncherBootstrapState.Create(Root, _launcher100, _launcher100, pending: null, failed: null));
         var repository = new RecordingLauncherRepository(_launcher101, _launcher100);
-        var process = new RecordingLauncherProcess(LauncherProcessStartOutcome.StartFailed, LauncherProcessStartOutcome.Ready);
-        var coordinator = Create(appStore, launcherStore, repository, process);
+        var process = new RecordingLauncherProcess(failure, LauncherProcessStartOutcome.Ready);
+        LauncherBootstrapCoordinator coordinator = Create(appStore, launcherStore, repository, process);
 
         LauncherBootstrapResult result = await coordinator.RunAsync(TestContext.Current.CancellationToken);
 

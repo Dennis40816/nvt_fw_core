@@ -265,23 +265,26 @@ public sealed class AnonymousPipeManagedLauncherProcessTests
         Assert.Null(await reader.ReadLineAsync(receiptDeadline.Token));
     }
 
-    /// <summary>The exact application admission is not inferred from a later root exit code.</summary>
-    [Fact]
-    public async Task NestedUnconfirmedTerminationExitRemainsTyped()
+    /// <summary>Ordinary exits and nested termination failures keep their distinct outcomes and exit codes.</summary>
+    [Theory]
+    [InlineData(7, LauncherProcessStartOutcome.ExitedBeforeReady)]
+    [InlineData(17, LauncherProcessStartOutcome.TerminationUnconfirmed)]
+    public async Task ExitBeforeReadyPreservesOutcomeAndCode(int exitCode, LauncherProcessStartOutcome expected)
     {
         RequireWindows();
         using var workspace = TestWorkspace.Create();
         string executable = ProcessProbe.CopyAndRename(workspace, "Fixture.Launcher");
         using var environment = ProbeEnvironment("exit");
-        using var exit = new ProtocolEnvironmentScope(("CORE_TEST_PROBE_EXIT_CODE", "17"));
+        using var exit = new ProtocolEnvironmentScope(
+            ("CORE_TEST_PROBE_EXIT_CODE", exitCode.ToString(CultureInfo.InvariantCulture)));
         using BootstrapAdmissionSignal admission = BootstrapAdmissionSignal.Capture(TransportFixture.Names);
         using var process = Create(admission);
         using var lease = Lease(executable);
         LauncherProcessStartResult result = await process.StartUntilReadyAsync(workspace.RootPath,
             workspace.GetPath("state.json"), TransportFixture.Launcher(), lease,
             ManagedLauncherEntryCoordinator.StartupHangGuard, TestContext.Current.CancellationToken);
-        Assert.Equal(LauncherProcessStartOutcome.TerminationUnconfirmed, result.Outcome);
-        Assert.Equal(17, result.ExitCode);
+        Assert.Equal(expected, result.Outcome);
+        Assert.Equal(exitCode, result.ExitCode);
     }
 
     /// <summary>Each product ceiling is positive, and validation precedes inherited handle capture.</summary>
