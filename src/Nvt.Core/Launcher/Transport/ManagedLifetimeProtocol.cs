@@ -23,4 +23,5 @@ internal sealed record ManagedLifetimeProtocol
 internal sealed record ManagedProcessStartHooks(
     Action<ProcessStartInfo>? BeforeStartValidation = null,
     Action? AfterProcessCreation = null,
+    Action? AfterLifetimeAcquisition = null,
     CancellationToken DeadlineSignal = default);

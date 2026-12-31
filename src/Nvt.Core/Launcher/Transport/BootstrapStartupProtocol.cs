@@ -204,6 +204,8 @@ internal sealed partial class BootstrapAdmissionSignal : IDisposable
 {
     private const string AdmittedLine = "ADMITTED\n";
     private const uint HandleFlagInherit = 1;
+    private readonly Action? _beforeWrite;
+    private readonly Action? _beforeFlush;
     // Guard: the claimed operation owns the handle; Dispose is caller-serialized, as in the frozen source.
     private SafePipeHandle? _handle;
     // Guard: Interlocked claims reporting; Volatile publishes the terminal AdmissionPhase.
@@ -211,10 +213,14 @@ internal sealed partial class BootstrapAdmissionSignal : IDisposable
 
     private BootstrapAdmissionSignal(
         BootstrapAdmissionInheritanceOutcome outcome,
-        SafePipeHandle? handle)
+        SafePipeHandle? handle,
+        Action? beforeWrite = null,
+        Action? beforeFlush = null)
     {
         Outcome = outcome;
         _handle = handle;
+        _beforeWrite = beforeWrite;
+        _beforeFlush = beforeFlush;
     }
 
     internal BootstrapAdmissionInheritanceOutcome Outcome { get; }
@@ -251,6 +257,18 @@ internal sealed partial class BootstrapAdmissionSignal : IDisposable
         return new(BootstrapAdmissionInheritanceOutcome.Inherited, ownedHandle);
     }
 
+    // Test-only hooks preserve the production capture path and its ownership checks.
+    internal static BootstrapAdmissionSignal Capture(
+        LauncherProtocolNames protocolNames,
+        Action? beforeWrite,
+        Action? beforeFlush)
+    {
+        using BootstrapAdmissionSignal captured = Capture(protocolNames);
+        var signal = new BootstrapAdmissionSignal(captured.Outcome, captured._handle, beforeWrite, beforeFlush);
+        captured._handle = null;
+        return signal;
+    }
+
     internal async ValueTask<bool> ReportAdmittedAsync(CancellationToken cancellationToken)
     {
         if (Outcome == BootstrapAdmissionInheritanceOutcome.NotInherited)
@@ -261,6 +279,7 @@ internal sealed partial class BootstrapAdmissionSignal : IDisposable
         {
             return false;
         }
+        cancellationToken.ThrowIfCancellationRequested();
         int prior = Interlocked.CompareExchange(ref _reported, (int)AdmissionPhase.Reporting, (int)AdmissionPhase.Pending);
         if (prior == (int)AdmissionPhase.Reported)
         {
@@ -274,9 +293,13 @@ internal sealed partial class BootstrapAdmissionSignal : IDisposable
         {
             await using var pipe = new AnonymousPipeClientStream(PipeDirection.Out, _handle!);
             _handle = null;
-            await pipe.WriteAsync(Encoding.UTF8.GetBytes(AdmittedLine), cancellationToken)
+            // Once claimed, finish the nine-byte receipt: cancellation cannot prove
+            // that no bytes were committed. The adapter rechecks its deadline before READY.
+            _beforeWrite?.Invoke();
+            await pipe.WriteAsync(Encoding.UTF8.GetBytes(AdmittedLine), CancellationToken.None)
                 .ConfigureAwait(false);
-            await pipe.FlushAsync(cancellationToken).ConfigureAwait(false);
+            _beforeFlush?.Invoke();
+            await pipe.FlushAsync(CancellationToken.None).ConfigureAwait(false);
             Volatile.Write(ref _reported, (int)AdmissionPhase.Reported);
             return true;
         }

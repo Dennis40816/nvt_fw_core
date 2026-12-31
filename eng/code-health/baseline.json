@@ -8945,66 +8945,6 @@
     },
     {
       "rule": "RS0030",
-      "syntaxHash": "5fc4d4591645fee72c649a92e3ccd3f41ab28c03adf6cf16dc7ebe1c35ab1c1c",
-      "member": "Nvt.Core.Tests.Launcher.Transport.AnonymousPipeManagedApplicationProcessTests.ExactCustomStatePathReachesManagedApplication()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.IO.File.ReadAllLinesAsync(System.String,System.Threading.CancellationToken)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/AnonymousPipeManagedApplicationProcessTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "b7a81cb8c768a354f85e611a26082900107d218ecb3a2816cc71314bf866746c",
-      "member": "Nvt.Core.Tests.Launcher.Transport.AnonymousPipeManagedApplicationProcessTests.ExplicitReadyCeilingIsAccepted(int)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.IO.Path.GetTempPath",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/AnonymousPipeManagedApplicationProcessTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "abfc244a194895cf7ff10e84697f65bf74b4b241dc2753758d7422145b434e5f",
-      "member": "Nvt.Core.Tests.Launcher.Transport.AnonymousPipeManagedApplicationProcessTests.NonpositiveReadyCeilingIsRejected(int)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.IO.Path.GetTempPath",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/AnonymousPipeManagedApplicationProcessTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "9dba991f5f8fbca61368df48db8418e3a761a8f34f0de9e627fb55a43e6096c2",
-      "member": "Nvt.Core.Tests.Launcher.Transport.AnonymousPipeManagedApplicationProcessTests.NonpositiveReadyDeadlineIsRejected(long)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.IO.Path.GetTempPath",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/AnonymousPipeManagedApplicationProcessTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "b1ab3101c743d19596895062bdedf9cd57d920917c8aa555c9f8a59ee060bd4b",
-      "member": "Nvt.Core.Tests.Launcher.Transport.AnonymousPipeManagedApplicationProcessTests.NonpositiveReadyDeadlineIsRejected(long)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.IO.Path.GetTempPath",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/AnonymousPipeManagedApplicationProcessTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "d2c0a5f92928d4403ab071087357ae20255c815afef5b26f01c9dacfe4ee07db",
-      "member": "Nvt.Core.Tests.Launcher.Transport.AnonymousPipeManagedApplicationProcessTests.NonpositiveReadyDeadlineIsRejected(long)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.IO.Path.GetTempPath",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/AnonymousPipeManagedApplicationProcessTests.cs"
-    },
-    {
-      "rule": "RS0030",
       "syntaxHash": "19ea8859ee08cc8e63122013d7093579e6a91104ebf919bc336a3f44adbcca85",
       "member": "Nvt.Core.Tests.Launcher.Transport.AnonymousPipeManagedApplicationProcessTests.WaitForApplicationLifetimeExitAsync(string)",
       "count": 1,
@@ -9031,16 +8971,6 @@
       "project": "Nvt.Core.Tests",
       "owner": "NVT CORE",
       "symbol": "M:System.Threading.Tasks.Task.Delay(System.Int32,System.Threading.CancellationToken)",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/AnonymousPipeManagedLauncherProcessTests.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "afa7fadc016cbc1906ed94b3fd34882fcce8e8e35cf55d240890b5704ec042f4",
-      "member": "Nvt.Core.Tests.Launcher.Transport.AnonymousPipeManagedLauncherProcessTests.ObserveIdentityAsync(ManagedImmutableBootstrapIdentity?,string)",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "M:System.IO.File.ReadAllLinesAsync(System.String,System.Threading.CancellationToken)",
       "path": "tests/Nvt.Core.Tests/Launcher/Transport/AnonymousPipeManagedLauncherProcessTests.cs"
     },
     {
@@ -29356,26 +29286,6 @@
     {
       "rule": "VSTHRD003",
       "syntaxHash": "ca56f945c4291344f0a3447e9fbae770a0c0b62ee1c71c80e7d5e9fd0f0b3371",
-      "member": "Nvt.Core.Tests.Launcher.Transport.ManagedStartDeadlineBoundaryTests.CallerCancellationBeforeCreationDoesNotWaitForUnfinishedWorker()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "VSTHRD003",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/ManagedStartDeadlineBoundaryTests.cs"
-    },
-    {
-      "rule": "VSTHRD003",
-      "syntaxHash": "ca56f945c4291344f0a3447e9fbae770a0c0b62ee1c71c80e7d5e9fd0f0b3371",
-      "member": "Nvt.Core.Tests.Launcher.Transport.ManagedStartDeadlineBoundaryTests.CancelledDeadlineCannotBeginCreation()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "VSTHRD003",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/ManagedStartDeadlineBoundaryTests.cs"
-    },
-    {
-      "rule": "VSTHRD003",
-      "syntaxHash": "ca56f945c4291344f0a3447e9fbae770a0c0b62ee1c71c80e7d5e9fd0f0b3371",
       "member": "Nvt.Core.Tests.Launcher.Transport.ManagedStartDeadlineTests.CallerCancellationCannotWaitForeverForUnfinishedCreation()",
       "count": 1,
       "project": "Nvt.Core.Tests",
@@ -30502,16 +30412,6 @@
       "owner": "NVT CORE",
       "symbol": "VSTHRD103",
       "path": "tests/Nvt.Core.Tests/Launcher/Transport/LinkedBootstrapTests.cs"
-    },
-    {
-      "rule": "VSTHRD103",
-      "syntaxHash": "0b4e3f44bd8881fe22897f299aaebcaf50e0655d0c29c6f6bfb6eec462287c1a",
-      "member": "Nvt.Core.Tests.Launcher.Transport.ManagedStartDeadlineBoundaryTests.CallerCancellationBeforeCreationDoesNotWaitForUnfinishedWorker()",
-      "count": 1,
-      "project": "Nvt.Core.Tests",
-      "owner": "NVT CORE",
-      "symbol": "VSTHRD103",
-      "path": "tests/Nvt.Core.Tests/Launcher/Transport/ManagedStartDeadlineBoundaryTests.cs"
     },
     {
       "rule": "VSTHRD103",

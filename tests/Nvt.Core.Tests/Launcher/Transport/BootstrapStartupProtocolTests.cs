@@ -43,7 +43,7 @@ public sealed class BootstrapStartupProtocolTests
     [Fact]
     public async Task BootstrapStartGateAcceptsExactSignalAndClearsInheritedContext()
     {
-        RequireWindows();
+        LinkedLauncherProbe.RequireWindows();
         using var pipe = new AnonymousPipeServerStream(PipeDirection.Out, HandleInheritability.Inheritable);
         string duplicate = WindowsPipeHandles.DuplicateClient(pipe);
         using var environment = StartEnvironment("v1", duplicate);
@@ -63,7 +63,7 @@ public sealed class BootstrapStartupProtocolTests
     [InlineData("START\r\n")]
     public async Task BootstrapStartGateWaitsForSignalBeforeAcceptingLine(string text)
     {
-        RequireWindows();
+        LinkedLauncherProbe.RequireWindows();
         using var pipe = new AnonymousPipeServerStream(PipeDirection.Out, HandleInheritability.Inheritable);
         string duplicate = WindowsPipeHandles.DuplicateClient(pipe);
         using var environment = StartEnvironment("v1", duplicate);
@@ -83,7 +83,7 @@ public sealed class BootstrapStartupProtocolTests
     [Fact]
     public async Task BootstrapStartGateCancellationDuringWaitClosesCapturedHandle()
     {
-        RequireWindows();
+        LinkedLauncherProbe.RequireWindows();
         using var pipe = new AnonymousPipeServerStream(PipeDirection.Out, HandleInheritability.Inheritable);
         string duplicate = WindowsPipeHandles.DuplicateClient(pipe);
         using var environment = StartEnvironment("v1", duplicate);
@@ -108,7 +108,7 @@ public sealed class BootstrapStartupProtocolTests
     [InlineData("", false)]
     public async Task BootstrapStartGatePartialLineBoundaryIsExact(string text, bool accepted)
     {
-        RequireWindows();
+        LinkedLauncherProbe.RequireWindows();
         using var pipe = new AnonymousPipeServerStream(PipeDirection.Out, HandleInheritability.Inheritable);
         string duplicate = WindowsPipeHandles.DuplicateClient(pipe);
         using var environment = StartEnvironment("v1", duplicate);
@@ -122,7 +122,7 @@ public sealed class BootstrapStartupProtocolTests
     [Fact]
     public async Task BootstrapStartGateRejectsInvalidUtf8()
     {
-        RequireWindows();
+        LinkedLauncherProbe.RequireWindows();
         using var pipe = new AnonymousPipeServerStream(PipeDirection.Out, HandleInheritability.Inheritable);
         string duplicate = WindowsPipeHandles.DuplicateClient(pipe);
         using var environment = StartEnvironment("v1", duplicate);
@@ -139,7 +139,7 @@ public sealed class BootstrapStartupProtocolTests
     [InlineData("v2")]
     public void BootstrapStartGateClosesHandleWhenContextIsInvalid(string? context)
     {
-        RequireWindows();
+        LinkedLauncherProbe.RequireWindows();
         using var pipe = new AnonymousPipeServerStream(PipeDirection.Out, HandleInheritability.Inheritable);
         string duplicate = WindowsPipeHandles.DuplicateClient(pipe);
         using var environment = StartEnvironment(context, duplicate);
@@ -155,7 +155,7 @@ public sealed class BootstrapStartupProtocolTests
     [Fact]
     public async Task BootstrapStartGateCancellationClosesCapturedHandle()
     {
-        RequireWindows();
+        LinkedLauncherProbe.RequireWindows();
         using var pipe = new AnonymousPipeServerStream(PipeDirection.Out, HandleInheritability.Inheritable);
         string duplicate = WindowsPipeHandles.DuplicateClient(pipe);
         using var environment = StartEnvironment("v1", duplicate);
@@ -221,7 +221,7 @@ public sealed class BootstrapStartupProtocolTests
     [Fact]
     public async Task BootstrapAdmissionUnsetEnvironmentValueIsAbsent()
     {
-        RequireWindows();
+        LinkedLauncherProbe.RequireWindows();
         using var environment = AdmissionEnvironment(null);
         Assert.Null(HostEnvironment.GetVariable(TransportFixture.Names.BootstrapAdmissionHandle));
         using BootstrapAdmissionSignal signal = BootstrapAdmissionSignal.Capture(TransportFixture.Names);
@@ -247,7 +247,7 @@ public sealed class BootstrapStartupProtocolTests
     [Fact]
     public async Task BootstrapAdmissionWritesExactBytesOnce()
     {
-        RequireWindows();
+        LinkedLauncherProbe.RequireWindows();
         using var pipe = new AnonymousPipeServerStream(PipeDirection.In, HandleInheritability.Inheritable);
         string duplicate = WindowsPipeHandles.DuplicateClient(pipe);
         using var environment = AdmissionEnvironment(duplicate);
@@ -268,7 +268,7 @@ public sealed class BootstrapStartupProtocolTests
     [Fact]
     public async Task BootstrapAdmissionWriteFailureStaysFailed()
     {
-        RequireWindows();
+        LinkedLauncherProbe.RequireWindows();
         using var pipe = new AnonymousPipeServerStream(PipeDirection.In, HandleInheritability.Inheritable);
         string duplicate = WindowsPipeHandles.DuplicateClient(pipe);
         using var environment = AdmissionEnvironment(duplicate);
@@ -279,6 +279,55 @@ public sealed class BootstrapStartupProtocolTests
         Assert.False(WindowsPipeHandles.IsOpen(duplicate));
     }
 
+    /// <summary>Cancellation during a claimed receipt preserves fallback and emits exactly one line.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AdmissionCancellationPreservesFallbackAndWritesExactlyOnceAsync(bool cancelBeforeFlush)
+    {
+        LinkedLauncherProbe.RequireWindows();
+        using var pipe = new AnonymousPipeServerStream(PipeDirection.In, HandleInheritability.None);
+        string duplicate = WindowsPipeHandles.DuplicateClient(pipe);
+        using var environment = AdmissionEnvironment(duplicate);
+        using var expiry = new CancellationTokenSource();
+        using BootstrapAdmissionSignal admission = BootstrapAdmissionSignal.Capture(
+            TransportFixture.Names,
+            beforeWrite: cancelBeforeFlush ? null : expiry.Cancel,
+            beforeFlush: cancelBeforeFlush ? expiry.Cancel : null);
+        pipe.DisposeLocalCopyOfClientHandle();
+
+        bool candidateReported = await admission.ReportAdmittedAsync(expiry.Token);
+        bool fallbackReported = await admission.ReportAdmittedAsync(TestContext.Current.CancellationToken);
+
+        Assert.True(expiry.IsCancellationRequested);
+        Assert.True(candidateReported);
+        Assert.True(fallbackReported);
+        using var bytes = new MemoryStream();
+        await pipe.CopyToAsync(bytes, TestContext.Current.CancellationToken);
+        Assert.Equal("ADMITTED\n"u8.ToArray(), bytes.ToArray());
+    }
+
+    /// <summary>Cancellation before claiming leaves the one-use receipt available to fallback.</summary>
+    [Fact]
+    public async Task CancelledAdmissionEntryLeavesReceiptAvailableToFallbackAsync()
+    {
+        LinkedLauncherProbe.RequireWindows();
+        using var pipe = new AnonymousPipeServerStream(PipeDirection.In, HandleInheritability.None);
+        string duplicate = WindowsPipeHandles.DuplicateClient(pipe);
+        using var environment = AdmissionEnvironment(duplicate);
+        using BootstrapAdmissionSignal admission = BootstrapAdmissionSignal.Capture(TransportFixture.Names);
+        using var expiry = new CancellationTokenSource();
+        pipe.DisposeLocalCopyOfClientHandle();
+        await expiry.CancelAsync();
+
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            async () => await admission.ReportAdmittedAsync(expiry.Token));
+        Assert.True(await admission.ReportAdmittedAsync(TestContext.Current.CancellationToken));
+        using var bytes = new MemoryStream();
+        await pipe.CopyToAsync(bytes, TestContext.Current.CancellationToken);
+        Assert.Equal("ADMITTED\n"u8.ToArray(), bytes.ToArray());
+    }
+
     private static ProtocolEnvironmentScope StartEnvironment(string? context, string? handle) =>
         new((TransportFixture.Names.BootstrapStartContext, context), (TransportFixture.Names.BootstrapStartHandle, handle));
     private static ProtocolEnvironmentScope AdmissionEnvironment(string? handle) =>
@@ -287,12 +336,5 @@ public sealed class BootstrapStartupProtocolTests
     {
         Assert.Null(HostEnvironment.GetVariable(TransportFixture.Names.BootstrapStartContext));
         Assert.Null(HostEnvironment.GetVariable(TransportFixture.Names.BootstrapStartHandle));
-    }
-    private static void RequireWindows()
-    {
-        if (!OperatingSystem.IsWindows())
-        {
-            Assert.Skip("This test requires Windows captured pipe handles.");
-        }
     }
 }
