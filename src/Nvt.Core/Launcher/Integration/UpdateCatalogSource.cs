@@ -108,6 +108,11 @@ public static class UpdateSources
         return new CatalogSource(fileName, maximumBytes, decode);
     }
 
+    // Tests observe the thread that inspects the configured paths.
+    internal static IUpdateCatalogSource Catalog(string fileName, int maximumBytes,
+        Func<ReadOnlyMemory<byte>, string, UpdateCatalogLoadResult> decode, Action inspecting) =>
+        new CatalogSource(fileName, maximumBytes, decode, inspecting);
+
     /// <summary>Reads one absolute local or UNC registry path without crossing reparse points. Blank means NotConfigured.</summary>
     public static IUpdateSourceRegistry FileRegistry(string? path, int maximumBytes,
         Func<ReadOnlyMemory<byte>, string, UpdateSourceRegistrySnapshot> decode)
@@ -131,7 +136,7 @@ public static class UpdateSources
     }
 
     private sealed class CatalogSource(string fileName, int maximumBytes,
-        Func<ReadOnlyMemory<byte>, string, UpdateCatalogLoadResult> decode) : IUpdateCatalogSource
+        Func<ReadOnlyMemory<byte>, string, UpdateCatalogLoadResult> decode, Action? inspecting = null) : IUpdateCatalogSource
     {
         public ValueTask<UpdateCatalogLoadResult> LoadAsync(string sourceRoot, CancellationToken cancellationToken)
         {
@@ -146,6 +151,9 @@ public static class UpdateSources
         private async ValueTask<UpdateCatalogLoadResult> LoadAsync(string path, string? name, CancellationToken token)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(path);
+            // An unreachable share can block both the path checks and the open.
+            await Task.CompletedTask.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
+            inspecting?.Invoke();
             token.ThrowIfCancellationRequested();
             BoundedReadResult? read;
             try
@@ -179,10 +187,17 @@ public static class UpdateSources
     }
 
     internal sealed class Registry(string? locator, int maximumBytes,
-        Func<ReadOnlyMemory<byte>, string, UpdateSourceRegistrySnapshot> decode, HttpClient? client, TimeProvider? clock = null) : IUpdateSourceRegistry
+        Func<ReadOnlyMemory<byte>, string, UpdateSourceRegistrySnapshot> decode, HttpClient? client,
+        TimeProvider? clock = null, Action? inspecting = null) : IUpdateSourceRegistry
     {
         public async ValueTask<UpdateSourceRegistryLoadResult> LoadAsync(CancellationToken cancellationToken)
         {
+            // A file registry can be the first share contacted by a UI check.
+            if (client is null)
+            {
+                await Task.CompletedTask.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
+                inspecting?.Invoke();
+            }
             cancellationToken.ThrowIfCancellationRequested();
             if (string.IsNullOrWhiteSpace(locator)) { return new(null, RegistryIssue.NotConfigured); }
             try
