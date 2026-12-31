@@ -226,28 +226,33 @@ internal sealed class ConsoleItemsHost : Panel, ILogicalScrollable
         var changed = false;
         for (var i = first; i <= last; i++)
         {
-            _rowVisits++;
-            var row = ItemsSource[i];
-            needed.Add(row.Id);
-            if (!_realized.TryGetValue(row.Id, out var container))
-            {
-                container = _pool.TryPop(out var recycled) ? recycled : new ConsoleRowPresenter();
-                _realized.Add(row.Id, container);
-                Children.Add(container);
-                _realizationChanged = true;
-                container.Configure(row, _view!, i);
-            }
-            container.Measure(new(width, double.PositiveInfinity));
-            if (_view!.ViewState.ExpandedIds.Contains(row.Id)
-                && Math.Abs(container.DesiredSize.Height - (_tops[i + 1] - _tops[i])) > .01)
-            {
-                _heights[row.Id] = new(row.TextVersion, MessageWidth, container.DesiredSize.Height);
-                changed = true;
-            }
+            needed.Add(ItemsSource[i].Id);
+            changed |= MeasureRow(i, width, out _);
         }
         foreach (var id in _realized.Keys.Where(id => !needed.Contains(id)).ToArray()) Recycle(id);
         while (_pool.Count > Math.Max(2, _realized.Count)) _pool.Pop();
         return changed;
+    }
+
+    private bool MeasureRow(int index, double width, out double height)
+    {
+        _rowVisits++;
+        var row = ItemsSource[index];
+        if (!_realized.TryGetValue(row.Id, out var container))
+        {
+            container = _pool.TryPop(out var recycled) ? recycled : new ConsoleRowPresenter();
+            _realized.Add(row.Id, container);
+            Children.Add(container);
+            _realizationChanged = true;
+            container.Configure(row, _view!, index);
+        }
+        container.Measure(new(width, double.PositiveInfinity));
+        height = _tops[index + 1] - _tops[index];
+        if (!_view!.ViewState.ExpandedIds.Contains(row.Id) || Math.Abs(container.DesiredSize.Height - height) <= .01)
+            return false;
+        height = container.DesiredSize.Height;
+        _heights[row.Id] = new(row.TextVersion, MessageWidth, height);
+        return true;
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -313,14 +318,29 @@ internal sealed class ConsoleItemsHost : Panel, ILogicalScrollable
         return Math.Clamp(index, 0, Math.Max(0, ItemsSource.Count - 1));
     }
 
-    // The row one viewport of pixels away. Expanded rows are taller than the row height, so rows cannot be counted.
     internal int PageTarget(int index, int direction)
     {
-        var y = _tops[index] + (direction * Viewport.Height);
-        var target = FindRow(y);
-        // Going up, take the first row that starts inside the page.
-        if (direction < 0 && _tops[target] < y) target++;
-        return direction < 0 ? Math.Min(target, index - 1) : Math.Max(target, index + 1);
+        // Offscreen expanded rows can still have single-line estimates. Measure only as far as this page.
+        var remaining = Viewport.Height;
+        var target = index;
+        var changed = false;
+        for (var i = direction > 0 ? index : index - 1; i >= 0 && i < ItemsSource.Count; i += direction)
+        {
+            var height = _tops[i + 1] - _tops[i];
+            if (_view!.ViewState.ExpandedIds.Contains(ItemsSource[i].Id))
+                changed |= MeasureRow(i, Viewport.Width, out height);
+            remaining -= height;
+            if (remaining < 0) break;
+            target += direction;
+        }
+        if (changed)
+        {
+            var reading = CaptureReadingPosition();
+            RebuildHeights();
+            RestoreReadingPosition(reading);
+            NotifyGeometryChanged();
+        }
+        return target == index ? index + direction : target;
     }
 
     private (int Index, double Inset) CaptureReadingPosition()
@@ -390,11 +410,19 @@ internal sealed class ConsoleItemsHost : Panel, ILogicalScrollable
 
     private void ClearRealized() { foreach (var id in _realized.Keys.ToArray()) Recycle(id); }
 
-    internal void Reveal(int index)
+    internal void Reveal(int index, int previous, Key key)
     {
-        if (_tops[index] < Offset.Y) SetScrollOffset(new(0, _tops[index]));
+        if (index == previous && key is Key.PageUp or Key.PageDown)
+            SetScrollOffset(new(0, Offset.Y + (key == Key.PageDown ? Viewport.Height : -Viewport.Height)));
+        else if (_tops[index] < Offset.Y) SetScrollOffset(new(0, _tops[index]));
         else if (_tops[index + 1] > Offset.Y + Viewport.Height)
-            SetScrollOffset(new(0, _tops[index + 1] - Viewport.Height));
+        {
+            var y = _tops[index + 1] - Viewport.Height;
+            // Aligning a taller target's bottom can scroll past unread rows at the start of the next page.
+            var nextPage = Offset.Y + Viewport.Height;
+            if (key == Key.PageDown && _tops[index] < nextPage + Viewport.Height) y = Math.Min(y, nextPage);
+            SetScrollOffset(new(0, y));
+        }
         InvalidateVisual();
     }
     private void Recycle(ConsoleRowId id)

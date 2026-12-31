@@ -171,7 +171,7 @@ internal sealed class ConsoleRowInteraction
         };
         next = Math.Clamp(next, 0, _view.Projection!.Rows.Length - 1);
         var entry = _view.Projection.Rows[next].MemberSequences[0];
-        _host.Reveal(next);
+        _host.Reveal(next, index, e.Key);
         _host.UpdateLayout();
         // Revealing can pause the view and project newer events, so find the row of the target again.
         var current = FindEntry(entry);

@@ -299,15 +299,15 @@ public sealed class ConsoleAutomationStateTests
         Assert.Equal(reads + 1, scene.Controller.LifecycleLockReads);
     }
     [AvaloniaFact]
-    public void LifecycleRead_CurrentVersionCheck_CountsBothLockEntries()
+    public void LifecycleRead_CurrentVersionCheck_ReadsOnce()
     {
         using var scene = new ConsoleInteractionScene();
         var version = scene.Controller.CommandStateVersion;
         var reads = scene.Controller.LifecycleLockReads;
 
-        _ = scene.Controller.IsCommandStateCurrent(version, scene.Controller.Projection);
+        Assert.True(scene.Controller.IsCommandStateCurrent(version, scene.Controller.Projection));
 
-        Assert.Equal(reads + 2, scene.Controller.LifecycleLockReads);
+        Assert.Equal(reads + 1, scene.Controller.LifecycleLockReads);
     }
     private static void ReadLifecycleAccessor(ConsoleController controller, int accessor)
     {

@@ -410,6 +410,7 @@ query window-size --size 1280,720
 伺服器處理委派為 `Func<RuntimeQueryRequest?, string, CancellationToken, Task<RuntimeQueryResponseEnvelope>>`。接收反序列化後的請求、設定的協定版本與關閉 token。空白行與格式錯誤的 JSON 由傳輸層拒絕；JSON null 與版本不符的請求會交給處理委派，與凍結傳輸一致。Core 現在提供 null／版本檢查與命令路由。工具保留處理委派表、產品解析器、命令列與 UI 派送。傳輸測試同時固定原有的 null 與版本錯誤封套。
 
 錯誤回呼為 `Func<RuntimeQueryFailure, string?, RuntimeQueryError>`。`InvalidJson`、`HandlerError`、`IoError` 與 `ClientError` 的 detail 是原樣傳遞的例外訊息；其他情況為 null。Core 將回傳的錯誤包裝成失敗封套。`RuntimeQueryFailure` 除了這些失敗，還包含 `RequestTimeout`、`EmptyRequest`、`EmptyResponse`、`InvalidResponse`、`ConnectionTimeout` 與 `ClientTimeout`；列舉名稱不是線上傳輸的錯誤代碼。
+用戶端用完整個時間額度時回報 `ClientTimeout`，寫入請求途中用完也一樣。
 
 可省略的診斷回呼為 `Action<RuntimeQueryDiagnostic, Exception?>`。事件涵蓋啟動、停止、管道建立失敗、連線失敗、請求失敗、處理委派失敗、關閉失敗與關閉逾時。呼叫端提供日誌文字與日誌相依套件。錯誤與診斷回呼必須迅速返回，且不得擲回例外。
 
@@ -668,7 +669,7 @@ Core 現在於 `Nvt.Core.Avalonia.RuntimeQuery` 提供 UI 派送與實例 host�
 | --- | --- |
 | `RuntimeQueryUiThread.Wrap(handler, error)` | 回傳相同委派簽章的伺服器處理委派。 |
 | `RuntimeQueryHost(factory)` | 由 `Func<RuntimeQueryIpcServer>` 建立 sealed 實例 host。 |
-| `RuntimeQueryHost.Start()` | 在鎖內建立並啟動一個伺服器。host 已持有伺服器時，重複啟動不產生額外作用。 |
+| `RuntimeQueryHost.Start()` | 在鎖內建立一個伺服器。host 已持有伺服器時，重複啟動不產生額外作用。伺服器立即啟動；前一次停止仍在進行時，等它結束才啟動，因此 `Start()` 可能在管道開始監聽前返回。 |
 | `RuntimeQueryHost.StopAsync()` | 在鎖內取出目前伺服器，再釋放它。沒有伺服器時立即完成。 |
 | `RuntimeQueryFailure.DispatcherUnavailable` | 在 `Nvt.Core.RuntimeQuery` 的失敗列舉末端新增一個值。既有失敗值與診斷值皆不變。 |
 
@@ -686,7 +687,7 @@ NFH 將處理委派失敗對應為 `IPC_ERROR`，保留原始例外訊息。
 
 `StopAsync` 在釋放前清除 host 持有的伺服器。後續 `Start` 會建立新伺服器，與凍結來源一致。
 停止期間再次呼叫 `StopAsync` 會回傳同一個 task，所有呼叫者都等待同一次釋放。
-host 不加入排程、視窗事件、應用程式生命週期事件、靜態實例或選項。
+除了這項延後啟動，host 不加入排程、視窗事件、應用程式生命週期事件、靜態實例或選項。
 工具決定啟動時機，並在結束時呼叫 `StopAsync`。
 
 `StopAsync` 立即停止接受新連線，並取消尚未讀到請求行的連線。

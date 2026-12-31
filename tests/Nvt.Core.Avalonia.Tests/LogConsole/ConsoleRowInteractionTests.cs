@@ -496,9 +496,9 @@ public sealed class ConsoleRowInteractionTests
     [InlineData(Key.PageUp, -1)]
     public void PagingOverExpandedRowsMovesOneViewport(Key key, int direction)
     {
-        using var scene = new ConsoleInteractionScene(count: 40, message: "first\nsecond\nthird");
+        using var scene = new ConsoleInteractionScene(count: 80, message: "first\nsecond\nthird");
         scene.Controller.RequestViewState(scene.Controller.ViewState with
-        { ExpandedIds = Enumerable.Range(1, 40).Select(value => new ConsoleRowId(value)).ToImmutableHashSet() });
+        { ExpandedIds = scene.Controller.Projection.Rows.Select(row => row.Id).ToImmutableHashSet() });
         var host = ConsoleInteractionWindow.Host(scene.View);
         ConsoleInteractionWindow.Pump(scene.Window);
         host.Offset = default;
@@ -510,9 +510,62 @@ public sealed class ConsoleRowInteractionTests
         var whole = (long)(host.Viewport.Height / scene.Row(start).Bounds.Height);
         Assert.InRange(whole, 2, 8);
 
-        scene.SendKey(key);
+        // Continue past the rows measured at either end into the virtualized middle of the list.
+        for (var page = 1; page <= 5; page++)
+        {
+            scene.SendKey(key);
+            var expected = start + (direction * whole * page);
+            Assert.Equal(expected, scene.View.RowInteraction!.FocusedEntry);
+            Assert.True(scene.Row(expected).IsFocused);
+        }
+    }
 
-        Assert.Equal(start + (direction * whole), scene.View.RowInteraction!.FocusedEntry);
+    [AvaloniaFact]
+    public void PagingWithinOneTallRowStopsAtBothEnds()
+    {
+        using var scene = new ConsoleInteractionScene(count: 1, message: string.Join('\n', Enumerable.Repeat("line", 30)));
+        scene.Key(Key.Enter);
+        var host = ConsoleInteractionWindow.Host(scene.View);
+        var page = host.Viewport.Height;
+        var bottom = host.Extent.Height - page;
+        Assert.InRange(bottom, page + 1, 2 * page - 1);
+        Assert.Equal(0, host.Offset.Y);
+
+        scene.SendKey(Key.PageDown);
+        Assert.Equal(page, host.Offset.Y);
+        scene.SendKey(Key.PageDown);
+        Assert.Equal(bottom, host.Offset.Y);
+        scene.SendKey(Key.PageDown);
+        Assert.Equal(bottom, host.Offset.Y);
+        scene.SendKey(Key.PageUp);
+        Assert.Equal(bottom - page, host.Offset.Y);
+        scene.SendKey(Key.PageUp);
+        Assert.Equal(0, host.Offset.Y);
+        scene.SendKey(Key.PageUp);
+        Assert.Equal(0, host.Offset.Y);
+        Assert.True(scene.Row(1).IsFocused);
+    }
+
+    [AvaloniaFact]
+    public void PageDownToATallerRowDoesNotScrollPastUnreadRows()
+    {
+        using var scene = new ConsoleInteractionScene(count: 32, message: "first\nsecond\nthird");
+        var host = ConsoleInteractionWindow.Host(scene.View);
+        var rows = (int)(host.Viewport.Height / host.ScrollSize.Height);
+        var next = 1 + (2 * rows);
+        // Measure the destination while following the tail, before navigating from the top.
+        scene.Controller.RequestViewState(scene.Controller.ViewState with { ExpandedIds = [new(next)] });
+        ConsoleInteractionWindow.Pump(scene.Window);
+        Assert.True(scene.Row(next).Bounds.Height > host.ScrollSize.Height);
+        scene.Key(Key.Home);
+        scene.SendKey(Key.PageDown);
+        var bottom = host.Offset.Y + host.Viewport.Height;
+
+        scene.SendKey(Key.PageDown, RawInputModifiers.Shift);
+
+        Assert.Equal(next, scene.View.RowInteraction!.FocusedEntry);
+        Assert.Equal(Enumerable.Range(rows + 1, rows + 1).Select(value => (long)value), scene.Controller.ViewState.Selection.Order());
+        Assert.Equal(bottom, host.Offset.Y);
     }
 
     [AvaloniaTheory]

@@ -366,12 +366,13 @@ internal sealed class FirstInstallationAttempt(
     {
         ImmutableBootstrapCompletionResult completion;
         using FirstInstallationAdmission completionBudget = FirstInstallationAdmission.Create(
-            _services.TimeProvider, cancellationToken);
+            _services.TimeProvider, cancellationToken, ManagedLauncherEntryCoordinator.StartupCompletionGuard);
         try
         {
             completion = await admittedLaunch.WaitForCompletionAsync(
                 ManagedLauncherEntryCoordinator.RemainingBudget(
-                    _services.TimeProvider.GetElapsedTime(completionBudget.Started)),
+                    _services.TimeProvider.GetElapsedTime(completionBudget.Started),
+                    ManagedLauncherEntryCoordinator.StartupCompletionGuard),
                 completionBudget.Linked.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (
@@ -405,7 +406,7 @@ internal sealed class FirstInstallationAttempt(
                 completion.ExitCode);
         }
         bool timedOut = _services.TimeProvider.GetElapsedTime(completionBudget.Started) >=
-            ManagedLauncherEntryCoordinator.StartupHangGuard;
+            ManagedLauncherEntryCoordinator.StartupCompletionGuard;
         if (timedOut || completion.Outcome != ImmutableBootstrapCompletionOutcome.Ready)
         {
             return LaunchFailure(

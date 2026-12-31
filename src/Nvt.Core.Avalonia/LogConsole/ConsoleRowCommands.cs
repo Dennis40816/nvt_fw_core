@@ -70,22 +70,26 @@ internal sealed class ConsoleRowCommands
         if (current is null) return false;
         Dictionary<ConsoleRowId, ConsoleRow> byId = current.Rows.ToDictionary(SelectionId);
         if (!rows.All(row => byId.TryGetValue(SelectionId(row), out ConsoleRow? item)
-            && item.MemberSequences.SequenceEqual(row.MemberSequences)
             && ConsoleRowSelection.Contains(item, controller.ViewState))
-            || !controller.IsCommandStateCurrent(version, projection)) return false;
+            || !controller.IsCopyCurrent(version, projection, rows)) return false;
         controller.Clipboard.SetText(text);
         return true;
     }
 
+    private static bool IsCopy(ConsoleRowAction action)
+        => action is ConsoleRowAction.CopyMessage or ConsoleRowAction.CopyRow or ConsoleRowAction.CopySource;
+
     internal ConsoleRowReason? Reason(ConsoleRowAction action, ConsoleRowId id, LinkTarget? target = null)
     {
         if (_lifetime is not { Controller: var controller } || !controller.IsActive) return new("ControllerDisposed");
-        var version = controller.CommandStateVersion;
         if (!controller.IsPublishedStateCurrent) return new("StateChanged");
-        ConsoleRowReason? reason = Reason(controller, action, controller.Projection.Rows.FirstOrDefault(row => row.Id == id), target, controller.GetLinks);
-        // Content readers and app adapters ran above. Availability is the published state, so only a change of the
-        // state while they ran, or a shutdown, cancels the answer; Execute validates against a fresh capture.
-        return controller.CommandStateVersion == version && controller.IsPublishedStateCurrent ? reason : new("StateChanged");
+        var version = controller.CommandStateVersion;
+        var row = controller.Projection.Rows.FirstOrDefault(row => row.Id == id);
+        if (row is null) return new("RowNotVisible");
+        var reason = Reason(controller, action, row, target, controller.GetLinks);
+        // Only link availability invokes app callbacks. Execution validates against a fresh capture.
+        return action == ConsoleRowAction.OpenLink && (controller.CommandStateVersion != version || !controller.IsPublishedStateCurrent)
+            ? new("StateChanged") : reason;
     }
 
     internal ConsoleRowReason? LinkReason(LinkTarget target)
@@ -98,17 +102,15 @@ internal sealed class ConsoleRowCommands
         };
     }
 
-    private ConsoleRowReason? Reason(ConsoleController controller, ConsoleRowAction action, ConsoleRow? row, LinkTarget? target,
+    private ConsoleRowReason? Reason(ConsoleController controller, ConsoleRowAction action, ConsoleRow row, LinkTarget? target,
         Func<ConsoleRow, ConsoleLinkIndex> getLinks)
     {
-        if (row is null) return new("RowNotVisible");
         if (action == ConsoleRowAction.OpenLink && target is not null
             && !(row.LinkSpans ?? getLinks(row).Spans).Any(link => link.Target == target))
             return new("LinkRemoved");
         return action switch
         {
-            ConsoleRowAction.CopyMessage or ConsoleRowAction.CopyRow or ConsoleRowAction.CopySource
-                => controller.Clipboard is null ? new("ClipboardUnavailable") : null,
+            _ when IsCopy(action) => controller.Clipboard is null ? new("ClipboardUnavailable") : null,
             ConsoleRowAction.OpenLink => target is null ? new("NoLink") : LinkReason(target),
             _ => null,
         };
@@ -117,16 +119,16 @@ internal sealed class ConsoleRowCommands
     private bool Execute(ConsoleRowAction action, ConsoleRowId id, LinkTarget? target, Action? toggle)
     {
         if (_lifetime is not { Controller: var controller }) return false;
-        var version = controller.InputVersion;
+        var copy = IsCopy(action);
+        var version = copy ? controller.InputVersion : controller.CommandStateVersion;
         using var projection = controller.CaptureCommandProjection();
-        var row = projection?.Rows.FirstOrDefault(row => row.Id == id);
-        if (Reason(controller, action, row, target, controller.GetCommandLinks) is not null || row is null
-            || !controller.IsCommandStateCurrent(version, projection!)) return false;
+        if (projection is null) return false;
+        var row = projection.Rows.FirstOrDefault(row => row.Id == id);
+        if (row is null || Reason(controller, action, row, target, controller.GetCommandLinks) is not null) return false;
+        if (copy) return Copy(controller, action, row, version, projection);
+        if (!controller.IsCommandStateCurrent(version, projection)) return false;
         switch (action)
         {
-            case ConsoleRowAction.CopyMessage:
-            case ConsoleRowAction.CopyRow:
-            case ConsoleRowAction.CopySource: return Copy(controller, action, row, version, projection!);
             case ConsoleRowAction.Toggle: toggle?.Invoke(); break;
             case ConsoleRowAction.FilterSource: controller.SetSelectedSources([row.SourceId]); break;
             case ConsoleRowAction.FilterLevel: controller.FilterByLevel(row.Level); break;
@@ -146,7 +148,7 @@ internal sealed class ConsoleRowCommands
         // Content readers can reenter Clear or filtering. Validate at delivery, after all formatting.
         using var current = controller.CaptureCommandProjection();
         if (current is null || !current.Rows.Any(item => item.Id == row.Id)
-            || !controller.IsCommandStateCurrent(version, projection)) return false;
+            || !controller.IsCopyCurrent(version, projection, [row])) return false;
         controller.Clipboard!.SetText(text);
         return true;
     }

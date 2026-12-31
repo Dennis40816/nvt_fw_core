@@ -65,6 +65,7 @@ Catalog admission identity 保留 `version|relative-package-path|invariant-packa
 `VersionSourceRegistryState` 保留 accepted revision、精確 digest 與 manual pin。Revision 零要求 absent digest 與 manual pin；正 revision 要求小寫 SHA-256；負值被拒絕，沒有 revision 上限。Registry source 必須為絕對且已正規化的路徑；尚未綁定的 seed state 可綁定 root 一次。Root ownership 使用平台 path comparer。Durable token 比較涵蓋每個應用 durable 欄位，包括 revision、digest 與 pin；token 中保存的 root/source 字串使用 ordinal 比較。
 
 [VersionActivationPolicy](../../../src/Nvt.Core/Launcher/Activation/VersionActivationPolicy.cs) 提供 `BeginActivation`、`RecordCandidateLaunch`、`CancelRequestedActivation`、`CommitReady`、`FailActivation`、`RecordRollbackLaunch`、`CommitRollback`、`RecordActiveLaunch` 與 `ClearActiveLaunch`。Phase 保留 `Requested = 0`、`CandidateLaunchRecorded = 1`、`RollbackLaunchRecorded = 2`、`ActiveLaunchRecorded = 3`。Ready 只能提交已記錄的精確 candidate launch；取消僅關閉未啟動請求。失敗時，若記錄的 admitted LKG 不等於失敗 candidate，就恢復該 LKG，否則恢復 prior active。Rollback launch 選擇只記錄一次；重複選擇不再提供 target。Journal 不保證 crash 後 process 只啟動一次。明確選擇健康且 admitted 的舊版本仍合法；NFC 的 newer-only 自動通知政策獨立處理。
+撤銷的啟用請求一存檔，coordinator 就發布新狀態，之後的盤點被取消也不會保留舊請求。
 
 [LauncherBootstrapState.Create](../../../src/Nvt.Core/Launcher/Activation/LauncherBootstrapState.cs) 先正規化 root，再拒絕 split active/fallback presence、不同精確 prior identities 的 journal，以及指向其他 Launcher 的一般 active guard。Candidate、rollback、ready 與 failure 轉移保留來源 predicate 及 message；Launcher rollback recording 要求已記錄 candidate launch。所有 Launcher durable 欄位納入 token 比較，internal transition/observer helper 不授予 IO authority。
 
@@ -250,7 +251,7 @@ Core 沒有已安裝 application 的 coordinator。上層透過 repository 的 `
 
 ### Writer scope 與 durable 順序
 
-Application supervision 在 load、root validation、完整 inventory、executable custody、launch-journal save、READY 與 commit／rollback 全程持有 state store 的精確 writer receipt。State-store adapter 必須為其精確 canonical app-state path 取得 production writer。`ManagedActivationCoordinator` 取得寫入鎖和等待 App 回報 READY 時，分別使用 60 秒的 `ManagedLauncherEntryCoordinator.StartupHangGuard`。只有它的 `readyDeadline` 參數可覆寫 App 的 READY 等待時間，且必須為正值。Bootstrap 每次等待 Launcher 回報 READY 時都使用相同的 60 秒上限，回復舊版本時也一樣。匯入 seed、選擇版本和提交時，Bootstrap 等待寫入鎖最多也是同一個上限。Process creation 前保存 requested 與 recorded launcher phase；nested READY 期間釋放 writer，之後重新取得同一 writer 並重載兩份 durable state。Commit 要求重載後的 admission、root、active app 與精確 recorded launcher identity 一致。Bootstrap 等待寫入鎖達到上限後，才會因爭用而回傳 `Busy` 或 `StateUnavailable`。寫入鎖的 I/O 錯誤、權限變動與儲存失敗仍回傳各自的具型別結果。launcher-state store 不提供第二個 writer。Recorded fallback 不以 directory scanning 或 app candidate 取代。`ManagedActivationCoordinator` 以同一個 private 方法處理三條回退失敗路徑：記錄失敗、儲存狀態並對應結果。
+Application supervision 在 load、root validation、完整 inventory、executable custody、launch-journal save、READY 與 commit／rollback 全程持有 state store 的精確 writer receipt。State-store adapter 必須為其精確 canonical app-state path 取得 production writer。`ManagedActivationCoordinator` 取得寫入鎖和等待 App 回報 READY 時，分別使用 60 秒的 `ManagedLauncherEntryCoordinator.StartupHangGuard`。只有它的 `readyDeadline` 參數可覆寫 App 的 READY 等待時間，且必須為正值。Bootstrap 每次等待 Launcher 回報 READY 的上限是它的三倍（180 秒），回復舊版 Launcher 時也一樣。因此新版 App 啟動卡住時，Launcher 能在同一次啟動內判定失敗並回復舊版。Launcher 本身卡住時，要等滿 180 秒才判定失敗。匯入 seed、選擇版本和提交時，Bootstrap 等待寫入鎖最多一個 `StartupHangGuard`（60 秒）。Process creation 前保存 requested 與 recorded launcher phase；nested READY 期間釋放 writer，之後重新取得同一 writer 並重載兩份 durable state。Commit 要求重載後的 admission、root、active app 與精確 recorded launcher identity 一致。Bootstrap 等待寫入鎖達到上限後，才會因爭用而回傳 `Busy` 或 `StateUnavailable`。寫入鎖的 I/O 錯誤、權限變動與儲存失敗仍回傳各自的具型別結果。launcher-state store 不提供第二個 writer。Recorded fallback 不以 directory scanning 或 app candidate 取代。`ManagedActivationCoordinator` 以同一個 private 方法處理三條回退失敗路徑：記錄失敗、儲存狀態並對應結果。
 
 在 `Requested` 階段，`FileSystemManagedVersionRepository` 驗證候選版本時，若因共用違規（Windows 錯誤 32）或鎖定違規（錯誤 33）而無法讀取該版本的檔案，`ManagedActivationCoordinator` 會回傳 `StateUnavailable`，不儲存狀態，也不啟動任何程序。檔案解鎖後，下次執行會重試同一筆啟用請求。其他讀取失敗（包括拒絕存取）仍會將候選版本判為損毀，並執行回復。
 
@@ -429,14 +430,16 @@ Typed start、admission、completion 與 installation receipt 保留 frozen 驗�
 | 進度提示延遲 | 250 ms |
 | 本機健康檢查 | 等到取得結果或取消 |
 | Setup 初次取得寫入鎖，以及 App 回報 READY 後以可寫入模式重載 | 等到取得寫入鎖或生命週期取消 |
-| 既有安裝與首次安裝的 Bootstrap admission、completion、每次等待 READY 及啟用版本時取得寫入鎖 | `ManagedLauncherEntryCoordinator.StartupHangGuard`（每項操作預設 60 秒） |
+| 既有安裝與首次安裝的 Bootstrap admission、等待 App 回報 READY 及啟用版本時取得寫入鎖 | `ManagedLauncherEntryCoordinator.StartupHangGuard`（每項操作預設 60 秒） |
 | Bootstrap 等待應用程式狀態寫入鎖：選擇 launcher、seed 初始化、後續狀態更新及回報巢狀 READY | `ManagedLauncherEntryCoordinator.StartupHangGuard`。逾時後，選擇 launcher 與 seed 初始化回傳 `Busy` 或 `StateUnavailable`，後續狀態更新回傳 `StateUnavailable`，巢狀 READY 不回報。已記錄的 launcher 狀態不變 |
+| Bootstrap 每次等待 Launcher 回報 READY | 180 秒（準備、新版 App、回復舊版 App 各一個 60 秒） |
+| 既有安裝與首次安裝的 Bootstrap completion | 420 秒（新版 Launcher、回復舊版 Launcher，再加一個 60 秒） |
 | READY 後的 Setup 收尾 | 重新取得寫入鎖、`LoadAsync` 與 `CompleteAsync` 共用一次 60 秒期限 |
 | 失敗或取消後的清理確認 | 最多 500 ms |
 
 `ManagedLauncherEntryCoordinator.RunAsync` 依序檢查承載內容描述檔、狀態和指定的根目錄，直到讀取完成、回傳具型別的錯誤或呼叫端取消。若經過 `ProgressDelay`（250 ms）仍在檢查，選用的 `showCheckingInstallation` 回呼會通知主程式一次。主程式可以在 UI 執行緒顯示「正在檢查安裝狀態…」，並在使用者關閉提示時取消傳入的權杖。即使作業系統呼叫尚未返回，也能取消等待。Core 仍會接收稍後發生的錯誤，隔離的唯讀作業無法啟動子程序。單純經過一段時間不會讓本機檢查回傳 `HealthUnavailable`。
 
-既有安裝通過本機檢查後才開始計算 Bootstrap admission 時間。首次安裝則在 Setup 寫入 `bootstrap-launch-recorded` 後開始計時，包含取得 Bootstrap 執行檔使用權的時間。通過 admission 後，completion 重新計時。達到或超過 completion 時限的收據無法讓啟動成功。清理預留時間不會延長操作期限。經過一段時間不會自動確認安裝計畫。
+既有安裝通過本機檢查後才開始計算 Bootstrap admission 時間。首次安裝則在 Setup 寫入 `bootstrap-launch-recorded` 後開始計時，包含取得 Bootstrap 執行檔使用權的時間。通過 admission 後，completion 重新計時，上限 420 秒。達到或超過 completion 時限的收據無法讓啟動成功。清理預留時間不會延長操作期限。經過一段時間不會自動確認安裝計畫。
 
 收到 READY 後，Setup 以獨立的 60 秒期限完成收尾。重新取得寫入鎖沒有額外的逾時限制。若收尾逾時，Setup 回傳 `RecoveryRequired`，不附 `LaunchFailure`，並保留 `bootstrap-launch-recorded` 供復原。只有收尾成功才會移除標記。每次呼叫各自保管升級後的安裝、執行檔使用權和 admission 工作階段。兩條啟動路徑共用相同的剩餘時間計算。
 
@@ -719,6 +722,7 @@ HTTPS 登錄接受位址字串與位元組上限，大小等於上限時仍可�
 Registry commit 順序為：擁有 generation → 精確 writer → durable reload → 完整 snapshot 比對 → pin 與 fence 檢查 → registry reload 並比對精確 revision／digest → 再次 anti-rollback → candidate readmission → 完整 catalog、package、candidate 比對 → 最後 fence → conditional save → publication。Revision／digest 相同且 source／pin 不變時，保留原 durable 物件並零 save；manual commit 保留獨立的 fence-before-reload 順序。
 
 系統以 `CancellationTokenSource` 實例辨識目前的檢查。過時的檢查即使完成，也無法發布結果或用掉本次工作階段的提示機會。呼叫端取消時，只會結束自己仍持有的檢查。手動檢查保留完整的更新清單。自動檢查選取符合 `Notify` 條件的最新項目，且僅在驗證通過、版本比目前更新時提示，每個工作階段最多一次。
+caller 取消後才失敗的讀取以取消結束，上一次的結果不變。
 
 Replica 機制保留 1–8 個 port 與固定 45 秒預設值：最高有效 revision 勝出；registry ID 或最高 revision 的 digest 衝突即拒絕；相同 publication 選第一個 replica；全部失敗時回傳 primary issue，observation 從 1 起算。Timeout 放棄等待該次 read，在其完成前不啟動另一個 read，觀察最終失敗並退役；caller cancellation 不取消底層 port read。
 
