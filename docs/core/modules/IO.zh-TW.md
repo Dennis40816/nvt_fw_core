@@ -43,10 +43,11 @@ public static Task MoveAsync(string source, string target, CancellationToken can
 
 [`AtomicOutput.MoveAsync`](../../../src/Nvt.Core/IO/AtomicOutput.cs) 搬移檔案，並取代目標位置上已有的檔案。用於應用程式把草稿存在固定位置，再發布到使用者指定路徑的情況（NFH 的未存專案暫存檔）。
 
-- 同一磁碟：一次取代式搬移，會建立目標的上層資料夾。
-- 不同磁碟：先把來源複製到目標旁的暫存檔，flush 後以 `WriteAsync` 的方式發布到目標，再刪除來源。發布前失敗或取消時，來源與原有的目標都不變。發布後刪除來源失敗時，例外會傳給呼叫端，目標已完整。
+- 在 Unix 上，`MoveAsync` 會建立目標路徑中缺少的上層資料夾，再呼叫原生 `rename`。來源是符號連結時，`rename` 成功會搬移連結本身。權限錯誤（`EACCES`、`EPERM`）會擲出 `UnauthorizedAccessException`。其餘錯誤除了 `EXDEV` 都會擲出 `IOException`。
+- Unix 只在收到 `EXDEV` 時才考慮複製。若檔名相同，且兩個父目錄的裝置 ID 和 inode 都相同，代表兩條路徑經由不同掛載點指向同一個目錄項目，此時不做任何變更。其他情況下，建立暫存檔時會沿用已開啟來源檔案的讀、寫、執行權限，仍受程序的 umask 限制，並排除特殊權限位元。
+- 在 Windows 上，`MoveAsync` 比較路徑的根目錄，不分大小寫。根目錄相同時，先建立目標路徑中缺少的上層資料夾，再一次搬移並取代目標檔案。根目錄不同時，先開啟來源，再建立缺少的目標資料夾。
+- 跨磁碟複製時，`MoveAsync` 會把來源內容寫入目標旁的暫存檔，flush 後以 `WriteAsync` 的方式發布到目標，再刪除來源。若 Unix 來源是符號連結，會複製連結所指檔案的內容，最後只刪除連結。發布前失敗或取消時，來源與原有的目標都不變。發布後刪除來源失敗時，例外會傳給呼叫端，目標已完整。
 - 來源不存在時擲出 `FileNotFoundException`。來源與目標相同時什麼都不做。路徑為空白時擲出 `ArgumentException`。
-- 兩個路徑的根相同（Windows 不分大小寫）時視為同一磁碟。同一個根底下的掛載點也視為同一磁碟。
 
 在 Windows 上，跨磁碟分支會以 `FileShare.Read` 持續開啟來源（不允許寫入或刪除共享），直到複製、flush 與目標發布完成。來源 handle 關閉後才依路徑刪除來源，因此關閉與刪除之間發生的替換或改寫仍未受保護。
 

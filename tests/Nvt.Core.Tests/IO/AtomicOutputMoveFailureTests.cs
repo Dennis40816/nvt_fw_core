@@ -20,7 +20,7 @@ public sealed class AtomicOutputMoveFailureTests
         TestFiles.WriteAllBytes(sentinel, "keep-content"u8.ToArray());
 
         Exception? error = await Record.ExceptionAsync(() =>
-            AtomicOutput.MoveAsync(source, target, (_, _) => false, TestContext.Current.CancellationToken));
+            AtomicOutput.RenameOrCopyAsync(source, target, AtomicOutputMoveTests.CrossDeviceRename, TestContext.Current.CancellationToken));
 
         Assert.True(error is IOException or UnauthorizedAccessException);
         Assert.Equal("source-content"u8.ToArray(), TestFiles.ReadAllBytes(source));

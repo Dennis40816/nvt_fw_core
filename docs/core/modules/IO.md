@@ -43,10 +43,11 @@ public static Task MoveAsync(string source, string target, CancellationToken can
 
 [`AtomicOutput.MoveAsync`](../../../src/Nvt.Core/IO/AtomicOutput.cs) moves a file and replaces any file that is already at the target. It is for a host that keeps a draft in one place and publishes it to a path the user chose (the NFH unsaved-project copy).
 
-- Same volume: one replacing move. Parent folders of the target are created.
-- Different volumes: the source is copied to a sibling temporary file of the target, flushed, published over the target as `WriteAsync` does, and then deleted. A failure or cancellation before the publish leaves the source and an earlier target unchanged. If deleting the source fails after the publish, the exception reaches the caller and the target is complete.
+- On Unix, `MoveAsync` creates missing target directories and calls native `rename`. A successful rename moves a source symbolic link itself. Permission errors (`EACCES` and `EPERM`) raise `UnauthorizedAccessException`. Other errors except `EXDEV` raise `IOException`.
+- Only `EXDEV` starts a Unix copy. If the file names match and the parent directories have the same device ID and inode, both paths name the same entry through different mounts. The move then does nothing. Otherwise the temporary file is created with the open source file's read, write and execute permissions, subject to the process umask. Special mode bits are excluded.
+- On Windows, `MoveAsync` compares path roots without regard to case. If they match, it creates missing target directories and replaces the target with one move. If they differ, it opens the source before creating missing target directories.
+- For a cross-volume copy, `MoveAsync` writes the source contents to a temporary file beside the target, flushes it, publishes it as `WriteAsync` does, and then deletes the source. For a Unix source symbolic link, it copies the linked file's contents and deletes only the link. Failure or cancellation before publication leaves the source and any existing target unchanged. If source deletion fails, the exception reaches the caller and the target is complete.
 - A missing source throws `FileNotFoundException`. A move onto the same path does nothing. Blank paths throw `ArgumentException`.
-- Two paths are on the same volume when their path roots are equal (ignoring case on Windows). A mount point under the same root is treated as the same volume.
 
 On Windows, the cross-volume branch keeps the source open with `FileShare.Read` (no write or delete sharing) through copying, flushing and target publication. The handle closes before the source is deleted by path, so a replacement or rewrite between closing and deletion remains unprotected.
 
