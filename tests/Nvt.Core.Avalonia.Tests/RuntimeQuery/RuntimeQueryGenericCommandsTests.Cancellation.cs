@@ -52,7 +52,7 @@ public sealed partial class RuntimeQueryGenericCommandsTests
             return RuntimeQueryScreenshotResult.Success(1, 1, 1);
         }
         var options = Options() with { CaptureScreenshot = CaptureAsync };
-        var execution = Router(options).RouteAsync("screenshot", Arg("path", workspace.GetPath("capture.png")), cancellation.Token);
+        var execution = Router(options).RouteAsync("screenshot", ConfirmedScreenshotArgs(workspace.GetPath("capture.png")), cancellation.Token);
         await entered.Task.WaitAsync(RuntimeQueryTestValues.WaitBound, TestContext.Current.CancellationToken);
         await cancellation.CancelAsync();
         var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => execution);
@@ -80,7 +80,7 @@ public sealed partial class RuntimeQueryGenericCommandsTests
             return RuntimeQueryScreenshotResult.Success(7, 11, 3);
         }
         var options = Options() with { CaptureScreenshot = CaptureAsync };
-        var execution = Router(options).RouteAsync("screenshot", Arg("path", path), cancellation.Token);
+        var execution = Router(options).RouteAsync("screenshot", ConfirmedScreenshotArgs(path), cancellation.Token);
         try
         {
             await committed.Task.WaitAsync(RuntimeQueryTestValues.WaitBound, TestContext.Current.CancellationToken);
@@ -111,7 +111,7 @@ public sealed partial class RuntimeQueryGenericCommandsTests
             window.Show();
             window.Content = new CancellingCaptureContent(cancellation.Cancel);
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-                Router(Options(window)).RouteAsync("screenshot", Arg("path", workspace.GetPath("capture.png")), cancellation.Token));
+                Router(Options(window)).RouteAsync("screenshot", ConfirmedScreenshotArgs(workspace.GetPath("capture.png")), cancellation.Token));
             Assert.Empty(Directory.GetFiles(workspace.RootPath));
         }
         finally

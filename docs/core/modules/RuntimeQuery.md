@@ -816,7 +816,7 @@ The existing adapter types remain in `Nvt.Core.Avalonia.RuntimeQuery`:
 | `ping` | `ReadOnly` | None | `{ toolName, version, processId }` | None |
 | `focus` | `ChangesState` | None | `{ focused: true }` | `NO_MAIN_WINDOW` |
 | `page` | `ChangesState` | None, or `--name <page>` | List: `{ pages, currentPage }`. Switch: `{ currentPage }` | `INVALID_ARGUMENTS`, `UNKNOWN_PAGE`, `USER_CONFIRMATION_REQUIRED`, `PAGE_REJECTED` |
-| `screenshot` | `ChangesState` | `--path <file.png>` | `{ path, pixelWidth, pixelHeight, fileSize }` | `INVALID_ARGUMENTS`, `FILE_EXISTS`, `NO_MAIN_WINDOW`, `CAPTURE_UNAVAILABLE`, or the replacement's unchanged failure |
+| `screenshot` | `WritesData` | `--path <file.png>` and, when confirmation is enabled, `--confirm` | `{ path, pixelWidth, pixelHeight, fileSize }` | `CONFIRMATION_REQUIRED`, `INVALID_ARGUMENTS`, `FILE_EXISTS`, `NO_MAIN_WINDOW`, `CAPTURE_UNAVAILABLE`, or the replacement's unchanged failure |
 | `exit` | `ChangesState` | Optional `--confirm` when `DecideExitRequest` is set | `{ closing: true }` | `INVALID_ARGUMENTS`, `USER_CONFIRMATION_REQUIRED`, `EXIT_REJECTED` |
 
 Help returns risk names as strings and keeps registration order.
@@ -848,9 +848,11 @@ The handler cannot distinguish a valueless --name from an explicit page name of 
 `query page --name` returns `UNKNOWN_PAGE` unless the tool has a page named `true`.
 Confirmation uses `Page switching requires confirmation.`. Rejection uses `The page switch was rejected.`.
 
-Screenshot needs no `--confirm`, even when the router enables confirmation.
-The owner assigned `ChangesState` because capture accepts only an absolute path and never overwrites a file.
-This explicit exception keeps screenshot out of `WritesData`.
+The generic `help` command lists `screenshot` as `WritesData` because it creates a PNG.
+With `requireConfirmation: true`, include `--confirm` in the screenshot request.
+If confirmation is missing or false, the router returns `CONFIRMATION_REQUIRED` before checking the path or starting capture.
+With `requireConfirmation: false`, the request still works without `--confirm`.
+
 Core requires a fully qualified path ending in `.png`, ignoring extension case.
 Core normalizes the absolute path. A worker checks the destination and parent folder before capture or window lookup.
 An invalid or missing path returns `INVALID_ARGUMENTS` with `Argument '--path' must be an absolute path ending in '.png'.`.

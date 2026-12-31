@@ -25,7 +25,7 @@ public sealed partial class RuntimeQueryGenericCommandsTests
         {
             RuntimeQueryCommandRisk.ReadOnly, RuntimeQueryCommandRisk.ReadOnly,
             RuntimeQueryCommandRisk.ChangesState, RuntimeQueryCommandRisk.ChangesState,
-            RuntimeQueryCommandRisk.ChangesState, RuntimeQueryCommandRisk.ChangesState
+            RuntimeQueryCommandRisk.WritesData, RuntimeQueryCommandRisk.ChangesState
         }, commands.Select(command => command.Risk));
         Assert.All(commands, command =>
         {
@@ -54,11 +54,11 @@ public sealed partial class RuntimeQueryGenericCommandsTests
         registered =
         [
             new("zeta", RuntimeQueryCommandRisk.WritesData, (_, _, _) => Task.FromResult(RuntimeQueryResponseEnvelope.Success(null))),
-            generic[0], generic[1], generic[2]
+            generic[0], generic[1], generic[2], generic[4]
         ];
         var router = new RuntimeQueryCommandRouter(registered, requireConfirmation: true);
         AssertSuccess(await router.RouteAsync("help", null, TestContext.Current.CancellationToken),
-            """{"commands":[{"name":"zeta","risk":"WritesData"},{"name":"help","risk":"ReadOnly"},{"name":"ping","risk":"ReadOnly"},{"name":"focus","risk":"ChangesState"}]}""");
+            """{"commands":[{"name":"zeta","risk":"WritesData"},{"name":"help","risk":"ReadOnly"},{"name":"ping","risk":"ReadOnly"},{"name":"focus","risk":"ChangesState"},{"name":"screenshot","risk":"WritesData"}]}""");
         Assert.Equal(1, calls);
     }
 
