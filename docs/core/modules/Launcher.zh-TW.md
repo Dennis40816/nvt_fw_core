@@ -266,7 +266,11 @@ Bootstrap 從選擇版本到完成啟動都持有 Bootstrap 生命週期租約�
 
 確認兩個程序都已結束後，Bootstrap 先清除 App 的一般啟動紀錄並儲存，再清除 Launcher 的一般啟動紀錄。若 App 仍為 `Requested`，就啟動現用的 Launcher 重試該請求。現用的 Launcher 也能接續處理 App 的候選版本或回退紀錄。直接呼叫 `ManagedActivationCoordinator` 時，每一種已記錄的啟動都會檢查 App 程序，包括 `CandidateLaunchRecorded` 和 `RollbackLaunchRecorded`。無法確認已結束時，會保留紀錄，回傳 `TerminationUnconfirmed` 和紀錄中的候選版本，不啟動程序。
 
-若候選 Launcher 啟動中斷且有備援版本，Bootstrap 只寫入一次回退紀錄，且只啟動紀錄中最後確認可用的 Launcher。若回退紀錄儲存失敗，會回傳 `StateUnavailable`，並在 `FailedLauncher` 帶回候選版本。下次啟動從最後儲存的紀錄繼續。若沒有先前確認可用的 Launcher，Bootstrap 會將候選版本記為失敗，清除待處理紀錄並回傳 `StartFailed`。下次啟動可以重新嘗試該版本。
+若候選 Launcher 啟動中斷且有備援版本，Bootstrap 只寫入一次回退紀錄，且只啟動紀錄中最後確認可用的 Launcher。候選版本可能已回報 READY，只是提交時中斷，因此復原時會保留 `Failed` 原值。下次一般啟動仍可重試該候選版本。若回退紀錄儲存失敗，會回傳 `StateUnavailable`，並在 `FailedLauncher` 帶回候選版本。下次啟動從最後儲存的紀錄繼續。若沒有先前確認可用的 Launcher，Bootstrap 會將候選版本記為失敗，清除待處理紀錄並回傳 `StartFailed`。下次啟動可以重新嘗試該版本。
+
+Bootstrap 確認候選 Launcher 啟動失敗時，會將該版本記入 `Failed`，與回退紀錄一併儲存。回退成功後，每次一般啟動時，若現用 App 所附的 Launcher 與 `Failed` 記錄的完整身分相符，Bootstrap 就會驗證並啟動原本的 Launcher，讓它執行更新後的 App。身分不同的 Launcher 仍可啟用。
+
+若要在暫時性失敗後重試，請先切換到其他 App 版本，再重新啟用該 Launcher 所屬的 App 版本。這次啟用仍由原本的 Launcher 執行。Bootstrap 透過 READY 確認啟用的是指定的 App 版本，且完整的准入資料相符後，就會清除 `Failed`。下次一般啟動會重試該 App 所附的 Launcher。App 自動回退時會保留失敗紀錄。
 
 Admission 後的一般 failure 與 candidate rollback 分開處理。 `ManagedMutationCoordinator` 在載入或改變 mutation authority 前，另檢查 `VersionManagerWriteLeaseResult.HoldsStatePath(statePath)`。任意 disposable、foreign-path capability 與已 Dispose receipt 回傳 unavailable state。單一 instance 的 mutation semaphore 排序呼叫；production app-state writer 提供跨 process exclusivity。不以私有 lock-file owner、latest-snapshot save coordinator 或 undo service 取代 durable journal。`LauncherBootstrapCoordinator` 以同一個 private 方法啟動既有 launcher 與候選 launcher，兩者只有 READY 處理與失敗後續動作不同。
 

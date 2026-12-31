@@ -41,7 +41,7 @@ public sealed partial class LauncherBootstrapCoordinatorTests
         AssertStartupWaits(appStore, 2);
     }
 
-    /// <summary>A failed candidate selects only the exact recorded prior launcher.</summary>
+    /// <summary>Rollback keeps the exact prior launcher active on the next ordinary startup.</summary>
     [Fact]
     public async Task FailedCandidateRollsBackOnlyToExactPriorLauncher()
     {
@@ -65,6 +65,50 @@ public sealed partial class LauncherBootstrapCoordinatorTests
         Assert.Equal(_launcher101, launcherStore.Current.Failed);
         Assert.Null(launcherStore.Current.Pending);
         AssertStartupWaits(appStore, 3);
+
+        var restart = new RecordingLauncherProcess(LauncherProcessStartOutcome.Ready);
+        LauncherBootstrapResult next = await Create(appStore, launcherStore, repository, restart)
+            .RunAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(_launcher100, Assert.Single(restart.Started));
+        Assert.Equal(LauncherBootstrapOutcome.Ready, next.Outcome);
+        Assert.Equal(_launcher100, next.RunningLauncher);
+        Assert.Equal(_launcher101, launcherStore.Current.Failed);
+        Assert.Null(launcherStore.Current.Pending);
+    }
+
+    /// <summary>The same app can reach READY by explicit reactivation or by automatic rollback.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task OnlyReactivatingFailedLauncherOwnerAllowsRetryOnNextStartup(bool reactivateOwner)
+    {
+        VersionManagerState requested = AppStateWithPendingActivation();
+        VersionManagerState ready = VersionActivationPolicy.CommitReady(
+            VersionActivationPolicy.RecordCandidateLaunch(requested), _app101);
+        if (!reactivateOwner)
+        {
+            requested = VersionActivationPolicy.BeginActivation(ready, _app100);
+            ready = VersionActivationPolicy.CommitRollback(
+                VersionActivationPolicy.RecordRollbackLaunch(requested, _app100).State, _app101);
+        }
+        var appStore = new RecordingAppStateStore(requested) { StateAfterFirstLoad = ready };
+        var launcherStore = new RecordingLauncherStateStore(
+            LauncherBootstrapState.Create(Root, _launcher100, _launcher100, pending: null, failed: _launcher101));
+        var process = new RecordingLauncherProcess(LauncherProcessStartOutcome.Ready);
+        var repository = new RecordingLauncherRepository(_launcher100, _launcher101);
+        var coordinator = Create(appStore, launcherStore, repository, process);
+
+        LauncherBootstrapResult activation = await coordinator.RunAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(LauncherBootstrapOutcome.Ready, activation.Outcome);
+        Assert.Equal(_launcher100, activation.RunningLauncher);
+        Assert.Equal(reactivateOwner ? null : _launcher101, launcherStore.Current!.Failed);
+
+        ManagedLauncherIdentity expected = reactivateOwner ? _launcher101 : _launcher100;
+        LauncherBootstrapResult next = await coordinator.RunAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(LauncherBootstrapOutcome.Ready, next.Outcome);
+        Assert.Equal([_launcher100, expected], process.Started);
+        Assert.Equal(expected, launcherStore.Current.Active);
     }
 
     /// <summary>Launcher waits for the writer at selection and again before committing READY.</summary>
@@ -122,7 +166,7 @@ public sealed partial class LauncherBootstrapCoordinatorTests
         Assert.Empty(process.Started);
     }
 
-    /// <summary>An unavailable writer after candidate READY preserves the recorded candidate and stays StateUnavailable.</summary>
+    /// <summary>Interrupted READY commit recovers the fallback once without suppressing the candidate.</summary>
     [Fact]
     public async Task CandidateReadyCommitWriterFailurePreservesRecordedCandidate()
     {
@@ -133,16 +177,24 @@ public sealed partial class LauncherBootstrapCoordinatorTests
         var launcherStore = new RecordingLauncherStateStore(
             LauncherBootstrapState.Create(Root, _launcher100, _launcher100, pending: null, failed: null));
 
-        LauncherBootstrapResult result = await Create(
-            appStore,
-            launcherStore,
-            new RecordingLauncherRepository(_launcher101, _launcher100),
-            new RecordingLauncherProcess(LauncherProcessStartOutcome.Ready))
-            .RunAsync(TestContext.Current.CancellationToken);
+        var process = new RecordingLauncherProcess(LauncherProcessStartOutcome.Ready);
+        var repository = new RecordingLauncherRepository(_launcher101, _launcher100);
+        var coordinator = Create(appStore, launcherStore, repository, process);
+        LauncherBootstrapResult result = await coordinator.RunAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(LauncherBootstrapOutcome.StateUnavailable, result.Outcome);
         AssertStartupWaits(appStore, 2);
         Assert.Equal(LauncherActivationPhase.CandidateLaunchRecorded, launcherStore.Current!.Pending?.Phase);
+
+        LauncherBootstrapResult recovery = await coordinator.RunAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(LauncherBootstrapOutcome.RolledBack, recovery.Outcome);
+        Assert.Equal(_launcher100, recovery.RunningLauncher);
+        Assert.Null(launcherStore.Current.Failed);
+
+        LauncherBootstrapResult retry = await coordinator.RunAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(LauncherBootstrapOutcome.Ready, retry.Outcome);
+        Assert.Equal([_launcher101, _launcher100, _launcher101], process.Started);
+        Assert.Equal(_launcher101, launcherStore.Current.Active);
     }
 
     /// <summary>An unavailable writer while recording rollback preserves the recorded candidate and stays StateUnavailable.</summary>
@@ -191,6 +243,7 @@ public sealed partial class LauncherBootstrapCoordinatorTests
         Assert.Equal(LauncherBootstrapOutcome.StateUnavailable, result.Outcome);
         AssertStartupWaits(appStore, 3);
         Assert.Equal(LauncherActivationPhase.RollbackLaunchRecorded, launcherStore.Current!.Pending?.Phase);
+        Assert.Equal(_launcher101, launcherStore.Current.Failed);
     }
 
     /// <summary>An unavailable writer after an existing launch preserves its guard and stays StateUnavailable.</summary>
