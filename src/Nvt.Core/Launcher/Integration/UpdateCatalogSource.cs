@@ -151,10 +151,10 @@ public static class UpdateSources
         private async ValueTask<UpdateCatalogLoadResult> LoadAsync(string path, string? name, CancellationToken token)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(path);
-            token.ThrowIfCancellationRequested();
-            // The path checks and the open block on an unreachable share, so they never run on the caller's thread.
+            // An unreachable share can block both the path checks and the open.
             await Task.CompletedTask.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
             inspecting?.Invoke();
+            token.ThrowIfCancellationRequested();
             BoundedReadResult? read;
             try
             {
@@ -187,10 +187,17 @@ public static class UpdateSources
     }
 
     internal sealed class Registry(string? locator, int maximumBytes,
-        Func<ReadOnlyMemory<byte>, string, UpdateSourceRegistrySnapshot> decode, HttpClient? client, TimeProvider? clock = null) : IUpdateSourceRegistry
+        Func<ReadOnlyMemory<byte>, string, UpdateSourceRegistrySnapshot> decode, HttpClient? client,
+        TimeProvider? clock = null, Action? inspecting = null) : IUpdateSourceRegistry
     {
         public async ValueTask<UpdateSourceRegistryLoadResult> LoadAsync(CancellationToken cancellationToken)
         {
+            // A file registry can be the first share contacted by a UI check.
+            if (client is null)
+            {
+                await Task.CompletedTask.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
+                inspecting?.Invoke();
+            }
             cancellationToken.ThrowIfCancellationRequested();
             if (string.IsNullOrWhiteSpace(locator)) { return new(null, RegistryIssue.NotConfigured); }
             try

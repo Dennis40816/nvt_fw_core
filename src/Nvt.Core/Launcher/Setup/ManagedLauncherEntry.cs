@@ -43,11 +43,17 @@ public sealed class ManagedLauncherEntryCoordinator
     /// <summary>Delay before Presentation may show non-blocking startup progress.</summary>
     public static readonly TimeSpan ProgressDelay = TimeSpan.FromMilliseconds(250);
 
-    /// <summary>Anti-hang guard for each supervised startup operation.</summary>
+    /// <summary>Anti-hang guard for one admission, state-writer or application READY wait.</summary>
     public static readonly TimeSpan StartupHangGuard = TimeSpan.FromSeconds(60);
 
     /// <summary>Observation reserved for cleanup after failure or cancellation.</summary>
     public static readonly TimeSpan DefaultCleanupObservationBudget = TimeSpan.FromMilliseconds(500);
+
+    // A launcher READY wait must outlast preparation, a hung new App and the App rollback, or nothing rolls back.
+    internal static readonly TimeSpan LauncherReadyGuard = 3 * StartupHangGuard;
+
+    // Bootstrap may wait for a new launcher and then for the launcher rollback.
+    internal static readonly TimeSpan StartupCompletionGuard = (2 * LauncherReadyGuard) + StartupHangGuard;
 
     private readonly string _defaultManagedRoot;
     private readonly IImmutableBootstrapHandoff _handoff;
@@ -266,7 +272,7 @@ public sealed class ManagedLauncherEntryCoordinator
     {
         TimeSpan admissionElapsed = _timeProvider.GetElapsedTime(context.Started);
         long completionStarted = _timeProvider.GetTimestamp();
-        using CancellationTokenSource completionDeadline = new(StartupHangGuard, _timeProvider);
+        using CancellationTokenSource completionDeadline = new(StartupCompletionGuard, _timeProvider);
         using var completionLinked = CancellationTokenSource.CreateLinkedTokenSource(
             cancellationToken,
             completionDeadline.Token);
@@ -275,7 +281,7 @@ public sealed class ManagedLauncherEntryCoordinator
         {
             completion = await context.Launch
                 .WaitForCompletionAsync(
-                    RemainingBudget(_timeProvider.GetElapsedTime(completionStarted)),
+                    RemainingBudget(_timeProvider.GetElapsedTime(completionStarted), StartupCompletionGuard),
                     completionLinked.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (
@@ -286,7 +292,7 @@ public sealed class ManagedLauncherEntryCoordinator
         }
         if (!completion.HasValidShape ||
             completion.Outcome == ImmutableBootstrapCompletionOutcome.TerminationUnconfirmed ||
-            _timeProvider.GetElapsedTime(completionStarted) >= StartupHangGuard)
+            _timeProvider.GetElapsedTime(completionStarted) >= StartupCompletionGuard)
         {
             return CompletionResult(ManagedLauncherEntryOutcome.TerminationUnconfirmed, context, admissionElapsed);
         }
@@ -492,11 +498,12 @@ public sealed class ManagedLauncherEntryCoordinator
         deadline.Cancel();
     }
 
-    internal static ImmutableBootstrapWaitBudget RemainingBudget(TimeSpan elapsed)
+    internal static ImmutableBootstrapWaitBudget RemainingBudget(TimeSpan elapsed, TimeSpan? guard = null)
     {
+        TimeSpan total = guard ?? StartupHangGuard;
         return new(
-            Remaining(StartupHangGuard, elapsed),
-            Remaining(StartupHangGuard + DefaultCleanupObservationBudget, elapsed));
+            Remaining(total, elapsed),
+            Remaining(total + DefaultCleanupObservationBudget, elapsed));
     }
 
     private static TimeSpan Remaining(TimeSpan total, TimeSpan elapsed)

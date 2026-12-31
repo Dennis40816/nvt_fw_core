@@ -133,7 +133,7 @@ public sealed class CoordinationCrashMatrixTests
         Assert.Equal(CoordinationStateCodec.Encode(expectedApp), CoordinationStateCodec.Encode(app.State));
         Assert.Equal(CoordinationStateCodec.Encode(expectedLauncher), CoordinationStateCodec.Encode(launcher.State!));
         Assert.Equal(running, Assert.Single(process.Starts));
-        Assert.Equal(ManagedLauncherEntryCoordinator.StartupHangGuard, Assert.Single(process.Deadlines));
+        Assert.Equal(TimeSpan.FromSeconds(180), Assert.Single(process.Deadlines));
         Assert.Equal(expectedTrace, app.Trace);
         using VersionManagerWriteLeaseResult released = await FileSystemVersionManagerWriteLease.TryAcquireAsync(
             app.StatePath, TimeSpan.Zero, TestContext.Current.CancellationToken);
@@ -203,12 +203,12 @@ public sealed class CoordinationCrashMatrixTests
 
     /// <summary>Existing, candidate and rollback launches keep their respective journal transitions.</summary>
     [Theory]
-    [InlineData(1, 0, 59, LauncherBootstrapOutcome.Ready)]
-    [InlineData(1, 0, 60, LauncherBootstrapOutcome.StartFailed)]
-    [InlineData(0, 0, 59, LauncherBootstrapOutcome.Ready)]
-    [InlineData(0, 0, 60, LauncherBootstrapOutcome.RolledBack)]
-    [InlineData(0, 3, 59, LauncherBootstrapOutcome.RolledBack)]
-    [InlineData(0, 3, 60, LauncherBootstrapOutcome.RollbackUnavailable)]
+    [InlineData(1, 0, 179, LauncherBootstrapOutcome.Ready)]
+    [InlineData(1, 0, 180, LauncherBootstrapOutcome.StartFailed)]
+    [InlineData(0, 0, 179, LauncherBootstrapOutcome.Ready)]
+    [InlineData(0, 0, 180, LauncherBootstrapOutcome.RolledBack)]
+    [InlineData(0, 3, 179, LauncherBootstrapOutcome.RolledBack)]
+    [InlineData(0, 3, 180, LauncherBootstrapOutcome.RollbackUnavailable)]
     public async Task LauncherReadyGuardPreservesJournal(
         int appJournal, int launcherJournal, int seconds, LauncherBootstrapOutcome expected)
     {

@@ -331,7 +331,7 @@ public sealed partial class ManagedLauncherEntryCoordinatorTests : SetupTestWork
         _ = await Task.WhenAny(running, handoff.CompletionWaitStarted)
             .WaitAsync(TestContext.Current.CancellationToken);
         Assert.True(handoff.CompletionWaitStarted.IsCompletedSuccessfully);
-        time.Advance(TimeSpan.FromSeconds(59));
+        time.Advance(TimeSpan.FromSeconds(419));
 
         Assert.False(running.IsCompleted);
         handoff.Complete(ImmutableBootstrapCompletionOutcome.Ready);
@@ -339,7 +339,7 @@ public sealed partial class ManagedLauncherEntryCoordinatorTests : SetupTestWork
         Assert.Equal(ManagedLauncherEntryOutcome.LaunchInstalled, result.Outcome);
         TimeSpan totalDuration = result.TotalElapsed;
         TimeSpan admissionDuration = result.AdmissionElapsed;
-        Assert.Equal(TimeSpan.FromSeconds(59), totalDuration);
+        Assert.Equal(TimeSpan.FromSeconds(419), totalDuration);
         Assert.True(admissionDuration < totalDuration);
         Assert.False(handoff.CompletionWaitCancelled);
     }
@@ -412,7 +412,7 @@ public sealed partial class ManagedLauncherEntryCoordinatorTests : SetupTestWork
 
         Task<ManagedLauncherEntryResult> running = coordinator.RunAsync(TestContext.Current.CancellationToken).AsTask();
         await handoff.CompletionWaitStarted.WaitAsync(TestContext.Current.CancellationToken);
-        time.Advance(TimeSpan.FromSeconds(60));
+        time.Advance(TimeSpan.FromSeconds(420));
         ManagedLauncherEntryResult result = await running.WaitAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(ManagedLauncherEntryOutcome.TerminationUnconfirmed, result.Outcome);
@@ -589,7 +589,7 @@ public sealed partial class ManagedLauncherEntryCoordinatorTests : SetupTestWork
         using var handoff = new RecordingBootstrapHandoff(ImmutableBootstrapCompletionOutcome.Ready)
         {
             StartAction = () => time.Advance(TimeSpan.FromSeconds(59)),
-            CompletionAction = () => time.Advance(TimeSpan.FromSeconds(59)),
+            CompletionAction = () => time.Advance(TimeSpan.FromSeconds(419)),
         };
         ManagedLauncherEntryCoordinator coordinator = Create(
             root,
@@ -617,7 +617,7 @@ public sealed partial class ManagedLauncherEntryCoordinatorTests : SetupTestWork
         var time = new ManualTimeProvider(DateTimeOffset.UnixEpoch);
         using var handoff = new RecordingBootstrapHandoff(ImmutableBootstrapCompletionOutcome.Ready)
         {
-            CompletionAction = () => time.Advance(TimeSpan.FromSeconds(60)),
+            CompletionAction = () => time.Advance(TimeSpan.FromSeconds(420)),
         };
         ManagedLauncherEntryCoordinator coordinator = Create(
             root,

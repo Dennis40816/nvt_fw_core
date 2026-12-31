@@ -266,6 +266,7 @@ public sealed partial class VersionManagementExperience
         lock (_generationSync)
         {
             if (!OwnsCheck(check)) { return RequirePublishedSnapshotUnderLock(); }
+            check.Token.ThrowIfCancellationRequested();
             _current = _current! with
             {
                 Catalog = null,

@@ -126,6 +126,8 @@ public sealed partial class ManagedMutationCoordinator
             VersionManagerState state = current.State ?? throw InvalidState();
             state = VersionActivationPolicy.CancelRequestedActivation(state);
             await SaveOrThrowAsync(state, cancellationToken).ConfigureAwait(false);
+            // Published at once: a cancelled inventory below must not keep the withdrawn request.
+            _current = current with { State = state };
             ManagedVersionInventoryReadResult inventoryResult = await InventoryAsync(
                 _managedRoot, _repository, state, cancellationToken).ConfigureAwait(false);
             _current = WithInventory(current, state, inventoryResult);
