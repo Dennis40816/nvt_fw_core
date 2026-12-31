@@ -725,8 +725,9 @@ On reload, the checked catalog remains available only if the source path and act
 
 Registry commit order is: own generation → exact writer → durable reload → complete snapshot match → pin and fence checks → registry reload with exact revision/digest → anti-rollback again → candidate readmission → complete catalog, package and candidate comparison → final fence → conditional save → publication. Equal revision/digest with unchanged source/pin retains the durable object and makes zero saves; manual commits retain their separate fence-before-reload order.
 
-The `CancellationTokenSource` instance identifies the active check. An obsolete check cannot publish a result or consume the session prompt. Caller cancellation retires only the check that caller still owns. Manual checks retain complete catalogs. Automatic checks select the newest eligible `Notify` entry and issue at most one prompt per session for a verified candidate newer than the active version.
-A read that fails after its caller cancelled ends as cancelled and leaves the last result unchanged.
+The `CancellationTokenSource` instance identifies the active check. An obsolete check cannot publish a result or consume the session prompt. Caller cancellation retires only the check that caller still owns. A read that fails after its caller cancelled ends as cancelled and leaves the last result unchanged.
+
+Automatic checks verify the latest `Notify` release if it is newer than the active version. Each session can show one update prompt. If the verified version matches `FailedActivationVersion`, both configured and registry checks leave `ShouldPromptForUpdate` false. A later eligible update can still trigger the prompt. Manual checks keep the full catalog available for recovery, including the failed version.
 
 Replica mechanics retain 1–8 ports and the fixed 45-second default: highest valid revision wins; conflicting registry IDs or highest-revision digests reject; equal publications select the first replica; all failures return the primary issue with 1-based observations. Timeout abandons one read, prevents another until completion, observes eventual failure and retires it; caller cancellation leaves the underlying port read uncancelled.
 
@@ -784,6 +785,7 @@ New Core tests are counted as test methods, with theory rows excluded from these
 | Publication and exception preservation | Nine methods. `VersionManagementExperiencePublicationTests.StoppedDeleteReturnsSecondInventoryWithoutPublishingIt` covers all four outcomes. |
 | Installation after an active version change | `VersionManagementExperienceTests.ActiveVersionChangeAtSameSourceRejectsPreviouslyCheckedPackage` checks that no journal or repository install starts. |
 | Cancellation before status restoration | `VersionManagementExperienceTests.SupersessionCancelsInlineCheckBeforeRestoringSourceStatus` covers inline completion. `MutationInterruptingRefreshRestoresPriorSourceStatus` covers asynchronous completion, including an automatic check with no update. `CancellingReplacementCheckRestoresLastCompletedObservation` covers overlapping checks. |
+| Automatic prompts after rollback | `VersionManagementExperienceVerificationBoundaryTests.FailedActivationLeavesAutomaticPromptForNextRelease` covers configured and registry sources. |
 | Complete readmission, fences and consumer limits | `VersionManagementExperienceAdmissionTests`: 8 |
 | Generation ownership, disposal and cancellation | `VersionManagementExperienceGenerationTests`: 6 |
 | Mandatory ports | `VersionManagementExperienceConstructionTests`: 1 |
