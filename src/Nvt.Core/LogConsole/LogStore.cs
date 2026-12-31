@@ -281,16 +281,31 @@ public sealed class LogStore : IDisposable
         lock (_gate) { ThrowIfDisposed(); _published.Retain(); return _published; }
     }
 
+    // Read under _gate so the generation and publication belong to the same check.
+    private bool IsCurrentGeneration(long generation) =>
+        !_disposed && _generation.IsCurrent(generation) && _published.Generation == generation;
+
     /// <summary>Checks the generation fence and last published state.</summary>
     public bool IsCurrent(long generation)
     {
-        lock (_gate) return !_disposed && _generation.IsCurrent(generation) && _published.Generation == generation;
+        lock (_gate) return IsCurrentGeneration(generation);
+    }
+
+    internal bool IsCurrent(ConsoleProjection projection)
+    {
+        lock (_gate) return IsCurrentGeneration(projection.Generation) && _published.Version == projection.Version;
+    }
+
+    internal bool IsCopyCurrent(ConsoleProjection projection, ConsoleRow[] rows)
+    {
+        lock (_gate) return IsCurrentGeneration(projection.Generation)
+            && (_published.Version == projection.Version || _published.HasUnchangedRows(projection, rows));
     }
 
     /// <summary>Also checks retained identity and text revision in the published state.</summary>
     public bool IsCurrent(long generation, long entryId, long textVersion)
     {
-        lock (_gate) return !_disposed && _generation.IsCurrent(generation) && _published.Generation == generation
+        lock (_gate) return IsCurrentGeneration(generation)
             && _published.TextVersions.TryGetValue(entryId, out var version) && version == textVersion;
     }
 
@@ -736,6 +751,16 @@ public sealed class LogStore : IDisposable
         {
             if (Interlocked.Decrement(ref _references) == 0)
                 foreach (var entry in entries) entry.Entry.TextContent.Dispose();
+        }
+        internal bool HasUnchangedRows(ConsoleProjection projection, ConsoleRow[] rows)
+        {
+            // The ring evicts only from the front. A new member changes a copied group's time and count.
+            if (entries.IsEmpty || rows.Any(row => row.MemberSequences[0] < entries[0].Entry.Sequence)) return false;
+            if (!projection.Deduplicate) return true;
+            var groups = rows.Select(row => row.Id.Value).ToHashSet();
+            for (var i = entries.Length - 1; i >= 0 && entries[i].Entry.Sequence > projection.LastSequence; i--)
+                if (groups.Contains(entries[i].Entry.GroupId)) return false;
+            return true;
         }
         internal LogSnapshot Capture(DateTimeOffset capturedAt) => new(version, generation, lastSequence, evictedCount, capturedAt,
             entries.Select(e => e.Entry with { TextContent = ContentOwner.Retain(e.Entry.TextContent) }).ToImmutableArray());

@@ -35,10 +35,10 @@ internal sealed class ConsoleTestStore : IDisposable
         set => Interlocked.Exchange(ref _utcTicks, value.UtcTicks);
     }
     internal LogStore Store { get; }
-    internal ConsoleTestStore(int maxEntries = 100)
+    internal ConsoleTestStore(int maxEntries = 100, TimeProvider? clock = null)
     {
         _safety.CancelAfter(TimeSpan.FromSeconds(60));
-        Store = new LogStore(maxEntries: maxEntries, clock: new DelegateTimeProvider(() => UtcNow), schedule: callback =>
+        Store = new LogStore(maxEntries: maxEntries, clock: clock ?? new DelegateTimeProvider(() => UtcNow), schedule: callback =>
         {
             lock (_writer)
             {
