@@ -27,9 +27,10 @@ public class ProgressIndicator : ProgressBar
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == ProgressProperty && Progress?.Fraction is { } fraction)
+        if ((change.Property == ProgressProperty || change.Property == MinimumProperty || change.Property == MaximumProperty)
+            && Progress?.Fraction is { } fraction)
         {
-            Value = fraction;
+            Value = double.Lerp(Minimum, Maximum, fraction);
         }
     }
 }

@@ -15,6 +15,7 @@ Each `core-v*` release ships `Nvt.Core` and `Nvt.Core.Avalonia` with the same ve
 ### Fixed
 
 - After rollback, Launcher no longer prompts you to install the version that failed activation. Manual checks still list it, and a later update can still trigger a prompt in the same session.
+- `ProgressIndicator` now maps each reported fraction to the configured range. On the default 0–100 scale, completed work now fills the bar instead of showing 1%.
 
 ## 0.9.20 - 2026-12-27
 
