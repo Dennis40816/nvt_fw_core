@@ -13,7 +13,7 @@ public sealed class AtomicOutputMoveFailureTests
     {
         using var workspace = TestWorkspace.Create();
         string source = workspace.GetPath("draft.bin");
-        string target = workspace.GetPath("occupied");
+        string target = workspace.GetPath("out/occupied");
         Directory.CreateDirectory(target);
         string sentinel = Path.Combine(target, "keep.bin");
         TestFiles.WriteAllBytes(source, "source-content"u8.ToArray());
@@ -26,6 +26,7 @@ public sealed class AtomicOutputMoveFailureTests
         Assert.Equal("source-content"u8.ToArray(), TestFiles.ReadAllBytes(source));
         Assert.Equal("keep-content"u8.ToArray(), TestFiles.ReadAllBytes(sentinel));
         Assert.Equal([source], Directory.GetFiles(workspace.RootPath));
+        Assert.Empty(Directory.GetFiles(workspace.GetPath("out")));
         Assert.Equal([sentinel], Directory.GetFiles(target));
     }
 }

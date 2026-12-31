@@ -44,12 +44,19 @@ public static Task MoveAsync(string source, string target, CancellationToken can
 [`AtomicOutput.MoveAsync`](../../../src/Nvt.Core/IO/AtomicOutput.cs) moves a file and replaces any file that is already at the target. It is for a host that keeps a draft in one place and publishes it to a path the user chose (the NFH unsaved-project copy).
 
 - On Unix, `MoveAsync` creates missing target directories and calls native `rename`. A successful rename moves a source symbolic link itself. Permission errors (`EACCES` and `EPERM`) raise `UnauthorizedAccessException`. Other errors except `EXDEV` raise `IOException`.
-- Only `EXDEV` starts a Unix copy. If the file names match and the parent directories have the same device ID and inode, both paths name the same entry through different mounts. The move then does nothing. Otherwise the temporary file is created with the open source file's read, write and execute permissions, subject to the process umask. Special mode bits are excluded.
+- Only `EXDEV` starts a Unix copy. The temporary file inherits the open source file's read, write and execute permissions, subject to the process umask. Special mode bits are excluded.
 - On Windows, `MoveAsync` compares path roots without regard to case. If they match, it creates missing target directories and replaces the target with one move. If they differ, it opens the source before creating missing target directories.
-- For a cross-volume copy, `MoveAsync` writes the source contents to a temporary file beside the target, flushes it, publishes it as `WriteAsync` does, and then deletes the source. For a Unix source symbolic link, it copies the linked file's contents and deletes only the link. Failure or cancellation before publication leaves the source and any existing target unchanged. If source deletion fails, the exception reaches the caller and the target is complete.
+- After writing and flushing the temporary file beside the target, `MoveAsync` checks for its unique name in the source directory. If it is visible there, both paths lead to the same directory even if the mounts report different device numbers. The method deletes the temporary file. Identical names leave the original in place. For different names, including case-only changes, it renames the original within the source directory.
+- For separate directories, `MoveAsync` publishes the temporary file as `WriteAsync` does, then deletes the source. For a Unix source symbolic link, it copies the linked file's contents and deletes only the link. Failure or cancellation before publication leaves the source and any existing target unchanged. If source deletion fails, the exception reaches the caller and the target is complete.
 - A missing source throws `FileNotFoundException`. A move onto the same path does nothing. Blank paths throw `ArgumentException`.
 
-On Windows, the cross-volume branch keeps the source open with `FileShare.Read` (no write or delete sharing) through copying, flushing and target publication. The handle closes before the source is deleted by path, so a replacement or rewrite between closing and deletion remains unprotected.
+### Known limits
+
+- Rewriting the source during a copy can change the bytes copied. On Windows, `FileShare.Read` blocks writes and deletion through publication, but a replacement between closing the handle and deleting the source can still be lost.
+- If a source symbolic link points at the target, publishing the copy replaces the very file the link refers to.
+- A copy gets a new modification time. On Unix, the umask can remove permission bits.
+- Unusual errors can produce different exception types from `File.Move`.
+- CI runs only on Windows. Tests simulate `EXDEV` and shared directories there. Native Unix mounts and permissions need a Unix host.
 
 ## WriteBytesAsync
 

@@ -64,7 +64,8 @@ public sealed class AtomicOutputMoveTests : IDisposable
     public async Task AMoveReplacesAnExistingTarget(bool sameVolume)
     {
         var source = Path.Combine(_directory, "draft.json");
-        var target = Path.Combine(_directory, "project.json");
+        var parent = Directory.CreateDirectory(Path.Combine(_directory, "out"));
+        var target = Path.Combine(parent.FullName, "project.json");
         TestFiles.WriteAllBytes(source, _sourceBytes);
         TestFiles.WriteAllBytes(target, _priorBytes);
 
@@ -124,30 +125,35 @@ public sealed class AtomicOutputMoveTests : IDisposable
     }
 
     [Theory]
-    [InlineData(7, 42, true)]
-    [InlineData(7, 43, false)]
-    [InlineData(8, 42, false)]
-    public async Task CrossDeviceMoveOfSameNameSkipsOnlyTheSameDirectory(long device, long inode, bool sameDirectory)
+    [InlineData("draft.bin")]
+    [InlineData("DRAFT.bin")]
+    public async Task CrossDeviceMoveThroughTwoMountsOfOneDirectoryKeepsTheOriginalFile(string targetName)
     {
         var source = Path.Combine(_directory, "draft.bin");
-        var parent = Path.Combine(_directory, "out");
-        var target = Path.Combine(parent, "draft.bin");
+        // Two paths to one directory, without requiring mount or symlink privileges on Windows.
+        var target = Path.Combine(_directory, ".", targetName);
+        TestFiles.WriteAllBytes(source, _sourceBytes);
+        File.SetLastWriteTimeUtc(source, DateTime.UnixEpoch);
+        var modified = File.GetLastWriteTimeUtc(source);
+
+        await MoveAsync(source, target, sameVolume: false);
+
+        Assert.Equal(targetName, Path.GetFileName(Assert.Single(Directory.GetFiles(_directory))));
+        Assert.Equal(_sourceBytes, await ReadBytesAsync(target));
+        Assert.Equal(modified, File.GetLastWriteTimeUtc(target));
+    }
+
+    [Fact]
+    public async Task CrossDeviceMoveOfSameNameInDifferentDirectoriesCopiesTheFile()
+    {
+        var source = Path.Combine(_directory, "draft.bin");
+        var target = Path.Combine(_directory, "out", "draft.bin");
         TestFiles.WriteAllBytes(source, _sourceBytes);
 
-        await AtomicOutput.RenameOrCopyAsync(source, target, CrossDeviceRename, TestContext.Current.CancellationToken,
-            readIdentity: path => path == _directory ? (7, 42) : (device, inode));
+        await MoveAsync(source, target, sameVolume: false);
 
-        if (sameDirectory)
-        {
-            Assert.True(File.Exists(source));
-            Assert.Equal(_sourceBytes, await ReadBytesAsync(source));
-            Assert.Empty(Directory.GetFiles(parent));
-        }
-        else
-        {
-            Assert.False(File.Exists(source));
-            Assert.Equal(_sourceBytes, await ReadBytesAsync(target));
-        }
+        Assert.False(File.Exists(source));
+        Assert.Equal(_sourceBytes, await ReadBytesAsync(target));
     }
 
     [Fact]
@@ -166,7 +172,7 @@ public sealed class AtomicOutputMoveTests : IDisposable
         if (!OperatingSystem.IsWindows())
         {
             var source = Path.Combine(_directory, "draft.bin");
-            var target = Path.Combine(_directory, "published.bin");
+            var target = Path.Combine(_directory, "out", "published.bin");
             TestFiles.WriteAllBytes(source, _sourceBytes);
             const UnixFileMode PrivateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
             File.SetUnixFileMode(source, PrivateMode);
@@ -231,7 +237,7 @@ public sealed class AtomicOutputMoveTests : IDisposable
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows enforces file sharing.");
         var source = Path.Combine(_directory, "draft.bin");
-        var target = Path.Combine(_directory, "published.bin");
+        var target = Path.Combine(_directory, "out", "published.bin");
         var newer = Path.Combine(_directory, "newer.bin");
         TestFiles.WriteAllBytes(source, _sourceBytes);
         TestFiles.WriteAllBytes(newer, _priorBytes);

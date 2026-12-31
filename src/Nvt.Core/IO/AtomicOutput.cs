@@ -3,7 +3,6 @@
 
 using System.ComponentModel;
 using System.Runtime.InteropServices;
-using Nvt.Core.Files;
 
 namespace Nvt.Core.IO;
 
@@ -97,14 +96,12 @@ public static partial class AtomicOutput
     private static bool IsSameVolume(string fullSource, string fullTarget) =>
         string.Equals(Path.GetPathRoot(fullSource), Path.GetPathRoot(fullTarget), PathComparison);
 
-    // Tests can supply Unix rename and stat results and a failing stream on any host.
     internal static async Task RenameOrCopyAsync(
         string fullSource,
         string fullTarget,
         Func<string, string, int>? renameUnix,
         CancellationToken cancellationToken,
-        Func<string, FileStream>? createStream = null,
-        Func<string, (long Device, long Inode)?>? readIdentity = null)
+        Func<string, FileStream>? createStream = null)
     {
         string? directory = null;
         if (!OperatingSystem.IsWindows() || renameUnix is not null)
@@ -129,18 +126,9 @@ public static partial class AtomicOutput
                 }
                 throw new IOException(message, cause);
             }
-
-            // Bind mounts can expose the same entry twice. Deleting the source would also delete the target.
-            if (Path.GetFileName(fullSource) == Path.GetFileName(fullTarget))
-            {
-                readIdentity ??= RegularFileGuard.ReadUnixIdentity;
-                if (readIdentity(Path.GetDirectoryName(fullSource)!) is { } parent && parent == readIdentity(directory))
-                {
-                    return;
-                }
-            }
         }
 
+        string? sharedDirectory;
         // Open the source before creating a cross-drive Windows directory and deny writers until publication.
         await using (var input = new FileStream(
             fullSource,
@@ -154,10 +142,14 @@ public static partial class AtomicOutput
             {
                 CreateOutputDirectory(fullTarget);
             }
-            await PublishAsync(fullTarget, (stream, token) => input.CopyToAsync(stream, token),
+            sharedDirectory = await PublishAsync(fullTarget, (stream, token) => input.CopyToAsync(stream, token),
                 byteContract: false, createStream ?? (path => CreateTemporaryStream(path, input)), cancellationToken);
         }
-        File.Delete(fullSource);
+        if (sharedDirectory is null) File.Delete(fullSource);
+        else if (Path.GetFileName(fullSource) != Path.GetFileName(fullTarget))
+        {
+            new FileInfo(fullSource).MoveTo(Path.Combine(sharedDirectory, Path.GetFileName(fullTarget)), overwrite: true);
+        }
     }
 
     private static int RenameUnix(string source, string target) =>
@@ -212,7 +204,12 @@ public static partial class AtomicOutput
         {
             options.UnixCreateMode = CopyPermissions(File.GetUnixFileMode(source.SafeFileHandle));
         }
-        return new FileStream(temporaryPath, options);
+        return source is null ? new FileStream(temporaryPath, options) : new MoveStream(temporaryPath, options, source.Name);
+    }
+
+    private sealed class MoveStream(string path, FileStreamOptions options, string source) : FileStream(path, options)
+    {
+        internal string SourceDirectory { get; } = Path.GetDirectoryName(source)!;
     }
 
     internal static UnixFileMode CopyPermissions(UnixFileMode mode) =>
@@ -232,7 +229,7 @@ public static partial class AtomicOutput
         await PublishAsync(fullPath, write, byteContract, createStream, cancellationToken).ConfigureAwait(false);
     }
 
-    private static async Task PublishAsync(
+    private static async Task<string?> PublishAsync(
         string fullPath,
         Func<Stream, CancellationToken, Task> write,
         bool byteContract,
@@ -264,7 +261,14 @@ public static partial class AtomicOutput
                 }
             }
             cancellationToken.ThrowIfCancellationRequested();
+            // Two mounts can expose the same directory even when their device numbers differ.
+            if (stream is MoveStream move && File.Exists(Path.Combine(move.SourceDirectory, Path.GetFileName(temporaryPath))))
+            {
+                File.Delete(temporaryPath);
+                return move.SourceDirectory;
+            }
             File.Move(temporaryPath, fullPath, overwrite: true);
+            return null;
         }
         catch when (!byteContract)
         {
