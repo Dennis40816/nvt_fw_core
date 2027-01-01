@@ -309,7 +309,7 @@ public sealed class AtomicOutputMoveTests : IDisposable
     }
 
     [Fact]
-    public async Task CrossVolumeMoveCancelledDuringTheCopyKeepsTheSourceAndTheTarget()
+    public async Task CrossVolumeMoveCancelledBeforePublishingKeepsTheSourceAndTheTarget()
     {
         var source = Path.Combine(_directory, "draft.bin");
         var target = Path.Combine(_directory, "published.bin");
