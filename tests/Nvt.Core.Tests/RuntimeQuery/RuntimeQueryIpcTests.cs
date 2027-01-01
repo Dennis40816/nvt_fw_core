@@ -399,8 +399,15 @@ public sealed class RuntimeQueryIpcTests
         var pipeName = RuntimeQueryTestValues.NewPipeName();
         var entered = new SignalWait("slow request received");
         var release = new SignalWait("finish slow request");
+        var writeFailed = new SignalWait("slow response write failed");
         await using var server = new RuntimeQueryIpcServer(pipeName, "1", 5000, 1500,
-            RuntimeQueryTestValues.NfhError, null, async (request, _, token) =>
+            RuntimeQueryTestValues.NfhError, (kind, _) =>
+            {
+                if (kind == RuntimeQueryDiagnostic.RequestFailed)
+                {
+                    writeFailed.Set();
+                }
+            }, async (request, _, token) =>
             {
                 if (request?.Command == "slow")
                 {
@@ -420,6 +427,7 @@ public sealed class RuntimeQueryIpcTests
         }
 
         release.Set();
+        await writeFailed.WaitAsync(TestContext.Current.CancellationToken);
         var response = await Task.Run(() => RuntimeQueryIpcClient.SendRequest(pipeName,
             new RuntimeQueryRequest("1", "probe", null), RuntimeQueryTestValues.ClientTimeoutMs, RuntimeQueryTestValues.NfhError),
             TestContext.Current.CancellationToken);
