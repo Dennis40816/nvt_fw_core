@@ -513,7 +513,9 @@ NFU 在啟動或取消後，也會直接呈現目前快照。
 
 [`ProgressIndicator`](../../../src/Nvt.Core.Avalonia/Progress/ProgressIndicator.cs) 繼承 `ProgressBar`。
 唯一新增屬性為 `ProgressUpdate? Progress`。
-已知比例會將 `Value` 設為該比例。
+比例已知時，控制項會依比例將 `Value` 設為 `Minimum` 到 `Maximum` 之間的對應值。
+預設範圍為 0 到 100，比例為 0.42 時，`Value` 為 42，比例為 1 時，進度條會填滿。
+變更上限或下限時，控制項會依目前的比例重新計算 `Value`。
 null 更新或 null 比例不改變 `Value`。
 
 控制項不設定 `IsIndeterminate`。
@@ -523,8 +525,8 @@ NFC 執行中且未啟用減少動態效果時，`ShouldAnimate` 保持 true。
 
 樣式鍵保持 `typeof(ProgressBar)`。
 既有 `ProgressBar` 選取器與控制項佈景主題仍適用。
-預設 `Maximum` 保持 Avalonia 的預設值。
-NFC 與 NFH 必須保留明確的 `Maximum="1"`。
+使用預設下限並設定 `Maximum="1"` 時，`Value` 仍等於原始比例。
+NFC 與 NFH 將比例直接繫結至 `Value` 時，必須保留 `Maximum="1"`。
 
 NFC 使用 `ProgressIndicator` 時，可以保留既有 `Value` 繫結。
 工具提供 `ProgressUpdate` 時，再繫結 `Progress`。
@@ -578,7 +580,7 @@ dotnet test tests/Nvt.Core.Avalonia.Tests/Nvt.Core.Avalonia.Tests.csproj --no-bu
 產品生命週期、文字與命令斷言仍留在 NFC。
 
 [`UiProgressTests`](../../../tests/Nvt.Core.Avalonia.Tests/Progress/UiProgressTests.cs) 檢查 UI 執行緒送達、Post 順序與立即回報超前。
-[`ProgressIndicatorTests`](../../../tests/Nvt.Core.Avalonia.Tests/Progress/ProgressIndicatorTests.cs) 檢查值、null 更新、動畫、預設值與繼承樣式。
+[`ProgressIndicatorTests`](../../../tests/Nvt.Core.Avalonia.Tests/Progress/ProgressIndicatorTests.cs) 檢查預設與自訂範圍、範圍變更、null 更新、動畫與繼承樣式。
 [`LoadingSurfaceTests`](../../../tests/Nvt.Core.Avalonia.Tests/Progress/LoadingSurfaceTests.cs) 檢查樹、動態遮罩、指標阻擋、Padding、內容與顯示時焦點。
 
 測試組件使用 `AvaloniaTestHost` 與真實 Skia 繪製。
