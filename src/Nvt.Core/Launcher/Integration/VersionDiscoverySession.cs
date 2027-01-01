@@ -16,11 +16,12 @@ internal sealed class VersionDiscoverySession
     }
 
     internal bool TryPublishAutomaticPrompt(
-        long generation, ManagedAppVersion currentVersion, VerifiedUpdateCandidate candidate)
+        long generation, ManagedAppVersion currentVersion, ManagedAppVersion? failedActivationVersion,
+        VerifiedUpdateCandidate candidate)
     {
         ArgumentNullException.ThrowIfNull(candidate);
         if (generation != _state.Generation || _state.PromptPublished ||
-            candidate.Version <= currentVersion)
+            candidate.Version <= currentVersion || candidate.Version == failedActivationVersion)
         {
             return false;
         }

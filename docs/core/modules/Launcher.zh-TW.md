@@ -266,7 +266,13 @@ Bootstrap 從選擇版本到完成啟動都持有 Bootstrap 生命週期租約�
 
 確認兩個程序都已結束後，Bootstrap 先清除 App 的一般啟動紀錄並儲存，再清除 Launcher 的一般啟動紀錄。若 App 仍為 `Requested`，就啟動現用的 Launcher 重試該請求。現用的 Launcher 也能接續處理 App 的候選版本或回退紀錄。直接呼叫 `ManagedActivationCoordinator` 時，每一種已記錄的啟動都會檢查 App 程序，包括 `CandidateLaunchRecorded` 和 `RollbackLaunchRecorded`。無法確認已結束時，會保留紀錄，回傳 `TerminationUnconfirmed` 和紀錄中的候選版本，不啟動程序。
 
-若候選 Launcher 啟動中斷且有備援版本，Bootstrap 只寫入一次回退紀錄，且只啟動紀錄中最後確認可用的 Launcher。若回退紀錄儲存失敗，會回傳 `StateUnavailable`，並在 `FailedLauncher` 帶回候選版本。下次啟動從最後儲存的紀錄繼續。若沒有先前確認可用的 Launcher，Bootstrap 會將候選版本記為失敗，清除待處理紀錄並回傳 `StartFailed`。下次啟動可以重新嘗試該版本。
+若候選 Launcher 啟動中斷且有備援版本，Bootstrap 只寫入一次回退紀錄，且只啟動紀錄中最後確認可用的 Launcher。候選版本可能已回報 READY，只是提交時中斷，因此復原時會保留 `Failed` 原值。下次一般啟動仍可重試該候選版本。若回退紀錄儲存失敗，會回傳 `StateUnavailable`，並在 `FailedLauncher` 帶回候選版本。下次啟動從最後儲存的紀錄繼續。若沒有先前確認可用的 Launcher，Bootstrap 會將候選版本記為失敗，清除待處理紀錄並回傳 `StartFailed`。下次啟動可以重新嘗試該版本。
+
+Bootstrap 確認候選 Launcher 啟動失敗時，會將該版本記入 `Failed`，與回退紀錄一併儲存。回退成功後，每次一般啟動時，Bootstrap 會比對現用 App 的版本、准入識別碼與發行清單雜湊值。若三者都與 `Failed` 中記錄的 Launcher 所屬 App 相符，Bootstrap 就會直接驗證並啟動原本的 Launcher，無須取得失敗版本的啟動租約。App 套件的完整性檢查仍涵蓋清單中的所有檔案，包括 Launcher。
+
+候選 Launcher 啟動期間，若 App 在回報 READY 前當機或被使用者關閉，Bootstrap 也會將這次啟動記為 Launcher 失敗，回退成功後會略過該 Launcher，直到使用者切換 App 版本。
+
+若要在暫時性失敗後重試，請先切換到其他 App 版本，再重新啟用該 Launcher 所屬的 App 版本。這次啟用仍由原本的 Launcher 執行。Bootstrap 透過 READY 確認啟用的是指定的 App 版本，且完整的准入資料相符後，就會清除 `Failed`。下次一般啟動會重試該 App 所附的 Launcher。App 自動回退時會保留失敗紀錄。
 
 Admission 後的一般 failure 與 candidate rollback 分開處理。 `ManagedMutationCoordinator` 在載入或改變 mutation authority 前，另檢查 `VersionManagerWriteLeaseResult.HoldsStatePath(statePath)`。任意 disposable、foreign-path capability 與已 Dispose receipt 回傳 unavailable state。單一 instance 的 mutation semaphore 排序呼叫；production app-state writer 提供跨 process exclusivity。不以私有 lock-file owner、latest-snapshot save coordinator 或 undo service 取代 durable journal。`LauncherBootstrapCoordinator` 以同一個 private 方法啟動既有 launcher 與候選 launcher，兩者只有 READY 處理與失敗後續動作不同。
 
@@ -728,8 +734,9 @@ HTTPS 登錄接受位址字串與位元組上限，大小等於上限時仍可�
 
 Registry commit 順序為：擁有 generation → 精確 writer → durable reload → 完整 snapshot 比對 → pin 與 fence 檢查 → registry reload 並比對精確 revision／digest → 再次 anti-rollback → candidate readmission → 完整 catalog、package、candidate 比對 → 最後 fence → conditional save → publication。Revision／digest 相同且 source／pin 不變時，保留原 durable 物件並零 save；manual commit 保留獨立的 fence-before-reload 順序。
 
-系統以 `CancellationTokenSource` 實例辨識目前的檢查。過時的檢查即使完成，也無法發布結果或用掉本次工作階段的提示機會。呼叫端取消時，只會結束自己仍持有的檢查。手動檢查保留完整的更新清單。自動檢查選取符合 `Notify` 條件的最新項目，且僅在驗證通過、版本比目前更新時提示，每個工作階段最多一次。
-caller 取消後才失敗的讀取以取消結束，上一次的結果不變。
+系統以 `CancellationTokenSource` 實例辨識目前的檢查。過時的檢查即使完成，也無法發布結果或用掉本次工作階段的提示機會。呼叫端取消時，只會結束自己仍持有的檢查。若讀取在呼叫端取消後才失敗，系統會視為已取消，並保留上一次的結果。
+
+自動檢查會找出標示為 `Notify` 的最新版本。如果它比目前啟用的版本新，系統就會驗證套件。每個工作階段最多顯示一次更新提示。無論使用指定來源或 Registry，只要驗證通過的版本與 `FailedActivationVersion` 相同，`ShouldPromptForUpdate` 就會維持 `false`，後續符合條件的更新仍可觸發提示。手動檢查會顯示完整清單，方便使用者找出啟用失敗的版本並進行修復。
 
 Replica 機制保留 1–8 個 port 與固定 45 秒預設值：最高有效 revision 勝出；registry ID 或最高 revision 的 digest 衝突即拒絕；相同 publication 選第一個 replica；全部失敗時回傳 primary issue，observation 從 1 起算。Timeout 放棄等待該次 read，在其完成前不啟動另一個 read，觀察最終失敗並退役；caller cancellation 不取消底層 port read。
 
@@ -788,6 +795,7 @@ Core 新增測試以方法計數，以下數量不含 theory row。Replica class
 | 啟用版本改變後安裝 | `VersionManagementExperienceTests.ActiveVersionChangeAtSameSourceRejectsPreviouslyCheckedPackage` 驗證不寫入異動日誌，也不呼叫儲存庫安裝。 |
 | 同一來源的登錄狀態變更 | `VersionManagementExperienceSupersededCatalogTests` 的兩個方法涵蓋檢查完成後接受較新的登錄修訂版，以及驗證期間解除手動固定的情況。 |
 | 先取消再還原狀態 | `VersionManagementExperienceTests.SupersessionCancelsInlineCheckBeforeRestoringSourceStatus` 涵蓋在回呼內完成的情況。`MutationInterruptingRefreshRestoresPriorSourceStatus` 涵蓋非同步完成的情況，包含自動檢查未發現更新。`CancellingReplacementCheckRestoresLastCompletedObservation` 涵蓋兩次檢查重疊的情況。 |
+| 回復舊版後的自動更新提示 | `VersionManagementExperienceVerificationBoundaryTests.FailedActivationLeavesAutomaticPromptForNextRelease` 涵蓋指定來源與 Registry。 |
 | 完整 readmission、fence 與 consumer 上限 | `VersionManagementExperienceAdmissionTests`：8 |
 | Generation 所有權、Dispose 與取消 | `VersionManagementExperienceGenerationTests`：6 |
 | 必要 port | `VersionManagementExperienceConstructionTests`：1 |

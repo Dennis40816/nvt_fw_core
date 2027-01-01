@@ -126,7 +126,7 @@ public sealed class CoordinationCrashMatrixTests
         VersionManagerState expectedApp = appGuard
             ? VersionActivationPolicy.ClearActiveLaunch(initialApp, _current) : initialApp;
         LauncherBootstrapState expectedLauncher = LauncherBootstrapState.Create(root, running, running, null,
-            rollback ? _candidateLauncher : null);
+            initialLauncher.Failed);
         Assert.Equal(rollback ? LauncherBootstrapOutcome.RolledBack : LauncherBootstrapOutcome.Ready, result.Outcome);
         Assert.Equal(running, result.RunningLauncher);
         Assert.Equal(rollback ? _candidateLauncher : null, result.FailedLauncher);
@@ -315,7 +315,7 @@ public sealed class CoordinationCrashMatrixTests
             new TraceLauncherRepository(app, _launchers), restart).RunAsync(TestContext.Current.CancellationToken);
         Assert.Equal(LauncherBootstrapOutcome.RolledBack, recovered.Outcome);
         Assert.Equal(_currentLauncher, Assert.Single(restart.Starts));
-        Assert.Equal(_candidateLauncher, launcher.State!.Failed);
+        Assert.Null(launcher.State!.Failed);
         Assert.Null(launcher.State.Pending);
     }
 
@@ -494,7 +494,7 @@ public sealed class CoordinationCrashMatrixTests
         {
             state = state.Begin(_candidateLauncher);
             if (journal >= 2) { state = state.RecordCandidateLaunch(); }
-            if (journal == 3) { state = state.RecordRollbackLaunch(); }
+            if (journal == 3) { state = state.WithFailed(_candidateLauncher).RecordRollbackLaunch(); }
         }
         else if (journal == 4) { state = state.RecordActiveLaunch(); }
         return state;

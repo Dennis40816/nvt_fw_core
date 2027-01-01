@@ -11,6 +11,7 @@ using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Nvt.Core.Avalonia.Tests.Choice;
+using Nvt.Core.Avalonia.Tests.Focus;
 using Nvt.Core.Avalonia.Theme;
 using Xunit;
 using static Nvt.Core.Avalonia.Tests.ListMenu.ListMenuTestHost;
@@ -79,6 +80,48 @@ public sealed class DarkPaletteTests
         finally { host.Close(); }
     }
 
+    /// <summary>An open tooltip follows the Dark palette and keeps application overrides merged after ThemeTokens.</summary>
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void OpenToolTipFollowsDarkPaletteChanges(bool overrideSurface)
+    {
+        var target = new Button { Content = "Details" };
+        var text = new TextBlock { Text = "Show details" };
+        ToolTip.SetTip(target, text);
+        var host = ToolTipTestHost.Create(target, dark: true);
+        var app = Application.Current!;
+        var original = app.Resources;
+        try
+        {
+            var resources = host.Resources;
+            if (overrideSurface)
+            {
+                resources = LoadOverrideSample();
+                app.Resources = resources;
+            }
+            else resources.MergedDictionaries.Add(Include("ThemeTokens"));
+
+            ToolTip tip = ToolTipTestHost.Open(host, target, text);
+            foreach (ThemeDarkPalette palette in new[] { ThemeDarkPalette.Navy, ThemeDarkPalette.Neutral, ThemeDarkPalette.Navy })
+            {
+                ThemeDarkPalettes.SetDarkPalette(resources, palette);
+                Flush(host);
+                Assert.True(ToolTip.GetIsOpen(target));
+                Assert.Equal(overrideSurface ? Colors.Red : ResourceColor(host, "NfcSurfaceBrush"), ColorOf(tip.Background));
+                Assert.Equal(ResourceColor(host, "NfcBorderSoftBrush"), ColorOf(tip.BorderBrush));
+                Assert.Equal(ResourceColor(host, "NfcTextBrush"), ColorOf(tip.Foreground));
+                Assert.Equal(ColorOf(tip.Foreground), ColorOf(text.Foreground));
+            }
+        }
+        finally
+        {
+            ToolTip.SetIsOpen(target, false);
+            host.Close();
+            app.Resources = original;
+        }
+    }
+
     /// <summary>Navy removes only what Core added here, not a dictionary of the application that holds the neutral palette.</summary>
     [AvaloniaFact]
     public void NavyKeepsAWrapperThatAlreadyHoldsTheNeutralPalette()
@@ -110,7 +153,7 @@ public sealed class DarkPaletteTests
     [AvaloniaFact]
     public void CompiledXamlOverrideStillWins()
     {
-        var resources = (ResourceDictionary)AvaloniaXamlLoader.Load(new Uri("avares://Nvt.Core.Avalonia.Tests/Theme/DarkPaletteOverrideSample.axaml"));
+        var resources = LoadOverrideSample();
         Assert.DoesNotContain(resources.MergedDictionaries, dictionary => dictionary is ResourceInclude);
         foreach (ThemeDarkPalette palette in new[] { ThemeDarkPalette.Neutral, ThemeDarkPalette.Navy })
         {
@@ -207,6 +250,9 @@ public sealed class DarkPaletteTests
 
     private static Border RoleBorder(ToggleButton button) =>
         Assert.Single(button.GetVisualDescendants().OfType<Border>(), part => part.Name == "RoleBorder");
+
+    private static ResourceDictionary LoadOverrideSample() =>
+        (ResourceDictionary)AvaloniaXamlLoader.Load(new Uri("avares://Nvt.Core.Avalonia.Tests/Theme/DarkPaletteOverrideSample.axaml"));
 
     private static ResourceInclude Include(string name)
     {

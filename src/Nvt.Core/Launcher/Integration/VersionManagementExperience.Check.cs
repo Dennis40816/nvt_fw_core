@@ -93,7 +93,8 @@ public sealed partial class VersionManagementExperience
             check.Token.ThrowIfCancellationRequested();
             VersionManagementSnapshot prior = _current!;
             bool prompt = isAutomatic && verified is not null && _session.TryPublishAutomaticPrompt(
-                check.Generation, prior.State!.ActiveVersion ?? _services.CurrentAppVersion, verified);
+                check.Generation, prior.State!.ActiveVersion ?? _services.CurrentAppVersion,
+                prior.State.FailedActivationVersion, verified);
             VersionSourceStatus status = !loaded.IsSuccess ? ResolveCatalogIssueStatus(loaded.Issue)
                 : selected is not null && verified is null ? VersionSourceStatus.Invalid : VersionSourceStatus.Connected;
             UpdateCatalogSnapshot? catalog = isAutomatic

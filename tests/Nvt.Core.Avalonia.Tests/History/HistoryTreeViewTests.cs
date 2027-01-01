@@ -240,6 +240,23 @@ public sealed class HistoryTreeViewTests
     }
 
     [AvaloniaFact]
+    public void HeadersShowTheTimeAndTitleOfTheCurrentEntries()
+    {
+        var tree = CreateTree();
+        Window host = Show(tree);
+        try
+        {
+            Assert.Equal(["Time A Newest", "Time B Other", "Time C Root"], Expanders(tree).Select(VisibleHeaderText));
+
+            tree.Entries = [new("a", "cut", "Replacement", "New meta", "New details")];
+            host.UpdateLayout();
+
+            Assert.Equal("New meta Replacement", VisibleHeaderText(Assert.Single(Expanders(tree))));
+        }
+        finally { host.Close(); }
+    }
+
+    [AvaloniaFact]
     public void EntriesOwnASnapshotAndIgnoreInPlaceMutation()
     {
         HistoryEntry[] entries = [new("a", null, "Original", "", null)];
@@ -322,6 +339,9 @@ public sealed class HistoryTreeViewTests
         ListMenuTestHost.Show(host);
         return host;
     }
+
+    private static string VisibleHeaderText(Expander row) => string.Join(' ', Header(row).GetVisualDescendants().OfType<TextBlock>()
+        .Where(text => text.IsEffectivelyVisible && text.Bounds.Width > 0).Select(text => text.Text));
 
     private static Expander[] Expanders(HistoryTreeView tree) => tree.GetVisualDescendants().OfType<Expander>().ToArray();
     private static HistoryLines[] Lines(HistoryTreeView tree) => tree.GetVisualDescendants().OfType<HistoryLines>().ToArray();

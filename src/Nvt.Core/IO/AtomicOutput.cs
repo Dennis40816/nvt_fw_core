@@ -1,10 +1,13 @@
 // Copyright (c) 2026 Dennis Liu
 // SPDX-License-Identifier: MIT
 
+using System.ComponentModel;
+using System.Runtime.InteropServices;
+
 namespace Nvt.Core.IO;
 
 /// <summary>Writes an ordinary output through a temporary file in the destination directory.</summary>
-public static class AtomicOutput
+public static partial class AtomicOutput
 {
     /// <summary>Publishes the output after the writer completes, flushing and checking cancellation first.</summary>
     /// <param name="path">The destination path. Its parent directory is created if needed.</param>
@@ -16,7 +19,7 @@ public static class AtomicOutput
         Func<Stream, CancellationToken, Task> write,
         CancellationToken cancellationToken = default)
     {
-        return PublishAsync(path, write, byteContract: false, CreateTemporaryStream, cancellationToken);
+        return WriteAsync(path, write, CreateTemporaryStream, cancellationToken);
     }
 
     /// <summary>Publishes bytes through a sibling temporary file after flushing them to disk and checking cancellation.</summary>
@@ -40,11 +43,13 @@ public static class AtomicOutput
     /// <param name="source">The file to move. It must exist.</param>
     /// <param name="target">The destination path. Its parent directory is created if needed.</param>
     /// <param name="cancellationToken">The token checked before the move and passed to a cross-volume copy.</param>
-    /// <returns>A task that completes when the target holds the content of the source and the source is gone.</returns>
+    /// <returns>A task that completes when the move succeeds or both paths name the same entry.</returns>
     /// <exception cref="FileNotFoundException"><paramref name="source"/> does not exist.</exception>
     /// <remarks>
-    /// On the same volume the move replaces the target in one step. Across volumes the source is copied to a sibling temporary file
-    /// of the target, flushed, published over the target as <see cref="WriteAsync(string, Func{Stream, CancellationToken, Task}, CancellationToken)"/> does, and then deleted.
+    /// Unix copies only on EXDEV, using the source's ordinary permissions subject to the umask.
+    /// The same name in two mounts of the same directory is a no-op. Windows copies when the path roots differ.
+    /// The copy goes to a sibling temporary file, which is flushed and published over the target as
+    /// <see cref="WriteAsync(string, Func{Stream, CancellationToken, Task}, CancellationToken)"/> does, before deleting the source.
     /// A cross-volume copy that fails or is cancelled leaves the source and a previous target unchanged.
     /// If deleting the source fails after the target was published, the exception reaches the caller and the target is complete.
     /// A move onto the same path does nothing.
@@ -57,7 +62,6 @@ public static class AtomicOutput
         return MoveAsync(source, target, IsSameVolume, cancellationToken);
     }
 
-    // The volume test is a per-call delegate so tests can drive the cross-volume branch on one disk.
     internal static async Task MoveAsync(
         string source,
         string target,
@@ -79,23 +83,53 @@ public static class AtomicOutput
             return;
         }
 
-        if (isSameVolume(fullSource, fullTarget))
+        if (OperatingSystem.IsWindows() && isSameVolume(fullSource, fullTarget))
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(fullTarget) ?? throw new InvalidOperationException("Output path has no parent directory."));
+            CreateOutputDirectory(fullTarget);
             File.Move(fullSource, fullTarget, overwrite: true);
             return;
         }
 
-        await MoveAcrossVolumesAsync(fullSource, fullTarget, CreateTemporaryStream, cancellationToken);
+        await RenameOrCopyAsync(fullSource, fullTarget, renameUnix: null, cancellationToken);
     }
 
-    // The source stays open until the target is published, so Windows refuses a second writer that would replace it.
-    internal static async Task MoveAcrossVolumesAsync(
+    private static bool IsSameVolume(string fullSource, string fullTarget) =>
+        string.Equals(Path.GetPathRoot(fullSource), Path.GetPathRoot(fullTarget), PathComparison);
+
+    internal static async Task RenameOrCopyAsync(
         string fullSource,
         string fullTarget,
-        Func<string, FileStream> createStream,
-        CancellationToken cancellationToken)
+        Func<string, string, int>? renameUnix,
+        CancellationToken cancellationToken,
+        Func<string, FileStream>? createStream = null)
     {
+        string? directory = null;
+        if (!OperatingSystem.IsWindows() || renameUnix is not null)
+        {
+            directory = CreateOutputDirectory(fullTarget);
+            // File.Move can copy directly over the target on EXDEV. Let rename decide across mounts and links.
+            const int Exdev = 18;
+            int error = (renameUnix ?? RenameUnix)(fullSource, fullTarget);
+            if (error == 0)
+            {
+                return;
+            }
+            if (error != Exdev)
+            {
+                const int Eperm = 1;
+                const int Eacces = 13;
+                var message = $"Could not rename '{fullSource}' to '{fullTarget}' (native error {error}).";
+                var cause = new Win32Exception(error);
+                if (error is Eperm or Eacces)
+                {
+                    throw new UnauthorizedAccessException(message, cause);
+                }
+                throw new IOException(message, cause);
+            }
+        }
+
+        string? sharedDirectory;
+        // Open the source before creating a cross-drive Windows directory and deny writers until publication.
         await using (var input = new FileStream(
             fullSource,
             FileMode.Open,
@@ -104,14 +138,25 @@ public static class AtomicOutput
             64 * 1024,
             FileOptions.Asynchronous | FileOptions.SequentialScan))
         {
-            await PublishAsync(fullTarget, (stream, token) => input.CopyToAsync(stream, token),
-                byteContract: false, createStream, cancellationToken);
+            if (directory is null)
+            {
+                CreateOutputDirectory(fullTarget);
+            }
+            sharedDirectory = await PublishAsync(fullTarget, (stream, token) => input.CopyToAsync(stream, token),
+                byteContract: false, createStream ?? (path => CreateTemporaryStream(path, input)), cancellationToken);
         }
-        File.Delete(fullSource);
+        if (sharedDirectory is null) File.Delete(fullSource);
+        else if (Path.GetFileName(fullSource) != Path.GetFileName(fullTarget))
+        {
+            new FileInfo(fullSource).MoveTo(Path.Combine(sharedDirectory, Path.GetFileName(fullTarget)), overwrite: true);
+        }
     }
 
-    private static bool IsSameVolume(string fullSource, string fullTarget) =>
-        string.Equals(Path.GetPathRoot(fullSource), Path.GetPathRoot(fullTarget), PathComparison);
+    private static int RenameUnix(string source, string target) =>
+        Rename(source, target) == 0 ? 0 : Marshal.GetLastPInvokeError();
+
+    [LibraryImport("libc", EntryPoint = "rename", StringMarshalling = StringMarshalling.Utf8, SetLastError = true)]
+    private static partial int Rename(string source, string target);
 
     private static StringComparison PathComparison =>
         OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
@@ -123,7 +168,7 @@ public static class AtomicOutput
         Func<string, FileStream> createStream,
         CancellationToken cancellationToken = default)
     {
-        return PublishAsync(path, (stream, token) => stream.WriteAsync(bytes, token).AsTask(),
+        return WriteOutputAsync(path, (stream, token) => stream.WriteAsync(bytes, token).AsTask(),
             byteContract: true, createStream, cancellationToken);
     }
 
@@ -133,21 +178,44 @@ public static class AtomicOutput
         Func<string, FileStream> createStream,
         CancellationToken cancellationToken = default)
     {
-        return PublishAsync(path, write, byteContract: false, createStream, cancellationToken);
+        return WriteOutputAsync(path, write, byteContract: false, createStream, cancellationToken);
     }
 
-    private static FileStream CreateTemporaryStream(string temporaryPath)
+    private static string CreateOutputDirectory(string fullPath)
     {
-        return new FileStream(
-            temporaryPath,
-            FileMode.CreateNew,
-            FileAccess.Write,
-            FileShare.None,
-            64 * 1024,
-            FileOptions.Asynchronous | FileOptions.WriteThrough);
+        var directory = Path.GetDirectoryName(fullPath) ?? throw new InvalidOperationException("Output path has no parent directory.");
+        Directory.CreateDirectory(directory);
+        return directory;
     }
 
-    private static async Task PublishAsync(
+    private static FileStream CreateTemporaryStream(string temporaryPath) => CreateTemporaryStream(temporaryPath, null);
+
+    private static FileStream CreateTemporaryStream(string temporaryPath, FileStream? source)
+    {
+        var options = new FileStreamOptions
+        {
+            Mode = FileMode.CreateNew,
+            Access = FileAccess.Write,
+            Share = FileShare.None,
+            BufferSize = 64 * 1024,
+            Options = FileOptions.Asynchronous | FileOptions.WriteThrough,
+        };
+        if (source is not null && !OperatingSystem.IsWindows())
+        {
+            options.UnixCreateMode = CopyPermissions(File.GetUnixFileMode(source.SafeFileHandle));
+        }
+        return source is null ? new FileStream(temporaryPath, options) : new MoveStream(temporaryPath, options, source.Name);
+    }
+
+    private sealed class MoveStream(string path, FileStreamOptions options, string source) : FileStream(path, options)
+    {
+        internal string SourceDirectory { get; } = Path.GetDirectoryName(source)!;
+    }
+
+    internal static UnixFileMode CopyPermissions(UnixFileMode mode) =>
+        mode & ~(UnixFileMode.SetUser | UnixFileMode.SetGroup | UnixFileMode.StickyBit);
+
+    private static async Task WriteOutputAsync(
         string path,
         Func<Stream, CancellationToken, Task> write,
         bool byteContract,
@@ -157,9 +225,18 @@ public static class AtomicOutput
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         ArgumentNullException.ThrowIfNull(write);
         var fullPath = Path.GetFullPath(path);
-        var directory = Path.GetDirectoryName(fullPath) ?? throw new InvalidOperationException("Output path has no parent directory.");
-        Directory.CreateDirectory(directory);
-        var temporaryPath = Path.Combine(directory, $".{Path.GetFileName(fullPath)}.{Guid.NewGuid():N}.tmp");
+        CreateOutputDirectory(fullPath);
+        await PublishAsync(fullPath, write, byteContract, createStream, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static async Task<string?> PublishAsync(
+        string fullPath,
+        Func<Stream, CancellationToken, Task> write,
+        bool byteContract,
+        Func<string, FileStream> createStream,
+        CancellationToken cancellationToken)
+    {
+        var temporaryPath = Path.Combine(Path.GetDirectoryName(fullPath)!, $".{Path.GetFileName(fullPath)}.{Guid.NewGuid():N}.tmp");
         try
         {
             var stream = createStream(temporaryPath);
@@ -184,7 +261,14 @@ public static class AtomicOutput
                 }
             }
             cancellationToken.ThrowIfCancellationRequested();
+            // Two mounts can expose the same directory even when their device numbers differ.
+            if (stream is MoveStream move && File.Exists(Path.Combine(move.SourceDirectory, Path.GetFileName(temporaryPath))))
+            {
+                File.Delete(temporaryPath);
+                return move.SourceDirectory;
+            }
             File.Move(temporaryPath, fullPath, overwrite: true);
+            return null;
         }
         catch when (!byteContract)
         {

@@ -434,8 +434,8 @@ delivers nothing to app adapters.
 Command availability (menu items and the `CanExecute` of the copy commands) reads the
 published `Projection` and `ViewState` and captures nothing, so a refresh or a menu build
 costs no projection. Availability can be true for a moment while the store is ahead of the
-published projection. Executing a command validates against a fresh capture and delivers
-nothing when the state changed. `ConsoleListView.Projection` and `ViewState` must come from
+published projection. Execution checks a fresh capture. Copy can still deliver if unrelated
+entries arrived during formatting. `ConsoleListView.Projection` and `ViewState` must come from
 the controller assigned to `Controller`; a mismatch makes the commands act on rows the view
 does not show.
 New store entries alone do not reject a refresh: it publishes the captured result and the queued refresh picks up the rest.
@@ -861,11 +861,13 @@ Row menus use `ConsoleMenuBuilder` and controller commands: copy message, row or
 filter by this source or level; and open link (with a submenu for multiple links). Disabled entries show a reason
 through the existing tooltip service, including while disabled. Commands retain identities and revalidate the
 row, generation, target and adapter against a fresh snapshot and current filter/selection before executing,
-without waiting for display refresh. A single controller state version fences every copy and open operation,
-including projection reads, formatting and adapter availability callbacks. Changes to filter, search, selection,
-reading state, export options or history cancel delivery, even if a callback restores the original inputs.
-After formatting, selection copy indexes the fresh projection by row ID once. It checks visibility,
-membership and selection for every selected row, including those beyond the clipboard limit.
+without waiting for display refresh. Clear and changes to filters, search, selection, reading state or
+export options cancel delivery, even if a callback restores the original inputs. Opening a link also
+requires the same store version after the adapter checks availability.
+Row and selection copy tolerate unrelated entries and display refreshes during formatting. After formatting,
+selection copy indexes the fresh projection by row ID once and checks visibility and selection for every
+copied row, including those beyond the clipboard limit. Both copy paths check the latest published state
+under the store lock. Evicted members or new occurrences in a copied group cancel the copy.
 Detach releases row-menu delegates and subscribers; Dispose also releases
 the copy-selection command. Menu labels use `Nvt.Console.List.Menu.*` English defaults
 and the same host resource override/fallback path as other list text.
@@ -901,6 +903,10 @@ Alt cancels the key gestures.
 The list does not store the value. A host saves it in the `ZoomChanged` handler and assigns it when it builds the view.
 
 The list has one Tab entry. Up/Down, PageUp/PageDown and Home/End move row focus; Shift extends selection.
+PageUp/PageDown move focus to the farthest row whose top is within one viewport height of the current
+row's top in that direction. The list measures expanded rows along the way. If the next row is farther
+away than one viewport, focus still moves one row. At the first or last row, paging past the end keeps
+focus on that row and scrolls up to one viewport in the requested direction.
 Enter/Space toggles expansion, Ctrl+C copies, Escape closes the row menu before clearing selection,
 and Ctrl+End requests Resume. Shift+F10 and Menu open the focused row menu. Keys route through commands
 and do not intercept TextBox editing or toolbar shortcuts. Realized rows use Core's keyboard-only Focus B

@@ -8,6 +8,9 @@ namespace Nvt.Core.Avalonia.Inputs;
 /// <summary>A decimal input with live text updates, wheel steps and a draggable border.</summary>
 public sealed partial class NumberScrubber
 {
+    private decimal _wheelRemainder;
+    private int _lastWheelDirection;
+
     private void OnScrubAreaPointerPressed(object? sender, PointerPressedEventArgs e)
     {
         if (IsReadOnly || _scrubArea is null)
@@ -36,12 +39,8 @@ public sealed partial class NumberScrubber
 
         var current = e.GetPosition(this);
         var deltaPixels = session.StartPoint.Y - current.Y;
-        if (DecimalInputRules.ApplyDrag(session.StartValue, deltaPixels, ScrubPixelsPerStep,
-            SmallChange, SnapToStep, Minimum, Maximum) is { } value)
-        {
-            SetCurrentValue(ValueProperty, value);
-            UpdateTextFromValue(force: true);
-        }
+        ApplyAdjustment(DecimalInputRules.ApplyDrag(session.StartValue, deltaPixels, ScrubPixelsPerStep,
+            SmallChange, SnapToStep, Minimum, Maximum));
 
         e.Handled = true;
     }
@@ -65,11 +64,28 @@ public sealed partial class NumberScrubber
 
     private void StepBy(decimal steps)
     {
-        if (DecimalInputRules.ApplySteps(Value, steps, SmallChange, SnapToStep,
-            Minimum, Maximum) is { } value)
+        if (SnapToStep)
         {
-            SetCurrentValue(ValueProperty, value);
+            // Rounding a half step can leave a remainder opposite to the wheel direction.
+            var direction = Math.Sign(steps);
+            var total = direction == _lastWheelDirection ? _wheelRemainder + steps : steps;
+            _lastWheelDirection = direction;
+            steps = DecimalInputRules.RoundSteps(total);
+            _wheelRemainder = total - steps;
+        }
+
+        ApplyAdjustment(DecimalInputRules.ApplySteps(Value, steps, SmallChange, snapToStep: false,
+            Minimum, Maximum));
+    }
+
+    private void ApplyAdjustment(decimal? value)
+    {
+        if (value is { } adjusted)
+        {
+            SetCurrentValue(ValueProperty, adjusted);
             UpdateTextFromValue(force: true);
+            // A Value observer may already have refreshed the text by clearing IsMixed.
+            _showingSnappedAdjustment = SnapToStep;
         }
     }
 }

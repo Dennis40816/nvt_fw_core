@@ -160,19 +160,18 @@ internal sealed class ConsoleRowInteraction
 
     private void Navigate(int index, KeyEventArgs e)
     {
-        var page = Math.Max(1, (int)(_host.Viewport.Height / _host.ScrollSize.Height));
         var next = e.Key switch
         {
             Key.Up => index - 1,
             Key.Down => index + 1,
-            Key.PageUp => index - page,
-            Key.PageDown => index + page,
+            Key.PageUp => _host.PageTarget(index, -1),
+            Key.PageDown => _host.PageTarget(index, 1),
             Key.Home => 0,
             _ => _view.Projection!.Rows.Length - 1,
         };
         next = Math.Clamp(next, 0, _view.Projection!.Rows.Length - 1);
         var entry = _view.Projection.Rows[next].MemberSequences[0];
-        _host.Reveal(next);
+        _host.Reveal(next, index, e.Key);
         _host.UpdateLayout();
         // Revealing can pause the view and project newer events, so find the row of the target again.
         var current = FindEntry(entry);

@@ -53,7 +53,7 @@ public sealed class RestFillTests(ITestOutputHelper output)
         Assert.Empty(resources.MergedDictionaries);
     }
 
-    /// <summary>Proves the later plain mode key beats the earlier default and Soft leaves the default in place.</summary>
+    /// <summary>Both modes supply a local key that takes precedence over the earlier default.</summary>
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -84,11 +84,8 @@ public sealed class RestFillTests(ITestOutputHelper output)
         Assert.Same(tokens, resources.MergedDictionaries[0]);
         Assert.True(resources.TryGetResource("Nvt.Controls.RestFillMode", variant, out object? restored));
         Assert.Equal("Soft", restored);
-        Assert.Empty(soft.Loaded.Keys);
+        Assert.Equal("Nvt.Controls.RestFillMode", Assert.Single(soft.Loaded.Keys));
         Assert.Equal("Nvt.Controls.RestFillMode", Assert.Single(none.Loaded.Keys));
-        Assert.False(soft.TryGetResource("Nvt.Controls.RestFillMode", variant, out _));
-        Assert.True(none.TryGetResource("Nvt.Controls.RestFillMode", variant, out object? standalone));
-        Assert.Equal("None", standalone);
     }
 
     /// <summary>Recognizes equivalent absolute include URIs and removes None without adding a second rest-fill include.</summary>
@@ -113,9 +110,8 @@ public sealed class RestFillTests(ITestOutputHelper output)
             Assert.Same(unrelated, resources.MergedDictionaries[0]);
             Assert.Single(resources.MergedDictionaries.OfType<ResourceInclude>());
             Assert.DoesNotContain(none, resources.MergedDictionaries);
-            Assert.Equal(fill == ThemeRestFill.None,
-                resources.TryGetResource("Nvt.Controls.RestFillMode", ThemeVariant.Light, out mode));
-            if (fill == ThemeRestFill.None) Assert.Equal("None", mode);
+            Assert.True(resources.TryGetResource("Nvt.Controls.RestFillMode", ThemeVariant.Light, out mode));
+            Assert.Equal(fill.ToString(), mode);
         }
     }
 
@@ -153,6 +149,7 @@ public sealed class RestFillTests(ITestOutputHelper output)
                 var subtree = new StackPanel { Children = { choice, radio, expander } };
                 var sibling = Sample(false, new("Rest"));
                 Window host = RedesignSheets.Create(new StackPanel { Margin = new Thickness(24), Children = { subtree, sibling } });
+                if (scope == 2) ThemeRestFills.SetRestFill(app.Resources, ThemeRestFill.None);
                 IResourceDictionary resources = scope == 0 ? app.Resources : scope == 1 ? host.Resources : subtree.Resources;
                 var unrelated = new ResourceDictionary { ["Unrelated"] = 7 };
                 resources.MergedDictionaries.Add(unrelated);
@@ -175,7 +172,7 @@ public sealed class RestFillTests(ITestOutputHelper output)
                             $"Scope {scope}, {fill}: radio {ColorOf(Part<Border>(radio, "ChoiceRow").Background)}, classes {string.Join(",", radio.Classes)}");
                         Assert.True((fill == ThemeRestFill.None) == (ColorOf(DividerTestHost.Header(expander).Background).A == 0),
                             $"Scope {scope}, {fill}: header {ColorOf(DividerTestHost.Header(expander).Background)}, classes {string.Join(",", DividerTestHost.Header(expander).Classes)}");
-                        Assert.Equal(scope != 2 && fill == ThemeRestFill.None, ColorOf(Part<Border>(sibling, "ChoiceRow").Background).A == 0);
+                        Assert.Equal(scope == 2 || fill == ThemeRestFill.None, ColorOf(Part<Border>(sibling, "ChoiceRow").Background).A == 0);
                     }
                 }
                 finally { host.Close(); }
