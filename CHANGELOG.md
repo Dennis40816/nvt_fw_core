@@ -8,6 +8,7 @@ Each `core-v*` release ships `Nvt.Core` and `Nvt.Core.Avalonia` with the same ve
 
 ### Changed
 
+- Launcher now verifies the selected application files once per start or rollback attempt. When preparing a version switch, it reuses the installed-version inventory loaded under the writer lease.
 - LogConsole keeps the current rows when you scroll while paused, reuses search results as messages arrive, and takes one snapshot per row or selection copy.
 - A local `Soft` setting now restores CheckBox and RadioButton row fills and Expander header fills under an outer `None` setting. Open tooltips now follow the Navy and Neutral dark palettes for background, border and text colors. Application brush overrides stay in effect.
 - Launcher rejects a switch to the already active version so a failed restart cannot mark it as damaged. Cancelling a switch before launch now keeps the previous failure on record.

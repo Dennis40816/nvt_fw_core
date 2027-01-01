@@ -62,43 +62,51 @@ internal sealed class InstalledPayloadProof(FileSystemManagedVersionRepository r
 
     internal async ValueTask<ManagedVersionDamageReason?> VerifyAsync(string versionRoot,
         ManagedVersionAdmission admission, CancellationToken cancellationToken,
+        Action<long, long>? progress = null)
+    {
+        return (await VerifyWithManifestAsync(versionRoot, admission, cancellationToken, progress)
+            .ConfigureAwait(false)).Damage;
+    }
+
+    internal async ValueTask<(ManagedVersionDamageReason? Damage, PackageManifest? Manifest)> VerifyWithManifestAsync(
+        string versionRoot, ManagedVersionAdmission admission, CancellationToken cancellationToken,
         Action<long, long>? progress = null, Action? onFileLocked = null)
     {
         try
         {
             if (!RepositoryPathSafety.IsSafeOwnedTree(versionRoot))
             {
-                return Directory.Exists(versionRoot)
-                    ? ManagedVersionDamageReason.UnexpectedPath : ManagedVersionDamageReason.MissingFile;
+                return (Directory.Exists(versionRoot)
+                    ? ManagedVersionDamageReason.UnexpectedPath : ManagedVersionDamageReason.MissingFile, null);
             }
             if (await repository.ReadAdmissionAsync(versionRoot, cancellationToken).ConfigureAwait(false) != admission)
             {
-                return ManagedVersionDamageReason.ManifestMismatch;
+                return (ManagedVersionDamageReason.ManifestMismatch, null);
             }
             string manifestPath = Path.Combine(versionRoot, ManagedPackageVerifier.ManifestFileName);
             byte[]? manifestBytes = await RepositoryPathSafety.ReadBoundedFileAsync(manifestPath,
                 limits.MaximumManifestBytes, cancellationToken).ConfigureAwait(false);
             if (manifestBytes is null)
             {
-                return File.Exists(manifestPath)
-                    ? ManagedVersionDamageReason.ManifestMismatch : ManagedVersionDamageReason.MissingFile;
+                return (File.Exists(manifestPath)
+                    ? ManagedVersionDamageReason.ManifestMismatch : ManagedVersionDamageReason.MissingFile, null);
             }
             if (!string.Equals(Hash(manifestBytes), admission.ReleaseManifestSha256, StringComparison.Ordinal) ||
                 !TryReadManifest(manifestBytes, admission, out PackageManifest? manifest))
             {
-                return ManagedVersionDamageReason.ManifestMismatch;
+                return (ManagedVersionDamageReason.ManifestMismatch, null);
             }
             byte[]? checksumBytes = await RepositoryPathSafety.ReadBoundedFileAsync(
                 Path.Combine(versionRoot, ManagedPackageVerifier.ChecksumFileName), limits.MaximumManifestBytes,
                 cancellationToken).ConfigureAwait(false);
             if (checksumBytes is null || !verifier.VerifyChecksumDocument(checksumBytes, manifestBytes, manifest!.Files))
             {
-                return ManagedVersionDamageReason.ManifestMismatch;
+                return (ManagedVersionDamageReason.ManifestMismatch, null);
             }
             var budget = new ExpandedByteBudget(limits.MaximumExpandedBytes);
             if (!budget.Consume(manifestBytes.Length) || !budget.Consume(checksumBytes.Length))
             {
-                return ManagedVersionDamageReason.ContentMismatch;
+                return (ManagedVersionDamageReason.ContentMismatch, null);
             }
             HashSet<string> expected = BuildExpectedFiles(manifest!.Files);
             long verificationTotal = 0;
@@ -112,23 +120,23 @@ internal sealed class InstalledPayloadProof(FileSystemManagedVersionRepository r
                 string path = RepositoryPathSafety.ResolvePayloadPath(versionRoot, file.Path);
                 if (!File.Exists(path) || RepositoryPathSafety.IsReparsePoint(path))
                 {
-                    return ManagedVersionDamageReason.MissingFile;
+                    return (ManagedVersionDamageReason.MissingFile, null);
                 }
                 if (new FileInfo(path).Length != file.Size)
                 {
-                    return ManagedVersionDamageReason.ContentMismatch;
+                    return (ManagedVersionDamageReason.ContentMismatch, null);
                 }
                 BoundedArchiveReadResult result = await BoundedArchiveReader.ReadFileAndHashAsync(path, file.Size,
                     budget, cancellationToken, verified).ConfigureAwait(false);
                 if (!result.IsSuccess || !string.Equals(result.Sha256, file.Sha256, StringComparison.Ordinal))
                 {
-                    return ManagedVersionDamageReason.ContentMismatch;
+                    return (ManagedVersionDamageReason.ContentMismatch, null);
                 }
             }
             string[] actual = [.. Directory.EnumerateFiles(versionRoot, "*", SearchOption.AllDirectories)
                 .Select(path => Path.GetRelativePath(versionRoot, path).Replace('\\', '/'))];
             return actual.Length == expected.Count && actual.All(expected.Contains)
-                ? null : ManagedVersionDamageReason.UnexpectedPath;
+                ? (null, manifest) : (ManagedVersionDamageReason.UnexpectedPath, null);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
         {
@@ -136,7 +144,7 @@ internal sealed class InstalledPayloadProof(FileSystemManagedVersionRepository r
             {
                 onFileLocked?.Invoke();
             }
-            return ManagedVersionDamageReason.Unreadable;
+            return (ManagedVersionDamageReason.Unreadable, null);
         }
     }
 

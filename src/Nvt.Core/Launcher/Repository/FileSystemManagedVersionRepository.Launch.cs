@@ -2,8 +2,8 @@
 
 using System.Text.Json;
 using Nvt.Core.Files.Windows;
+using Nvt.Core.Launcher.Activation;
 using Nvt.Core.Launcher.Contracts;
-using Nvt.Core.Launcher.Verification;
 using Nvt.Core.Launcher.Windows;
 
 namespace Nvt.Core.Launcher.Repository;
@@ -16,67 +16,68 @@ public sealed partial class FileSystemManagedVersionRepository
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(managedRoot);
         ArgumentNullException.ThrowIfNull(admission);
+        if (!Path.IsPathFullyQualified(managedRoot))
+        {
+            return new(null, ManagedExecutableLaunchIssue.UnsafePath);
+        }
+        return (await AcquireApplicationLaunchLeaseAsync(managedRoot, admission, null, cancellationToken)
+            .ConfigureAwait(false)).Launch;
+    }
+
+    internal async ValueTask<(ManagedVersionInventoryReadResult? Inventory, ManagedExecutableLaunchLeaseResult Launch)>
+        AcquireApplicationLaunchLeaseAsync(string managedRoot, ManagedVersionAdmission admission,
+            VersionManagerState? state, CancellationToken cancellationToken)
+    {
+        ManagedVersionInventoryReadResult? inventory = null;
         WindowsStablePathCustody? custody = null;
         try
         {
-            if (!Path.IsPathFullyQualified(managedRoot))
-            {
-                return new(null, ManagedExecutableLaunchIssue.UnsafePath);
-            }
             string versionRoot = RepositoryPathSafety.GetExactVersionDirectory(
                 Path.Combine(Path.GetFullPath(managedRoot), VersionsDirectoryName), admission.Version);
             WindowsStableCustodyResult acquired = WindowsStablePathCustody.TryAcquireImmutableTree(versionRoot,
                 TreeLimits, cancellationToken, operations.CustodyHook);
-            if (!acquired.IsAcquired)
+            custody = acquired.Custody;
+            PackageManifest? manifest = null;
+            if (state is not null)
             {
-                return new(null, MapCustodyIssue(acquired.Issue));
+                // Even if custody failed, inventory must distinguish a locked request from a damaged version.
+                var roles = new InventoryRoles(state.ActiveVersion, state.LastKnownGoodVersion,
+                    state.FailedActivationVersion, admission.Version);
+                (inventory, manifest) = await ReadInventoryAsync(
+                    managedRoot, state.Admissions, roles, cancellationToken).ConfigureAwait(false);
             }
-            custody = acquired.Custody!;
-            if (await proof.VerifyAsync(versionRoot, admission, cancellationToken).ConfigureAwait(false) is not null)
+            else if (custody is not null)
             {
-                return new(null, ManagedExecutableLaunchIssue.Tampered);
+                manifest = (await proof.VerifyWithManifestAsync(versionRoot, admission, cancellationToken)
+                    .ConfigureAwait(false)).Manifest;
             }
-            byte[]? bytes = await ReadHeldFileAsync(custody, ManagedPackageVerifier.ManifestFileName,
-                _limits.MaximumManifestBytes, cancellationToken).ConfigureAwait(false);
-            if (bytes is null || !string.Equals(InstalledPayloadProof.Hash(bytes), admission.ReleaseManifestSha256,
-                StringComparison.Ordinal) || !proof.TryReadManifest(bytes, admission, out PackageManifest? manifest))
+
+            if (custody is null)
             {
-                return new(null, ManagedExecutableLaunchIssue.Tampered);
+                return (inventory, new(null, MapCustodyIssue(acquired.Issue)));
             }
-            PackageFile[] applications = [.. manifest!.Files.Where(file =>
-                string.Equals(file.Path, _descriptor.ApplicationExecutableRelativePath, StringComparison.Ordinal))];
-            if (applications is not [var application])
+            PackageFile? application = manifest?.Files.FirstOrDefault(file =>
+                string.Equals(file.Path, _descriptor.ApplicationExecutableRelativePath, StringComparison.Ordinal));
+            if (application is null)
             {
-                return new(null, ManagedExecutableLaunchIssue.Tampered);
+                return (inventory, new(null, ManagedExecutableLaunchIssue.Tampered));
             }
             operations.BeforeLeaseCreation?.Invoke();
             WindowsStablePathCustody ownedCustody = custody;
             custody = null;
-            return await StableManagedExecutableLaunchLease.TryCreateFromVerifiedTreeAsync(ownedCustody,
+            var launch = await StableManagedExecutableLaunchLease.TryCreateFromVerifiedTreeAsync(ownedCustody,
                 application.Path, application.Size, application.Sha256, _limits.MaximumExpandedBytes,
                 cancellationToken).ConfigureAwait(false);
+            return (inventory, launch);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
         {
-            return new(null, ManagedExecutableLaunchIssue.Unavailable);
+            return (inventory, new(null, ManagedExecutableLaunchIssue.Unavailable));
         }
         finally
         {
             custody?.Dispose();
         }
-    }
-
-    internal static async ValueTask<byte[]?> ReadHeldFileAsync(WindowsStablePathCustody custody, string relativePath,
-        int maximumBytes, CancellationToken cancellationToken)
-    {
-        using FileStream stream = custody.OpenReadOnlyFile(relativePath);
-        if (stream.Length < 0 || stream.Length > maximumBytes)
-        {
-            return null;
-        }
-        var result = await Nvt.Core.Files.BoundedFileReader.ReadAndHashAsync(stream, stream.Length,
-            Nvt.Core.Files.FileCaptureMode.CaptureBytes, cancellationToken).ConfigureAwait(false);
-        return result.Bytes;
     }
 
     internal static ManagedExecutableLaunchIssue MapCustodyIssue(WindowsStableCustodyIssue issue) => issue switch

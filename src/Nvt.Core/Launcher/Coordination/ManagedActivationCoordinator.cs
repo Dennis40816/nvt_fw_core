@@ -3,6 +3,7 @@
 using Nvt.Core.Launcher.Activation;
 using Nvt.Core.Launcher.Contracts;
 using Nvt.Core.Launcher.Persistence;
+using Nvt.Core.Launcher.Repository;
 using Nvt.Core.Launcher.Setup;
 
 namespace Nvt.Core.Launcher.Coordination;
@@ -196,10 +197,16 @@ public sealed class ManagedActivationCoordinator
         {
             return new(ManagedLauncherOutcome.NoActiveVersion, null, null);
         }
-        var assessment = await AssessTargetLaunchAsync(state, target.Value, cancellationToken).ConfigureAwait(false);
-        if (assessment.EarlyResult is not null)
+        var assessment = await AssessLaunchAsync(state, target.Value, cancellationToken).ConfigureAwait(false);
+        if (assessment.Health == ManagedVersionHealth.Unavailable)
         {
-            return assessment.EarlyResult;
+            return new(ManagedLauncherOutcome.StateUnavailable, null, target);
+        }
+        if (assessment.Health == ManagedVersionHealth.Unhealthy)
+        {
+            return pending is not null
+                ? await RecordAndLaunchRollbackAsync(state, target.Value, cancellationToken).ConfigureAwait(false)
+                : new(ManagedLauncherOutcome.DamagedVersion, null, target);
         }
         using IManagedExecutableLaunchLease executableLease = assessment.Lease!;
 
@@ -248,41 +255,6 @@ public sealed class ManagedActivationCoordinator
             }
         }
         return (state, null);
-    }
-
-    private async ValueTask<(IManagedExecutableLaunchLease? Lease, ManagedLauncherResult? EarlyResult)> AssessTargetLaunchAsync(
-        VersionManagerState state,
-        ManagedAppVersion target,
-        CancellationToken cancellationToken)
-    {
-        ManagedVersionHealth targetHealth = await GetHealthAsync(
-            state,
-            target,
-            cancellationToken).ConfigureAwait(false);
-        if (targetHealth == ManagedVersionHealth.Unavailable)
-        {
-            return (null, new(ManagedLauncherOutcome.StateUnavailable, null, target));
-        }
-        if (targetHealth == ManagedVersionHealth.Unhealthy)
-        {
-            return (null, state.PendingActivation?.CandidateVersion == target
-                ? await RecordAndLaunchRollbackAsync(state, target, cancellationToken).ConfigureAwait(false)
-                : new(ManagedLauncherOutcome.DamagedVersion, null, target));
-        }
-
-        ManagedVersionAdmission? targetAdmission = state.Admissions.SingleOrDefault(
-            admission => admission.Version == target);
-        ManagedExecutableLaunchLeaseResult launchLease = targetAdmission is null
-            ? new(null, ManagedExecutableLaunchIssue.Unavailable)
-            : await _repository.AcquireApplicationLaunchLeaseAsync(
-                _managedRoot,
-                targetAdmission,
-                cancellationToken).ConfigureAwait(false);
-        if (!launchLease.IsAcquired)
-        {
-            return (null, new(ManagedLauncherOutcome.StateUnavailable, null, target));
-        }
-        return (launchLease.Lease!, null);
     }
 
     private async ValueTask<(VersionManagerState State, bool IsSaved)> RecordLaunchAttemptAsync(
@@ -360,32 +332,17 @@ public sealed class ManagedActivationCoordinator
             return await CompleteFailedRollbackAsync(state, failedVersion, cancellationToken).ConfigureAwait(false);
         }
 
-        ManagedVersionHealth rollbackHealth = await GetHealthAsync(
-            state,
-            rollback.Value,
-            cancellationToken).ConfigureAwait(false);
-        if (rollbackHealth == ManagedVersionHealth.Unavailable)
+        var assessment = await AssessLaunchAsync(state, rollback.Value, cancellationToken).ConfigureAwait(false);
+        if (assessment.Health == ManagedVersionHealth.Unavailable)
         {
             return new(ManagedLauncherOutcome.StateUnavailable, null, failedVersion);
         }
-        if (rollbackHealth == ManagedVersionHealth.Unhealthy)
+        if (assessment.Health == ManagedVersionHealth.Unhealthy)
         {
             return await CompleteFailedRollbackAsync(state, failedVersion, cancellationToken).ConfigureAwait(false);
         }
 
-        ManagedVersionAdmission? rollbackAdmission = state.Admissions.SingleOrDefault(
-            admission => admission.Version == rollback.Value);
-        ManagedExecutableLaunchLeaseResult launchLease = rollbackAdmission is null
-            ? new(null, ManagedExecutableLaunchIssue.Unavailable)
-            : await _repository.AcquireApplicationLaunchLeaseAsync(
-                _managedRoot,
-                rollbackAdmission,
-                cancellationToken).ConfigureAwait(false);
-        if (!launchLease.IsAcquired)
-        {
-            return new(ManagedLauncherOutcome.StateUnavailable, null, failedVersion);
-        }
-        using IManagedExecutableLaunchLease executableLease = launchLease.Lease!;
+        using IManagedExecutableLaunchLease executableLease = assessment.Lease!;
         ManagedProcessStartResult fallback = await _process.StartUntilReadyAsync(
             _managedRoot,
             rollback.Value,
@@ -428,35 +385,48 @@ public sealed class ManagedActivationCoordinator
         return result.IsSuccess;
     }
 
-    private async ValueTask<ManagedVersionHealth> GetHealthAsync(
-        VersionManagerState state,
-        ManagedAppVersion version,
-        CancellationToken cancellationToken)
+    private async ValueTask<(ManagedVersionHealth Health, IManagedExecutableLaunchLease? Lease)> AssessLaunchAsync(
+        VersionManagerState state, ManagedAppVersion version, CancellationToken cancellationToken)
     {
         ManagedVersionAdmission? admission = state.Admissions.SingleOrDefault(
             candidate => candidate.Version == version);
         if (admission is null)
         {
-            return ManagedVersionHealth.Unhealthy;
+            return (ManagedVersionHealth.Unhealthy, null);
         }
-        ManagedVersionInventoryReadResult inventoryResult = await _repository.InventoryAsync(
-            _managedRoot,
-            state.Admissions,
-            state.ActiveVersion,
-            state.LastKnownGoodVersion,
-            state.FailedActivationVersion,
-            cancellationToken).ConfigureAwait(false);
-        InstalledVersionSnapshot? row = inventoryResult.Inventory?.Find(version);
-        return !inventoryResult.IsSuccess ||
-            (row is { HasLockedFile: true } && state.PendingActivation?.Phase == VersionActivationPhase.Requested)
-            ? ManagedVersionHealth.Unavailable
-            : row is
+
+        ManagedVersionInventoryReadResult? inventory;
+        ManagedExecutableLaunchLeaseResult? launch = null;
+        if (_repository is FileSystemManagedVersionRepository files)
+        {
+            (inventory, launch) = await files.AcquireApplicationLaunchLeaseAsync(
+                _managedRoot, admission, state, cancellationToken).ConfigureAwait(false);
+        }
+        else
+        {
+            inventory = await _repository.InventoryAsync(_managedRoot, state.Admissions, state.ActiveVersion,
+                state.LastKnownGoodVersion, state.FailedActivationVersion, cancellationToken).ConfigureAwait(false);
+        }
+
+        InstalledVersionSnapshot? row = inventory?.Inventory?.Find(version);
+        if (inventory is not { IsSuccess: true } ||
+            (row is { HasLockedFile: true } && state.PendingActivation?.Phase == VersionActivationPhase.Requested))
+        {
+            return (ManagedVersionHealth.Unavailable, null);
+        }
+        if (row is not
             {
                 AdmissionState: ManagedVersionAdmissionState.Admitted,
                 Integrity: ManagedVersionIntegrity.Healthy,
-                ObservedAdmission: { } observed,
-            } && observed == admission
-                ? ManagedVersionHealth.Healthy
-                : ManagedVersionHealth.Unhealthy;
+            } || row.ObservedAdmission != admission)
+        {
+            return (ManagedVersionHealth.Unhealthy, null);
+        }
+
+        launch ??= await _repository.AcquireApplicationLaunchLeaseAsync(
+            _managedRoot, admission, cancellationToken).ConfigureAwait(false);
+        return launch.IsAcquired
+            ? (ManagedVersionHealth.Healthy, launch.Lease)
+            : (ManagedVersionHealth.Unavailable, null);
     }
 }
