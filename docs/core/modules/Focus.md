@@ -55,12 +55,13 @@ Custom control tips keep their own content and local property values.
 
 ### Tooltip tokens
 
-`Focus/ToolTipStyles.axaml` owns these tokens and the three tooltip style rules.
-The brush aliases use the existing Core palette in separate Light and Dark dictionaries.
+`Focus/ToolTipStyles.axaml` defines the geometry tokens and three style rules.
+`Theme/ControlTokens.axaml` defines the three tooltip brushes for Light and Dark. Each tracks the color and opacity of the corresponding `Nfc` brush in the table below.
+Open tooltips follow changes between Navy and Neutral and keep any brush overrides the application merges after `ThemeTokens.axaml`.
 The style adds no literal colors and retains the Fluent tooltip template.
 It sets the tooltip foreground, descendant text foreground, and template content-presenter foreground.
 
-| Token | Light | Dark |
+| Token | Light | Dark (Navy) |
 | --- | --- | --- |
 | `Nvt.ToolTip.BackgroundBrush` | `NfcSurfaceBrush` (`#FFFFFF`) | `NfcSurfaceBrush` (`#111827`) |
 | `Nvt.ToolTip.BorderBrush` | `NfcBorderSoftBrush` (`#94A3B8`) | `NfcBorderSoftBrush` (`#475569`) |
@@ -76,7 +77,7 @@ Both inputs remain dynamic, so runtime shape changes update existing tooltips.
 Applications can override these tokens at their resource root.
 Preserve the contrast floor when changing the palette.
 
-| Text contrast against tooltip background | Light | Dark |
+| Text contrast against tooltip background | Light | Dark (Navy) |
 | --- | --- | --- |
 | `Nvt.ToolTip.ForegroundBrush` on `Nvt.ToolTip.BackgroundBrush` | 14.629:1 | 14.390:1 |
 
