@@ -1266,6 +1266,15 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
             Set-Responses @(@{ Arguments = @('api', "/repos/$script:RepositoryName"); App = $false; Output = '{}'; Error = ''; ExitCode = 0 })
             Invoke-GhAppRead -Arguments @('api', "/repos/$script:RepositoryName") | Should Be '{}'
         }
+        It 'lists the accepted read commands when it refuses a command' {
+            $message = Get-Message { Invoke-GhAppRead -Arguments @('run', 'list') }
+            foreach ($accepted in @('pr view|list|checks', 'issue view|list', 'repo view',
+                "api repos/$script:RepositoryName", "api repos/$script:RepositoryName/actions/runs",
+                "api repos/$script:RepositoryName/commits")) {
+                $message.Contains($accepted) | Should Be $true
+            }
+            @(Get-Calls).Count | Should Be 0
+        }
         foreach ($readArguments in @(
             @('pr', 'create'), @('pr', 'merge', '7'), @('pr', 'review', '7', '--approve'), @('issue', 'comment', '7'),
             @('repo', 'delete'), @('alias', 'list'), @('extension', 'list'), @('--help', 'pr'),
@@ -1277,7 +1286,7 @@ if (@([IO.File]::ReadAllLines($env:NVT_GHAPP_HELPER_CALLS)).Count -le [int]$env:
             @('pr', 'list', '--search', 'repo:other-owner/other-repo'), @('pr', 'list', '-S', 'is:open OR is:closed')
         )) {
             It "rejects unsafe read arguments: $($readArguments -join ' ')" {
-                Get-Message { Invoke-GhAppRead -Arguments $readArguments } | Should Be 'Invoke-GhAppRead accepts only repository-scoped read commands.'
+                Get-Message { Invoke-GhAppRead -Arguments $readArguments } | Should Match '^Invoke-GhAppRead accepts only repository-scoped read commands\. Accepted: '
                 @(Get-Calls).Count | Should Be 0
             }
         }
