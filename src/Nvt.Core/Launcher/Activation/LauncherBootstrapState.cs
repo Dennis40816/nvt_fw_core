@@ -149,6 +149,11 @@ public sealed class LauncherBootstrapState
         return Create(ManagedRootIdentity, Active, LastKnownGood, pending, Failed);
     }
 
+    internal LauncherBootstrapState WithFailed(ManagedLauncherIdentity? failed)
+    {
+        return Create(ManagedRootIdentity, Active, LastKnownGood, Pending, failed);
+    }
+
     internal LauncherBootstrapState Begin(ManagedLauncherIdentity candidate)
     {
         return Pending is not null || candidate == Active
@@ -202,7 +207,7 @@ public sealed class LauncherBootstrapState
             "Launcher rollback is not committable.");
         ManagedLauncherIdentity rollback = pending.PreviousLastKnownGood ??
             throw new InvalidOperationException("Launcher rollback target is absent.");
-        return Create(ManagedRootIdentity, rollback, rollback, pending: null, pending.Candidate);
+        return Create(ManagedRootIdentity, rollback, rollback, pending: null, Failed);
     }
 
     internal LauncherBootstrapState FailCandidate()
