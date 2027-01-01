@@ -25,7 +25,7 @@ public static class DecimalInputRules
 
         if (snapToStep && step > 0)
         {
-            var steps = Math.Round(parsed / step, 0, MidpointRounding.AwayFromZero);
+            var steps = RoundSteps(parsed / step);
             parsed = steps * step;
         }
 
@@ -98,6 +98,8 @@ public static class DecimalInputRules
         return value.ToString(format, CultureInfo.InvariantCulture);
     }
 
+    internal static decimal RoundSteps(decimal steps) => Math.Round(steps, 0, MidpointRounding.AwayFromZero);
+
     private static decimal? CalculateDelta(decimal steps, decimal step, bool snapToStep)
     {
         if (step <= 0)
@@ -107,7 +109,7 @@ public static class DecimalInputRules
 
         if (snapToStep)
         {
-            steps = Math.Round(steps, 0, MidpointRounding.AwayFromZero);
+            steps = RoundSteps(steps);
         }
 
         return steps * step;
