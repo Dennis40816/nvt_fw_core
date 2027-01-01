@@ -38,6 +38,20 @@ internal sealed class ImmutableBootstrapProcessLaunch : IImmutableBootstrapLaunc
 
     private Process? StartedProcess => _authority.StartTask.IsCompletedSuccessfully ? _authority.StartTask.Result : null;
 
+    // Read only after Dispose and all wait calls have returned, with one observer at a time.
+    // Serialize observation with every other Dispose/wait call; completion includes the finally block
+    // that releases the lifetime lease. This is not a concurrent disposal barrier.
+    internal Task CleanupCompletion
+    {
+        get
+        {
+            lock (_cleanupSync)
+            {
+                return _cleanupTask ?? Task.CompletedTask;
+            }
+        }
+    }
+
     public void Dispose()
     {
         if (Volatile.Read(ref _state) != (int)LaunchPhase.Completed)
