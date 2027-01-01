@@ -10805,26 +10805,6 @@
     },
     {
       "rule": "RS0030",
-      "syntaxHash": "7631675e36839b9b8a3fdb1f37f38a6fe216a775ec72318667344eed64dfa36b",
-      "member": "Nvt.Core.SourceFileNavigation.SourceFileNavigator.OpenDefault(string)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "M:System.Diagnostics.Process.Start(System.Diagnostics.ProcessStartInfo)",
-      "path": "src/Nvt.Core/SourceFileNavigation/SourceFileNavigator.cs"
-    },
-    {
-      "rule": "RS0030",
-      "syntaxHash": "b44e76083b47e18a005f5cecf117a2c64fd8c82b6b453fc43444173be4cdbcdc",
-      "member": "Nvt.Core.SourceFileNavigation.SourceFileNavigator.TryStart(string,IReadOnlyList<string>,out string?)",
-      "count": 1,
-      "project": "Nvt.Core",
-      "owner": "NVT CORE",
-      "symbol": "M:System.Diagnostics.Process.Start(System.Diagnostics.ProcessStartInfo)",
-      "path": "src/Nvt.Core/SourceFileNavigation/SourceFileNavigator.cs"
-    },
-    {
-      "rule": "RS0030",
       "syntaxHash": "d496877e8a13f1a12a35ba22ec37e75dd424b5a54ebd6274e9ddc57aa86836c9",
       "member": "Nvt.Core.Startup.StartupTrace.StartFromEnvironment(string)",
       "count": 1,
