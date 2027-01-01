@@ -24,6 +24,7 @@ byte[] bytes = JsonSerializer.SerializeToUtf8Bytes(snapshot, options);
 
 [`LocalJsonDocument`](../../../src/Nvt.Core/Persistence/LocalJsonDocument.cs) 提供既有本機狀態 JSON 選項、由 host 傳入的目錄／檔名組合，以及 UTF-8 與帶 BOM 的 UTF-16／UTF-32 串流反序列化。輸入 stream 必須可 seek，且讀取後保持開啟。檔案寫入、原子替換、大小上限、schema 與 fallback 政策仍由 host 負責。原始抽取變更 namespace、公開可見性、版權標頭與 API 文件。
 副本工廠現在隔離可變的序列化組態。
+`DeserializeAsync` 從讀取編碼前綴開始，就使用呼叫端的取消權杖進行非同步讀取。
 
 [`LatestSnapshotPersistenceCoordinator<TSnapshot>`](../../../src/Nvt.Core/Persistence/LatestSnapshotPersistenceCoordinator.cs) 同步擷取 host 提供的 snapshot、序列化儲存、取消被新 snapshot 取代的工作，並以 request generation 回報終止結果。Retry 重用最新已擷取的值。`CompleteAsync` 封閉新工作准入，等待目前 save 與 observer 完成，不取消它們；`Reopen` 在關閉失敗後保留原有序列 tail。Save 失敗會被記錄，不會使 tail fault；後續成功也不會清除 `LastFailure`。Coordinator 沒有 dispose API；host 須等待完成再釋放 persistence 資源。除 namespace、公開可見性、版權標頭與 API 文件外，原始抽取時唯一的實作變更是為了 net8.0 將 `private readonly Lock _gate` 改為 `private readonly object _gate`。Commit 32c4f757 已改回 `private readonly Lock _gate`，因此 gate 現在與凍結來源相同。所有 `lock` 與互斥邊界均維持原樣。
 之後有一項刻意與凍結來源不同的修改。被取代的儲存工作，其取消回呼可能拋出例外。Coordinator 此時把 `AggregateException` 記入 `LastFailure`，新的 snapshot 照常排入。

@@ -13,7 +13,7 @@ public sealed partial class VersionManagementExperience
         lock (_generationSync)
         {
             bool recovering = _current is null || !HasUsableAuthority(_current);
-            return new ReloadObservation(recovering ? _recoverableSourceAuthority : _current, recovering);
+            return new ReloadObservation(recovering ? _recoverableSourceAuthority : _current, recovering, _activeCheck);
         }
     }
 
@@ -23,16 +23,16 @@ public sealed partial class VersionManagementExperience
         {
             if (_disposed) { return; }
             MutationObservation? observation = _services.MutationObservation.Value;
-            // A release cannot adopt an unobserved coordinator cache or throw for an absent
-            // publication: either would replace this operation's outcome with unrelated state.
-            if (isRelease && (_current is null || observation?.HasSnapshot != true)) { return; }
+            // Only a new coordinator snapshot can change this operation's receipt at release.
+            if (isRelease && (observation?.Observed is not { } observed || ReferenceEquals(observed, snapshot))) { return; }
+            VersionManagementSnapshot receipt;
             if (context is ReloadObservation reload)
             {
-                PublishReloadedSnapshot(snapshot, reload);
+                receipt = PublishReloadedSnapshot(snapshot, reload);
             }
             else if (snapshot.StateIssue == VersionManagerStateLoadIssue.Unavailable)
             {
-                _ = PublishStateUnavailable();
+                receipt = PublishStateUnavailable();
             }
             else if (_current is not { } current)
             {
@@ -40,19 +40,7 @@ public sealed partial class VersionManagementExperience
             }
             else if (snapshot.InventoryIssue != ManagedVersionInventoryReadIssue.None)
             {
-                PreserveRecoverableSourceAuthority();
-                _current = current with
-                {
-                    State = snapshot.State,
-                    Inventory = snapshot.Inventory,
-                    InventoryIssue = snapshot.InventoryIssue,
-                    Catalog = null,
-                    VerifiedCandidate = null,
-                    SourceStatus = VersionSourceStatus.Offline,
-                    CatalogIssue = null,
-                    Generation = 0,
-                    ShouldPromptForUpdate = false,
-                };
+                receipt = PublishUnavailableUnderLock(snapshot.State, snapshot.StateIssue);
             }
             else
             {
@@ -63,8 +51,9 @@ public sealed partial class VersionManagementExperience
                     StateIssue = snapshot.StateIssue,
                     InventoryIssue = snapshot.InventoryIssue,
                 };
+                receipt = RequirePublishedSnapshotUnderLock();
             }
-            if (_current is { } published) { observation?.Record(published); }
+            observation?.Record(snapshot, receipt);
         }
     }
 
@@ -75,7 +64,7 @@ public sealed partial class VersionManagementExperience
         private readonly AsyncLocal<MutationObservation?> _slot;
         private readonly MutationObservation? _prior;
         // Guard: the coordinator's _mutation writes the receipt before completing this invocation.
-        private VersionManagementSnapshot? _snapshot;
+        private (ManagedMutationSnapshot Observed, VersionManagementSnapshot Snapshot)? _receipt;
 
         internal MutationObservation(AsyncLocal<MutationObservation?> slot)
         {
@@ -84,44 +73,51 @@ public sealed partial class VersionManagementExperience
             slot.Value = this;
         }
 
-        internal VersionManagementSnapshot Snapshot => _snapshot ??
+        internal VersionManagementSnapshot Snapshot => _receipt?.Snapshot ??
             throw new InvalidOperationException("Version-manager state is invalid and requires recovery.");
 
-        internal bool HasSnapshot => _snapshot is not null;
+        internal ManagedMutationSnapshot? Observed => _receipt?.Observed;
 
-        internal void Record(VersionManagementSnapshot snapshot) => _snapshot = snapshot;
+        internal void Record(ManagedMutationSnapshot observed, VersionManagementSnapshot snapshot)
+        {
+            _receipt = (observed, snapshot);
+        }
 
         public void Dispose() => _slot.Value = _prior;
     }
 
-    private sealed record ReloadObservation(VersionManagementSnapshot? Prior, bool Recovering);
+    private sealed record ReloadObservation(VersionManagementSnapshot? Prior, bool Recovering, DiscoveryCheck? Check);
 
-    private void PublishReloadedSnapshot(ManagedMutationSnapshot snapshot, ReloadObservation observation)
+    private VersionManagementSnapshot PublishReloadedSnapshot(ManagedMutationSnapshot snapshot, ReloadObservation observation)
     {
-        bool recovering = observation.Recovering;
-        VersionManagementSnapshot? prior = observation.Prior;
         VersionManagerState? state = snapshot.State;
-        bool sameSource = state is not null && snapshot.InventoryIssue == ManagedVersionInventoryReadIssue.None &&
-            prior?.State?.UpdateSource == state.UpdateSource;
-        bool sameContext = sameSource && prior?.State?.ActiveVersion == state?.ActiveVersion;
-        _current = new(
-            state, snapshot.Inventory, sameSource ? prior?.Catalog : null,
-            sameContext && !recovering ? prior?.VerifiedCandidate : null,
-            sameSource && prior is not null && !recovering ? prior.SourceStatus
-                : state?.UpdateSource is null && state is not null
-                    ? VersionSourceStatus.NotConfigured : VersionSourceStatus.Offline,
-            sameSource && !recovering ? prior?.CatalogIssue : null,
-            sameContext && !recovering ? prior?.Generation ?? 0 : 0,
-            sameContext && !recovering && prior?.ShouldPromptForUpdate == true,
-            snapshot.StateIssue, snapshot.InventoryIssue,
-            state?.SourceRegistryState?.IsManualPin == true ? VersionRegistryStatus.ManualPin
-                : sameSource ? prior?.RegistryStatus ?? VersionRegistryStatus.NotConfigured
-                    : VersionRegistryStatus.NotConfigured,
-            sameSource ? prior?.RegistryIssue ?? UpdateSourceRegistryIssue.None : UpdateSourceRegistryIssue.None);
-        if ((state is not null && snapshot.InventoryIssue == ManagedVersionInventoryReadIssue.None) ||
-            snapshot.StateIssue is VersionManagerStateLoadIssue.ManagedRootMismatch or VersionManagerStateLoadIssue.Invalid)
+        bool usable = state is not null && snapshot.InventoryIssue == ManagedVersionInventoryReadIssue.None;
+        bool sameSource = usable && observation.Prior?.State?.UpdateSource == state?.UpdateSource;
+        bool sameContext = sameSource && observation.Prior?.State?.ActiveVersion == state?.ActiveVersion;
+        if (!sameContext) { CancelRunningCheckUnderLock(); }
+        if (usable || snapshot.StateIssue is VersionManagerStateLoadIssue.ManagedRootMismatch or VersionManagerStateLoadIssue.Invalid)
         {
             _recoverableSourceAuthority = null;
+        }
+
+        // The caller observed the check at capture. Installation needs its result if it finished during I/O.
+        DiscoveryCheck? check = sameContext ? observation.Check : null;
+        VersionManagementSnapshot captured = Project(observation.Prior);
+        _current = check is not null && _current?.Generation == check.Generation ? Project(_current) : captured;
+        return check is { Token.IsCancellationRequested: false } ? WithCheckInProgress(captured, check) : captured;
+
+        VersionManagementSnapshot Project(VersionManagementSnapshot? prior)
+        {
+            VersionManagementSnapshot? retained = sameContext && !observation.Recovering ? prior : null;
+            VersionManagementSnapshot? registry = sameSource ? prior : null;
+            return new(state, snapshot.Inventory, sameContext ? prior?.Catalog : null, retained?.VerifiedCandidate,
+                retained?.SourceStatus ?? (state is { UpdateSource: null }
+                    ? VersionSourceStatus.NotConfigured : VersionSourceStatus.Offline),
+                retained?.CatalogIssue, retained?.Generation ?? 0, retained?.ShouldPromptForUpdate == true,
+                snapshot.StateIssue, snapshot.InventoryIssue,
+                state?.SourceRegistryState?.IsManualPin == true ? VersionRegistryStatus.ManualPin
+                    : registry?.RegistryStatus ?? VersionRegistryStatus.NotConfigured,
+                registry?.RegistryIssue ?? UpdateSourceRegistryIssue.None);
         }
     }
 
@@ -132,12 +128,14 @@ public sealed partial class VersionManagementExperience
         {
             if (_current is { } current && HasUsableAuthority(current)) { return current; }
         }
-        if (!await transaction.AcquireWriterAsync(cancellationToken).ConfigureAwait(false))
+        if (await transaction.AcquireWriterAsync(cancellationToken).ConfigureAwait(false))
+        {
+            _ = await transaction.ReloadAsync(cancellationToken).ConfigureAwait(false);
+        }
+        else
         {
             _ = transaction.PublishStateUnavailable();
-            return PublishStateUnavailable();
         }
-        _ = await transaction.ReloadAsync(cancellationToken).ConfigureAwait(false);
         return PublishedSnapshot();
     }
 
@@ -145,27 +143,18 @@ public sealed partial class VersionManagementExperience
     {
         lock (_generationSync)
         {
-            PreserveRecoverableSourceAuthority();
-            _current = _current is { } current ? current with
-            {
-                Inventory = ManagedVersionInventory.Create([]),
-                Catalog = null,
-                VerifiedCandidate = null,
-                SourceStatus = VersionSourceStatus.Offline,
-                CatalogIssue = null,
-                Generation = 0,
-                ShouldPromptForUpdate = false,
-                StateIssue = VersionManagerStateLoadIssue.Unavailable,
-                InventoryIssue = ManagedVersionInventoryReadIssue.Unavailable,
-            } : new(null, ManagedVersionInventory.Create([]), null, null, VersionSourceStatus.Offline,
-                null, 0, false, VersionManagerStateLoadIssue.Unavailable, ManagedVersionInventoryReadIssue.Unavailable);
-            return _current;
+            return PublishUnavailableUnderLock(_current?.State, VersionManagerStateLoadIssue.Unavailable);
         }
     }
 
-    private void PreserveRecoverableSourceAuthority()
+    private VersionManagementSnapshot PublishUnavailableUnderLock(VersionManagerState? state, VersionManagerStateLoadIssue stateIssue)
     {
+        CancelRunningCheckUnderLock();
         if (_current is { } current && HasUsableAuthority(current)) { _recoverableSourceAuthority = current; }
+        _current = new(state, ManagedVersionInventory.Create([]), null, null, VersionSourceStatus.Offline,
+            null, 0, false, stateIssue, ManagedVersionInventoryReadIssue.Unavailable,
+            _current?.RegistryStatus ?? VersionRegistryStatus.NotConfigured, _current?.RegistryIssue ?? UpdateSourceRegistryIssue.None);
+        return _current;
     }
 
     private static bool HasUsableAuthority(VersionManagementSnapshot snapshot) =>
@@ -177,8 +166,11 @@ public sealed partial class VersionManagementExperience
         lock (_generationSync) { return RequirePublishedSnapshotUnderLock(); }
     }
 
-    private VersionManagementSnapshot RequirePublishedSnapshotUnderLock() =>
-        _current ?? throw new InvalidOperationException("Version-manager state is invalid and requires recovery.");
+    private VersionManagementSnapshot RequirePublishedSnapshotUnderLock()
+    {
+        if (_current is null) { throw new InvalidOperationException("Version-manager state is invalid and requires recovery."); }
+        return _activeCheck is { } check ? WithCheckInProgress(_current, check) : _current;
+    }
 
     private DiscoveryCheck BeginCheckUnderLock(VersionManagementSnapshot current, bool registry, CancellationToken token)
     {
@@ -188,24 +180,24 @@ public sealed partial class VersionManagementExperience
         CancellationTokenSource? cancellation = CancellationTokenSource.CreateLinkedTokenSource(token);
         try
         {
-            owned = new(cancellation, generation, current, cancellation.Token);
+            owned = new(cancellation, generation, current, registry, cancellation.Token);
             _activeCheck = owned;
             cancellation = null;
         }
         finally { cancellation?.Dispose(); }
-        _current = registry ? current with
+        return owned;
+    }
+
+    // Checking belongs to the observer's receipt. A later cancellation must never restore an older inventory.
+    private static VersionManagementSnapshot WithCheckInProgress(VersionManagementSnapshot current, DiscoveryCheck check)
+    {
+        return current with
         {
             SourceStatus = VersionSourceStatus.Checking,
-            CatalogIssue = null,
-            Generation = generation,
-            ShouldPromptForUpdate = false,
-        } : current with
-        {
-            SourceStatus = VersionSourceStatus.Checking,
-            Generation = generation,
+            CatalogIssue = check.IsRegistryCheck ? null : current.CatalogIssue,
+            Generation = check.Generation,
             ShouldPromptForUpdate = false,
         };
-        return owned;
     }
 
     private void SupersedeRunningCheck()
@@ -213,14 +205,11 @@ public sealed partial class VersionManagementExperience
         lock (_generationSync)
         {
             _ = _session.BeginCheck();
-            CancelRunningCheckUnderLock();
-            if (_current?.SourceStatus == VersionSourceStatus.Checking)
+            if (_activeCheck is not null && _current is { ShouldPromptForUpdate: true } current)
             {
-                _current = _current with
-                {
-                    SourceStatus = ResolveInterruptedSourceStatus(_current),
-                };
+                _current = current with { ShouldPromptForUpdate = false };
             }
+            CancelRunningCheckUnderLock();
         }
     }
 
@@ -249,11 +238,7 @@ public sealed partial class VersionManagementExperience
     {
         lock (_generationSync)
         {
-            if (ReferenceEquals(_activeCheck?.Cancellation, check.Cancellation))
-            {
-                _current = check.Prior;
-                CompleteOwnedCheckUnderLock(check);
-            }
+            CompleteOwnedCheckUnderLock(check);
         }
     }
 

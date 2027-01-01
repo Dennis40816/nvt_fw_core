@@ -659,7 +659,9 @@ Experience 上的 `IFreshInstallationCandidateSource` 操作及 `Dispose` 為 pu
 
 三個 internal hook 為 `SupersedeRunningCheck`、`CaptureExperienceReload`、`ObserveExperienceSnapshot`。Supersession 在既有 coordinator gate 內、取得 writer 前執行；reload 在 I/O 前捕捉先前 source observation。每次操作以 `AsyncLocal` 的 `MutationObservation` 記錄自己的 projection。Release hook 只在該操作已觀察 snapshot 後發布；沒有 publication 時，既不能取代傳遞中的例外，也不能接管未觀察的 coordinator cache。Source transaction 在釋放同一 gate 前發布自己的結果。
 
-`SupersedeRunningCheck` 先遞增世代，再取消進行中的檢查，最後還原先前的來源狀態。在取消回呼內完成的檢查仍可能回傳 `Checking`。非同步完成的檢查會看到還原後的狀態。
+重新載入時，只有來源路徑與目前啟用的版本都未改變，才會保留先前檢查過的更新清單。任一項改變後，安裝會回傳 `PackageUnavailable`，直到重新檢查並取得指定套件。
+
+新檢查取代尚未完成的檢查時，會保留上次完成的結果，供呼叫端取消時還原。`SupersedeRunningCheck` 先遞增世代，再取消進行中的檢查，最後從上次完成的結果還原來源狀態。即使上次自動檢查未發現更新、沒有發布清單，仍會還原為 `Connected`。在取消回呼內完成的檢查仍可能回傳 `Checking`。非同步完成的檢查會看到還原後的狀態。
 
 在四種情況下，`DeleteAsync` 會回傳第二次讀取的版本清單，並保留原本的快取。這四種情況包括政策禁止刪除、尚未確認失去回復版本的風險、無法解除備援版本的保護，以及無法儲存待刪除狀態。下次檢查仍使用第一次讀取的版本清單。
 
@@ -721,7 +723,8 @@ Core 新增測試以方法計數，以下數量不含 theory row。Replica class
 | 固定的行為 | Core class 與方法數 |
 | --- | --- |
 | 發布與例外保留 | 共 6 個方法。`VersionManagementExperiencePublicationTests.StoppedDeleteReturnsSecondInventoryWithoutPublishingIt` 涵蓋上述四種結果。 |
-| 先取消再還原狀態 | `VersionManagementExperienceTests.SupersessionCancelsInlineCheckBeforeRestoringSourceStatus` 涵蓋在回呼內完成的情況。`MutationInterruptingRefreshRestoresPriorSourceStatus` 涵蓋 10 種非同步完成的情況。 |
+| 啟用版本改變後安裝 | `VersionManagementExperienceTests.ActiveVersionChangeAtSameSourceRejectsPreviouslyCheckedPackage` 驗證不寫入異動日誌，也不呼叫儲存庫安裝。 |
+| 先取消再還原狀態 | `VersionManagementExperienceTests.SupersessionCancelsInlineCheckBeforeRestoringSourceStatus` 涵蓋在回呼內完成的情況。`MutationInterruptingRefreshRestoresPriorSourceStatus` 涵蓋非同步完成的情況，包含自動檢查未發現更新。`CancellingReplacementCheckRestoresLastCompletedObservation` 涵蓋兩次檢查重疊的情況。 |
 | 完整 readmission、fence 與 consumer 上限 | `VersionManagementExperienceAdmissionTests`：8 |
 | Generation 所有權、Dispose 與取消 | `VersionManagementExperienceGenerationTests`：6 |
 | 必要 port | `VersionManagementExperienceConstructionTests`：1 |

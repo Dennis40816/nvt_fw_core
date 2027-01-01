@@ -663,7 +663,9 @@ Core's `FileSystemManagedVersionRepository` takes the product package policy and
 
 The internal hooks are `SupersedeRunningCheck`, `CaptureExperienceReload` and `ObserveExperienceSnapshot`. Supersession runs inside the existing coordinator gate before writer acquisition; reload captures the prior source observation before I/O. An `AsyncLocal` per-operation `MutationObservation` records that operation's projection. The release hook publishes only after that operation observed a snapshot; absent publication must neither replace an in-flight exception nor adopt an unobserved coordinator cache. Source transactions publish their own result before releasing the same gate.
 
-`SupersedeRunningCheck` advances the generation and cancels the running check before restoring the previous source status. A check that finishes inside the cancellation callback can still return `Checking`. An asynchronous completion sees the restored status.
+On reload, the checked catalog remains available only if the source path and active version are unchanged. If either changes, installation returns `PackageUnavailable` until a fresh check supplies the requested package.
+
+When a check replaces an unfinished check, it keeps the last completed observation so caller cancellation can restore it. `SupersedeRunningCheck` advances the generation, cancels the running check, then restores the status from that observation. This preserves `Connected` even when an automatic check found no update and published no catalog. A check that finishes inside the cancellation callback can still return `Checking`. An asynchronous completion sees the restored status.
 
 `DeleteAsync` returns the second inventory read without updating the cached inventory in four cases. The policy blocks deletion, rollback consent is missing, retirement of the fallback owner fails, or saving the prepared deletion fails. The next check uses the first inventory read.
 
@@ -725,7 +727,8 @@ New Core tests are counted as test methods, with theory rows excluded from these
 | Behavior pinned | Core class and method count |
 | --- | --- |
 | Publication and exception preservation | Six methods. `VersionManagementExperiencePublicationTests.StoppedDeleteReturnsSecondInventoryWithoutPublishingIt` covers all four outcomes. |
-| Cancellation before status restoration | `VersionManagementExperienceTests.SupersessionCancelsInlineCheckBeforeRestoringSourceStatus` covers inline completion. `MutationInterruptingRefreshRestoresPriorSourceStatus` covers asynchronous completion in ten cases. |
+| Installation after an active version change | `VersionManagementExperienceTests.ActiveVersionChangeAtSameSourceRejectsPreviouslyCheckedPackage` checks that no journal or repository install starts. |
+| Cancellation before status restoration | `VersionManagementExperienceTests.SupersessionCancelsInlineCheckBeforeRestoringSourceStatus` covers inline completion. `MutationInterruptingRefreshRestoresPriorSourceStatus` covers asynchronous completion, including an automatic check with no update. `CancellingReplacementCheckRestoresLastCompletedObservation` covers overlapping checks. |
 | Complete readmission, fences and consumer limits | `VersionManagementExperienceAdmissionTests`: 8 |
 | Generation ownership, disposal and cancellation | `VersionManagementExperienceGenerationTests`: 6 |
 | Mandatory ports | `VersionManagementExperienceConstructionTests`: 1 |
