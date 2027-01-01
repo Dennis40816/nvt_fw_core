@@ -5,6 +5,7 @@ using System.IO.Pipes;
 using System.Text;
 using System.Text.Json;
 using Nvt.Core.RuntimeQuery;
+using Nvt.Core.TestSupport;
 using Xunit;
 
 namespace Nvt.Core.Tests.RuntimeQuery;
@@ -388,6 +389,41 @@ public sealed class RuntimeQueryIpcTests
         await client.DisposeAsync();
         var response = await Task.Run(() => RuntimeQueryIpcClient.SendRequest(pipeName,
             new RuntimeQueryRequest("1", "probe", null), RuntimeQueryTestValues.ClientTimeoutMs, RuntimeQueryTestValues.NfhError));
+        Assert.True(response.Ok);
+    }
+
+    /// <summary>A response that cannot be written does not stop the server from taking the next request.</summary>
+    [Fact]
+    public async Task ServerKeepsServingAfterAClientLeavesBeforeItsResponse()
+    {
+        var pipeName = RuntimeQueryTestValues.NewPipeName();
+        var entered = new SignalWait("slow request received");
+        var release = new SignalWait("finish slow request");
+        await using var server = new RuntimeQueryIpcServer(pipeName, "1", 5000, 1500,
+            RuntimeQueryTestValues.NfhError, null, async (request, _, token) =>
+            {
+                if (request?.Command == "slow")
+                {
+                    entered.Set();
+                    await release.WaitAsync(token);
+                }
+
+                return RuntimeQueryResponseEnvelope.Success(null);
+            });
+        server.Start();
+        await using (var leaving = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous))
+        {
+            await leaving.ConnectAsync(RuntimeQueryTestValues.ClientTimeoutMs, TestContext.Current.CancellationToken);
+            await leaving.WriteAsync("{\"version\":\"1\",\"command\":\"slow\",\"args\":null}\n"u8.ToArray(),
+                TestContext.Current.CancellationToken);
+            await entered.WaitAsync(TestContext.Current.CancellationToken);
+        }
+
+        release.Set();
+        var response = await Task.Run(() => RuntimeQueryIpcClient.SendRequest(pipeName,
+            new RuntimeQueryRequest("1", "probe", null), RuntimeQueryTestValues.ClientTimeoutMs, RuntimeQueryTestValues.NfhError),
+            TestContext.Current.CancellationToken);
+
         Assert.True(response.Ok);
     }
 

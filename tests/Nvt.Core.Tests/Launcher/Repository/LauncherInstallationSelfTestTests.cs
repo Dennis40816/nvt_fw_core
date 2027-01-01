@@ -29,6 +29,22 @@ public sealed class LauncherInstallationSelfTestTests
         Assert.Equal(0, fixture.LauncherStore.Writes);
     }
 
+    /// <summary>A healthy query reports the observed Bootstrap digest and the verified launcher's executable facts.</summary>
+    [Fact]
+    public async Task HealthyQueryReportsTheExecutableFacts()
+    {
+        using var fixture = new SelfTestFixture();
+
+        var result = await fixture.Query().QueryAsync(TestContext.Current.CancellationToken);
+
+        // SHA-256 of the fixture's Bootstrap bytes 01 02 03.
+        Assert.Equal("039058c6f2c0cb492c533b0a4d14ef77cc0f78abccced5287d84a1a2011cfb81", result.Bootstrap!.Sha256);
+        Assert.Equal(fixture.Identity.ProtocolVersion, result.ActiveLauncher!.ProtocolVersion);
+        Assert.Equal(fixture.Identity.ExecutableRelativePath, result.ActiveLauncher.ExecutableRelativePath);
+        Assert.Equal(fixture.Identity.Size, result.ActiveLauncher.Size);
+        Assert.Equal(fixture.Identity.Sha256, result.ActiveLauncher.Sha256);
+    }
+
     /// <summary>An install still in progress prevents a healthy result for the current version.</summary>
     [Fact]
     public async Task PendingAppInstallPublishesNoFacts()
