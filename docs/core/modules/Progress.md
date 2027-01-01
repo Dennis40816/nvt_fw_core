@@ -514,7 +514,9 @@ NFU must retain its always-post observer if inline delivery would change its exi
 
 [`ProgressIndicator`](../../../src/Nvt.Core.Avalonia/Progress/ProgressIndicator.cs) inherits `ProgressBar`.
 Its only new property is `ProgressUpdate? Progress`.
-A known fraction sets `Value` to that fraction.
+A known fraction sets `Value` proportionally between `Minimum` and `Maximum`.
+On the default range of 0 to 100, a fraction of 0.42 sets `Value` to 42 and a fraction of 1 fills the bar.
+Changing either bound reapplies the current fraction.
 A null update or null fraction leaves `Value` unchanged.
 
 The control never sets `IsIndeterminate`.
@@ -524,8 +526,8 @@ Keep NFC's `IsIndeterminate="{Binding ShouldAnimate}"` binding.
 
 The style key remains `typeof(ProgressBar)`.
 Existing `ProgressBar` selectors and control themes therefore apply.
-The default `Maximum` remains Avalonia's default.
-NFC and NFH must retain their explicit `Maximum="1"`.
+With `Maximum="1"` and the default minimum, `Value` still equals the fraction.
+NFC and NFH must keep `Maximum="1"` when binding a fraction directly to `Value`.
 
 NFC can retain its existing `Value` binding when it uses `ProgressIndicator`.
 Bind `Progress` when the tool supplies a `ProgressUpdate`.
@@ -579,7 +581,7 @@ The tests preserve NFC's applicable animation and wrapper assertions.
 Product lifecycle, text, and command assertions remain in NFC.
 
 [`UiProgressTests`](../../../tests/Nvt.Core.Avalonia.Tests/Progress/UiProgressTests.cs) check UI-thread delivery, posted ordering, and inline overtaking.
-[`ProgressIndicatorTests`](../../../tests/Nvt.Core.Avalonia.Tests/Progress/ProgressIndicatorTests.cs) check values, null updates, animation, defaults, and inherited styles.
+[`ProgressIndicatorTests`](../../../tests/Nvt.Core.Avalonia.Tests/Progress/ProgressIndicatorTests.cs) check default and custom ranges, range changes, null updates, animation, and inherited styles.
 [`LoadingSurfaceTests`](../../../tests/Nvt.Core.Avalonia.Tests/Progress/LoadingSurfaceTests.cs) check the tree, dynamic scrim, pointer blocking, padding, content, and reveal focus.
 
 The test assembly uses `AvaloniaTestHost` with real Skia rendering.
