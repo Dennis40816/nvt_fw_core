@@ -33,11 +33,17 @@ The inner text box takes the focus. The control passes its `AutomationProperties
 Parsing uses `decimal.TryParse` with `NumberStyles.Float` and `CultureInfo.InvariantCulture`. Leading/trailing whitespace, signs and exponents are accepted; thousands separators and culture-specific decimal commas are rejected. Empty, invalid and decimal-out-of-range text leave `Value` unchanged. During editing, each parsable text change normalizes to the step and clamps immediately while keeping the typed text. Enter and focus loss commit text only when the field is editable. Both refresh the display from the current value. Escape refreshes the display and keeps all live value updates. Neither key ends editing. Losing focus ends editing. `IsMixed` is never cleared automatically.
 
 Wheel input uses the actual vertical delta, with optional Alt gating. It ignores zero vertical delta.
+With `SnapToStep` enabled, the control carries the fractional remainder into the next wheel event in the same direction. Ten touchpad deltas of `0.1` move the value by one `SmallChange`. The fifth delta reaches the half-step threshold and the next five complete that same step.
+The remainder resets when you reverse direction, edit the text, change `SmallChange`, or toggle `SnapToStep`. With snapping disabled, each vertical delta applies directly.
 Eligible nonzero wheel events are handled even when the rounded delta is zero or `SmallChange` is nonpositive.
+
 Dragging starts on left press, captures the pointer and focuses the text box.
 Upward motion increases the value from the drag's starting value. Horizontal motion has no effect.
 Release or capture loss ends dragging. The focused class remains if the text box is focused.
 Page Up and Page Down remain unhandled and do not change the value.
+
+With snapping enabled, wheel and drag adjustments round the step count and then clamp the result. The control does not parse its own display update as a new edit.
+For example, starting at `99` with `SmallChange = 3` and `Maximum = 100`, one step up leaves both the display and the bound value at `100`. Typing `100` still snaps the value to `99`.
 
 ### Large-step migration
 
@@ -105,7 +111,7 @@ The probe changed no production range behavior and is not part of the library.
 | `ApplyDrag(startValue, deltaPixels, pixelsPerStep, step, snapToStep, minimum, maximum)` | Converts upward distance to steps with `Math.Max(1.0, pixelsPerStep)`, then uses the same step arithmetic. Returns null for a nonpositive step. A zero delta still returns the clamped start value so the control refreshes its text. |
 | `Format(value, format)` | Formats with invariant culture; null, empty and whitespace formats use default decimal formatting. |
 
-Text commit and live edits share `TryParseText`. Wheel input uses `ApplySteps`; dragging uses `ApplyDrag`, which shares the private step calculation. Keyboard Enter uses text commit; there is no keyboard step path, and Page Up/Down remain unhandled. Decimal division, multiplication and addition still overflow before clamping. Drag-distance conversion still precedes the nonpositive-step check, including conversion overflow. No saturation, range validation, settings object or separate public snapping method is added.
+Text commit and live edits share `TryParseText`. For snapped wheel input, the control uses the internal `RoundSteps` method to calculate the steps to pass to `ApplySteps` and stores the difference as the wheel remainder. Text input and `ApplyDrag` use the same rounding rule. Keyboard Enter uses text commit; there is no keyboard step path, and Page Up/Down remain unhandled. Decimal division, multiplication and addition still overflow before clamping. Drag-distance conversion still precedes the nonpositive-step check, including conversion overflow. No saturation, range validation, settings object or separate public snapping method is added.
 
 The refactor baseline is `Dennis40816/nvt_fw_core`, ref `origin/main`, full commit `0e9214f711367103400057be3bce1ecba5dbb2f7`. Numeric source paths are `src/Nvt.Core.Avalonia/Inputs/NumberScrubber.ValueFormatting.cs`, `NumberScrubber.Input.cs` and `NumberScrubber.Scrub.cs` in the same directory. `NumberScrubber.Properties.cs` delegates external clamping to Core.
 
@@ -176,11 +182,16 @@ At adoption, NFH sets `ScrubHint="Drag or Alt + mouse wheel to adjust"` and adop
 
 Compare literal `Value`, displayed text and ordered `ValueProperty` changes after each edit and dispatched event. Include `1.24`, `1.25`, `-1.25` at step `0.5`, bounds `-1.3..1.3`, `12.3456` with format `0.###`, both decimal endpoints with steps `1`, `0.1` and `10`, invalid separators, mixed focus, empty input, Enter, Escape and lost focus. Compare wheel deltas `0`, `0.49`, `0.5`, `-0.5`, `1`, `-1`, with/without Alt and both Alt policies; compare drag motions `±3`, `±6`, `±12` pixels at six pixels per step, capture loss, release, read-only and a read-only change during capture. Compare handled flags, focus/classes, capture target, read-only/hit-test states and unchanged mixed flags, including retained overflow exceptions.
 
-Value and event behavior must remain identical. NFH UI snapshots may change due to the theme/font mapping and optional hint. The adoption PR attaches before-and-after images with the same OS, fonts, DPI, theme and control states; images supplement the behavior evidence. Adoption in NFH is outside this extraction.
+Value and event behavior must match the frozen NFH control with two exceptions when `SnapToStep` is enabled.
+
+1. Core accumulates fractional wheel deltas in the same direction.
+2. Core keeps the result of each wheel or drag adjustment without snapping the displayed value again, whether or not the adjustment reaches a limit. For example, if the host sets `Value = 10` and `SmallChange = 3`, one step up in the focused control leaves `Value` at `13`.
+
+NFH UI snapshots may change due to the theme/font mapping and optional hint. The adoption PR attaches before-and-after images with the same OS, fonts, DPI, theme and control states; images supplement the behavior evidence. Adoption in NFH is outside this extraction.
 
 ## Known differences
 
-- Namespace, copyright headers and public XML documentation are Core-specific. The control retains its partial-file split; numeric operations now live in `Nvt.Core.Inputs.DecimalInputRules` with the same behavior.
+- Namespace, copyright headers and public XML documentation are Core-specific. The control retains its partial-file split. Numeric operations now live in `Nvt.Core.Inputs.DecimalInputRules`.
 - Avalonia 12 replaces `GotFocusEventArgs` with `FocusChangedEventArgs`; only the focus-handler parameter type is adapted. The binding-mode reference uses an imported `Avalonia.Data` namespace to avoid collision with `Nvt.Core.Avalonia`.
 - The hardcoded product tooltip becomes the single optional `ScrubHint` property. The unused source XAML namespaces are omitted; no NFH icon resources are imported.
 - Core's existing colors replace NFH's tokens through the mapping above, so visual snapshots can differ. No matching existing Core token fits the following typed values; they remain literals rather than introducing keys:

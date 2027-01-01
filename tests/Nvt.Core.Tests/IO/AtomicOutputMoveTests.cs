@@ -309,6 +309,46 @@ public sealed class AtomicOutputMoveTests : IDisposable
     }
 
     [Fact]
+    public async Task CrossVolumeMoveCancelledDuringTheCopyKeepsTheSourceAndTheTarget()
+    {
+        var source = Path.Combine(_directory, "draft.bin");
+        var target = Path.Combine(_directory, "published.bin");
+        TestFiles.WriteAllBytes(source, _sourceBytes);
+        TestFiles.WriteAllBytes(target, _priorBytes);
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => AtomicOutput.RenameOrCopyAsync(
+            source, target, CrossDeviceRename, cancellation.Token,
+            path => new FlushCallbackFileStream(path, cancellation.CancelAsync)));
+
+        Assert.Equal(_sourceBytes, await ReadBytesAsync(source));
+        Assert.Equal(_priorBytes, await ReadBytesAsync(target));
+        Assert.Equal(2, Directory.GetFiles(_directory).Length);
+    }
+
+    [Fact]
+    public async Task CrossVolumeMoveReportsAFailedSourceDeleteAfterPublishingTheTarget()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows enforces file sharing.");
+        var source = Path.Combine(_directory, "draft.bin");
+        // Another directory: in the source's own directory the move renames instead of publishing a copy.
+        var parent = Directory.CreateDirectory(Path.Combine(_directory, "out")).FullName;
+        var target = Path.Combine(parent, "published.bin");
+        TestFiles.WriteAllBytes(source, _sourceBytes);
+        TestFiles.WriteAllBytes(target, _priorBytes);
+        // A reader that does not share delete access, as another application can hold it.
+        using var reader = File.OpenHandle(source, FileMode.Open, FileAccess.Read, FileShare.Read);
+
+        await Assert.ThrowsAsync<IOException>(() => AtomicOutput.RenameOrCopyAsync(
+            source, target, CrossDeviceRename, TestContext.Current.CancellationToken));
+
+        Assert.Equal(_sourceBytes, await ReadBytesAsync(source));
+        Assert.Equal(_sourceBytes, await ReadBytesAsync(target));
+        Assert.Single(Directory.GetFiles(_directory));
+        Assert.Single(Directory.GetFiles(parent));
+    }
+
+    [Fact]
     public async Task ThrowingCancellationCallbackPreservesOutputAndAllowsAnotherWrite()
     {
         var target = Path.Combine(_directory, "stable.bin");

@@ -42,16 +42,31 @@ public sealed class ProgressIndicatorTests
         }
     }
 
-    /// <summary>Core leaves the range at ProgressBar's default until the caller supplies a range.</summary>
+    /// <summary>Known fractions fill the correct portion of the default ProgressBar range.</summary>
     [AvaloniaFact]
-    public void DefaultMaximumMatchesProgressBar()
+    public void FractionsUseDefaultProgressBarRange()
     {
         var indicator = new ProgressIndicator();
         Assert.Null(indicator.Progress);
         Assert.Equal(new ProgressBar().Maximum, indicator.Maximum);
         indicator.Progress = new ProgressUpdate(0.42, "Synthetic step");
-        Assert.Equal(0.42, indicator.Value);
+        Assert.Equal(42, indicator.Value);
+        indicator.Progress = new ProgressUpdate(1, "Complete");
+        Assert.Equal(100, indicator.Value);
         Assert.Equal(new ProgressBar().Maximum, indicator.Maximum);
+    }
+
+    /// <summary>The same fraction applies when the caller sets the range before or after progress.</summary>
+    [AvaloniaFact]
+    public void FractionTracksConfiguredRange()
+    {
+        var indicator = new ProgressIndicator { Minimum = 20, Maximum = 60 };
+        indicator.Progress = new ProgressUpdate(0.25, "Synthetic step");
+        Assert.Equal(30, indicator.Value);
+        indicator.Maximum = 100;
+        Assert.Equal(40, indicator.Value);
+        indicator.Minimum = 0;
+        Assert.Equal(25, indicator.Value);
     }
 
     /// <summary>A selector for ProgressBar applies to ProgressIndicator through its style key.</summary>
