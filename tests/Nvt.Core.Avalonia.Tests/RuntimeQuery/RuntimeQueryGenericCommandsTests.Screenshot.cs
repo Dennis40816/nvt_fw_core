@@ -9,6 +9,7 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Nvt.Core.Avalonia.RuntimeQuery;
+using Nvt.Core.Avalonia.Tests.Testing;
 using Nvt.Core.RuntimeQuery;
 using Nvt.Core.TestSupport;
 using Xunit;
@@ -225,6 +226,44 @@ public sealed partial class RuntimeQueryGenericCommandsTests
                 fileSize = (long)bytes.Length
             }, RuntimeQueryProtocol.CompactJsonOptions));
             Assert.Equal(new[] { path }, Directory.GetFiles(workspace.RootPath));
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    /// <summary>The saved pixels cover the whole window at its render scaling.</summary>
+    [AvaloniaTheory]
+    [InlineData(1.0, 160, 96)]
+    [InlineData(1.5, 240, 144)]
+    public async Task ScreenshotSavesTheWindowContentAtItsScaling(double scaling, int width, int height)
+    {
+        using var workspace = TestWorkspace.Create();
+        var path = workspace.GetPath("capture.png");
+        var window = CaptureWindow();
+        try
+        {
+            window.Show();
+            window.SetRenderScaling(scaling);
+            var content = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*") };
+            content.Children.Add(new Border { Background = Brushes.Lime });
+            var right = new Border { Background = Brushes.Black };
+            Grid.SetColumn(right, 1);
+            content.Children.Add(right);
+            window.Content = content;
+
+            var response = await Router(Options(window)).RouteAsync("screenshot", Arg("path", path), TestContext.Current.CancellationToken);
+
+            Assert.True(response.Ok);
+            using var image = new Bitmap(path);
+            // Opaque green and black read the same in BGRA and RGBA order.
+            byte[] green = [0, 255, 0, 255];
+            byte[] black = [0, 0, 0, 255];
+            Assert.Equal(green, CapturedFramePixels.Read(image, new PixelRect(1, 1, 1, 1)));
+            Assert.Equal(green, CapturedFramePixels.Read(image, new PixelRect((width / 2) - 2, height - 2, 1, 1)));
+            Assert.Equal(black, CapturedFramePixels.Read(image, new PixelRect((width / 2) + 1, 1, 1, 1)));
+            Assert.Equal(black, CapturedFramePixels.Read(image, new PixelRect(width - 2, height - 2, 1, 1)));
         }
         finally
         {

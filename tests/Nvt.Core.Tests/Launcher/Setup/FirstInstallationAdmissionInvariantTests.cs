@@ -46,33 +46,32 @@ public sealed class FirstInstallationAdmissionInvariantTests : FirstInstallation
         Assert.True(harness.Handoff.LastLaunch!.Disposed);
     }
 
-    /// <summary>Every numeric failure family produces a compatible post-promotion result.</summary>
+    /// <summary>Each admission exit code preserves its exact first-install failure reason.</summary>
     [Theory]
-    [InlineData(2)]
-    [InlineData(10)]
-    [InlineData(11)]
-    [InlineData(12)]
-    [InlineData(13)]
-    [InlineData(14)]
-    [InlineData(15)]
-    [InlineData(16)]
-    [InlineData(17)]
-    [InlineData(18)]
-    [InlineData(19)]
-    [InlineData(20)]
-    [InlineData(21)]
-    [InlineData(22)]
-    [InlineData(23)]
-    [InlineData(99)]
-    [InlineData(-1)]
-    [InlineData(int.MinValue)]
-    [InlineData(int.MaxValue)]
-    public async Task InstallAcceptsEveryTransportAdmissionFailure(int exitCode)
+    [InlineData(2, ManagedFirstInstallationLaunchIssue.Busy)]
+    [InlineData(10, ManagedFirstInstallationLaunchIssue.InvalidState)]
+    [InlineData(11, ManagedFirstInstallationLaunchIssue.ManagedRootMismatch)]
+    [InlineData(12, ManagedFirstInstallationLaunchIssue.MutationPending)]
+    [InlineData(13, ManagedFirstInstallationLaunchIssue.DamagedLauncher)]
+    [InlineData(14, ManagedFirstInstallationLaunchIssue.ProtocolMismatch)]
+    [InlineData(15, ManagedFirstInstallationLaunchIssue.StartFailed)]
+    [InlineData(16, ManagedFirstInstallationLaunchIssue.RollbackUnavailable)]
+    [InlineData(17, ManagedFirstInstallationLaunchIssue.StateChanged)]
+    [InlineData(18, ManagedFirstInstallationLaunchIssue.StateUnavailable)]
+    [InlineData(19, ManagedFirstInstallationLaunchIssue.TerminationUnconfirmed)]
+    [InlineData(20, ManagedFirstInstallationLaunchIssue.InvalidArguments)]
+    [InlineData(21, ManagedFirstInstallationLaunchIssue.InvariantViolation)]
+    [InlineData(22, ManagedFirstInstallationLaunchIssue.InvalidInheritedContext)]
+    [InlineData(23, ManagedFirstInstallationLaunchIssue.StartNotAuthorized)]
+    [InlineData(99, ManagedFirstInstallationLaunchIssue.UndefinedFailure)]
+    [InlineData(-1, ManagedFirstInstallationLaunchIssue.UnknownExit)]
+    [InlineData(int.MinValue, ManagedFirstInstallationLaunchIssue.UnknownExit)]
+    [InlineData(int.MaxValue, ManagedFirstInstallationLaunchIssue.UnknownExit)]
+    public async Task InstallAcceptsEveryTransportAdmissionFailure(
+        int exitCode, ManagedFirstInstallationLaunchIssue expectedIssue)
     {
         using InstallHarness harness = await CreateInstallHarnessAsync();
-        ImmutableBootstrapExitIssue issue = ImmutableBootstrapExitCodeCodec.DecodeFailure(exitCode);
-        var receipt = new ImmutableBootstrapAdmissionResult(
-            ImmutableBootstrapExitCodeCodec.ClassifyAdmission(issue), exitCode, issue);
+        var receipt = ImmutableBootstrapProcessLaunch.MapExitBeforeAdmission(exitCode);
         harness.Handoff.AdmissionOutcome = receipt.Outcome;
         harness.Handoff.AdmissionExitCode = receipt.ExitCode;
         harness.Handoff.AdmissionExitIssue = receipt.ExitIssue;
@@ -84,6 +83,7 @@ public sealed class FirstInstallationAdmissionInvariantTests : FirstInstallation
         Assert.True(result.HasValidShape);
         Assert.True(result.IsRecoveryOwned);
         Assert.Equal(ManagedFirstInstallationLaunchStage.LauncherAdmission, result.LaunchFailure!.Stage);
+        Assert.Equal(expectedIssue, result.LaunchFailure.Issue);
         Assert.Equal(exitCode, result.LaunchFailure.ExitCode);
         Assert.Equal(0, harness.Materializer.Transaction.CompleteCount);
         Assert.True(harness.Handoff.LastLaunch!.Disposed);

@@ -4,6 +4,7 @@ using Nvt.Core.Launcher.Activation;
 using Nvt.Core.Launcher.Contracts;
 using Nvt.Core.Launcher.Repository;
 using Nvt.Core.Tests.Files;
+using Nvt.Core.Tests.Launcher.Activation;
 using Nvt.Core.Tests.Launcher.Contracts;
 using Xunit;
 
@@ -28,6 +29,82 @@ public sealed class LauncherInstallationSelfTestTests
         Assert.Equal(0, fixture.LauncherStore.Writes);
     }
 
+    /// <summary>A healthy query reports the observed Bootstrap digest and the verified launcher's executable facts.</summary>
+    [Fact]
+    public async Task HealthyQueryReportsTheExecutableFacts()
+    {
+        using var fixture = new SelfTestFixture();
+
+        var result = await fixture.Query().QueryAsync(TestContext.Current.CancellationToken);
+
+        // SHA-256 of the fixture's Bootstrap bytes 01 02 03.
+        Assert.Equal("039058c6f2c0cb492c533b0a4d14ef77cc0f78abccced5287d84a1a2011cfb81", result.Bootstrap!.Sha256);
+        Assert.Equal(fixture.Identity.ProtocolVersion, result.ActiveLauncher!.ProtocolVersion);
+        Assert.Equal(fixture.Identity.ExecutableRelativePath, result.ActiveLauncher.ExecutableRelativePath);
+        Assert.Equal(fixture.Identity.Size, result.ActiveLauncher.Size);
+        Assert.Equal(fixture.Identity.Sha256, result.ActiveLauncher.Sha256);
+    }
+
+    /// <summary>An install still in progress prevents a healthy result for the current version.</summary>
+    [Fact]
+    public async Task PendingAppInstallPublishesNoFacts()
+    {
+        using var fixture = new SelfTestFixture();
+        var candidate = ActivationFixture.Admission(ContractFixture.App101);
+        var pending = fixture.AppReader.Initial.State!.WithPendingMutation(new(ManagedVersionMutationKind.Install, candidate));
+        fixture.AppReader.Initial = new(pending, VersionManagerStateLoadIssue.None);
+
+        await AssertQueryFailureAsync(fixture, LauncherInstallationSelfTestIssue.AppTransactionPending);
+    }
+
+    /// <summary>An installed update must finish activation before the self-test can report success.</summary>
+    [Fact]
+    public async Task PendingAppActivationPublishesNoFacts()
+    {
+        using var fixture = new SelfTestFixture();
+        var installed = fixture.WithUpdateInstalled(fixture.Admission.Version);
+        var pending = VersionActivationPolicy.BeginActivation(installed, ContractFixture.App101);
+        fixture.AppReader.Initial = new(pending, VersionManagerStateLoadIssue.None);
+
+        await AssertQueryFailureAsync(fixture, LauncherInstallationSelfTestIssue.AppTransactionPending);
+    }
+
+    /// <summary>A requested launcher switch takes precedence over the prior launcher's stale owner.</summary>
+    [Fact]
+    public async Task PendingLauncherActivationPublishesNoFacts()
+    {
+        using var fixture = new SelfTestFixture();
+        fixture.AppReader.Initial = new(fixture.WithUpdateInstalled(ContractFixture.App101), VersionManagerStateLoadIssue.None);
+        var candidate = ActivationFixture.CreateLauncher(ContractFixture.App101);
+        fixture.LauncherStore.Initial = new(fixture.LauncherStore.Initial.State!.Begin(candidate),
+            LauncherBootstrapStateLoadIssue.None);
+
+        await AssertQueryFailureAsync(fixture, LauncherInstallationSelfTestIssue.LauncherActivationPending);
+    }
+
+    /// <summary>The recorded and verified launcher still belong to the prior application after an interrupted upgrade.</summary>
+    [Fact]
+    public async Task DifferentActiveAppAdmissionPublishesNoFacts()
+    {
+        using var fixture = new SelfTestFixture();
+        fixture.AppReader.Initial = new(fixture.WithUpdateInstalled(ContractFixture.App101), VersionManagerStateLoadIssue.None);
+
+        await AssertQueryFailureAsync(fixture, LauncherInstallationSelfTestIssue.ActiveLauncherMismatch);
+    }
+
+    /// <summary>A verified launcher with the right owner and version must also match the committed executable.</summary>
+    [Fact]
+    public async Task DifferentVerifiedLauncherDigestPublishesNoFacts()
+    {
+        using var fixture = new SelfTestFixture();
+        var recorded = ContractFixture.CreateIdentity(ownerAdmissionIdentity: fixture.Admission.AdmissionIdentity,
+            sha256: new string('b', 64));
+        fixture.LauncherStore.Initial = new(LauncherBootstrapState.Create(fixture.Root, recorded, recorded, null, null),
+            LauncherBootstrapStateLoadIssue.None);
+
+        await AssertQueryFailureAsync(fixture, LauncherInstallationSelfTestIssue.ActiveLauncherMismatch);
+    }
+
     /// <summary>A terminal authority change discards both observations and reports StateChanged.</summary>
     [Theory]
     [InlineData(false)]
@@ -46,10 +123,7 @@ public sealed class LauncherInstallationSelfTestTests
                 fixture.Identity.OwnerAppVersion, [fixture.Admission], null, null, true,
                 managedRootIdentity: fixture.Root), VersionManagerStateLoadIssue.None);
         }
-        var result = await fixture.Query().QueryAsync(TestContext.Current.CancellationToken);
-        Assert.Equal(LauncherInstallationSelfTestIssue.StateChanged, result.Issue);
-        Assert.Null(result.Bootstrap);
-        Assert.Null(result.ActiveLauncher);
+        await AssertQueryFailureAsync(fixture, LauncherInstallationSelfTestIssue.StateChanged);
         Assert.Equal(0, fixture.LauncherStore.Writes);
     }
 
@@ -63,10 +137,7 @@ public sealed class LauncherInstallationSelfTestTests
     {
         using var fixture = new SelfTestFixture();
         fixture.AppReader.Initial = new(null, input);
-        var result = await fixture.Query().QueryAsync(TestContext.Current.CancellationToken);
-        Assert.Equal(expected, result.Issue);
-        Assert.Null(result.Bootstrap);
-        Assert.Null(result.ActiveLauncher);
+        await AssertQueryFailureAsync(fixture, expected);
         Assert.Equal(0, fixture.LauncherStore.Reads);
     }
 
@@ -83,10 +154,7 @@ public sealed class LauncherInstallationSelfTestTests
         using var fixture = new SelfTestFixture();
         fixture.LauncherStore.Initial = new(null, input);
         File.Delete(fixture.BootstrapPath);
-        var result = await fixture.Query().QueryAsync(TestContext.Current.CancellationToken);
-        Assert.Equal(expected, result.Issue);
-        Assert.Null(result.Bootstrap);
-        Assert.Null(result.ActiveLauncher);
+        await AssertQueryFailureAsync(fixture, expected);
         Assert.Equal(1, fixture.AppReader.Reads);
         Assert.Equal(1, fixture.LauncherStore.Reads);
         Assert.Equal(0, fixture.LauncherStore.Writes);
@@ -108,10 +176,7 @@ public sealed class LauncherInstallationSelfTestTests
         {
             fixture.AppReader.Terminal = new(null, VersionManagerStateLoadIssue.Unavailable);
         }
-        var result = await fixture.Query().QueryAsync(TestContext.Current.CancellationToken);
-        Assert.Equal(LauncherInstallationSelfTestIssue.StateChanged, result.Issue);
-        Assert.Null(result.Bootstrap);
-        Assert.Null(result.ActiveLauncher);
+        await AssertQueryFailureAsync(fixture, LauncherInstallationSelfTestIssue.StateChanged);
         Assert.Equal(2, fixture.AppReader.Reads);
         Assert.Equal(launcherUnreadable ? 2 : 1, fixture.LauncherStore.Reads);
         Assert.Equal(0, fixture.LauncherStore.Writes);
@@ -154,6 +219,14 @@ public sealed class LauncherInstallationSelfTestTests
             Assert.Null(result.ActiveLauncher);
         }
     }
+
+    private static async Task AssertQueryFailureAsync(SelfTestFixture fixture, LauncherInstallationSelfTestIssue expected)
+    {
+        var result = await fixture.Query().QueryAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(expected, result.Issue);
+        Assert.Null(result.Bootstrap);
+        Assert.Null(result.ActiveLauncher);
+    }
 }
 
 internal sealed class SelfTestFixture : IDisposable
@@ -185,6 +258,11 @@ internal sealed class SelfTestFixture : IDisposable
     internal ManagedLauncherIdentity Identity { get; }
     internal SelfTestAppReader AppReader { get; }
     internal SelfTestLauncherStore LauncherStore { get; }
+
+    internal VersionManagerState WithUpdateInstalled(ManagedAppVersion active) =>
+        VersionManagerState.Create(null, active, active, [Admission, ActivationFixture.Admission(ContractFixture.App101)],
+            null, null, false, managedRootIdentity: Root);
+
     internal FileSystemLauncherInstallationSelfTest Query(int maximumBytes = 200_000_000) =>
         new(ContractFixture.Descriptor, maximumBytes, Root, AppReader, LauncherStore, new SelfTestLauncherRepository(Identity));
     public void Dispose() => _workspace.Dispose();

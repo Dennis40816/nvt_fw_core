@@ -29,7 +29,7 @@ Theme 為 NFC、NFH、NFU 定義同一套中性色、語意色、圓角、尺寸
 | `FlyoutPresenterBackground` | `NfcSurfaceBrush` |
 | `FlyoutBorderThemeBrush` | `NfcBorderBrush` |
 
-它沿用 `Focus/ToolTipStyles.axaml` 的具名 `StaticResource` 別名；把 `DynamicResource` 存成字典值會得到資源運算式，而不是筆刷。別名會在 popup 保持開啟時跟隨應用程式切換主題。此字典不新增顏色或控制項樣式，也不載入或依賴 `ThemeTokens.axaml`；應用程式可以自行提供這兩個筆刷。
+這個字典用具名的 `StaticResource` 別名取得筆刷。若將 `DynamicResource` 直接存入字典，儲存的會是資源運算式本身。別名會在 popup 保持開啟時跟隨應用程式切換主題。此字典不新增顏色或控制項樣式，也不載入或依賴 `ThemeTokens.axaml`。應用程式可以自行提供這兩個筆刷。
 
 沒有任何 Core 樣式檔會載入這個字典，應用程式要自己加入。兩個筆刷必須能在 Application 層級解析。只定義在視窗或控制項上的筆刷，別名讀不到，那一層的局部覆寫也不會生效；Application 層級沒有筆刷時，popup 第一次開啟會在查找時擲出例外。`MenuStyles.axaml` 保留自己的 presenter 樣式與範本。`FormStyles.axaml` 已以 `NfcSurfaceBrush` 與 `NfcBorderBrush` 繪製自己的 ComboBox popup 範本，並保留該範本。
 
@@ -243,6 +243,7 @@ ThemeDarkPalettes.SetDarkPalette(Application.Current!.Resources, ThemeDarkPalett
 
 - 預設值是 `ThemeDarkPalette.Navy`。沒有呼叫時，所有 resource 與控制項外觀不變。
 - 在直接併入 `ThemeTokens.axaml` 的那一層 resources 上呼叫，用 XAML 或程式併入都可以。中性字典緊接在併入的字典之後，應用程式較晚併入的字典仍然優先。Core 用 `Nvt.Controls.PaletteMode` 找出它。找不到時，中性字典放在最後。
+- 在 Dark 主題下切換 `Navy` 與 `Neutral` 時，已開啟的工具提示會同步更新背景、邊框與文字顏色。應用程式覆寫的筆刷仍然優先。
 - 主色鍵仍由應用程式決定。選取列與 rail 的淡色底跟隨主色。選取分頁、分段與切換鈕的灰色底不跟隨。
 - `ThemeSeeds` 由深藍色票推導顏色，且它的鍵優先於本色票。兩者不要併用。
 
@@ -2236,8 +2237,8 @@ public static void SetRestFill(IResourceDictionary resources, ThemeRestFill fill
 null 資源、未定義列舉值及背景執行緒呼叫都會在修改資源前擲回例外。
 執行緒檢查是對資源字典呼叫 `AvaloniaObject.VerifyAccess`；字典不是 `AvaloniaObject` 時，改對 `Application.Current` 呼叫。背景執行緒呼叫會擲回 `InvalidOperationException`。
 已附加控制項透過動態資源更新，不替換範本。
-較近資源根節點的 None 設定只隱藏該子樹的填色。切換主題或形狀仍保留所選填色模式。
-Soft 移除該根節點的覆寫並使用繼承資源；祖先的 None 設定仍會繼承。
+控制項採用最近一層明確指定的設定。若應用程式使用 `None`，在視窗或子樹指定 `Soft` 就能恢復該範圍內的選項列與標題填色。範圍外的同層控制項仍沿用原本繼承的設定。
+切換主題或形狀仍保留所選填色模式。
 
 ```csharp
 using Nvt.Core.Avalonia.Theme;
@@ -2245,8 +2246,7 @@ ThemeRestFills.SetRestFill(Avalonia.Application.Current!.Resources, ThemeRestFil
 ThemeRestFills.SetRestFill(Avalonia.Application.Current!.Resources, ThemeRestFill.Soft);
 ```
 
-`RestFillSoft.axaml` 不含任何 key，因此套用預設模式。
-`RestFillNone.axaml` 把一個一般字串 token `Nvt.Controls.RestFillMode` 設為 `None`；`ControlTokens.axaml` 預設為 `Soft`。
+`RestFillSoft.axaml` 與 `RestFillNone.axaml` 分別將字串 token `Nvt.Controls.RestFillMode` 設為 `Soft` 與 `None`。`ControlTokens.axaml` 的預設值為 `Soft`。
 `Nvt.Controls.RestFillMode` 為內部 token。只有完全相同的字串 `None` 會生效；其他任何值皆代表 Soft。
 請只透過 `SetRestFill` 變更它。
 後合併的字典在兩種主題下都會覆寫預設值。

@@ -71,30 +71,7 @@ public sealed partial class LauncherBootstrapCoordinator
             launcherState = recovery.LauncherState;
             if (appState.PendingActivation is not null)
             {
-                ManagedLauncherIdentity? active = launcherState.Active;
-                if (active is null || !TryFindAdmission(appState, active, out ManagedVersionAdmission? activeAdmission))
-                {
-                    return Result(LauncherBootstrapOutcome.InvalidState);
-                }
-                InstalledLauncherLaunchResult acquired = await _repository.AcquireLaunchLeaseAsync(
-                    _managedRoot,
-                    activeAdmission!,
-                    cancellationToken).ConfigureAwait(false);
-                if (!Matches(acquired, active))
-                {
-                    acquired.Lease?.Dispose();
-                    return Result(MapVerification(acquired.Issue), failed: active);
-                }
-                using IManagedExecutableLaunchLease executableLease = acquired.Lease!;
-                launcherState = launcherState.RecordActiveLaunch();
-                if (!await TrySaveLauncherStateAsync(appState, launcherState, cancellationToken)
-                    .ConfigureAwait(false))
-                {
-                    return Result(LauncherBootstrapOutcome.StateUnavailable, failed: active);
-                }
-                lease.Dispose();
-                return await LaunchAsync(isCandidate: false, active,
-                    executableLease, cancellationToken).ConfigureAwait(false);
+                return await LaunchActiveAsync(appState, launcherState, lease, cancellationToken).ConfigureAwait(false);
             }
 
             if (launcherState.Pending is
@@ -107,6 +84,10 @@ public sealed partial class LauncherBootstrapCoordinator
             if (desiredAdmission is null)
             {
                 return Result(LauncherBootstrapOutcome.InvalidState);
+            }
+            if (launcherState.Active is not null && launcherState.Failed?.MatchesOwner(desiredAdmission) == true)
+            {
+                return await LaunchActiveAsync(appState, launcherState, lease, cancellationToken).ConfigureAwait(false);
             }
             InstalledLauncherLaunchResult desiredResult = await _repository.AcquireLaunchLeaseAsync(
                 _managedRoot,
@@ -143,6 +124,7 @@ public sealed partial class LauncherBootstrapCoordinator
                 return await LaunchAsync(isCandidate: false,
                     desired,
                     desiredExecutableLease,
+                    appActivation: null,
                     cancellationToken)
                     .ConfigureAwait(false);
             }
@@ -166,6 +148,7 @@ public sealed partial class LauncherBootstrapCoordinator
             return await LaunchAsync(isCandidate: true,
                 desired,
                 desiredExecutableLease,
+                appActivation: null,
                 cancellationToken)
                 .ConfigureAwait(false);
         }
@@ -175,10 +158,42 @@ public sealed partial class LauncherBootstrapCoordinator
         }
     }
 
+    private async ValueTask<LauncherBootstrapResult> LaunchActiveAsync(
+        VersionManagerState appState,
+        LauncherBootstrapState launcherState,
+        VersionManagerWriteLeaseResult writer,
+        CancellationToken cancellationToken)
+    {
+        ManagedLauncherIdentity? active = launcherState.Active;
+        if (active is null || !TryFindAdmission(appState, active, out ManagedVersionAdmission? activeAdmission))
+        {
+            return Result(LauncherBootstrapOutcome.InvalidState);
+        }
+        InstalledLauncherLaunchResult acquired = await _repository.AcquireLaunchLeaseAsync(
+            _managedRoot,
+            activeAdmission!,
+            cancellationToken).ConfigureAwait(false);
+        if (!Matches(acquired, active))
+        {
+            acquired.Lease?.Dispose();
+            return Result(MapVerification(acquired.Issue), failed: active);
+        }
+        using IManagedExecutableLaunchLease executableLease = acquired.Lease!;
+        launcherState = launcherState.RecordActiveLaunch();
+        if (!await TrySaveLauncherStateAsync(appState, launcherState, cancellationToken).ConfigureAwait(false))
+        {
+            return Result(LauncherBootstrapOutcome.StateUnavailable, failed: active);
+        }
+        writer.Dispose();
+        return await LaunchAsync(isCandidate: false, active, executableLease, appState.PendingActivation, cancellationToken)
+            .ConfigureAwait(false);
+    }
+
     private async ValueTask<LauncherBootstrapResult> LaunchAsync(
         bool isCandidate,
         ManagedLauncherIdentity launcher,
         IManagedExecutableLaunchLease executableLease,
+        PendingVersionActivation? appActivation,
         CancellationToken cancellationToken)
     {
         LauncherProcessStartResult start = await _process.StartUntilReadyAsync(
@@ -194,7 +209,7 @@ public sealed partial class LauncherBootstrapCoordinator
                 isCandidate
                     ? await CommitCandidateReadyAsync(launcher, start.ReadyAdmission, cancellationToken)
                         .ConfigureAwait(false)
-                    : await ValidateExistingReadyAsync(launcher, start.ReadyAdmission, cancellationToken)
+                    : await ValidateExistingReadyAsync(launcher, start.ReadyAdmission, appActivation, cancellationToken)
                         .ConfigureAwait(false),
             LauncherProcessStartOutcome.TerminationUnconfirmed =>
                 Result(LauncherBootstrapOutcome.TerminationUnconfirmed, failed: launcher),
@@ -254,7 +269,9 @@ public sealed partial class LauncherBootstrapCoordinator
         {
             return Result(LauncherBootstrapOutcome.StateChanged, failed: candidate);
         }
-        return await RecoverRecordedLauncherAsync(appState!, launcherState, lease, cancellationToken).ConfigureAwait(false);
+        // Recovery alone cannot tell a failed start from an interrupted READY commit.
+        return await RecoverRecordedLauncherAsync(appState!, launcherState.WithFailed(candidate), lease, cancellationToken)
+            .ConfigureAwait(false);
     }
 
     private async ValueTask<LauncherBootstrapResult> RecoverRecordedLauncherAsync(
@@ -347,6 +364,7 @@ public sealed partial class LauncherBootstrapCoordinator
     private async ValueTask<LauncherBootstrapResult> ValidateExistingReadyAsync(
         ManagedLauncherIdentity launcher,
         ManagedVersionAdmission? readyAdmission,
+        PendingVersionActivation? appActivation,
         CancellationToken cancellationToken)
     {
         using StartupStateLease lease = await AcquireStartupStateLeaseAsync(cancellationToken)
@@ -367,6 +385,12 @@ public sealed partial class LauncherBootstrapCoordinator
             return Result(LauncherBootstrapOutcome.StateChanged, failed: launcher);
         }
         LauncherBootstrapState cleared = launcherState.ClearActiveLaunch(launcher);
+        if (appActivation is { Phase: VersionActivationPhase.Requested } &&
+            appActivation.CandidateVersion == readyAdmission?.Version &&
+            cleared.Failed?.MatchesOwner(readyAdmission) == true)
+        {
+            cleared = cleared.WithFailed(null);
+        }
         return await TrySaveLauncherStateAsync(appState, cleared, cancellationToken).ConfigureAwait(false)
             ? new(LauncherBootstrapOutcome.Ready, launcher, null)
             : Result(LauncherBootstrapOutcome.StateUnavailable, failed: launcher);
