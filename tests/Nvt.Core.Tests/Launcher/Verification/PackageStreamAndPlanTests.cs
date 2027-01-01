@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
+using Nvt.Core.TestSupport;
 using Nvt.Core.Launcher.Contracts;
 using Nvt.Core.Launcher.Verification;
 using Nvt.Core.Tests.Launcher.Contracts;
@@ -30,7 +31,7 @@ public sealed class PackageStreamAndPlanTests
     {
         PackageFixture fixture = PackageFixture.Create();
         using var cancellation = new CancellationTokenSource();
-        cancellation.Cancel();
+        await cancellation.CancelAsync();
         await using var package = new MemoryStream(fixture.PackageBytes);
         ArgumentNullException missingStream = await Assert.ThrowsAsync<ArgumentNullException>(async () =>
         { await fixture.Verifier().VerifyAsync(null!, null!, cancellation.Token); });
@@ -114,7 +115,7 @@ public sealed class PackageStreamAndPlanTests
         Task<ManagedPackageVerificationResult> verification = fixture.Verifier().VerifyAsync(package, fixture.Candidate, cancellation.Token).AsTask();
         await package.ReadStarted.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
         Assert.False(verification.IsCompleted);
-        cancellation.Cancel();
+        await cancellation.CancelAsync();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => { await verification; });
         Assert.Equal(cancellation.Token, package.LastToken);
         Assert.Equal(0, fixture.Policy.Calls);
@@ -141,7 +142,7 @@ public sealed class PackageStreamAndPlanTests
     {
         PackageFixture fixture = PackageFixture.Create();
         using var cancellation = new CancellationTokenSource();
-        cancellation.Cancel();
+        await cancellation.CancelAsync();
         await using var package = new ObservedPackageStream(fixture.PackageBytes);
         await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
         { await fixture.Verifier().VerifyAsync(package, fixture.Candidate, cancellation.Token); });
@@ -265,7 +266,7 @@ internal sealed class ObservedPackageStream(byte[] bytes) : Stream
             LastToken = cancellationToken;
         }
         ReadStarted.TrySetResult();
-        if (Gate) await Task.Delay(Timeout.Infinite, cancellationToken).ConfigureAwait(false);
+        if (Gate) await new SignalWait("package read cancellation").WaitAsync(cancellationToken).ConfigureAwait(false);
         cancellationToken.ThrowIfCancellationRequested();
         if (ReadFault is not null) throw ReadFault;
         int read = await _input.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);

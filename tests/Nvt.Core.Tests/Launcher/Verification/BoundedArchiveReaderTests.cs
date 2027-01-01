@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
+using Nvt.Core.TestSupport;
 using System.Security.Cryptography;
 using Nvt.Core.Launcher.Verification;
 using Xunit;
@@ -357,7 +358,7 @@ public sealed class BoundedArchiveReaderTests
     public async Task NegativeEntryLimitsPreserveArgumentOrder(string operation, string expectedParameter)
     {
         ArgumentOutOfRangeException exception = await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
-            InvokeRead(operation, null!, -1, null!, null).AsTask());
+            InvokeReadAsync(operation, null!, -1, null!, null).AsTask());
 
         Assert.Equal(expectedParameter, exception.ParamName);
     }
@@ -378,7 +379,7 @@ public sealed class BoundedArchiveReaderTests
         await using var destination = new MemoryStream();
 
         ArgumentNullException exception = await Assert.ThrowsAsync<ArgumentNullException>(() =>
-            InvokeRead(operation, hasSource ? source : null!, 0, null!,
+            InvokeReadAsync(operation, hasSource ? source : null!, 0, null!,
                 hasDestination ? destination : null).AsTask());
 
         Assert.Equal(expectedParameter, exception.ParamName);
@@ -413,7 +414,7 @@ public sealed class BoundedArchiveReaderTests
             source, 8, budget, cancellation.Token).AsTask();
         await source.ReadStarted.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
 
-        cancellation.Cancel();
+        await cancellation.CancelAsync();
         OperationCanceledException exception = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending);
 
         Assert.Equal(cancellation.Token, exception.CancellationToken);
@@ -504,7 +505,7 @@ public sealed class BoundedArchiveReaderTests
         string path = Path.Combine(directory, "payload.dat");
         try
         {
-            await File.WriteAllBytesAsync(path, SampleBytes, TestContext.Current.CancellationToken);
+            await TestFiles.WriteAllBytesAsync(path, SampleBytes, TestContext.Current.CancellationToken);
             var budget = new ExpandedByteBudget(8);
 
             BoundedArchiveReadResult result = await BoundedArchiveReader.ReadFileAndHashAsync(
@@ -553,7 +554,7 @@ public sealed class BoundedArchiveReaderTests
         Assert.Equal("path", exception.ParamName);
     }
 
-    private static ValueTask<BoundedArchiveReadResult> InvokeRead(
+    private static ValueTask<BoundedArchiveReadResult> InvokeReadAsync(
         string operation, Stream source, long length, ExpandedByteBudget budget, Stream? destination) =>
         operation switch
         {

@@ -287,7 +287,7 @@ public sealed class SystemExternalProcessRunnerBoundaryTests
         var capacity = new ExternalProcessCapacity(1);
         var runner = new SystemExternalProcessRunner(ExternalProcessRunnerSeams.Production with { Capacity = capacity });
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        cancellation.Cancel();
+        await cancellation.CancelAsync();
         ArgumentNullException failure = await Assert.ThrowsAsync<ArgumentNullException>(() => runner.RunAsync(null!, cancellation.Token).AsTask());
         Assert.Equal("startInfo", failure.ParamName);
         Assert.Equal(0, capacity.InUse);
@@ -308,7 +308,7 @@ public sealed class SystemExternalProcessRunnerBoundaryTests
         {
             var runner = new SystemExternalProcessRunner(ExternalProcessRunnerSeams.Production with { Capacity = capacity });
             using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-            cancellation.Cancel();
+            await cancellation.CancelAsync();
             OperationCanceledException failure = await Assert.ThrowsAsync<OperationCanceledException>(() =>
                 runner.RunAsync(MissingExecutable(), cancellation.Token).AsTask());
             Assert.Equal(cancellation.Token, failure.CancellationToken);

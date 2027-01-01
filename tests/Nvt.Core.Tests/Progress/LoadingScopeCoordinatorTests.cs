@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
 using System.Collections.Concurrent;
+using SignalWait = Nvt.Core.TestSupport.SignalWait;
 using Nvt.Core.Progress;
 using Xunit;
 
@@ -28,12 +29,12 @@ public sealed class LoadingScopeCoordinatorTests
             yieldFrameAsync: static () => Task.CompletedTask,
             minimumVisibleDuration: TimeSpan.Zero);
 
-        await coordinator.RunAsync(
-            action: async () =>
-            {
-                await Task.Delay(10, TestContext.Current.CancellationToken);
-            },
+        var action = new SignalWait("loading action");
+        Task run = coordinator.RunAsync(
+            action: () => action.WaitAsync(TestContext.Current.CancellationToken),
             setVisible: states.Add);
+        action.Set();
+        await run;
 
         Assert.Equal(_shownThenHidden, states);
     }

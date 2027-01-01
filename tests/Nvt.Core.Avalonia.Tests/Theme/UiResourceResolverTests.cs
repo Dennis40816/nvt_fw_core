@@ -7,7 +7,6 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
 using Avalonia.Styling;
-using Avalonia.Threading;
 using Nvt.Core.Avalonia.Theme;
 using Nvt.Core.Avalonia.Threading;
 using Xunit;
@@ -159,7 +158,7 @@ public sealed class UiResourceResolverTests
     public void ControlOutsideATreeUsesTheDefaultVariant(string version)
     {
         var resolver = Resolver.For(version);
-        UiThread.RegisterRunningDispatcher(Dispatcher.UIThread);
+        UiThread.RegisterCurrentDispatcher();
         var owner = new Border();
 
         Assert.Null(owner.ActualThemeVariant);
@@ -189,7 +188,7 @@ public sealed class UiResourceResolverTests
             Assert.Equal(new CornerRadius(5), resolver.GetCornerRadius(owner, "NfcPillCornerRadius", new CornerRadius(5)));
             Assert.Equal(-1, resolver.GetDouble(owner, "NfcSpace8", -1));
 
-            UiThread.RegisterRunningDispatcher(Dispatcher.UIThread);
+            UiThread.RegisterCurrentDispatcher();
             Assert.Equal(new CornerRadius(999), resolver.GetCornerRadius(owner, "NfcPillCornerRadius", new CornerRadius(5)));
         }
         finally

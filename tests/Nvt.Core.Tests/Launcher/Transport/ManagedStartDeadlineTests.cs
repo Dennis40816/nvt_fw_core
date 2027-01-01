@@ -17,7 +17,7 @@ public sealed class ManagedStartDeadlineTests
         using var expiry = new CancellationTokenSource();
         using var lease = new SemaphoreSlim(1, 1);
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new SignalWait("start worker release");
         var deadline = new ManagedStartDeadline(
             TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken, expiry.Token);
         Task<ManagedProcessStartResult> start = deadline.RunAsync<ManagedProcessStartResult>(async () =>
@@ -26,7 +26,7 @@ public sealed class ManagedStartDeadlineTests
             try
             {
                 entered.SetResult();
-                await release.Task;
+                await release.WaitAsync();
                 deadline.Token.ThrowIfCancellationRequested();
                 return new(ManagedProcessStartOutcome.Ready, null);
             }
@@ -44,10 +44,10 @@ public sealed class ManagedStartDeadlineTests
         try
         {
             await entered.Task.WaitAsync(TestContext.Current.CancellationToken);
-            expiry.Cancel();
+            await expiry.CancelAsync();
             // The fallback must never run while the first worker still owns the lease.
             Assert.False(start.IsCompleted);
-            release.SetResult();
+            release.Set();
             ManagedProcessStartResult candidate = await start.WaitAsync(
                 TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
             Assert.Equal(ManagedProcessStartOutcome.ReadyTimeout, candidate.Outcome);
@@ -62,7 +62,7 @@ public sealed class ManagedStartDeadlineTests
         }
         finally
         {
-            _ = release.TrySetResult();
+            _ = release.Set();
         }
     }
 
@@ -73,13 +73,13 @@ public sealed class ManagedStartDeadlineTests
         using var caller = CancellationTokenSource.CreateLinkedTokenSource(
             TestContext.Current.CancellationToken);
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new SignalWait("start worker release");
         var deadline = new ManagedStartDeadline(TimeSpan.FromSeconds(5), caller.Token);
         Task<ManagedProcessStartResult> start = deadline.RunAsync<ManagedProcessStartResult>(async () =>
         {
             Assert.True(deadline.TryBeginCreation());
             entered.SetResult();
-            await release.Task;
+            await release.WaitAsync();
             return new(ManagedProcessStartOutcome.Ready, null);
         },
         static () => new(ManagedProcessStartOutcome.TerminationUnconfirmed, null),
@@ -87,8 +87,8 @@ public sealed class ManagedStartDeadlineTests
         try
         {
             await entered.Task.WaitAsync(TestContext.Current.CancellationToken);
-            caller.Cancel();
-            release.SetResult();
+            await caller.CancelAsync();
+            release.Set();
 
             ManagedProcessStartResult result = await start.WaitAsync(
                 TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
@@ -96,7 +96,7 @@ public sealed class ManagedStartDeadlineTests
         }
         finally
         {
-            _ = release.TrySetResult();
+            _ = release.Set();
             _ = await start.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
         }
     }
@@ -119,7 +119,7 @@ public sealed class ManagedStartDeadlineTests
         static () => new(ManagedProcessStartOutcome.TerminationUnconfirmed, null),
         caller.Token);
         await entered.Task.WaitAsync(TestContext.Current.CancellationToken);
-        caller.Cancel();
+        await caller.CancelAsync();
 
         _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
             await start.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken));
@@ -133,7 +133,7 @@ public sealed class ManagedStartDeadlineTests
         using var caller = CancellationTokenSource.CreateLinkedTokenSource(
             TestContext.Current.CancellationToken);
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new SignalWait("start worker release");
         var workerExited = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var deadline = new ManagedStartDeadline(TimeSpan.FromSeconds(10), time, caller.Token);
         Task<ManagedProcessStartResult> start = deadline.RunAsync<ManagedProcessStartResult>(async () =>
@@ -142,7 +142,7 @@ public sealed class ManagedStartDeadlineTests
             {
                 Assert.True(deadline.TryBeginCreation());
                 entered.SetResult();
-                await release.Task;
+                await release.WaitAsync();
                 return new(ManagedProcessStartOutcome.ReadyTimeout, null);
             }
             finally
@@ -155,7 +155,7 @@ public sealed class ManagedStartDeadlineTests
         try
         {
             await entered.Task.WaitAsync(TestContext.Current.CancellationToken);
-            caller.Cancel();
+            await caller.CancelAsync();
 
             // The ready deadline timer and the cleanup wait are both pending. Advancing the manual clock ends the
             // cleanup wait at once, so the test needs no real time.
@@ -169,7 +169,7 @@ public sealed class ManagedStartDeadlineTests
         }
         finally
         {
-            _ = release.TrySetResult();
+            _ = release.Set();
             await workerExited.Task.WaitAsync(
                 TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
         }

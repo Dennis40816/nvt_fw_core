@@ -30,8 +30,8 @@ public sealed class InstalledApplicationTests
         Assert.Throws<IOException>(() => File.WriteAllBytes(executable, RepositoryFixture.PortableExecutable(9)));
         Assert.True(lease.TryValidateForStart());
         lease.Dispose();
-        File.Move(executable, executable + ".displaced");
-        File.Move(executable + ".displaced", executable);
+        TestFiles.Move(executable, executable + ".displaced");
+        TestFiles.Move(executable + ".displaced", executable);
         Assert.True(File.Exists(executable));
     }
 
@@ -43,7 +43,7 @@ public sealed class InstalledApplicationTests
         string? child = null;
         using var fixture = new RepositoryFixture(operations: new RepositoryOperations
         {
-            BeforeLeaseCreation = () => File.WriteAllText(child!, "foreign"),
+            BeforeLeaseCreation = () => TestFiles.WriteAllText(child!, "foreign"),
         });
         var admission = await fixture.SeedInstalledAsync();
         child = fixture.InstalledPath("unexpected.dll");
@@ -53,7 +53,7 @@ public sealed class InstalledApplicationTests
         Assert.Null(acquired.Lease);
         Assert.Equal(ManagedExecutableLaunchIssue.UnsafePath, acquired.Issue);
         File.Delete(child);
-        File.Move(fixture.InstalledPath(ContractFixture.ApplicationPath), fixture.InstalledPath("released.exe"));
+        TestFiles.Move(fixture.InstalledPath(ContractFixture.ApplicationPath), fixture.InstalledPath("released.exe"));
     }
 
     /// <summary>A second synthetic application supplies every identity and presentation path explicitly.</summary>
@@ -195,7 +195,7 @@ public sealed class InstalledApplicationTests
         var verified = await launcherRepository.VerifyAsync(fixture.ManagedRoot, admission, TestContext.Current.CancellationToken);
         Assert.True(verified.IsVerified, verified.Issue.ToString());
         Assert.True(verified.Identity!.MatchesOwner(admission));
-        await File.WriteAllTextAsync(fixture.InstalledPath("README.txt"), "changed", TestContext.Current.CancellationToken);
+        await TestFiles.WriteAllTextAsync(fixture.InstalledPath("README.txt"), "changed", TestContext.Current.CancellationToken);
         var acquired = await launcherRepository.AcquireLaunchLeaseAsync(fixture.ManagedRoot, admission, TestContext.Current.CancellationToken);
         using var lease = acquired.Lease;
         Assert.True(acquired.IsAcquired, acquired.Issue.ToString());

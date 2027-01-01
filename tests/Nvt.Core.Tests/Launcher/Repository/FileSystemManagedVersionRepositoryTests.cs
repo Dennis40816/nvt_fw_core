@@ -58,27 +58,20 @@ public sealed class FileSystemManagedVersionRepositoryTests
             // A package whose length differs from the admitted catalog entry is unavailable.
             await File.AppendAllTextAsync(packagePath, "x", TestContext.Current.CancellationToken);
         }
-        FileStream? held = kind == 2
+        await using FileStream? held = kind == 2
             ? new FileStream(packagePath, FileMode.Open, FileAccess.Read, FileShare.None)
             : null;
-        try
-        {
-            var installed = await fixture.InstallAsync();
+        var installed = await fixture.InstallAsync();
 
-            Assert.False(installed.IsSuccess);
-            Assert.Equal(kind switch
-            {
-                0 => ManagedVersionInstallIssue.PackageUnavailable,
-                1 => ManagedVersionInstallIssue.InvalidPayload,
-                _ => ManagedVersionInstallIssue.PromotionFailed,
-            }, installed.Issue);
-            Assert.False(Directory.Exists(fixture.VersionRoot));
-            fixture.AssertEmptyStaging();
-        }
-        finally
+        Assert.False(installed.IsSuccess);
+        Assert.Equal(kind switch
         {
-            held?.Dispose();
-        }
+            0 => ManagedVersionInstallIssue.PackageUnavailable,
+            1 => ManagedVersionInstallIssue.InvalidPayload,
+            _ => ManagedVersionInstallIssue.PromotionFailed,
+        }, installed.Issue);
+        Assert.False(Directory.Exists(fixture.VersionRoot));
+        fixture.AssertEmptyStaging();
     }
 
     /// <summary>A complete installation promotes and later physical content tamper is damaged.</summary>

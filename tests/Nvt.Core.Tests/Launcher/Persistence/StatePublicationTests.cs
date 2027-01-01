@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
+using Nvt.Core.TestSupport;
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
@@ -72,13 +73,13 @@ public sealed class StatePublicationTests
             Assert.NotNull(error);
             Assert.True(error is IOException or UnauthorizedAccessException);
             Assert.Contains(error.HResult & 0xFFFF, _nativeMoveFailures);
-            Assert.Equal(Prior, await File.ReadAllBytesAsync(path, Token));
+            Assert.Equal(Prior, await TestFiles.ReadAllBytesAsync(path, Token));
         }
         using (var held = new FileStream(launcher.StatePathIdentity, FileMode.Open, FileAccess.Read, FileShare.Read))
         {
             LauncherBootstrapStateSaveResult result = await launcher.TryWriteAsync(_replacement, Token);
             Assert.Equal(LauncherBootstrapStateSaveIssue.Unavailable, result.Issue);
-            Assert.Equal(Prior, await File.ReadAllBytesAsync(launcher.StatePathIdentity, Token));
+            Assert.Equal(Prior, await TestFiles.ReadAllBytesAsync(launcher.StatePathIdentity, Token));
         }
         Assert.Empty(Directory.GetFiles(workspace.Root, "*.tmp"));
         Assert.True(lease.HoldsStatePath(path));
@@ -94,7 +95,7 @@ public sealed class StatePublicationTests
         await state.WriteAsync(Prior, Token);
         await state.WriteAsync(_replacement, Token);
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(Token);
-        cancellation.Cancel();
+        await cancellation.CancelAsync();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => await state.WriteAsync(Prior, cancellation.Token));
         Assert.Equal(_replacement, await state.ReadAsync(Token));
         Assert.Equal(("replacement", true), SyntheticStateCodec.Decode(await state.ReadAsync(Token)));

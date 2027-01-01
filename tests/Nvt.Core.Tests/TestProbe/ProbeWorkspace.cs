@@ -161,7 +161,7 @@ internal sealed class ProbeWorkspace : IAsyncDisposable
         {
             try
             {
-                if (File.Exists(marker) && int.TryParse(await File.ReadAllTextAsync(marker, CancellationToken.None),
+                if (File.Exists(marker) && int.TryParse(await TestFiles.ReadAllTextAsync(marker, CancellationToken.None),
                     NumberStyles.None, CultureInfo.InvariantCulture, out int pid))
                 {
                     using var child = Process.GetProcessById(pid);
