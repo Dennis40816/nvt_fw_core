@@ -417,8 +417,10 @@ inputs. Keep the supplied culture unchanged during use.
 
 The controller subscribes before startup capture and enables store notifications.
 Producer callbacks request one coalesced UI operation. Each refresh captures a leased
-snapshot and calls `ConsoleProjector.Project` once. The controller remaps canonical
-selection and expanded identities, including paused order across dedupe changes,
+snapshot and calls `ConsoleProjector.Project` once. For the same query, refreshes and
+commands reuse hits and misses from the last published projection, including hidden
+misses. A new entry or a new representative of a duplicate group gets a fresh search.
+The controller remaps canonical selection and expanded identities, including paused order across dedupe changes,
 then publishes `Projection` through `INotifyPropertyChanged`. Counts are read from
 that projection. A later background-priority dispatcher turn retires the previous
 projection after bindings and layout have consumed its replacement. Owned content
@@ -452,6 +454,9 @@ ownership. The controller calls `SetReady(true)` for the whole store during cons
 `Dispose()` does not restore its previous readiness. This also affects other subscribers.
 The host must account for that persistent store-wide notification state.
 A view-state update that starts a pause with the capture time of the shown projection gets the current store time instead.
+Moving only the reading position within that pause updates `ViewState` and notifies
+observers without rebuilding the rows. Pending data and filter refreshes still run
+and resolve the latest anchor.
 
 Toolbar actions use `ToggleLevelCommand` (a `LogLevel` parameter),
 `ToggleOnlyMatchesCommand`, `ToggleDedupeCommand`, `SetTimeModeCommand` (a
@@ -864,10 +869,11 @@ row, generation, target and adapter against a fresh snapshot and current filter/
 without waiting for display refresh. Clear and changes to filters, search, selection, reading state or
 export options cancel delivery, even if a callback restores the original inputs. Opening a link also
 requires the same store version after the adapter checks availability.
-Row and selection copy tolerate unrelated entries and display refreshes during formatting. After formatting,
-selection copy indexes the fresh projection by row ID once and checks visibility and selection for every
-copied row, including those beyond the clipboard limit. Both copy paths check the latest published state
-under the store lock. Evicted members or new occurrences in a copied group cancel the copy.
+Row and selection copy each use one fresh snapshot and projection. After formatting, the controller
+checks the input version and the store checks its latest publication under lock. Copying a single row
+checks only that row. Copying the selection checks all visible selected rows, including those beyond
+the clipboard limit. Evicted members or new occurrences in a copied group cancel the copy.
+Unrelated entries and display refreshes do not.
 Detach releases row-menu delegates and subscribers; Dispose also releases
 the copy-selection command. Menu labels use `Nvt.Console.List.Menu.*` English defaults
 and the same host resource override/fallback path as other list text.

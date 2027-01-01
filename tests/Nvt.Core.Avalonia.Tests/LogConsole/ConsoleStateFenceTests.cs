@@ -53,6 +53,73 @@ public sealed class ConsoleStateFenceTests
     }
 
     [AvaloniaFact]
+    public void LiveSearchReadsOnlyNewMessagesAndReusesHiddenMisses()
+    {
+        using var fixture = new ConsoleTestStore();
+        using var hit = new ConsoleMeasureContent("first MATCH");
+        using var miss = new ConsoleMeasureContent("second");
+        using var added = new ConsoleMeasureContent("third");
+        fixture.Store.Add(new LogWrite(LogLevel.Info, "app", hit));
+        fixture.Store.Add(new LogWrite(LogLevel.Info, "app", miss));
+        fixture.Fence();
+        using var controller = fixture.Controller();
+        controller.SetSearchText("match");
+        ConsoleTestView.Pump();
+        Assert.Single(controller.Projection.Rows);
+        fixture.Store.Add(new LogWrite(LogLevel.Info, "match", added));
+        fixture.Fence();
+        var before = (Hit: hit.ReadCount, Miss: miss.ReadCount, Added: added.ReadCount);
+
+        ConsoleTestView.Pump();
+
+        Assert.Equal((0, 0, 1), (hit.ReadCount - before.Hit, miss.ReadCount - before.Miss, added.ReadCount - before.Added));
+        Assert.Collection(controller.Projection.Rows,
+            row => Assert.Equal(new ConsoleSearchHit(ConsoleSearchArea.Message, 6, 5), Assert.Single(row.SearchHits)),
+            row => Assert.Equal(new ConsoleSearchHit(ConsoleSearchArea.Source, 0, 5), Assert.Single(row.SearchHits)));
+        controller.ToggleOnlyMatchesCommand.Execute(null);
+        ConsoleTestView.Pump();
+        Assert.Empty(controller.Projection.Rows[1].SearchHits);
+        Assert.Equal(before.Miss, miss.ReadCount);
+        controller.SetSearchText("second");
+        ConsoleTestView.Pump();
+        Assert.Equal(new ConsoleSearchHit(ConsoleSearchArea.Message, 0, 6), Assert.Single(controller.Projection.Rows[1].SearchHits));
+    }
+
+    [AvaloniaFact]
+    public void LiveSearchReadsTheNewGroupRepresentativeEvenWithTheSameTextVersion()
+    {
+        using var fixture = new ConsoleTestStore(maxEntries: 2);
+        using var first = new ConsoleMeasureContent("match");
+        using var latest = new ConsoleMeasureContent("match");
+        fixture.Store.Add(new LogWrite(LogLevel.Info, "app", first));
+        fixture.Fence();
+        using var controller = fixture.Controller();
+        controller.ToggleDedupeCommand.Execute(null);
+        controller.SetSearchText("match");
+        ConsoleTestView.Pump();
+        var latestId = fixture.Store.Add(new LogWrite(LogLevel.Info, "app", latest));
+        fixture.Fence();
+        var before = latest.ReadCount;
+
+        ConsoleTestView.Pump();
+
+        Assert.Equal(1, latest.ReadCount - before);
+        var row = Assert.Single(controller.Projection.Rows);
+        Assert.Equal(2, row.Count);
+        Assert.Single(row.SearchHits);
+
+        var reads = latest.ReadCount;
+        fixture.Store.Add(LogLevel.Info, "app", "other");
+        fixture.Fence();
+        ConsoleTestView.Pump();
+
+        var survivor = Assert.Single(controller.Projection.Rows);
+        Assert.Equal(latestId, Assert.Single(survivor.MemberSequences));
+        Assert.Equal(new ConsoleSearchHit(ConsoleSearchArea.Message, 0, 5), Assert.Single(survivor.SearchHits));
+        Assert.Equal(reads, latest.ReadCount);
+    }
+
+    [AvaloniaFact]
     public void SearchRefreshPublishesWhileEntriesKeepArriving()
     {
         using var fixture = new ConsoleTestStore();
@@ -60,22 +127,23 @@ public sealed class ConsoleStateFenceTests
         fixture.Store.Add(new LogWrite(LogLevel.Info, "app", content));
         fixture.Fence();
         using var controller = fixture.Controller();
-        var previous = controller.Projection;
+        var publications = new List<int>();
+        controller.PropertyChanged += ConsoleTestView.OnProperty(nameof(controller.Projection),
+            () => publications.Add(controller.Projection.EventCount));
         var arrivals = 0;
-        var publishedWhileArriving = false;
-        Action? onRead = null;
-        onRead = () =>
+        void PublishNext()
         {
-            publishedWhileArriving |= !ReferenceEquals(previous, controller.Projection);
+            // Only a new message needs a search read. Arm it after store admission has read it.
             if (++arrivals > 5) return;
-            fixture.Store.Add(LogLevel.Info, "app", "later");
+            var next = new ConsoleMeasureContent($"arrival {arrivals}");
+            fixture.Store.Add(new LogWrite(LogLevel.Info, "app", next));
             fixture.Fence();
-            content.OnRead = onRead;
-        };
-        content.OnRead = onRead;
+            next.OnRead = PublishNext;
+        }
+        content.OnRead = PublishNext;
         controller.SetSearchText("missing");
         ConsoleTestView.Pump();
-        Assert.True(publishedWhileArriving);
+        Assert.Equal([1, 2, 3, 4, 5, 6], publications);
         Assert.Empty(controller.Projection.Rows);
     }
 

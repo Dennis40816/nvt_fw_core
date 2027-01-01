@@ -325,18 +325,11 @@ public sealed class ConsoleRowInteractionTests
         Assert.DoesNotContain("[dxf]", Assert.Single(scene.Adapters.Copied), StringComparison.Ordinal);
     }
 
-    [AvaloniaFact]
+    [AvaloniaTheory]
     [Trait("Category", "Performance")]
-    public void CopyAllReadsEachRowIdOnceForIndexingAndOnceForLookup()
-    {
-        long small = CopyAllIdReads(5_000);
-        long large = CopyAllIdReads(10_000);
-
-        Assert.Equal(10_000L, small);
-        Assert.Equal(2 * small, large);
-    }
-
-    private static long CopyAllIdReads(int count)
+    [InlineData(5_000)]
+    [InlineData(10_000)]
+    public void CopyAllUsesOneCommandProjection(int count)
     {
         using var store = new ConsoleTestStore(maxEntries: count);
         Assert.True(store.Store.AddBatch(store.Store.Generation, Enumerable.Range(1, count)
@@ -344,12 +337,12 @@ public sealed class ConsoleRowInteractionTests
         using var scene = new ConsoleInteractionScene(count: 0, store: store);
         scene.Key(Key.A, RawInputModifiers.Control);
         Assert.Equal(count, scene.Controller.ViewState.Selection.Count);
-        long before = scene.Controller.RowCommands.SelectionIdReads;
+        var before = scene.Controller.CommandProjectionCaptures;
 
         scene.Key(Key.C, RawInputModifiers.Control);
 
         Assert.Equal(ConsoleCopyText.MaximumCharacters, Assert.Single(scene.Adapters.Copied).Length);
-        return scene.Controller.RowCommands.SelectionIdReads - before;
+        Assert.Equal(1, scene.Controller.CommandProjectionCaptures - before);
     }
 
     [AvaloniaFact]
@@ -359,11 +352,11 @@ public sealed class ConsoleRowInteractionTests
         using var scene = new ConsoleInteractionScene(count: 2, content: content);
         scene.Key(Key.A, RawInputModifiers.Control);
         content.OnRead = () => scene.Controller.RequestViewState(scene.Controller.ViewState with { Selection = [1] });
-        long before = scene.Controller.RowCommands.SelectionIdReads;
+        var before = scene.Controller.CommandProjectionCaptures;
 
         scene.Controller.CopySelectionCommand.Execute(null);
 
-        Assert.Equal(4L, scene.Controller.RowCommands.SelectionIdReads - before);
+        Assert.Equal(1, scene.Controller.CommandProjectionCaptures - before);
         Assert.Equal([1L], scene.Controller.ViewState.Selection);
         Assert.Empty(scene.Adapters.Copied);
     }
