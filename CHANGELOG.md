@@ -8,14 +8,18 @@ Each `core-v*` release ships `Nvt.Core` and `Nvt.Core.Avalonia` with the same ve
 
 ### Changed
 
+- A local `Soft` setting now restores CheckBox and RadioButton row fills and Expander header fills under an outer `None` setting. Open tooltips now follow the Navy and Neutral dark palettes for background, border and text colors. Application brush overrides stay in effect.
 - Launcher rejects a switch to the already active version so a failed restart cannot mark it as damaged. Cancelling a switch before launch now keeps the previous failure on record.
 - A new application version that hangs at startup is now rolled back within the same start. Bootstrap waits 180 seconds for each launcher READY, and Setup and entry completion wait 420 seconds. A hung launcher is rejected after 180 seconds instead of 60. `StartupHangGuard` stays 60 seconds.
 - `Nvt.Core.Fonts` 0.1.2 carries the new component `LICENSE` (Part 1 grant, MIT text and third-party notices) in its package. The font files, the font license texts and the C# API are the same as in 0.1.1. The release tag will be `core-fonts-v0.1.2`.
 
 ### Fixed
 
+- With snapping enabled, `NumberScrubber` now keeps the result of each wheel or drag adjustment, even when the value falls between steps. Small touchpad movements in the same direction now add up across wheel events. Reversing direction or editing the text clears the remainder.
 - On Unix, `AtomicOutput.MoveAsync` now stages cross-device moves (`EXDEV`) in a temporary file with the source's ordinary permissions, subject to umask. A failed or cancelled copy leaves the source and any existing destination intact. When two mounts expose the same directory, matching names leave the original file in place and differing names use a local rename. This preserves the file even when the mounts report different device numbers or the names differ only in case. Rename permission errors still raise `UnauthorizedAccessException`.
 - After rollback, Launcher no longer prompts you to install the version that failed activation. Manual checks still list it, and a later update can still trigger a prompt in the same session.
+- `ProgressIndicator` now maps each reported fraction to the configured range. On the default 0–100 scale, completed work now fills the bar instead of showing 1%.
+- After a confirmed launcher failure and successful rollback, Bootstrap starts the previous launcher even if the failed executable is now missing or damaged. The app package must still pass integrity checks. Reactivate that app version to retry its launcher on the next start. An interrupted READY commit or a missing fallback still allows a retry without reactivation.
 
 ## 0.9.20 - 2026-12-27
 

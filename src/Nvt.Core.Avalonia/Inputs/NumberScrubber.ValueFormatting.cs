@@ -10,6 +10,7 @@ public sealed partial class NumberScrubber
 {
     // The last text the control itself put in the box; a queued change can show it after Value has moved on.
     private string? _writtenText;
+    private bool _showingSnappedAdjustment;
 
     private string DisplayText => IsMixed ? "*" : DecimalInputRules.Format(Value, FormatString);
 
@@ -26,6 +27,7 @@ public sealed partial class NumberScrubber
 
     private void ApplyTextToValue()
     {
+        _wheelRemainder = 0m;
         if (DecimalInputRules.TryParseText(_inputBox?.Text, SmallChange, SnapToStep,
             Minimum, Maximum, out decimal value))
         {
@@ -43,6 +45,7 @@ public sealed partial class NumberScrubber
         _writtenText = DisplayText;
         if (_inputBox.Text != _writtenText)
         {
+            _showingSnappedAdjustment = false;
             _inputBox.Text = _writtenText;
         }
     }

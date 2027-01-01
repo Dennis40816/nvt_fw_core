@@ -356,7 +356,7 @@ public sealed class LauncherBootstrapRuntimeTests
         Assert.Equal(fallback, Assert.Single(retry.Starts));
         Assert.Equal(failAppSave ? 2 : 1, app.SaveCount);
         Assert.Equal(CoordinationStateCodec.Encode(ready), CoordinationStateCodec.Encode(app.State));
-        LauncherBootstrapState expected = LauncherBootstrapState.Create(root, fallback, fallback, null, candidate);
+        LauncherBootstrapState expected = LauncherBootstrapState.Create(root, fallback, fallback, null, null);
         Assert.Equal(CoordinationStateCodec.Encode(expected), CoordinationStateCodec.Encode(launcher.State!));
         Assert.False(app.HoldsWriter);
     }

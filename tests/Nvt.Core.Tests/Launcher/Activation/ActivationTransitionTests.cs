@@ -235,7 +235,7 @@ public sealed class ActivationTransitionTests
         LauncherBootstrapState rollback = recorded.RecordRollbackLaunch().CommitRollback();
         Assert.Equal(CreateLauncher(Older), rollback.Active);
         Assert.Equal(rollback.Active, rollback.LastKnownGood);
-        Assert.Equal(CreateLauncher(Candidate), rollback.Failed);
+        Assert.Null(rollback.Failed);
         Assert.Null(rollback.Pending);
         LauncherBootstrapState failure = recorded.FailCandidate();
         Assert.Equal(initial.Active, failure.Active);
