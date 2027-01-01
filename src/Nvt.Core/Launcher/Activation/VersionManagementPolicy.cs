@@ -53,6 +53,7 @@ public sealed record InstalledVersionSnapshot(
     ManagedVersionAdmission? ObservedAdmission = null)
 {
     internal bool HasLockedFile { get; init; }
+    internal bool HasNoManagedLauncher { get; init; }
 }
 
 /// <summary>Stable reason a managed-version deletion is blocked.</summary>

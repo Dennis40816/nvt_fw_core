@@ -92,6 +92,10 @@ public sealed partial class ManagedMutationCoordinator
             {
                 throw new InvalidOperationException("Activation target is damaged.");
             }
+            if (target.HasNoManagedLauncher)
+            {
+                throw new InvalidOperationException("Activation target has no supported managed launcher.");
+            }
             state = VersionActivationPolicy.BeginActivation(state, version);
             await SaveOrThrowAsync(state, cancellationToken).ConfigureAwait(false);
             _current = current with { State = state, Inventory = inventory };

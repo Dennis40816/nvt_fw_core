@@ -74,13 +74,15 @@ public sealed partial class FileSystemManagedVersionRepository
             cancellationToken.ThrowIfCancellationRequested();
             string target = RepositoryPathSafety.GetExactVersionDirectory(versionsRoot, admission.Version);
             bool hasLockedFile = false;
+            bool hasNoManagedLauncher = false;
             ManagedVersionDamageReason? damage = roles.FailedActivationVersion == admission.Version
                 ? ManagedVersionDamageReason.FailedActivation
                 : await proof.VerifyAsync(
                     target,
                     admission,
                     cancellationToken,
-                    onFileLocked: () => hasLockedFile = true).ConfigureAwait(false);
+                    onFileLocked: () => hasLockedFile = true,
+                    onManifest: manifest => hasNoManagedLauncher = manifest.Launcher is null).ConfigureAwait(false);
             rows.Add(new(
                 admission.Version,
                 admission.AdmissionIdentity,
@@ -92,6 +94,7 @@ public sealed partial class FileSystemManagedVersionRepository
                 admission)
             {
                 HasLockedFile = hasLockedFile,
+                HasNoManagedLauncher = hasNoManagedLauncher,
             });
         }
     }

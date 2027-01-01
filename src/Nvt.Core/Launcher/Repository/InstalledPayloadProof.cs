@@ -62,7 +62,7 @@ internal sealed class InstalledPayloadProof(FileSystemManagedVersionRepository r
 
     internal async ValueTask<ManagedVersionDamageReason?> VerifyAsync(string versionRoot,
         ManagedVersionAdmission admission, CancellationToken cancellationToken,
-        Action<long, long>? progress = null, Action? onFileLocked = null)
+        Action<long, long>? progress = null, Action? onFileLocked = null, Action<PackageManifest>? onManifest = null)
     {
         try
         {
@@ -88,6 +88,7 @@ internal sealed class InstalledPayloadProof(FileSystemManagedVersionRepository r
             {
                 return ManagedVersionDamageReason.ManifestMismatch;
             }
+            onManifest?.Invoke(manifest!);
             byte[]? checksumBytes = await RepositoryPathSafety.ReadBoundedFileAsync(
                 Path.Combine(versionRoot, ManagedPackageVerifier.ChecksumFileName), limits.MaximumManifestBytes,
                 cancellationToken).ConfigureAwait(false);

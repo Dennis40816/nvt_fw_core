@@ -72,6 +72,8 @@ Catalog admission identity 保留 `version|relative-package-path|invariant-packa
 
 已記錄啟動的候選版本回報 READY 時，`CommitReady` 才會清除先前的失敗紀錄。若候選版本失敗，失敗紀錄就會改為該版本。回復時，若已記錄且通過驗證的 LKG 與失敗版本不同，就回復到該 LKG，否則回復到切換前使用的版本。系統只記錄第一次選取的回復目標，重複呼叫不會取得第二個目標。Journal 不保證當機後程序只啟動一次。
 
+未附受控 Launcher 的套件仍可通過驗證、完成安裝，並在版本清單中顯示為 `Healthy`。`FileSystemManagedVersionRepository` 驗證已安裝版本的 manifest 時，會記錄套件是否宣告支援的 Launcher。若未宣告，`ManagedMutationCoordinator.PrepareActivationAsync` 會拋出 `InvalidOperationException`，不寫入待啟用請求。切換時，現用的 Launcher 可以啟動候選版本，但下次一般啟動時，Bootstrap 需要該版本隨附的 Launcher。
+
 [LauncherBootstrapState.Create](../../../src/Nvt.Core/Launcher/Activation/LauncherBootstrapState.cs) 先正規化 root，再拒絕 split active/fallback presence、不同精確 prior identities 的 journal，以及指向其他 Launcher 的一般 active guard。Candidate、rollback、ready 與 failure 轉移保留來源 predicate 及 message；Launcher rollback recording 要求已記錄 candidate launch。所有 Launcher durable 欄位納入 token 比較，internal transition/observer helper 不授予 IO authority。
 
 [ManagedVersionInventory.Create](../../../src/Nvt.Core/Launcher/Activation/VersionManagementPolicy.cs) 複製輸入、拒絕重複版本、最多允許一個 active row，並依來源順序驗證 admission/integrity。Rows 由新到舊排序；healthy/damaged 僅計算 admitted rows，其餘算 unadmitted。`Find` 以精確版本查詢。
