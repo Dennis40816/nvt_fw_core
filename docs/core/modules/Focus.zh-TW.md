@@ -55,12 +55,13 @@ Avalonia 透過私有 `SetResourceReference` 輔助方法，以 `Bind` 搭配 `D
 
 ### Tooltip tokens
 
-`Focus/ToolTipStyles.axaml` 擁有以下 tokens 與三個 tooltip 樣式規則。
-筆刷別名分別在 Light 與 Dark 字典中使用既有 Core 色盤。
+`Focus/ToolTipStyles.axaml` 定義尺寸與圓角的 tokens 以及三個樣式規則。
+`Theme/ControlTokens.axaml` 定義 Light 與 Dark 的三個工具提示筆刷。各筆刷會跟隨下表對應的 `Nfc` 筆刷更新顏色與不透明度。
+在 Navy 與 Neutral 之間切換時，已開啟的工具提示會同步更新，並保留應用程式在 `ThemeTokens.axaml` 之後合併的筆刷覆寫。
 樣式沒有新增色彩常值，並保留 Fluent 的 tooltip 範本。
 它設定 tooltip、子文字及範本內容呈現器的前景色。
 
-| Token | Light | Dark |
+| Token | Light | Dark（Navy） |
 | --- | --- | --- |
 | `Nvt.ToolTip.BackgroundBrush` | `NfcSurfaceBrush`（`#FFFFFF`） | `NfcSurfaceBrush`（`#111827`） |
 | `Nvt.ToolTip.BorderBrush` | `NfcBorderSoftBrush`（`#94A3B8`） | `NfcBorderSoftBrush`（`#475569`） |
@@ -76,7 +77,7 @@ Avalonia 透過私有 `SetResourceReference` 輔助方法，以 `Bind` 搭配 `D
 應用程式可在資源根覆寫這些 tokens。
 調整色盤時，請維持最低對比要求。
 
-| 提示文字與背景的對比 | Light | Dark |
+| 提示文字與背景的對比 | Light | Dark（Navy） |
 | --- | --- | --- |
 | `Nvt.ToolTip.ForegroundBrush` 對 `Nvt.ToolTip.BackgroundBrush` | 14.629:1 | 14.390:1 |
 

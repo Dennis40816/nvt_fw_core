@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Dennis Liu. All rights reserved.
 
+using System.Reflection;
 using Avalonia.Input.Platform;
 using Avalonia.Platform.Storage;
 using Nvt.Core.Avalonia.Dialogs;
@@ -103,6 +104,30 @@ public sealed class PlatformFileDialogsTests
     }
 
     [Fact]
+    public async Task StorageProviderSelectionReceivesTheOptionsAndTheRequestedEncoding()
+    {
+        using var workspace = TestWorkspace.Create();
+        string path = workspace.GetPath("report.txt");
+        var options = new FilePickerSaveOptions { Title = "Caller title" };
+        FilePickerSaveOptions? shown = null;
+        IStorageFile file = StorageStub.Create<IStorageFile>(
+            (method, _) => method == "get_Path" ? new Uri(path) : throw new NotSupportedException(method));
+        IStorageProvider provider = StorageStub.Create<IStorageProvider>((method, args) =>
+        {
+            Assert.Equal(nameof(IStorageProvider.SaveFilePickerAsync), method);
+            shown = (FilePickerSaveOptions)args[0]!;
+            return Task.FromResult<IStorageFile?>(file);
+        });
+
+        TextExportOutcome outcome = await TextExportHost.SaveTextFileAsync(
+            provider, options, "text", includeBom: false, TestContext.Current.CancellationToken);
+
+        Assert.Equal(TextExportOutcome.Saved, outcome);
+        Assert.Same(options, shown);
+        Assert.Equal("text"u8.ToArray(), TestFiles.ReadAllBytes(path));
+    }
+
+    [Fact]
     public async Task PickerAndWriterFailuresReachCaller()
     {
         var options = new FilePickerSaveOptions();
@@ -115,4 +140,20 @@ public sealed class PlatformFileDialogsTests
             TestContext.Current.CancellationToken));
         Assert.Empty(Directory.GetFileSystemEntries(workspace.RootPath));
     }
+}
+
+/// <summary>Stands in for Avalonia storage interfaces, which client code may not implement.</summary>
+public class StorageStub : DispatchProxy
+{
+    private Func<string, object?[], object?> _call = null!;
+
+    internal static T Create<T>(Func<string, object?[], object?> call)
+        where T : class
+    {
+        T proxy = DispatchProxy.Create<T, StorageStub>();
+        ((StorageStub)(object)proxy)._call = call;
+        return proxy;
+    }
+
+    protected override object? Invoke(MethodInfo? targetMethod, object?[]? args) => _call(targetMethod!.Name, args ?? []);
 }
