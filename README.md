@@ -80,6 +80,7 @@ Each module document records its frozen source baseline and how a tool verifies 
 - `Nvt.Core.Files`: [Files](docs/core/modules/Files.md)
 - `Nvt.Core.Threading`: [Threading / UiEventRunner](docs/core/modules/Threading.md)
 - `Nvt.Core.Avalonia.Threading`: [Threading](docs/core/modules/Threading.md)
+- `Nvt.Core.Layout`: [Layout](docs/core/modules/Layout.md)
 - `Nvt.Core.Avalonia.Primitives`: [Primitives](docs/core/modules/Primitives.md)
 - `Nvt.Core.Avalonia.Inputs`: [Inputs](docs/core/modules/Inputs.md)
 - `Nvt.Core.Avalonia.Panels`: [Panels](docs/core/modules/Panels.md)

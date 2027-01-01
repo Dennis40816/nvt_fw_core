@@ -22,11 +22,17 @@
 
 `BalancedWrapPanel` 不需要預設樣式。文字、內容與產品專用類別由使用端提供。
 
+## 純數值排列計畫
+
+換行、末列平衡、數值 API 與演算法測試見 [Layout](Layout.zh-TW.md)。
+
+面板維持公開 API，並以 `Size.Infinity` 量測每個子項目。面板篩選可見子項目、收集數值期望尺寸，再依位置清單的順序對應回可見子項目清單，使用原期望尺寸呼叫 `Arrange`。量測與排列分別依各自寬度產生計畫，不快取計畫。
+
 ## 來源
 
 凍結的父專案基準：儲存庫 `Dennis40816/nvt-freeform-helper`、ref `1.3.x`、完整 commit `e01e07a361b8dc264a06b3741f40274feeeace2d`。來源使用 Avalonia 11.3.12 與 xUnit 2；Core 使用 Avalonia 12.1.1 與 xUnit v3。
 
-從該 commit 擷取的檔案路徑：
+從上述父專案 commit 擷取的檔案路徑：
 
 - `src/FreeformHelper.UI/Controls/BalancedWrapPanel.cs`
 - `src/FreeformHelper.UI/Controls/PadInfoSectionFrame.cs`
@@ -35,7 +41,7 @@
 - `src/FreeformHelper.UI/Styles/Controls.PadInfo.axaml` — 僅擷取 `PadInfoSectionFrame` 範本及其分隔線、標題規則。
 - `src/FreeformHelper.UI/Styles/Controls.Settings.axaml` — 僅擷取標籤對齊及 `settingsInfoLabelText` 規則。
 
-讀取 `src/FreeformHelper.UI/Styles/Tokens.axaml` 是為了確認凍結的 token 值，並未匯入其資源。`BalancedWrapPanel` 的量測、排列、列建構與平衡演算法完全不變。另兩個控制項改用通用名稱、命名空間與內部樣式類別。固定祖先類別改為本任務要求的 `TipTargetClass` 屬性。
+讀取 `src/FreeformHelper.UI/Styles/Tokens.axaml` 是為了確認凍結的 token 值，並未匯入其資源。`BalancedWrapPanel` 現在將數值列建構、平衡與位置計算委派給 `Nvt.Core.Layout.BalancedWrapLayout`；數值演算法不變；排列期間變更間距的時機差異記錄於「已知差異」。另兩個控制項改用通用名稱、命名空間與內部樣式類別。固定祖先類別改為本任務要求的 `TipTargetClass` 屬性。
 
 ## Token 對應
 
@@ -60,18 +66,15 @@
 
 | 情境 | 可用寬度；子項目尺寸 | 固定預期矩形；期望尺寸 |
 |---|---|---|
-| 單列 | 100；`20x10, 30x20, 10x15` | `(0,0,20,10), (25,0,30,20), (60,0,10,15)`；`70x20` |
-| 多列，寬度恰好符合 | 65；`30x10, 30x20, 30x15, 30x25, 30x12, 30x18` | `(0,0,30,10), (35,0,30,20), (0,27,30,15), (35,27,30,25), (0,59,30,12), (35,59,30,18)`；`65x77` |
-| 最後一列只有一項，啟用平衡 | 70；`20x10, 20x12, 20x30, 20x15` | `(0,0,20,10), (25,0,20,12), (0,19,20,30), (25,19,20,15)`；`45x49` |
-| 相同輸入，停用平衡 | 70；相同子項目 | `(0,0,20,10), (25,0,20,12), (50,0,20,30), (0,37,20,15)`；`70x52` |
-| 只平衡最後兩列 | 70；七個 `20x10` 子項目 | `(0,0,20,10), (25,0,20,10), (50,0,20,10), (0,17,20,10), (25,17,20,10), (0,34,20,10), (25,34,20,10)`；`70x44` |
-| 欲移動的子項目放不下 | 60；`20x10, 30x20, 60x15` | `(0,0,20,10), (25,0,30,20), (0,27,60,15)`；`60x42` |
-| 前一列只有一項 | 50；`40x10, 40x20`；列間距 3 | `(0,0,40,10), (0,13,40,20)`；`40x33` |
 | 零尺寸與收合子項目 | 100；`20x10, 0x0, collapsed 100x100, 30x15` | `(0,0,20,10), (25,0,0,0), (0,0,0,0), (30,0,30,15)`；`60x15` |
 | 可用寬度無限 | Infinity；`20x10, 30x20, 40x5, 10x15`；排列寬度 200 | `(0,0,20,10), (25,0,30,20), (60,0,40,5), (105,0,10,15)`；`115x20` |
 | 排列與量測寬度不同 | 量測 100、排列 65；三個 `30x10` 子項目 | `(0,0,30,10), (0,17,30,10), (35,17,30,10)`；量測尺寸 `100x10` |
 
-例如四個子項目的平衡情境，先形成 `[1,2,3]` 與 `[4]` 兩列。移動子項目 3 後，列高度變成 12 與 30，因此第二列從 `12 + 7 = 19` 開始，期望高度為 `12 + 7 + 30 = 49`。停用平衡時，列高度保持 30 與 15，因此第二列從 37 開始，期望高度為 52。可見的零尺寸子項目仍計入間距；收合子項目則排除。空面板與只有收合子項目的面板量測為 `0x0`。測試也固定驗證任一排列屬性變更時會使量測失效。
+可見的零尺寸子項目仍計入間距；收合子項目則排除。空面板與只有收合子項目的面板量測為 `0x0`。測試也固定驗證任一排列屬性變更時會使量測失效。
+
+UI 測試保留 `PropertiesHaveFrozenDefaults`、`ZeroSizeAndCollapsedChildrenKeepFrozenSpacingRules`、`EmptyAndCollapsedOnlyPanelsHaveZeroDesiredSize`、`InfiniteAvailableWidthKeepsOneRow`、`ArrangeRebuildsRowsForFinalWidth`、`BalanceLastRowCanBeSetFromStyles` 與 `LayoutPropertyChangesInvalidateMeasurement`。最後一項在屬性變更前後核對固定矩形，涵蓋每個屬性至計畫的連接；無限寬測試仍核對每個子項目的無限量測限制。可見性、樣式與失效案例繼續使用共用 UI session。
+
+`ItemSpacingChangedDuringChildArrangeSettlesToUpdatedRectangles` 讓第一個子項目在 `ArrangeOverride` 將 `ItemSpacing` 從 5 改為 10，並以 `UpdateLayout()` 完成後續版面配置，不使用 sleeps。在寬度 70、列間距 7、三個 `20x10` 子項目下，固定最終矩形為 `(0,0,20,10), (0,17,20,10), (30,17,20,10)`，期望尺寸為 `50x27`。
 
 還原套件後執行：
 
@@ -89,12 +92,13 @@ dotnet test tests/Nvt.Core.Avalonia.Tests/Nvt.Core.Avalonia.Tests.csproj --no-bu
 dotnet test tests/FreeformHelper.Tests/FreeformHelper.Tests.csproj --no-build --filter "FullyQualifiedName~FreeformHelper.Tests.UiLayoutGuardTests"
 ```
 
-每次測試前先建置 NFH 測試專案。只更新採用所需的來源／型別參照，保留產品斷言。對凍結的 NFH 與 Core 使用相同合成子項目輸入，逐項比較上表的矩形與期望尺寸。也在相同視窗檢視區寬度下比較實際徽章子項目矩形，並在相同作業系統、字型、DPI 與佈景下比較區段標題／分隔線／內容邊界，以及標籤文字邊界。直接比較屬性值、文字／內容繫結更新，以及標籤／祖先工具提示值與生命週期。非 UI 行為維持相同。
+每次測試前先建置 NFH 測試專案。只更新採用所需的來源／型別參照，保留產品斷言。對凍結的 NFH 與 Core 使用相同合成子項目輸入，逐項比較上表及 [Layout 數值案例](Layout.zh-TW.md#驗證)的矩形與期望尺寸。也在相同視窗檢視區寬度下比較實際徽章子項目矩形，並在相同作業系統、字型、DPI 與佈景下比較區段標題／分隔線／內容邊界，以及標籤文字邊界。直接比較屬性值、文字／內容繫結更新，以及標籤／祖先工具提示值與生命週期。非 UI 行為維持相同。
 
 NFH UI 快照可能因文件記錄的資源對應與 Avalonia 版本而改變。採用 PR 須附上兩種佈景的前後圖片並指出這些差異；Core 測試本身不能證明 NFH 視覺採用已通過。
 
 ## 已知差異
 
+- `BalancedWrapPanel` 現在會在排列第一個子項目前算完所有位置。若子項目在自己的排列呼叫內變更面板間距，該次排列的其餘子項目仍使用舊間距。面板透過 `AffectsMeasure` 註冊 `ItemSpacingProperty`、`LineSpacingProperty` 與 `BalanceLastRowProperty`，因此變更會使量測失效；下一次版面配置會得到與擷取前相同的結果。
 - `PadInfoSectionFrame` 改名為 `SectionFrame`；`SettingsInfoLabel` 改名為 `InfoLabel`。內部 settings／pad-info 樣式類別改為通用名稱，選擇器範圍限於這些控制項。
 - 祖先工具提示傳遞改為透過 `TipTargetClass` 明確啟用，預設 null。NFH 設定 `settingsFieldTile` 即可恢復原始類別搜尋。
 - NFH 色彩對應至 Core 的既有色盤。`BrushWhite` 與半透明 `BrushPadInfoPanelBackground` 都對應至 `NfcSurfaceBrush`，因此深色分隔線色彩與標題背景透明度會改變。單一共用資源 key 無法同時保留來源的兩個不同筆刷。主要文字色彩也不同。

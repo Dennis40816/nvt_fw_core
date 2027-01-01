@@ -202,6 +202,42 @@ public sealed partial class RuntimeQueryGenericCommandsTests
         Assert.Equal(afterClose, events);
     }
 
+    /// <summary>Both exit adapters preserve unknown enum values and schedule no close.</summary>
+    [AvaloniaTheory]
+    [InlineData(false, -1)]
+    [InlineData(true, -1)]
+    [InlineData(false, 3)]
+    [InlineData(true, 3)]
+    public async Task ExitUnknownToolDecisionThrows(bool useRequest, int value)
+    {
+        var dispatcher = UiThread.RegisterCurrentDispatcher();
+        var calls = new List<string>();
+        var closes = 0;
+        var options = Options() with
+        {
+            DecideExit = () =>
+            {
+                calls.Add("legacy");
+                return (RuntimeQueryExitResult)value;
+            },
+            DecideExitRequest = useRequest ? _ =>
+            {
+                calls.Add("request");
+                return (RuntimeQueryExitResult)value;
+            }
+            : null,
+            Close = () => closes++
+        };
+        var router = Router(options);
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => router.RouteAsync("exit", null, TestContext.Current.CancellationToken));
+
+        Assert.Equal("The tool returned an unknown exit result.", exception.Message);
+        Assert.Equal(useRequest ? "request" : "legacy", Assert.Single(calls));
+        dispatcher.RunJobs();
+        Assert.Equal(0, closes);
+    }
+
     private static void AssertExitDecision(RuntimeQueryResponseEnvelope response, string? code, string? message)
     {
         if (code is null)

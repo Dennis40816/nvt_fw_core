@@ -22,11 +22,17 @@ Load `Theme/ThemeTokens.axaml` into the application's resources and add the defa
 
 `BalancedWrapPanel` needs no default style. Hosts supply their own text, content and product-specific classes.
 
+## Numeric layout plan
+
+See [Layout](Layout.md) for wrapping, last-row balancing, the numeric API and algorithm tests.
+
+The panel keeps its public API and measures every child with `Size.Infinity`. It filters visible children, collects numeric desired sizes and maps positions back to that visible list by list position for `Arrange`, keeping each child's desired size. Measure and arrange calculate separate plans using their respective widths; neither caches a plan.
+
 ## Provenance
 
 Frozen parent baseline: repository `Dennis40816/nvt-freeform-helper`, ref `1.3.x`, full commit `e01e07a361b8dc264a06b3741f40274feeeace2d`. Source uses Avalonia 11.3.12 and xUnit 2; Core uses Avalonia 12.1.1 and xUnit v3.
 
-Extracted file paths at that commit:
+Extracted file paths at the parent commit above:
 
 - `src/FreeformHelper.UI/Controls/BalancedWrapPanel.cs`
 - `src/FreeformHelper.UI/Controls/PadInfoSectionFrame.cs`
@@ -35,7 +41,7 @@ Extracted file paths at that commit:
 - `src/FreeformHelper.UI/Styles/Controls.PadInfo.axaml` — the `PadInfoSectionFrame` template and its divider-line/title rules only.
 - `src/FreeformHelper.UI/Styles/Controls.Settings.axaml` — the label alignment and `settingsInfoLabelText` rules only.
 
-`src/FreeformHelper.UI/Styles/Tokens.axaml` was read to identify the frozen token values; its resources are not imported. `BalancedWrapPanel`'s measure, arrange, row construction and balancing algorithm is unchanged. The other controls receive generic names, namespace and internal style classes. The fixed ancestor class is replaced by the requested `TipTargetClass` property.
+`src/FreeformHelper.UI/Styles/Tokens.axaml` was read to identify the frozen token values; its resources are not imported. `BalancedWrapPanel` now delegates numeric row construction, balancing and positions to `Nvt.Core.Layout.BalancedWrapLayout`; the numeric algorithm is unchanged; spacing changes during arrange have the timing difference recorded under Known differences. The other controls receive generic names, namespace and internal style classes. The fixed ancestor class is replaced by the requested `TipTargetClass` property.
 
 ## Token mappings
 
@@ -60,18 +66,15 @@ The rectangle expectations were reasoned from the frozen algorithm before runnin
 
 | Case | Available width; child sizes | Literal expected rectangles; desired size |
 |---|---|---|
-| One row | 100; `20x10, 30x20, 10x15` | `(0,0,20,10), (25,0,30,20), (60,0,10,15)`; `70x20` |
-| Several rows, exact fit | 65; `30x10, 30x20, 30x15, 30x25, 30x12, 30x18` | `(0,0,30,10), (35,0,30,20), (0,27,30,15), (35,27,30,25), (0,59,30,12), (35,59,30,18)`; `65x77` |
-| Single-child last row, balanced | 70; `20x10, 20x12, 20x30, 20x15` | `(0,0,20,10), (25,0,20,12), (0,19,20,30), (25,19,20,15)`; `45x49` |
-| Same input, balancing disabled | 70; same children | `(0,0,20,10), (25,0,20,12), (50,0,20,30), (0,37,20,15)`; `70x52` |
-| Only final two rows balance | 70; seven `20x10` children | `(0,0,20,10), (25,0,20,10), (50,0,20,10), (0,17,20,10), (25,17,20,10), (0,34,20,10), (25,34,20,10)`; `70x44` |
-| Moved child cannot fit | 60; `20x10, 30x20, 60x15` | `(0,0,20,10), (25,0,30,20), (0,27,60,15)`; `60x42` |
-| Preceding row has one child | 50; `40x10, 40x20`; line spacing 3 | `(0,0,40,10), (0,13,40,20)`; `40x33` |
 | Zero-size and collapsed children | 100; `20x10, 0x0, collapsed 100x100, 30x15` | `(0,0,20,10), (25,0,0,0), (0,0,0,0), (30,0,30,15)`; `60x15` |
 | Infinite available width | Infinity; `20x10, 30x20, 40x5, 10x15`; arrange width 200 | `(0,0,20,10), (25,0,30,20), (60,0,40,5), (105,0,10,15)`; `115x20` |
 | Arrange width differs from measure | Measure 100, arrange 65; three `30x10` children | `(0,0,30,10), (0,17,30,10), (35,17,30,10)`; measured `100x10` |
 
-For example, the four-child balanced case first produces rows `[1,2,3]` and `[4]`. Moving child 3 yields row heights 12 and 30, so the second row starts at `12 + 7 = 19` and desired height is `12 + 7 + 30 = 49`. Without balancing, row heights stay 30 and 15, so the second row starts at 37 and desired height is 52. Visible zero-size children count toward spacing; collapsed children are excluded. Empty and collapsed-only panels measure `0x0`. Tests also pin measurement invalidation when any layout property changes.
+Visible zero-size children count toward spacing; collapsed children are excluded. Empty and collapsed-only panels measure `0x0`. Tests also pin measurement invalidation when any layout property changes.
+
+The UI suite retains `PropertiesHaveFrozenDefaults`, `ZeroSizeAndCollapsedChildrenKeepFrozenSpacingRules`, `EmptyAndCollapsedOnlyPanelsHaveZeroDesiredSize`, `InfiniteAvailableWidthKeepsOneRow`, `ArrangeRebuildsRowsForFinalWidth`, `BalanceLastRowCanBeSetFromStyles` and `LayoutPropertyChangesInvalidateMeasurement`. The last test checks literal rectangles before and after property changes, covering each property-to-plan connection. The infinite-width test still checks every child's infinite measurement constraint. Visibility, style and invalidation cases continue to require the shared UI session.
+
+`ItemSpacingChangedDuringChildArrangeSettlesToUpdatedRectangles` changes `ItemSpacing` from 5 to 10 inside the first child's `ArrangeOverride` and uses `UpdateLayout()` to settle subsequent layout without sleeps. For width 70, line spacing 7 and three `20x10` children, it pins final rectangles `(0,0,20,10), (0,17,20,10), (30,17,20,10)` and desired size `50x27`.
 
 Run after restore:
 
@@ -89,12 +92,13 @@ Adoption is a separate NFH change. Set `InfoLabel.TipTargetClass` to `settingsFi
 dotnet test tests/FreeformHelper.Tests/FreeformHelper.Tests.csproj --no-build --filter "FullyQualifiedName~FreeformHelper.Tests.UiLayoutGuardTests"
 ```
 
-Build the NFH test project before each test run. Update only source/type references required by adoption; keep its product assertions. Compare each rectangle and desired size in the table using the same synthetic child inputs against both frozen NFH and Core. Also compare actual badge child rectangles at the same viewport widths, section title/divider/content bounds, and label text bounds under identical OS, fonts, DPI and theme. Compare property values, text/content binding updates, and label/ancestor tooltip values and lifecycle directly. Non-UI behavior stays identical.
+Build the NFH test project before each test run. Update only source/type references required by adoption; keep its product assertions. Compare each rectangle and desired size in this table and the [Layout numeric cases](Layout.md#verification) using the same synthetic child inputs against both frozen NFH and Core. Also compare actual badge child rectangles at the same viewport widths, section title/divider/content bounds, and label text bounds under identical OS, fonts, DPI and theme. Compare property values, text/content binding updates, and label/ancestor tooltip values and lifecycle directly. Non-UI behavior stays identical.
 
 NFH UI snapshots may change because of the documented resource mappings and Avalonia version. The adoption PR attaches before-and-after images in both themes and identifies those differences; Core tests alone do not certify NFH visual adoption.
 
 ## Known differences
 
+- `BalancedWrapPanel` now computes every position before arranging the first child. If a child changes the panel's spacing from inside its own arrange call, the rest of that pass uses the old spacing. The panel registers `ItemSpacingProperty`, `LineSpacingProperty` and `BalanceLastRowProperty` with `AffectsMeasure`, so the change invalidates measure; the next layout pass gives the same result as before the extraction.
 - `PadInfoSectionFrame` becomes `SectionFrame`; `SettingsInfoLabel` becomes `InfoLabel`. Internal settings/pad-info style classes become generic and their selectors are scoped to these controls.
 - Ancestor tooltip propagation is opt-in through `TipTargetClass`, default null. NFH restores its original class search by setting `settingsFieldTile`.
 - NFH colors map to Core's existing palette. `BrushWhite` and the translucent `BrushPadInfoPanelBackground` both map to `NfcSurfaceBrush`; this changes dark divider color and title-background opacity. A single shared resource key cannot preserve those two distinct source brushes simultaneously. Primary text colors also differ.

@@ -774,7 +774,7 @@ dotnet test tests/Nvt.Core.Avalonia.Tests/Nvt.Core.Avalonia.Tests.csproj --no-bu
 ## Generic commands
 
 工具可將六個通用命令與產品命令一起登錄。
-這是新增行為，沒有來源基準（new behavior, no source baseline）。
+原本的六個命令是新增行為，沒有來源工具基準。後續的決策擷取使用下方凍結的 Core 基準。
 Core 只回傳命令 record，不啟動伺服器。
 六個命令的啟動階段皆為 `None`，沒有啟動選項。
 `--page`、`--help` 及其他啟動引數仍由工具持有。
@@ -786,7 +786,7 @@ Core 只回傳命令 record，不啟動伺服器。
 關閉確認防護時，路由器對兩種 `ReceivesConfirmation` 設定都原樣傳遞全部引數。
 此屬性不改變啟動解析或執行。
 
-公開型別皆位於 `Nvt.Core.Avalonia.RuntimeQuery`：
+既有轉接型別仍位於 `Nvt.Core.Avalonia.RuntimeQuery`：
 
 | 公開型別 | 契約 |
 | --- | --- |
@@ -932,3 +932,26 @@ Exit 測試涵蓋兩種路由器設定、委派優先順序、解析失敗、舊
 dotnet build Nvt.Core.sln --no-restore
 dotnet test tests/Nvt.Core.Avalonia.Tests/Nvt.Core.Avalonia.Tests.csproj --no-build
 ```
+
+### Core 中的頁面與結束決策
+
+`Nvt.Core.RuntimeQuery.RuntimeQueryCommandDecisions` 負責頁面引數判定、結束委派選擇及回應對應。Avalonia 轉接層轉送既有導覽介面、enum、請求 record 與選項，不改變其公開 API。
+
+- `Page(getPages, getCurrentPage, switchPage, args)` 回傳既有回應封套。提供者維持延後讀取：列出頁面時先讀頁面清單再讀目前頁面；已知名稱先讀清單、呼叫一次切換，只有接受後才讀目前頁面。未知名稱讀取兩次清單，錯誤文字使用重新取得的清單。空白名稱不呼叫任何提供者。名稱不修剪、不轉換大小寫；引數鍵查詢保留呼叫端字典的比較器。
+- `Exit(decideExit, decideExitRequest, args)` 回傳 `(Response, ShouldClose)`。只有提供請求委派時才透過既有 `RuntimeQueryArgumentParser.TryGetBoolArg` 解析 `confirm`。無效值不呼叫任一委派。請求委派取代舊版委派；未提供時只呼叫一次舊版結束委派，完全不檢查 `confirm`。
+- 共用的 `RuntimeQueryCommandDecision` 定義 `Accepted = 0`、`NeedsConfirmation = 1` 與 `Rejected = 2`。轉接層轉型既有頁面與結束 enum，不過濾未知數值。未知決策保留完整的 `InvalidOperationException` 訊息；提供者及工具的例外原樣傳出。Core 不定義導覽介面、請求 record 或結束回應 record。
+
+轉接層建立提供者委派，避免提早讀取導覽屬性，並將布林確認值轉為既有的 `RuntimeQueryExitRequest`。關窗仍留在轉接層，於產生回應後以 Background 優先序排程。
+
+### 凍結頁面與結束決策基準
+
+- 來源儲存庫：`Dennis40816/nvt_fw_core`。
+- 來源 ref：`origin/main`（`refactor/core/query-command-decisions` 的父基準）。
+- 完整凍結 commit：`0e9214f711367103400057be3bce1ecba5dbb2f7`。
+- 擷取路徑：`src/Nvt.Core.Avalonia/RuntimeQuery/RuntimeQueryGenericCommands.cs` 的 `Page` 與 `Exit` 中不涉及派送的決策。
+- 同一 commit 的未變更契約參考：`src/Nvt.Core.Avalonia/RuntimeQuery/IRuntimeQueryNavigation.cs`，以及同目錄的 `RuntimeQueryExitRequest.cs`、`RuntimeQueryExitResult.cs` 與 `RuntimeQueryGenericCommandOptions.cs`。
+- 同一 commit 的測試參考：`tests/Nvt.Core.Avalonia.Tests/RuntimeQuery/RuntimeQueryGenericCommandsTests.Navigation.cs`，以及同目錄的 `RuntimeQueryGenericCommandsTests.Exit.cs` 與 `RuntimeQueryGenericCommandsTests.Shutdown.cs`。
+
+`tests/Nvt.Core.Tests/RuntimeQuery/RuntimeQueryCommandDecisionsTests*.cs` 的普通 xUnit 測試涵蓋頁面與結束決策、提供者順序與次數、頁面快照、字典比較器、未知 enum 值及例外實例。UI 測試涵蓋列頁、切頁、各種結果、兩種結束委派、兩種路由器設定的確認資訊傳遞、解析失敗、未知 enum 轉送及三個 enum 的數值對齊。回應先於關窗、dispatcher、取消及實際管道關閉測試位於 UI 專案。
+
+本次擷取保留傳輸訊息、封套形狀、確認值處理與回呼順序／次數。
