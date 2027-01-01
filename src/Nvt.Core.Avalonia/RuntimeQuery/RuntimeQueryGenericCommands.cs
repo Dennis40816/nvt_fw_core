@@ -23,7 +23,7 @@ public static partial class RuntimeQueryGenericCommands
             }), cancellationToken)),
             new("focus", RuntimeQueryCommandRisk.ChangesState, (_, _, cancellationToken) => Run(() => Focus(options), cancellationToken)),
             new("page", RuntimeQueryCommandRisk.ChangesState, (_, args, cancellationToken) => Run(() => Page(options.Navigation, args), cancellationToken)),
-            new("screenshot", RuntimeQueryCommandRisk.ChangesState, (_, args, cancellationToken) => ScreenshotAsync(options, args, cancellationToken)),
+            new("screenshot", RuntimeQueryCommandRisk.WritesData, (_, args, cancellationToken) => ScreenshotAsync(options, args, cancellationToken)),
             new("exit", RuntimeQueryCommandRisk.ChangesState, (_, args, cancellationToken) => Run(() => Exit(options, args), cancellationToken))
             {
                 ReceivesConfirmation = true

@@ -46,7 +46,7 @@ public sealed partial class RuntimeQueryGenericCommandsTests
             GetMainWindow = () => throw new InvalidOperationException("Path checks must precede window lookup."),
             CaptureScreenshot = (_, _) => throw new InvalidOperationException("Path checks must precede capture.")
         };
-        AssertFailure(await Router(options).RouteAsync("screenshot", path is null ? null : Arg("path", path), TestContext.Current.CancellationToken),
+        AssertFailure(await Router(options).RouteAsync("screenshot", ConfirmedScreenshotArgs(path), TestContext.Current.CancellationToken),
             "INVALID_ARGUMENTS", "Argument '--path' must be an absolute path ending in '.png'.");
         Assert.Empty(Directory.GetFiles(workspace.RootPath));
     }
@@ -68,7 +68,7 @@ public sealed partial class RuntimeQueryGenericCommandsTests
                 ? (_, _) => throw new InvalidOperationException("Existing files must precede capture.")
                 : null
         };
-        AssertFailure(await Router(options).RouteAsync("screenshot", Arg("path", path), TestContext.Current.CancellationToken),
+        AssertFailure(await Router(options).RouteAsync("screenshot", ConfirmedScreenshotArgs(path), TestContext.Current.CancellationToken),
             "FILE_EXISTS", "The screenshot file already exists.");
         Assert.Equal(original, TestFiles.ReadAllBytes(path));
         Assert.Equal(new[] { path }, Directory.GetFiles(workspace.RootPath));
@@ -101,7 +101,7 @@ public sealed partial class RuntimeQueryGenericCommandsTests
             dispatcher = UiTestDispatcher.Capture(window);
 
             RuntimeQueryResponseEnvelope response = await Router(Options(window)).RouteAsync(
-                "screenshot", Arg("path", path), token);
+                "screenshot", ConfirmedScreenshotArgs(path), token);
 
             Assert.True(encoding.IsSet);
             Assert.True(publishing);
@@ -128,7 +128,7 @@ public sealed partial class RuntimeQueryGenericCommandsTests
         {
             window.Show();
             OperationCanceledException error = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-                Router(Options(window)).RouteAsync("screenshot", Arg("path", path), cancellation.Token));
+                Router(Options(window)).RouteAsync("screenshot", ConfirmedScreenshotArgs(path), cancellation.Token));
 
             Assert.Equal(cancellation.Token, error.CancellationToken);
             Assert.Empty(Directory.GetFiles(workspace.RootPath));
@@ -151,7 +151,7 @@ public sealed partial class RuntimeQueryGenericCommandsTests
         {
             window.Show();
             IOException error = await Assert.ThrowsAsync<IOException>(() =>
-                Router(Options(window)).RouteAsync("screenshot", Arg("path", path), TestContext.Current.CancellationToken));
+                Router(Options(window)).RouteAsync("screenshot", ConfirmedScreenshotArgs(path), TestContext.Current.CancellationToken));
 
             Assert.Same(expected, error);
             Assert.Empty(Directory.GetFiles(workspace.RootPath));
@@ -184,7 +184,7 @@ public sealed partial class RuntimeQueryGenericCommandsTests
         {
             window.Show();
             RuntimeQueryResponseEnvelope response = await Router(Options(window)).RouteAsync(
-                "screenshot", Arg("path", path), TestContext.Current.CancellationToken);
+                "screenshot", ConfirmedScreenshotArgs(path), TestContext.Current.CancellationToken);
 
             Assert.True(response.Ok);
             Assert.Equal(File.GetUnixFileMode(reference), File.GetUnixFileMode(workspace.GetPath("output/capture.png")));
@@ -195,7 +195,7 @@ public sealed partial class RuntimeQueryGenericCommandsTests
         }
     }
 
-    /// <summary>Default capture lays out fixed content and saves a PNG at the current size and scaling.</summary>
+    /// <summary>Only confirmed capture writes a PNG at the current size and scaling.</summary>
     [AvaloniaTheory]
     [InlineData(1.0, 160, 96)]
     [InlineData(1.5, 240, 144)]
@@ -211,7 +211,13 @@ public sealed partial class RuntimeQueryGenericCommandsTests
             var content = new Border { Background = Brushes.Red };
             window.Content = content;
             Assert.False(content.IsArrangeValid);
-            var response = await Router(Options(window)).RouteAsync("screenshot", Arg("path", path), TestContext.Current.CancellationToken);
+            var router = Router(Options(window));
+            var token = TestContext.Current.CancellationToken;
+            AssertFailure(await router.RouteAsync("screenshot", Arg("path", path), token),
+                "CONFIRMATION_REQUIRED", "Command 'screenshot' writes files or changes data. Add --confirm to run it.");
+            Assert.Empty(Directory.GetFiles(workspace.RootPath));
+
+            var response = await router.RouteAsync("screenshot", ConfirmedScreenshotArgs(path), token);
             Assert.True(content.IsArrangeValid);
             Assert.Equal(new Size(160, 96), content.Bounds.Size);
             using var image = new Bitmap(path);
@@ -253,7 +259,7 @@ public sealed partial class RuntimeQueryGenericCommandsTests
             content.Children.Add(right);
             window.Content = content;
 
-            var response = await Router(Options(window)).RouteAsync("screenshot", Arg("path", path), TestContext.Current.CancellationToken);
+            var response = await Router(Options(window)).RouteAsync("screenshot", ConfirmedScreenshotArgs(path), TestContext.Current.CancellationToken);
 
             Assert.True(response.Ok);
             using var image = new Bitmap(path);
@@ -287,7 +293,7 @@ public sealed partial class RuntimeQueryGenericCommandsTests
                 ? (_, _) => throw new InvalidOperationException("Existing folders must precede capture.")
                 : null
         };
-        AssertFailure(await Router(options).RouteAsync("screenshot", Arg("path", path), TestContext.Current.CancellationToken),
+        AssertFailure(await Router(options).RouteAsync("screenshot", ConfirmedScreenshotArgs(path), TestContext.Current.CancellationToken),
             "FILE_EXISTS", "The screenshot file already exists.");
         Assert.Empty(Directory.GetFiles(workspace.RootPath));
         Assert.True(Directory.Exists(path));
@@ -308,7 +314,7 @@ public sealed partial class RuntimeQueryGenericCommandsTests
                 ? (_, _) => throw new InvalidOperationException("Folder checks must precede capture.")
                 : null
         };
-        AssertFailure(await Router(options).RouteAsync("screenshot", Arg("path", path), TestContext.Current.CancellationToken),
+        AssertFailure(await Router(options).RouteAsync("screenshot", ConfirmedScreenshotArgs(path), TestContext.Current.CancellationToken),
             "INVALID_ARGUMENTS", "The folder for '--path' does not exist.");
         Assert.False(Directory.Exists(Path.GetDirectoryName(path)));
     }
@@ -324,7 +330,7 @@ public sealed partial class RuntimeQueryGenericCommandsTests
         {
             window.Show();
             window.WindowState = WindowState.Minimized;
-            AssertFailure(await Router(Options(window)).RouteAsync("screenshot", Arg("path", path), TestContext.Current.CancellationToken),
+            AssertFailure(await Router(Options(window)).RouteAsync("screenshot", ConfirmedScreenshotArgs(path), TestContext.Current.CancellationToken),
                 "CAPTURE_UNAVAILABLE", "The main window has no visible size to capture.");
             Assert.Empty(Directory.GetFiles(workspace.RootPath));
         }
@@ -345,7 +351,7 @@ public sealed partial class RuntimeQueryGenericCommandsTests
         {
             window.Show();
             window.Content = new RacingCaptureContent(path);
-            AssertFailure(await Router(Options(window)).RouteAsync("screenshot", Arg("path", path), TestContext.Current.CancellationToken),
+            AssertFailure(await Router(Options(window)).RouteAsync("screenshot", ConfirmedScreenshotArgs(path), TestContext.Current.CancellationToken),
                 "FILE_EXISTS", "The screenshot file already exists.");
             Assert.Equal("racing file", TestFiles.ReadAllText(path));
             Assert.Equal(new[] { path }, Directory.GetFiles(workspace.RootPath));
@@ -361,7 +367,7 @@ public sealed partial class RuntimeQueryGenericCommandsTests
     public async Task ScreenshotWithoutMainWindowReturnsFailure()
     {
         using var workspace = TestWorkspace.Create();
-        AssertFailure(await Router(Options()).RouteAsync("screenshot", Arg("path", workspace.GetPath("capture.png")), TestContext.Current.CancellationToken),
+        AssertFailure(await Router(Options()).RouteAsync("screenshot", ConfirmedScreenshotArgs(workspace.GetPath("capture.png")), TestContext.Current.CancellationToken),
             "NO_MAIN_WINDOW", "The main window is not available.");
         Assert.Empty(Directory.GetFiles(workspace.RootPath));
     }
@@ -381,7 +387,7 @@ public sealed partial class RuntimeQueryGenericCommandsTests
             GetMainWindow = () => throw new InvalidOperationException("Custom capture owns window lookup and layout."),
             CaptureScreenshot = CaptureAsync
         };
-        var response = await Router(options).RouteAsync("screenshot", Arg("path", suppliedPath), cancellation.Token);
+        var response = await Router(options).RouteAsync("screenshot", ConfirmedScreenshotArgs(suppliedPath), cancellation.Token);
         AssertSuccess(response, JsonSerializer.Serialize(new
         {
             path,
@@ -411,7 +417,7 @@ public sealed partial class RuntimeQueryGenericCommandsTests
         using var workspace = TestWorkspace.Create();
         var result = RuntimeQueryScreenshotResult.Failure(code, message);
         var options = Options() with { CaptureScreenshot = (_, _) => Task.FromResult(result) };
-        var response = await Router(options).RouteAsync("screenshot", Arg("path", workspace.GetPath("capture.png")), TestContext.Current.CancellationToken);
+        var response = await Router(options).RouteAsync("screenshot", ConfirmedScreenshotArgs(workspace.GetPath("capture.png")), TestContext.Current.CancellationToken);
         AssertFailure(response, code, message);
         Assert.Same(result.Error, response.Error);
         Assert.Empty(Directory.GetFiles(workspace.RootPath));
@@ -430,9 +436,20 @@ public sealed partial class RuntimeQueryGenericCommandsTests
             CaptureScreenshot = (_, _) => asynchronous ? Task.FromException<RuntimeQueryScreenshotResult>(expected) : throw expected
         };
         var actual = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            Router(options).RouteAsync("screenshot", Arg("path", workspace.GetPath("capture.png")), TestContext.Current.CancellationToken));
+            Router(options).RouteAsync("screenshot", ConfirmedScreenshotArgs(workspace.GetPath("capture.png")), TestContext.Current.CancellationToken));
         Assert.Same(expected, actual);
         Assert.Empty(Directory.GetFiles(workspace.RootPath));
+    }
+
+    private static Dictionary<string, string> ConfirmedScreenshotArgs(string? path)
+    {
+        var args = Arg("confirm", "true");
+        if (path is not null)
+        {
+            args["path"] = path;
+        }
+
+        return args;
     }
 
     private static ProbeWindow CaptureWindow(Action? beforeEncode = null, Action? beforePublish = null) =>

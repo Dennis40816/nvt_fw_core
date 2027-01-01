@@ -815,7 +815,7 @@ Core 只回傳命令 record，不啟動伺服器。
 | `ping` | `ReadOnly` | 無 | `{ toolName, version, processId }` | 無 |
 | `focus` | `ChangesState` | 無 | `{ focused: true }` | `NO_MAIN_WINDOW` |
 | `page` | `ChangesState` | 無，或 `--name <page>` | 清單：`{ pages, currentPage }`。切換：`{ currentPage }` | `INVALID_ARGUMENTS`、`UNKNOWN_PAGE`、`USER_CONFIRMATION_REQUIRED`、`PAGE_REJECTED` |
-| `screenshot` | `ChangesState` | `--path <file.png>` | `{ path, pixelWidth, pixelHeight, fileSize }` | `INVALID_ARGUMENTS`、`FILE_EXISTS`、`NO_MAIN_WINDOW`、`CAPTURE_UNAVAILABLE`，或替代擷取原樣回傳的失敗 |
+| `screenshot` | `WritesData` | `--path <file.png>`，啟用確認時須加上 `--confirm` | `{ path, pixelWidth, pixelHeight, fileSize }` | `CONFIRMATION_REQUIRED`、`INVALID_ARGUMENTS`、`FILE_EXISTS`、`NO_MAIN_WINDOW`、`CAPTURE_UNAVAILABLE`，或替代擷取原樣回傳的失敗 |
 | `exit` | `ChangesState` | 設定 `DecideExitRequest` 時可選用 `--confirm` | `{ closing: true }` | `INVALID_ARGUMENTS`、`USER_CONFIRMATION_REQUIRED`、`EXIT_REJECTED` |
 
 Help 以字串回傳風險名稱，並保留登錄順序。
@@ -847,9 +847,11 @@ Core 不預設頁面名稱或啟動目標。
 `query page --name` 會回傳 `UNKNOWN_PAGE`，除非工具有名為 `true` 的頁面。
 確認訊息為 `Page switching requires confirmation.`。拒絕訊息為 `The page switch was rejected.`。
 
-Screenshot 不要求 `--confirm`，即使路由器已啟用確認防護。
-擁有者將其指定為 `ChangesState`，因為擷取只接受絕對路徑，且永不覆寫檔案。
-此明確例外讓 screenshot 不屬於 `WritesData`。
+`screenshot` 會建立 PNG 檔案，因此通用 `help` 命令將它列為 `WritesData`。
+設定 `requireConfirmation: true` 時，截圖請求須加上 `--confirm`。
+若未提供確認或確認值為 false，路由器會在檢查路徑或開始擷取前回傳 `CONFIRMATION_REQUIRED`。
+設定 `requireConfirmation: false` 時，仍可省略 `--confirm`。
+
 Core 要求完整絕對路徑，且副檔名必須為 `.png`，不區分副檔名大小寫。
 Core 先正規化絕對路徑，由背景執行緒檢查目的地與上層資料夾，再執行擷取或查詢主視窗。
 無效或缺少路徑時回傳 `INVALID_ARGUMENTS`，訊息為 `Argument '--path' must be an absolute path ending in '.png'.`。
