@@ -259,7 +259,7 @@ public sealed partial class RuntimeQueryGenericCommandsTests
             content.Children.Add(right);
             window.Content = content;
 
-            var response = await Router(Options(window)).RouteAsync("screenshot", Arg("path", path), TestContext.Current.CancellationToken);
+            var response = await Router(Options(window)).RouteAsync("screenshot", ConfirmedScreenshotArgs(path), TestContext.Current.CancellationToken);
 
             Assert.True(response.Ok);
             using var image = new Bitmap(path);
