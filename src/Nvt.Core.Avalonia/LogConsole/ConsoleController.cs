@@ -34,7 +34,7 @@ public sealed class ConsoleController : INotifyPropertyChanged, IDisposable
     internal int LifecycleLockReads => Volatile.Read(ref _lifecycleLockReads);
     // _workGate protects the one command state version, including cross-thread store notifications.
     private long _stateVersion;
-    // Store changes are counted inside _stateVersion too; a refresh subtracts them to see only its own inputs.
+    // Notifications and display refreshes affect availability, but do not change the user's inputs.
     private long _storeChanges;
     internal long CommandStateVersion => ReadLifecycle().Version;
     // All presentation fields and retired leases are UI-thread-only.
@@ -231,8 +231,8 @@ public sealed class ConsoleController : INotifyPropertyChanged, IDisposable
     internal ConsoleLinkIndex GetCommandLinks(ConsoleRow row)
     {
         if (_linkCache is not { } cache) return UncachedLinks(row);
-        using var snapshot = _store.CaptureSnapshot();
-        return cache.GetLinks(snapshot, row);
+        using var snapshot = CaptureCommandSnapshot();
+        return snapshot is null ? UncachedLinks(row) : cache.GetLinks(snapshot, row);
     }
 
     private static ConsoleLinkIndex UncachedLinks(ConsoleRow row) => new(row.LinkSpans ?? [], row.TextContent.Length);
@@ -253,48 +253,36 @@ public sealed class ConsoleController : INotifyPropertyChanged, IDisposable
     internal ConsoleProjection? CaptureCommandProjection()
     {
         _dispatcher.VerifyAccess();
-        if (!IsActive) return null;
-        var version = CommandStateVersion;
+        var lifecycle = ReadLifecycle();
+        if (!lifecycle.Active) return null;
         _commandProjectionCaptures++;
-        LogSnapshot snapshotLease;
-        try { snapshotLease = _store.CaptureSnapshot(); }
-        catch (ObjectDisposedException error) when (error.ObjectName == typeof(LogStore).FullName)
-        {
-            // App-owned store shutdown cancels validation.
-            return null;
-        }
-        using var snapshot = snapshotLease;
+        using var snapshot = CaptureCommandSnapshot();
+        if (snapshot is null) return null;
         var projection = ConsoleProjector.Project(snapshot, _filter, _viewState, Options);
-        if (IsCommandStateCurrent(version, projection)) return projection;
+        if (InputVersion == lifecycle.Inputs && _store.IsCurrent(projection.Generation)) return projection;
         projection.Dispose();
         return null;
+    }
+
+    private LogSnapshot? CaptureCommandSnapshot()
+    {
+        try { return _store.CaptureSnapshot(); }
+        catch (ObjectDisposedException error) when (error.ObjectName == typeof(LogStore).FullName) { return null; }
     }
 
     internal bool IsCommandStateCurrent(long version, ConsoleProjection projection)
     {
         var lifecycle = ReadLifecycle();
-        if (!lifecycle.Active || lifecycle.Version != version) return false;
-        // Snapshot capture performs no content reads. History can publish before Changed reaches us.
-        LogSnapshot snapshot;
-        try { snapshot = _store.CaptureSnapshot(); }
-        catch (ObjectDisposedException error) when (error.ObjectName == typeof(LogStore).FullName)
-        {
-            // App-owned store shutdown during acquisition cancels validation.
-            return false;
-        }
-        using (snapshot)
-        {
-            lock (_workGate)
-            {
-                _lifecycleLockReads++;
-                return !_disposed && _stateVersion == version && snapshot.Version == projection.Version
-                    && snapshot.Generation == projection.Generation && _store.IsCurrent(projection.Generation);
-            }
-        }
+        // A link's representative and structured targets can change before Changed reaches us.
+        return lifecycle.Active && lifecycle.Version == version && _store.IsCurrent(projection);
     }
 
+    internal bool IsCopyCurrent(long inputs, ConsoleProjection projection, ConsoleRow[] rows)
+        => InputVersion == inputs && _store.IsCopyCurrent(projection, rows);
+
     private void InvalidateCommandState() { lock (_workGate) _stateVersion++; }
-    private long RefreshInputVersion() { lock (_workGate) return _stateVersion - _storeChanges; }
+    private void InvalidatePublishedState() { lock (_workGate) { _stateVersion++; _storeChanges++; } }
+    internal long InputVersion => ReadLifecycle().Inputs;
 
     private sealed record ProjectionLease(ConsoleProjection Projection, LogSnapshot Snapshot) : IDisposable
     {
@@ -306,12 +294,12 @@ public sealed class ConsoleController : INotifyPropertyChanged, IDisposable
         => new(value => { VerifyActive(); execute(value); }, _ => IsActive);
     // The controller accepts commands until Dispose. The lock publishes the flag to every thread that asks.
     internal bool IsActive => ReadLifecycle().Active;
-    private (bool Active, long Version) ReadLifecycle()
+    private (bool Active, long Version, long Inputs) ReadLifecycle()
     {
         lock (_workGate)
         {
             _lifecycleLockReads++;
-            return (!_disposed, _stateVersion);
+            return (!_disposed, _stateVersion, _stateVersion - _storeChanges);
         }
     }
     // The same disposal flag is published for automation reads without acquiring the scheduling gate.
@@ -337,7 +325,7 @@ public sealed class ConsoleController : INotifyPropertyChanged, IDisposable
     }
     private void StoreChanged(object? sender, LogChangeSet changes)
     {
-        lock (_workGate) { _stateVersion++; _storeChanges++; }
+        InvalidatePublishedState();
         Schedule(true);
     }
     private void Schedule(bool refresh, bool retry = false)
@@ -385,11 +373,12 @@ public sealed class ConsoleController : INotifyPropertyChanged, IDisposable
         LogSnapshot? snapshot = null;
         try
         {
-            var inputs = RefreshInputVersion();
+            var inputs = InputVersion;
+            var previous = _current;
             snapshot = _store.CaptureSnapshot();
             next = ConsoleProjector.Project(snapshot, _filter, _viewState, Options);
-            // Entries that arrived meanwhile do not discard the result: continuous logging would never publish.
-            if (RefreshInputVersion() != inputs)
+            // Allow new entries, but never replace a newer projection adopted by a nested dispatcher run.
+            if (InputVersion != inputs || !ReferenceEquals(previous, _current))
             {
                 Schedule(true, retry: true);
                 return false;
@@ -405,7 +394,7 @@ public sealed class ConsoleController : INotifyPropertyChanged, IDisposable
             next = null;
             snapshot = null; // Adopt the producing snapshot and projection atomically.
             _viewState = remapped;
-            InvalidateCommandState();
+            InvalidatePublishedState();
             return true;
         }
         // A reader supplied by the host can throw any non-fatal type. Keep the last good projection, report the

@@ -351,7 +351,8 @@ callback 返回後才釋放 lease；callback 內重入 dispatcher 也不會提�
 驗證，不交付任何內容給 app adapter。
 命令可用性（選單項目與複製命令的 `CanExecute`）讀取已發布的 `Projection` 與 `ViewState`，
 不擷取任何內容，所以一次 refresh 或一次選單建立都不會多算一次投影。store 領先已發布投影
-的短暫期間，可用性可能為 true。執行命令時會以新擷取重新驗證，狀態已變就不交付任何內容。
+的短暫期間，可用性可能為 true。執行命令時會用新快照重新驗證。格式化期間若只新增與複製內容
+無關的紀錄，仍會完成複製。
 `ConsoleListView` 的 `Projection` 與 `ViewState` 必須來自指派給 `Controller` 的同一個控制器，
 不一致會讓命令作用在檢視沒有顯示的列上。
 只有 store 新增紀錄時不拒絕這次更新：先發布已擷取的結果，其餘由排入的下一次更新處理。
@@ -735,10 +736,11 @@ Ctrl-left 的按下與放開必須命中同一 target，途中不能超過既有
 展開／收合，依來源或等級篩選，以及開啟連結（多個連結使用子選單）。
 停用項目透過既有 tooltip service 顯示原因，包含 disabled 狀態。
 Command 只保留身分，執行前以新快照及目前 filter／selection 重新驗證列、generation、target 與 adapter，
-不等待畫面更新。所有複製及開啟操作共用 controller 的單一狀態版本 fence，涵蓋投影讀取、
-格式化及 adapter 能力回呼。Filter、搜尋、選取、閱讀狀態、匯出選項或歷史改變時取消交付，
-即使回呼還原原始輸入也一樣。複製選取內容時，格式化後會依列 ID 為最新投影建立一次索引，
-再逐一核對每個已選取列的可見性、成員與選取狀態，包含超出剪貼簿上限的列。
+不等待畫面更新。清除紀錄或變更篩選條件、搜尋文字、選取內容、閱讀狀態或匯出選項，都會取消交付，
+即使回呼還原原始輸入也一樣。開啟連結前，還會確認 adapter 檢查可用性後，store 版本仍相同。
+複製單列或選取內容時，格式化期間若只新增無關紀錄或更新畫面，仍會完成複製。複製選取內容時，
+格式化後會依列 ID 為新投影建立一次索引，逐一核對各列的可見性與選取狀態，包含超出剪貼簿上限的列。
+兩種複製操作都會在持有 store 鎖時檢查最新發布的狀態。若要複製的列有成員遭淘汰，或去重群組新增成員，就會取消複製。
 Detach 釋放列選單 commands 的 delegates 與 subscribers；Dispose 也釋放 copy-selection command。
 選單標籤使用 `Nvt.Console.List.Menu.*` 的英文預設及與其他列表文字相同的宿主 resource override／fallback。
 停用命令的說明使用下列資源鍵。宿主未提供翻譯時，會顯示預設英文。連結工具提示也沿用這些說明。
@@ -771,6 +773,8 @@ Detach 釋放列選單 commands 的 delegates 與 subscribers；Dispose 也釋�
 列表不儲存這個值。宿主在 `ZoomChanged` 處理常式中儲存，建立檢視時再指派回來。
 
 列表只有一個 Tab 入口。Up／Down、PageUp／PageDown 與 Home／End 移動列焦點；Shift 延伸選取。
+PageUp／PageDown 從目前列頂端往上或往下算一個可視區高度，將焦點移到範圍內列頂端最遠的那一列。
+列表會沿途量測展開列的高度。相鄰列頂端若相距超過一個可視區高度，仍會移動一列。在首列往上翻頁或在末列往下翻頁時，焦點留在原列，畫面沿按鍵方向最多捲動一個可視區高度。
 Enter／Space 切換展開，Ctrl+C 複製，Escape 先關閉列選單，再清除選取；Ctrl+End 要求 Resume。
 Shift+F10 與 Menu 鍵開啟目前列選單。操作透過 commands，不攔截 TextBox 文字編輯或工具列快捷鍵。
 已實現列使用 Core 只在鍵盤焦點顯示的 Focus B adorner，不加入 Tab 順序；回收焦點列時回到列表入口。

@@ -33,11 +33,17 @@
 解析使用 `decimal.TryParse`、`NumberStyles.Float` 及 `CultureInfo.InvariantCulture`。接受前後空白、正負號及指數；拒絕千分位分隔符號及文化特定的小數逗號。空白、無效及超出 decimal 範圍的文字不改變 `Value`。編輯期間，每次可解析的文字變更都立即正規化至步長並限制範圍，同時保留輸入文字。按 Enter 或失去焦點時，只有可編輯的欄位會提交文字。兩種情況都會依目前數值更新顯示。按 Escape 會更新顯示，保留所有即時數值變更。按 Enter 或 Escape 都不結束編輯，失去焦點才結束。`IsMixed` 不會自動清除。
 
 滾輪使用實際垂直差值，可要求 Alt。垂直差值為零時忽略。
+啟用 `SnapToStep` 時，若下一次滾動方向相同，控制項會沿用取整後的餘量。觸控板連續送出十次 `0.1`，數值合計增加一個 `SmallChange`。第五次達到半步就會調整，後五次補足同一步。
+反向滾動、編輯文字、變更 `SmallChange` 或切換 `SnapToStep` 都會清除餘量。停用吸附時，每次都直接依垂直差值調整。
 符合條件的非零滾輪事件會標記為已處理，即使取整後差值為零或 `SmallChange` 非正。
+
 左鍵按下開始拖曳、擷取指標並讓文字框取得焦點。
 向上移動會從拖曳起始數值增加。水平移動無影響。
 放開或失去指標擷取會結束拖曳。文字框仍有焦點時保留 focused 類別。
 Page Up 與 Page Down 仍不會標記為已處理，也不會改變數值。
+
+啟用吸附時，滾輪與拖曳會先將步數取整，再把結果限制在上下限內。控制項不會把自己更新的顯示文字當成新輸入重新解析。
+例如，起始值為 `99`、`SmallChange = 3`、`Maximum = 100` 時，向上調整一步後，畫面與繫結值都會維持在 `100`。手動輸入 `100` 時，數值仍會吸附到 `99`。
 
 ### 大步長遷移
 
@@ -105,7 +111,7 @@ XAML 可以初始化有效的有限範圍：
 | `ApplyDrag(startValue, deltaPixels, pixelsPerStep, step, snapToStep, minimum, maximum)` | 以 `Math.Max(1.0, pixelsPerStep)` 將向上位移轉為步數，再使用同一套步進運算。非正步長回傳 null；差值為零仍回傳限制後的起始值，讓控制項更新文字。 |
 | `Format(value, format)` | 使用不變文化格式化；null、空字串與純空白格式使用 decimal 預設格式。 |
 
-文字提交與即時編輯共用 `TryParseText`。滾輪使用 `ApplySteps`；拖曳使用 `ApplyDrag`，兩者共用私有步進計算。鍵盤 Enter 使用文字提交；沒有鍵盤步進路徑，Page Up／Down 仍不處理。decimal 除法、乘法與加法仍在限制範圍前溢位。拖曳距離轉換仍在非正步長檢查之前，包含轉換溢位。不新增飽和運算、範圍驗證、設定物件或獨立公開吸附方法。
+文字提交與即時編輯共用 `TryParseText`。啟用吸附時，控制項會用內部方法 `RoundSteps` 算出要傳給 `ApplySteps` 的滾輪步數，並將差額存為滾輪餘量。文字輸入和 `ApplyDrag` 也使用相同的取整規則。鍵盤 Enter 使用文字提交；沒有鍵盤步進路徑，Page Up／Down 仍不處理。decimal 除法、乘法與加法仍在限制範圍前溢位。拖曳距離轉換仍在非正步長檢查之前，包含轉換溢位。不新增飽和運算、範圍驗證、設定物件或獨立公開吸附方法。
 
 本次重構的基準為 `Dennis40816/nvt_fw_core`，參照 `origin/main`，完整提交 `0e9214f711367103400057be3bce1ecba5dbb2f7`。數值來源路徑為 `src/Nvt.Core.Avalonia/Inputs/NumberScrubber.ValueFormatting.cs`，以及同目錄的 `NumberScrubber.Input.cs`、`NumberScrubber.Scrub.cs`。`NumberScrubber.Properties.cs` 改由 Core 處理外部裁切。
 
@@ -176,11 +182,16 @@ dotnet test tests/Nvt.Core.Avalonia.Tests/Nvt.Core.Avalonia.Tests.csproj --no-bu
 
 每次編輯及事件派送後，比較字面 `Value`、顯示文字與有序 `ValueProperty` 變更。包含步長 `0.5` 下的 `1.24`、`1.25`、`-1.25`、上下限 `-1.3..1.3`、格式 `0.###` 下的 `12.3456`、步長 `1`、`0.1`、`10` 下的 decimal 兩端點、無效分隔符號、混合值焦點、空輸入、Enter、Escape 及失焦。比較滾輪差值 `0`、`0.49`、`0.5`、`-0.5`、`1`、`-1`，含有／沒有 Alt 及兩種 Alt 政策；比較每步六像素下的 `±3`、`±6`、`±12` 像素拖曳、失去擷取、放開、唯讀及擷取期間變更唯讀。比較已處理旗標、焦點／類別、擷取目標、唯讀／命中測試狀態及保持不變的混合值旗標，包含保留的溢位例外。
 
-數值及事件行為必須維持相同。NFH UI 快照可能因佈景主題／字型對應及選用提示而改變。採用 PR 附上相同作業系統、字型、DPI、佈景主題及控制項狀態的前後圖片；圖片補充行為證據。本次擷取不包含 NFH 採用。
+數值及事件行為必須與凍結版 NFH 一致，只有啟用 `SnapToStep` 時有兩項例外。
+
+1. 連續滾動方向相同時，Core 會累積滾輪的小數步數。
+2. 無論是否觸及上下限，Core 都會保留每次滾輪或拖曳調整的結果，不會再將顯示值吸附到步長的整數倍。例如，宿主設定 `Value = 10` 和 `SmallChange = 3`，控制項取得焦點後向上調整一步，`Value` 會維持在 `13`。
+
+NFH UI 快照可能因佈景主題／字型對應及選用提示而改變。採用 PR 附上相同作業系統、字型、DPI、佈景主題及控制項狀態的前後圖片；圖片補充行為證據。本次擷取不包含 NFH 採用。
 
 ## 已知差異
 
-- 命名空間、版權標頭及公開 XML 文件屬於 Core；控制項保留 partial 檔案切分，數值運算改置於 `Nvt.Core.Inputs.DecimalInputRules`，行為相同。
+- 命名空間、版權標頭及公開 XML 文件屬於 Core。控制項保留 partial 檔案切分，數值運算改置於 `Nvt.Core.Inputs.DecimalInputRules`。
 - Avalonia 12 以 `FocusChangedEventArgs` 取代 `GotFocusEventArgs`，只調整焦點處理函式的參數型別。繫結模式參照匯入 `Avalonia.Data` 命名空間，避免與 `Nvt.Core.Avalonia` 衝突。
 - 硬編碼的產品工具提示改為唯一選用屬性 `ScrubHint`。省略來源 XAML 未使用的命名空間，不匯入 NFH 圖示資源。
 - 透過上表以 Core 既有色彩取代 NFH token，因此視覺快照可能不同。以下型別值沒有合適的既有 Core token，保留字面值，不新增鍵值：

@@ -64,8 +64,13 @@ Catalog admission identity 保留 `version|relative-package-path|invariant-packa
 
 `VersionSourceRegistryState` 保留 accepted revision、精確 digest 與 manual pin。Revision 零要求 absent digest 與 manual pin；正 revision 要求小寫 SHA-256；負值被拒絕，沒有 revision 上限。Registry source 必須為絕對且已正規化的路徑；尚未綁定的 seed state 可綁定 root 一次。Root ownership 使用平台 path comparer。Durable token 比較涵蓋每個應用 durable 欄位，包括 revision、digest 與 pin；token 中保存的 root/source 字串使用 ordinal 比較。
 
-[VersionActivationPolicy](../../../src/Nvt.Core/Launcher/Activation/VersionActivationPolicy.cs) 提供 `BeginActivation`、`RecordCandidateLaunch`、`CancelRequestedActivation`、`CommitReady`、`FailActivation`、`RecordRollbackLaunch`、`CommitRollback`、`RecordActiveLaunch` 與 `ClearActiveLaunch`。Phase 保留 `Requested = 0`、`CandidateLaunchRecorded = 1`、`RollbackLaunchRecorded = 2`、`ActiveLaunchRecorded = 3`。Ready 只能提交已記錄的精確 candidate launch；取消僅關閉未啟動請求。失敗時，若記錄的 admitted LKG 不等於失敗 candidate，就恢復該 LKG，否則恢復 prior active。Rollback launch 選擇只記錄一次；重複選擇不再提供 target。Journal 不保證 crash 後 process 只啟動一次。使用者也可以手動選擇符合啟用條件的舊版本。NFC 只會針對較新的版本自動發出通知。
-撤銷的啟用請求一存檔，coordinator 就發布新狀態，之後的盤點被取消也不會保留舊請求。
+[VersionActivationPolicy](../../../src/Nvt.Core/Launcher/Activation/VersionActivationPolicy.cs) 提供 `BeginActivation`、`RecordCandidateLaunch`、`CancelRequestedActivation`、`CommitReady`、`FailActivation`、`RecordRollbackLaunch`、`CommitRollback`、`RecordActiveLaunch` 與 `ClearActiveLaunch`。Phase 保留 `Requested = 0`、`CandidateLaunchRecorded = 1`、`RollbackLaunchRecorded = 2`、`ActiveLaunchRecorded = 3`。
+
+如果選取的版本與 `ActiveVersion` 相同，`BeginActivation` 會在記錄請求前拋出 `InvalidOperationException`。若要重新啟動該版本，請走一般啟動流程（`RecordActiveLaunch` 和 `ClearActiveLaunch`）。使用者仍可選擇健康且已通過驗證的舊版本。NFC 的自動更新通知只會提示較新的版本。
+
+`BeginActivation` 和 `RecordCandidateLaunch` 都會保留 `FailedActivationVersion`。`CancelRequestedActivation` 只能取消尚未啟動的切換請求，也會保留先前的失敗紀錄。取消結果一存檔，coordinator 就更新內部快照，盤點完成後發布。即使取消盤點，舊請求也不會再出現。
+
+已記錄啟動的候選版本回報 READY 時，`CommitReady` 才會清除先前的失敗紀錄。若候選版本失敗，失敗紀錄就會改為該版本。回復時，若已記錄且通過驗證的 LKG 與失敗版本不同，就回復到該 LKG，否則回復到切換前使用的版本。系統只記錄第一次選取的回復目標，重複呼叫不會取得第二個目標。Journal 不保證當機後程序只啟動一次。
 
 未附受控 Launcher 的套件仍可通過驗證、完成安裝，並在版本清單中顯示為 `Healthy`。`FileSystemManagedVersionRepository` 驗證已安裝版本的 manifest 時，會記錄套件是否宣告支援的 Launcher。若未宣告，`ManagedMutationCoordinator.PrepareActivationAsync` 會拋出 `InvalidOperationException`，不寫入待啟用請求。切換時，現用的 Launcher 可以啟動候選版本，但下次一般啟動時，Bootstrap 需要該版本隨附的 Launcher。
 
@@ -263,7 +268,13 @@ Bootstrap 從選擇版本到完成啟動都持有 Bootstrap 生命週期租約�
 
 確認兩個程序都已結束後，Bootstrap 先清除 App 的一般啟動紀錄並儲存，再清除 Launcher 的一般啟動紀錄。若 App 仍為 `Requested`，就啟動現用的 Launcher 重試該請求。現用的 Launcher 也能接續處理 App 的候選版本或回退紀錄。直接呼叫 `ManagedActivationCoordinator` 時，每一種已記錄的啟動都會檢查 App 程序，包括 `CandidateLaunchRecorded` 和 `RollbackLaunchRecorded`。無法確認已結束時，會保留紀錄，回傳 `TerminationUnconfirmed` 和紀錄中的候選版本，不啟動程序。
 
-若候選 Launcher 啟動中斷且有備援版本，Bootstrap 只寫入一次回退紀錄，且只啟動紀錄中最後確認可用的 Launcher。若回退紀錄儲存失敗，會回傳 `StateUnavailable`，並在 `FailedLauncher` 帶回候選版本。下次啟動從最後儲存的紀錄繼續。若沒有先前確認可用的 Launcher，Bootstrap 會將候選版本記為失敗，清除待處理紀錄並回傳 `StartFailed`。下次啟動可以重新嘗試該版本。
+若候選 Launcher 啟動中斷且有備援版本，Bootstrap 只寫入一次回退紀錄，且只啟動紀錄中最後確認可用的 Launcher。候選版本可能已回報 READY，只是提交時中斷，因此復原時會保留 `Failed` 原值。下次一般啟動仍可重試該候選版本。若回退紀錄儲存失敗，會回傳 `StateUnavailable`，並在 `FailedLauncher` 帶回候選版本。下次啟動從最後儲存的紀錄繼續。若沒有先前確認可用的 Launcher，Bootstrap 會將候選版本記為失敗，清除待處理紀錄並回傳 `StartFailed`。下次啟動可以重新嘗試該版本。
+
+Bootstrap 確認候選 Launcher 啟動失敗時，會將該版本記入 `Failed`，與回退紀錄一併儲存。回退成功後，每次一般啟動時，Bootstrap 會比對現用 App 的版本、准入識別碼與發行清單雜湊值。若三者都與 `Failed` 中記錄的 Launcher 所屬 App 相符，Bootstrap 就會直接驗證並啟動原本的 Launcher，無須取得失敗版本的啟動租約。App 套件的完整性檢查仍涵蓋清單中的所有檔案，包括 Launcher。
+
+候選 Launcher 啟動期間，若 App 在回報 READY 前當機或被使用者關閉，Bootstrap 也會將這次啟動記為 Launcher 失敗，回退成功後會略過該 Launcher，直到使用者切換 App 版本。
+
+若要在暫時性失敗後重試，請先切換到其他 App 版本，再重新啟用該 Launcher 所屬的 App 版本。這次啟用仍由原本的 Launcher 執行。Bootstrap 透過 READY 確認啟用的是指定的 App 版本，且完整的准入資料相符後，就會清除 `Failed`。下次一般啟動會重試該 App 所附的 Launcher。App 自動回退時會保留失敗紀錄。
 
 Admission 後的一般 failure 與 candidate rollback 分開處理。 `ManagedMutationCoordinator` 在載入或改變 mutation authority 前，另檢查 `VersionManagerWriteLeaseResult.HoldsStatePath(statePath)`。任意 disposable、foreign-path capability 與已 Dispose receipt 回傳 unavailable state。單一 instance 的 mutation semaphore 排序呼叫；production app-state writer 提供跨 process exclusivity。不以私有 lock-file owner、latest-snapshot save coordinator 或 undo service 取代 durable journal。`LauncherBootstrapCoordinator` 以同一個 private 方法啟動既有 launcher 與候選 launcher，兩者只有 READY 處理與失敗後續動作不同。
 
@@ -699,7 +710,7 @@ var fence = new JsonLauncherMutationFence(launcherStateStore);
 
 [UpdateSources](../../../src/Nvt.Core/Launcher/Integration/UpdateCatalogSource.cs) 建立的來源可直接傳給 `VersionManagementExperience`。`catalogs.LoadAsync(root, token)` 在指定資料夾內讀取設定的檔名，`catalogs.LoadCatalogAsync(path, token)` 則讀取登錄指定的完整絕對路徑。傳入空白引數會擲回例外。根路徑格式錯誤、檔案本身或任一上層目錄是重新剖析點時，會回傳 `UnsafeSource`。只有 `SourceMissing` 表示找不到檔案。產品端決定檔名、格式版本與回退順序。
 
-兩種登錄都支援 `LoadAsync(token)`，也都能傳給 `ReplicatedUpdateSourceRegistry`。未設定或空白的位址會回傳 `NotConfigured`。檔案登錄要求正規化的本機或 UNC 絕對路徑，遇到相對路徑或重新剖析點時回傳 `UnsafeLocator`。兩種檔案讀取器都透過 `BoundedStateFile` 和 `BoundedFileReader` 讀取並計算同一份內容的雜湊。讀取權限不足時回傳 `PermissionDenied`。
+兩種登錄都支援 `LoadAsync(token)`，也都能傳給 `ReplicatedUpdateSourceRegistry`。未設定或空白的位址會回傳 `NotConfigured`。檔案登錄要求正規化的本機或 UNC 絕對路徑，遇到相對路徑或重新剖析點時回傳 `UnsafeLocator`。讀取更新清單或檔案登錄時，Core 會在執行緒集區檢查路徑並開啟檔案，即使無法連上網路共用，也不會阻塞呼叫端的 UI 執行緒。兩種檔案讀取器都透過 `BoundedStateFile` 和 `BoundedFileReader` 讀取並計算同一份內容的雜湊。讀取權限不足時回傳 `PermissionDenied`。
 
 HTTPS 登錄接受位址字串與位元組上限，大小等於上限時仍可讀取。Core 請求 JSON，停用 Cookie，最多跟隨五次重新導向。所有請求與本文讀取共用 45 秒期限。每個位址都必須使用 HTTPS，且不得含使用者資訊或片段。目標缺漏或不安全時回傳 `UnsafeLocator`，第六次重新導向回傳 `RegistryUnavailable`。HTTP 404 回傳 `RegistryMissing`。HTTP 401、403 及成功回傳的 HTML 頁面都回傳 `AuthenticationRequired`。Core 會辨識 `text/html`，也會略過開頭的 UTF-8 BOM 和空白，檢查是否以 `<html` 或 `<!doctype html` 開頭。宣告長度超限時不讀本文，否則最多讀到上限後一個位元組。逾時回傳 `RegistryTimedOut`，呼叫端取消時則傳遞取消例外。
 
@@ -715,7 +726,9 @@ HTTPS 登錄接受位址字串與位元組上限，大小等於上限時仍可�
 
 關閉版本管理器會取消正在進行的探索。已取得信號量的操作仍可正常提交並釋放信號量。排隊中的操作取得信號量後會立即釋放並擲出 `ObjectDisposedException`，不讀取更新目錄，也不取得寫入租約。管理器關閉後已停止發布結果，這時要求取得操作的最終快照，也會收到 `ObjectDisposedException`。
 
-重新載入時，只有來源路徑與目前啟用的版本都未改變，才會保留先前檢查過的更新清單。任一項改變後，安裝會回傳 `PackageUnavailable`，直到重新檢查並取得指定套件。若兩者都未改變，且檢查在讀取版本清單期間完成，重新載入的呼叫端仍會看到當時的 `Checking`。後續安裝可直接使用已完成的檢查結果與最新的已安裝版本清單。
+重新載入時，若來源路徑、目前啟用的版本、已接受的登錄修訂版號、摘要或手動固定狀態有任何變更，版本管理器會清除先前的更新清單、已驗證的候選套件與更新提示，並取消仍在使用舊設定的檢查。安裝會回傳 `PackageUnavailable`，直到重新檢查並取得指定套件。
+
+若這五項都未改變，且檢查在讀取已安裝版本清單期間完成，重新載入的呼叫端仍會看到當時的 `Checking`。後續安裝可直接使用已完成的檢查結果與最新的已安裝版本清單。
 
 `Checking` 只出現在回傳給呼叫端的快照。取代進行中的檢查後，若呼叫端取消新檢查，仍會保留上次完成的來源結果及最新的已安裝版本清單。即使上次自動檢查未發現更新、沒有發布清單，來源仍為 `Connected`。`SupersedeRunningCheck` 先遞增世代，再取消進行中的檢查。在取消回呼內完成的檢查仍可能回傳 `Checking`。非同步完成的檢查會看到取消後的狀態。
 
@@ -723,8 +736,9 @@ HTTPS 登錄接受位址字串與位元組上限，大小等於上限時仍可�
 
 Registry commit 順序為：擁有 generation → 精確 writer → durable reload → 完整 snapshot 比對 → pin 與 fence 檢查 → registry reload 並比對精確 revision／digest → 再次 anti-rollback → candidate readmission → 完整 catalog、package、candidate 比對 → 最後 fence → conditional save → publication。Revision／digest 相同且 source／pin 不變時，保留原 durable 物件並零 save；manual commit 保留獨立的 fence-before-reload 順序。
 
-系統以 `CancellationTokenSource` 實例辨識目前的檢查。過時的檢查即使完成，也無法發布結果或用掉本次工作階段的提示機會。呼叫端取消時，只會結束自己仍持有的檢查。手動檢查保留完整的更新清單。自動檢查選取符合 `Notify` 條件的最新項目，且僅在驗證通過、版本比目前更新時提示，每個工作階段最多一次。
-caller 取消後才失敗的讀取以取消結束，上一次的結果不變。
+系統以 `CancellationTokenSource` 實例辨識目前的檢查。過時的檢查即使完成，也無法發布結果或用掉本次工作階段的提示機會。呼叫端取消時，只會結束自己仍持有的檢查。若讀取在呼叫端取消後才失敗，系統會視為已取消，並保留上一次的結果。
+
+自動檢查會找出標示為 `Notify` 的最新版本。如果它比目前啟用的版本新，系統就會驗證套件。每個工作階段最多顯示一次更新提示。無論使用指定來源或 Registry，只要驗證通過的版本與 `FailedActivationVersion` 相同，`ShouldPromptForUpdate` 就會維持 `false`，後續符合條件的更新仍可觸發提示。手動檢查會顯示完整清單，方便使用者找出啟用失敗的版本並進行修復。
 
 Replica 機制保留 1–8 個 port 與固定 45 秒預設值：最高有效 revision 勝出；registry ID 或最高 revision 的 digest 衝突即拒絕；相同 publication 選第一個 replica；全部失敗時回傳 primary issue，observation 從 1 起算。Timeout 放棄等待該次 read，在其完成前不啟動另一個 read，觀察最終失敗並退役；caller cancellation 不取消底層 port read。
 
@@ -781,7 +795,9 @@ Core 新增測試以方法計數，以下數量不含 theory row。Replica class
 | --- | --- |
 | 發布與例外保留 | 共 9 個方法。`VersionManagementExperiencePublicationTests.StoppedDeleteReturnsSecondInventoryWithoutPublishingIt` 涵蓋上述四種結果。 |
 | 啟用版本改變後安裝 | `VersionManagementExperienceTests.ActiveVersionChangeAtSameSourceRejectsPreviouslyCheckedPackage` 驗證不寫入異動日誌，也不呼叫儲存庫安裝。 |
+| 同一來源的登錄狀態變更 | `VersionManagementExperienceSupersededCatalogTests` 的兩個方法涵蓋檢查完成後接受較新的登錄修訂版，以及驗證期間解除手動固定的情況。 |
 | 先取消再還原狀態 | `VersionManagementExperienceTests.SupersessionCancelsInlineCheckBeforeRestoringSourceStatus` 涵蓋在回呼內完成的情況。`MutationInterruptingRefreshRestoresPriorSourceStatus` 涵蓋非同步完成的情況，包含自動檢查未發現更新。`CancellingReplacementCheckRestoresLastCompletedObservation` 涵蓋兩次檢查重疊的情況。 |
+| 回復舊版後的自動更新提示 | `VersionManagementExperienceVerificationBoundaryTests.FailedActivationLeavesAutomaticPromptForNextRelease` 涵蓋指定來源與 Registry。 |
 | 完整 readmission、fence 與 consumer 上限 | `VersionManagementExperienceAdmissionTests`：8 |
 | Generation 所有權、Dispose 與取消 | `VersionManagementExperienceGenerationTests`：6 |
 | 必要 port | `VersionManagementExperienceConstructionTests`：1 |

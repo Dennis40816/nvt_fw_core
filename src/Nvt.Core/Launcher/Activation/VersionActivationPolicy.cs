@@ -469,7 +469,7 @@ public static class VersionActivationPolicy
             state.FailedActivationVersion);
     }
 
-    /// <summary>Begins one recoverable activation for an admitted installed version.</summary>
+    /// <summary>Begins a switch to a different admitted version and preserves the previous failure.</summary>
     /// <param name="state">Current launcher state.</param>
     /// <param name="candidateVersion">Exact admitted candidate.</param>
     /// <returns>State with a pending activation journal.</returns>
@@ -486,6 +486,10 @@ public static class VersionActivationPolicy
         {
             throw new InvalidOperationException("A managed-version filesystem mutation is still pending.");
         }
+        if (candidateVersion == state.ActiveVersion)
+        {
+            throw new InvalidOperationException("Activation candidate is already active.");
+        }
         ManagedVersionAdmission candidate = state.Admissions.SingleOrDefault(
             admission => admission.Version == candidateVersion) ??
             throw new InvalidOperationException("Activation candidate is not installed and admitted.");
@@ -498,7 +502,7 @@ public static class VersionActivationPolicy
                 state.ActiveVersion,
                 state.LastKnownGoodVersion,
                 VersionActivationPhase.Requested),
-            failedActivationVersion: null);
+            state.FailedActivationVersion);
     }
 
     /// <summary>Records the candidate-launch seam before any process can be started.</summary>

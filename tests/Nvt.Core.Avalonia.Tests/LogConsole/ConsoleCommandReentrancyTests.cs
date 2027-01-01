@@ -5,6 +5,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Nvt.Core.Avalonia.LogConsole;
 using Nvt.Core.LogConsole;
+using Nvt.Core.Time;
 using Xunit;
 
 namespace Nvt.Core.Avalonia.Tests.LogConsole;
@@ -85,18 +86,117 @@ public sealed class ConsoleCommandReentrancyTests
         Assert.Empty(scene.Adapters.Copied);
     }
 
-    [AvaloniaFact]
-    public void RowCopyRejectsHistoryPublicationDuringFormatting()
+    [AvaloniaTheory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void CopyDeliversWhenEntriesArriveDuringFormatting(bool selection, bool refresh)
     {
-        using var fixture = new ConsoleTestStore();
         using var content = new ConsoleMeasureContent("message");
-        fixture.Store.Add(new LogWrite(LogLevel.Info, "app", content));
-        fixture.Fence();
-        var adapters = new ConsoleInteractionAdapters();
-        using var controller = fixture.Controller(clipboard: adapters);
-        content.OnRead = () => { fixture.Store.Add(LogLevel.Info, "dxf", "later"); fixture.Fence(); };
-        controller.RowCommands.Create(ConsoleRowAction.CopyRow, new(1)).Execute(null);
-        Assert.Empty(adapters.Copied);
+        using var scene = new ConsoleInteractionScene(count: 1, content: content);
+        var command = CopyCommand(scene.Controller, selection);
+        content.OnRead = () =>
+        {
+            scene.Publish("later");
+            if (refresh) ConsoleTestView.Pump(scene.Window);
+        };
+
+        command.Execute(null);
+
+        if (!refresh) ConsoleTestView.Pump(scene.Window);
+        Assert.Equal(2, scene.Controller.Projection.EventCount);
+        Assert.Equal(ConsoleInteractionScene.WithLocalTime("{time} [Info] [app] message"), Assert.Single(scene.Adapters.Copied));
+    }
+
+    [AvaloniaFact]
+    public void DeliveryChecksRejectUnannouncedEvictionWithoutCapturingAnotherSnapshot()
+    {
+        var reads = 0;
+        var clock = new DelegateTimeProvider(() =>
+        {
+            Interlocked.Increment(ref reads);
+            return DateTimeOffset.UnixEpoch;
+        });
+        using var store = new ConsoleTestStore(maxEntries: 2, clock: clock);
+        using var scene = new ConsoleInteractionScene(count: 2, store: store);
+        store.Store.SetReady(false);
+        var controller = scene.Controller;
+        var projection = controller.Projection;
+        var version = controller.CommandStateVersion;
+        var inputs = controller.InputVersion;
+        scene.Publish("later");
+
+        // Every snapshot reads the clock before pinning a publication and leasing its entries.
+        var before = reads;
+        Assert.False(controller.IsCopyCurrent(inputs, projection, [projection.Rows[0]]));
+        Assert.True(controller.IsCopyCurrent(inputs, projection, [projection.Rows[1]]));
+        Assert.False(controller.IsCommandStateCurrent(version, projection));
+        Assert.Equal(before, reads);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CopyRejectsEvictionDuringFinalSearch(bool selection)
+    {
+        using var store = new ConsoleTestStore(maxEntries: 1);
+        using var content = new ConsoleMeasureContent("message");
+        using var scene = new ConsoleInteractionScene(count: 1, content: content, store: store);
+        scene.Controller.SetSearchText("message");
+        var command = CopyCommand(scene.Controller, selection);
+        // The third read searches the validation snapshot after the initial search and formatting.
+        content.OnRead = () => content.OnRead = () => content.OnRead = () => scene.Publish("later");
+
+        command.Execute(null);
+
+        using var latest = store.Store.CaptureSnapshot();
+        Assert.Equal(2, Assert.Single(latest.Entries).EntryId);
+        Assert.Empty(scene.Adapters.Copied);
+    }
+
+    private static System.Windows.Input.ICommand CopyCommand(ConsoleController controller, bool selection)
+    {
+        if (!selection) return controller.RowCommands.Create(ConsoleRowAction.CopyRow, Assert.Single(controller.Projection.Rows).Id);
+        controller.RequestViewState(controller.ViewState with { Selection = [1] });
+        return controller.CopySelectionCommand;
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CopyRejectsGroupGrowthDuringFormatting(bool selection)
+    {
+        using var content = new ConsoleMeasureContent("message");
+        using var scene = new ConsoleInteractionScene(count: 1, content: content);
+        scene.Controller.ToggleDedupeCommand.Execute(null);
+        ConsoleTestView.Pump(scene.Window);
+        var command = CopyCommand(scene.Controller, selection);
+        content.OnRead = () => scene.Publish("message");
+
+        command.Execute(null);
+
+        ConsoleTestView.Pump(scene.Window);
+        Assert.Equal(2, Assert.Single(scene.Controller.Projection.Rows).Count);
+        Assert.Empty(scene.Adapters.Copied);
+    }
+
+    [AvaloniaFact]
+    public void OpenLinkRejectsEvictionDuringAvailabilityBeforeNotification()
+    {
+        using var store = new ConsoleTestStore(maxEntries: 1);
+        using var scene = new ConsoleInteractionScene(count: 1, store: store);
+        store.Store.SetReady(false);
+        var command = scene.Controller.RowCommands.Create(ConsoleRowAction.OpenLink, new(1),
+            new(LinkKind.Url, "https://example.test/1"));
+        // CanExecute queries first, then Execute checks the adapter against its fresh projection.
+        scene.Adapters.OnAvailability = () => scene.Adapters.OnAvailability = () => scene.Publish("later");
+
+        command.Execute(null);
+
+        using var latest = store.Store.CaptureSnapshot();
+        Assert.Equal(2, Assert.Single(latest.Entries).EntryId);
+        Assert.Empty(scene.Adapters.Opened);
     }
 
     [AvaloniaTheory]
