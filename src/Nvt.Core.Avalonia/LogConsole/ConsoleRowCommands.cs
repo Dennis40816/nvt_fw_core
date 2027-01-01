@@ -49,14 +49,6 @@ internal sealed class ConsoleRowCommands
         return controller.Projection.Rows.Any(row => ConsoleRowSelection.Contains(row, controller.ViewState));
     }
 
-    internal long SelectionIdReads { get; private set; }
-
-    private ConsoleRowId SelectionId(ConsoleRow row)
-    {
-        SelectionIdReads++;
-        return row.Id;
-    }
-
     private bool CopySelected()
     {
         if (_lifetime is not { Controller: var controller } || controller.Clipboard is null) return false;
@@ -64,16 +56,7 @@ internal sealed class ConsoleRowCommands
         using var projection = controller.CaptureCommandProjection();
         if (projection is null) return false;
         var rows = projection.Rows.Where(row => ConsoleRowSelection.Contains(row, controller.ViewState)).ToArray();
-        if (rows.Length == 0) return false;
-        var text = ConsoleCopyText.Rows(rows, controller.ExportOptions);
-        using var current = controller.CaptureCommandProjection();
-        if (current is null) return false;
-        Dictionary<ConsoleRowId, ConsoleRow> byId = current.Rows.ToDictionary(SelectionId);
-        if (!rows.All(row => byId.TryGetValue(SelectionId(row), out ConsoleRow? item)
-            && ConsoleRowSelection.Contains(item, controller.ViewState))
-            || !controller.IsCopyCurrent(version, projection, rows)) return false;
-        controller.Clipboard.SetText(text);
-        return true;
+        return rows.Length != 0 && Copy(controller, ConsoleRowAction.CopyRow, rows, version, projection);
     }
 
     private static bool IsCopy(ConsoleRowAction action)
@@ -125,7 +108,7 @@ internal sealed class ConsoleRowCommands
         if (projection is null) return false;
         var row = projection.Rows.FirstOrDefault(row => row.Id == id);
         if (row is null || Reason(controller, action, row, target, controller.GetCommandLinks) is not null) return false;
-        if (copy) return Copy(controller, action, row, version, projection);
+        if (copy) return Copy(controller, action, [row], version, projection);
         if (!controller.IsCommandStateCurrent(version, projection)) return false;
         switch (action)
         {
@@ -137,18 +120,16 @@ internal sealed class ConsoleRowCommands
         return true;
     }
 
-    private static bool Copy(ConsoleController controller, ConsoleRowAction action, ConsoleRow row, long version, ConsoleProjection projection)
+    private static bool Copy(ConsoleController controller, ConsoleRowAction action, ConsoleRow[] rows, long version, ConsoleProjection projection)
     {
         var text = action switch
         {
-            ConsoleRowAction.CopyMessage => ConsoleCopyText.Message(row),
-            ConsoleRowAction.CopyRow => ConsoleCopyText.Rows([row], controller.ExportOptions),
-            _ => ConsoleCopyText.Source(row),
+            ConsoleRowAction.CopyMessage => ConsoleCopyText.Message(rows[0]),
+            ConsoleRowAction.CopyRow => ConsoleCopyText.Rows(rows, controller.ExportOptions),
+            _ => ConsoleCopyText.Source(rows[0]),
         };
-        // Content readers can reenter Clear or filtering. Validate at delivery, after all formatting.
-        using var current = controller.CaptureCommandProjection();
-        if (current is null || !current.Rows.Any(item => item.Id == row.Id)
-            || !controller.IsCopyCurrent(version, projection, [row])) return false;
+        // Content readers can reenter Clear or filtering. Validate all rows, even beyond the clipboard limit.
+        if (!controller.IsCopyCurrent(version, projection, rows)) return false;
         controller.Clipboard!.SetText(text);
         return true;
     }

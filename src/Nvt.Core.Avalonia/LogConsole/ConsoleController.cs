@@ -192,9 +192,14 @@ public sealed class ConsoleController : INotifyPropertyChanged, IDisposable
             catch (ObjectDisposedException error) when (error.ObjectName == typeof(LogStore).FullName) { }
         }
         var selectionChanged = !ReferenceEquals(_viewState.Selection, state.Selection);
+        var positionOnly = !selectionChanged && _viewState.ExpandedIds == state.ExpandedIds && _viewState.IsExpanded == state.IsExpanded
+            && _viewState.Follow is ConsoleFollow.Paused before && state.Follow is ConsoleFollow.Paused after
+            && before.PausedAt == after.PausedAt && before.Anchor.Generation == after.Anchor.Generation
+            && before.Anchor.ThroughSequence == after.Anchor.ThroughSequence && before.Anchor.RowOrder == after.Anchor.RowOrder;
         _viewState = state;
         InvalidateCommandState();
-        Schedule(true);
+        // Moving within a pause leaves the rows intact. Any pending refresh will use the new anchor.
+        if (!positionOnly) Schedule(true);
         Notify(nameof(ViewState));
         if (selectionChanged) ((IRelayCommand)CopySelectionCommand).NotifyCanExecuteChanged();
     }
@@ -258,7 +263,7 @@ public sealed class ConsoleController : INotifyPropertyChanged, IDisposable
         _commandProjectionCaptures++;
         using var snapshot = CaptureCommandSnapshot();
         if (snapshot is null) return null;
-        var projection = ConsoleProjector.Project(snapshot, _filter, _viewState, Options);
+        var projection = ConsoleProjector.Project(snapshot, _filter, _viewState, Options, _current.Search, null);
         if (InputVersion == lifecycle.Inputs && _store.IsCurrent(projection.Generation)) return projection;
         projection.Dispose();
         return null;
@@ -284,7 +289,8 @@ public sealed class ConsoleController : INotifyPropertyChanged, IDisposable
     private void InvalidatePublishedState() { lock (_workGate) { _stateVersion++; _storeChanges++; } }
     internal long InputVersion => ReadLifecycle().Inputs;
 
-    private sealed record ProjectionLease(ConsoleProjection Projection, LogSnapshot Snapshot) : IDisposable
+    private sealed record ProjectionLease(ConsoleProjection Projection, LogSnapshot Snapshot,
+        ConsoleProjector.SearchResults? Search = null) : IDisposable
     {
         public void Dispose() { Projection.Dispose(); Snapshot.Dispose(); }
     }
@@ -376,7 +382,8 @@ public sealed class ConsoleController : INotifyPropertyChanged, IDisposable
             var inputs = InputVersion;
             var previous = _current;
             snapshot = _store.CaptureSnapshot();
-            next = ConsoleProjector.Project(snapshot, _filter, _viewState, Options);
+            var search = _filter.SearchText.Length == 0 ? null : new ConsoleProjector.SearchResults(_filter.SearchText);
+            next = ConsoleProjector.Project(snapshot, _filter, _viewState, Options, previous.Search, search);
             // Allow new entries, but never replace a newer projection adopted by a nested dispatcher run.
             if (InputVersion != inputs || !ReferenceEquals(previous, _current))
             {
@@ -390,7 +397,7 @@ public sealed class ConsoleController : INotifyPropertyChanged, IDisposable
             if (!IsActive || !_store.IsCurrent(snapshot.Generation)) return false;
             _linkCache!.Synchronize(snapshot);
             _retired = _current;
-            _current = new(next, snapshot);
+            _current = new(next, snapshot, search);
             next = null;
             snapshot = null; // Adopt the producing snapshot and projection atomically.
             _viewState = remapped;

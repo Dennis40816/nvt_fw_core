@@ -340,7 +340,9 @@ Formatter 接受既有 projection，不自行擷取或更新 store 狀態。
 
 控制器先訂閱再擷取啟動快照，並啟用 store 通知。任意執行緒的通知合併成一個待執行的
 UI 工作；每次更新擷取有 lease 的快照，只呼叫一次 `ConsoleProjector.Project`。
-重映射原始事件選取、展開身分及去重切換時的暫停順序，再透過 `INotifyPropertyChanged`
+搜尋文字相同時，更新畫面和執行命令都會沿用上次發布投影的搜尋結果，包含因未命中而隱藏的列。
+新紀錄或去重群組的新代表紀錄會重新搜尋。
+控制器會重映射原始事件選取、展開身分及去重切換時的暫停順序，再透過 `INotifyPropertyChanged`
 發布 `Projection`。所有統計直接取自投影。下一個 Background 優先序的 dispatcher 回合，
 在 binding 與排版採用新投影後釋放舊投影；持有內容以目前投影與一個待釋放投影為上限。
 發布前以 `LogStore.IsCurrent` 驗證快照 generation，因此 Clear 的 admission fence 也會拒絕
@@ -366,6 +368,8 @@ detach 控制項並保留控制器。永久丟棄頁面時才呼叫 `Dispose()`�
 擁有。控制器在建構時對整個 store 呼叫 `SetReady(true)`；`Dispose()` 不會還原先前
 的就緒狀態，其他訂閱者也會受到影響。宿主須納入這個持續生效的 store 通知狀態。
 以畫面投影的擷取時間開始暫停的 view-state 更新，會改用 store 目前的時間。
+同一次暫停中若只移動閱讀位置，控制器會更新 `ViewState` 並通知訂閱者，不會重建各列。
+已排隊的資料和篩選更新仍會執行，並依最新的閱讀錨點定位。
 
 工具列使用 `ToggleLevelCommand`（`LogLevel` 參數）、`ToggleOnlyMatchesCommand`、
 `ToggleDedupeCommand`、`SetTimeModeCommand`（`ConsoleTimeMode` 參數）、`ClearCommand`
@@ -738,9 +742,10 @@ Ctrl-left 的按下與放開必須命中同一 target，途中不能超過既有
 Command 只保留身分，執行前以新快照及目前 filter／selection 重新驗證列、generation、target 與 adapter，
 不等待畫面更新。清除紀錄或變更篩選條件、搜尋文字、選取內容、閱讀狀態或匯出選項，都會取消交付，
 即使回呼還原原始輸入也一樣。開啟連結前，還會確認 adapter 檢查可用性後，store 版本仍相同。
-複製單列或選取內容時，格式化期間若只新增無關紀錄或更新畫面，仍會完成複製。複製選取內容時，
-格式化後會依列 ID 為新投影建立一次索引，逐一核對各列的可見性與選取狀態，包含超出剪貼簿上限的列。
-兩種複製操作都會在持有 store 鎖時檢查最新發布的狀態。若要複製的列有成員遭淘汰，或去重群組新增成員，就會取消複製。
+複製單列或選取內容時，每次只擷取一份新快照並建立一次投影。格式化後，控制器會核對輸入版本，
+store 會在鎖內檢查最新發布的狀態。複製單列時只檢查該列。
+複製選取內容時會檢查所有可見且已選取的列，包含超出剪貼簿上限的列。
+若要複製的列有成員遭淘汰，或去重群組新增成員，就會取消複製。新增無關紀錄或更新畫面不影響複製。
 Detach 釋放列選單 commands 的 delegates 與 subscribers；Dispose 也釋放 copy-selection command。
 選單標籤使用 `Nvt.Console.List.Menu.*` 的英文預設及與其他列表文字相同的宿主 resource override／fallback。
 停用命令的說明使用下列資源鍵。宿主未提供翻譯時，會顯示預設英文。連結工具提示也沿用這些說明。

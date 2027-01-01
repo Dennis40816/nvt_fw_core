@@ -5,7 +5,6 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Nvt.Core.Avalonia.LogConsole;
 using Nvt.Core.LogConsole;
-using Nvt.Core.Time;
 using Xunit;
 
 namespace Nvt.Core.Avalonia.Tests.LogConsole;
@@ -35,13 +34,13 @@ public sealed class ConsoleCommandReentrancyTests
     }
 
     [AvaloniaFact]
-    public void RowCopyRejectsFilterChangeDuringValidation()
+    public void RowCopyRejectsFilterChangeWhileFormattingSearchResults()
     {
         using var content = new ConsoleMeasureContent("message");
         using var scene = new ConsoleInteractionScene(content: content);
         scene.Controller.SetSearchText("message");
-        // Availability reads no content: execution capture, formatting, then the final validation capture.
-        content.OnRead = () => content.OnRead = () => content.OnRead = () =>
+        // The first read searches and the second formats the row.
+        content.OnRead = () => content.OnRead = () =>
             scene.Controller.SetSelectedSources(["dxf"]);
         scene.Controller.RowCommands.Create(ConsoleRowAction.CopyRow, new(1)).Execute(null);
         Assert.Empty(scene.Adapters.Copied);
@@ -59,13 +58,13 @@ public sealed class ConsoleCommandReentrancyTests
     }
 
     [AvaloniaFact]
-    public void SourceCopyRejectsFilterChangeDuringValidation()
+    public void SourceCopyRejectsFilterChangeDuringSearch()
     {
         using var content = new ConsoleMeasureContent("message");
         using var scene = new ConsoleInteractionScene(content: content);
         scene.Controller.SetSearchText("message");
-        // Availability and source formatting read no content: the second search read is final validation.
-        content.OnRead = () => content.OnRead = () =>
+        // Source formatting reads no content, so the search is the only read.
+        content.OnRead = () =>
             scene.Controller.SetSelectedSources(["dxf"]);
         scene.Controller.RowCommands.Create(ConsoleRowAction.CopySource, new(1)).Execute(null);
         Assert.Empty(scene.Adapters.Copied);
@@ -109,16 +108,33 @@ public sealed class ConsoleCommandReentrancyTests
         Assert.Equal(ConsoleInteractionScene.WithLocalTime("{time} [Info] [app] message"), Assert.Single(scene.Adapters.Copied));
     }
 
+    [AvaloniaTheory]
+    [InlineData(null)]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void CopyCapturesOneSnapshotAndProjection(int? action)
+    {
+        using var store = new ConsoleTestStore();
+        using var scene = new ConsoleInteractionScene(count: 1, message: "message", store: store);
+        var controller = scene.Controller;
+        controller.SetSearchText("message");
+        var command = action is int item
+            ? controller.RowCommands.Create((ConsoleRowAction)item, new(1))
+            : CopyCommand(controller, selection: true);
+        var snapshots = store.ClockReads;
+        var projections = controller.CommandProjectionCaptures;
+
+        command.Execute(null);
+
+        Assert.Single(scene.Adapters.Copied);
+        Assert.Equal((1, 1), (store.ClockReads - snapshots, controller.CommandProjectionCaptures - projections));
+    }
+
     [AvaloniaFact]
     public void DeliveryChecksRejectUnannouncedEvictionWithoutCapturingAnotherSnapshot()
     {
-        var reads = 0;
-        var clock = new DelegateTimeProvider(() =>
-        {
-            Interlocked.Increment(ref reads);
-            return DateTimeOffset.UnixEpoch;
-        });
-        using var store = new ConsoleTestStore(maxEntries: 2, clock: clock);
+        using var store = new ConsoleTestStore(maxEntries: 2);
         using var scene = new ConsoleInteractionScene(count: 2, store: store);
         store.Store.SetReady(false);
         var controller = scene.Controller;
@@ -128,25 +144,24 @@ public sealed class ConsoleCommandReentrancyTests
         scene.Publish("later");
 
         // Every snapshot reads the clock before pinning a publication and leasing its entries.
-        var before = reads;
+        var before = store.ClockReads;
         Assert.False(controller.IsCopyCurrent(inputs, projection, [projection.Rows[0]]));
         Assert.True(controller.IsCopyCurrent(inputs, projection, [projection.Rows[1]]));
         Assert.False(controller.IsCommandStateCurrent(version, projection));
-        Assert.Equal(before, reads);
+        Assert.Equal(before, store.ClockReads);
     }
 
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
-    public void CopyRejectsEvictionDuringFinalSearch(bool selection)
+    public void CopyRejectsEvictionDuringFormatting(bool selection)
     {
         using var store = new ConsoleTestStore(maxEntries: 1);
         using var content = new ConsoleMeasureContent("message");
         using var scene = new ConsoleInteractionScene(count: 1, content: content, store: store);
         scene.Controller.SetSearchText("message");
         var command = CopyCommand(scene.Controller, selection);
-        // The third read searches the validation snapshot after the initial search and formatting.
-        content.OnRead = () => content.OnRead = () => content.OnRead = () => scene.Publish("later");
+        content.OnRead = () => content.OnRead = () => scene.Publish("later");
 
         command.Execute(null);
 
@@ -207,10 +222,9 @@ public sealed class ConsoleCommandReentrancyTests
     {
         using var content = new ConsoleMeasureContent("message");
         using var scene = new ConsoleInteractionScene(content: content);
-        scene.Controller.SetSearchText("message");
-        ConsoleInteractionWindow.Pump(scene.Window);
         var menu = ConsoleMenuBuilder.Row(scene.View, scene.Controller.Projection.Rows[0], null);
-        content.OnRead = () => content.OnRead = () =>
+        scene.Controller.SetSearchText("message");
+        content.OnRead = () =>
             scene.Controller.RequestViewState(scene.Controller.ViewState with { ExpandedIds = [new(1)] });
         menu.Items.OfType<MenuItem>().ElementAt(item).Command!.Execute(null);
         Assert.Empty(scene.Adapters.Copied);
@@ -291,8 +305,13 @@ public sealed class ConsoleCommandReentrancyTests
         using var content = new ConsoleMeasureContent("message");
         using var scene = new ConsoleInteractionScene(content: content);
         scene.Controller.SetSearchText("message");
+        ConsoleInteractionWindow.Pump(scene.Window);
+        var before = content.ReadCount;
+
         scene.Controller.RowCommands.Create((ConsoleRowAction)action, new(1)).Execute(null);
+
         Assert.Equal(ConsoleInteractionScene.WithLocalTime(expected), Assert.Single(scene.Adapters.Copied));
+        Assert.Equal((ConsoleRowAction)action == ConsoleRowAction.CopySource ? 0 : 1, content.ReadCount - before);
     }
 
     [AvaloniaFact]
