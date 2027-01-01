@@ -75,7 +75,7 @@ public sealed partial class FileSystemManagedVersionRepository
             string target = RepositoryPathSafety.GetExactVersionDirectory(versionsRoot, admission.Version);
             ManagedVersionDamageReason? damage = roles.FailedActivationVersion == admission.Version
                 ? ManagedVersionDamageReason.FailedActivation
-                : await proof.VerifyAsync(
+                : await _proof.VerifyAsync(
                     target,
                     admission,
                     cancellationToken).ConfigureAwait(false);
@@ -100,7 +100,7 @@ public sealed partial class FileSystemManagedVersionRepository
             return false;
         }
 
-        string[] directories = [.. operations.EnumerateDirectories(versionsRoot)];
+        string[] directories = [.. _operations.EnumerateDirectories(versionsRoot)];
         HashSet<ManagedAppVersion> known = [.. admissions.Select(admission => admission.Version)];
         foreach (string directory in directories)
         {
@@ -111,18 +111,18 @@ public sealed partial class FileSystemManagedVersionRepository
                 ManagedVersionAdmission? observed = await ReadAdmissionAsync(
                     directory,
                     cancellationToken).ConfigureAwait(false);
-                if (observed is null && !operations.DirectoryExists(directory))
+                if (observed is null && !_operations.DirectoryExists(directory))
                 {
                     return false;
                 }
                 bool hasMatchingSelfAdmission = observed?.Version == version;
                 ManagedVersionDamageReason? damage = hasMatchingSelfAdmission
-                    ? await proof.VerifyAsync(
+                    ? await _proof.VerifyAsync(
                         directory,
                         observed!,
                         cancellationToken).ConfigureAwait(false)
                     : ManagedVersionDamageReason.UnexpectedPath;
-                if (!operations.DirectoryExists(directory))
+                if (!_operations.DirectoryExists(directory))
                 {
                     return false;
                 }

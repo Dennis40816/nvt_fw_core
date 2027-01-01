@@ -42,12 +42,7 @@ public sealed class WorkspaceShellTests
         var left = new TextBlock { Text = "Left" };
         var right = new TextBlock { Text = "Right" };
         var footer = new TextBlock { Text = "Footer" };
-        var shell = new WorkspaceShell
-        {
-            Title = "Workspace title", Subtitle = "Workspace subtitle", HeaderRight = headerRight,
-            SummaryContent = summary, ToolbarContent = toolbar, LeftContent = left,
-            RightContent = right, FooterContent = footer,
-        };
+        WorkspaceShell shell = CreateShell(headerRight, summary, toolbar, left, right, footer);
         Window host = PanelsTestHost.Create(shell);
         try
         {
@@ -154,6 +149,19 @@ public sealed class WorkspaceShellTests
         }
         finally { host.Close(); }
     }
+
+    private static WorkspaceShell CreateShell(
+        Control headerRight, Control summary, Control toolbar, Control left, Control right, Control footer) => new()
+        {
+            Title = "Workspace title",
+            Subtitle = "Workspace subtitle",
+            HeaderRight = headerRight,
+            SummaryContent = summary,
+            ToolbarContent = toolbar,
+            LeftContent = left,
+            RightContent = right,
+            FooterContent = footer,
+        };
 
     private static ContentPresenter Presenter(WorkspaceShell shell, Control content) =>
         Assert.Single(shell.GetVisualDescendants().OfType<ContentPresenter>(), presenter => ReferenceEquals(presenter.Content, content));

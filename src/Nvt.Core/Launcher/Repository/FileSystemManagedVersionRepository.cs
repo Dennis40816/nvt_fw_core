@@ -21,8 +21,8 @@ public sealed partial class FileSystemManagedVersionRepository : IManagedVersion
     private readonly PackageVerificationLimits _limits;
     private readonly IManagedVersionAdmissionCodec _admissionCodec;
     private readonly ManagedPackageVerifier _verifier;
-    private readonly InstalledPayloadProof proof;
-    private readonly RepositoryOperations operations;
+    private readonly InstalledPayloadProof _proof;
+    private readonly RepositoryOperations _operations;
     private readonly IProgress<ManagedFirstInstallationProgress>? _installationProgress;
 
     /// <summary>Creates an application repository with mandatory product adapters and explicit positive ceilings.</summary>
@@ -46,8 +46,8 @@ public sealed partial class FileSystemManagedVersionRepository : IManagedVersion
         _policy = productPolicy;
         _limits = limits;
         _admissionCodec = admissionCodec;
-        this.operations = operations;
-        proof = new InstalledPayloadProof(this, descriptor, productPolicy, limits, _verifier);
+        _operations = operations;
+        _proof = new InstalledPayloadProof(this, descriptor, productPolicy, limits, _verifier);
     }
 
     // Shares every adapter, ceiling and hook with the source. Only the progress sink differs.
@@ -59,8 +59,8 @@ public sealed partial class FileSystemManagedVersionRepository : IManagedVersion
         _limits = source._limits;
         _admissionCodec = source._admissionCodec;
         _verifier = source._verifier;
-        proof = source.proof;
-        operations = source.operations;
+        _proof = source._proof;
+        _operations = source._operations;
         _installationProgress = installationProgress;
     }
 

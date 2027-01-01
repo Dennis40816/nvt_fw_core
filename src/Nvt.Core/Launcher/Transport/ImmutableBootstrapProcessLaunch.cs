@@ -12,7 +12,7 @@ internal sealed class ImmutableBootstrapProcessLaunch : IImmutableBootstrapLaunc
 {
     private const int MaximumAdmissionLineCharacters = 32;
     internal static readonly TimeSpan MaximumCleanupObservationBudget = TimeSpan.FromMilliseconds(500);
-    private static readonly TimeSpan BackgroundCleanupBudget = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan _backgroundCleanupBudget = TimeSpan.FromSeconds(5);
     private readonly LaunchAuthority _authority;
     private readonly object _cleanupSync = new();
     // Guard: _cleanupSync owns creation of the single background cleanup task.
@@ -382,7 +382,7 @@ internal sealed class ImmutableBootstrapProcessLaunch : IImmutableBootstrapLaunc
             {
                 process = null;
             }
-            bool treeExited = _authority.Lifetime.TerminateTreeAndConfirmEmpty(BackgroundCleanupBudget);
+            bool treeExited = _authority.Lifetime.TerminateTreeAndConfirmEmpty(_backgroundCleanupBudget);
             bool processExited = process is null || _authority.Termination.ConfirmExited(process).IsExitConfirmed;
             return treeExited && processExited;
         }

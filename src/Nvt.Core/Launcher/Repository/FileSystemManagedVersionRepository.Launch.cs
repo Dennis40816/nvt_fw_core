@@ -26,20 +26,20 @@ public sealed partial class FileSystemManagedVersionRepository
             string versionRoot = RepositoryPathSafety.GetExactVersionDirectory(
                 Path.Combine(Path.GetFullPath(managedRoot), VersionsDirectoryName), admission.Version);
             WindowsStableCustodyResult acquired = WindowsStablePathCustody.TryAcquireImmutableTree(versionRoot,
-                TreeLimits, cancellationToken, operations.CustodyHook);
+                TreeLimits, cancellationToken, _operations.CustodyHook);
             if (!acquired.IsAcquired)
             {
                 return new(null, MapCustodyIssue(acquired.Issue));
             }
             custody = acquired.Custody!;
-            if (await proof.VerifyAsync(versionRoot, admission, cancellationToken).ConfigureAwait(false) is not null)
+            if (await _proof.VerifyAsync(versionRoot, admission, cancellationToken).ConfigureAwait(false) is not null)
             {
                 return new(null, ManagedExecutableLaunchIssue.Tampered);
             }
             byte[]? bytes = await ReadHeldFileAsync(custody, ManagedPackageVerifier.ManifestFileName,
                 _limits.MaximumManifestBytes, cancellationToken).ConfigureAwait(false);
             if (bytes is null || !string.Equals(InstalledPayloadProof.Hash(bytes), admission.ReleaseManifestSha256,
-                StringComparison.Ordinal) || !proof.TryReadManifest(bytes, admission, out PackageManifest? manifest))
+                StringComparison.Ordinal) || !_proof.TryReadManifest(bytes, admission, out PackageManifest? manifest))
             {
                 return new(null, ManagedExecutableLaunchIssue.Tampered);
             }
@@ -49,7 +49,7 @@ public sealed partial class FileSystemManagedVersionRepository
             {
                 return new(null, ManagedExecutableLaunchIssue.Tampered);
             }
-            operations.BeforeLeaseCreation?.Invoke();
+            _operations.BeforeLeaseCreation?.Invoke();
             WindowsStablePathCustody ownedCustody = custody;
             custody = null;
             return await StableManagedExecutableLaunchLease.TryCreateFromVerifiedTreeAsync(ownedCustody,
@@ -89,5 +89,5 @@ public sealed partial class FileSystemManagedVersionRepository
         _ => throw new InvalidOperationException("Stable custody returned an undefined issue."),
     };
 
-    internal InstalledPayloadProof InstalledProof => proof;
+    internal InstalledPayloadProof InstalledProof => _proof;
 }

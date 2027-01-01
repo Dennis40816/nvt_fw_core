@@ -16,7 +16,7 @@ public sealed class SystemExternalProcessRunnerLifetimeBoundaryTests
 {
     private static readonly string[] _exitArguments = ["--mode", "exit"];
     private static readonly TimeSpan _watchdog = TimeSpan.FromSeconds(40);
-    private static readonly ExternalProcessCleanupTiming Fast = new(
+    private static readonly ExternalProcessCleanupTiming _fast = new(
         TimeSpan.FromMilliseconds(1500), TimeSpan.FromMilliseconds(300), TimeSpan.FromMilliseconds(500));
 
     private static CancellationToken TestToken => TestContext.Current.CancellationToken;
@@ -58,7 +58,7 @@ public sealed class SystemExternalProcessRunnerLifetimeBoundaryTests
                 var released = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
                 var runner = new SystemExternalProcessRunner(ExternalProcessRunnerSeams.Production with
                 {
-                    Timing = Fast,
+                    Timing = _fast,
                     Capacity = capacity,
                     Time = time,
                     // Inline, so the termination result is settled when the cleanup deadline is read.
@@ -111,16 +111,16 @@ public sealed class SystemExternalProcessRunnerLifetimeBoundaryTests
     /// </remarks>
     private static async Task AdvancePastCleanupDeadlineAsync(ManualTimeProvider time, List<RetainedReaders> invocations)
     {
-        await time.WhenPendingAsync(invocations.Count, Fast.Deadline, TestToken).WaitAsync(_watchdog, TestToken);
-        time.Advance(Fast.Deadline);
+        await time.WhenPendingAsync(invocations.Count, _fast.Deadline, TestToken).WaitAsync(_watchdog, TestToken);
+        time.Advance(_fast.Deadline);
         Task returned = Task.WhenAll(invocations.Select(static invocation => invocation.Run));
         while (!returned.IsCompleted)
         {
-            Task late = time.WhenPendingAsync(1, Fast.Deadline, TestToken);
+            Task late = time.WhenPendingAsync(1, _fast.Deadline, TestToken);
             _ = await Task.WhenAny(returned, late).WaitAsync(_watchdog, TestToken);
             if (!returned.IsCompleted)
             {
-                time.Advance(Fast.Deadline);
+                time.Advance(_fast.Deadline);
             }
         }
 

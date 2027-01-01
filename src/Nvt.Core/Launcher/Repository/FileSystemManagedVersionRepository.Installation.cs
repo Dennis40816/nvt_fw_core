@@ -72,7 +72,7 @@ public sealed partial class FileSystemManagedVersionRepository
             {
                 WindowsStableCustodyIssue created = writeRoot.TryCreateVersionTree(package.Version.ToString(),
                     StagingDirectoryName, VersionsDirectoryName, reservation, ContractValidation.MaximumRelativePathCharacters,
-                    _policy.IsSafeRelativePayloadPath, operations.AfterPackageDirectoryCreated, out ownedTree);
+                    _policy.IsSafeRelativePayloadPath, _operations.AfterPackageDirectoryCreated, out ownedTree);
                 if (created != WindowsStableCustodyIssue.None || ownedTree is null)
                 {
                     string detail = Observe("CreateVersionTree", created, $"version-tree-creation:{created}");
@@ -141,8 +141,8 @@ public sealed partial class FileSystemManagedVersionRepository
         WindowsStableRelativeWriteTree ownedTree, ManagedVersionAdmission admission,
         ReadOnlyMemory<byte> admissionBytes, string target, CancellationToken cancellationToken)
     {
-        operations.BeforeExtraction?.Invoke();
-        await RepositoryExtraction.ExtractAsync(plan, ownedTree, operations.WrapExtractionDestination,
+        _operations.BeforeExtraction?.Invoke();
+        await RepositoryExtraction.ExtractAsync(plan, ownedTree, _operations.WrapExtractionDestination,
             cancellationToken, StageProgress(ManagedFirstInstallationProgressStage.InstallingPackage))
             .ConfigureAwait(false);
         await using (FileStream destination = ownedTree.CreateFile(AdmissionFileName))
@@ -150,7 +150,7 @@ public sealed partial class FileSystemManagedVersionRepository
             await destination.WriteAsync(admissionBytes, cancellationToken).ConfigureAwait(false);
             await destination.FlushAsync(cancellationToken).ConfigureAwait(false);
         }
-        WindowsStableCustodyIssue prepared = ownedTree.PrepareForPromotion(operations.BeforePackagePromotion);
+        WindowsStableCustodyIssue prepared = ownedTree.PrepareForPromotion(_operations.BeforePackagePromotion);
         if (prepared != WindowsStableCustodyIssue.None)
         {
             return FailureAfterCleanup(ownedTree, ManagedVersionInstallIssue.InvalidPayload,
@@ -163,7 +163,7 @@ public sealed partial class FileSystemManagedVersionRepository
                 ? ManagedVersionInstallIssue.IdentityConflict : ManagedVersionInstallIssue.PromotionFailed,
                 Observe("Promote", promoted, $"promotion-rename:{promoted}"));
         }
-        operations.AfterPromotion?.Invoke(target);
+        _operations.AfterPromotion?.Invoke(target);
         WindowsStableCustodyResult captured = ownedTree.CapturePromotedImmutableTree(target, cancellationToken);
         if (!captured.IsAcquired)
         {
@@ -211,7 +211,7 @@ public sealed partial class FileSystemManagedVersionRepository
                 return Failure(ManagedVersionInstallIssue.IdentityConflict,
                     Observe("ReadAdmission", "differs", "admission-comparison"));
             }
-            var damage = await proof.VerifyAsync(target, admission, cancellationToken,
+            var damage = await _proof.VerifyAsync(target, admission, cancellationToken,
                 StageProgress(ManagedFirstInstallationProgressStage.VerifyingInstallation)).ConfigureAwait(false);
             if (damage is null && heldCustody.RevalidateClosedTree())
             {
@@ -240,7 +240,7 @@ public sealed partial class FileSystemManagedVersionRepository
     // Reports one failing step to the internal hook and returns the stable detail for the public result.
     private string Observe(string step, object detail, string failureDetail)
     {
-        operations.InstallFailed?.Invoke(step, detail);
+        _operations.InstallFailed?.Invoke(step, detail);
         return failureDetail;
     }
 
